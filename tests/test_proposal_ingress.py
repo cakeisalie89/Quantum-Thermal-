@@ -29,7 +29,7 @@ from agent_substrate import proposals as PR  # noqa: E402
 from agent_substrate import reconstruct as rc  # noqa: E402
 from agent_substrate.agents import AgentRole, PrincipalKind, identity  # noqa: E402
 from agent_substrate.authority import Role, State, TransitionError  # noqa: E402
-from agent_substrate.canonical import digest  # noqa: E402
+from agent_substrate.canonical import canonical_bytes, digest  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_model import (  # noqa: E402
@@ -420,6 +420,460 @@ def test_a_projection_refuses_one_id_with_another_content(tmp_path):
                         "authority": PR.AUTHORITY})
     with pytest.raises(PR.ProposalRefused):
         PR.received(log)
+
+
+# ========================================== AUD-104 and AUD-105: past the gate
+#
+# The ingress's fold took any receipt whose envelope parsed: one the
+# proposing agent wrote, one in another receiver's name, one claiming
+# authority, one carrying another key; and recovery resubmitted it, as the
+# agent's (AUD-104). A /2 receipt appended past the gate was submitted on a
+# claim of provenance nothing had checked. The second reader reported two
+# of these and held them all; and of the rules the ingress reads an envelope
+# by it restated four, so it held, silently, envelopes the ingress refuses
+# to read (AUD-105).
+
+def _receipt(log, rec, *, actor=PR.INGRESS_ID, **payload):
+    """A receipt appended past the gate: as receive() writes it, but for
+    ``payload``'s changes; a value of KeyError removes the key."""
+    body = {"envelope": rec, "envelope_digest": digest(rec),
+            "received_by": actor, "authority": PR.AUTHORITY, **payload}
+    log.append(actor=actor, action=PR.ACT_PROPOSAL_RECEIVE,
+               target=rec["proposal_id"],
+               payload={k: v for k, v in body.items() if v is not KeyError})
+
+
+def _refused_by_both(log, rec, why, *noted):
+    """The ingress refuses the history; the second reader reports the
+    receipt, in a note holding each of ``noted``, and does not hold it."""
+    with pytest.raises(PR.ProposalRefused, match=why):
+        PR.received(log)
+    recon = rc.reconstruct_subsystems(log)
+    assert any(all(n in a for n in noted) for a in recon.anomalies), \
+        recon.anomalies
+    assert rec["proposal_id"] not in recon.proposals
+
+
+@pytest.mark.parametrize("actor, payload, why, noted", [
+    (AGENT, {}, "its own proposal", "wrote its own receipt"),
+    (PR.INGRESS_ID, {"received_by": "someone-else"}, "in the name of",
+     "is not the writer"),
+    (PR.INGRESS_ID, {"authority": "VERIFIED"}, "receipt claiming authority",
+     "a receipt claiming authority 'VERIFIED'"),
+    (PR.INGRESS_ID, {"note": 1}, r"unknown \['note'\]",
+     "a receipt carrying unknown ['note']"),
+    (PR.INGRESS_ID, {"authority": KeyError}, r"missing \['authority'\]",
+     "missing ['authority']"),
+], ids=["own", "another-name", "authority", "another-key", "no-authority"])
+def test_a_receipt_the_ingress_never_writes_is_refused_by_both(
+        tmp_path, actor, payload, why, noted):
+    """AUD-104. The ingress refuses the history, as it refuses a receipt
+    whose digest is not its envelope's, and recovery finds nothing to
+    resubmit; the second reader reports the receipt and does not hold
+    it."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _record()
+    _receipt(log, rec, actor=actor, **payload)
+    _refused_by_both(log, rec, why, noted)
+    with pytest.raises(PR.ProposalRefused, match=why):
+        PR.ProposalIngress(log).pending(lambda pid: False)
+
+
+def test_a_receipt_by_another_ingress_is_taken_by_both(tmp_path):
+    """Control: in its own name, by an ingress that is not the agent, as
+    receive() writes it."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _record()
+    _receipt(log, rec, actor="ingress-2")
+    got = PR.received(log)
+    assert got[rec["proposal_id"]]["seq"] == 0
+    recon = rc.reconstruct_subsystems(log)
+    assert not recon.anomalies, recon.anomalies
+    assert rc.compare_subsystems({"proposals": {
+        pid: {"digest": r["digest"], "agent_id": r["agent_id"],
+              "kind": r["kind"]} for pid, r in got.items()}}, recon) == ()
+
+
+class _Runs:
+    """The governed path, recording what it is asked and running nothing."""
+
+    def __init__(self):
+        self.asked: list = []
+
+    def propose(self, **kw):
+        self.asked.append(kw)
+        return "submitted"
+
+
+def _sealed(*changes):
+    """The fixture's first proposal, each of ``changes`` applied, sealed."""
+    rec = copy.deepcopy(_record())
+    for change in changes:
+        change(rec)
+    return PR.seal(rec)
+
+
+def _set(*path, value):
+    def change(rec):
+        d = rec
+        for k in path[:-1]:
+            d = d[k]
+        d[path[-1]] = value
+    return change
+
+
+def _as_v2(rec):
+    rec["schema"] = PR.SCHEMA_V2
+    rec["inference"] = {"request_id": "infer-" + "a" * 64, "attempt": 1,
+                        "response_sha256": "b" * 64,
+                        "context_manifest_digest": "c" * 64}
+    rec["source"]["adapter"] = PR.GATEWAY_ADAPTER
+
+
+@pytest.mark.parametrize("check, why", [
+    (None, "only by an ingress that can check"),
+    (lambda env: ["no granted reservation for the inference it names"],
+     "not what the recorded inference said: no granted reservation"),
+], ids=["no-check", "check-fails"])
+def test_a_v2_receipt_past_the_gate_is_never_submitted_unchecked(
+        tmp_path, check, why):
+    """AUD-104. A /2 proposal is received only by an ingress that checks
+    the inference it names. One appended past the gate was resubmitted on
+    the claim alone. The ingress holds it, as received, and refuses to
+    submit it; the second reader reports the inference it names."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _sealed(_as_v2)
+    _receipt(log, rec)
+    ing = PR.ProposalIngress(log, inference_check=check)
+    assert [e.proposal_id for e in ing.pending(lambda pid: False)] == [
+        rec["proposal_id"]]
+    runs = _Runs()
+    with pytest.raises(PR.ProposalRefused, match=why):
+        ing.submit(rec["proposal_id"], runs, out_dir="out")
+    assert runs.asked == []
+    recon = rc.reconstruct_subsystems(log)
+    assert any("never granted" in a for a in recon.anomalies)
+    assert rec["proposal_id"] in recon.proposals
+
+
+def test_a_v2_proposal_its_check_bears_out_is_submitted(tmp_path):
+    """Control: the check finding nothing, the proposal runs as its
+    agent's, under its id."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _sealed(_as_v2)
+    _receipt(log, rec)
+    ing = PR.ProposalIngress(log, inference_check=lambda env: [])
+    runs = _Runs()
+    assert ing.submit(rec["proposal_id"], runs, out_dir="out") == \
+        "submitted"
+    assert runs.asked[0]["submitter"] == AGENT
+    assert runs.asked[0]["idempotency_key"] == rec["proposal_id"]
+
+
+def _kind(kind, **over):
+    """A request of ``kind`` the ingress reads, but for ``over``."""
+    run = {"model_id": "thermal.slab_transient", "model_version": "1.0.0",
+           "parameters": {}}
+    base = {
+        "MODEL_RUN": run,
+        "SIMULATION_PLAN": {"steps": [run]},
+        "RETRY": {"retry_of": "prop-" + "1" * 64},
+        "DIAGNOSTIC": {"question": "q", "subject": "s"},
+        "CODE_PATCH": {"patch_sha256": "d" * 64, "files": ["a.py"],
+                       "summary": ""},
+        "HYPOTHESIS": {"hypothesis_id": "h1", "statement": "s",
+                       "prediction": {"q": 1.0}, "depends_on": []},
+        "CONCLUDE": {"hypothesis_id": "h1", "summary": "s"},
+        "ABSTAIN": {"reason": "r"},
+    }[kind]
+
+    def change(rec):
+        rec["kind"], rec["request"] = kind, {**copy.deepcopy(base), **over}
+    return change
+
+
+_RUN = {"model_id": "thermal.slab_transient", "model_version": "1.0.0",
+        "parameters": {}}
+_CITE = {"path": "a.md", "line_start": 1, "line_end": 1,
+         "source_sha256": "0" * 64}
+_PARENT = "prop-" + "1" * 64
+_SECRETS = ("sk-ant-api03-" + "a" * 40, "-----BEGIN RSA PRIVATE KEY-----",
+            "Bearer " + "b" * 30, "AKIA" + "C" * 16, "ghp_" + "d" * 36,
+            "xoxb-" + "1" * 20, "AIza" + "e" * 35)
+
+
+def _pad(n):
+    return _set("request", "parameters", "pad", value="x" * n)
+
+
+def _fit() -> int:
+    """The pad that brings the first proposal to the ingress's limit."""
+    return PR.MAX_RECORD_BYTES - len(canonical_bytes(_sealed(_pad(0))))
+
+
+def _nested(levels):
+    """``levels`` objects nested in a model run's parameters: the deepest
+    value sits at depth three more than that."""
+    d: object = 1
+    for _ in range(levels):
+        d = {"n": d}
+    return _set("request", "parameters", "nest", value=d)
+
+
+def _cites(*cites):
+    return _set("context", "retrieved", value=list(cites))
+
+
+_V2 = (_as_v2,)
+_UNREADABLE = [
+    ("schema", [_set("schema", value="proposal-envelope/9")], "schema",
+     "neither envelope schema"),
+    ("size", [lambda r: _pad(_fit() + 1)(r)], "exceeds", "bytes, over"),
+    ("depth", [_nested(PR.MAX_DEPTH - 2)], "deeper", "nested deeper"),
+    ("list-credential", [_set("request", "parameters", "notes",
+                              value=[f"use {_SECRETS[0]}"])],
+     "credential", "a string carries"),
+    ("agent", [_set("agent_id", value="not a name!")], "agent_id",
+     "an agent_id that is no name"),
+    ("agent-dot", [_set("agent_id", value=".agent")], "agent_id",
+     "an agent_id that is no name"),
+    ("agent-129", [_set("agent_id", value="a" * 129)], "agent_id",
+     "an agent_id that is no name"),
+    ("source-key", [_set("source", "secret", value="x")], "unknown",
+     "a source whose keys"),
+    ("adapter", [_set("source", "adapter", value="trusted-core")],
+     "adapter", "none the ingress takes"),
+    ("adapter-object", [_set("source", "adapter", value={"a": 1})],
+     "adapter", "none the ingress takes"),
+    ("v1-from-gateway", [_set("source", "adapter",
+                              value=PR.GATEWAY_ADAPTER)],
+     "only the inference gateway", "proposals are /2"),
+    ("v2-from-fixture", [*_V2, _set("source", "adapter",
+                                    value="recorded-fixture")],
+     "only the inference gateway", "proposals are /2"),
+    ("provider", [_set("source", "provider", value="not a name!")],
+     "source.provider", "a source provider"),
+    ("model", [_set("source", "model", value=7)], "source.model",
+     "a source model"),
+    ("inference-key", [*_V2, _set("inference", "extra", value=1)],
+     "unknown", "an inference whose keys"),
+    ("request-id", [*_V2, _set("inference", "request_id", value="infer-x")],
+     "request id", "no request id"),
+    ("attempt-0", [*_V2, _set("inference", "attempt", value=0)], "attempt",
+     "outside 1 to 1000"),
+    ("attempt-1001", [*_V2, _set("inference", "attempt", value=1001)],
+     "attempt", "outside 1 to 1000"),
+    ("attempt-bool", [*_V2, _set("inference", "attempt", value=True)],
+     "attempt", "outside 1 to 1000"),
+    ("response", [*_V2, _set("inference", "response_sha256", value="x")],
+     "response_sha256", "its response or context by no digest"),
+    ("manifest", [*_V2, _set("inference", "context_manifest_digest",
+                             value="x")],
+     "context_manifest_digest", "its response or context by no digest"),
+    ("context-key", [_set("context", "extra", value=1)], "unknown",
+     "a context whose keys"),
+    ("context-digest", [_set("context", "digest", value="abc")],
+     "context.digest", "a context named by no digest"),
+    ("retrieved-object", [_set("context", "retrieved", value={})],
+     "at most 64", "no 64 citations"),
+    ("citations-65", [_cites(*[_CITE] * 65)], "at most 64",
+     "no 64 citations"),
+    ("citation-key", [_cites({k: v for k, v in _CITE.items()
+                              if k != "source_sha256"})], "missing",
+     "a citation whose keys"),
+    ("citation-absolute", [_cites(dict(_CITE, path="/etc/passwd"))],
+     "relative", "no relative path"),
+    ("citation-dotdot", [_cites(dict(_CITE, path="a/../b"))], "relative",
+     "no relative path"),
+    ("citation-path-number", [_cites(dict(_CITE, path=7))], "relative",
+     "no relative path"),
+    ("citation-reversed", [_cites(dict(_CITE, line_start=3, line_end=1))],
+     "line range", "no line range"),
+    ("citation-line-0", [_cites(dict(_CITE, line_start=0))], "line range",
+     "no line range"),
+    ("citation-bool", [_cites(dict(_CITE, line_start=True,
+                                   line_end=True))],
+     "line range", "no line range"),
+    ("citation-digest", [_cites(dict(_CITE, source_sha256="x"))],
+     "source_sha256", "its source by no digest"),
+    ("rationale", [_set("rationale_sha256", value="in clear")],
+     "rationale_sha256", "a rationale carried by no digest"),
+    ("parent", [_set("parent_proposal_id", value="prop-x"),
+                _set("iteration", value=1)],
+     "parent_proposal_id", "a parent that is no proposal id"),
+    ("iteration-bool", [_set("iteration", value=True)], "iteration",
+     "an iteration outside"),
+    ("iteration-negative", [_set("iteration", value=-1)], "iteration",
+     "an iteration outside"),
+    ("iteration-10001", [_set("parent_proposal_id", value=_PARENT),
+                         _set("iteration", value=10_001)],
+     "iteration", "an iteration outside"),
+    ("orphan", [_set("iteration", value=2)], "iteration 0",
+     "iteration 0 without a parent"),
+    ("parent-at-0", [_set("parent_proposal_id", value=_PARENT)],
+     "iteration 0", "iteration 0 without a parent"),
+    ("created-key", [_set("created_by", "extra", value=1)], "unknown",
+     "a created_by whose keys"),
+    ("adapter-version", [_set("created_by", "adapter_version", value="")],
+     "adapter_version", "an adapter version that is no name"),
+    ("input-digest", [_set("created_by", "input_digest", value="x")],
+     "input_digest", "an input named by no digest"),
+    ("request-key", [_set("request", "extra", value=1)], "unknown",
+     "a MODEL_RUN request whose keys"),
+    ("model-id", [_set("request", "model_id", value="../../etc")],
+     "not a name", "a model run naming no model"),
+    ("model-version", [_set("request", "model_version", value="")],
+     "not a name", "a model run naming no model"),
+    ("parameters", [_set("request", "parameters", value=[1, 2])],
+     "parameters", "parameters are no object"),
+    ("plan-empty", [_kind("SIMULATION_PLAN", steps=[])], "1..32",
+     "a plan of no 1 to 32 runs"),
+    ("plan-33", [_kind("SIMULATION_PLAN", steps=[_RUN] * 33)], "1..32",
+     "a plan of no 1 to 32 runs"),
+    ("plan-step", [_kind("SIMULATION_PLAN", steps=[1])], "not a run",
+     "a MODEL_RUN request whose keys"),
+    ("plan-step-model", [_kind("SIMULATION_PLAN",
+                               steps=[dict(_RUN, model_id="")])],
+     "not a name", "a model run naming no model"),
+    ("retry", [_kind("RETRY", retry_of="prop-x")], "retry_of",
+     "a retry of no proposal id"),
+    ("retry-prefix", [_kind("RETRY", retry_of="prox-" + "1" * 64)],
+     "retry_of", "a retry of no proposal id"),
+    ("question", [_kind("DIAGNOSTIC", question="")], "1..2000",
+     "a question or subject"),
+    ("subject-2001", [_kind("DIAGNOSTIC", subject="s" * 2001)], "1..2000",
+     "a question or subject"),
+    ("patch-digest", [_kind("CODE_PATCH", patch_sha256="x")],
+     "patch_sha256", "a patch not carried by its digest"),
+    ("patch-absolute", [_kind("CODE_PATCH", files=["/etc/passwd"])],
+     "relative paths", "a patch naming its files"),
+    ("patch-dotdot", [_kind("CODE_PATCH", files=["a/../b"])],
+     "relative paths", "a patch naming its files"),
+    ("patch-empty-name", [_kind("CODE_PATCH", files=[""])],
+     "relative paths", "a patch naming its files"),
+    ("patch-files", [_kind("CODE_PATCH", files="a.py")], "relative paths",
+     "a patch naming its files"),
+    ("patch-summary", [_kind("CODE_PATCH", summary="s" * 2001)],
+     "at most 2000", "a patch summary"),
+    ("hypothesis-id", [_kind("HYPOTHESIS", hypothesis_id="")],
+     "hypothesis_id", "a hypothesis named by no name"),
+    ("statement", [_kind("HYPOTHESIS", statement="")], "statement",
+     "a statement of no"),
+    ("prediction", [_kind("HYPOTHESIS", prediction=[1])], "prediction",
+     "a prediction that is no object"),
+    ("depends-33", [_kind("HYPOTHESIS",
+                          depends_on=[f"h{i}" for i in range(33)])],
+     "depends_on", "depending on no 32 names"),
+    ("depends-name", [_kind("HYPOTHESIS", depends_on=["not a name!"])],
+     "depends_on", "depending on no 32 names"),
+    ("conclude-id", [_kind("CONCLUDE", hypothesis_id="")], "hypothesis_id",
+     "a conclusion naming no hypothesis"),
+    ("conclude-summary", [_kind("CONCLUDE", summary="")], "1..2000",
+     "a summary of no"),
+    ("abstain", [_kind("ABSTAIN", reason="")], "1..2000", "a reason of no"),
+] + [(f"credential-{i}", [_set("request", "parameters", "note",
+                                 value=f"use {s}")],
+      "credential", "a string carries") for i, s in enumerate(_SECRETS)] \
+  + [(f"credential-key-{i}", [_set("request", "parameters", s, value=1.0)],
+      "credential", "a key carries") for i, s in enumerate(_SECRETS)]
+
+
+@pytest.mark.parametrize("changes, why, noted",
+                         [c[1:] for c in _UNREADABLE],
+                         ids=[c[0] for c in _UNREADABLE])
+def test_an_envelope_the_ingress_cannot_read_is_refused_by_both(
+        tmp_path, changes, why, noted):
+    """AUD-105. Each rule the ingress reads an envelope by, broken in a
+    receipt past the gate: the ingress refuses the history, and the second
+    reader reports, for the same rule, an envelope the ingress cannot read,
+    and does not hold it."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _sealed(*changes)
+    _receipt(log, rec)
+    _refused_by_both(log, rec, why, "the ingress cannot read", noted)
+
+
+_PARTS = ("sk-", "-----BEGIN ", "PRIVATE KEY-----", "RSA ", "Bearer", " ",
+          "\t", "\u2003", "AKIA", "gh", "p", "u", "_", "xox", "b", "-",
+          "AIza", "A", "z", "9", ".", "\u00e9", "\u0663", "x" * 16,
+          "C" * 16, "d" * 20, "1" * 10, "e" * 30)
+
+
+def test_the_second_reader_takes_for_a_credential_what_the_ingress_does():
+    """AUD-105. The second reader restates the ingress's credential
+    patterns as scans of their own, not as the same patterns run on the
+    same engine. On strings made of the patterns' parts -- word boundaries,
+    other scripts' letters and digits, and whitespace beyond the ASCII
+    among them -- the two agree."""
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    @settings(max_examples=3000, deadline=None, derandomize=True,
+              database=None)
+    @given(st.lists(st.sampled_from(_PARTS), max_size=10).map("".join))
+    def agree(text):
+        assert rc._prop_credential(text) == bool(
+            PR._CREDENTIAL.search(text)), repr(text)
+
+    agree()
+    for s in _SECRETS:
+        assert rc._prop_credential(f"use {s}") and rc._prop_credential(s)
+
+
+def test_an_unknown_kind_is_reported_and_the_envelope_read_on(tmp_path):
+    """A kind no rule names is reported as such, and the reader goes on to
+    the end of the envelope rather than failing on a request it has no
+    rule for; the ingress refuses it."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _sealed(_set("kind", value="APPEND_TRANSITION"))
+    _receipt(log, rec)
+    _refused_by_both(log, rec, "kind", "is not one this reader knows")
+    recon = rc.reconstruct_subsystems(log)
+    assert not [a for a in recon.anomalies if "could not be read" in a], \
+        recon.anomalies
+
+
+_READABLE = [
+    ("size-at-limit", [lambda r: _pad(_fit())(r)]),
+    ("depth-at-limit", [_nested(PR.MAX_DEPTH - 3)]),
+    ("citations-64", [_cites(*[_CITE] * 64)]),
+    ("iteration-10000", [_set("parent_proposal_id", value=_PARENT),
+                         _set("iteration", value=10_000)]),
+    ("v2", [*_V2]),
+    ("attempt-1000", [*_V2, _set("inference", "attempt", value=1000)]),
+    ("named-source", [_set("source", "provider", value="acme"),
+                      _set("source", "model", value="m-1")]),
+    ("plan-32", [_kind("SIMULATION_PLAN", steps=[_RUN] * 32)]),
+    ("text-2000", [_kind("DIAGNOSTIC", question="q" * 2000,
+                         subject="s" * 2000)]),
+    ("retry", [_kind("RETRY")]),
+    ("patch-2000", [_kind("CODE_PATCH", summary="s" * 2000)]),
+    ("hypothesis-32", [_kind("HYPOTHESIS",
+                             depends_on=[f"h{i}" for i in range(32)])]),
+    ("conclude-2000", [_kind("CONCLUDE", summary="s" * 2000)]),
+    ("abstain-2000", [_kind("ABSTAIN", reason="r" * 2000)]),
+    ("agent-128", [_set("agent_id", value="a" * 128)]),
+    ("token-in-a-word", [_set("request", "parameters", "note",
+                              value="x" + _SECRETS[4])]),
+    ("key-id-in-a-word", [_set("request", "parameters", "note",
+                               value=_SECRETS[3] + "x")]),
+]
+
+
+@pytest.mark.parametrize("changes", [c[1] for c in _READABLE],
+                         ids=[c[0] for c in _READABLE])
+def test_an_envelope_at_the_ingress_bounds_is_taken_by_both(
+        tmp_path, changes):
+    """Control: at each bound the ingress reads, both readers take the
+    receipt. A /2 proposal's inference is in no record of this log: the
+    second reader reports that, and holds it, as the ingress does."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _sealed(*changes)
+    _receipt(log, rec)
+    assert rec["proposal_id"] in PR.received(log)
+    recon = rc.reconstruct_subsystems(log)
+    assert [a for a in recon.anomalies if "never granted" not in a] == []
+    assert rec["proposal_id"] in recon.proposals
 
 
 # ------------------------------------------------- the governed submission

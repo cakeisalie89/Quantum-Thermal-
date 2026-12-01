@@ -63,6 +63,10 @@ ACT_PROPOSAL_RECEIVE = "proposal.receive"
 AUTHORITY = "NON_AUTHORITATIVE"
 EVIDENCE_STATUS = "RETRIEVED_TEXT_NOT_EVIDENCE"
 INGRESS_ID = "proposal-ingress"
+#: What a receipt carries. :meth:`ProposalIngress.receive` writes these four
+#: keys and no other.
+RECEIPT_KEYS = frozenset({"envelope", "envelope_digest", "received_by",
+                          "authority"})
 #: the one external model a proposal may name; run against the FMU the
 #: ingress's caller admits, never one the proposal points at
 FMU_MODEL = "fmi.thermal_rc2"
@@ -540,6 +544,27 @@ def _fold_receipts(events, out: dict) -> dict:
         if ev.target != env.proposal_id:
             raise ProposalRefused(f"seq {ev.seq}: receipt target is not "
                                   "the proposal id")
+        # A receipt is what receive() writes, and nothing else: an
+        # ingress's, in its own name, never the proposing agent's, claiming
+        # no authority. One appended past the gate was taken as received,
+        # and recovery resubmitted it as the agent's (AUD-104).
+        if set(p) != RECEIPT_KEYS:
+            raise ProposalRefused(
+                f"seq {ev.seq}: a receipt carries unknown "
+                f"{sorted(set(p) - RECEIPT_KEYS)}, missing "
+                f"{sorted(RECEIPT_KEYS - set(p))}")
+        if p["received_by"] != ev.actor:
+            raise ProposalRefused(
+                f"seq {ev.seq}: a receipt in the name of "
+                f"{p['received_by']!r}, written by {ev.actor!r}")
+        if ev.actor == env.agent_id:
+            raise ProposalRefused(
+                f"seq {ev.seq}: {ev.actor!r} wrote the receipt of its own "
+                "proposal; only an ingress receives")
+        if p["authority"] != AUTHORITY:
+            raise ProposalRefused(
+                f"seq {ev.seq}: a receipt claiming authority "
+                f"{p['authority']!r}")
         # One id cannot name two contents: the parse holds the id to the
         # digest of the content, so a second receipt of an id is the same
         # envelope and the first stands.
@@ -697,6 +722,20 @@ class ProposalIngress:
             raise ProposalRefused(f"{proposal_id} is {env.kind}; only "
                                   "MODEL_RUN is executed, the rest is "
                                   "recorded for a person")
+        # A /2 proposal runs as what its recorded inference said, checked
+        # now and not only at the gate: a receipt appended past the gate was
+        # submitted on a provenance claim nothing had checked (AUD-104).
+        check = self.inference_check
+        if env.record["schema"] == SCHEMA_V2:
+            if check is None:
+                raise ProposalRefused(
+                    f"{proposal_id} claims an inference record; it is "
+                    "submitted only by an ingress that can check the record")
+            unmet = check(env)
+            if unmet:
+                raise ProposalRefused(
+                    f"{proposal_id} is not what the recorded inference "
+                    "said: " + "; ".join(unmet))
         req = env.request
         if req["model_id"] == FMU_MODEL:
             if fmu is None:

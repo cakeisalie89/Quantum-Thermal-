@@ -6501,3 +6501,195 @@ reviewed as a diff.
   killed by a regression test.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, twenty-fifth pass: the proposal ingress held to a full load (Wave B, part 6; AUD-104 and AUD-105)
+
+Wave B of the campaign is memory and replay. The twenty-fourth pass held
+the idempotency ledger and left five projections not held to a load of
+their history from several writers. This pass holds the proposal
+ingress, where a proposal an AI makes enters the log. Reading it beside
+the second reader found AUD-104 and AUD-105. The ingress's search,
+written after, fails on both at 8536473. Both are fixed.
+
+**Hosted CI at 8536473.** Read at 19:59 UTC: all 44 check runs completed
+and passed, in eight workflow runs, both mutation-matrices aggregates
+among them. The push runs are 46710507534, 46710507592, 46710507456,
+46710507665 and 46710507764, and the pull request's are 46710522727,
+46710522680 and 46710522774. Gate I is met at 8536473. The shards took
+64 to 97 minutes from the start of their job to its end, against a plan
+of 70 or 71 minutes of specs. One of the pull request's shards waited 38
+minutes for a runner before it began, and then took 75.
+
+**The search.** `tests/test_agent_writers.py` gains a seventh search,
+`_Proposals`, on the same harness. Three writers, each an ingress
+holding its own anchor, receive proposals from two agents under three
+names. One of those names is an agent's own, which may receive the other
+agent's proposals and not its own. The same proposal comes to more than
+one writer. A receipt is appended again past the gate, byte for byte, as
+a crash-retry appends it. And another subsystem's records fall between
+them. After every operation each writer holds what a load of the history
+up to its own position holds. Each receipt decides and writes as an
+ingress just loaded beside it decides and writes. And the second reader
+agrees with a fresh load field by field. A history may close with a
+receipt the ingress never writes: the proposing agent's own, one in
+another's name, one claiming authority, or one of an envelope of another
+schema or with another key in its request. Then the ingress refuses the
+history, on a load and on a catch-up along either route. The second
+reader reports the receipt, and holds what it held before it. Five fixed
+histories, one for each such receipt, run first. On the test's seeds the
+search makes 1,681 writes, 918 of them by a writer behind the log, with
+257 catch-ups and 135 reopens. Written: 637 receipts, 319 receipts
+appended again and 144 records of another subsystem. Answered with the
+receipt in force, nothing written: 383 receipts of a proposal already
+received. Refused at the gate: 178, an agent receiving its own proposal.
+Closing receipts refused by both readers: 73 (6 the agent's own, 16 in
+another's name, 18 claiming authority, 25 of another schema and 8 with
+another request key).
+On this pass's machine, quiet, the search took 15.9 and 17.6 seconds in
+two runs, and the seven searches 96 and 97. The bindings search, 6.8
+seconds in the last pass's measurement, took 9.2 and 10.4 here: this
+machine is not that one.
+
+**AUD-104 (P2), fixed.** `receive()` writes a receipt only as an
+ingress, in its own name, never for a proposal of its own agent. The
+receipt claims no authority and carries four keys. It receives a /2
+proposal only when its check of the inference the proposal names finds
+nothing. `_fold_receipts` asked of a receipt only that its envelope
+parse, that its digest be the envelope's, and that its target be the
+proposal id. So it took a receipt the proposing agent wrote, one in
+another receiver's name, one claiming authority and one carrying another
+key. `pending()` offered each for recovery to resubmit, and `submit()`
+ran it, as the agent's. `submit()` never asked a /2 proposal's inference
+again, so a /2 receipt appended past the gate was submitted on its claim
+alone. The second reader reported the agent's own receipt and the other
+name, and held both, as it held the rest. At 8536473 (scratchpad
+`repro_x1.py`), a receipt by the proposing agent, one in the name
+`someone-else` and one claiming authority `VERIFIED` were each taken,
+and `pending()` offered each for resubmission. A /2 receipt naming an
+inference the log never granted was taken and offered, and `submit()`
+ran it. Now `_fold_receipts` refuses a receipt with other keys than the
+four `receive()` writes, one in another name than its writer's, one its
+proposing agent wrote, and one claiming authority. The history is
+refused, as one holding a receipt whose digest is not its envelope's
+always was. `submit()` asks a /2 proposal's inference again, and refuses
+it if it has no check to ask or the check finds a problem. The second
+reader restates the receipt's keys and authority, and holds none of the
+receipts it reports.
+
+**AUD-105 (P3), fixed.** `ProposalEnvelope.parse` refuses an envelope
+of another schema, over 64 KiB, nested deeper than eight, or carrying
+what looks like a credential. It refuses one from an agent or a source
+that is no name, and one whose context, citations, rationale, parent,
+iteration, creator or request its rules do not take. The ingress then
+refuses the history. `_sub_proposal` restated five of those rules: the
+field set, the authority, the kind, the authority-bearing keys and the
+id. Its comment named that subset. An envelope breaking any other rule
+it held without a word, and one of an unknown kind it reported and held.
+At 8536473, receipts written as the ingress writes them, of an envelope
+of schema `proposal-envelope/9`, of a model run named `not a name!`, of
+71,019 bytes, nested deeper than eight, carrying a secret key, from an
+agent `not a name!`, and at iteration 3 with no parent: the ingress
+refused each history, and the second reader reported nothing and held
+each. Now `_prop_unreadable` restates every rule of the parse those five
+checks do not, with `_prop_request` for each kind's request, and the
+reader holds none of what it reports. Names, ids and credentials are
+restated as character sets and scans, not as the ingress's regular
+expressions. The reader's imports are held to an allow-list, which
+refused `re` when the first form of this correction imported it. And
+the same patterns, run on the same engine, would agree by construction.
+A differential test holds the scan to the ingress's patterns on the
+strings 3,000 derandomized draws make of their parts, other scripts'
+letters and digits and whitespace beyond the ASCII among them.
+
+**Tests.** The search, and in `tests/test_proposal_ingress.py`, placed
+before the governed submission so that a mutation's tests reach them
+early:
+
+- each receipt the ingress never writes, refused by both readers: the
+  agent's own, another name, authority, another key, a key missing (5);
+- a /2 receipt past the gate, never submitted with no check or with a
+  check finding a problem (2);
+- every rule of the parse, broken in a receipt past the gate, refused by
+  both readers for that rule (83);
+- the credential scan against the ingress's patterns (1), and an unknown
+  kind reported with the envelope read on (1);
+- controls, passing before the correction and after it: a receipt by
+  another ingress taken by both, a /2 proposal its check bears out
+  submitted as its agent's, and an envelope at each bound the ingress
+  reads taken by both (17), tokens running into a word among them.
+
+The ingress file now holds 190 cases, 79 of them from before. With the
+search, 191 cases ran on 8536473's code. 93 failed, each with its
+defect's symptom. The ingress took the receipt, or submitted the /2
+proposal. The second reader noted nothing and held the envelope. The
+scan was not there. And the search did not see its first closing receipt
+refused. The other 98 passed: the 79 from before and the 19 controls.
+One control first also asserted that the check was asked, and so
+failed before the correction; that assertion was dropped from it, the
+check's being asked shown by the case in which it refuses. On this
+pass's code all 191 pass.
+The 61 test files that read proposals or the second reader's subsystems,
+these two among them, ran on this pass's code: 3,337 passed and 3
+skipped, each skip environmental (2 for IPv6, 1 for the FEniCSx and FMI
+runtimes). The first form of the correction, which imported `re`, failed
+there the second reader's import allow-list and nothing else.
+
+**Mutations.** Added PI21 to PI27 and SR8 to SR86 to `proposal_ingress`,
+86 entries: the receipt's four checks and the /2 check at submission
+(AUD-104); and on the second reader, holding what it reports, the
+receipt's keys and authority, and each restated rule of the parse, with
+each bound a control holds (AUD-104, AUD-105). Every anchor in all 149
+specs matches its source exactly once on this pass's tree, PV1's among
+them: the submission's check is written so as not to repeat its line.
+By the planner's rule `proposal_ingress` is weighed at its earlier time;
+the plan stays at 70 or 71 minutes a shard, and the planner's comment
+names it.
+
+**Mutation runs.** On this pass's tree:
+
+- `proposal_ingress`, run whole: 116 of 116 killed, in 608 seconds here
+  against its weight of 119. Each of PI21 to PI27 and SR8 to SR86 was
+  killed by a test written for it: 63 by an envelope the ingress cannot
+  read, 9 by an envelope at a bound it reads, 7 by a receipt it never
+  writes, 4 by a /2 receipt past the gate, 2 by the credential scan's
+  differential test and 1 by the unknown kind.
+- every entry on `agent_substrate/reconstruct.py` and
+  `agent_substrate/proposals.py` in the 38 other specs that hold one:
+  392 entries in 45 parts, all killed by a named test.
+
+In all, 508 entries ran on the final code and all were killed. After
+every run the sources were restored byte-identical, verified by
+re-hashing, and no lane's tree was left changed. Each lane ran on a tree
+built from the pass's scripts alone, the code, the tests and the specs,
+verified by its tree hash.
+
+**Read.** At 8536473, `agent_substrate/proposals.py` again, whole, all
+712 lines. Of `agent_substrate/reconstruct.py`, the replay of a receipt
+(`_sub_proposal`, `_sub_proposal_inference`) and the dispatch to it. Of
+the gateway, `binding_problems`, which `submit()` now asks again. Of the
+tests and the specs, the parts their ledger rows name. Each of this
+pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- A /2 receipt appended past the gate is still held as received, by the
+  ingress and by the second reader, which reports its inference. Nothing
+  runs it.
+- A refused history stops the ingress until it is repaired, as a receipt
+  whose digest is wrong always has.
+- Without the signed-event profile a receipt's writer is a claim.
+
+**What is not established.**
+
+- The egress authority, the secret store, the research ledger and the
+  inference gateway's ledger are not held to a load of their history
+  from several writers.
+- The search receives /1 proposals only. A /2 proposal needs a gateway
+  that granted its inference, and the /2 rules are held by the
+  regression tests, not by the search.
+- The credential scan is held to the ingress's patterns on strings drawn
+  from their parts, not on every string.
+- No mutation spec runs the searches, as before. Each new entry is
+  killed by a regression test.
+- Which histories a search draws moves with its source; the counts above
+  are for this source.

@@ -4,7 +4,7 @@ The memory store's search (tests/test_agent_memory.py, the lifecycle from
 several writers) held one projection to a full load after every operation.
 These hold the others that decide against the history they write onto: the
 capability ledger, the policy store, the agent directory, the scheduler, the
-authority store and the idempotency ledger.
+authority store, the idempotency ledger and the proposal ingress.
 
 Three writers, each a projection of its own on one log, write a history
 between them; each catches up from its anchor when it writes and when it is
@@ -18,7 +18,9 @@ operation:
     beside it -- so a writer behind the log decides as the log as it is
     decides (AUD-095, AUD-096, AUD-097, AUD-100), and a refusal costs the
     log nothing but the record a refusal is designed to leave;
-  * the second reader agrees with a fresh load of the whole history.
+  * the second reader agrees with a fresh load of the whole history;
+  * a receipt the ingress never writes, closing a history, is refused by
+    both readers (AUD-104, AUD-105).
 
 The histories are Hypothesis's, derandomized: each search runs the same 200
 histories on every machine.
@@ -26,15 +28,19 @@ histories on every machine.
 from __future__ import annotations
 
 import collections
+import copy
 import json
 import shutil
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate import proposals as PR  # noqa: E402
 from agent_substrate.agents import (  # noqa: E402
     BOOTSTRAP, AgentDirectory, AgentError, AgentRole, PrincipalKind, identity,
 )
@@ -53,7 +59,8 @@ from agent_substrate.policy import (  # noqa: E402
     ANY, Effect, PolicyError, PolicyRequest, PolicyStore, document, rule,
 )
 from agent_substrate.reconstruct import (  # noqa: E402
-    compare, compare_bindings, reconstruct, reconstruct_subsystems,
+    compare, compare_bindings, compare_subsystems, reconstruct,
+    reconstruct_subsystems,
     reconstruct_tasks,
 )
 from agent_substrate.scheduler import (  # noqa: E402
@@ -129,7 +136,8 @@ def _house_ops(st) -> dict:
 
 class _Search:
     """One projection's search. A subclass says how to build, read, write
-    and catch one up; :meth:`run` is the same for all six."""
+    and catch one up; :meth:`run` is the same for all seven, the ingress's
+    closing a history with one step more."""
 
     #: What a refusal raises.
     refusal: tuple = ()
@@ -1232,3 +1240,199 @@ def test_bindings_written_by_several_writers_agree_everywhere(
     agrees with a fresh load, a retried append of a binding included."""
     totals = _search(tmp_path_factory, _Bindings(), _b_history())
     assert totals["writes"] and totals["behind"], totals
+
+
+# ==========================================================================
+# THE PROPOSAL INGRESS
+#
+# Proposals from two agents, received by ingresses under three names, one
+# of them an agent's own, the same proposal by more than one; a receipt
+# appended again past the gate, byte for byte, as a crash-retry appends
+# it; and another subsystem's records between them, which the ingress folds
+# past. A history may close with a receipt the ingress never writes: by the
+# proposing agent, in another's name, claiming authority, or of an envelope
+# the ingress cannot read. Both readers refuse it.
+# ==========================================================================
+_I_AGENTS = ("ai-a", "ai-b")
+_I_NAMES = (PR.INGRESS_ID, "ingress-b", "ai-a")
+_I_FORGED = ("own", "name", "authority", "schema", "request")
+_I_ENVELOPES: dict = {}
+
+
+def _i_envelope(agent: int, n: int) -> dict:
+    """Agent ``agent``'s proposal ``n``: a recorded response under a
+    context of its own."""
+    if (agent, n) not in _I_ENVELOPES:
+        text = (ROOT / "integrations" / "proposals" /
+                "recorded_fixture.jsonl").read_text(encoding="utf-8")
+        hits = [{"path": "STACK.md", "line_start": n + 1,
+                 "line_end": n + 2, "source_sha256": digest("STACK.md"),
+                 "text": f"span {n}", "evidence_status": PR.EVIDENCE_STATUS}]
+        fixture = PR.RecordedFixtureAdapter(text)
+        _I_ENVELOPES[agent, n] = PR.envelope(
+            list(fixture.responses({}))[n % 3],
+            context=PR.assemble_context(
+                "slab", retrieve=lambda q, k: {"hits": hits}),
+            agent_id=_I_AGENTS[agent], adapter=fixture)
+    return _I_ENVELOPES[agent, n]
+
+
+def _i_history():
+    from hypothesis import strategies as st
+    w = st.integers(0, _WRITERS - 1)
+    kinds = {
+        "receive": st.tuples(st.just("receive"), w,
+                             st.sampled_from((0, 0, 1, 2)),
+                             st.integers(0, 1), st.integers(0, 3)),
+        "retry": st.tuples(st.just("retry"), w, st.integers(0, 7)),
+        "foreign": st.tuples(st.just("foreign"), w,
+                             st.sampled_from(_P_IDS)),
+        **_house_ops(st),
+    }
+    forged = st.tuples(st.just("forge"), w, st.sampled_from(_I_FORGED),
+                       st.integers(0, 1), st.integers(0, 3))
+    return st.tuples(
+        _ops(kinds, {"receive": 6, "retry": 2, "foreign": 1, "catch_up": 2,
+                     "reopen": 1}, "receive"),
+        st.one_of(st.none(), forged)).map(
+            lambda t: t[0] + ([t[1]] if t[1] else []))
+
+
+def _i_fixed() -> list:
+    """One proposal received by two writers, the second behind; a retried
+    receipt; and each receipt the ingress never writes, closing the
+    history."""
+    return [[("receive", 0, 0, 0, 0), ("receive", 1, 1, 0, 0),
+             ("retry", 2, 0), ("receive", 2, 2, 1, 1),
+             ("catch_up", 1, "anchored"), ("forge", 0, how, 0, 0)]
+            for how in _I_FORGED]
+
+
+class _Ingress(PR.ProposalIngress):
+    """The ingress, loaded as the harness loads a projection."""
+
+    def load(self):
+        self._catch_up()
+        return self
+
+
+class _Proposals(_Search):
+    refusal = (PR.ProposalRefused,)
+
+    def make(self, log):
+        return _Ingress(log)
+
+    def held(self, p) -> dict:
+        return {"received": {pid: (r["digest"], r["agent_id"], r["kind"],
+                                   r["seq"])
+                             for pid, r in sorted(p._received.items())},
+                "position": (p._folded_through, p._folded_hash)}
+
+    def position(self, p) -> int:
+        return p._folded_through
+
+    def resolve(self, op, fresh):
+        kind = op[0]
+        if kind == "receive":
+            _, w, name, agent, n = op
+            return (kind, w, _I_NAMES[name], _i_envelope(agent, n))
+        if kind == "retry":
+            _, w, i = op
+            receipts = [r for r in _records(fresh.log.path, 0)
+                        if r[1] == PR.ACT_PROPOSAL_RECEIVE]
+            return (kind, w, receipts[i % len(receipts)]
+                    if receipts else None)
+        if kind == "foreign":
+            _, w, pid = op
+            version = len(PolicyStore(fresh.log).load().versions(pid)) + 1
+            return (kind, w, pid, version)
+        return op
+
+    def write(self, p, op) -> None:
+        kind = op[0]
+        if kind == "receive":
+            # an ingress under the name the history gives it; the agent's
+            # own name receives the other agent's proposals, not its own
+            _, _, name, record = op
+            p.actor = name
+            p.receive(record)
+        elif kind == "retry":
+            # past the gate: a receipt appended again, byte for byte
+            _, _, record = op
+            if record is not None:
+                actor, action, target, payload = record
+                p.log.append(actor=actor, action=action, target=target,
+                             payload=payload)
+        elif kind == "foreign":
+            _, _, pid, version = op
+            PolicyStore(p.log).load().publish(
+                _p_doc(pid, version, Effect.ALLOW, False), actor="ops")
+
+    def catch_up(self, p, route) -> None:
+        if route == "full":
+            p._anchor = None
+        p._catch_up()
+
+    def agree(self, fresh, sub, path) -> None:
+        assert not sub.anomalies, sub.anomalies
+        held = {pid: {"digest": r["digest"], "agent_id": r["agent_id"],
+                      "kind": r["kind"]}
+                for pid, r in fresh._received.items()}
+        assert compare_subsystems({"proposals": held}, sub) == ()
+        # every field the two readers both hold
+        assert held == sub.proposals
+
+    def run(self, d, ops) -> collections.Counter:
+        forged = ops[-1] if ops[-1][0] == "forge" else None
+        n = super().run(d, ops[:-1] if forged else ops)
+        if forged is not None:
+            self.forge(d / "log.jsonl", forged)
+            n["forged"] += 1
+        return n
+
+    def forge(self, path, op) -> None:
+        """A receipt the ingress never writes, appended past the gate: the
+        ingress refuses the history, along either route, and the second
+        reader reports the receipt and holds what it held before it."""
+        _, _, how, agent, n = op
+        rec = copy.deepcopy(_i_envelope(agent, n))
+        if how == "schema":
+            rec["schema"] = "proposal-envelope/9"
+        elif how == "request":
+            rec["request"]["extra"] = 1
+        rec = PR.seal(rec)
+        actor = rec["agent_id"] if how == "own" else PR.INGRESS_ID
+        payload = {"envelope": rec, "envelope_digest": digest(rec),
+                   "received_by": "someone-else" if how == "name" else actor,
+                   "authority": "VERIFIED" if how == "authority"
+                   else PR.AUTHORITY}
+        anchored, whole = self.load(path), self.load(path)
+        before = reconstruct_subsystems(EventLog(path)).proposals
+        ev = EventLog(path).append(actor=actor,
+                                   action=PR.ACT_PROPOSAL_RECEIVE,
+                                   target=rec["proposal_id"],
+                                   payload=payload)
+        with pytest.raises(PR.ProposalRefused):
+            PR.received(EventLog(path))
+        with pytest.raises(PR.ProposalRefused):
+            anchored._catch_up()
+        whole._anchor = None
+        with pytest.raises(PR.ProposalRefused):
+            whole._catch_up()
+        sub = reconstruct_subsystems(EventLog(path))
+        assert [a for a in sub.anomalies
+                if a.startswith(f"seq {ev.seq}: ")], sub.anomalies
+        assert sub.proposals == before
+
+
+def test_proposals_received_by_several_writers_agree_everywhere(
+        tmp_path_factory):
+    """Wave B. Every ingress holds what a load of the history up to its own
+    position holds, after every operation; each receipt decides as an
+    ingress just loaded decides; the second reader agrees with a fresh
+    load; and a receipt the ingress never writes, closing a history, is
+    refused by both readers (AUD-104, AUD-105)."""
+    totals = _search(tmp_path_factory, _Proposals(), _i_history(),
+                     fixed=_i_fixed())
+    assert totals["writes"] and totals["behind"] and totals["forged"], \
+        totals

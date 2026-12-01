@@ -4238,9 +4238,10 @@ def _sub_context(ev, p: dict, out) -> None:
 
 #: The proposal envelope, restated rather than imported from
 #: agent_substrate.proposals: its closed field set, the one authority value it
-#: may carry, how its id is derived, and the keys that would make it a claim
-#: about authority. If the ingress and this reader drift apart, the
-#: divergence is the finding.
+#: may carry, how its id is derived, the keys that would make it a claim
+#: about authority, every other rule the ingress reads an envelope by, and
+#: the receipt the ingress writes (AUD-104, AUD-105). If the ingress and this
+#: reader drift apart, the divergence is the finding.
 _PROP_FIELDS = frozenset({
     "schema", "proposal_id", "kind", "agent_id", "source", "context",
     "request", "rationale_sha256", "parent_proposal_id", "iteration",
@@ -4256,6 +4257,45 @@ _PROP_FORBIDDEN = frozenset({
     "decision", "transition", "signature", "signed", "evidence",
     "verification", "authority_state", "out_dir", "output_path",
     "write_path", "canonical"})
+_PROP_SCHEMA_V1 = "proposal-envelope/1"
+#: The parse's bounds: the canonical bytes of an envelope, and its nesting.
+_PROP_MAX_BYTES = 64 * 1024
+_PROP_MAX_DEPTH = 8
+#: A tuple, as the ingress's: asked of any JSON value, an object or a list
+#: among them, membership compares and never hashes.
+_PROP_ADAPTERS = ("recorded-fixture", "external-client", "inference-gateway")
+_PROP_GATEWAY = "inference-gateway"
+_PROP_REQUEST_KEYS = {
+    "MODEL_RUN": frozenset({"model_id", "model_version", "parameters"}),
+    "SIMULATION_PLAN": frozenset({"steps"}),
+    "RETRY": frozenset({"retry_of"}),
+    "DIAGNOSTIC": frozenset({"question", "subject"}),
+    "CODE_PATCH": frozenset({"patch_sha256", "files", "summary"}),
+    "HYPOTHESIS": frozenset({"hypothesis_id", "statement", "prediction",
+                             "depends_on"}),
+    "CONCLUDE": frozenset({"hypothesis_id", "summary"}),
+    "ABSTAIN": frozenset({"reason"}),
+}
+_PROP_SOURCE_KEYS = frozenset({"adapter", "provider", "model"})
+_PROP_CONTEXT_KEYS = frozenset({"digest", "retrieved"})
+_PROP_CITATION_KEYS = frozenset({"path", "line_start", "line_end",
+                                 "source_sha256"})
+_PROP_CREATED_KEYS = frozenset({"adapter_version", "input_digest"})
+_PROP_INFERENCE_KEYS = frozenset({"request_id", "attempt", "response_sha256",
+                                  "context_manifest_digest"})
+#: The four keys of the receipt the ingress writes, and no other.
+_PROP_RECEIPT_KEYS = frozenset({"envelope", "envelope_digest", "received_by",
+                                "authority"})
+#: The characters of a name, and of the tokens a credential is made of:
+#: ASCII, as the ingress's patterns are. Restated as sets and scans, not as
+#: its patterns run on the same engine.
+_PROP_UPPER = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+_PROP_UPPER_DIGIT = _PROP_UPPER | frozenset("0123456789")
+_PROP_ALNUM = _PROP_UPPER_DIGIT | frozenset("abcdefghijklmnopqrstuvwxyz")
+_PROP_NAME_CHARS = _PROP_ALNUM | frozenset("._@/-")
+_PROP_KEY_CHARS = _PROP_ALNUM | frozenset("_-")
+_PROP_BEARER_CHARS = _PROP_ALNUM | frozenset("._~+/=-")
+_PROP_SLACK_CHARS = _PROP_ALNUM | frozenset("-")
 
 
 def _prop_keys(obj, found: set) -> None:
@@ -4267,6 +4307,249 @@ def _prop_keys(obj, found: set) -> None:
     elif isinstance(obj, list):
         for v in obj:
             _prop_keys(v, found)
+
+
+def _prop_name(value) -> bool:
+    """An ASCII letter or digit, then up to 127 of those or of '._@/-'."""
+    return (isinstance(value, str) and 0 < len(value) <= 128
+            and value[0] in _PROP_ALNUM
+            and all(c in _PROP_NAME_CHARS for c in value))
+
+
+def _prop_id(value, prefix: str) -> bool:
+    """``prefix`` and a sha-256 digest: a proposal's id, a request's."""
+    return (isinstance(value, str) and value.startswith(prefix)
+            and _is_digest(value[len(prefix):]))
+
+
+def _prop_word(text: str, i: int) -> bool:
+    """Whether the character at ``i`` is a word's: a letter or a digit, in
+    any script, or the underscore. Outside the text it is not."""
+    return 0 <= i < len(text) and (text[i].isalnum() or text[i] == "_")
+
+
+def _prop_run(text: str, i: int, chars: frozenset, enough: int) -> int:
+    """How many characters from ``i`` on are in ``chars``, counted up to
+    ``enough``."""
+    n = 0
+    while n < enough and i + n < len(text) and text[i + n] in chars:
+        n += 1
+    return n
+
+
+def _prop_credential(text: str) -> bool:
+    """Whether ``text`` carries what the ingress takes for a credential: a
+    secret key, a private key's armour, a bearer token, an access key id, a
+    GitHub, Slack or Google token. Where the ingress asks for a word to
+    begin there, a word character before the token makes it none."""
+    for i in range(len(text)):
+        if text.startswith("sk-", i) and _prop_run(
+                text, i + 3, _PROP_KEY_CHARS, 16) == 16:
+            return True
+        if text.startswith("-----BEGIN ", i):
+            j = i + 11
+            while True:
+                if text.startswith("PRIVATE KEY-----", j):
+                    return True
+                if j < len(text) and (text[j] == " "
+                                      or text[j] in _PROP_UPPER):
+                    j += 1
+                    continue
+                break
+        if _prop_word(text, i - 1):
+            continue
+        if text.startswith("Bearer", i):
+            j = i + 6
+            while j < len(text) and text[j].isspace():
+                j += 1
+            if j > i + 6 and _prop_run(
+                    text, j, _PROP_BEARER_CHARS, 16) == 16:
+                return True
+        if (text.startswith("AKIA", i)
+                and _prop_run(text, i + 4, _PROP_UPPER_DIGIT, 17) == 16
+                and not _prop_word(text, i + 20)):
+            return True
+        if (text.startswith("gh", i) and text[i + 2:i + 3] in tuple("pousr")
+                and text.startswith("_", i + 3)
+                and _prop_run(text, i + 4, _PROP_ALNUM, 20) == 20):
+            return True
+        if (text.startswith("xox", i) and text[i + 3:i + 4] in tuple("abpr")
+                and text.startswith("-", i + 4)
+                and _prop_run(text, i + 5, _PROP_SLACK_CHARS, 10) == 10):
+            return True
+        if text.startswith("AIza", i) and _prop_run(
+                text, i + 4, _PROP_KEY_CHARS, 30) == 30:
+            return True
+    return False
+
+
+def _prop_text(value) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= 2000
+
+
+def _prop_walk(obj, depth: int = 0) -> "str | None":
+    """Bounded nesting, and no credential in a key or a string."""
+    if depth > _PROP_MAX_DEPTH:
+        return f"nested deeper than {_PROP_MAX_DEPTH}"
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(k, str) and _prop_credential(k):
+                return "a key carries what looks like a credential"
+            why = _prop_walk(v, depth + 1)
+            if why is not None:
+                return why
+    elif isinstance(obj, list):
+        for v in obj:
+            why = _prop_walk(v, depth + 1)
+            if why is not None:
+                return why
+    elif isinstance(obj, str) and _prop_credential(obj):
+        return "a string carries what looks like a credential"
+    return None
+
+
+def _prop_request(kind: str, req) -> "str | None":
+    """Why a request of ``kind`` is not one the ingress reads."""
+    if not isinstance(req, dict) or set(req) != _PROP_REQUEST_KEYS[kind]:
+        return f"a {kind} request whose keys are not its kind's"
+    if kind == "MODEL_RUN":
+        if not (_prop_name(req["model_id"])
+                and _prop_name(req["model_version"])):
+            return "a model run naming no model"
+        if not isinstance(req["parameters"], dict):
+            return "a model run whose parameters are no object"
+    elif kind == "SIMULATION_PLAN":
+        steps = req["steps"]
+        if not isinstance(steps, list) or not 1 <= len(steps) <= 32:
+            return "a plan of no 1 to 32 runs"
+        for st in steps:
+            why = _prop_request("MODEL_RUN", st)
+            if why is not None:
+                return why
+    elif kind == "RETRY":
+        retry_of = req["retry_of"]
+        if not _prop_id(retry_of, "prop-"):
+            return "a retry of no proposal id"
+    elif kind == "DIAGNOSTIC":
+        if not (_prop_text(req["question"]) and _prop_text(req["subject"])):
+            return "a question or subject of no 1 to 2000 characters"
+    elif kind == "CODE_PATCH":
+        if not _is_digest(req["patch_sha256"]):
+            return "a patch not carried by its digest"
+        files = req["files"]
+        if not isinstance(files, list) or not all(
+                isinstance(f, str) and f and not f.startswith("/")
+                and ".." not in f.split("/") for f in files):
+            return "a patch naming its files by no relative path"
+        if not isinstance(req["summary"], str) or len(req["summary"]) > 2000:
+            return "a patch summary of more than 2000 characters"
+    elif kind == "HYPOTHESIS":
+        if not _prop_name(req["hypothesis_id"]):
+            return "a hypothesis named by no name"
+        if not _prop_text(req["statement"]):
+            return "a statement of no 1 to 2000 characters"
+        if not isinstance(req["prediction"], dict):
+            return "a prediction that is no object"
+        deps = req["depends_on"]
+        if not isinstance(deps, list) or len(deps) > 32 or not all(
+                _prop_name(d) for d in deps):
+            return "a hypothesis depending on no 32 names"
+    elif kind == "CONCLUDE":
+        if not _prop_name(req["hypothesis_id"]):
+            return "a conclusion naming no hypothesis"
+        if not _prop_text(req["summary"]):
+            return "a summary of no 1 to 2000 characters"
+    elif kind == "ABSTAIN":
+        if not _prop_text(req["reason"]):
+            return "a reason of no 1 to 2000 characters"
+    return None
+
+
+def _prop_unreadable(env: dict) -> "str | None":
+    """Why the ingress cannot read ``env``, its fields being its schema's:
+    each rule its parse reads an envelope by, but the four noted on their
+    own (authority, kind, authority-bearing keys, and the id)."""
+    import json
+    schema = env["schema"]
+    if schema not in (_PROP_SCHEMA_V1, _PROP_SCHEMA_V2):
+        return f"schema {schema!r} is neither envelope schema"
+    try:
+        size = len(json.dumps(env, sort_keys=True, ensure_ascii=True,
+                              separators=(",", ":"), allow_nan=False))
+    except (TypeError, ValueError):
+        size = 0                     # not canonical: noted on its own
+    if size > _PROP_MAX_BYTES:
+        return f"{size} bytes, over {_PROP_MAX_BYTES}"
+    why = _prop_walk(env)
+    if why is not None:
+        return why
+    if not _prop_name(env["agent_id"]):
+        return "an agent_id that is no name"
+    src = env["source"]
+    if not isinstance(src, dict) or set(src) != _PROP_SOURCE_KEYS:
+        return "a source whose keys are not a source's"
+    if src["adapter"] not in _PROP_ADAPTERS:
+        return f"adapter {src['adapter']!r} is none the ingress takes"
+    if (src["adapter"] == _PROP_GATEWAY) != (schema == _PROP_SCHEMA_V2):
+        return "only the inference gateway's proposals are /2, and all are"
+    if schema == _PROP_SCHEMA_V2:
+        inf = env["inference"]
+        if not isinstance(inf, dict) or set(inf) != _PROP_INFERENCE_KEYS:
+            return "an inference whose keys are not an inference's"
+        rid, n = inf["request_id"], inf["attempt"]
+        if not _prop_id(rid, "infer-"):
+            return "an inference naming no request id"
+        if isinstance(n, bool) or not isinstance(n, int) \
+                or not 1 <= n <= 1000:
+            return "an inference attempt outside 1 to 1000"
+        if not (_is_digest(inf["response_sha256"])
+                and _is_digest(inf["context_manifest_digest"])):
+            return "an inference naming its response or context by no digest"
+    for k in ("provider", "model"):
+        if src[k] is not None and not _prop_name(src[k]):
+            return f"a source {k} that is no name or null"
+    ctx = env["context"]
+    if not isinstance(ctx, dict) or set(ctx) != _PROP_CONTEXT_KEYS:
+        return "a context whose keys are not a context's"
+    if not _is_digest(ctx["digest"]):
+        return "a context named by no digest"
+    cites = ctx["retrieved"]
+    if not isinstance(cites, list) or len(cites) > 64:
+        return "a context of no 64 citations"
+    for c in cites:
+        if not isinstance(c, dict) or set(c) != _PROP_CITATION_KEYS:
+            return "a citation whose keys are not a citation's"
+        path = c["path"]
+        if not isinstance(path, str) or path.startswith("/") \
+                or ".." in path.split("/"):
+            return "a citation by no relative path"
+        lines = (c["line_start"], c["line_end"])
+        if any(isinstance(n, bool) or not isinstance(n, int)
+               for n in lines) or not 1 <= lines[0] <= lines[1]:
+            return "a citation of no line range"
+        if not _is_digest(c["source_sha256"]):
+            return "a citation naming its source by no digest"
+    if not _is_digest(env["rationale_sha256"]):
+        return "a rationale carried by no digest"
+    parent, it = env["parent_proposal_id"], env["iteration"]
+    if parent is not None and not _prop_id(parent, "prop-"):
+        return "a parent that is no proposal id"
+    if isinstance(it, bool) or not isinstance(it, int) \
+            or not 0 <= it <= 10_000:
+        return "an iteration outside 0 to 10000"
+    if (parent is None) != (it == 0):
+        return "iteration 0 without a parent, and only iteration 0"
+    cb = env["created_by"]
+    if not isinstance(cb, dict) or set(cb) != _PROP_CREATED_KEYS:
+        return "a created_by whose keys are not its own"
+    if not _prop_name(cb["adapter_version"]):
+        return "an adapter version that is no name"
+    if not _is_digest(cb["input_digest"]):
+        return "an input named by no digest"
+    kind = env["kind"]
+    if isinstance(kind, str) and kind in _PROP_REQUEST_KEYS:
+        return _prop_request(kind, env["request"])
+    return None                      # an unknown kind is noted on its own
 
 
 def _sub_proposal(ev, p: dict, out) -> None:
@@ -4283,6 +4566,12 @@ def _sub_proposal(ev, p: dict, out) -> None:
         return
     if env.get("schema") == _PROP_SCHEMA_V2:
         _sub_proposal_inference(ev, env, out)
+    # Past here every note is a refusal: an envelope the ingress cannot read
+    # and a receipt it never writes are reported and not held (AUD-104,
+    # AUD-105). A /2 proposal whose inference the log does not bear out is
+    # reported above and held, as the ingress holds it; the ingress refuses
+    # to submit it.
+    noted = len(out.anomalies)
     if env.get("authority") != _PROP_AUTHORITY:
         _note(out, ev, f"a proposal claiming authority "
                        f"{env.get('authority')!r}")
@@ -4294,6 +4583,9 @@ def _sub_proposal(ev, p: dict, out) -> None:
     if bad:
         _note(out, ev, f"a proposal carrying authority-bearing keys "
                        f"{sorted(bad)}")
+    why = _prop_unreadable(env)
+    if why is not None:
+        _note(out, ev, f"a proposal envelope the ingress cannot read: {why}")
     body = {k: v for k, v in env.items() if k != "proposal_id"}
     try:
         want = "prop-" + _sci_json_digest(body)
@@ -4316,6 +4608,15 @@ def _sub_proposal(ev, p: dict, out) -> None:
     if ev.actor == env.get("agent_id"):
         _note(out, ev, "the proposing agent wrote its own receipt; only "
                        "the ingress receives")
+    if set(p) != _PROP_RECEIPT_KEYS:
+        _note(out, ev, f"a receipt carrying unknown "
+                       f"{sorted(set(p) - _PROP_RECEIPT_KEYS)}, missing "
+                       f"{sorted(_PROP_RECEIPT_KEYS - set(p))}")
+    if p.get("authority") != _PROP_AUTHORITY:
+        _note(out, ev, f"a receipt claiming authority "
+                       f"{p.get('authority')!r}")
+    if len(out.anomalies) > noted:
+        return
     prior = out.proposals.get(pid)
     if prior is not None and prior["digest"] != whole:
         _note(out, ev, f"{pid} received again with different content")

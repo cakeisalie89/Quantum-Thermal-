@@ -447,6 +447,7 @@
     "mutation_specs": [],
     "tests": [
      "tests/test_agent_authority_boundaries.py",
+     "tests/test_agent_writers.py",
      "tests/test_inference_gateway.py",
      "tests/test_proposal_ingress.py",
      "tests/test_refused_fold.py",
@@ -2007,6 +2008,7 @@
      "tests/test_adversarial_controls.py",
      "tests/test_agent_incremental.py",
      "tests/test_agent_long_horizon.py",
+     "tests/test_agent_writers.py",
      "tests/test_authenticated_history.py",
      "tests/test_decision_proof.py",
      "tests/test_gate_b_acceptance.py",
@@ -6927,7 +6929,8 @@
    "path": "tests/test_agent_writers.py",
    "risk": "LOW",
    "runtime_dependencies": [
-    "hypothesis"
+    "hypothesis",
+    "pytest"
    ],
    "subsystem": "tests",
    "trust_boundary": "verification only",
@@ -8390,6 +8393,7 @@
    "path": "tests/test_proposal_ingress.py",
    "risk": "LOW",
    "runtime_dependencies": [
+    "hypothesis",
     "pytest"
    ],
    "subsystem": "tests",

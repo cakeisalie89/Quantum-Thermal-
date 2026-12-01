@@ -3438,6 +3438,74 @@
    "mutations": [
     "tools/mutations/agent_idempotency.json: I21 to I29"
    ]
+  },
+  {
+   "id": "AUD-104",
+   "title": "The proposal ingress took receipts its receive() never writes -- the proposing agent's own, one in another receiver's name, one claiming authority, one carrying another key -- and recovery resubmitted each as the agent's; a /2 receipt appended past the gate was submitted on a provenance claim nothing had checked",
+   "severity": "P2",
+   "subsystem": "the proposal ingress (receipts and submission)",
+   "files": [
+    {
+     "path": "agent_substrate/proposals.py",
+     "lines": "_fold_receipts, ProposalIngress.submit"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_proposal"
+    }
+   ],
+   "behavior": "receive() writes a receipt only as an ingress, in its own name, never for its own proposal, claiming no authority, with four keys; and it receives a /2 proposal only when its check of the inference the proposal names finds nothing. _fold_receipts asked of a receipt only that its envelope parse, its digest be the envelope's and its target the proposal id. It took a receipt the proposing agent wrote, one in another receiver's name, one claiming authority and one carrying another key; pending() offered each for recovery to resubmit, and submit() ran it, as the agent's. submit() never asked a /2 proposal's inference again, so a /2 receipt appended past the gate was submitted on its claim alone. The second reader reported the agent's own receipt and the other name, and held both, as it held the rest.",
+   "invariant": "What the ingress folds as received is what its receive() writes, and a /2 proposal runs only as what its recorded inference said.",
+   "mechanism": "The fold read the envelope by the gate's rules but not the receipt; the gate's checks were made once, at receive(), and a receipt that never passed the gate was read as one that had. Found reading the ingress beside the second reader; the ingress's Wave B search (tests/test_agent_writers.py), written after, fails on it at 8536473 at its first closing receipt.",
+   "reproduction": "scratchpad repro_x1.py, at 918e25f, at 8536473's tree and on this pass's; and the ingress's search, which fails at 8536473",
+   "observed": "At 8536473: a receipt written by the proposing agent, one in the name 'someone-else' and one claiming authority VERIFIED -- the ingress takes each, and pending() offers it for resubmission; the second reader reports the first two and holds all three. A /2 receipt naming an inference this log never granted -- the ingress takes it, pending() offers it, and submit() runs it; the second reader reports the inference.",
+   "expected": "The ingress refuses a history holding a receipt its receive() never writes, as it refuses one whose digest is not its envelope's, and the second reader reports the receipt and does not hold it; submit() refuses a /2 proposal its ingress cannot check, or whose check finds a problem.",
+   "correction": "_fold_receipts refuses a receipt carrying other keys than the four receive() writes, one in another name than its writer's, one its proposing agent wrote, and one claiming authority. submit() asks a /2 proposal's inference again, refusing it with no check to ask or a problem found. The second reader restates the receipt's keys and authority, and holds none of the receipts it reports.",
+   "regression_tests": [
+    "tests/test_proposal_ingress.py::test_a_receipt_the_ingress_never_writes_is_refused_by_both",
+    "tests/test_proposal_ingress.py::test_a_receipt_by_another_ingress_is_taken_by_both",
+    "tests/test_proposal_ingress.py::test_a_v2_receipt_past_the_gate_is_never_submitted_unchecked",
+    "tests/test_proposal_ingress.py::test_a_v2_proposal_its_check_bears_out_is_submitted",
+    "tests/test_agent_writers.py::test_proposals_received_by_several_writers_agree_everywhere"
+   ],
+   "residual_risk": "A /2 receipt past the gate is still held as received, by the ingress and by the second reader, which reports its inference; it is refused when submitted. A refused history stops the ingress until it is repaired, as a receipt whose digest is wrong always has. Without the signed-event profile a receipt's writer is a claim.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/proposal_ingress.json: PI21 to PI27, SR8 to SR10"
+   ]
+  },
+  {
+   "id": "AUD-105",
+   "title": "The second reader restated five of the rules the ingress reads a proposal envelope by, and held, without a word, envelopes the ingress refuses to read",
+   "severity": "P3",
+   "subsystem": "second reader (proposal receipts)",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_proposal, _prop_unreadable, _prop_request, _prop_walk, _prop_credential"
+    }
+   ],
+   "behavior": "ProposalEnvelope.parse refuses an envelope of another schema, over 64 KiB, nested deeper than eight, carrying what looks like a credential, from an agent or a source that is no name, or with a context, citations, rationale, parent, iteration, creator or request its rules do not take; the ingress then refuses the history. _sub_proposal restated the field set, the authority, the kind, the authority-bearing keys and the id. It held an envelope breaking any other rule without a word, and one of an unknown kind it reported and held.",
+   "invariant": "The second reader reports, and does not hold, an envelope the ingress cannot read.",
+   "mechanism": "Its comment named the subset it restated; the rest was left to the first reader, which a second reader exists to check. Found reading the parse beside the second reader; the ingress's search fails on it at 8536473 at a closing receipt of another schema.",
+   "reproduction": "scratchpad repro_x1.py, at 918e25f, at 8536473's tree and on this pass's; and the ingress's search, which fails at 8536473",
+   "observed": "At 8536473, receipts written as the ingress writes them, of an envelope of schema 'proposal-envelope/9', of a model run named 'not a name!', of 71,019 bytes, nested deeper than eight, carrying 'sk-' and 24 more, from an agent 'not a name!', at iteration 3 with no parent -- the ingress refuses each history; the second reader reports nothing and holds each.",
+   "expected": "The second reader reports each as an envelope the ingress cannot read, for the rule it breaks, and does not hold it.",
+   "correction": "_prop_unreadable restates every rule of the parse those four checks do not, and the reader holds none of what it reports. Names, ids and credentials are restated as character sets and scans, not as the ingress's patterns: the reader's imports are held to an allow-list, and the same patterns on the same engine would agree by construction. A differential test holds the scan to the ingress's patterns on strings made of their parts.",
+   "regression_tests": [
+    "tests/test_proposal_ingress.py::test_an_envelope_the_ingress_cannot_read_is_refused_by_both",
+    "tests/test_proposal_ingress.py::test_an_envelope_at_the_ingress_bounds_is_taken_by_both",
+    "tests/test_proposal_ingress.py::test_the_second_reader_takes_for_a_credential_what_the_ingress_does",
+    "tests/test_proposal_ingress.py::test_an_unknown_kind_is_reported_and_the_envelope_read_on",
+    "tests/test_agent_writers.py::test_proposals_received_by_several_writers_agree_everywhere"
+   ],
+   "residual_risk": "The credential scan restates the ingress's patterns, their word boundaries by Python's own letters and digits; the differential test draws strings from the patterns' parts, not from every string. A model run's parameters stay free-form, as the ingress takes them.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/proposal_ingress.json: SR11 to SR86"
+   ]
   }
  ]
 }
