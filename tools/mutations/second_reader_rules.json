@@ -1,6 +1,6 @@
 {
  "title": "What a capture is, who the second reader asks about each record, and rules it had stated more widely than the primaries",
- "note": "AUD-062 to AUD-067. A capture is the runner's, made while its task executes, in the origin view, the duplicate's answer, the second reader's task replay and the decision proof (SR1 to SR8); an authenticator given to the second reader reaches the task and subsystem replays it consults (SR9 to SR13); a HUMAN is admitted by the bootstrap or an active human (SR14, SR15); a move from a state the replay does not have is refused (SR16, SR17); a policy version is an integer (SR18); an allowed read asks of every ancestor (SR19, SR20). tests/test_second_reader_rules.py holds each.",
+ "note": "AUD-062 to AUD-067. A capture is the runner's, made while its task executes, in the origin view, the duplicate's answer, the second reader's task replay and the decision proof (SR1 to SR8); an authenticator given to the second reader reaches the task and subsystem replays it consults (SR9 to SR13); a HUMAN is admitted by the bootstrap or an active human (SR14, SR15); a move from a state the replay does not have is refused (SR16, SR17); a policy version is an integer (SR18); an allowed read asks of every ancestor (SR19, SR20). tests/test_second_reader_rules.py holds each; SR29-SR36 a grant read by its body's digest, its identity before its position, in the second reader and in the form both stores write (AUD-106).",
  "suites": [
   "tests/test_second_reader_rules.py"
  ],
@@ -200,6 +200,62 @@
    "find": "            (\"updated_seq\", lv.updated_seq, rc[\"updated_seq\"]),\n            # Decided by two implementations",
    "replace": "            # Decided by two implementations",
    "rationale": "the two readers part on where a record last moved unseen"
+  },
+  {
+   "name": "SR29_reader_grant_digest_unasked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if p.get(\"grant_digest\") != whole:\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant whose stated digest is not its body's is held"
+  },
+  {
+   "name": "SR30_reader_grant_retry_is_a_rebinding",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if prior[\"digest\"] == whole:\n            return                          # a retried append of the same\n",
+   "replace": "        if False:\n            return                          # a retried append of the same\n",
+   "rationale": "a grant appended again is reported as re-issued with other terms"
+  },
+  {
+   "name": "SR31_reader_grant_id_beside_its_body",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    gid = grant.get(\"grant_id\")\n",
+   "replace": "    gid = grant.get(\"grant_id\") or p.get(\"grant_id\")\n",
+   "rationale": "a body naming no grant_id is read by the id beside it"
+  },
+  {
+   "name": "SR32_reader_grant_position_true",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if isinstance(issued, bool) or issued != ev.seq:\n",
+   "replace": "    if issued != ev.seq:\n",
+   "rationale": "a grant issued at True is read as issued at 1"
+  },
+  {
+   "name": "SR33_reader_grant_position_optional",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    issued = grant.get(\"issued_seq\")\n",
+   "replace": "    issued = grant.get(\"issued_seq\", ev.seq)\n",
+   "rationale": "a grant naming no position is read as issued where it lands"
+  },
+  {
+   "name": "SR34_reader_grant_position_unasked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if isinstance(issued, bool) or issued != ev.seq:\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant's position is not asked"
+  },
+  {
+   "name": "SR35_egress_store_takes_another_form",
+   "path": "agent_substrate/netauth.py",
+   "find": "                if rec != g.body():\n",
+   "replace": "                if False:\n",
+   "rationale": "the egress authority takes a body in another form than it writes"
+  },
+  {
+   "name": "SR36_secret_store_takes_another_form",
+   "path": "agent_substrate/secrets.py",
+   "find": "        if p[\"grant\"] != g.body():\n",
+   "replace": "        if False:\n",
+   "rationale": "the secret store takes a body in another form than it writes"
   }
  ]
 }

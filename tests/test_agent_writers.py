@@ -4,7 +4,8 @@ The memory store's search (tests/test_agent_memory.py, the lifecycle from
 several writers) held one projection to a full load after every operation.
 These hold the others that decide against the history they write onto: the
 capability ledger, the policy store, the agent directory, the scheduler, the
-authority store, the idempotency ledger and the proposal ingress.
+authority store, the idempotency ledger, the proposal ingress and the
+egress authority.
 
 Three writers, each a projection of its own on one log, write a history
 between them; each catches up from its anchor when it writes and when it is
@@ -40,6 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate import netauth as N  # noqa: E402
 from agent_substrate import proposals as PR  # noqa: E402
 from agent_substrate.agents import (  # noqa: E402
     BOOTSTRAP, AgentDirectory, AgentError, AgentRole, PrincipalKind, identity,
@@ -136,7 +138,7 @@ def _house_ops(st) -> dict:
 
 class _Search:
     """One projection's search. A subclass says how to build, read, write
-    and catch one up; :meth:`run` is the same for all seven, the ingress's
+    and catch one up; :meth:`run` is the same for all eight, the ingress's
     closing a history with one step more."""
 
     #: What a refusal raises.
@@ -1436,3 +1438,129 @@ def test_proposals_received_by_several_writers_agree_everywhere(
                      fixed=_i_fixed())
     assert totals["writes"] and totals["behind"] and totals["forged"], \
         totals
+
+
+# ==========================================================================
+# THE EGRESS AUTHORITY
+#
+# Egress grants issued by two issuers over two hosts, under ids that come
+# again; revoked by their issuers and by others; requests decided and
+# recorded against them, by writers behind the log; a grant appended again
+# past the gate, byte for byte, as a crash-retry appends it; and another
+# subsystem's records between them.
+# ==========================================================================
+_E_IDS = ("e0", "e1", "e2")
+_E_WHO = ("root", "ops")
+_E_HOSTS = ("api.example.org", "data.example.org")
+
+
+def _e_grant(gid, host):
+    return N.grant(grant_id=gid, subject="ann", task_id="t1",
+                   tool_id="fetch", schemes=["https"], hosts=[host],
+                   ports=[443], methods=["GET"])
+
+
+def _e_history():
+    from hypothesis import strategies as st
+    w = st.integers(0, _WRITERS - 1)
+    kinds = {
+        "issue": st.tuples(st.just("issue"), w, st.sampled_from(_E_IDS),
+                           st.sampled_from(_E_WHO),
+                           st.sampled_from(_E_HOSTS)),
+        "revoke": st.tuples(st.just("revoke"), w, st.sampled_from(_E_IDS),
+                            st.sampled_from(_E_WHO)),
+        "request": st.tuples(st.just("request"), w,
+                             st.sampled_from(_E_HOSTS)),
+        "retry": st.tuples(st.just("retry"), w, st.integers(0, 7)),
+        "foreign": st.tuples(st.just("foreign"), w,
+                             st.sampled_from(_P_IDS)),
+        **_house_ops(st),
+    }
+    return _ops(kinds, {"issue": 4, "revoke": 2, "request": 3, "retry": 2,
+                        "foreign": 1, "catch_up": 2, "reopen": 1}, "issue")
+
+
+class _Egress(_Search):
+    refusal = (N.NetworkError,)
+
+    def make(self, log):
+        return N.NetworkAuthority(log)
+
+    def held(self, p) -> dict:
+        return {"grants": {gid: (g.digest(), p._granted_by.get(gid))
+                           for gid, g in sorted(p._grants.items())},
+                "revoked": sorted(p._revoked),
+                "calls": dict(sorted(p._service_calls.items())),
+                "position": (p._folded_through, p._folded_hash)}
+
+    def position(self, p) -> int:
+        return p._folded_through
+
+    def resolve(self, op, fresh):
+        kind = op[0]
+        if kind == "retry":
+            _, w, i = op
+            grants = [r for r in _records(fresh.log.path, 0)
+                      if r[1] == N.ACT_NET_GRANT and not r[3].get("revoke")]
+            return (kind, w, grants[i % len(grants)] if grants else None)
+        if kind == "foreign":
+            _, w, pid = op
+            version = len(PolicyStore(fresh.log).load().versions(pid)) + 1
+            return (kind, w, pid, version)
+        return op
+
+    def write(self, p, op) -> None:
+        kind = op[0]
+        if kind == "issue":
+            _, _, gid, who, host = op
+            p.issue(_e_grant(gid, host), actor=who)
+        elif kind == "revoke":
+            _, _, gid, who = op
+            p.revoke(gid, actor=who, reason="rotated")
+        elif kind == "request":
+            # decided, and decided again under the lock where it is
+            # recorded: never refused, always written
+            _, _, host = op
+            req = N.NetworkRequest(actor="ann", task_id="t1",
+                                   tool_id="fetch",
+                                   target=N.parse_target(
+                                       f"https://{host}/v1"))
+            p.record(req, p.authorize(req), actor="ann")
+        elif kind == "retry":
+            # past the gate: a grant appended again, byte for byte, its
+            # position the first record's
+            _, _, record = op
+            if record is not None:
+                actor, action, target, payload = record
+                p.log.append(actor=actor, action=action, target=target,
+                             payload=payload)
+        elif kind == "foreign":
+            _, _, pid, version = op
+            PolicyStore(p.log).load().publish(
+                _p_doc(pid, version, Effect.ALLOW, False), actor="ops")
+
+    def catch_up(self, p, route) -> None:
+        if route == "full":
+            p._fold_anchor = None
+        p._fold_new()
+
+    def agree(self, fresh, sub, path) -> None:
+        assert not sub.anomalies, sub.anomalies
+        # every field the two readers both hold of a grant
+        assert {gid: (e["digest"], e["granted_by"],
+                      e["revoked_seq"] is not None)
+                for gid, e in sub.net_grants.items()} == {
+            gid: (g.digest(), fresh._granted_by.get(gid),
+                  gid in fresh._revoked)
+            for gid, g in fresh._grants.items()}
+
+
+def test_egress_written_by_several_writers_agrees_everywhere(
+        tmp_path_factory):
+    """Wave B. Every egress authority holds what a load of the history up to
+    its own position holds, after every operation; each issue, revocation
+    and recorded decision decides as an authority just loaded decides; and
+    the second reader agrees with a fresh load, a grant appended again
+    included (AUD-106)."""
+    totals = _search(tmp_path_factory, _Egress(), _e_history())
+    assert totals["writes"] and totals["behind"], totals

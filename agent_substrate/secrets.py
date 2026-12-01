@@ -806,6 +806,11 @@ class SecretStore(DecidedWriter):
             raise SecretError(
                 f"seq {ev.seq}: secret grant claims digest "
                 f"{str(claimed)[:12]} but hashes to {g.digest()[:12]}")
+        if p["grant"] != g.body():
+            # The form issue() writes, and only that (AUD-106).
+            raise SecretError(
+                f"seq {ev.seq}: secret grant {g.grant_id!r} is not recorded "
+                "in the form its store writes it")
         existing = self._grants.get(g.grant_id)
         if existing is not None:
             if existing.digest() != g.digest():

@@ -1039,6 +1039,14 @@ class NetworkAuthority(DecidedWriter):
                         f"seq {ev.seq}: egress grant claims digest "
                         f"{str(claimed)[:12]} but hashes to "
                         f"{g.digest()[:12]}")
+                if rec != g.body():
+                    # The form issue() writes, and only that: a body in
+                    # another form, under the digest of the grant read from
+                    # it, was taken as a grant its record does not state
+                    # (AUD-106).
+                    raise NetworkError(
+                        f"seq {ev.seq}: egress grant {g.grant_id!r} is not "
+                        "recorded in the form its store writes it")
                 existing = self._grants.get(g.grant_id)
                 if existing is not None:
                     if existing.digest() != g.digest():

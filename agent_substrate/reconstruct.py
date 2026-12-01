@@ -3994,31 +3994,50 @@ def _sub_grant(ev, p: dict, out, table: dict, what: str) -> None:
     if not isinstance(grant, dict):
         _note(out, ev, f"{what}.grant carries no grant body")
         return
-    # WHERE A GRANT STARTS IS THE LOG'S TO SAY.
-    #
-    # Restated here for secrets in particular: that store had no reducer at
-    # all until recently, so for a long time this reader was the ONLY thing
-    # that would have looked at a secret.grant record. It is a second opinion
-    # again rather than the sole one, and the rule belongs in both.
-    issued = grant.get("issued_seq")
-    if issued is not None and issued != ev.seq:
-        _note(out, ev, f"{what} grant {grant.get('grant_id')!r} claims "
-                       f"issued_seq {issued!r} at seq {ev.seq}; it would "
-                       "predate its own record")
+    # WHAT A GRANT IS: its body, by its digest. Both stores refuse a record
+    # whose stated digest is not its body's; this reader held it (AUD-106).
+    try:
+        whole = _sci_json_digest(grant)
+    except (TypeError, ValueError):
+        _note(out, ev, f"{what} grant body is not canonical JSON")
         return
-    gid = grant.get("grant_id") or p.get("grant_id")
+    if p.get("grant_digest") != whole:
+        _note(out, ev, f"{what} grant {grant.get('grant_id')!r} states a "
+                       "digest that is not its body's")
+        return
+    # Its id is the body's: the payload's beside it names nothing a store
+    # reads (AUD-106).
+    gid = grant.get("grant_id")
     if not isinstance(gid, str) or not gid:
         _note(out, ev, f"{what} grant names no grant_id")
         return
+    # IDENTITY FIRST, then position, as both stores ask: a retried append
+    # carries the first record's position, and asked its position first it
+    # read as backdated (AUD-106).
     prior = table.get(gid)
     if prior is not None:
-        if prior["digest"] == p.get("grant_digest"):
+        if prior["digest"] == whole:
             return                          # a retried append of the same
         _note(out, ev, f"{what} grant {gid!r} is re-issued with different "
                        "terms; the live grant would be replaced by one "
                        "nobody reviewed")
         return
-    table[gid] = {"grant_id": gid, "digest": p.get("grant_digest"),
+    # WHERE A GRANT STARTS IS THE LOG'S TO SAY.
+    #
+    # Restated here for secrets in particular: that store had no reducer at
+    # all until recently, so for a long time this reader was the ONLY thing
+    # that would have looked at a secret.grant record. It is a second opinion
+    # again rather than the sole one, and the rule belongs in both. A grant
+    # names its position, an int and not True, which equals 1: a body naming
+    # none is refused by both stores, the egress authority's because the
+    # digest it checks is of a body that names one (AUD-106).
+    issued = grant.get("issued_seq")
+    if isinstance(issued, bool) or issued != ev.seq:
+        _note(out, ev, f"{what} grant {gid!r} claims "
+                       f"issued_seq {issued!r} at seq {ev.seq}; it would "
+                       "predate its own record")
+        return
+    table[gid] = {"grant_id": gid, "digest": whole,
                   "issued_seq": ev.seq, "revoked_seq": None,
                   "granted_by": ev.actor, "body": grant}
 

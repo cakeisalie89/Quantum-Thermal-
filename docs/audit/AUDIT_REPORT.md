@@ -58,7 +58,7 @@ git.
 
 ## 2. Findings register
 
-One hundred and five findings. Severity follows the register's scale: P0 is an
+One hundred and seven findings. Severity follows the register's scale: P0 is an
 authority bypass or integrity failure, P3 is information for the owner.
 
 | ID | Sev | Established | Resolution | In brief |
@@ -168,6 +168,8 @@ authority bypass or integrity failure, P3 is information for the owner.
 | AUD-103 | P2 | REPRODUCED | FIXED | the second reader asked a repeated binding its position before its identity: it read the ledger's own retried append as backdated, and took silently repeats and bindings the ledger refuses |
 | AUD-104 | P2 | REPRODUCED | FIXED | the proposal ingress took receipts its receive() never writes, the proposing agent's own among them, and recovery resubmitted each as the agent's; a /2 receipt past the gate was submitted on a claim nothing had checked |
 | AUD-105 | P3 | REPRODUCED | FIXED | the second reader restated five of the rules the ingress reads an envelope by, and held, without a word, envelopes the ingress refuses to read |
+| AUD-106 | P2 | REPRODUCED | FIXED | the second reader asked a repeated egress or secret grant its position before its identity, and never asked a grant's digest of its body: it read either store's retried append as backdated, and held grants both refuse |
+| AUD-107 | P3 | REPRODUCED | OPEN | the second reader restates none of a grant's parse, and holds a grant body the stores refuse for its content or form, stated under its own digest |
 
 **How far each is established.** REPRODUCED means shown failing by a
 test or a script; CONFIRMED means established by reading, not executed.
@@ -541,12 +543,13 @@ The audit restored none of it.
 | AUD-103 | The second reader replays a binding by the ledger's rules: identity first, the whole binding, and what the ledger cannot read reported | `_replay_binding`, `compare_bindings` |
 | AUD-104 | The ingress folds only receipts its receive() writes, and submits a /2 proposal only as its recorded inference said, checked then | `_fold_receipts`, `ProposalIngress.submit`, `_sub_proposal` |
 | AUD-105 | The second reader reads an envelope by every rule the ingress does, and holds none of what it reports | `_sub_proposal`, `_prop_unreadable`, `_prop_request`, `_prop_credential` |
+| AUD-106 | A grant is read by its body's digest, its identity before its position, and recorded in the form its store writes | `_sub_grant`, `NetworkAuthority.apply`, `SecretStore.apply` |
 
 ## 7. Owner decisions
 
 **Fixable here, and fixed.** AUD-002 to AUD-009, AUD-011 to
 AUD-018, AUD-020 to AUD-034, AUD-036 to AUD-039, and AUD-041 to
-AUD-074, AUD-076 to AUD-078, and AUD-080 to AUD-105. For AUD-011 and AUD-017 the mechanism is what was
+AUD-074, AUD-076 to AUD-078, and AUD-080 to AUD-106. For AUD-011 and AUD-017 the mechanism is what was
 fixed, and it holds where a reader is given a registry. Provisioning the
 production registry is the owner action below.
 

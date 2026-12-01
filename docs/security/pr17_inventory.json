@@ -996,6 +996,7 @@
      "tests/test_scheduler_replay_rules.py",
      "tests/test_scientific_authority_replay.py",
      "tests/test_scientific_identity.py",
+     "tests/test_second_reader_rules.py",
      "tests/test_signed_append_lifecycle.py",
      "tests/test_task_execution_phase.py",
      "tests/test_task_projection_records.py",
@@ -1840,6 +1841,7 @@
      "tools/mutations/decided_appends.json",
      "tools/mutations/egress_perimeter.json",
      "tools/mutations/role_authority.json",
+     "tools/mutations/second_reader_rules.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/unknown_actions.json"
     ],
@@ -1851,6 +1853,7 @@
      "tests/test_agent_second_reader.py",
      "tests/test_agent_secrets.py",
      "tests/test_agent_snapshot_coherence.py",
+     "tests/test_agent_writers.py",
      "tests/test_authenticated_history.py",
      "tests/test_decided_appends.py",
      "tests/test_egress_perimeter.py",
@@ -1860,6 +1863,7 @@
      "tests/test_repo_contract.py",
      "tests/test_role_authority.py",
      "tests/test_second_reader_audit_actions.py",
+     "tests/test_second_reader_rules.py",
      "tests/test_t2_closure.py",
      "tests/test_unknown_actions.py"
     ]
@@ -2434,6 +2438,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
      "tools/mutations/role_authority.json",
+     "tools/mutations/second_reader_rules.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/unknown_actions.json"
     ],
@@ -2450,6 +2455,7 @@
      "tests/test_refused_fold.py",
      "tests/test_role_authority.py",
      "tests/test_second_reader_audit_actions.py",
+     "tests/test_second_reader_rules.py",
      "tests/test_t2_closure.py",
      "tests/test_unknown_actions.py"
     ]

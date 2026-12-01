@@ -3506,6 +3506,72 @@
    "mutations": [
     "tools/mutations/proposal_ingress.json: SR11 to SR86"
    ]
+  },
+  {
+   "id": "AUD-106",
+   "title": "The second reader asked a repeated egress or secret grant its position before its identity, and never asked a grant's stated digest of its body: it read either store's retried append as backdated, and held grants both stores refuse",
+   "severity": "P2",
+   "subsystem": "second reader (egress and secret grants); both grant stores",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_grant"
+    },
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "NetworkAuthority.apply"
+    },
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "SecretStore.apply"
+    }
+   ],
+   "behavior": "Both grant stores, the egress authority's and the secret store's, refuse a grant record whose stated digest is not the digest of the grant they read from it, ask a second record of a granted id its identity first and take a byte-identical one as a replay, and ask only a new grant whether it names its own position, an int. _sub_grant, one function for both, asked the position first, so it read either store's retried append, which carries the first record's position, as backdated. It never asked a stated digest, so it held a grant whose digest was not its body's. It read a grant's id from beside its body when the body named none, took a position of True at seq 1, and took a grant naming no position. Asking the digest of the body as written showed one more case: the egress authority took a body in another form than it writes, under the digest of the grant it read from it.",
+   "invariant": "The second reader takes the grants the stores take, and reports the grants they refuse; and a grant record is its body, by its digest.",
+   "mechanism": "The order the idempotency ledger's correction (AUD-103) had to reverse in its own replay, here in the replay both grant stores share; and a digest that was stored as stated and never recomputed. Found reading the egress authority's fold beside the second reader; the egress authority's Wave B search (tests/test_agent_writers.py), written after, fails on it at 29aff0b at its first retried grant.",
+   "reproduction": "scratchpad repro_y1.py (egress) and repro_y2.py (secrets), at 29aff0b and on this pass's tree; repro_y3.py for the form; and the egress authority's search, which fails at 29aff0b",
+   "observed": "At 29aff0b, for each store: a grant issued through the store and appended again byte for byte -- the store takes it, the second reader reports 'claims issued_seq 0 at seq 1; it would predate its own record'. A grant whose stated digest is all zeros -- the store refuses the history, the second reader holds the grant and reports nothing. With the second reader asking the body's digest, an egress body naming its host in upper case, under the digest of the grant read from it -- the authority took it, the reader refused it.",
+   "expected": "Both readers take a retried append, and both refuse a grant whose stated digest is not its body's, a body naming no id, a position of True or none, and a body in another form than its store writes.",
+   "correction": "_sub_grant asks a grant its body's digest, takes its id from the body, asks identity first -- the same digest is a retry, another is a rebinding -- and asks only a new grant its position, an int and not True, as both stores do. Both stores now refuse a grant record whose body is not the grant they read from it, so a body is its own digest wherever a store takes it. Four tests of the reader's grant rules, whose grants stated a digest no body had or no position, now state both; their assertions are unchanged.",
+   "regression_tests": [
+    "tests/test_second_reader_rules.py::test_a_retried_grant_append_is_taken_by_both",
+    "tests/test_second_reader_rules.py::test_a_grant_whose_stated_digest_is_not_its_bodys_is_refused_by_both",
+    "tests/test_second_reader_rules.py::test_a_grant_issued_at_true_is_refused_by_both",
+    "tests/test_second_reader_rules.py::test_a_grant_whose_id_is_only_beside_its_body_is_refused_by_both",
+    "tests/test_second_reader_rules.py::test_a_grant_naming_no_position_is_refused_by_both",
+    "tests/test_second_reader_rules.py::test_a_grant_not_in_its_stores_form_is_refused_by_both",
+    "tests/test_agent_writers.py::test_egress_written_by_several_writers_agrees_everywhere"
+   ],
+   "residual_risk": "The second reader does not restate a grant's parse: a body the stores refuse for its content or form, stated under its own digest, it holds (AUD-107).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR29 to SR36"
+   ]
+  },
+  {
+   "id": "AUD-107",
+   "title": "The second reader restates none of a grant's parse: an egress or secret grant body the stores refuse for its content or its form, stated under its own digest, it holds without a word",
+   "severity": "P3",
+   "subsystem": "second reader (egress and secret grants)",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_grant"
+    }
+   ],
+   "behavior": "grant_from_record in each store refuses a body with unknown or missing fields, ids that are no names, schemes, ports, methods, address classes, pinned addresses or paths its rules do not take, or an expiry before the grant's start, and normalises hosts, paths and the rest; with AUD-106's correction a body not in that form is refused too. The second reader asks a body its digest, its id and its position, and nothing of its content.",
+   "invariant": "The second reader reports, and does not hold, a grant the stores refuse.",
+   "mechanism": "The grant rules were left to the stores, which a second reader exists to check, as the proposal envelope's were (AUD-105). Found reading the egress grant's parse after AUD-106.",
+   "reproduction": "scratchpad repro_y3.py, at 29aff0b and on this pass's tree",
+   "observed": "On this pass's tree: an egress grant naming its host in upper case, under its own digest, and one naming port 70000, under its own digest -- the authority refuses each history; the second reader holds each and reports nothing.",
+   "expected": "The second reader reports such a grant as one the stores cannot read, and does not hold it.",
+   "correction": "Not made in this pass. Restating the egress grant's parse needs the IP literals and path forms the store reads with ipaddress and pathlib, which the reader's import allow-list does not hold; it is the next pass's.",
+   "regression_tests": [],
+   "residual_risk": "Until it is made, a forged grant the stores refuse reads as a grant to the second reader; the stores refuse the history.",
+   "verification": "REPRODUCED",
+   "resolution": "OPEN",
+   "mutations": []
   }
  ]
 }

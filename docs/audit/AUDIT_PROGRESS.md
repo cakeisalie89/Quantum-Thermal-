@@ -6693,3 +6693,164 @@ pass's changes was written and reviewed as a diff.
   killed by a regression test.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, twenty-sixth pass: the egress authority held to a full load (Wave B, part 7; AUD-106 and AUD-107)
+
+Wave B of the campaign is memory and replay. The twenty-fifth pass held
+the proposal ingress and left four projections not held to a load of
+their history from several writers. This pass holds the egress
+authority, which decides what a task may send over the network. Reading
+its fold beside the second reader found AUD-106, in the replay the
+egress authority and the secret store share. The authority's search,
+written after, fails on it at 29aff0b. It is fixed. AUD-107, found after
+it, is recorded open.
+
+**Hosted CI at 29aff0b.** Read at 22:52 UTC: all 44 check runs completed
+and passed, in eight workflow runs, both mutation-matrices aggregates
+among them. The push runs are 46742751941, 46742751389, 46742751543,
+46742751444 and 46742751464, and the pull request's are 46742767987,
+46742768108 and 46742767941. Gate I is met at 29aff0b. The shards took
+56 to 97 minutes from the start of their job to its end, against a plan
+of 70 or 71 minutes of specs. Shard 1, which holds `proposal_ingress`
+and its 86 new entries, took 81 minutes in the push run and 77 in the
+pull request's. Four of the pull request's shards waited 13 to 33
+minutes for a runner before they began.
+
+**The search.** `tests/test_agent_writers.py` gains an eighth search,
+`_Egress`, on the same harness. Three writers, each an egress authority
+holding its own anchor, issue grants over two hosts under ids that come
+again, for two issuers. They revoke them, by their issuers and by
+others. They decide requests to either host and record the decision,
+which is decided again under the lock where it is written. A grant is
+appended again past the gate, byte for byte, as a crash-retry appends
+it, carrying the first record's position. And another subsystem's
+records fall between them. After every operation each writer holds what
+a load of the history up to its own position holds. Each write decides
+as an authority just loaded beside it decides. And the second reader
+agrees with a fresh load on every field of a grant both hold. On the
+test's seeds the search makes 1,709 writes, 920 of them by a writer
+behind the log, with 224 catch-ups and 88 reopens. Written: 412 grants,
+254 grants appended again, 44 revocations by their issuers, 365 recorded
+decisions (225 allowed and 140 denied) and 134 records of another
+subsystem. Refused: 344 grants under an id in force, and 156
+revocations, of a grant not issued (116), by another than its issuer
+(33) and of one revoked already (7).
+On this pass's machine, quiet, the search took 10.7 and 11.7 seconds in
+two runs.
+
+**AUD-106 (P2), fixed.** Both grant stores, the egress authority's and
+the secret store's, refuse a grant record whose stated digest is not the
+digest of the grant they read from it. They ask a second record of a
+granted id its identity first, and take a byte-identical one as a
+replay. They ask only a new grant whether it names its own position, an
+int. `_sub_grant`, one function for both, asked the position first. So
+it read either store's retried append, which carries the first record's
+position, as backdated. It never asked a stated digest, so it held a
+grant whose digest was not its body's. It read a grant's id from beside
+its body when the body named none, took a position of True at seq 1, and
+took a grant naming no position. At 29aff0b, for each store (scratchpad
+`repro_y1.py`, `repro_y2.py`): a grant issued through the store and
+appended again was taken by the store, and the second reader reported
+`claims issued_seq 0 at seq 1; it would predate its own record`. A grant
+whose stated digest was all zeros was refused by the store and held by
+the second reader, which reported nothing. `_sub_grant` now asks a grant
+its body's digest, takes its id from the body, and asks identity first:
+the same digest is a retry, another a rebinding. Only a new grant is
+asked its position, an int and not True.
+
+Asking the digest of the body as written showed one more case
+(`repro_y3.py`): the egress authority took a body in another form than
+it writes, such as a host in upper case, under the digest of the grant
+it read from it, which the corrected reader refused. A grant record is a
+body its store wrote, and both stores now refuse one whose body is not
+the grant they read from it. So a body is its own digest wherever a
+store takes it, and the two readers ask the same question of it.
+
+**AUD-107 (P3), open.** `grant_from_record` in each store refuses a body
+with unknown or missing fields, or with ids, schemes, ports, methods,
+address classes, pinned addresses or paths its rules do not take. It
+refuses an expiry before the grant's start, and, with AUD-106's
+correction, a body not in its form. The second reader asks a body its
+digest, its id and its position, and nothing of its content. On this
+pass's tree an egress grant naming its host in upper case, and one
+naming port 70000, each under its own digest, are refused by the
+authority and held by the second reader, which reports nothing.
+Restating the egress grant's parse needs the IP literals and the path
+forms the store reads with `ipaddress` and `pathlib`. The reader's
+import allow-list holds neither. The restatement is the next pass's.
+
+**Tests.** The search, and in `tests/test_second_reader_rules.py`, for
+each store:
+
+- a retried append, taken by both readers;
+- a stated digest not the body's, a position of True, an id only beside
+  the body, no position, and a body in another form than its store
+  writes, each refused by both readers.
+
+Four tests of the second reader's grant rules in
+`tests/test_agent_second_reader.py` built their grants with a digest no
+body had (`"d" * 64`, `"e" * 64`), or with no position, or with a
+position the record did not land at. The corrected reader refuses such a
+grant, as both stores do, so the four failed on its first form. Their
+fixtures now state the body's digest and the position the record lands
+at; their assertions are unchanged. Of the 171 cases these two files and
+the search make, 13 fail on 29aff0b's code, each with its defect's
+symptom: the reader reported the retry, held the others, and the search
+saw its first retried grant reported. The other 158 pass, the four
+fixtures among them. On this pass's code all 171 pass. The 21 test files
+that touch grants passed on it, but for 4 environmental skips.
+
+**Mutations.** Added SR29 to SR36 to `second_reader_rules`: the digest
+unasked; a retry taken for a rebinding; the id read from beside the
+body; a position of True taken; a position not asked, or taken where the
+record lands; and each store taking a body in another form. Every anchor
+in all 149 specs matches its source exactly once on this pass's tree,
+D13 and R27, on the grant replay's rebinding and revocation rules, among
+them.
+
+**Mutation runs.** On this pass's code:
+
+- `second_reader_rules`, run whole: 36 of 36 killed, in 756 seconds,
+  each of SR29 to SR36 by a test written for it.
+- `agent_second_reader`, whose suite holds the four repaired fixtures,
+  run whole: 129 of 129 killed, in 1,591 seconds.
+- every entry on `agent_substrate/reconstruct.py`,
+  `agent_substrate/netauth.py` and `agent_substrate/secrets.py` in the
+  40 other specs that hold one: 475 entries in 48 parts, all killed by a
+  named test.
+
+In all, 640 entries ran on the final code and all were killed. After
+every run the sources were restored byte-identical, verified by
+re-hashing, and no lane's tree was left changed. Each lane ran on a tree
+built from the pass's scripts alone, the code, the tests and the specs,
+verified by its tree hash.
+
+**Read.** At 29aff0b, of `agent_substrate/netauth.py`, the grant fold,
+`issue`, `revoke` and `_authorize_revoke`, `authorize` and `record`,
+`grant`, `grant_from_record` and the host and path normalisers. Of
+`agent_substrate/secrets.py`, the grant fold, `grant`,
+`grant_from_record` and `issue`. Of `agent_substrate/reconstruct.py`,
+`_sub_grant` and the dispatch to it. Of the tests and the specs, the
+parts their ledger rows name. Each of this pass's changes was written
+and reviewed as a diff.
+
+**Observations, not changed.**
+
+- The revocation rules agree: only a grant's issuer withdraws it, and a
+  revocation of a grant never issued is refused by the store and
+  reported by the reader.
+- A recorded decision is decided again under the lock: in the search,
+  every decision a writer behind the log recorded was the one a writer
+  just loaded recorded beside it.
+
+**What is not established.**
+
+- AUD-107, above.
+- The secret store, the research ledger and the inference gateway's
+  ledger are not held to a load of their history from several writers.
+  The secret store's grants share AUD-106's correction and its tests.
+- The search contracts no service, so no quota is drawn down.
+- No mutation spec runs the searches, as before. Each new entry is
+  killed by a regression test.
+- Which histories a search draws moves with its source; the counts above
+  are for this source.

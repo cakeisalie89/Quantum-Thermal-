@@ -908,3 +908,162 @@ def test_a_move_whose_payload_states_neither_keeps_both_for_both(tmp_path):
     assert (r.records["r1"]["policy_id"],
             r.records["r1"]["stale_reason"]) == ("p0", "a dependency moved")
     assert rc.compare(held, r) == ()
+
+
+# ------------------- AUD-106: a grant asked its identity before its position
+#
+# Both grant stores, the egress authority's and the secret store's, ask a
+# second record of a granted id its identity first -- its digest -- and only
+# a new grant its position; and they refuse a record whose stated digest is
+# not its body's. The second reader, one function for both, asked the
+# position first, and so read either store's retried append as backdated;
+# and it held, without a word, a grant whose stated digest was not its
+# body's.
+
+from agent_substrate import netauth as N  # noqa: E402
+from agent_substrate import secrets as SS  # noqa: E402
+from agent_substrate.canonical import digest  # noqa: E402
+
+KINDS = ("network", "secret")
+
+
+def _issue(kind, log):
+    """``g1``, issued through its store onto an empty log: at seq 0."""
+    if kind == "network":
+        N.NetworkAuthority(log).load().issue(N.grant(
+            grant_id="g1", subject="ann", task_id="t1", tool_id="fetch",
+            schemes=["https"], hosts=["example.org"], ports=[443],
+            methods=["GET"]), actor="root")
+    else:
+        st = SS.SecretStore(log=log).load()
+        st.register("api-key", "v" * 24)
+        st.issue(SS.grant(grant_id="g1", subject="ann", task_id="t1",
+                          tool_id="fetch", secret_id="api-key",
+                          purposes=["auth"]), actor="root")
+    (ev,) = log.read()
+    return ev
+
+
+def _refused(kind, log) -> bool:
+    try:
+        (N.NetworkAuthority(log) if kind == "network"
+         else SS.SecretStore(log=log)).load()
+    except (N.NetworkError, SS.SecretError):
+        return True
+    return False
+
+
+def _table(kind, recon):
+    return recon.net_grants if kind == "network" else recon.secret_grants
+
+
+def _another(first, **body):
+    """A second grant record beside ``first``'s: its body changed by
+    ``body``, stated under the digest of what it then is."""
+    grant = {**first.payload["grant"], **body}
+    grant = {k: v for k, v in grant.items() if v is not KeyError}
+    return dict(first.payload, grant=grant, grant_digest=digest(grant))
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_retried_grant_append_is_taken_by_both(tmp_path, kind):
+    """Byte for byte, carrying the first record's position, as a crash-retry
+    appends it: a replay to the store, read as backdated here."""
+    log = EventLog(tmp_path / "log.jsonl")
+    first = _issue(kind, log)
+    log.append(actor=first.actor, action=first.action, target=first.target,
+               payload=first.payload)
+    assert not _refused(kind, log)
+    recon = rc.reconstruct_subsystems(log)
+    assert not recon.anomalies, recon.anomalies
+    assert _table(kind, recon)["g1"]["issued_seq"] == first.seq == 0
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_grant_whose_stated_digest_is_not_its_bodys_is_refused_by_both(
+        tmp_path, kind):
+    log = EventLog(tmp_path / "log.jsonl")
+    first = _issue(kind, log)
+    payload = dict(_another(first, grant_id="g2", issued_seq=1),
+                   grant_digest="0" * 64)
+    log.append(actor="root", action=first.action, target="t1",
+               payload=payload)
+    assert _refused(kind, log)
+    recon = rc.reconstruct_subsystems(log)
+    assert any("states a digest that is not its body's" in a
+               for a in recon.anomalies), recon.anomalies
+    assert "g2" not in _table(kind, recon)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_grant_issued_at_true_is_refused_by_both(tmp_path, kind):
+    """At seq 1, where True equals the position in Python."""
+    log = EventLog(tmp_path / "log.jsonl")
+    first = _issue(kind, log)
+    log.append(actor="root", action=first.action, target="t1",
+               payload=_another(first, grant_id="g2", issued_seq=True))
+    assert log.read()[-1].seq == 1
+    assert _refused(kind, log)
+    recon = rc.reconstruct_subsystems(log)
+    assert any("predate its own record" in a for a in recon.anomalies), \
+        recon.anomalies
+    assert "g2" not in _table(kind, recon)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_grant_whose_id_is_only_beside_its_body_is_refused_by_both(
+        tmp_path, kind):
+    """The payload's grant_id names nothing a store reads."""
+    log = EventLog(tmp_path / "log.jsonl")
+    first = _issue(kind, log)
+    payload = dict(_another(first, grant_id=KeyError, issued_seq=1),
+                   grant_id="g2")
+    log.append(actor="root", action=first.action, target="t1",
+               payload=payload)
+    assert _refused(kind, log)
+    recon = rc.reconstruct_subsystems(log)
+    assert any("names no grant_id" in a for a in recon.anomalies), \
+        recon.anomalies
+    assert "g2" not in _table(kind, recon)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_grant_naming_no_position_is_refused_by_both(tmp_path, kind):
+    """Under its own digest, at seq 0: the secret store refuses a grant
+    naming no position, and the egress authority refuses it as a body whose
+    digest is not the grant's, which names one."""
+    log = EventLog(tmp_path / "log.jsonl")
+    first = _issue(kind, log)
+    scratch = EventLog(tmp_path / "other.jsonl")
+    scratch.append(actor="root", action=first.action, target="t1",
+                   payload=_another(first, issued_seq=KeyError))
+    assert scratch.read()[-1].seq == 0
+    assert _refused(kind, scratch)
+    recon = rc.reconstruct_subsystems(scratch)
+    assert any("predate its own record" in a for a in recon.anomalies), \
+        recon.anomalies
+    assert "g1" not in _table(kind, recon)
+
+
+@pytest.mark.parametrize("kind, field, value", [
+    ("network", "hosts", ["EXAMPLE.org"]),
+    ("secret", "purposes", ["sign", "auth"]),
+], ids=["network", "secret"])
+def test_a_grant_not_in_its_stores_form_is_refused_by_both(tmp_path, kind,
+                                                            field, value):
+    """Under the digest of the grant its store reads from it, which is not
+    its own: the store took it, as another grant than its record states."""
+    log = EventLog(tmp_path / "log.jsonl")
+    first = _issue(kind, log)
+    body = dict(first.payload["grant"], grant_id="g2", issued_seq=1,
+                **{field: value})
+    read = (N if kind == "network" else SS).grant_from_record(body)
+    assert read.body() != body
+    log.append(actor="root", action=first.action, target="t1",
+               payload=dict(first.payload, grant=body,
+                            grant_digest=read.digest()))
+    assert _refused(kind, log)
+    recon = rc.reconstruct_subsystems(log)
+    assert any("states a digest that is not its body's" in a
+               for a in recon.anomalies), recon.anomalies
+    assert "g2" not in _table(kind, recon)
