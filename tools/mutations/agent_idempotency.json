@@ -146,6 +146,69 @@
       "find": "        if len(runs) <= 1:",
       "replace": "        if True:",
       "rationale": "a task that ran the work twice under one identity passes audit, so 'it did not run twice' stops being checkable from the log"
+    },
+    {
+      "name": "I21_the_second_reader_asks_a_binding_its_position_first",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    scope = (ev.actor, tool_id, key)\n    prior = bindings.get(scope)\n    if prior is not None:\n",
+      "replace": "    if claimed_seq != ev.seq:\n        out.anomalies.append(\n            f\"seq {ev.seq}: binding claims bound_seq {claimed_seq!r}\")\n        return\n    scope = (ev.actor, tool_id, key)\n    prior = bindings.get(scope)\n    if prior is not None:\n",
+      "rationale": "the ledger's own retried append, carrying the first record's position, reads here as backdated (AUD-103)"
+    },
+    {
+      "name": "I22_a_repeat_is_not_asked_its_job",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if (prior[\"task_id\"], prior[\"request_digest\"], prior[\"job_id\"],\n                prior[\"bound_seq\"]) == (task_id, request_digest, job_id,\n                                        claimed_seq):\n",
+      "replace": "        if (prior[\"task_id\"], prior[\"request_digest\"],\n                prior[\"bound_seq\"]) == (task_id, request_digest,\n                                        claimed_seq):\n",
+      "rationale": "a repeat naming another job, which the ledger refuses as a rebinding, is taken here as the binding's retry"
+    },
+    {
+      "name": "I23_a_repeat_is_not_asked_its_position",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if (prior[\"task_id\"], prior[\"request_digest\"], prior[\"job_id\"],\n                prior[\"bound_seq\"]) == (task_id, request_digest, job_id,\n                                        claimed_seq):\n",
+      "replace": "        if (prior[\"task_id\"], prior[\"request_digest\"],\n                prior[\"job_id\"]) == (task_id, request_digest, job_id):\n",
+      "rationale": "a repeat at its own position, which the ledger refuses, is taken here as the binding's retry"
+    },
+    {
+      "name": "I24_the_second_reader_takes_any_request_identity",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not _is_digest(request_digest):\n",
+      "replace": "    if False:\n",
+      "rationale": "a binding whose request identity is no digest, which the ledger refuses to read, is projected here"
+    },
+    {
+      "name": "I25_the_second_reader_takes_any_job",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(job_id, str):\n",
+      "replace": "    if False:\n",
+      "rationale": "a binding whose job is no str, which the ledger refuses to read, is projected here"
+    },
+    {
+      "name": "I26_a_bool_is_a_position",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(claimed_seq, int) or isinstance(claimed_seq, bool):\n",
+      "replace": "    if not isinstance(claimed_seq, int):\n",
+      "rationale": "a position of True, which the ledger refuses, equals seq 1 here"
+    },
+    {
+      "name": "I27_compare_bindings_does_not_diff_the_job",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                          (\"job_id\", a.job_id, b[\"job_id\"]),\n                          (\"bound_seq\", a.bound_seq, b[\"bound_seq\"])):",
+      "replace": "                          (\"bound_seq\", a.bound_seq, b[\"bound_seq\"])):",
+      "rationale": "the two readers part on a binding's job unseen"
+    },
+    {
+      "name": "I28_the_second_reader_records_the_payloads_job",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        \"job_id\": job_id, \"bound_seq\": ev.seq,\n    }",
+      "replace": "        \"job_id\": p.get(\"job_id\"), \"bound_seq\": ev.seq,\n    }",
+      "rationale": "a binding naming no job is held here with none, where the ledger holds the empty one"
+    },
+    {
+      "name": "I29_a_new_binding_may_claim_another_position",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if claimed_seq != ev.seq:\n        out.anomalies.append(\n            f\"seq {ev.seq}: binding claims bound_seq {claimed_seq!r}, which \"",
+      "replace": "    if False:\n        out.anomalies.append(\n            f\"seq {ev.seq}: binding claims bound_seq {claimed_seq!r}, which \"",
+      "rationale": "a new binding naming an earlier position than its own is projected here, backdated"
     }
   ]
 }

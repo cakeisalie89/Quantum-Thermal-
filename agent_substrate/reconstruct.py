@@ -5149,29 +5149,56 @@ def _replay_binding(ev, p: dict, bindings: dict, out) -> None:
             f"appended by {ev.actor!r}; a lookup answered for the claimed "
             "owner would hand one actor another's task")
         return
-    claimed_seq = p.get("bound_seq")
-    if claimed_seq is not None and claimed_seq != ev.seq:
+    # What the ledger refuses to read, restated (AUD-103): a request
+    # identity not derived from canonical bytes, a job that is not a str,
+    # a position that is not an int.
+    if not _is_digest(request_digest):
+        out.anomalies.append(
+            f"seq {ev.seq}: idempotency binding's request_digest is not a "
+            "sha-256 digest")
+        return
+    job_id = p.get("job_id", "")
+    if not isinstance(job_id, str):
+        out.anomalies.append(
+            f"seq {ev.seq}: idempotency binding's job_id is not a str")
+        return
+    claimed_seq = p.get("bound_seq", ev.seq)
+    if not isinstance(claimed_seq, int) or isinstance(claimed_seq, bool):
+        out.anomalies.append(
+            f"seq {ev.seq}: idempotency binding's bound_seq is not an int")
+        return
+
+    # IDENTITY FIRST, then position: the ledger's order, and its reason. A
+    # retried append of a binding in force carries the first record's
+    # position; asked of its position first, it read here as backdated,
+    # while the ledger took it. And the identity is the whole binding --
+    # its job and its position too -- where this took any record naming
+    # the same task and request, which the ledger refuses (AUD-103).
+    scope = (ev.actor, tool_id, key)
+    prior = bindings.get(scope)
+    if prior is not None:
+        if (prior["task_id"], prior["request_digest"], prior["job_id"],
+                prior["bound_seq"]) == (task_id, request_digest, job_id,
+                                        claimed_seq):
+            return                       # a retried append of the same bind
+        out.anomalies.append(
+            f"seq {ev.seq}: idempotency key {key!r} for {tool_id!r} is "
+            f"rebound: the binding at seq {prior['bound_seq']} names task "
+            f"{prior['task_id']!r}, job {prior['job_id']!r}, and this record "
+            f"task {task_id!r}, job {job_id!r} at seq {claimed_seq}; a "
+            "record that is not the binding's retry rebinds it, and every "
+            "later resubmission of the original request would resolve to "
+            "the new work")
+        return
+    if claimed_seq != ev.seq:
         out.anomalies.append(
             f"seq {ev.seq}: binding claims bound_seq {claimed_seq!r}, which "
             "backdates the moment a duplicate would first have been caught")
         return
-
-    scope = (ev.actor, tool_id, key)
-    prior = bindings.get(scope)
-    if prior is not None:
-        if (prior["task_id"] == task_id
-                and prior["request_digest"] == request_digest):
-            return                       # a retried append of the same bind
-        out.anomalies.append(
-            f"seq {ev.seq}: idempotency key {key!r} for {tool_id!r} is "
-            f"rebound from task {prior['task_id']!r} to {task_id!r}; every "
-            "later resubmission of the original request would resolve to "
-            "the new work")
-        return
     bindings[scope] = {
         "key": key, "owner": ev.actor, "tool_id": tool_id,
         "task_id": task_id, "request_digest": request_digest,
-        "job_id": p.get("job_id", ""), "bound_seq": ev.seq,
+        "job_id": job_id, "bound_seq": ev.seq,
     }
 
 
@@ -5195,9 +5222,11 @@ def compare_bindings(ledger, recon) -> tuple:
         if b is None:
             out.append(Divergence(label, "binding", a.task_id, None))
             continue
+        # every field both readers hold (AUD-103): the job too
         for fld, x, y in (("task_id", a.task_id, b["task_id"]),
                           ("request_digest", a.request_digest,
                            b["request_digest"]),
+                          ("job_id", a.job_id, b["job_id"]),
                           ("bound_seq", a.bound_seq, b["bound_seq"])):
             if x != y:
                 out.append(Divergence(label, fld, x, y))

@@ -3,8 +3,8 @@
 The memory store's search (tests/test_agent_memory.py, the lifecycle from
 several writers) held one projection to a full load after every operation.
 These hold the others that decide against the history they write onto: the
-capability ledger, the policy store, the agent directory, the scheduler and
-the authority store.
+capability ledger, the policy store, the agent directory, the scheduler, the
+authority store and the idempotency ledger.
 
 Three writers, each a projection of its own on one log, write a history
 between them; each catches up from its anchor when it writes and when it is
@@ -46,11 +46,15 @@ from agent_substrate.capability import (  # noqa: E402
     Action, CapabilityError, CapabilityLedger, issue,
 )
 from agent_substrate.events import ChainState, EventLog  # noqa: E402
+from agent_substrate.idempotency import (  # noqa: E402
+    ACT_BIND, IdempotencyError, IdempotencyLedger,
+)
 from agent_substrate.policy import (  # noqa: E402
     ANY, Effect, PolicyError, PolicyRequest, PolicyStore, document, rule,
 )
 from agent_substrate.reconstruct import (  # noqa: E402
-    compare, reconstruct, reconstruct_subsystems,
+    compare, compare_bindings, reconstruct, reconstruct_subsystems,
+    reconstruct_tasks,
 )
 from agent_substrate.scheduler import (  # noqa: E402
     FailureClass, JobState, Scheduler, SchedulerError,
@@ -125,7 +129,7 @@ def _house_ops(st) -> dict:
 
 class _Search:
     """One projection's search. A subclass says how to build, read, write
-    and catch one up; :meth:`run` is the same for all five."""
+    and catch one up; :meth:`run` is the same for all six."""
 
     #: What a refusal raises.
     refusal: tuple = ()
@@ -1107,4 +1111,124 @@ def test_records_written_by_several_writers_agree_everywhere(
     on; and the second reader agrees with a fresh load, field by field."""
     totals = _search(tmp_path_factory, _Authority(), _r_history(),
                      fixed=_r_fixed())
+    assert totals["writes"] and totals["behind"], totals
+
+
+# ==========================================================================
+# THE IDEMPOTENCY LEDGER
+#
+# Keys bound by two owners for two tools, to one request and to another,
+# for a task of their own and for the task the scope already names; the
+# same request again under a bound key, and another request under it;
+# a binding appended again past the gate, as a crash-retry appends it,
+# carrying the first record's position; and another subsystem's records
+# between them, which the ledger folds past.
+# ==========================================================================
+_B_WHO = ("ann", "bob")
+_B_TOOLS = ("t1", "t2")
+_B_KEYS = ("k0", "k1")
+_B_REQUESTS = tuple(digest({"request": n}) for n in range(2))
+
+
+def _b_history():
+    from hypothesis import strategies as st
+    w = st.integers(0, _WRITERS - 1)
+    kinds = {
+        "bind": st.tuples(st.just("bind"), w, st.sampled_from(_B_WHO),
+                          st.sampled_from(_B_TOOLS),
+                          st.sampled_from(_B_KEYS),
+                          st.sampled_from((0, 0, 1)),
+                          st.sampled_from(("new", "new", "bound"))),
+        "retry": st.tuples(st.just("retry"), w, st.integers(0, 7)),
+        "foreign": st.tuples(st.just("foreign"), w,
+                             st.sampled_from(_P_IDS)),
+        **_house_ops(st),
+    }
+    return _ops(kinds, {"bind": 6, "retry": 2, "foreign": 1,
+                        "catch_up": 2, "reopen": 1}, "bind")
+
+
+class _Bindings(_Search):
+    refusal = (IdempotencyError,)
+
+    def make(self, log):
+        return IdempotencyLedger(log)
+
+    def held(self, p) -> dict:
+        return {"bindings": {k: b.to_record()
+                             for k, b in sorted(p.bindings().items())},
+                "at": p._at_seq,
+                "position": (p._folded_through, p._folded_hash)}
+
+    def position(self, p) -> int:
+        return p._folded_through
+
+    def resolve(self, op, fresh):
+        kind = op[0]
+        if kind == "bind":
+            _, w, owner, tool, key, request, task = op
+            found = fresh.lookup(owner=owner, tool_id=tool, key=key)
+            # a task of its own, named by where the request lands; or the
+            # task the scope already names
+            task_id = (found.task_id if task == "bound" and found
+                       else f"task-{len(_bytes(fresh.log.path).splitlines())}")
+            return (kind, w, owner, tool, key, _B_REQUESTS[request],
+                    task_id, f"job-{task_id}")
+        if kind == "retry":
+            _, w, i = op
+            bound = sorted(fresh.bindings().values(),
+                           key=lambda b: b.bound_seq)
+            return (kind, w, bound[i % len(bound)].to_record()
+                    if bound else None)
+        if kind == "foreign":
+            _, w, pid = op
+            version = len(PolicyStore(fresh.log).load().versions(pid)) + 1
+            return (kind, w, pid, version)
+        return op
+
+    def write(self, p, op) -> None:
+        kind = op[0]
+        if kind == "bind":
+            _, _, owner, tool, key, request, task_id, job_id = op
+            p.bind(owner=owner, tool_id=tool, key=key,
+                   request_digest=request, task_id=task_id, job_id=job_id)
+        elif kind == "retry":
+            # past the gate: the record a crash-retry appends, byte for
+            # byte the binding in force, its position the first record's
+            _, _, record = op
+            if record is not None:
+                p.log.append(actor=record["owner"], action=ACT_BIND,
+                             target=record["task_id"], payload=record)
+        elif kind == "foreign":
+            _, _, pid, version = op
+            PolicyStore(p.log).load().publish(
+                _p_doc(pid, version, Effect.ALLOW, False), actor="ops")
+
+    def catch_up(self, p, route) -> None:
+        if route == "full":
+            p._anchor = None
+        p.catch_up()
+
+    def second(self, path):
+        return reconstruct_tasks(EventLog(path))
+
+    def agree(self, fresh, rec, path) -> None:
+        assert not rec.anomalies, rec.anomalies
+        assert compare_bindings(fresh, rec) == ()
+        # every field the two readers both hold, not only those
+        # compare_bindings diffs
+        assert {(b.owner, b.tool_id, b.key): (b.task_id, b.request_digest,
+                                              b.job_id, b.bound_seq)
+                for b in fresh.bindings().values()} == {
+            scope: (b["task_id"], b["request_digest"], b["job_id"],
+                    b["bound_seq"]) for scope, b in rec.bindings.items()}
+
+
+def test_bindings_written_by_several_writers_agree_everywhere(
+        tmp_path_factory):
+    """Wave B. Every writer of the idempotency ledger holds what a load of
+    the history up to its own position holds, after every operation; each
+    bind decides as a ledger just loaded decides; and the second reader
+    agrees with a fresh load, a retried append of a binding included."""
+    totals = _search(tmp_path_factory, _Bindings(), _b_history())
     assert totals["writes"] and totals["behind"], totals

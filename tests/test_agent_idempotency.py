@@ -858,3 +858,121 @@ def test_a_second_runner_sees_a_binding_made_after_it_was_built(gov):
     assert _count(gov, "idempotency.bind") == 1
     assert _count(gov, "task.create") == 1
     IdempotencyLedger(EventLog(gov.log.path)).load()     # still replayable
+
+
+# --- AUD-103: the second reader replays a binding by the ledger's rules ----
+#
+# The ledger asks a second record for a bound scope its identity first --
+# the whole binding, its job and its position too -- and only a new
+# binding its position. The second reader asked the position first and,
+# of a repeat, only the task and the request: it read the ledger's own
+# retried append as backdated, and took silently repeats the ledger
+# refuses.
+
+def _second(log):
+    return reconstruct_tasks(EventLog(log.path), reauthorize=False)
+
+
+def test_the_second_reader_takes_a_retried_append_as_the_ledger_does(
+        ledger, log):
+    b = ledger.bind(owner="alice", tool_id="t1", key="k",
+                    request_digest=RD_A, task_id="task-A", job_id="job-A")
+    log.append(actor="alice", action=ACT_BIND, target="task-A",
+               payload=b.to_record())
+    held = IdempotencyLedger(EventLog(log.path)).load()
+    recon = _second(log)
+    assert not recon.anomalies, recon.anomalies
+    assert compare_bindings(held, recon) == ()
+    assert recon.bindings[("alice", "t1", "k")]["bound_seq"] == b.bound_seq
+
+
+def test_a_repeat_naming_no_position_is_refused_by_both(ledger, log):
+    """The same task, request and job, but positioned at its own seq: not
+    the binding's retry, and the ledger refuses the history."""
+    ledger.bind(owner="alice", tool_id="t1", key="k", request_digest=RD_A,
+                task_id="task-A", job_id="job-A")
+    msg = _forge(log, actor="alice", key="k", tool_id="t1",
+                 request_digest=RD_A, task_id="task-A", job_id="job-A")
+    assert "rebinds it" in msg
+    recon = _second(log)
+    assert any("rebound" in a for a in recon.anomalies), recon.anomalies
+    assert recon.bindings[("alice", "t1", "k")]["bound_seq"] == 0
+
+
+def test_a_repeat_with_another_job_is_refused_by_both(ledger, log):
+    """At the first record's position, with another job: asked its position
+    first it read here as backdated, not as the rebinding it is."""
+    b = ledger.bind(owner="alice", tool_id="t1", key="k",
+                    request_digest=RD_A, task_id="task-A", job_id="job-A")
+    msg = _forge(log, actor="alice", key="k", tool_id="t1",
+                 request_digest=RD_A, task_id="task-A", job_id="job-B",
+                 bound_seq=b.bound_seq)
+    assert "rebinds it" in msg
+    recon = _second(log)
+    assert any("rebound" in a for a in recon.anomalies), recon.anomalies
+    assert recon.bindings[("alice", "t1", "k")]["job_id"] == "job-A"
+
+
+@pytest.mark.parametrize("field, value, why", [
+    ("request_digest", "not-a-digest", "canonical bytes"),
+    ("job_id", 7, "job_id must be a str"),
+    ("bound_seq", True, "bound_seq must be an int"),
+])
+def test_a_binding_the_ledger_cannot_read_is_an_anomaly_for_both(
+        ledger, log, field, value, why):
+    """What the ledger refuses to read, the second reader reports; it took
+    each of these. The record lands at seq 1, where a bound_seq of True
+    equals its position in Python."""
+    ledger.bind(owner="alice", tool_id="t1", key="first",
+                request_digest=RD_A, task_id="task-FIRST")
+    payload = {"key": "k", "tool_id": "t1", "request_digest": RD_A,
+               "task_id": "task-X", field: value}
+    msg = _forge(log, actor="alice", **payload)
+    assert why in msg
+    recon = _second(log)
+    assert any(field in a for a in recon.anomalies), recon.anomalies
+    assert ("alice", "t1", "k") not in recon.bindings
+
+
+def test_a_new_binding_claiming_another_position_is_refused_by_both(
+        ledger, log):
+    """Control: position, asked of a new binding, as before."""
+    ledger.bind(owner="alice", tool_id="t1", key="first",
+                request_digest=RD_A, task_id="task-FIRST")
+    msg = _forge(log, actor="alice", key="k", tool_id="t1",
+                 request_digest=RD_A, task_id="task-X", bound_seq=0)
+    assert "backdates" in msg
+    recon = _second(log)
+    assert any("backdates" in a for a in recon.anomalies), recon.anomalies
+    assert ("alice", "t1", "k") not in recon.bindings
+
+
+def test_compare_bindings_diffs_the_job(ledger, log):
+    """compare_bindings is the detector of the two readers parting: the job
+    both hold went undiffed."""
+    ledger.bind(owner="alice", tool_id="t1", key="k", request_digest=RD_A,
+                task_id="task-A", job_id="job-A")
+    recon = _second(log)
+    recon.bindings[("alice", "t1", "k")]["job_id"] = "job-B"
+    assert [(d.record_id, d.field_name)
+            for d in compare_bindings(ledger, recon)] == [
+        ("alice/t1/k", "job_id")]
+
+
+def test_a_binding_naming_no_job_is_held_with_the_empty_one_by_both(
+        ledger, log):
+    """Control: a binding appended past the gate with no job, at its own
+    position, is held by both readers with the empty job the ledger
+    defaults to. Every binding the ledger writes names one, so only such a
+    record tells the two defaults apart."""
+    ledger.bind(owner="alice", tool_id="t1", key="first",
+                request_digest=RD_A, task_id="task-FIRST")
+    log.append(actor="alice", action=ACT_BIND, target="task-X",
+               payload={"key": "k", "tool_id": "t1", "request_digest": RD_A,
+                        "task_id": "task-X"})
+    held = IdempotencyLedger(EventLog(log.path)).load()
+    assert held.lookup(owner="alice", tool_id="t1", key="k").job_id == ""
+    recon = _second(log)
+    assert not recon.anomalies, recon.anomalies
+    assert recon.bindings[("alice", "t1", "k")]["job_id"] == ""
+    assert compare_bindings(held, recon) == ()

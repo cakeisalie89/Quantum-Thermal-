@@ -3403,6 +3403,41 @@
    "mutations": [
     "tools/mutations/agent_checkpoint.json: CD16 to CD36; S25a, S25b and S26 re-anchored"
    ]
+  },
+  {
+   "id": "AUD-103",
+   "title": "The second reader asked a second record for a bound scope its position before its identity, and of its identity only the task and the request: it read the ledger's own retried append as backdated, and took silently repeats, and bindings, the ledger refuses",
+   "severity": "P2",
+   "subsystem": "second reader (idempotency bindings)",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_replay_binding, compare_bindings"
+    }
+   ],
+   "behavior": "IdempotencyLedger.apply asks a second record for a bound scope its identity first -- the whole binding, its job and its position, which defaults to the record's own -- and takes a byte-identical one as a retried append, refusing any other as a rebinding; only a new binding is asked whether it names its own position. It refuses to read a binding whose request identity is no digest, whose job is no str or whose position is no int. _replay_binding asked the position first, so the ledger's retried append, which carries the first record's position, was reported backdated; asked of a repeat only its task and request, it took silently a repeat at its own position or naming another job, histories the ledger refuses; and it took the three bindings the ledger cannot read. compare_bindings did not diff the job, which both readers hold.",
+   "invariant": "The second reader restates the ledger's rules, and the two agree on every field they both hold.",
+   "mechanism": "The order the ledger's own comment warns against ('IDENTITY FIRST, then position. The other order refuses a retried append'), and an identity narrower than the ledger's. Found by reading the ledger beside the second reader, and then by the idempotency ledger's Wave B search (tests/test_agent_writers.py), whose retried appends fail it at 918e25f on the first.",
+   "reproduction": "scratchpad repro_w1.py, at 918e25f and on this pass's tree; and the idempotency ledger's search in tests/test_agent_writers.py, which fails at 918e25f",
+   "observed": "At 918e25f: a retried append carrying the first's position -- the ledger loads one binding, the second reader reports 'seq 1: binding claims bound_seq 0, which backdates the moment a duplicate would first have been caught'. A repeat at its own position, and one naming another job -- the ledger refuses the history ('already bound to task 'task-1', and this record rebinds it'), the second reader reports nothing. A binding whose request identity is no digest, whose job is 7 or whose position is True (at seq 1) -- the ledger refuses each, the second reader projects each.",
+   "expected": "The second reader takes what the ledger takes and reports what the ledger refuses, and compare_bindings diffs the job.",
+   "correction": "_replay_binding asks identity first, the whole binding -- task, request, job and position, the record's own by default -- and takes only a byte-identical repeat as the binding's retry, reporting any other as a rebinding that names what differs; it asks a new binding its position as before; and it reports a request identity that is no digest, a job that is no str and a position that is no int, as the ledger refuses them. compare_bindings diffs the job. On this pass's tree the retried append is taken by both readers, and each of the other histories is refused by the ledger and reported by the second reader.",
+   "regression_tests": [
+    "tests/test_agent_idempotency.py::test_the_second_reader_takes_a_retried_append_as_the_ledger_does",
+    "tests/test_agent_idempotency.py::test_a_repeat_naming_no_position_is_refused_by_both",
+    "tests/test_agent_idempotency.py::test_a_repeat_with_another_job_is_refused_by_both",
+    "tests/test_agent_idempotency.py::test_a_binding_the_ledger_cannot_read_is_an_anomaly_for_both",
+    "tests/test_agent_idempotency.py::test_a_new_binding_claiming_another_position_is_refused_by_both",
+    "tests/test_agent_idempotency.py::test_compare_bindings_diffs_the_job",
+    "tests/test_agent_idempotency.py::test_a_binding_naming_no_job_is_held_with_the_empty_one_by_both",
+    "tests/test_agent_writers.py::test_bindings_written_by_several_writers_agree_everywhere"
+   ],
+   "residual_risk": "The ledger's refusal of a repeat naming the same task says the record 'rebinds it to' that task; the message is unchanged. Each reader still keeps the first binding of a scope; neither decides whether a history refused here would have run work twice.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_idempotency.json: I21 to I29"
+   ]
   }
  ]
 }

@@ -6337,3 +6337,167 @@ written and reviewed as a diff.
   by a regression test.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, twenty-fourth pass: the idempotency ledger held to a full load (Wave B, part 5; AUD-103)
+
+Wave B of the campaign is memory and replay. The twenty-third pass held
+the authority store, and left six projections not held to a load of
+their history from several writers. This pass holds the idempotency
+ledger, the one that decides whether submitted work runs again. Reading
+it beside the second reader found AUD-103; the ledger's search, written
+after, fails on it at 918e25f. It is fixed.
+
+**Hosted CI at 82ebae2 and 918e25f.** The twenty-third pass recorded
+82ebae2's runs as read at 17:41 UTC, before their last shards ended.
+They completed: all 44 check runs passed, read at 18:15, both
+mutation-matrices aggregates among them, so Gate I is met at 82ebae2.
+At 918e25f, read at 20:50: all 44 completed and passed, in eight
+workflow runs. The push runs are 45676680170, 45676680032, 45676680043,
+45676680567 and 45676680115, and the pull request's are 45676694391,
+45676694402 and 45676694333. Gate I is met at 918e25f. The shards took
+66 to 102 minutes from the start of their job to its end at 82ebae2, and
+67 to 102 at 918e25f, against a plan of 70 or 71 minutes of specs. The
+spread is the runners', not the weights'. Push shard 8 took 102 minutes
+at 82ebae2, each of its 20 specs 1.03 to 1.63 times its weight. At
+918e25f the same specs, at the same weights, took 67. The weights decide
+placement, as the planner says; a shard's time moves with its runner by
+up to half again.
+
+**The search.** `tests/test_agent_writers.py` gains a sixth search,
+`_Bindings`, on the same harness. Three writers, each an idempotency
+ledger holding its own anchor, bind keys for two owners and two tools,
+to one request and to another, for a task of their own and for the task
+the scope already names. So the same request comes again under a bound
+key, and another request comes under it. A binding is appended again
+past the gate, byte for byte, carrying the first record's position, as a
+crash-retry appends it. And another subsystem's records fall between
+them, which the ledger folds past. After every operation every writer
+holds what a load of the history up to its own position holds: its
+bindings, the position of the last, and its own. Each bind decides and
+writes as a ledger just loaded from a copy of the log decides and writes
+beside it. And the second reader, `reconstruct_tasks()`, agrees with a
+fresh load of the whole history: no anomaly, `compare_bindings` empty,
+and every field the two readers both hold equal. On the test's own
+seeds the search makes 1,386 writes, 689 of them by a writer behind the
+log, with 346 catch-ups and 163 reopens. Written: 656 bindings, 241
+retried appends and 111 records of another subsystem. Answered with the
+binding in force, and nothing written: 248 binds of the same request.
+Refused, as a different request under a bound key: 130. It takes 7 seconds here; the six searches together take 57.
+
+**AUD-103 (P2), fixed.** `IdempotencyLedger.apply` asks a second record
+for a bound scope its identity first. The identity is the whole binding:
+its task, request, job and position, the position the record's own by
+default. A byte-identical second record is taken as a retried append,
+and any other is refused as a rebinding. Only a new binding is asked
+whether it names its own position. The ledger also refuses to read a
+binding whose request identity is no digest, whose job is no str or
+whose position is no int. `_replay_binding` asked the position first. So
+the ledger's own retried append, which carries the first record's
+position, was reported as backdated. Of a repeat it asked only the task
+and the request. So a repeat at its own position, or naming another job,
+was taken silently; the ledger refuses either history. It also took the
+three bindings the ledger cannot read. And `compare_bindings` did not
+diff the job, which both readers hold. At 918e25f (scratchpad
+`repro_w1.py`), the retried append left the ledger holding one binding,
+and the second reader reported `seq 1: binding claims bound_seq 0, which
+backdates the moment a duplicate would first have been caught`. A repeat
+at its own position, and one naming another job, made the ledger refuse
+the history (`already bound to task 'task-1', and this record rebinds
+it`); the second reader reported nothing. `_replay_binding` now asks
+identity first, of the whole binding, and takes only a byte-identical
+repeat as the binding's retry. Any other is reported as a rebinding,
+naming what differs. A new binding is asked its position as before. A
+request identity that is no digest, a job that is no str and a position
+that is no int are each reported, as the ledger refuses them.
+`compare_bindings` diffs the job. The search's retried appends found it:
+at 918e25f it fails on the first, as above.
+
+**Tests.** The search, and nine regression tests in
+`tests/test_agent_idempotency.py`:
+
+- the retried append, taken by both readers;
+- a repeat at its own position, and one naming another job, each refused
+  by both;
+- a request identity that is no digest, a job of 7 and a position of
+  True, each an anomaly for both;
+- `compare_bindings` diffing the job;
+- two controls, passing before the correction and after it: a new
+  binding claiming another position, refused by both; and a binding
+  appended with no job, held by both with the empty job the ledger
+  defaults to. The second was written after I28 survived (below):
+  every binding the ledger writes names a job, so no test told the two
+  readers' defaults apart.
+
+The changed test files' cases run here are 56: the idempotency file's 55
+and the new search. Run on 918e25f's code, 8 fail, each with its
+defect's symptom. The retried append and the repeat naming another job
+are reported as backdated. The repeat at its own position and the three
+unreadable bindings are reported as nothing. `compare_bindings` returns
+nothing for the job. And the search fails on its first retried append.
+The other 48 pass, the two controls among them. On this pass's code all
+56 pass, and the 13 test files that exercise the ledger and the second
+reader hold 658 tests, all passing.
+
+**Mutations.** Added I21 to I29 to `agent_idempotency`, for AUD-103:
+the position asked first; a repeat not asked its job, or its position;
+the three reads taken; a position of True taken; the job undiffed; the
+payload's job held; and a new binding allowed another position. I17's
+anchor, on the rebinding the correction rewrote, still matches its
+source once, and its fault is unchanged. Every anchor in all 149 specs
+matches its source exactly once on this pass's tree. By the planner's
+rule `agent_idempotency` is weighed at its earlier time; the plan stays
+at 70 or 71 minutes a shard, and the planner's comment names it.
+
+**Mutation runs.** On this pass's tree:
+
+- `agent_idempotency`, run whole: 29 of 29 killed, each of I21 to I29
+  by a test written for it. Its first run killed 28. I28 survived: no
+  test held a binding whose record names no job, since every binding
+  the ledger writes names one. The control above was written for it,
+  fails under it, and kills it in the second run.
+- `agent_agents`, `decided_appends` and `proposal_crash_recovery`, whose
+  suites run the changed idempotency tests, run whole on the tree
+  holding the new control: 61 of 61, 14 of 14 and 12 of 12 killed, each
+  by a named test.
+- every entry on `agent_substrate/reconstruct.py` in the 36 other specs
+  that hold one: 384 entries in 43 parts, all killed by a named test.
+
+In all, 500 entries ran on the final tree and all were killed. After
+every run the sources were restored byte-identical, verified by
+re-hashing, and no lane's tree was left changed. Each lane ran on a tree
+built from the pass's scripts alone; the parts' trees lack only the
+second control, in a test file none of their suites runs. The first runs
+of the three specs above ran on a tree without the second control, and
+that test file was rewritten on it while the last of them ran; all three
+were run again. The new test adds kills and removes none, and the first
+runs killed 61 of 61, 14 of 14 and 12 of 12.
+
+**Read.** At 918e25f, `agent_substrate/idempotency.py` again, whole:
+`request_identity`, `scope_identity`, `Binding`, `binding_from_record`,
+the projection, `apply`, `catch_up`, `lookup` and `bind`. Of
+`agent_substrate/reconstruct.py`, `_replay_binding` and
+`compare_bindings`, with the audit trail's binding step in
+`agent_substrate/audit.py`. Of the tests and the spec changed, the parts
+their ledger rows name. Each of this pass's changes was written and
+reviewed as a diff.
+
+**Observations, not changed.**
+
+- The ledger refuses a repeat that names the same task with a message
+  saying the record "rebinds it to" that task. The refusal is right; its
+  words name no difference.
+- The audit trail's binding step reports the owner from the event, as
+  the ledger takes it.
+
+**What is not established.**
+
+- The proposal ingress, the egress authority, the secret store, the
+  research ledger and the inference gateway's ledger are not held to a
+  load of their history from several writers.
+- The search binds through the ledger alone. Bindings the governed
+  runner makes beside its task records, and the escalation an uncertain
+  external effect raises, are not in it.
+- No mutation spec runs the searches, as before. Each new entry is
+  killed by a regression test.
+- Which histories a search draws moves with its source; the counts above
+  are for this source.
