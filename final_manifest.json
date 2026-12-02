@@ -25,7 +25,7 @@
     {
       "filename": ".github/workflows/agent-substrate.yml",
       "size_bytes": 42721,
-      "sha256": "d0bf32d8f19b4597647b3098ad14a4374b1c272bfa2a7cb726dfe8a4ce342644"
+      "sha256": "3f4ba55bef5ec6f6591d4e089870abf3d217d6b082e344aea4f2d91e392a6e6a"
     },
     {
       "filename": ".github/workflows/claude.yml",
@@ -459,8 +459,8 @@
     },
     {
       "filename": "docs/DEFECT_LEDGER.md",
-      "size_bytes": 672974,
-      "sha256": "5a58b109134634523cb41a55dd0e227a8686de879f1177b81b0ee2c708c8fc8d"
+      "size_bytes": 675571,
+      "sha256": "94f15e77c3b568fa39d3ca66f3853298bba2360d0b764fdb109aa4e8047d6546"
     },
     {
       "filename": "docs/EVIDENCE_TERMS.md",
@@ -574,13 +574,13 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 381868,
-      "sha256": "6862e2a2b0e58f566a7616ccdddf360d84991afda710224a2d7328d454c9b594"
+      "size_bytes": 384717,
+      "sha256": "b155f65ea662ef1015953a375e2b433ee5e3d86fdc8c00cf653eccb48190574c"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 62004,
-      "sha256": "88b4594b2a073d078f519d3b93feea9f56e99a671ad134b0c945a8bdb60ae278"
+      "size_bytes": 62038,
+      "sha256": "ac3ee140ae4ddb81ef25cc9b125eb3de266c9e1aa98d1d1209fa515119739071"
     },
     {
       "filename": "docs/audit/findings.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 600466,
-      "sha256": "372fc314f090ff779f1147e98c10931c342629b8f7450033bcbb0604e26d1ad4"
+      "size_bytes": 600978,
+      "sha256": "e2abdeb23b116bd0ca5996b93004a8730598c945509b503154546a67f32393f4"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "12718f50fc17ac51e65ced4937d63d834af61a25c8db27378fa249470f01d146"
+      "sha256": "a1d2b077383ed15bbbd3a51ebc7074cb04c7e843aad5494535a11b541ad4da7f"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -2629,8 +2629,8 @@
     },
     {
       "filename": "tools/mutation_shards.py",
-      "size_bytes": 15642,
-      "sha256": "7b8fcfadf7578ecdfb50985e9965af25387dd383b61b49c3ea65f2cee1a1c335"
+      "size_bytes": 15819,
+      "sha256": "b6424729c4d354126d4bfc85f991963667c5ee26e1c0f893af723f8cde9a9a6c"
     },
     {
       "filename": "tools/mutations/actor_authentication.json",

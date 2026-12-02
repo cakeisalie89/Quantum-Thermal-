@@ -12420,3 +12420,52 @@ mutation spec kills 12 of 12.
   shard 6 by 30 percent. At that rate the heaviest planned shard comes to
   about 93 minutes. This commit's own runs will show what each shard
   takes.
+
+## D-2026-198 — second_reader_rules outgrew its weight, and one shard took 122 of its 150 minutes
+
+**FOUND BY HOSTED CI.** At 3b5de26 all 44 check runs passed, the 16
+mutation shards among them. The plan put every shard at 70 or 71
+minutes. In the push run 46830620694 they took 70 to 122, and in the
+pull-request run 46830630117 they took 79 to 119, against a limit of
+150. The longest was shard 4 both times, as at 6fe307d, where it took
+104 and 116. It holds `second_reader_rules.json`, weighed at 213
+seconds, the time measured at fe3f9c3 for an earlier form. The audit's
+twenty-third and twenty-sixth to twenty-eighth passes added entries to
+it, and with 69 it took 1,972 seconds in the push run. Other weights had
+drifted too:
+
+- `repository_content.json` was weighed at 2,721 seconds and took 3,729;
+- `verify_assurance.json` was weighed at 3,574 and took 4,209;
+- `mutation_harness.json` was weighed at 2,482 and took 3,225;
+- `research_horizon_resume.json` was weighed at 1,327 and took 1,847.
+
+Nothing failed. The push run's shard 4 had 28 minutes left.
+
+**MEASURED.** Each spec's time in that push run, read from its shard's
+log as D-2026-197 read it: from the last line of the previous spec's
+report to the last line of its own. A shard's first spec is measured
+from the start of the step that runs the shard, not from its header:
+there the first spec of shard 8 had its header stamped 105 seconds late,
+with its report, and read from its header it took no time at all. Every
+spec was killed in full there, and the times measured sum to each
+shard's own within a minute. Spec times move between runs on the same
+code: against the push run at 6fe307d (46809503087), measured the same
+way, the total rose 5 percent, and `repository_content` took 3,729
+seconds where it had taken 2,008.
+
+**THE REPAIR.** `WEIGHTS` now holds the seconds each of the 149 specs
+took in that run, and no spec has gained a mutation since. The plan now
+puts every shard at 89 minutes. The workflow's matrix is the one
+`--emit` generates from the new plan, and `--check` holds it there.
+`tests/test_mutation_shards.py` passes unchanged, and the planner's
+mutation spec kills 12 of 12.
+
+**WHAT THIS IS NOT.**
+
+- A weight decides where a spec runs, never whether it runs. Every spec
+  still runs in exactly one shard on every cycle.
+- Not a change to any spec, to the harness, or to the shard limit.
+- A plan of 89 minutes is the run it was measured on, divided evenly. A
+  spec can take 86 percent longer in another run, as
+  `repository_content` did; this commit's own runs will show what each
+  shard takes.

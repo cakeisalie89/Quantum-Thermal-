@@ -675,7 +675,7 @@ Each line names its weakest point. No aggregate is given.
 | CI and supply-chain assurance | partial | branch workflows default-deny and pinned; owner settings O-1 to O-9 not done; no release trust root |
 | Readiness to connect a live model | blocked | OD-1, OD-2, OD-6 undecided; no role registry provisioned |
 | Production readiness | not met | keys, witnesses, release root, role authority and human principal are all absent |
-| Merge readiness | not assessed as ready | 806 of 1083 files not reviewed; hosted runs all green at 7a18167 (all eight workflow runs, read from the API); at 549e9a4 and 3ddce54 seven of eight, the container job cut off by its 60-minute budget on slower runners (now 90); at 9a918a1, the commit before the sixteenth pass, all 44 check runs green, read from the API; at cdc047c, the commit before the twenty-seventh, all 44 again, and at 6fe307d, the commit before the twenty-eighth |
+| Merge readiness | not assessed as ready | 806 of 1083 files not reviewed; hosted runs all green at 7a18167 (all eight workflow runs, read from the API); at 549e9a4 and 3ddce54 seven of eight, the container job cut off by its 60-minute budget on slower runners (now 90); at 9a918a1, the commit before the sixteenth pass, all 44 check runs green, read from the API; at cdc047c, the commit before the twenty-seventh, all 44 again, and at 6fe307d and 3b5de26, the commits before the twenty-eighth and the twenty-ninth |
 
 ## 9. What remains unknown
 

@@ -7220,3 +7220,52 @@ as a diff.
   killed by a regression test.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, twenty-ninth pass: the mutation shards weighed again (D-2026-198)
+
+At 3b5de26 the shards took 70 to 122 minutes against a plan of 70 or 71,
+the longest within 28 minutes of its limit of 150; at 6fe307d they had
+taken 57 to 116. This pass measures every spec's time again, from the
+push run at 3b5de26, and plans the shards from those times. It changes
+no spec, no test and no line of the harness.
+
+**Hosted CI at 3b5de26.** Read at 09:23 UTC: all 44 check runs completed
+and passed, in eight workflow runs, both mutation-matrices aggregates
+among them. The push runs are 46830620694, 46830620613, 46830620704,
+46830620766 and 46830620777, and the pull request's are 46830630117,
+46830630049 and 46830630065. Gate I is met at 3b5de26. The shards took
+70 to 122 minutes from the start of their job to its end, against a plan
+of 70 or 71 minutes of specs. Shard 4, which holds
+`second_reader_rules`, took 122 minutes in the push run and 119 in the
+pull request's, inside the job's 150; `second_reader_rules` itself took
+1,972 seconds in the push run. Two of the pull request's shards waited
+31 and 42 minutes for a runner before they began, and two waited 7.
+
+**Measured.** Each of the 149 specs' times in push run 46830620694, read
+from its shard's log as D-2026-197 read them: from the last line of the
+previous spec's report to the last line of its own (scratchpad
+`measure_weights_ab.py`). A shard's first spec is measured from the
+start of the step that runs the shard, not from its header: there the
+first spec of shard 8 had its header stamped 105 seconds late, with its
+report, and read from its header it took no time at all. Every spec was
+killed in full there, and the times measured sum to each shard's own
+within a minute. The largest drifts: `second_reader_rules` from 213 to
+1,972 seconds, `repository_content` from 2,721 to 3,729,
+`verify_assurance` from 3,574 to 4,209 and `mutation_harness` from 2,482
+to 3,225. Spec times move between runs on the same code: against the
+push run at 6fe307d, measured the same way, the total rose 5 percent,
+and `repository_content` took 3,729 seconds where it had taken 2,008.
+
+**The repair.** `tools/mutation_shards.py` holds the measured seconds as
+its weights, and its comment cites the run and how far runs move. No
+spec has gained a mutation since the run. The plan puts every shard at
+89 minutes. The workflow's matrix is the one `--emit` generates, and
+`--check` and the workflow contract hold it there.
+`tests/test_mutation_shards.py` passes unchanged, and the planner's
+mutation spec kills 12 of 12. D-2026-198 records it in the defect
+ledger.
+
+**What is not established.** This commit's own runs will show what each
+shard takes. A plan of 89 minutes is the run it was measured on, divided
+evenly; a spec can take 86 percent longer in another run, as
+`repository_content` did.
