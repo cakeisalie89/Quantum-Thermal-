@@ -1564,3 +1564,135 @@ def test_egress_written_by_several_writers_agrees_everywhere(
     included (AUD-106)."""
     totals = _search(tmp_path_factory, _Egress(), _e_history())
     assert totals["writes"] and totals["behind"], totals
+
+
+# ==========================================================================
+# THE SECRET STORE
+#
+# Grants over one secret, issued by two issuers under ids that come again,
+# for terms bounded and not; revoked by their issuers and by others; the
+# secret revealed under them, each use decided again under the lock where it
+# is recorded, by writers behind the log; a grant appended again past the
+# gate, byte for byte; and another subsystem's records between them.
+# ==========================================================================
+from agent_substrate import secrets as SS  # noqa: E402
+
+_K_IDS = ("s0", "s1", "s2")
+_K_WHO = ("root", "ops")
+#: Ends as positions: a grant stamped past its end is refused, one stamped
+#: before it is in force through it.
+_K_ENDS = (None, None, 3, 6, 9, 12)
+
+
+def _k_grant(gid, end):
+    return SS.grant(grant_id=gid, subject="ann", task_id="t1",
+                    tool_id="fetch", secret_id="api-key", purposes=["auth"],
+                    expires_after_seq=SS.NEVER_EXPIRES if end is None
+                    else end)
+
+
+def _k_history():
+    from hypothesis import strategies as st
+    w = st.integers(0, _WRITERS - 1)
+    kinds = {
+        "issue": st.tuples(st.just("issue"), w, st.sampled_from(_K_IDS),
+                           st.sampled_from(_K_WHO),
+                           st.sampled_from(_K_ENDS)),
+        "revoke": st.tuples(st.just("revoke"), w, st.sampled_from(_K_IDS),
+                            st.sampled_from(_K_WHO)),
+        "reveal": st.tuples(st.just("reveal"), w, st.sampled_from(_K_IDS)),
+        "retry": st.tuples(st.just("retry"), w, st.integers(0, 7)),
+        "foreign": st.tuples(st.just("foreign"), w,
+                             st.sampled_from(_P_IDS)),
+        **_house_ops(st),
+    }
+    return _ops(kinds, {"issue": 4, "revoke": 2, "reveal": 4, "retry": 2,
+                        "foreign": 1, "catch_up": 2, "reopen": 1}, "issue")
+
+
+class _Secrets(_Search):
+    refusal = (SS.SecretError,)
+
+    def make(self, log):
+        # the value is the process's own, never the log's: each store
+        # holds it as a deployment would
+        st = SS.SecretStore(log=log)
+        st.register("api-key", "v" * 24)
+        return st
+
+    def held(self, p) -> dict:
+        return {"grants": {gid: (g.digest(), p._granted_by.get(gid))
+                           for gid, g in sorted(p._grants.items())},
+                "revoked": sorted(p._revoked),
+                "position": (p._folded_through, p._folded_hash)}
+
+    def position(self, p) -> int:
+        return p._folded_through
+
+    def resolve(self, op, fresh):
+        kind = op[0]
+        if kind == "retry":
+            _, w, i = op
+            grants = [r for r in _records(fresh.log.path, 0)
+                      if r[1] == SS.ACT_SECRET_GRANT
+                      and not r[3].get("revoke")]
+            return (kind, w, grants[i % len(grants)] if grants else None)
+        if kind == "foreign":
+            _, w, pid = op
+            version = len(PolicyStore(fresh.log).load().versions(pid)) + 1
+            return (kind, w, pid, version)
+        return op
+
+    def write(self, p, op) -> None:
+        kind = op[0]
+        if kind == "issue":
+            _, _, gid, who, end = op
+            p.issue(_k_grant(gid, end), actor=who)
+        elif kind == "revoke":
+            _, _, gid, who = op
+            p.revoke(gid, actor=who, reason="rotated")
+        elif kind == "reveal":
+            # decided again under the lock where the use is recorded: the
+            # value revealed and the use written, or refused and nothing
+            _, _, gid = op
+            p.resolve(SS.SecretRef("api-key"), grant_id=gid, actor="ann",
+                      task_id="t1", tool_id="fetch",
+                      purpose="auth").reveal()
+        elif kind == "retry":
+            _, _, record = op
+            if record is not None:
+                actor, action, target, payload = record
+                p.log.append(actor=actor, action=action, target=target,
+                             payload=payload)
+        elif kind == "foreign":
+            _, _, pid, version = op
+            PolicyStore(p.log).load().publish(
+                _p_doc(pid, version, Effect.ALLOW, False), actor="ops")
+
+    def catch_up(self, p, route) -> None:
+        if route == "full":
+            p._fold_anchor = None
+        p._fold_new()
+
+    def agree(self, fresh, sub, path) -> None:
+        assert not sub.anomalies, sub.anomalies
+        assert {gid: (e["digest"], e["granted_by"],
+                      e["revoked_seq"] is not None)
+                for gid, e in sub.secret_grants.items()} == {
+            gid: (g.digest(), fresh._granted_by.get(gid),
+                  gid in fresh._revoked)
+            for gid, g in fresh._grants.items()}
+        # every recorded use, judged covered where it was recorded
+        uses = [r for r in _records(path, 0) if r[1] == SS.ACT_SECRET_ACCESS]
+        assert sub.secret_uses == len(uses)
+
+
+def test_secrets_written_by_several_writers_agree_everywhere(
+        tmp_path_factory):
+    """Wave B. Every secret store holds what a load of the history up to its
+    own position holds, after every operation; each issue, revocation and
+    use decides as a store just loaded decides; and the second reader agrees
+    with a fresh load, and takes every use recorded -- one decided at its
+    grant's end among them (AUD-109)."""
+    totals = _search(tmp_path_factory, _Secrets(), _k_history())
+    assert totals["writes"] and totals["behind"], totals

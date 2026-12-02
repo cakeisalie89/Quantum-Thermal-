@@ -1078,6 +1078,13 @@ class SecretStore(DecidedWriter):
             raise SecretError(
                 f"expected a SecretRef, got {type(ref).__name__}; passing a "
                 "raw value here would defeat the separation this module is")
+        # AGAINST THE LOG AS IT IS (D-2026-156), as the egress authority
+        # decides: what other writers appended since this store loaded is
+        # folded first. From the view it loaded, a grant issued elsewhere
+        # since was "never issued" here, and a use a store just loaded
+        # allows was refused before reveal() could decide it (AUD-110).
+        if self.log is not None:
+            self._fold_new()
         self._authorize(grant_id=grant_id, secret_id=ref.secret_id,
                         actor=actor, task_id=task_id, tool_id=tool_id,
                         purpose=purpose)
@@ -1085,7 +1092,10 @@ class SecretStore(DecidedWriter):
                       purpose)
 
     def _authorize(self, *, grant_id, secret_id, actor, task_id, tool_id,
-                   purpose) -> SecretGrant:
+                   purpose, at_seq: int | None = None) -> SecretGrant:
+        """The grant permitting this access at ``at_seq``, this store's
+        position unless a recorded use names the one its record lands at."""
+        at = self._at_seq if at_seq is None else at_seq
         g = self._grants.get(grant_id)
         if g is None:
             raise SecretDenied(
@@ -1094,16 +1104,16 @@ class SecretStore(DecidedWriter):
             raise SecretRevoked(
                 f"secret grant {grant_id!r} was revoked; it authorizes "
                 "nothing from the moment the revocation was recorded")
-        if self._at_seq < g.issued_seq:
+        if at < g.issued_seq:
             raise SecretNotYetIssued(
                 f"secret grant {grant_id!r} was issued at seq {g.issued_seq} "
-                f"and the log is at {self._at_seq}; a grant does not reach "
+                f"and the log is at {at}; a grant does not reach "
                 "backwards over a secret that was already read")
         if (g.expires_after_seq != NEVER_EXPIRES
-                and self._at_seq > g.expires_after_seq):
+                and at > g.expires_after_seq):
             raise SecretExpired(
                 f"secret grant {grant_id!r} expired after seq "
-                f"{g.expires_after_seq}; the log is at {self._at_seq}")
+                f"{g.expires_after_seq}; the log is at {at}")
         if g.secret_id != secret_id:
             raise SecretDenied(
                 f"secret grant {grant_id!r} covers {g.secret_id!r}, not "
@@ -1135,7 +1145,7 @@ class SecretStore(DecidedWriter):
 
     def _reveal(self, *, grant_id, secret_id, actor, task_id, tool_id,
                 purpose) -> str:
-        def decide(head_seq: int = -1) -> dict:
+        def decide(head_seq: int | None = None) -> dict:
             # AUTHORIZED AGAINST THE LOG AS IT IS, and recorded in the same
             # step, BEFORE the value exists outside this store (D-2026-156).
             # Decided from the view this store loaded, a grant another
@@ -1143,9 +1153,14 @@ class SecretStore(DecidedWriter):
             # record of the use was the only trace. One authorization for
             # both modes: a store with no log decides the same way, and
             # simply has nowhere to write the record.
+            # At the position the record of the use is written, after the
+            # head: at the head, a grant expiring there revealed the value
+            # under a record past its end (AUD-109).
             g = self._authorize(grant_id=grant_id, secret_id=secret_id,
                                 actor=actor, task_id=task_id,
-                                tool_id=tool_id, purpose=purpose)
+                                tool_id=tool_id, purpose=purpose,
+                                at_seq=None if head_seq is None
+                                else max(self._at_seq, head_seq + 1))
             # Identity and purpose. No value, and no digest of one.
             return {"actor": actor, "action": ACT_SECRET_ACCESS,
                     "target": task_id,

@@ -1521,10 +1521,12 @@ class NetworkAuthority(DecidedWriter):
             # is the decision against the log as it is.
             final = decision
             if decision.allowed:
-                # at the position the record is written, then back to any
-                # position a caller pinned for its own questions
+                # at the position the record is written -- after the head,
+                # the last record folded; at the head, a grant expiring there
+                # allowed a request recorded past its end (AUD-109) -- then
+                # back to any position a caller pinned for its own questions
                 saved = self._at_seq
-                self._at_seq = max(self._at_seq, head_seq)
+                self._at_seq = max(self._at_seq, head_seq + 1)
                 try:
                     fresh = self._decide(req, grant_id=decision.grant_id)
                 finally:

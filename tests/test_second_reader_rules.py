@@ -1387,3 +1387,120 @@ def test_the_second_reader_keeps_a_host_as_its_store_does():
         assert rc._grant_host(h) is kept(h), repr(h)
 
     agree()
+
+
+# ------------------- AUD-109: a use judged where its record lands
+#
+# The read path, the egress authority and the secret store each decide a
+# recorded use under the writer lock, folded through the log's head, and
+# write the record of the use after the head. Each judged the grant AT the
+# head, so a grant expiring there allowed a use whose record lands past its
+# end -- which the second reader, judging a use at its record's own position
+# (D-2026-156), reported. Each now judges the use where its record lands.
+
+from agent_substrate.capability import CapabilityLedger  # noqa: E402
+from agent_substrate.readpath import (  # noqa: E402
+    GovernedReader, ReadDenied, ReadRequest)
+
+USES = ("read", "egress", "secret")
+#: ``edge``: the head stands at the grant's last position, so the use's
+#: record would land past it; ``inside``: one position earlier.
+WHERE = {"edge": 0, "inside": 1}
+
+
+def _use_at(tmp_path, use, where):
+    """A grant expiring after seq 3, issued through its store at seq 1 --
+    after the capability ledger's root record, or another grant -- other
+    grants after it, and the head at 3 - WHERE[where] when the use is
+    decided. Returns (what the writer did, the log)."""
+    end, back = 3, WHERE[where]
+    log = EventLog(tmp_path / "log.jsonl")
+    if use == "read":
+        (tmp_path / "root").mkdir()
+        (tmp_path / "root" / "a.txt").write_bytes(b"content")
+        led = CapabilityLedger(log).load()     # its root record is seq 0
+
+        def grant(cid, expires=C.NEVER_EXPIRES):
+            led.issue(C.issue(capability_id=cid, subject="ann",
+                              action=C.Action.READ_PATHS, task_id="t1",
+                              scope=("ws/",), issued_seq=len(log.read()),
+                              expires_after_seq=expires), actor="root")
+        grant("c1", end)
+        for n in range(2 - back):
+            grant(f"x{n}")
+        assert log.read()[-1].seq == end - back
+        with GovernedReader(log, root_id="ws", root_path=tmp_path / "root",
+                            capabilities=led) as r:
+            try:
+                r.read(ReadRequest(actor="ann", task_id="t1", root_id="ws",
+                                   resource="a.txt", purpose="test"),
+                       capability_id="c1")
+            except ReadDenied:
+                return "refused", log
+        return "used", log
+    if use == "egress":
+        na = N.NetworkAuthority(log).load()
+
+        def grant(gid, expires=N.NEVER_EXPIRES):
+            na.issue(N.grant(grant_id=gid, subject="ann", task_id="t1",
+                             tool_id="fetch", schemes=["https"],
+                             hosts=["example.org"], ports=[443],
+                             methods=["GET"], expires_after_seq=expires),
+                     actor="root")
+        grant("x9")
+        grant("g1", end)
+        for n in range(2 - back):
+            grant(f"x{n}")
+        assert log.read()[-1].seq == end - back
+        req = N.NetworkRequest(actor="ann", task_id="t1", tool_id="fetch",
+                               target=N.parse_target("https://example.org/"))
+        d = na.record(req, na.authorize(req, grant_id="g1"), actor="ann")
+        return ("used" if d.allowed else "refused"), log
+    st = SS.SecretStore(log=log).load()
+    ref = st.register("api-key", "v" * 24)
+
+    def grant(gid, expires=SS.NEVER_EXPIRES):
+        st.issue(SS.grant(grant_id=gid, subject="ann", task_id="t1",
+                          tool_id="fetch", secret_id="api-key",
+                          purposes=["auth"], expires_after_seq=expires),
+                 actor="root")
+    grant("x9")
+    grant("g1", end)
+    for n in range(2 - back):
+        grant(f"x{n}")
+    assert log.read()[-1].seq == end - back
+    try:
+        st.resolve(ref, grant_id="g1", actor="ann", task_id="t1",
+                   tool_id="fetch", purpose="auth").reveal()
+    except SS.SecretExpired:
+        return "refused", log
+    return "used", log
+
+
+@pytest.mark.parametrize("use", USES)
+def test_a_use_whose_record_would_land_past_its_grant_is_refused(tmp_path,
+                                                                 use):
+    """At the grant's last position: the use would be recorded after it."""
+    did, log = _use_at(tmp_path, use, "edge")
+    assert did == "refused"
+    last = log.read()[-1]
+    if use == "secret":
+        assert last.action == "secret.grant"       # nothing was revealed
+    else:
+        assert last.seq == 4 and not last.payload.get("allowed")
+    recon = rc.reconstruct_subsystems(log)
+    assert not recon.anomalies, recon.anomalies
+
+
+@pytest.mark.parametrize("use", USES)
+def test_a_use_recorded_at_its_grants_last_position_is_taken_by_both(
+        tmp_path, use):
+    """Control: one position earlier the record lands at the grant's last
+    position, and both readers take it."""
+    did, log = _use_at(tmp_path, use, "inside")
+    assert did == "used"
+    last = log.read()[-1]
+    assert last.seq == 3 and last.action in (
+        "file.read", "network.request", "secret.access")
+    recon = rc.reconstruct_subsystems(log)
+    assert not recon.anomalies, recon.anomalies

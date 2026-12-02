@@ -1,6 +1,6 @@
 {
  "title": "What a capture is, who the second reader asks about each record, and rules it had stated more widely than the primaries",
- "note": "AUD-062 to AUD-067. A capture is the runner's, made while its task executes, in the origin view, the duplicate's answer, the second reader's task replay and the decision proof (SR1 to SR8); an authenticator given to the second reader reaches the task and subsystem replays it consults (SR9 to SR13); a HUMAN is admitted by the bootstrap or an active human (SR14, SR15); a move from a state the replay does not have is refused (SR16, SR17); a policy version is an integer (SR18); an allowed read asks of every ancestor (SR19, SR20). tests/test_second_reader_rules.py holds each; SR29-SR36 a grant read by its body's digest, its identity before its position, in the second reader and in the form both stores write (AUD-106); SR37-SR65 a grant read by every rule of its store's parse, in the second reader, and the egress authority's form held by its bytes (AUD-107).",
+ "note": "AUD-062 to AUD-067. A capture is the runner's, made while its task executes, in the origin view, the duplicate's answer, the second reader's task replay and the decision proof (SR1 to SR8); an authenticator given to the second reader reaches the task and subsystem replays it consults (SR9 to SR13); a HUMAN is admitted by the bootstrap or an active human (SR14, SR15); a move from a state the replay does not have is refused (SR16, SR17); a policy version is an integer (SR18); an allowed read asks of every ancestor (SR19, SR20). tests/test_second_reader_rules.py holds each; SR29-SR36 a grant read by its body's digest, its identity before its position, in the second reader and in the form both stores write (AUD-106); SR37-SR65 a grant read by every rule of its store's parse, in the second reader, and the egress authority's form held by its bytes (AUD-107); SR66-SR69 a use judged where its record lands, by the read path, the egress authority and the secret store (AUD-109).",
  "suites": [
   "tests/test_second_reader_rules.py"
  ],
@@ -459,6 +459,34 @@
    "find": "                           lambda v: isinstance(v, str) and bool(v)):\n",
    "replace": "                           lambda v: isinstance(v, str)):\n",
    "rationale": "a secret grant naming an empty purpose is held"
+  },
+  {
+   "name": "SR66_readpath_use_judged_at_the_head",
+   "path": "agent_substrate/readpath.py",
+   "find": "                self._check(req, capability_id, self._grants(head_seq + 1))\n",
+   "replace": "                self._check(req, capability_id, self._grants(head_seq))\n",
+   "rationale": "a read is decided at the head and recorded past it: a capability expiring there authorizes a read recorded after its end"
+  },
+  {
+   "name": "SR67_egress_use_judged_at_the_head",
+   "path": "agent_substrate/netauth.py",
+   "find": "                self._at_seq = max(self._at_seq, head_seq + 1)\n",
+   "replace": "                self._at_seq = max(self._at_seq, head_seq)\n",
+   "rationale": "a request is decided at the head and recorded past it: a grant expiring there allows a request recorded after its end"
+  },
+  {
+   "name": "SR68_secret_use_judged_at_the_head",
+   "path": "agent_substrate/secrets.py",
+   "find": "                                else max(self._at_seq, head_seq + 1))\n",
+   "replace": "                                else max(self._at_seq, head_seq))\n",
+   "rationale": "a secret is revealed on a decision at the head and the use recorded past it, after its grant's end"
+  },
+  {
+   "name": "SR69_secret_authorized_at_its_own_position",
+   "path": "agent_substrate/secrets.py",
+   "find": "        at = self._at_seq if at_seq is None else at_seq\n",
+   "replace": "        at = self._at_seq\n",
+   "rationale": "the position a recorded use lands at is ignored, and a grant expiring at the head reveals"
   }
  ]
 }

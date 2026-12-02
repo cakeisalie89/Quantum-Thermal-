@@ -779,3 +779,37 @@ def test_NO_secret_bytes_or_digests_reach_the_durable_record(tmp_path):
     assert hashlib.sha256(value.encode()).hexdigest()[:16] not in blob
     import base64
     assert base64.b64encode(value.encode()).decode() not in blob
+
+
+# ---------------------------------------------------------------------------
+# AUD-110: resolve() asks of the log as it is
+# ---------------------------------------------------------------------------
+
+def test_a_store_behind_the_log_reveals_under_a_grant_issued_since(tmp_path):
+    """Two processes, one log. The second loaded before the first issued the
+    grant; asked to resolve under it, it decided from the view it loaded --
+    'never issued' -- where a store just loaded reveals."""
+    log = EventLog(tmp_path / "log.jsonl")
+    behind = SecretStore(log).load()
+    behind.register("api-token", VALUE)
+    issuer = SecretStore(log).load()
+    issuer.register("api-token", VALUE)
+    issuer.issue(_grant(), actor="owner")
+    assert _resolve(behind).reveal() == VALUE
+    (use,) = [e for e in log.read() if e.action == "secret.access"]
+    assert use.payload["grant_id"] == "sg1"
+
+
+def test_a_store_behind_the_log_refuses_under_a_grant_revoked_since(
+        tmp_path):
+    """The other direction. From the view it loaded, a grant revoked since
+    still resolved: reveal() re-asks under the lock (D-2026-156), so no
+    value left, but resolve() answered for a log that had moved on. It now
+    refuses, as a store just loaded does."""
+    log, issuer = _logged(tmp_path, value=VALUE)
+    behind = SecretStore(log).load()
+    behind.register("api-token", VALUE)
+    issuer.revoke("sg1", actor="owner", reason="rotated")
+    with pytest.raises(SecretRevoked):
+        _resolve(behind)
+    assert not [e for e in log.read() if e.action == "secret.access"]

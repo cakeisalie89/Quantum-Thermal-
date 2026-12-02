@@ -7049,3 +7049,174 @@ Each of this pass's changes was written and reviewed as a diff.
   ledger are not held to a load of their history from several writers.
 - No mutation spec runs the searches, as before. Each new entry is
   killed by a regression test.
+
+### Stage 5, twenty-eighth pass: the secret store held to a full load (Wave B, part 8; AUD-109 and AUD-110)
+
+Wave B of the campaign is memory and replay. The twenty-sixth pass held
+the egress authority to a load of its history from several writers, and
+the twenty-seventh closed AUD-107. This pass holds the secret store,
+which holds the credentials a task may use and records each use of one.
+Reading its reveal beside the second reader found AUD-109, which the
+egress authority and the read path share. The store's search, written
+after, found AUD-110 at its first use by a writer behind the log, and
+fails on AUD-109 once AUD-110 is corrected. Both are fixed.
+
+**Hosted CI at 6fe307d.** Read at 06:27 UTC: all 44 check runs completed
+and passed, in eight workflow runs, both mutation-matrices aggregates
+among them. The push runs are 46809503087, 46809502985, 46809503051,
+46809503072 and 46809503077, and the pull request's are 46809511338,
+46809511326 and 46809511421. Gate I is met at 6fe307d. The shards took
+57 to 116 minutes from the start of their job to its end, against a plan
+of 70 or 71 minutes of specs. Shard 4, which holds
+`second_reader_rules`, took 104 minutes in the push run and 116 in the
+pull request's, inside the job's 150. In the push run
+`second_reader_rules` itself took 1,565 seconds for its 65 entries,
+where the last pass expected near 1,420; this pass's four more will take
+it near 1,660. Three of the pull request's shards waited 22 to 31
+minutes for a runner before they began, and two waited 7 and 9.
+
+**The search.** `tests/test_agent_writers.py` gains a ninth search,
+`_Secrets`, on the same harness. Three writers, each a secret store
+holding its own anchor and the secret's value, as a deployment's
+processes would, issue grants over one secret under ids that come again,
+by two issuers, for terms bounded and not. They revoke them, by their
+issuers and by others. They reveal the secret under them, each use
+decided again under the lock where its record is written. A grant is
+appended again past the gate, byte for byte. And another subsystem's
+records fall between them. After every operation each writer holds what
+a load of the history up to its own position holds. Each write decides
+as a store just loaded beside it decides. And the second reader agrees
+with a fresh load on every field of a grant both hold, and takes every
+use recorded. On the test's seeds the search makes 1,818 writes, 923 of
+them by a writer behind the log, with 170 catch-ups and 105 reopens.
+Written: 377 grants, 223 grants appended again, 237 uses of the secret,
+82 revocations by their issuers and 122 records of another subsystem.
+Refused: 394 grants, under an id in force (387) or stamped past their
+end (7); 281 uses, under a grant never issued (226), revoked (37) or
+expired (18); and 102 revocations, of a grant not issued (71), of one
+revoked already (20) and by another than its issuer (11). Its names were
+first those of the scheduler's search, `_s_history` among them, which
+the repository's test that no definition is silently shadowed refused;
+they are its own now.
+
+**AUD-109 (P2), fixed.** The read path, the egress authority and the
+secret store each decide a use under the writer lock, folded through
+`head_seq`, the last record, and write the record of the use at
+`head_seq + 1`: a read recorded, an egress request recorded as allowed,
+a secret revealed and its access recorded. Each judged the grant at
+`head_seq`. The read path asked `in_force(head_seq)`, the egress
+authority set its position to `head_seq`, and the secret store asked at
+its own position, the head. So with the head at a grant's last position,
+each allowed the use and recorded it one past the grant's end. Their
+comments say the decision is taken "at the position the record is
+written", and that a grant is asked whether it was in force "at its own
+position". The second reader judges a use there (D-2026-156). At 6fe307d
+(scratchpad `repro_aa1.py`, `repro_aa2.py`), with a grant expiring after
+seq 2 and the head at 2, the secret store revealed the value and
+recorded the use at seq 3, and the egress authority recorded the request
+allowed at seq 3. The second reader reported `secret grant 'g1' expired
+after seq 2, and was used`, and the same of the request. The read path,
+with a capability expiring after seq 3 and the head at 3, read and
+recorded the read at seq 4, which the second reader reported. No store's
+own load re-judges a recorded use, so each took its history. Each writer
+now judges the use at `head_seq + 1`. The early checks taken before the
+lock still ask at the head; nothing they decide is recorded.
+
+**AUD-110 (P3), fixed.** `resolve()` checks a use against the store's
+grants before it hands out a handle, and it never folded what other
+writers had appended since the store loaded. At 6fe307d, in the search's
+first history to reach it, one writer issued `s0` and a second, loaded
+before, was asked to reveal under it: it refused, `no secret grant 's0'
+was ever issued`, and wrote nothing, where a store just loaded beside it
+revealed and recorded the use. The other way, a grant revoked since
+still resolved; `reveal()` refused it under the lock, as D-2026-156 made
+it, so no value left. `resolve()` now folds the log first, as the egress
+authority's `authorize()` does.
+
+**Tests.**
+
+- In `tests/test_second_reader_rules.py`, for each of the three writers:
+  a use at its grant's last position, whose record would land past it,
+  refused by the writer while the second reader notes nothing; and one
+  position earlier, recorded at the grant's last position and taken by
+  both.
+- In `tests/test_agent_secrets.py`: a store behind the log reveals under
+  a grant issued since, and refuses under one revoked since, as a store
+  just loaded does.
+- The search, which at 6fe307d fails on AUD-110 at its first use by a
+  writer behind the log, and with AUD-110 alone corrected fails on
+  AUD-109: `secret grant 's2' expired after seq 6, and was used`.
+
+Of the 9 cases, 6 fail on 6fe307d's code: the three uses at the edge,
+both of AUD-110's, and the search. The three controls pass there. On
+this pass's code all 9 pass. The 26 test files that touch the three
+changed modules passed on it, the rules file and the searches among
+them.
+
+**Mutations.** Added SR66 to SR69 to `second_reader_rules`, each writer
+judging a use at the head again and the secret store ignoring the
+position it is given, and S37 to `agent_secrets`, `resolve()` deciding
+from the view it loaded. Four entries anchored on lines this pass moved
+are re-anchored, their mutations unchanged: S14, S15 and S26 in
+`agent_secrets`, on the secret store's authorization, and TC34 in
+`t2_closure`, on the read path's decision under the lock. TC34's anchor
+ends mid-line, and its first re-anchoring, ending at the line's end,
+matched nothing; it is what it was. Rewriting the two specs re-indented
+them whole at first; each keeps its own indent now. Every anchor in all
+149 specs matches its source exactly once on this pass's tree.
+
+**Mutation runs.** On this pass's code:
+
+- `second_reader_rules`, run whole: 69 of 69 killed, in 1,469 seconds,
+  each of SR66 to SR69 by a test written for it.
+- `agent_secrets`, whose suite holds AUD-110's tests, run whole: 37 of
+  37 killed, in 87 seconds, S37 by a test written for it, and the
+  re-anchored S14, S15 and S26 by the store's own tests of expiry,
+  revocation and a grant reaching back.
+- every entry on `agent_substrate/readpath.py`,
+  `agent_substrate/netauth.py` and `agent_substrate/secrets.py` in the
+  11 other specs that hold one: 127 entries in 13 parts, all killed by a
+  named test, the re-anchored TC34 by the read path's test of a grant
+  revoked while it reads.
+
+In all, 233 entries ran on the final code and all were killed. After
+every run the sources were restored byte-identical, verified by
+re-hashing, and no lane's tree was left changed. Each lane ran on a tree
+built from the pass's scripts alone, the code, the tests and the specs,
+verified by its tree hash before every part.
+
+**Read.** At 6fe307d, of `agent_substrate/secrets.py`, the store in full
+for its search: `load`, `apply`, `issue`, `revoke`, `resolve`,
+`_authorize` and `_reveal`. Of `agent_substrate/netauth.py`, `record`,
+`_refresh` and the position `_decide` asks at. Of
+`agent_substrate/readpath.py`, `_record_read` and `_grants`. Of
+`agent_substrate/capability.py`, `in_force`. Of
+`agent_substrate/events.py`, `_append_decided` and `_fold_new`, for what
+`head_seq` is. Of `agent_substrate/reconstruct.py`,
+`_sub_secret_access`, `_sub_egress_use`, the file.read check and
+`_sub_grant_live`. Each of this pass's changes was written and reviewed
+as a diff.
+
+**Observations, not changed.**
+
+- The capability ledger's `lifetime_seqs=4` is in force at its own
+  position and the three after it. A use is judged where its record
+  lands, so such a grant covers uses recorded at the three positions
+  after it.
+- A secret store with no log has no record to land and keeps its own
+  position, which `set_position` sets.
+- The egress search issued no grant with an end, which is why it did not
+  reach AUD-109.
+
+**What is not established.**
+
+- A writer that decides a recorded use is held to the record's position
+  by its own code; a fourth would need the same. The second reader
+  judges a use at its record's position in three places, and these three
+  writers are the writers of those records.
+- The research ledger and the inference gateway's ledger are not held to
+  a load of their history from several writers.
+- No mutation spec runs the searches, as before. Each new entry is
+  killed by a regression test.
+- Which histories a search draws moves with its source; the counts above
+  are for this source.

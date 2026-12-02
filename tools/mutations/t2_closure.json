@@ -249,7 +249,7 @@
     {
       "name": "TC34_an_allowed_read_is_not_decided_again",
       "path": "agent_substrate/readpath.py",
-      "find": "            try:\n                self._check(req, capability_id, self._grants(head_seq))\n            except ReadDenied as exc:\n                refused.append(",
+      "find": "            try:\n                # at the position this record is written: the head is the\n                # last record folded, and the read lands after it. Asked at\n                # the head, a grant expiring there allowed a read recorded\n                # past its end (AUD-109).\n                self._check(req, capability_id, self._grants(head_seq + 1))\n            except ReadDenied as exc:\n                refused.append(",
       "replace": "            try:\n                pass\n            except ReadDenied as exc:\n                refused.append(",
       "rationale": "a read is recorded allowed under a grant revoked while it ran (measured at b9b2187)"
     },

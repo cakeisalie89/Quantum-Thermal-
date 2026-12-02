@@ -1778,18 +1778,19 @@
     "AUD-058",
     "AUD-059",
     "AUD-106",
-    "AUD-108"
+    "AUD-108",
+    "AUD-109"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 2e8e7f2, all 1,829: the module docstring and its three layers, classify_address and the host matcher, parse_target, the host and path normalisers, Service and its contract, EgressGrant, grant() and grant_from_record, the secret-pairing refusal, NetworkRequest and NetworkDecision, NetworkAuthority's load, _refresh and apply on every action, the service reads, register_service, issue, _require_issuer, _authorize_revoke, revoke, set_position, authorize, _decide, _covers, record and record_result, and the socket guard: _check with a pinned decision, an unpinned one and none, _install, _address_parts, the resolved candidates and their selection, and _maybe_ip. Earlier, in part: read: NetworkAuthority's constructor, load(), the network.grant branch of apply(), issue(), _authorize_revoke(), and where the governed runner applies the authority (socket_guard, three sites in governed_tasks.py); the AUD-017 EGRESS_ISSUER check written and reviewed as a diff (session 4); not read: authorize(), the service and request branches of apply(), the label-wise host rules and socket_guard itself; the binding to its log's role registry (roles.enforced, AUD-020) reviewed as a diff; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA8 killed; the AUD-057, AUD-058 and AUD-059 changes (an address classified as what it reaches; the reducer's refusals in its own words; who may contract a host, and one host, one contract) written and reviewed as a diff, with NP1 to NP8 and NP12 to NP14 killed, and E43 and UA8 re-anchored to the lines the change rewrote; classify_address's docstring made to say on which interpreter the mapped-address half of AUD-057 reproduces (D-2026-195), written and reviewed as a diff; at 29aff0ba2a29ec433f1967c057c499d8e2fccdf2 (blob 06fc5af) the grant fold (apply), issue, revoke and _authorize_revoke, authorize and record, grant, grant_from_record and the host and path normalisers read again beside the second reader's grant replay: AUD-106 found; the check that a grant record is in the form the store writes, written and reviewed as a diff, and every entry on the module in every spec run; at cdc047c0021834b554196a0a192324c224c74bc8 (blob 55c2dd9) the grant fold's form check, grant(), grant_from_record, _normalise_hosts and _normalise_paths read again beside the second reader's restatement: AUD-108 found; the form held by the record's bytes, written and reviewed as a diff, and every entry on the module in every spec run",
+   "method": "every line read at 2e8e7f2, all 1,829: the module docstring and its three layers, classify_address and the host matcher, parse_target, the host and path normalisers, Service and its contract, EgressGrant, grant() and grant_from_record, the secret-pairing refusal, NetworkRequest and NetworkDecision, NetworkAuthority's load, _refresh and apply on every action, the service reads, register_service, issue, _require_issuer, _authorize_revoke, revoke, set_position, authorize, _decide, _covers, record and record_result, and the socket guard: _check with a pinned decision, an unpinned one and none, _install, _address_parts, the resolved candidates and their selection, and _maybe_ip. Earlier, in part: read: NetworkAuthority's constructor, load(), the network.grant branch of apply(), issue(), _authorize_revoke(), and where the governed runner applies the authority (socket_guard, three sites in governed_tasks.py); the AUD-017 EGRESS_ISSUER check written and reviewed as a diff (session 4); not read: authorize(), the service and request branches of apply(), the label-wise host rules and socket_guard itself; the binding to its log's role registry (roles.enforced, AUD-020) reviewed as a diff; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA8 killed; the AUD-057, AUD-058 and AUD-059 changes (an address classified as what it reaches; the reducer's refusals in its own words; who may contract a host, and one host, one contract) written and reviewed as a diff, with NP1 to NP8 and NP12 to NP14 killed, and E43 and UA8 re-anchored to the lines the change rewrote; classify_address's docstring made to say on which interpreter the mapped-address half of AUD-057 reproduces (D-2026-195), written and reviewed as a diff; at 29aff0ba2a29ec433f1967c057c499d8e2fccdf2 (blob 06fc5af) the grant fold (apply), issue, revoke and _authorize_revoke, authorize and record, grant, grant_from_record and the host and path normalisers read again beside the second reader's grant replay: AUD-106 found; the check that a grant record is in the form the store writes, written and reviewed as a diff, and every entry on the module in every spec run; at cdc047c0021834b554196a0a192324c224c74bc8 (blob 55c2dd9) the grant fold's form check, grant(), grant_from_record, _normalise_hosts and _normalise_paths read again beside the second reader's restatement: AUD-108 found; the form held by the record's bytes, written and reviewed as a diff, and every entry on the module in every spec run; at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob d488e7c) record(), _refresh and _decide's position read again beside the second reader's network.request: AUD-109 found; the recorded decision judged at head_seq + 1, written and reviewed as a diff, and every entry on the module in every spec run",
    "mode": "100644",
-   "new_blob": "d488e7cec999b0b74f42cf22de7d1981b79b00fb",
+   "new_blob": "befaa3af89edb73e576044fcb52a0bddefe3dc4b",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/netauth.py",
-   "reviewed_blob": "d488e7cec999b0b74f42cf22de7d1981b79b00fb",
-   "sha256": "355a4611e7377ae00162a925573d9b49878aed73d14529f25c75309e00178fa4",
-   "size": 91937,
+   "reviewed_blob": "befaa3af89edb73e576044fcb52a0bddefe3dc4b",
+   "sha256": "cba70b4f2681a2c45bd2ea033c71adb60347f1a03578a952d595df6b5343a70d",
+   "size": 92108,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -1915,17 +1916,19 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-109"
+   ],
    "kind": "source:agent_substrate",
-   "method": "every line read at cbc9bed, with capability.covers_path and the scope normalization it relies on: default deny, the path refused as a traversal before the capability is asked, the scope namespaced by root and matched by component, every refusal recorded, and the grant asked again under the writer lock before an allowed read is recorded and its bytes returned",
+   "method": "every line read at cbc9bed, with capability.covers_path and the scope normalization it relies on: default deny, the path refused as a traversal before the capability is asked, the scope namespaced by root and matched by component, every refusal recorded, and the grant asked again under the writer lock before an allowed read is recorded and its bytes returned; at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob 4e74e15) the decided record of a read (_record_read) and _grants read again beside the second reader's file.read: AUD-109 found; the read judged at head_seq + 1, written and reviewed as a diff, and every entry on the module in every spec run",
    "mode": "100644",
-   "new_blob": "4e74e152be81877dcfd68f20ff0c026167798b5b",
+   "new_blob": "55800e7c069d184574735f46154711172fca18d5",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/readpath.py",
-   "reviewed_blob": "4e74e152be81877dcfd68f20ff0c026167798b5b",
-   "sha256": "25c31b5481c2b0bc06c9e884e231224b4c68048e97fb72ec58e0fcf78540a0f9",
-   "size": 10754,
+   "reviewed_blob": "55800e7c069d184574735f46154711172fca18d5",
+   "sha256": "b4827567ee394985cdcd92633298682e1f065c83f449dab502bd4415145880b2",
+   "size": 11025,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -2109,18 +2112,20 @@
     "AUD-020",
     "AUD-042",
     "AUD-054",
-    "AUD-106"
+    "AUD-106",
+    "AUD-109",
+    "AUD-110"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 0afa231: in this pass the rest of the module docstring, the constants and errors, SecretRef, SecretGrant, grant_from_record and grant, the Secret handle and every way it renders, the Redactor and its encodings, the providers and the shared byte check, register, provision and provision_all, forget, set_position, resolve, _authorize, _reveal, the output surfaces and the egress composition; earlier, at the same blob, the constructor, load, apply, issue and revoke, with the AUD-017 and AUD-020 changes reviewed as diffs. AUD-042 found there: grant() put the purposes in a set and sorted them before checking each, so a record with a list or a number among them raised TypeError. Its correction written and reviewed as a diff, with S36 killed and S22 left on its line; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA5 killed; at 29aff0ba2a29ec433f1967c057c499d8e2fccdf2 (blob baa921e) the grant fold (apply), grant, grant_from_record and issue read again beside the second reader's grant replay: AUD-106 found; the check that a grant record is in the form the store writes, written and reviewed as a diff, and every entry on the module in every spec run; at cdc047c0021834b554196a0a192324c224c74bc8 (blob eec68d3) the grant fold's form check, grant() and grant_from_record read again for AUD-108: no field is converted on the way in, and its equality was its bytes on every record drawn from near misses, so it is unchanged",
+   "method": "every line read at 0afa231: in this pass the rest of the module docstring, the constants and errors, SecretRef, SecretGrant, grant_from_record and grant, the Secret handle and every way it renders, the Redactor and its encodings, the providers and the shared byte check, register, provision and provision_all, forget, set_position, resolve, _authorize, _reveal, the output surfaces and the egress composition; earlier, at the same blob, the constructor, load, apply, issue and revoke, with the AUD-017 and AUD-020 changes reviewed as diffs. AUD-042 found there: grant() put the purposes in a set and sorted them before checking each, so a record with a list or a number among them raised TypeError. Its correction written and reviewed as a diff, with S36 killed and S22 left on its line; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA5 killed; at 29aff0ba2a29ec433f1967c057c499d8e2fccdf2 (blob baa921e) the grant fold (apply), grant, grant_from_record and issue read again beside the second reader's grant replay: AUD-106 found; the check that a grant record is in the form the store writes, written and reviewed as a diff, and every entry on the module in every spec run; at cdc047c0021834b554196a0a192324c224c74bc8 (blob eec68d3) the grant fold's form check, grant() and grant_from_record read again for AUD-108: no field is converted on the way in, and its equality was its bytes on every record drawn from near misses, so it is unchanged; at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob eec68d3) the store read again in full for its Wave B search -- load, apply, issue, revoke, resolve, _authorize and _reveal -- beside the second reader's secret.access: AUD-109 and AUD-110 found; a use judged at head_seq + 1 and resolve() folding the log first, written and reviewed as a diff, and every entry on the module in every spec run",
    "mode": "100644",
-   "new_blob": "eec68d3999813ab11d5e6f2edbe3a882398bf5de",
+   "new_blob": "a02f69bf1013caf333a01ac1c93e01b1c6a32456",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/secrets.py",
-   "reviewed_blob": "eec68d3999813ab11d5e6f2edbe3a882398bf5de",
-   "sha256": "9d70472d561f297a7eefc0bb446e2f4e7424a3ef7782cf8678b5db8079da689a",
-   "size": 56443,
+   "reviewed_blob": "a02f69bf1013caf333a01ac1c93e01b1c6a32456",
+   "sha256": "ff913c495c2d36e6c509a777e8f668f8a8a7a38d817036e8fbc64821bc19d73d",
+   "size": 57406,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -10758,18 +10763,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-054"
+    "AUD-054",
+    "AUD-110"
    ],
    "kind": "test",
-   "method": "read: test_an_expired_grant_stays_expired_after_a_restart and the test before it; written by the audit and reviewed as a diff: the AUD-054 change to its filler records; not read: the rest",
+   "method": "read: test_an_expired_grant_stays_expired_after_a_restart and the test before it; written by the audit and reviewed as a diff: the AUD-054 change to its filler records; not read: the rest; at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob 1f0068d): its helpers _grant, _resolve and _logged read; two tests appended by the audit for AUD-110, reviewed as a diff",
    "mode": "100644",
-   "new_blob": "1f0068df982557b2876f1d6bb2b2573b4a04304b",
+   "new_blob": "1e1a3d9e710d88b5ecb5c5e7a1cd7862a2efbdb1",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_secrets.py",
-   "reviewed_blob": "1f0068df982557b2876f1d6bb2b2573b4a04304b",
-   "sha256": "b51a611e7f222f4278542f84dd967e9190e09e9376b34b7a070eb84a31c32a0a",
-   "size": 31666,
+   "reviewed_blob": "1e1a3d9e710d88b5ecb5c5e7a1cd7862a2efbdb1",
+   "sha256": "7e9d47788758c770ea20ecfcc5a9ce81bd412e82f38c24a37412a7279eeb341e",
+   "size": 33234,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -10909,7 +10915,9 @@
     "AUD-103",
     "AUD-104",
     "AUD-105",
-    "AUD-106"
+    "AUD-106",
+    "AUD-109",
+    "AUD-110"
    ],
    "kind": "test",
    "method": "written by the auditor",
@@ -13527,7 +13535,8 @@
     "AUD-101",
     "AUD-106",
     "AUD-107",
-    "AUD-108"
+    "AUD-108",
+    "AUD-109"
    ],
    "kind": "test",
    "method": "written by the auditor",
@@ -15351,18 +15360,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-109",
+    "AUD-110"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob 15cecd1): S14, S15 and S26 read and re-anchored to the lines AUD-109's correction moved, their mutations unchanged, and S37 written, reviewed as a diff; the spec run whole on this pass's tree; not read: the rest",
    "mode": "100644",
-   "new_blob": "15cecd12e562d7a0d4bebe35736498bf82d72b26",
-   "note": "not yet examined",
+   "new_blob": "ce2f1385b97dee62db34cdc84de6b61b926eb49b",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_secrets.json",
-   "reviewed_blob": null,
-   "sha256": "420967e4d22fee2ae7f26bb2b27563c88051014de1d90f5d7bbde52b9247c4f0",
-   "size": 16155,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "ce2f1385b97dee62db34cdc84de6b61b926eb49b",
+   "sha256": "c39e57dc8a9a2a2556f2a95bb0a4c877af0e29e5136c8e349edf1119d2e339d8",
+   "size": 16717,
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,
@@ -16995,7 +17007,8 @@
     "AUD-101",
     "AUD-106",
     "AUD-107",
-    "AUD-108"
+    "AUD-108",
+    "AUD-109"
    ],
    "kind": "mutation-spec",
    "method": "written by the auditor",
@@ -17141,18 +17154,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-092"
+    "AUD-092",
+    "AUD-109"
    ],
    "kind": "mutation-spec",
-   "method": "at bd1a43a (blob 858818a): MQ6 written and reviewed as a diff; the spec run whole on this pass's tree",
+   "method": "at bd1a43a (blob 858818a): MQ6 written and reviewed as a diff; the spec run whole on this pass's tree; at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob 29f2d06): TC34 read and re-anchored to the line AUD-109's correction moved, its mutation unchanged, reviewed as a diff; its entries on the read path run",
    "mode": "100644",
-   "new_blob": "29f2d0678eba9f9b7e05dedb9741a3c3a4ba8221",
+   "new_blob": "c2097164a5cd8b842964dc77e889c8383d986887",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/t2_closure.json",
-   "reviewed_blob": "29f2d0678eba9f9b7e05dedb9741a3c3a4ba8221",
-   "sha256": "a061e300ff9101d74187a7c5c9d083d013ada2035feeffa624d031a89ebc992c",
-   "size": 18508,
+   "reviewed_blob": "c2097164a5cd8b842964dc77e889c8383d986887",
+   "sha256": "544b1e42c3194881cb3dcb019608ba0be9add52386a08cf5a9033f9066ea3357",
+   "size": 18783,
    "status": "REVIEWED_IN_PART"
   },
   {

@@ -3612,6 +3612,74 @@
    "mutations": [
     "tools/mutations/second_reader_rules.json: SR37"
    ]
+  },
+  {
+   "id": "AUD-109",
+   "title": "The read path, the egress authority and the secret store decided a recorded use at the log's head and wrote it one position past: a grant expiring at the head authorized a use recorded after its end, which the second reader reports",
+   "severity": "P2",
+   "subsystem": "read path, egress authority, secret store",
+   "files": [
+    {
+     "path": "agent_substrate/readpath.py",
+     "lines": "GovernedReader._record_read"
+    },
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "NetworkAuthority.record"
+    },
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "SecretStore._reveal, SecretStore._authorize"
+    }
+   ],
+   "behavior": "Each writer decides a use under the writer lock, folded through head_seq, the last record, and writes the record of the use at head_seq + 1: a recorded read, an egress request recorded as allowed, a secret revealed and its access recorded. Each judged the grant at head_seq: the read path asked in_force(head_seq), the egress authority set its position to head_seq, the secret store asked at its own position, the head. So with the head at a grant's last position, each allowed the use and recorded it one past the grant's end. Their comments say the decision is taken 'at the position the record is written' and that a grant is asked whether it is in force 'at its own position'.",
+   "invariant": "A use is judged at the position its record is written; the second reader judges it there (D-2026-156), and the writers and the second reader agree on every use.",
+   "mechanism": "head_seq is the position the projection has folded through, not the one the record will take; every writer that stamps a grant stamps it at head_seq + 1, and the three that decide a use asked one position earlier. No primary's replay re-judges a recorded use, so only the second reader saw it. Found reading the secret store's reveal beside the second reader's; the secret store's Wave B search, written after, fails on it once AUD-110 is corrected.",
+   "reproduction": "scratchpad repro_aa1.py (secret store, egress authority) and repro_aa2.py (read path), at 6fe307d and on this pass's tree; the secret store's search with AUD-110 alone corrected",
+   "observed": "At 6fe307d, a grant expiring after seq 2 with the head at 2: the secret store revealed the value and recorded the use at seq 3, and the egress authority recorded the request allowed at seq 3; the second reader reported 'secret grant 'g1' expired after seq 2, and was used' and 'egress grant 'g1' expired after seq 2, and a request under it was recorded as allowed'. A capability expiring after seq 3 with the head at 3: the read path read and recorded the read allowed at seq 4; the second reader reported 'an allowed read cites capability 'c1', which expired after seq 3'. Each store's own load took the history.",
+   "expected": "Each writer refuses the use at the grant's last position -- its record would land past it -- and allows it one position earlier, where the record lands at the grant's last position; the second reader agrees in both.",
+   "correction": "Each writer judges the use at head_seq + 1: the read path asks in_force(head_seq + 1); the egress authority sets its position to head_seq + 1 for the decision it records; the secret store's _authorize takes the position to judge at, and _reveal names head_seq + 1. The early checks taken before the lock still ask at the head; they decide nothing that is recorded.",
+   "regression_tests": [
+    "tests/test_second_reader_rules.py::test_a_use_whose_record_would_land_past_its_grant_is_refused",
+    "tests/test_second_reader_rules.py::test_a_use_recorded_at_its_grants_last_position_is_taken_by_both",
+    "tests/test_agent_writers.py::test_secrets_written_by_several_writers_agree_everywhere"
+   ],
+   "residual_risk": "The rule is each writer's own; a fourth writer that decides a recorded use would need the same. The second reader judges a use at its record's position in three places, file.read, network.request and secret.access, and these three are the writers of those records.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR66 to SR69"
+   ]
+  },
+  {
+   "id": "AUD-110",
+   "title": "The secret store's resolve() decided from the view the store loaded: a grant issued by another writer since was 'never issued' there, and one revoked since still resolved",
+   "severity": "P3",
+   "subsystem": "secret store",
+   "files": [
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "SecretStore.resolve"
+    }
+   ],
+   "behavior": "resolve() checks a use against the store's grants before handing out a handle. It never folded what other writers had appended since the store loaded. A store behind the log refused a use under a grant issued since -- 'no secret grant was ever issued' -- where a store just loaded resolved and revealed it; and it resolved a handle under a grant revoked since, which reveal() then refused under the lock (D-2026-156), so no value left.",
+   "invariant": "A decision about a use now is a decision about the log now, as the egress authority's authorize() takes it (D-2026-156); a writer behind the log decides as one just loaded does.",
+   "mechanism": "D-2026-156 moved reveal() under the lock and the egress authority's authorize() onto the log as it is; resolve() kept the loaded view. Found by the secret store's Wave B search at 6fe307d, at its first use by a writer behind the log.",
+   "reproduction": "the secret store's search at 6fe307d",
+   "observed": "At 6fe307d: one writer issues s0; a second, loaded before, reveals under it -- refused, nothing written; a store just loaded beside it reveals and records the use.",
+   "expected": "Both reveal and record the use.",
+   "correction": "resolve() folds the log first, when the store has one, as the egress authority's authorize() does.",
+   "regression_tests": [
+    "tests/test_agent_secrets.py::test_a_store_behind_the_log_reveals_under_a_grant_issued_since",
+    "tests/test_agent_secrets.py::test_a_store_behind_the_log_refuses_under_a_grant_revoked_since",
+    "tests/test_agent_writers.py::test_secrets_written_by_several_writers_agree_everywhere"
+   ],
+   "residual_risk": "Fail-closed before it: a value was never revealed under a grant not in force. A store with no log has nothing to fold and keeps its own position.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_secrets.json: S37"
+   ]
   }
  ]
 }

@@ -198,7 +198,11 @@ class GovernedReader:
 
         def decide(head_seq: int) -> dict:
             try:
-                self._check(req, capability_id, self._grants(head_seq))
+                # at the position this record is written: the head is the
+                # last record folded, and the read lands after it. Asked at
+                # the head, a grant expiring there allowed a read recorded
+                # past its end (AUD-109).
+                self._check(req, capability_id, self._grants(head_seq + 1))
             except ReadDenied as exc:
                 refused.append(ReadDenied(
                     f"the grant was withdrawn while the read ran: {exc}"))
