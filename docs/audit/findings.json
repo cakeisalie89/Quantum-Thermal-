@@ -3680,6 +3680,101 @@
    "mutations": [
     "tools/mutations/agent_secrets.json: S37"
    ]
+  },
+  {
+   "id": "AUD-111",
+   "title": "The research ledger and the second reader's subsystem replay read an authority record's state as the log left it: a record.transition the store refuses made a result VERIFIED there, an observation stood on it, and an objective was concluded on it",
+   "severity": "P1",
+   "subsystem": "research ledger, second reader",
+   "files": [
+    {
+     "path": "agent_substrate/research.py",
+     "lines": "ResearchLedger.apply, ResearchLedger._dispatch"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems, _records_taken"
+    }
+   ],
+   "behavior": "The ledger reads an observation only from a VERIFIED or PROMOTED record, and decides a hypothesis only on observations. Its fold took a record's state from each record.create and record.transition as the log wrote them: the state a transition named, the evidence it cited, the dependencies the create named. None of the rules the authority store holds a transition to was asked: the edge, the source state, separation of duties, the evidence the edge requires, the role. So a record.transition appended past the store, which the store's load refuses and the record replay reports, made a result VERIFIED in the ledger: an observation was written from it, a hypothesis decided on it, an objective concluded, and every load took the history. The second reader's subsystem replay folded the same events the same way and reported nothing. The ledger also took a record's dependencies from its create alone, so one recorded later was missing from the scientific context of an observation read from it, which names what the observation's standing rests on.",
+   "invariant": "A research record rests on a result only as the authority store holds it: a history the store refuses is refused by the ledger, and the second reader takes a record's state only where its own record replay does. The module's own claim: a hypothesis SUPPORTED here is supported by a VERIFIED result.",
+   "mechanism": "The ledger restated part of the store's fold, the state and the evidence, and none of its rules; the subsystem replay restated the same part. Every fixture in the research tests made its records the same way, by appending a record.create and a record.transition, and a VERIFIED fixture's transition is one the store refuses; so nothing ran the ledger on a record the store had written. Found reading the ledger's fold of record events beside the store's, at the start of the research ledger's part of Wave B.",
+   "reproduction": "scratchpad repro_ac1.py, repro_ac2.py and forms_ac.py, at 3b5de26 and on this pass's tree; the tests named, against 3b5de26's code; the research ledger's search, with AUD-112 alone corrected",
+   "observed": "At 3b5de26: a record created by 'mallory', naming no proposer, and moved to VERIFIED by the same: the ledger wrote an observation from it and its reload took the history; AuthorityStore.load refused it at the create ('a record.create record this reducer cannot read (KeyError: 'proposer')'); reconstruct() reported the create and the transition; reconstruct_subsystems reported nothing. So for a result moved to VERIFIED past review, by its own proposer, on no report, out of STALE, and out of a state it had left: each observation written, each history refused by the store. On the one VERIFIED by its proposer, a hypothesis was decided SUPPORTED and its objective CONCLUDED, and the subsystem replay reported nothing. A dependency recorded by record.depend was missing from scientific_context.",
+   "expected": "The ledger refuses each history as the store does, in the store's words, and writes nothing; the subsystem replay notes an observation read from a record its record replay does not hold VERIFIED, naming the state that replay gives it; the scientific context names every dependency of the record.",
+   "correction": "The ledger folds every event through an AuthorityStore's own reducer on the same log, with the ledger's evidence store, the history's role registry enforced as the store enforces it: a refusal is the ledger's ResearchError, and a record's state, evidence and dependencies are the store's record's. An action no module writes is refused first, in the ledger's own words. The subsystem replay takes a record's state only from the record events reconstruct() takes, replayed over the records the subsystem replay verified, not a second read of the file, under the same registry and with the authenticator given or else the log's own. The research tests' fixtures make their records through the store.",
+   "regression_tests": [
+    "tests/test_research_ledger.py::test_a_standing_the_store_refuses_grounds_no_observation",
+    "tests/test_research_ledger.py::test_the_second_reader_takes_no_standing_the_store_refuses",
+    "tests/test_research_ledger.py::test_the_scientific_context_names_every_dependency_of_its_record",
+    "tests/test_agent_writers.py::test_research_written_by_several_writers_agrees_everywhere"
+   ],
+   "residual_risk": "Rated P1 for the claim it falsified, a conclusion on a result no verification admitted; it needs a writer that appends past the store, and the store's own load refuses such a history, so any process that loads the store on the same log fails loudly. The ledger now holds a record to the store's rules as the store holds them, and no further. With no role registry, as in production until one is provisioned, any actor other than the proposer may verify on a report it cites, and the result grounds an observation in the store, the ledger and the second reader alike. The ledger's view of the store has no origin view, so a scientific_result reads UNVERIFIABLE there and still grounds an observation, as a record of any kind does: whether an observation should need a scientific_result ADMITTED under its policy is the owner's decision (the module says 'a VERIFIED simulation result under its admission policy'; the integration demo observes measurements). The store's replay resolves no evidence, by design (archived evidence is not a retroactive refusal), so a verification citing a report no store holds loads there, and the ledger raises UnknownEvidence reading it, as its documentation says.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RS29-RS33, RR11, RR12",
+    "tools/mutations/governed_run.json: GR6, GR7",
+    "tools/mutations/agent_snapshot_coherence.json: V_second_reader_records_taken_read_the_log_again"
+   ]
+  },
+  {
+   "id": "AUD-112",
+   "title": "The research ledger's observe() read the record's verification report from the view it last loaded, before the lock: a writer behind the log refused an observation of a result VERIFIED since that a ledger just loaded wrote",
+   "severity": "P3",
+   "subsystem": "research ledger",
+   "files": [
+    {
+     "path": "agent_substrate/research.py",
+     "lines": "ResearchLedger.observe"
+    }
+   ],
+   "behavior": "An observation's values are the bundle's, bounded by the agreement the record's verification report states (AUD-025). observe() computed them before the writer lock, from the record as the ledger last loaded it; under the lock, with the history folded, the reducer computes them again and refuses an observation whose values differ. So a ledger loaded before the record was VERIFIED, or VERIFIED again, on a report stating its agreement gave the producer's own values, and its observation was refused, 'reports values or a time its bundle does not hold', where a ledger just loaded wrote it. Nothing wrong was written: the reducer's check under the lock refused it.",
+   "invariant": "A write decides on the history as it is, as a ledger just loaded decides (D-2026-156; AUD-095, AUD-110).",
+   "mechanism": "observe() built the record body, values included, outside decide(); the other writes take their bodies from their arguments. Found reading observe() beside _apply_observation, and by the research ledger's search, whose first fixed history it fails at 3b5de26.",
+   "reproduction": "scratchpad repro_ac3.py at 3b5de26 and on this pass's tree; the tests named, against 3b5de26's code; the research ledger's search at 3b5de26",
+   "observed": "At 3b5de26: a ledger loaded before a record was VERIFIED on a report stating the check's value 352.0 K and error 1.0 K, beside a bundle stating 350.0 K and 0.5 K, refused the observation; a ledger loaded after wrote it, with a resolution of 3.0 K. The same when the record was withdrawn and VERIFIED again on such a report after the ledger had read it.",
+   "expected": "Both write the observation, with a resolution of 3.0 K.",
+   "correction": "observe() builds the body inside decide(), under the lock, from the record as the folded history holds it.",
+   "regression_tests": [
+    "tests/test_research_ledger.py::test_a_ledger_behind_the_log_observes_as_one_just_loaded",
+    "tests/test_agent_writers.py::test_research_written_by_several_writers_agrees_everywhere"
+   ],
+   "residual_risk": "Fail-closed before it: a refusal, never a wrong value. A report that stops resolving between the fold and the read raises UnknownEvidence under the lock, as it raised before it.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RS34"
+   ]
+  },
+  {
+   "id": "AUD-113",
+   "title": "The research ledger's evaluate_hypothesis() looked its id up raw: one not recorded, or an objective's or an observation's, raised KeyError, out of every caller's except ResearchError",
+   "severity": "P3",
+   "subsystem": "research ledger",
+   "files": [
+    {
+     "path": "agent_substrate/research.py",
+     "lines": "ResearchLedger.evaluate_hypothesis"
+    }
+   ],
+   "behavior": "evaluate_hypothesis() read self._recs[hypothesis_id]. An id the ledger does not hold raised KeyError; an objective's or an observation's id raised KeyError reading a prediction it does not have. get() refuses an id it does not hold with the ledger's own error. Nothing was written either way.",
+   "invariant": "A ledger refuses what it will not do with its own error type, as the store does (AUD-007).",
+   "mechanism": "A raw index where get() catches the KeyError. Found by the research ledger's search, at its first history to evaluate before a hypothesis was recorded, once AUD-111 and AUD-112 were corrected.",
+   "reproduction": "the research ledger's search, with AUD-111 and AUD-112 corrected; the test named, against 3b5de26's code",
+   "observed": "At 3b5de26: evaluate_hypothesis('h1') raised KeyError: 'h1'; evaluate_hypothesis('o1') raised KeyError: 'prediction'.",
+   "expected": "ResearchError: no hypothesis 'h1' (and 'o1'), nothing written.",
+   "correction": "evaluate_hypothesis() refuses an id that is not a recorded hypothesis with ResearchError, as get() does.",
+   "regression_tests": [
+    "tests/test_research_ledger.py::test_only_a_recorded_hypothesis_is_evaluated",
+    "tests/test_agent_writers.py::test_research_written_by_several_writers_agrees_everywhere"
+   ],
+   "residual_risk": "No caller in the repository evaluates an id it did not record: the research loop evaluates its objective's hypotheses.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RS35, RS36"
+   ]
   }
  ]
 }

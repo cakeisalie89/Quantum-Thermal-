@@ -2214,6 +2214,19 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
             out.anomalies.append(
                 f"{problem}: none of the history's events is folded")
             events = []
+    # A scientific record's state here is the one the record replay gives
+    # it (AUD-111): only a create or a transition reconstruct() takes is
+    # read. Read as the log left it, a record.transition anyone appended
+    # made a result VERIFIED here that the store refuses, and an
+    # observation read from it passed unremarked. What reconstruct()
+    # refuses, it reports; here it is not taken. The record replay runs
+    # over the records this replay verified: a second read of the file
+    # would fold whatever was appended since (D-2026-70).
+    taken = _records_taken(
+        _Prefix(report, events, report.head_seq), roles,
+        authenticator or getattr(log, "authenticator", None)) if any(
+        ev.action in ("record.create", "record.transition")
+        for ev in events) else frozenset()
 
     def refused(ev, role: str, values) -> bool:
         if roles is None:
@@ -2350,13 +2363,14 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
         elif a == "inference.result":
             _sub_inference_result(ev, p, out)
         elif a == "record.create":
-            out.sci_states[p.get("record_id")] = {
-                "state": "PROPOSED",
-                "result_bundle": (p.get("evidence") or {}).get(
-                    "result_bundle")}
+            if ev.seq in taken:
+                out.sci_states[p.get("record_id")] = {
+                    "state": "PROPOSED",
+                    "result_bundle": (p.get("evidence") or {}).get(
+                        "result_bundle")}
         elif a == "record.transition":
             cur = out.sci_states.get(p.get("record_id"))
-            if cur is not None:
+            if cur is not None and ev.seq in taken:
                 cur["state"] = p.get("dst")
                 cur["result_bundle"] = (p.get("evidence") or {}).get(
                     "result_bundle", cur["result_bundle"])
@@ -2374,6 +2388,19 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
 
 def _note(out, ev, text: str) -> None:
     out.anomalies.append(f"seq {ev.seq}: {text}")
+
+
+def _records_taken(read, roles, authenticator) -> frozenset:
+    """The seqs of the record events the record replay takes: each create
+    and transition :func:`reconstruct` applies to a record (AUD-111), when
+    it replays ``read`` -- the history the subsystem replay verified --
+    under the same registry and the authenticator that replay reads it
+    with: the one it was given, else its log's own. Given neither, the
+    record replay folds nothing of a history where every actor
+    authenticates, and nothing is taken."""
+    r = reconstruct(read, roles=roles, authenticator=authenticator)
+    return frozenset(seq for rec in r.records.values()
+                     for seq, _ in rec["history"])
 
 
 # ---------------------------------------------------------------------------

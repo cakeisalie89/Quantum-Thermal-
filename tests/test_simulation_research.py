@@ -47,9 +47,11 @@ if str(ROOT) not in sys.path:
 from agent_substrate import proposals as PR  # noqa: E402
 from agent_substrate import events as events_module  # noqa: E402
 from agent_substrate import research as R  # noqa: E402
+from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
+from agent_substrate.store import AuthorityStore  # noqa: E402
 
 THRESHOLD = 400.0
 MODEL = "thermal.slab_transient"
@@ -169,21 +171,28 @@ class ResearchSimulation(RuleBasedStateMachine):
     def a_result_is_verified(self, v):
         self._verified(v)
 
+    def _store(self):
+        return AuthorityStore(self.log, evidence=self.evidence).load()
+
     def _verified(self, v) -> str:
-        """The governed path, as the log leaves it: a record with a result
-        bundle, verified by a reviewer."""
+        """The governed path, through the authority store: a record with a
+        result bundle, reviewed and VERIFIED by someone other than its
+        proposer, on a report (AUD-111)."""
         rid = RECS[len(self.record_state)]
         body = json.dumps({"model_id": MODEL, "outputs": [{
             "name": "T_at_half", "status": "OK",
             "quantity": {"value": v, "unit": "K", "resolution": 0.5}}]}
         ).encode()
         dg = self.evidence.put(body)
-        self.log.append(actor="governed", action="record.create",
-                        target=rid, payload={"record_id": rid, "evidence": {
-                            "result_bundle": dg}})
-        self.log.append(actor="reviewer", action="record.transition",
-                        target=rid, payload={"record_id": rid,
-                                             "dst": "VERIFIED"})
+        store = self._store()
+        store.create(record_id=rid, kind="result", proposer="governed",
+                     evidence={"result_bundle": dg})
+        store.transition(record_id=rid, dst=State.UNDER_REVIEW,
+                         actor="reviewer", role=Role.VERIFIER)
+        store.transition(record_id=rid, dst=State.VERIFIED, actor="reviewer",
+                         role=Role.VERIFIER, evidence={
+                             "verification_report": self.evidence.put(
+                                 f"checked {rid}".encode())})
         self.record_state[rid] = "VERIFIED"
         self.record_value[rid] = (v, 0.5)
         self.bundle[rid] = body
@@ -212,9 +221,11 @@ class ResearchSimulation(RuleBasedStateMachine):
         self._loses_standing(live[i % len(live)])
 
     def _loses_standing(self, rid):
-        self.log.append(actor="system", action="record.transition",
-                        target=rid, payload={"record_id": rid,
-                                             "dst": "STALE"})
+        self._store().transition(
+            record_id=rid, dst=State.STALE, actor="system", role=Role.SYSTEM,
+            evidence={"invalidated_by": self.evidence.put(
+                f"{rid}: its input was withdrawn".encode())},
+            stale_reason="its input was withdrawn")
         self.record_state[rid] = "STALE"
 
     def _decided(self):

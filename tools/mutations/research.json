@@ -1,6 +1,6 @@
 {
  "title": "Gate C: research records decided from verified results, and a bounded, resumable controller",
- "note": "Every mutation here would let a research record say more than its evidence: a verdict asserted rather than computed, an observation of an unadmitted result, a conclusion on an undecided hypothesis, a quantity read at the wrong place or in the wrong unit, a resumed controller asking its question again, or a kind with no tool contract executed; or (D-2026-178, D-2026-179) an answer that is no proposal raised, the agent's words recorded as the ledger's reason, or an objective's question answered at another point, by another model or by another prediction; or (Gate E) an unassigned agent heard; or (AUD-028) a verdict resting on another objective's observations, a run its own question would refuse.",
+ "note": "Every mutation here would let a research record say more than its evidence: a verdict asserted rather than computed, an observation of an unadmitted result, a conclusion on an undecided hypothesis, a quantity read at the wrong place or in the wrong unit, a resumed controller asking its question again, or a kind with no tool contract executed; or (D-2026-178, D-2026-179) an answer that is no proposal raised, the agent's words recorded as the ledger's reason, or an objective's question answered at another point, by another model or by another prediction; or (Gate E) an unassigned agent heard; or (AUD-028) a verdict resting on another objective's observations, a run its own question would refuse; or (AUD-111) a record event the store refuses passed over or let out as the store's own error, or a record's dependencies read from its create alone (RS29-RS33), and the second reader taking a record's state from an event the record replay refuses (RR11, RR12); or (AUD-112) an observation's values read before the lock (RS34); or (AUD-113) an id no hypothesis holds evaluated as one (RS35, RS36).",
  "suites": [
   "tests/test_research_ledger.py",
   "tests/test_research_loop.py"
@@ -327,6 +327,76 @@
    "find": "    v = pred[\"value\"]\n    if not _finite(v):\n        raise ResearchError(\"prediction.value must be a finite number\")\n",
    "replace": "    v = pred[\"value\"]\n    if isinstance(v, bool) or not isinstance(v, (int, float)) or \\\n            not math.isfinite(v):\n        raise ResearchError(\"prediction.value must be a finite number\")\n",
    "rationale": "AUD-034: a 400-digit integer, valid JSON, raises OverflowError out of the prediction check instead of being refused as no finite number"
+  },
+  {
+   "name": "RS29_a_record_the_store_refuses_is_read_past",
+   "path": "agent_substrate/research.py",
+   "find": "        except StoreError as exc:\n            raise ResearchError(str(exc)) from exc\n        folded = self._dispatch(ev)\n",
+   "replace": "        except StoreError as exc:\n            return False\n        folded = self._dispatch(ev)\n",
+   "rationale": "AUD-111: a record event the store refuses is passed over, and the history it stands in loads as though it were not there"
+  },
+  {
+   "name": "RS30_the_store_s_refusal_escapes_as_its_own",
+   "path": "agent_substrate/research.py",
+   "find": "            raise ResearchError(str(exc)) from exc\n        folded = self._dispatch(ev)\n",
+   "replace": "            raise\n        folded = self._dispatch(ev)\n",
+   "rationale": "AUD-111: the store's refusal leaves the ledger as a StoreError, out of every caller's except ResearchError"
+  },
+  {
+   "name": "RS31_a_dependency_recorded_later_is_not_read",
+   "path": "agent_substrate/research.py",
+   "find": "        if a in (\"record.create\", \"record.transition\", \"record.depend\"):\n",
+   "replace": "        if a in (\"record.create\", \"record.transition\"):\n",
+   "rationale": "AUD-111: a record's dependency recorded after its create is missing from the scientific context of an observation read from it"
+  },
+  {
+   "name": "RS32_a_dependency_is_read_as_a_transition",
+   "path": "agent_substrate/research.py",
+   "find": "            if a != \"record.depend\":\n                cur[\"history\"].append(\n",
+   "replace": "            if True:\n                cur[\"history\"].append(\n",
+   "rationale": "AUD-111: a dependency recorded for a record reads as a move of it in the scientific context, by whoever recorded the dependency"
+  },
+  {
+   "name": "RS33_a_record_depends_on_what_its_create_said",
+   "path": "agent_substrate/research.py",
+   "find": "            cur[\"depends_on\"] = list(rec.depends_on)\n",
+   "replace": "            cur.setdefault(\"depends_on\", list(rec.depends_on))\n",
+   "rationale": "AUD-111: a record's dependencies are those its create named, as the ledger once restated the record's fold"
+  },
+  {
+   "name": "RS34_an_observation_s_values_are_read_before_the_lock",
+   "path": "agent_substrate/research.py",
+   "find": "        body: dict = {}\n\n        def decide(head_seq: int) -> dict:\n            # The values are the bundle's as the record's report bounds\n            # them, read from the record as the history holds it here,\n            # folded under the lock (AUD-112). Read before the lock, from\n            # the view this ledger last loaded, a record verified since --\n            # on a report stating its agreement -- gave other values than\n            # the history does, and the observation was refused where a\n            # ledger just loaded wrote it.\n            sci = self._sci.get(record_id)\n",
+   "replace": "        body: dict = {}\n        loaded = self._sci.get(record_id)\n\n        def decide(head_seq: int) -> dict:\n            sci = loaded\n",
+   "rationale": "AUD-112: an observation's values are read from the record as the ledger last loaded it, before the lock, and a writer behind the log refuses one a ledger just loaded writes"
+  },
+  {
+   "name": "RS35_an_unrecorded_hypothesis_is_looked_up_raw",
+   "path": "agent_substrate/research.py",
+   "find": "        rec = self._recs.get(hypothesis_id)\n        if rec is None or rec.kind != \"hypothesis\":\n",
+   "replace": "        rec = self._recs[hypothesis_id]\n        if False:\n",
+   "rationale": "AUD-113: evaluating an id no hypothesis holds raises KeyError, out of every caller's except ResearchError"
+  },
+  {
+   "name": "RS36_any_record_is_evaluated_as_a_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if rec is None or rec.kind != \"hypothesis\":\n",
+   "replace": "        if rec is None:\n",
+   "rationale": "AUD-113: evaluating an objective or an observation raises KeyError reading a prediction it does not have"
+  },
+  {
+   "name": "RR11_second_reader_takes_a_create_the_record_replay_refuses",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if ev.seq in taken:\n                out.sci_states[p.get(\"record_id\")] = {\n",
+   "replace": "            if True:\n                out.sci_states[p.get(\"record_id\")] = {\n",
+   "rationale": "AUD-111, restated: the subsystem replay holds a record the record replay never created, and names its state as PROPOSED"
+  },
+  {
+   "name": "RR12_second_reader_takes_a_move_the_record_replay_refuses",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if cur is not None and ev.seq in taken:\n",
+   "replace": "            if cur is not None:\n",
+   "rationale": "AUD-111, restated: a record.transition the record replay refuses makes a result VERIFIED in the subsystem replay, and an observation read from it passes unremarked"
   }
  ]
 }

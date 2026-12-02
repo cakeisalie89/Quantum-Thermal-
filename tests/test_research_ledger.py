@@ -19,9 +19,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_substrate import research as R  # noqa: E402
+from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.canonical import digest, digest_bytes  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
+from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 
 PRED = {"model_id": "thermal.slab_transient", "quantity": "T_at_half",
         "op": "<", "value": 400.0, "unit": "K"}
@@ -118,8 +120,9 @@ class World:
                              depends_on=list(depends_on), proposal_id=pid,
                              proposed_by=agent)
 
-    def verified(self, rid="rec-1", value=350.0, resolution=0.5, state=
-                 "VERIFIED", parameters=None, model="thermal.slab_transient"):
+    def bundle(self, rid="rec-1", value=350.0, resolution=0.5,
+               parameters=None, model="thermal.slab_transient"):
+        """The result bundle of ``rid``, stored as evidence: its digest."""
         doc = {"model_id": model,
                "outputs": [{"name": "T_at_half", "status": "OK",
                             "quantity": {"value": value, "unit": "K",
@@ -127,14 +130,54 @@ class World:
         if parameters is not None:
             doc["parameter_digest"] = digest(parameters)
         bundle = json.dumps(doc).encode()
-        dg = self.evidence.put(bundle)
         self.bundles[rid] = bundle
-        self.log.append(actor="governed", action="record.create", target=rid,
-                        payload={"record_id": rid, "evidence": {
-                            "result_bundle": dg}})
-        self.log.append(actor="reviewer", action="record.transition",
-                        target=rid, payload={"record_id": rid, "dst": state})
+        return self.evidence.put(bundle)
+
+    def verified(self, rid="rec-1", value=350.0, resolution=0.5, state=
+                 "VERIFIED", parameters=None, model="thermal.slab_transient",
+                 report=None):
+        """``report``, a JSON object, is the verification report the
+        record is VERIFIED on; by default, bytes that state nothing."""
+        dg = self.bundle(rid, value, resolution, parameters, model)
+        # A real authority record, walked to ``state`` through the store:
+        # proposed, then reviewed by someone other than its proposer
+        # (AUD-111). A record.transition appended past the store is one
+        # every reader of the record refuses.
+        store = self.store()
+        store.create(record_id=rid, kind="result", proposer="governed",
+                     evidence={"result_bundle": dg})
+        if state == "PROPOSED":
+            return dg
+        store.transition(record_id=rid, dst=State.UNDER_REVIEW,
+                         actor="reviewer", role=Role.VERIFIER)
+        if state == "REJECTED":
+            store.transition(record_id=rid, dst=State.REJECTED,
+                             actor="reviewer", role=Role.VERIFIER,
+                             evidence={"rejection_reason": self.evidence.put(
+                                 f"{rid} does not hold up".encode())})
+        elif state != "UNDER_REVIEW":
+            store.transition(record_id=rid, dst=State.VERIFIED,
+                             actor="reviewer", role=Role.VERIFIER,
+                             evidence={"verification_report":
+                                       self.evidence.put(
+                                           f"checked {rid}".encode()
+                                           if report is None else
+                                           json.dumps(report).encode())})
+            if state == "STALE":
+                self.stale(rid)
         return dg
+
+    def store(self):
+        return AuthorityStore(self.log, evidence=self.evidence).load()
+
+    def stale(self, rid="rec-1"):
+        """The record loses its standing, as the system records it: on a
+        cause, through the store."""
+        self.store().transition(
+            record_id=rid, dst=State.STALE, actor="system", role=Role.SYSTEM,
+            evidence={"invalidated_by": self.evidence.put(
+                f"{rid}: its input was withdrawn".encode())},
+            stale_reason="its input was withdrawn")
 
     def observe(self, oid="obs-1", rid="rec-1", objective="o1"):
         return self.led.observe(observation_id=oid, objective_id=objective,
@@ -277,8 +320,7 @@ def test_lost_currency_travels_to_the_conclusion(w):
     w.led.evaluate_hypothesis("h1")
     w.led.set_status("o1", "CONCLUDED", reason="h1 holds", basis=["h1"])
     # the result loses its standing
-    w.log.append(actor="system", action="record.transition", target="rec-1",
-                 payload={"record_id": "rec-1", "dst": "STALE"})
+    w.stale("rec-1")
     moved = w.led.propagate()
     assert moved == ["obs-1", "h1", "o1"]
     again = w.reload()
@@ -339,8 +381,7 @@ def test_a_verdict_cannot_rest_on_a_stale_observation(w):
     w.hypothesis()
     w.verified()
     w.observe()
-    w.log.append(actor="system", action="record.transition", target="rec-1",
-                 payload={"record_id": "rec-1", "dst": "STALE"})
+    w.stale("rec-1")
     w.led.set_status("obs-1", "STALE", reason="its record lost standing")
     refused(w, lambda: w.led.set_status("h1", "SUPPORTED", reason="x",
                                         basis=["obs-1"]),
@@ -611,3 +652,180 @@ def test_the_second_reader_notes_each_forgery_too(w, forge, note):
         w.reload()
     found = _second(w)
     assert any(note in a for a in found), found
+
+
+# ------------------------------------ a standing the store refuses (AUD-111)
+
+def _past_the_store(w, actor, src, dst, evidence):
+    """A record.transition of rec-1 appended past the store, shaped as the
+    store writes one, by whoever can append."""
+    w.log.append(actor=actor, action="record.transition", target="rec-1",
+                 payload={"record_id": "rec-1", "src": src, "dst": dst,
+                          "role": "VERIFIER", "evidence": evidence,
+                          "policy_id": None, "stale_reason": None,
+                          "edge_reason": "forged", "idempotency_key": None})
+
+
+def _report(w):
+    return {"verification_report": w.evidence.put(b"a report nobody made")}
+
+
+def _never_proposed(w):
+    """A record nobody proposed, made VERIFIED by whoever appended it."""
+    dg = w.bundle()
+    w.log.append(actor="mallory", action="record.create", target="rec-1",
+                 payload={"record_id": "rec-1",
+                          "evidence": {"result_bundle": dg}})
+    w.log.append(actor="mallory", action="record.transition", target="rec-1",
+                 payload={"record_id": "rec-1", "dst": "VERIFIED"})
+
+
+#: A result made VERIFIED past the store, each way the store refuses; the
+#: store's own words for it; and the state the record replay leaves the
+#: record in, None for one it never created.
+STANDING_REFUSED = [
+    (_never_proposed, "a record.create record this reducer cannot read",
+     None),
+    (lambda w: (w.verified(state="PROPOSED"), _past_the_store(
+        w, "reviewer", "PROPOSED", "VERIFIED", _report(w))),
+     "no edge PROPOSED -> VERIFIED", "PROPOSED"),
+    (lambda w: (w.verified(state="UNDER_REVIEW"), _past_the_store(
+        w, "governed", "UNDER_REVIEW", "VERIFIED", _report(w))),
+     "'governed' proposed rec-1 and may not also perform", "UNDER_REVIEW"),
+    (lambda w: (w.verified(state="UNDER_REVIEW"), _past_the_store(
+        w, "reviewer", "UNDER_REVIEW", "VERIFIED", {})),
+     r"requires evidence \['verification_report'\]", "UNDER_REVIEW"),
+    (lambda w: (w.verified(state="STALE"), _past_the_store(
+        w, "reviewer", "STALE", "VERIFIED", _report(w))),
+     "no edge STALE -> VERIFIED", "STALE"),
+    (lambda w: (w.verified(state="REJECTED"), _past_the_store(
+        w, "reviewer", "UNDER_REVIEW", "VERIFIED", _report(w))),
+     "is REJECTED, but the record moves it from UNDER_REVIEW", "REJECTED"),
+]
+STANDING_IDS = ["never proposed", "past review", "by its proposer",
+                "on no report", "back from STALE", "from a state it left"]
+
+
+@pytest.mark.parametrize("forge, words, state", STANDING_REFUSED,
+                         ids=STANDING_IDS)
+def test_a_standing_the_store_refuses_grounds_no_observation(w, forge,
+                                                             words, state):
+    """AUD-111. The ledger read a record's state as the log left it, so a
+    record.transition anyone appended made a result VERIFIED here that the
+    store refuses, and an observation stood on it. Folded through the
+    store's own reducer, the history is refused in the store's words,
+    nothing is written, and it is refused again on every load."""
+    forge(w)
+    before = w.log.head().seq
+    with pytest.raises(R.ResearchError, match=words):
+        w.observe()
+    assert w.log.head().seq == before, "the observation was written"
+    with pytest.raises(R.ResearchError, match=words):
+        w.reload()
+    with pytest.raises(StoreError, match=words):
+        AuthorityStore(w.log, evidence=w.evidence).load()
+
+
+@pytest.mark.parametrize("forge, words, state", STANDING_REFUSED,
+                         ids=STANDING_IDS)
+def test_the_second_reader_takes_no_standing_the_store_refuses(w, forge,
+                                                              words, state):
+    """AUD-111, in the second reader. Its subsystem replay read a record's
+    state as the log left it too: an observation read from such a result,
+    appended, passed unremarked while the record replay refused what made
+    it VERIFIED. A record's state is now taken only from the record events
+    the record replay takes, and the state it names is that replay's."""
+    from agent_substrate.reconstruct import reconstruct
+    forge(w)
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_OBSERVATION,
+                 target="obs-1", payload={"observation": {
+                     "observation_id": "obs-1", "objective_id": "o1",
+                     "record_id": "rec-1",
+                     "result_bundle": digest_bytes(w.bundles["rec-1"]),
+                     "model_id": "thermal.slab_transient",
+                     "values": R.values_of(json.loads(w.bundles["rec-1"]))}})
+    records = reconstruct(w.log)
+    assert any("rec-1" in a for a in records.anomalies
+               + records.unauthorized), "the record replay reports it"
+    found = _second(w)
+    assert any(a.endswith(f"an observation read from a record that is "
+                          f"{state!r}") for a in found), found
+
+
+def test_the_scientific_context_names_every_dependency_of_its_record(w):
+    """AUD-111. The ledger took a record's dependencies from its create
+    alone: one recorded later was missing from the scientific context of an
+    observation read from it, which names what its standing rests on. Read
+    from the store's record, it is there, and it adds no transition."""
+    w.verified("rec-0")
+    w.verified()
+    w.store().add_dependency(record_id="rec-1", depends_on=("rec-0",))
+    w.observe()
+    ctx = w.led.scientific_context("obs-1")
+    assert ctx["invalidation"]["record_depends_on"] == ["rec-0"]
+    assert [(m["state"], m["by"]) for m in
+            ctx["verification"]["transitions"]] == [
+        ("PROPOSED", "governed"), ("UNDER_REVIEW", "reviewer"),
+        ("VERIFIED", "reviewer")]
+
+
+# ------------------------------- a writer behind the log observes (AUD-112)
+
+#: A report stating its agreement: the check's own value of T_at_half and
+#: its error, which bound the producer's value by |350 - 352| + 1.0 = 3.0.
+_AGREED = {"agreement": [["T_at_half", {"value": 352.0, "resolution": 1.0}]]}
+
+
+def _verified_since(w):
+    w.verified(report=_AGREED)
+
+
+def _verified_again_since(w):
+    """VERIFIED on a report that states nothing, before the ledger reads;
+    STALE, reviewed again and VERIFIED on one stating its agreement, after."""
+    w.stale()
+    store = w.store()
+    store.transition(record_id="rec-1", dst=State.UNDER_REVIEW,
+                     actor="reviewer", role=Role.VERIFIER)
+    store.transition(record_id="rec-1", dst=State.VERIFIED, actor="reviewer",
+                     role=Role.VERIFIER, evidence={
+                         "verification_report": w.evidence.put(
+                             json.dumps(_AGREED).encode())})
+
+
+@pytest.mark.parametrize("before, since", [
+    (lambda w: None, _verified_since),
+    (lambda w: w.verified(), _verified_again_since),
+], ids=["verified since", "verified again since"])
+def test_a_ledger_behind_the_log_observes_as_one_just_loaded(w, before,
+                                                             since):
+    """AUD-112. observe() read the record's report from the view the ledger
+    last loaded, before the lock: a ledger loaded before the record was
+    VERIFIED on a report stating its agreement gave the producer's values,
+    which the history, folded under the lock, bounds by the report; it
+    refused the observation that a ledger just loaded wrote. It reads the
+    record under the lock now, and writes what that ledger writes."""
+    before(w)
+    behind = w.reload()
+    since(w)
+    body = behind.observe(observation_id="obs-1", objective_id="o1",
+                          record_id="rec-1", bundle_bytes=w.bundles["rec-1"])
+    assert body["values"] == {"T_at_half": {"value": 350.0, "unit": "K",
+                                            "resolution": 3.0}}
+    again = w.reload()
+    assert again.get("obs-1").body == body
+    assert _second(w) == []
+
+
+@pytest.mark.parametrize("rid", ["h9", "o1", "obs-1"],
+                         ids=["not recorded", "an objective",
+                              "an observation"])
+def test_only_a_recorded_hypothesis_is_evaluated(w, rid):
+    """AUD-113. evaluate_hypothesis() looked its id up raw: one not recorded
+    raised KeyError, out of every caller's except ResearchError, and a
+    record of another kind raised one reading its prediction. Each is the
+    ledger's refusal now, and nothing is written."""
+    w.verified()
+    w.observe()
+    refused(w, lambda: w.led.evaluate_hypothesis(rid),
+            f"no hypothesis {rid!r}")

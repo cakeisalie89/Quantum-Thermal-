@@ -1,6 +1,6 @@
 {
   "title": "The research task runs on a governed history, each party held to its grants",
-  "note": "Stage 2, S2-3. GR1 removes the roots the decision proof's prefix hands the task reader, which decides a scientific result's admission. GR2 to GR5 remove what makes the world governed: the mode, the grants it is given, the genesis declaration, and the signing. tests/test_governed_research_run.py runs the adversarial evaluation's legitimate task on the governed history and removes each grant in turn.",
+  "note": "Stage 2, S2-3. GR1 removes the roots the decision proof's prefix hands the task reader, which decides a scientific result's admission. GR2 to GR5 remove what makes the world governed: the mode, the grants it is given, the genesis declaration, and the signing. tests/test_governed_research_run.py runs the adversarial evaluation's legitimate task on the governed history and removes each grant in turn. GR6 and GR7 read the records the subsystem replay takes a state from without the history's authenticator or registry (AUD-111).",
   "suites": [
     "tests/test_governed_research_run.py"
   ],
@@ -39,6 +39,20 @@
       "find": "                roles=roles, signing=P.Signing(self.attestations, signers))\n",
       "replace": "                roles=roles, signing=None)\n",
       "rationale": "a governed world's writers hold no keys, and its first unsigned record is refused"
+    },
+    {
+      "name": "GR6_the_records_taken_are_read_with_no_authenticator",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        authenticator or getattr(log, \"authenticator\", None)) if any(\n",
+      "replace": "        authenticator) if any(\n",
+      "rationale": "AUD-111: the subsystem replay of a governed history, given no authenticator, takes no record's state although it reads the history with its log's, and notes every observation"
+    },
+    {
+      "name": "GR7_the_records_taken_are_read_with_no_registry",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    r = reconstruct(read, roles=roles, authenticator=authenticator)\n",
+      "replace": "    r = reconstruct(read, roles=None, authenticator=authenticator)\n",
+      "rationale": "AUD-111: the record replay the subsystem replay takes a record's state from reads a governed history with no role registry and folds none of it"
     }
   ]
 }

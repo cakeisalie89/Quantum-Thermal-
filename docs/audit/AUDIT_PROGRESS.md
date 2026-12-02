@@ -7269,3 +7269,388 @@ ledger.
 shard takes. A plan of 89 minutes is the run it was measured on, divided
 evenly; a spec can take 86 percent longer in another run, as
 `repository_content` did.
+
+### Stage 5, thirtieth pass: the research ledger held to a full load (Wave B, part 9; AUD-111 to AUD-113)
+
+Wave B of the campaign is memory and replay. The twenty-eighth pass held
+the secret store to a load of its history from several writers, and the
+twenty-ninth weighed the mutation shards again. This pass holds the
+research ledger. The ledger records objectives, hypotheses and
+observations, and decides each hypothesis on the observations it names.
+
+Reading how its fold takes the authority records a result's standing
+comes from, beside the authority store's own fold, found AUD-111. The
+second reader's subsystem replay shares it. Reading `observe()` found
+AUD-112. The ledger's search, written after:
+
+- fails at 3b5de26 on AUD-112;
+- with AUD-112 alone corrected, fails on AUD-111;
+- with both corrected, fails on AUD-113.
+
+All three are fixed.
+
+**Hosted CI at 03615b3.** Read at 17:27 UTC: all 44 check runs completed
+and passed, in eight workflow runs, both mutation-matrices aggregates
+among them. The push runs are 46911977243, 46911977300, 46911977460,
+46911977560 and 46911977574, and the pull request's are 46911994463,
+46911994928 and 46911995525. Gate I is met at 03615b3. The twenty-ninth
+pass's weights planned every shard at 89 minutes. The shards took 72 to
+107 minutes in the push run, and 68 to 102 in the pull request's, from
+the start of their job to its end. At 3b5de26 they had taken 70 to 122.
+The longest, shard 8 in the push run, ended 43 minutes inside the job's
+150. Two of the pull request's shards waited 32 and 43 minutes for a
+runner before they began, one waited 7, and the other five 2.
+
+**The search.** `tests/test_agent_writers.py` gains a tenth search,
+`_Research`, on the same harness. Every history starts from one
+objective, asked by its owner, three proposals the ingress received, and
+one hypothesis recorded from them. Three writers then:
+
+- record hypotheses, some resting on others;
+- make results VERIFIED through the authority store, by a reviewer, on a
+  report stating its agreement or on one stating nothing, each report
+  its own;
+- withdraw results and VERIFY them again;
+- read observations from them;
+- compute verdicts, draw conclusions and set statuses by hand;
+- carry lost currency;
+- record freshness policies, by the owner and by another, one of them
+  running until another subsystem's record;
+- record the controller's steps.
+
+Another subsystem's records fall between them. Every writer, and every
+ledger loaded beside one, decides at the same clock. A history may close
+with a result made VERIFIED past the store, in one of three ways the
+store refuses, and an observation read from it. The ledger must then
+refuse the history in the store's words, along either route, as the
+store does. The subsystem replay must take no state from the forged move
+and must note the observation.
+
+Its names began as those of the authority store's search, `_r_history`
+among them, and they shadowed that search's; they are `_o_` and `_O_`
+now.
+
+On the test's seeds the search makes 1,899 writes, 997 of them by a
+writer behind the log, with 86 catch-ups, 89 reopens and 84 closing
+forgeries. It writes:
+
+- 325 results VERIFIED, 29 withdrawn and 3 VERIFIED again;
+- 53 hypotheses and 98 observations;
+- 31 verdicts, and 12 statuses set by hand;
+- 12 propagations that moved something;
+- 25 freshness policies, 19 steps and 79 records of another subsystem.
+
+It refuses 1,013. Among them:
+
+- 169 evaluations of an id that is no hypothesis;
+- 99 observations of a record not yet made;
+- 69 hypotheses resting on one no longer current;
+- 67 conclusions on no decided hypothesis;
+- 21 verdicts asserted on observations not all current;
+- 17 freshness policies set by another than the owner;
+- 89 steps out of order.
+
+Two fixed histories run first. One covers both of AUD-112's cases, a
+verdict, a conclusion refused and lost currency, closing with each
+forgery. The other is a policy that runs until another subsystem's
+record. An observation lapses when that record is written, the verdict
+is renewed by a re-observation, a conclusion is drawn, and the result is
+withdrawn.
+
+**AUD-111 (P1), fixed.** The ledger reads an observation only from a
+VERIFIED or PROMOTED record, and decides a hypothesis only on
+observations. Its fold took a record's state from each `record.create`
+and `record.transition` as the log wrote them: the state a transition
+named, the evidence it cited, and the dependencies its create named.
+None of the rules the authority store holds a transition to was asked:
+the edge, the source state, separation of duties, the evidence the edge
+requires, and the role. So a `record.transition` appended past the
+store, which the store's own load refuses and the record replay reports,
+made a result VERIFIED in the ledger.
+
+At 3b5de26 (scratchpad `repro_ac1.py`, `forms_ac.py`), a record was
+created by `mallory`, naming no proposer, and moved to VERIFIED by the
+same. The ledger wrote an observation from it, and its reload took the
+history. `AuthorityStore.load` refused it at the create: `a
+record.create record this reducer cannot read (KeyError: 'proposer')`.
+`reconstruct()` reported the create and the transition, and
+`reconstruct_subsystems` reported nothing. It went the same way for a
+result moved to VERIFIED:
+
+- past review;
+- by its own proposer;
+- on no report;
+- out of STALE;
+- out of a state it had left.
+
+Each observation was written, and the store refused each history. On
+the one VERIFIED by its own proposer (`repro_ac2.py`), a hypothesis was
+decided SUPPORTED and its objective CONCLUDED, and the subsystem replay
+reported nothing. The module says a hypothesis SUPPORTED here is
+supported by a VERIFIED result.
+
+The ledger also took a record's dependencies from its create alone. A
+dependency recorded later by `record.depend` was missing from the
+scientific context of an observation read from the record. That context
+names what the observation's standing rests on.
+
+It is rated P1, for the claim it falsified. It needs a writer that
+appends past the store, and the store's own load refuses such a
+history, so any process that loads the store on the same log fails
+loudly.
+
+**The correction.** The ledger now folds every event through an
+`AuthorityStore`'s own reducer on the same log, with the ledger's
+evidence store; the history's role registry is enforced as the store
+enforces it. A refusal there is the ledger's `ResearchError`, in the
+store's words. A record's state, evidence and dependencies are those of
+the store's record. A dependency recorded later adds no move to the
+record's transitions. An action no module writes is refused first, in
+the ledger's own words, as before.
+
+**The second reader.** The subsystem replay folded record events as the
+log wrote them too. It now takes a record's state only from the record
+events `reconstruct()` takes. That replay runs only when the history
+holds a record event, over the records the subsystem replay verified, as
+the decision proof's prefix readers do. It runs under the same registry,
+and with the authenticator given or, failing that, the log's own: the
+subsystem replay reads a history with the log's read primitive, and
+`reconstruct()` given no authenticator folds nothing of a GOVERNED
+history. The subsystem replay notes nothing at a refused record event,
+which the record replay reports. It notes an observation read from a
+record that replay does not hold VERIFIED or PROMOTED, naming the state
+the replay gives it.
+
+Two earlier forms failed, and both failures are recorded here:
+
+- The first, without the log's authenticator, failed
+  `test_every_reader_agrees_under_the_roots`, which asks for the
+  subsystem replay under its roles alone.
+- The second handed `reconstruct()` the log, so the record replay read
+  the file a second time. The mutation run found it:
+  `agent_snapshot_coherence`'s baseline was red. Its test appends a
+  record whose chain link does not hold just after the first read, and
+  the record replay met that record (D-2026-70's class).
+
+**The fixtures.** Every fixture in the research tests that made a
+VERIFIED result appended a `record.create` naming only the bundle, and a
+`record.transition` naming only the destination. The store refuses
+both, so no test ran the ledger on a record the store had written. Each
+now makes its record through the store: created by its proposer,
+reviewed and VERIFIED by someone else on a report, and made STALE by the
+system on a cause. That covers:
+
+- `World.verified` and `World.stale` in `tests/test_research_ledger.py`,
+  whose `World` `tests/test_freshness.py` extends;
+- `_verified` and `_loses_standing` in `tests/test_simulation_research.py`;
+- `verified` in `tests/test_resolution_bound.py`.
+
+Their assertions are unchanged. On 3b5de26's code, the three files pass
+with the new fixtures, as `tests/test_research_ledger.py`'s existing
+tests do. The tools that build research worlds already made their
+records through the store.
+
+**AUD-112 (P3), fixed.** An observation's values are the bundle's,
+bounded by the agreement the record's verification report states
+(AUD-025). `observe()` computed them before the writer lock, from the
+record as the ledger last loaded it. Under the lock, with the history
+folded, the reducer computes them again and refuses an observation whose
+values differ. So a ledger loaded before the record was VERIFIED, or
+VERIFIED again, on a report stating its agreement gave the producer's
+own values. Its observation was refused, `reports values or a time its
+bundle does not hold`, where a ledger just loaded wrote it.
+
+At 3b5de26 (`repro_ac3.py`), the bundle stated 350.0 K and 0.5 K, and
+the report stated the check's 352.0 K and 1.0 K. The ledger loaded after
+wrote the observation with a resolution of 3.0 K. Nothing wrong was ever
+written: the check under the lock refused it. `observe()` now builds the
+body inside its decision, under the lock, from the record as the folded
+history holds it.
+
+**AUD-113 (P3), fixed.** `evaluate_hypothesis()` read its id from the
+ledger's records raw. One not recorded raised `KeyError: 'h1'`, and an
+objective's or an observation's id raised `KeyError: 'prediction'`; both
+are out of every caller's `except ResearchError`. `get()` refuses an id
+it does not hold with the ledger's own error. It is refused as `no
+hypothesis 'h1'` now, and nothing is written, as before. The research
+loop evaluates only its objective's recorded hypotheses.
+
+**Tests.** In `tests/test_research_ledger.py`:
+
+- For each of the six forgeries above, the ledger refuses the
+  observation in the store's words and writes nothing. It refuses the
+  history on reload, and so does the store.
+- For each of the six, with an observation appended past the ledger, the
+  record replay reports the record. The subsystem replay notes the
+  observation, naming the state the record replay gives the record.
+- An observation's scientific context names a dependency recorded after
+  the record's create, and the dependency adds no transition.
+- A ledger behind the log observes a record VERIFIED since, and one
+  VERIFIED again since, on a report stating its agreement, as a ledger
+  just loaded does (AUD-112).
+- An id not recorded, an objective's and an observation's are each
+  refused by `evaluate_hypothesis()` (AUD-113).
+
+On 3b5de26's code, run with this pass's tests, all 18 cases fail, and
+the file's 59 other cases pass. The search fails there too. All pass on
+this pass's code.
+
+One existing test's assertion changes, and this is why. In
+`tests/test_agent_readers_never_raise.py`, the control takes the
+never-raise guard away and requires the sweeps to find every reader
+raising. It also required `AttributeError` among the kinds they find. At
+3b5de26 every `AttributeError` the sweeps found, 2,435 of them, came from
+the subsystem replay folding a `record.create` the record replay refuses:
+a string where evidence was read with `.get`. AUD-111 removes that fold
+(scratchpad `kinds_ac.py`). On this pass's code each reader still raises
+without the guard: `reconstruct` 20 times, `reconstruct_subsystems` 97
+and `reconstruct_tasks` 30, as `TypeError` and `ValueError`. The control
+now asks for those two kinds, with the reason in a comment. Its
+requirement that every reader raises is unchanged.
+
+**Mutations.** Four entries anchored on lines this pass moved are
+re-anchored, their mutations unchanged:
+
+- FR29 in `freshness`, the event seen before it is judged.
+- GF10 in `research_science`, who verified the record.
+- OB1 in `research_science`, the producer's word observed.
+- UA9 in `unknown_actions`, the research ledger reading past an action
+  no module writes. Its fault is now to return before the store's
+  reducer sees the event. Silencing the ledger's own refusal alone would
+  leave the store to refuse the event, in its own words.
+
+Added to `research`:
+
+- RS29: a record event the store refuses is passed over.
+- RS30: the store's refusal escapes as a `StoreError`.
+- RS31: a dependency recorded later is not read.
+- RS32: a dependency is read as a move.
+- RS33: a record's dependencies are its create's.
+- RS34: an observation's values are read before the lock.
+- RS35: an id no hypothesis holds is looked up raw.
+- RS36: any record is evaluated as a hypothesis.
+- RR11: the subsystem replay holds a record the record replay never
+  created.
+- RR12: the subsystem replay takes a move the record replay refuses.
+
+Added to `governed_run`: GR6 and GR7, which read the records taken
+without the log's authenticator or without the registry. Added to
+`agent_snapshot_coherence`: V_second_reader_records_taken_read_the_log_again,
+the record replay reading the file a second time. Every anchor in all
+149 specs matches its source exactly once on this pass's tree.
+
+**Mutation runs.** On this pass's code:
+
+- `research`, run whole: 56 of 56 killed, in 594 seconds, each of RS29
+  to RS36, RR11 and RR12 by a test written for it.
+- `freshness`, `simulation` and `resolution_bound`, whose suites hold
+  the fixtures this pass rewrote, run whole: 41 of 41, 15 of 15 and 5 of
+  5 killed. The re-anchored FR29 was killed by the freshness test of a
+  record judged against the history before it.
+- `governed_run`, run whole: 7 of 7 killed, GR6 and GR7 by
+  `test_every_reader_agrees_under_the_roots`.
+- Every entry on `agent_substrate/research.py` and
+  `agent_substrate/reconstruct.py` in the 40 other specs that hold one:
+  525 entries in 52 parts, all killed by a named test. GF10 and OB1 were
+  killed by the scientific context's test, UA9 by the research ledger's
+  case of the unknown-action test, and
+  V_second_reader_records_taken_read_the_log_again by the second
+  reader's case of the snapshot test.
+
+In all, 649 entries ran on the final code, and all were killed. After
+every run the sources were restored byte-identical, verified by
+re-hashing, and no lane's tree was left changed. Each lane ran on a tree
+built from the pass's scripts alone (the code, the tests and the specs),
+verified by its tree hash before every part.
+
+A first run, on the form whose record replay read the file a second
+time, found `agent_snapshot_coherence`'s baseline red, as above. It
+killed all 645 entries it reached there. Every entry was run again on
+the final code.
+
+**Read.** At 3b5de26, of `agent_substrate/research.py`:
+
+- the fold: `load`, `apply`, `_dispatch`;
+- every write: `register`, `hypothesize`, `observe`, `set_status`,
+  `record_freshness`, `record_step`, `evaluate_hypothesis` and
+  `propagate`;
+- what decides and reads them: `_apply_observation`, `_apply_status`,
+  `_status_problem`, `_lost_currency`, `_standing`, `_usable`,
+  `_renewal`, `_report_of`, `observed_values`, `get` and
+  `scientific_context`;
+- the module's claims.
+
+Of `agent_substrate/store.py`:
+
+- `__init__`, `_apply`, `_fold_one` for every record action and for
+  another subsystem's;
+- `_admit`, `load`, `create`, `transition`, `add_dependency`;
+- why its replay resolves no evidence.
+
+Of `agent_substrate/reconstruct.py`:
+
+- `reconstruct_subsystems`;
+- `reconstruct()`'s creates, its transitions and its authentication;
+- `_attested`, `_never_raising`, `_sci_admission`;
+- `_sub_research`'s folds of an objective, an observation and a step,
+  and `_sub_research_status` from its conclusions on.
+
+And elsewhere:
+
+- of `agent_substrate/freshness.py`, `standing`;
+- `roles.enforced`;
+- `actions.unknown_refusal` and `require_known`;
+- `events.projection_fold` and `_fold_new`, and how a verified read
+  treats a torn final line;
+- of `tests/test_agent_snapshot_coherence.py`, its account, its window
+  and its test of the second reader;
+- `tests/test_agent_readers_never_raise.py`'s sweeps and control;
+- the research loop's evaluation;
+- the record fixtures of the tools that build research worlds.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- The store's replay resolves no evidence. Evidence may have been
+  archived since a transition was made, and the store's comment declines
+  to make that a retroactive refusal. So a verification citing a report
+  no store holds loads there. The ledger then raises `UnknownEvidence`
+  reading the report, as `_report_of` says it does, as it does for a
+  bundle.
+- With no role registry, as in production until one is provisioned, any
+  actor other than the proposer may verify a record on a report it cites.
+  The store, the ledger and the second reader all take it (AUD-011).
+- `evaluate_hypothesis()` folds the log before it decides, and
+  `propagate()` before each move, so neither has AUD-112's form. A move
+  either decides is decided again under the lock.
+- The store and the record replay read a create's evidence with `dict()`,
+  so evidence appended as a list of pairs loads there. The subsystem
+  replay reads it with `.get` and sets that event aside, with a note.
+  This was so before this pass, it errs toward reporting, and only an
+  append past the store can write such a record.
+- Once, while the files touching this pass's readers ran in four
+  parallel groups, a process in
+  `test_four_resubmissions_of_one_stranded_proposal_take_it_up_once` was
+  refused with `ChainBroken`. It had read another process's half-written
+  final line, which a verified read refuses as a crash's signature
+  (D-2026-50). That test's path calls nothing this pass changed. It
+  passed 18 of 18 times on this pass's tree and 18 of 18 at the base,
+  each run under the same load. Whether a verified read made during
+  another process's append can refuse a live history is not established
+  here.
+
+**What is not established.**
+
+- The inference gateway's ledger is not held to a load of its history
+  from several writers.
+- Whether an observation needs a `scientific_result` ADMITTED under its
+  policy is the owner's to decide (section 7 of the report). Until then
+  a record of any kind, VERIFIED or PROMOTED under the store's rules,
+  grounds one. A `scientific_result` does too, although the ledger's view
+  of the store, given no governed origin view, reads its admission as
+  UNVERIFIABLE.
+- No mutation spec runs the searches, as before. Each new entry is
+  killed by a regression test.
+- Which histories a search draws moves with its source; the counts above
+  are for this source.

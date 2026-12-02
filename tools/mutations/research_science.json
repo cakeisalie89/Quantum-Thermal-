@@ -71,8 +71,8 @@
   {
    "name": "GF10_who_verified_is_forgotten",
    "path": "agent_substrate/research.py",
-   "find": "                    (p.get(\"dst\"), ev.actor, p.get(\"admission_policy\")))",
-   "replace": "                    (p.get(\"dst\"), \"\", p.get(\"admission_policy\")))",
+   "find": "                    (rec.state.value, ev.actor,\n",
+   "replace": "                    (rec.state.value, \"\",\n",
    "rationale": "F: the context cannot say who verified the record"
   },
   {
@@ -85,8 +85,8 @@
   {
    "name": "OB1_the_ledger_observes_the_producer_s_word",
    "path": "agent_substrate/research.py",
-   "find": "                \"values\": observed_values(\n                    bundle, self._report_of(sci) if sci else None)}\n",
-   "replace": "                \"values\": values_of(bundle)}\n",
+   "find": "                \"values\": observed_values(\n                    bundle, self._report_of(sci) if sci else None)})\n",
+   "replace": "                \"values\": values_of(bundle)})\n",
    "rationale": "AUD-025: the governed loop's observation carries the producer's resolution"
   },
   {

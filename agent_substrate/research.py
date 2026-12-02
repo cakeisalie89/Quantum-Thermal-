@@ -94,6 +94,7 @@ from . import actions
 from . import freshness as F
 from .canonical import digest, digest_bytes, is_digest, json_object
 from .events import DecidedWriter, judged_at, projection_load
+from .store import AuthorityStore, StoreError
 
 ACT_OBJECTIVE = "research.objective"
 ACT_HYPOTHESIS = "research.hypothesis"
@@ -426,9 +427,15 @@ class ResearchLedger(DecidedWriter):
 
     def _clear(self) -> None:
         self._recs: dict = {}
-        #: record_id -> {"state", "evidence"}: the authority records as the
-        #: log leaves them. Read, not judged: the store judges them.
+        #: record_id -> {"state", "evidence", "depends_on", "history"}: the
+        #: authority records as the authority store's own reducer leaves
+        #: them, every event folded through it (AUD-111). Read as the log
+        #: left them, a record.transition anyone appended made a result
+        #: VERIFIED here that the store refuses, and an observation stood on
+        #: it. Judged by the store's rules, not restated: what it refuses is
+        #: refused here, and the history with it.
         self._sci: dict = {}
+        self._store = AuthorityStore(self.log, evidence=self.evidence)
         #: proposal_id -> (agent_id, kind), from the ingress's receipts
         self._proposals: dict = {}
         #: objective_id -> {step: record}
@@ -462,6 +469,16 @@ class ResearchLedger(DecidedWriter):
     def apply(self, ev) -> bool:
         self._folded(ev)
         self._latest_wall = judged_at(self._latest_wall, ev.wall_time)
+        why = actions.unknown_refusal(ev)
+        if why is not None:
+            raise ResearchError(why)
+        # Every event through the authority store's own reducer, which
+        # passes over what is not its business and refuses what it would
+        # not have written (AUD-111).
+        try:
+            self._store._apply(ev)
+        except StoreError as exc:
+            raise ResearchError(str(exc)) from exc
         folded = self._dispatch(ev)
         # After the record itself is judged, so a writer -- which judges
         # against the history before its record -- and a replay agree.
@@ -471,20 +488,18 @@ class ResearchLedger(DecidedWriter):
     def _dispatch(self, ev) -> bool:
         p = ev.payload if isinstance(ev.payload, dict) else {}
         a = ev.action
-        if a == "record.create":
-            self._sci[p.get("record_id")] = {
-                "state": "PROPOSED", "evidence": dict(p.get("evidence")
-                                                      or {}),
-                "depends_on": list(p.get("depends_on") or ()),
-                "history": [("PROPOSED", ev.actor, None)]}
-            return False
-        if a == "record.transition":
-            cur = self._sci.get(p.get("record_id"))
-            if cur is not None:
-                cur["state"] = p.get("dst")
-                cur["evidence"].update(p.get("evidence") or {})
-                cur.setdefault("history", []).append(
-                    (p.get("dst"), ev.actor, p.get("admission_policy")))
+        if a in ("record.create", "record.transition", "record.depend"):
+            # the store took it (apply), so the record is the store's
+            rec = self._store.get(p["record_id"])
+            cur = self._sci.setdefault(rec.record_id, {"history": []})
+            cur["state"] = rec.state.value
+            cur["evidence"] = dict(rec.evidence)
+            cur["depends_on"] = list(rec.depends_on)
+            if a != "record.depend":
+                cur["history"].append(
+                    (rec.state.value, ev.actor,
+                     None if a == "record.create"
+                     else p.get("admission_policy")))
             return False
         if a == "proposal.receive":
             raw = p.get("envelope")
@@ -505,10 +520,7 @@ class ResearchLedger(DecidedWriter):
         elif a == ACT_FRESHNESS:
             self._apply_freshness(ev, p)
         else:
-            why = actions.unknown_refusal(ev)
-            if why is not None:
-                raise ResearchError(why)
-            return False
+            return False        # another subsystem's: apply() refused the rest
         return True
 
     # Each _apply_* checks a record and, with ``commit``, folds it. A writer
@@ -1015,18 +1027,28 @@ class ResearchLedger(DecidedWriter):
         when it was observed, if the bundle says -- are read from the bundle
         here; nobody's summary of it is accepted."""
         bundle = _bundle_of(bundle_bytes, repr(observation_id))
-        sci = self._sci.get(record_id)
-        body = {"observation_id": observation_id,
+        body: dict = {}
+
+        def decide(head_seq: int) -> dict:
+            # The values are the bundle's as the record's report bounds
+            # them, read from the record as the history holds it here,
+            # folded under the lock (AUD-112). Read before the lock, from
+            # the view this ledger last loaded, a record verified since --
+            # on a report stating its agreement -- gave other values than
+            # the history does, and the observation was refused where a
+            # ledger just loaded wrote it.
+            sci = self._sci.get(record_id)
+            body.clear()
+            body.update({
+                "observation_id": observation_id,
                 "objective_id": objective_id, "record_id": record_id,
                 "result_bundle": digest_bytes(bundle_bytes),
                 "model_id": bundle.get("model_id"),
                 "values": observed_values(
-                    bundle, self._report_of(sci) if sci else None)}
-        for key in sorted(_OBSERVATION_OPTIONAL):
-            if key in bundle:
-                body[key] = bundle[key]
-
-        def decide(head_seq: int) -> dict:
+                    bundle, self._report_of(sci) if sci else None)})
+            for key in sorted(_OBSERVATION_OPTIONAL):
+                if key in bundle:
+                    body[key] = bundle[key]
             now = self.clock()
             payload = {"observation": body}
             self._apply_observation(_Draft(head_seq + 1, self.actor, now),
@@ -1060,7 +1082,13 @@ class ResearchLedger(DecidedWriter):
         unchanged, if evidence its basis held has lapsed and other evidence
         renews it. Returns it."""
         self._fold_new()
-        rec = self._recs[hypothesis_id]
+        rec = self._recs.get(hypothesis_id)
+        if rec is None or rec.kind != "hypothesis":
+            # The ledger's refusal, as get() refuses an id it does not hold
+            # (AUD-113). Looked up raw, an id not recorded raised KeyError,
+            # out of every caller's except ResearchError, and an objective's
+            # or an observation's raised one reading its prediction.
+            raise ResearchError(f"no hypothesis {hypothesis_id!r}")
         renewed = self._renewal(rec, judged_at(self._latest_wall,
                                                self.clock()))
         if renewed is not None:

@@ -4,8 +4,8 @@ The memory store's search (tests/test_agent_memory.py, the lifecycle from
 several writers) held one projection to a full load after every operation.
 These hold the others that decide against the history they write onto: the
 capability ledger, the policy store, the agent directory, the scheduler, the
-authority store, the idempotency ledger, the proposal ingress and the
-egress authority.
+authority store, the idempotency ledger, the proposal ingress, the egress
+authority, the secret store and the research ledger.
 
 Three writers, each a projection of its own on one log, write a history
 between them; each catches up from its anchor when it writes and when it is
@@ -21,7 +21,9 @@ operation:
     log nothing but the record a refusal is designed to leave;
   * the second reader agrees with a fresh load of the whole history;
   * a receipt the ingress never writes, closing a history, is refused by
-    both readers (AUD-104, AUD-105).
+    both readers (AUD-104, AUD-105);
+  * a result made VERIFIED past the authority store, closing a history,
+    grounds an observation in neither reader (AUD-111).
 
 The histories are Hypothesis's, derandomized: each search runs the same 200
 histories on every machine.
@@ -138,8 +140,8 @@ def _house_ops(st) -> dict:
 
 class _Search:
     """One projection's search. A subclass says how to build, read, write
-    and catch one up; :meth:`run` is the same for all eight, the ingress's
-    closing a history with one step more."""
+    and catch one up; :meth:`run` is the same for all ten, the ingress's
+    and the research ledger's closing a history with one step more."""
 
     #: What a refusal raises.
     refusal: tuple = ()
@@ -1696,3 +1698,345 @@ def test_secrets_written_by_several_writers_agree_everywhere(
     grant's end among them (AUD-109)."""
     totals = _search(tmp_path_factory, _Secrets(), _k_history())
     assert totals["writes"] and totals["behind"], totals
+
+
+# ==========================================================================
+# THE RESEARCH LEDGER
+#
+# One objective, asked by its owner. Hypotheses recorded by the controller
+# from proposals the ingress received, some resting on others. Results made
+# VERIFIED through the authority store, by a reviewer, on a report stating
+# its agreement or one stating nothing; withdrawn, and VERIFIED again.
+# Observations read from them, by writers behind the log; verdicts computed,
+# conclusions drawn and statuses set; lost currency carried; a freshness
+# policy set by the owner and by another, one of them running until another
+# subsystem's record; the controller's steps; and, closing a history, a
+# result made VERIFIED past the store with an observation read from it.
+# ==========================================================================
+from agent_substrate import research as R  # noqa: E402
+from agent_substrate.evidence import EvidenceStore  # noqa: E402
+
+_O_RECS = ("rec-0", "rec-1", "rec-2")
+#: The T_at_half each record's bundle states: below 400 K, above it, and an
+#: interval straddling it.
+_O_VALUE = {"rec-0": 350.0, "rec-1": 450.0, "rec-2": 399.8}
+_O_HYPS = ("h0", "h1", "h2")
+_O_OBS = ("obs-0", "obs-1", "obs-2", "obs-3")
+_O_PRED = {"model_id": "thermal.slab_transient", "quantity": "T_at_half",
+           "op": "<", "value": 400.0, "unit": "K"}
+#: A report stating its agreement: the check's own value of T_at_half and
+#: its error, which bound a producer's value v by |v - 352| + 1.
+_O_AGREED = {"agreement": [["T_at_half", {"value": 352.0,
+                                          "resolution": 1.0}]]}
+#: Statuses set by hand: a retraction, verdicts asserted, a staleness and
+#: an expiry declared, conclusions drawn and, rarely, an abstention, which
+#: ends the objective.
+_O_STATUS = (("h2", "RETRACTED", ()), ("h0", "SUPPORTED", ("obs-0",)),
+             ("h1", "REFUTED", ("obs-1",)), ("obs-0", "STALE", ()),
+             ("obs-1", "EXPIRED", ()), ("o1", "CONCLUDED", ("h0",)),
+             ("o1", "CONCLUDED", ("h1",)), ("o1", "CONCLUDED", ("h0",)),
+             ("o1", "CONCLUDED", ("h1",)), ("o1", "ABSTAINED", ()))
+_O_FRESH = (("HISTORICAL", ()), ("SOURCE_WITHDRAWAL", ()),
+            ("UNTIL_EVENT", (("action", "policy.publish"),
+                             ("target", "p0"))))
+_O_FORGED = ("past review", "by its proposer", "on no report")
+#: The ledger's clock: every writer, and every ledger loaded beside one,
+#: decides at the same time, the latest the history has reached.
+_O_CLOCK = 1_700_000_000.0
+
+
+def _o_bundle(rid):
+    return json.dumps({"model_id": "thermal.slab_transient", "outputs": [
+        {"name": "T_at_half", "status": "OK", "quantity": {
+            "value": _O_VALUE[rid], "unit": "K",
+            "resolution": 0.5}}]}).encode()
+
+
+def _o_history():
+    from hypothesis import strategies as st
+    w = st.integers(0, _WRITERS - 1)
+    rid = st.sampled_from(_O_RECS)
+    kinds = {
+        "verify": st.tuples(st.just("verify"), w, rid, st.booleans()),
+        "withdraw": st.tuples(st.just("withdraw"), w, rid),
+        "reverify": st.tuples(st.just("reverify"), w, rid, st.booleans()),
+        "hypothesize": st.tuples(
+            st.just("hypothesize"), w, st.sampled_from(_O_HYPS),
+            st.sampled_from(((),) * 7 + tuple((d,) for d in
+                                              _O_HYPS + _O_OBS))),
+        "observe": st.tuples(st.just("observe"), w,
+                             st.sampled_from(_O_OBS), rid),
+        "evaluate": st.tuples(st.just("evaluate"), w, st.sampled_from(
+            _O_HYPS * 4 + ("o1", "obs-0"))),
+        "status": st.tuples(st.just("status"), w, st.sampled_from(_O_STATUS)),
+        "propagate": st.tuples(st.just("propagate"), w),
+        "freshness": st.tuples(st.just("freshness"), w,
+                               st.sampled_from(_O_FRESH),
+                               st.sampled_from(("owner", "owner", "agent-a"))),
+        "step": st.tuples(st.just("step"), w, st.integers(1, 4)),
+        "foreign": st.tuples(st.just("foreign"), w,
+                             st.sampled_from(_P_IDS)),
+        **_house_ops(st),
+    }
+    forged = st.tuples(st.just("forge"), w, st.sampled_from(_O_FORGED))
+    return st.tuples(
+        _ops(kinds, {"verify": 3, "withdraw": 2, "reverify": 1,
+                     "hypothesize": 4, "observe": 5, "evaluate": 5,
+                     "status": 3, "propagate": 3, "freshness": 1, "step": 1,
+                     "foreign": 1, "catch_up": 2, "reopen": 1}, "verify"),
+        st.one_of(st.none(), forged)).map(
+            lambda t: t[0] + ([t[1]] if t[1] else []))
+
+
+def _o_fixed() -> list:
+    """A result VERIFIED on a report stating its agreement, observed by a
+    writer loaded before it was (AUD-112); one withdrawn and VERIFIED again
+    on such a report, observed by a writer that read it before; a
+    hypothesis resting on another; the two observations disagreeing, so
+    the verdict is INCONCLUSIVE and nothing is concluded on it; lost
+    currency carried; and each forgery the store refuses, closing the
+    history (AUD-111). And a policy that runs until
+    another subsystem's record: an observation lapsing when it is recorded,
+    the verdict renewed by a re-observation, concluded on, and its result
+    withdrawn."""
+    return [[("verify", 0, "rec-0", True), ("observe", 1, "obs-0", "rec-0"),
+             ("verify", 2, "rec-1", False), ("catch_up", 0, "anchored"),
+             ("withdraw", 2, "rec-1"), ("reverify", 2, "rec-1", True),
+             ("observe", 0, "obs-1", "rec-1"),
+             ("hypothesize", 2, "h1", ("h0",)), ("evaluate", 1, "h0"),
+             ("status", 0, ("o1", "CONCLUDED", ("h0",))),
+             ("withdraw", 1, "rec-0"), ("propagate", 2),
+             ("forge", 0, how)]
+            for how in _O_FORGED] + [
+        [("freshness", 0, _O_FRESH[2], "owner"),
+         ("verify", 1, "rec-0", False), ("observe", 2, "obs-0", "rec-0"),
+         ("evaluate", 0, "h0"), ("foreign", 1, "p0"),
+         ("observe", 0, "obs-1", "rec-0"), ("evaluate", 1, "h0"),
+         ("status", 2, ("o1", "CONCLUDED", ("h0",))), ("propagate", 0),
+         ("withdraw", 1, "rec-0"), ("propagate", 2),
+         ("catch_up", 0, "full")]]
+
+
+class _Research(_Search):
+    refusal = (R.ResearchError, StoreError, TransitionError)
+
+    def setup(self, path) -> None:
+        # evidence is content-addressed and shared, as a deployment's is:
+        # a ledger loaded beside a writer reads the same bundles
+        self.ev = EvidenceStore(path.parent / "evidence")
+        self.pids: dict = {}
+        log = EventLog(path)
+        self.make(log).load().register(
+            objective_id="o1", statement="is it below 400 K?",
+            owner="owner", max_steps=3, max_inference_calls=3)
+        ctx = PR.assemble_context("q", retrieve=lambda q, k: {"hits": []})
+        for hid in _O_HYPS:
+            env = PR.ProposalEnvelope.parse(PR.envelope(
+                {"kind": "HYPOTHESIS", "provider": None, "model": None,
+                 "rationale": f"proposal {hid}",
+                 "request": {"hypothesis_id": hid, "statement": hid,
+                             "prediction": dict(_O_PRED),
+                             "depends_on": []}},
+                context=ctx, agent_id="agent-a",
+                adapter=PR.RecordedFixtureAdapter("")))
+            log.append(actor=PR.INGRESS_ID, action=PR.ACT_PROPOSAL_RECEIVE,
+                       target=env.proposal_id,
+                       payload={"envelope": env.record,
+                                "envelope_digest": env.digest(),
+                                "received_by": PR.INGRESS_ID,
+                                "authority": PR.AUTHORITY})
+            self.pids[hid] = env.proposal_id
+        # one hypothesis recorded before any writer reads, so that verdicts
+        # are reached; the others are the search's
+        self.make(log).load().hypothesize(
+            hypothesis_id="h0", objective_id="o1", statement="h0",
+            prediction=dict(_O_PRED), depends_on=[],
+            proposal_id=self.pids["h0"], proposed_by="agent-a")
+
+    def make(self, log):
+        return R.ResearchLedger(log, evidence=self.ev,
+                                clock=lambda: _O_CLOCK)
+
+    def held(self, p) -> dict:
+        return {"recs": {rid: (r.kind, r.status, r.body, r.seq,
+                               tuple(r.basis), r.reason, tuple(r.history))
+                         for rid, r in sorted(p._recs.items())},
+                "sci": {rid: (s["state"], s["evidence"], s["depends_on"],
+                              tuple(s["history"]))
+                        for rid, s in sorted(p._sci.items())},
+                "proposals": dict(p._proposals),
+                "steps": {o: dict(s) for o, s in p._steps.items()},
+                "freshness": {k: (f["body"], f["seq"], f["by"])
+                              for k, f in p._freshness.items()},
+                "by_source": {k: list(v) for k, v in p._by_source.items()},
+                "observed_at": dict(p._observed_at),
+                "last_seen": dict(p._last_seen),
+                "latest_wall": p._latest_wall,
+                "position": (p._folded_through, p._folded_hash)}
+
+    def position(self, p) -> int:
+        return p._folded_through
+
+    def resolve(self, op, fresh):
+        if op[0] == "foreign":
+            _, w, pid = op
+            version = len(PolicyStore(fresh.log).load().versions(pid)) + 1
+            return ("foreign", w, pid, version)
+        if op[0] in ("verify", "reverify"):
+            # a report of its own for each verification: the store refuses
+            # a record verified again on a report it already carries (I3)
+            n = sum(1 for r in _records(fresh.log.path, 0)
+                    if r[1] == "record.transition"
+                    and r[3].get("record_id") == op[2]
+                    and r[3].get("dst") == "VERIFIED")
+            return (*op, n)
+        return op
+
+    def write(self, p, op) -> None:
+        kind = op[0]
+        if kind in ("verify", "reverify", "withdraw"):
+            # another subsystem's records, made through the store
+            store = AuthorityStore(p.log, evidence=self.ev).load()
+            rid = op[2]
+            if kind == "verify":
+                store.create(record_id=rid, kind="result",
+                             proposer="governed", evidence={
+                                 "result_bundle": self.ev.put(
+                                     _o_bundle(rid))})
+            if kind == "withdraw":
+                store.transition(
+                    record_id=rid, dst=State.STALE, actor="system",
+                    role=Role.SYSTEM, evidence={"invalidated_by": self.ev.put(
+                        f"{rid}: its input was withdrawn".encode())},
+                    stale_reason="its input was withdrawn")
+                return
+            store.transition(record_id=rid, dst=State.UNDER_REVIEW,
+                             actor="reviewer", role=Role.VERIFIER)
+            report = dict(_O_AGREED) if op[3] else {}
+            store.transition(
+                record_id=rid, dst=State.VERIFIED, actor="reviewer",
+                role=Role.VERIFIER, evidence={
+                    "verification_report": self.ev.put(json.dumps(
+                        {**report, "verification": f"{rid}/{op[4]}"}
+                    ).encode())})
+        elif kind == "hypothesize":
+            _, _, hid, deps = op
+            p.hypothesize(hypothesis_id=hid, objective_id="o1",
+                          statement=hid, prediction=dict(_O_PRED),
+                          depends_on=list(deps), proposal_id=self.pids[hid],
+                          proposed_by="agent-a")
+        elif kind == "observe":
+            _, _, oid, rid = op
+            p.observe(observation_id=oid, objective_id="o1", record_id=rid,
+                      bundle_bytes=_o_bundle(rid))
+        elif kind == "evaluate":
+            p.evaluate_hypothesis(op[2])
+        elif kind == "status":
+            target, status, basis = op[2]
+            p.set_status(target, status, reason="the search's",
+                         basis=list(basis))
+        elif kind == "propagate":
+            p.propagate()
+        elif kind == "freshness":
+            (fkind, params), actor = op[2], op[3]
+            p.record_freshness(
+                policy_id=f"fresh-{fkind}", objective_id="o1",
+                model_id="thermal.slab_transient", kind=fkind,
+                params=dict(params), actor=actor,
+                rationale="how long a run of it stays current")
+        elif kind == "step":
+            p.record_step(objective_id="o1", step=op[2], proposal_id=None,
+                          act="INFER", outcome="OK")
+        elif kind == "foreign":
+            _, _, pid, version = op
+            PolicyStore(p.log).load().publish(
+                _p_doc(pid, version, Effect.ALLOW, False), actor="ops")
+
+    def catch_up(self, p, route) -> None:
+        if route == "full":
+            p._fold_anchor = None
+        p._fold_new()
+
+    def agree(self, fresh, sub, path) -> None:
+        assert not sub.anomalies, sub.anomalies
+        assert {rid: (r["kind"], r["status"], tuple(r["basis"]))
+                for rid, r in sub.research.items()} == {
+            rid: (r.kind, r.status, tuple(r.basis))
+            for rid, r in fresh._recs.items()}
+        # a record's state is the one both readers take from the store's
+        # rules (AUD-111)
+        assert {rid: s["state"] for rid, s in sub.sci_states.items()} == {
+            rid: s["state"] for rid, s in fresh._sci.items()}
+        assert sub.research_steps == {o: len(s) for o, s in
+                                      fresh._steps.items() if s}
+
+    def run(self, d, ops) -> collections.Counter:
+        forged = ops[-1] if ops[-1][0] == "forge" else None
+        n = super().run(d, ops[:-1] if forged else ops)
+        if forged is not None:
+            self.forge(d / "log.jsonl", forged)
+            n["forged"] += 1
+        return n
+
+    def forge(self, path, op) -> None:
+        """A result made VERIFIED past the store, and an observation read
+        from it appended past the ledger: the ledger refuses the history in
+        the store's words, along either route, as the store does; and the
+        subsystem replay takes no state from the forged move and notes the
+        observation (AUD-111)."""
+        how = op[2]
+        anchored, whole = self.load(path), self.load(path)
+        dg = self.ev.put(_o_bundle("rec-0"))
+        store = AuthorityStore(EventLog(path), evidence=self.ev).load()
+        store.create(record_id="rec-x", kind="result", proposer="governed",
+                     evidence={"result_bundle": dg})
+        if how != "past review":
+            store.transition(record_id="rec-x", dst=State.UNDER_REVIEW,
+                             actor="reviewer", role=Role.VERIFIER)
+        EventLog(path).append(
+            actor="governed" if how == "by its proposer" else "reviewer",
+            action="record.transition", target="rec-x", payload={
+                "record_id": "rec-x",
+                "src": "PROPOSED" if how == "past review" else "UNDER_REVIEW",
+                "dst": "VERIFIED", "role": "VERIFIER",
+                "evidence": {} if how == "on no report" else {
+                    "verification_report": self.ev.put(b"a report")},
+                "policy_id": None, "stale_reason": None,
+                "edge_reason": "forged", "idempotency_key": None})
+        ev = EventLog(path).append(
+            actor=R.CONTROLLER_ID, action=R.ACT_OBSERVATION, target="obs-x",
+            payload={"observation": {
+                "observation_id": "obs-x", "objective_id": "o1",
+                "record_id": "rec-x", "result_bundle": dg,
+                "model_id": "thermal.slab_transient",
+                "values": R.values_of(json.loads(_o_bundle("rec-0")))}})
+        words = "would be refused today"
+        with pytest.raises(R.ResearchError, match=words):
+            self.load(path)
+        with pytest.raises(R.ResearchError, match=words):
+            anchored._fold_new()
+        whole._fold_anchor = None
+        with pytest.raises(R.ResearchError, match=words):
+            whole._fold_new()
+        with pytest.raises(StoreError, match=words):
+            AuthorityStore(EventLog(path), evidence=self.ev).load()
+        sub = reconstruct_subsystems(EventLog(path))
+        assert [a for a in sub.anomalies if a.startswith(f"seq {ev.seq}: ")
+                and "an observation read from a record that is" in a], \
+            sub.anomalies
+        assert sub.sci_states["rec-x"]["state"] != "VERIFIED"
+
+
+def test_research_written_by_several_writers_agrees_everywhere(
+        tmp_path_factory):
+    """Wave B. Every research ledger holds what a load of the history up to
+    its own position holds, after every operation; each record, verdict,
+    status, policy and step decides as a ledger just loaded decides -- an
+    observation read by a writer behind the log among them (AUD-112); the
+    second reader agrees with a fresh load; and a result made VERIFIED past
+    the store, closing a history, grounds an observation in neither reader
+    (AUD-111)."""
+    totals = _search(tmp_path_factory, _Research(), _o_history(),
+                     fixed=_o_fixed())
+    assert totals["writes"] and totals["behind"] and totals["forged"], \
+        totals

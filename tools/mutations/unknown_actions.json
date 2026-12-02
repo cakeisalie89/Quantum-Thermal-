@@ -64,8 +64,8 @@
   {
    "name": "UA9_research_reads_past_an_unknown_action",
    "path": "agent_substrate/research.py",
-   "find": "                raise ResearchError(why)\n",
-   "replace": "                pass\n",
+   "find": "        if why is not None:\n            raise ResearchError(why)\n        # Every event through the authority store's own reducer",
+   "replace": "        if why is not None:\n            return False\n        # Every event through the authority store's own reducer",
    "rationale": "an action no module writes is read past by the research ledger: a newer schema's objective, hypothesis or observation is dropped (AUD-054)"
   },
   {

@@ -22,10 +22,12 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import claim_check as C  # noqa: E402
 from agent_substrate import research as R  # noqa: E402
+from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.reconstruct import (  # noqa: E402
     _rs_verdict, reconstruct_subsystems)
+from agent_substrate.store import AuthorityStore  # noqa: E402
 
 MODEL, Q = "thermal.slab_transient", "T_at_half"
 #: predictions a value of 300 K does not satisfy, and the interval a
@@ -151,13 +153,16 @@ class World:
     def verified(self, *, value, resolution):
         self.bundle = json.dumps(_bundle(resolution, value)).encode()
         dg = self.evidence.put(self.bundle)
-        self.log.append(actor="governed", action="record.create",
-                        target="rec-1", payload={"record_id": "rec-1",
-                                                 "evidence": {
-                                                     "result_bundle": dg}})
-        self.log.append(actor="reviewer", action="record.transition",
-                        target="rec-1", payload={"record_id": "rec-1",
-                                                 "dst": "VERIFIED"})
+        # through the authority store, as the store would write it (AUD-111)
+        store = AuthorityStore(self.log, evidence=self.evidence).load()
+        store.create(record_id="rec-1", kind="result", proposer="governed",
+                     evidence={"result_bundle": dg})
+        store.transition(record_id="rec-1", dst=State.UNDER_REVIEW,
+                         actor="reviewer", role=Role.VERIFIER)
+        store.transition(record_id="rec-1", dst=State.VERIFIED,
+                         actor="reviewer", role=Role.VERIFIER, evidence={
+                             "verification_report": self.evidence.put(
+                                 b"checked rec-1")})
         return dg
 
     def observe(self):

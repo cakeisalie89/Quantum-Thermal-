@@ -1,6 +1,6 @@
 {
  "title": "Every projection folds exactly the bytes whose integrity it established",
- "note": "D-2026-70. Each mutation restores one second read -- the verify-then-read window -- at one of the sites it was closed at, or disables the rule that hands back only the verified prefix. The suite opens the window deliberately: after the FIRST read returns, a self-consistent record with a broken chain link is appended, and every record a reducer receives is compared, byte for byte, against the snapshot the verification pass read. governed_tasks's own site is covered by G_R1 in governed_tasks_authority.json.",
+ "note": "D-2026-70. Each mutation restores one second read -- the verify-then-read window -- at one of the sites it was closed at, or disables the rule that hands back only the verified prefix. The suite opens the window deliberately: after the FIRST read returns, a self-consistent record with a broken chain link is appended, and every record a reducer receives is compared, byte for byte, against the snapshot the verification pass read. governed_tasks's own site is covered by G_R1 in governed_tasks_authority.json. AUD-111 adds V_second_reader_records_taken_read_the_log_again: the record replay the subsystem replay takes a record's state from, reading the file again.",
  "suites": [
   "tests/test_agent_snapshot_coherence.py"
  ],
@@ -144,6 +144,13 @@
    "find": "            if len(problems) > before:\n                verified = min(verified, i)",
    "replace": "            if False:\n                verified = min(verified, i)",
    "rationale": "the verified prefix is everything parsed, so the prefix rule states nothing"
+  },
+  {
+   "name": "V_second_reader_records_taken_read_the_log_again",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        _Prefix(report, events, report.head_seq), roles,\n",
+   "replace": "        log, roles,\n",
+   "rationale": "AUD-111: the record replay the subsystem replay takes a record's state from reads the file a second time, and folds a record appended after the read the subsystem replay verified"
   }
  ]
 }

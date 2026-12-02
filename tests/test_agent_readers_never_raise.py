@@ -208,5 +208,10 @@ def test_without_the_guard_the_sweeps_find_every_reader_raising(
         assert any(r[0] == name for r in in_history), name
     for name in READERS:
         assert any(r[0] == name for r in alone), name
+    # Of the kinds, AttributeError came at 3b5de26 only from
+    # reconstruct_subsystems folding a record.create the record replay
+    # refuses -- a string where evidence was read with .get -- which
+    # AUD-111 no longer folds; the record replay it now asks first raises
+    # TypeError there, unguarded.
     kinds = {r[4].split(":")[0] for r in in_history + alone}
-    assert {"TypeError", "AttributeError"} <= kinds, kinds
+    assert {"TypeError", "ValueError"} <= kinds, kinds

@@ -206,8 +206,8 @@
   {
    "name": "FR29_the_event_is_seen_before_it_is_judged",
    "path": "agent_substrate/research.py",
-   "find": "        self._latest_wall = judged_at(self._latest_wall, ev.wall_time)\n        folded = self._dispatch(ev)\n        # After the record itself is judged, so a writer -- which judges\n        # against the history before its record -- and a replay agree.\n        self._last_seen[(ev.action, ev.target)] = ev.seq\n        return folded",
-   "replace": "        self._latest_wall = judged_at(self._latest_wall, ev.wall_time)\n        self._last_seen[(ev.action, ev.target)] = ev.seq\n        return self._dispatch(ev)",
+   "find": "        folded = self._dispatch(ev)\n        # After the record itself is judged, so a writer -- which judges\n        # against the history before its record -- and a replay agree.\n        self._last_seen[(ev.action, ev.target)] = ev.seq\n        return folded\n",
+   "replace": "        self._last_seen[(ev.action, ev.target)] = ev.seq\n        return self._dispatch(ev)\n",
    "rationale": "Assurance F: replay sees a record's own event before judging it, and refuses a verdict its writer judged correctly"
   },
   {
