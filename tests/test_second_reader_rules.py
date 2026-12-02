@@ -1067,3 +1067,323 @@ def test_a_grant_not_in_its_stores_form_is_refused_by_both(tmp_path, kind,
     assert any("states a digest that is not its body's" in a
                for a in recon.anomalies), recon.anomalies
     assert "g2" not in _table(kind, recon)
+
+
+# ------------------- AUD-107: a grant read by every rule its store reads by
+#
+# Each grant store refuses a body its parse does not take -- an unknown or
+# missing field, a scheme, port, method, address class, pinned address or
+# path it does not take, an expiry before the start -- and one not in the
+# form its issue() writes. The second reader asked a body its digest, its
+# id and its position, and nothing of its content: it held, without a word,
+# grants both stores refuse. And the egress authority held a record to its
+# form by Python's equality, in which 1 is True, so a body naming
+# allow_unpinned_addresses 1, under the digest of the grant read from it,
+# was taken by the egress authority and refused by the second reader. (The
+# secret store converts none of its fields on the way in; its equality is
+# its bytes.)
+
+import ipaddress  # noqa: E402
+from pathlib import PurePosixPath  # noqa: E402
+
+_EG = N.grant(grant_id="g1", subject="ann", task_id="t1", tool_id="fetch",
+              schemes=["https"], hosts=["example.org"], ports=[443],
+              methods=["GET"]).body()
+_SG = SS.grant(grant_id="g1", subject="ann", task_id="t1", tool_id="fetch",
+               secret_id="api-key", purposes=["auth"]).body()
+
+
+def _both(tmp_path, kind, body, stated=None):
+    """``body`` appended at seq 0 under ``stated``, its own digest by
+    default: whether its store refuses the history, and what the second
+    reader makes of it."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="root", action=f"{kind}.grant", target="t1",
+               payload={"grant": body, "grant_digest":
+                        digest(body) if stated is None else stated})
+    return _refused(kind, log), rc.reconstruct_subsystems(log)
+
+
+@pytest.mark.parametrize("kind, change", [
+    ("network", {"ports": [70000]}),
+    ("network", {"ports": [0]}),
+    ("network", {"ports": [443, 80]}),
+    ("network", {"ports": [443, 443]}),
+    ("network", {"hosts": ["EXAMPLE.org"]}),
+    ("network", {"hosts": [" example.org"]}),
+    ("network", {"hosts": ["example.org."]}),
+    ("network", {"hosts": ["a.*.example.org"]}),
+    ("network", {"hosts": ["*"]}),
+    ("network", {"hosts": ["a..org"]}),
+    ("network", {"schemes": ["ftp"]}),
+    ("network", {"methods": ["FETCH"]}),
+    ("network", {"paths": ["/a/../b"]}),
+    ("network", {"paths": ["/a/"]}),
+    ("network", {"addresses": ["1.2.3.256"]}),
+    ("network", {"addresses": ["01.2.3.4"]}),
+    ("network", {"addresses": ["\u0661.2.3.4"]}),
+    ("network", {"addresses": ["fe80::1%"]}),
+    ("network", {"addresses": ["fe80::1%a/b"]}),
+    ("network", {"addresses": ["1:2:3:4::5:6:7:8"]}),
+    ("network", {"addresses": ["12345::"]}),
+    ("network", {"address_classes": ["public"]}),
+    ("network", {"allow_unpinned_addresses": 1}),
+    ("network", {"direction": "INGRESS"}),
+    ("network", {"expires_after_seq": True}),
+    ("network", {"issued_seq": 0.0}),
+    ("network", {"note": "x"}),
+    ("secret", {"purposes": ["sign", "auth"]}),
+    ("secret", {"purposes": []}),
+    ("secret", {"purposes": [""]}),
+    ("secret", {"purposes": "ab"}),
+    ("secret", {"issued_seq": 0.0}),
+    ("secret", {"secret_id": ""}),
+    ("secret", {"note": "x"}),
+], ids=lambda v: v if isinstance(v, str) else "-".join(f"{k}" for k in v))
+def test_a_grant_its_store_does_not_read_is_refused_by_both(
+        tmp_path, kind, change):
+    body = dict(_EG if kind == "network" else _SG, **change)
+    refused, recon = _both(tmp_path, kind, body)
+    assert refused
+    assert any("not one its store reads" in a for a in recon.anomalies), \
+        recon.anomalies
+    assert "g1" not in _table(kind, recon)
+
+
+@pytest.mark.parametrize("value", [1, 0, 1.0, 0.0, -0.0])
+def test_a_body_naming_a_number_for_a_bool_is_refused_by_both(tmp_path,
+                                                             value):
+    """Under the digest of the grant its store reads from it, in which
+    allow_unpinned_addresses is the bool the number equals: the egress
+    authority, holding the record to that grant's body by Python's
+    equality, took it."""
+    body = dict(_EG, allow_unpinned_addresses=value)
+    read = N.grant_from_record(body)
+    assert read.body()["allow_unpinned_addresses"] is bool(value)
+    refused, recon = _both(tmp_path, "network", body, read.digest())
+    assert refused
+    assert any("states a digest that is not its body's" in a
+               for a in recon.anomalies), recon.anomalies
+    assert "g1" not in recon.net_grants
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_grant_expiring_before_it_is_issued_is_refused_by_both(tmp_path,
+                                                                 kind):
+    """Issued at seq 1, expiring after seq 0: never in force, and refused
+    by each store's grant()."""
+    log = EventLog(tmp_path / "log.jsonl")
+    first = _issue(kind, log)
+    log.append(actor="root", action=first.action, target="t1",
+               payload=_another(first, grant_id="g2", issued_seq=1,
+                                expires_after_seq=0))
+    assert log.read()[-1].seq == 1
+    assert _refused(kind, log)
+    recon = rc.reconstruct_subsystems(log)
+    assert any("not one its store reads" in a for a in recon.anomalies), \
+        recon.anomalies
+    assert "g2" not in _table(kind, recon)
+
+
+def test_the_names_the_second_reader_restates_are_its_stores():
+    """The fields, schemes, methods, address classes and direction each
+    store takes, restated where the second reader may not import them."""
+    assert rc._GRANT_FIELDS["network"] == set(
+        N.EgressGrant.__dataclass_fields__)
+    assert rc._GRANT_FIELDS["secret"] == set(
+        SS.SecretGrant.__dataclass_fields__)
+    assert rc._GRANT_SCHEMES == set(N.DEFAULT_PORTS)
+    assert rc._GRANT_METHODS == N.METHODS
+    assert rc._GRANT_CLASSES == {c.value for c in N.AddressClass}
+    assert [d.value for d in N.Direction] == ["EGRESS"]
+    assert N.NEVER_EXPIRES == SS.NEVER_EXPIRES == -1
+
+
+@pytest.mark.parametrize("kind, change", [
+    ("network", {}),
+    ("network", {"hosts": ["*.example.org", "example.org"],
+                 "ports": [1, 443, 65535], "schemes": ["http", "https"],
+                 "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH",
+                             "POST", "PUT"],
+                 "paths": ["/", "//a", "/a/b"],
+                 "addresses": ["1.2.3.4", "::ffff:1.2.3.4", "fe80::1%eth0"],
+                 "address_classes": ["LOOPBACK", "PRIVATE", "PUBLIC",
+                                     "SPECIAL"],
+                 "allow_unpinned_addresses": True,
+                 "expires_after_seq": 9}),
+    ("network", {"expires_after_seq": -1.0}),
+    ("secret", {}),
+    ("secret", {"purposes": ["auth", "sign"], "expires_after_seq": 0}),
+], ids=["network", "network-full", "network-never-as-float", "secret",
+        "secret-full"])
+def test_a_grant_its_store_reads_is_taken_by_both(tmp_path, kind, change):
+    """Control: at the bounds and in the forms each store reads."""
+    body = dict(_EG if kind == "network" else _SG, **change)
+    refused, recon = _both(tmp_path, kind, body)
+    assert not refused
+    assert not recon.anomalies, recon.anomalies
+    assert _table(kind, recon)["g1"]["digest"] == digest(body)
+
+
+_POOL = {
+    "network": {
+        "schemes": [["https"], ["http", "https"], ["https", "http"],
+                    ["HTTPS"], ["ftp"], [], "https", [1]],
+        "hosts": [["example.org"], ["EXAMPLE.org"], ["example.org."],
+                  [" example.org"], ["*.example.org"], ["a.*.org"], ["*"],
+                  ["a..org"], [], ["a.org", "b.org"], ["b.org", "a.org"],
+                  ["a.org", "a.org"], [""], [7]],
+        "ports": [[443], [80, 443], [443, 80], [443, 443], [0], [65536],
+                  [True], [443.0], [], 443],
+        "methods": [["GET"], ["get"], ["GET", "POST"], ["POST", "GET"],
+                    ["FETCH"], []],
+        "paths": [[], ["/"], ["/a"], ["/a/"], ["//a"], ["///a"],
+                  ["/a/./b"], ["/a/../b"], ["a"], ["/b", "/a"],
+                  ["/a", "/b"], "/a", {"/a": 1}],
+        "address_classes": [["PUBLIC"], ["public"], ["LOOPBACK", "PUBLIC"],
+                            ["PUBLIC", "LOOPBACK"], [], ["OTHER"]],
+        "addresses": [[], ["1.2.3.4"], ["1.2.3.999"], ["::1"],
+                      ["fe80::1%eth0"], ["01.2.3.4"],
+                      ["1.2.3.4", "::1"], ["::1", "1.2.3.4"],
+                      ["1.2.3.4/32"], [":::1"]],
+        "allow_unpinned_addresses": [False, True, 0, 1, 0.0, -0.0, 1.0,
+                                     "yes", None],
+        "issued_seq": [0, 0.0, -0.0, True, False, "0", 1, -1],
+        "expires_after_seq": [-1, -1.0, 0, 5, True, "5", -2],
+        "direction": ["EGRESS", "INGRESS", "egress"],
+        "subject": ["ann", "", 7],
+    },
+    "secret": {
+        "purposes": [["auth"], ["auth", "sign"], ["sign", "auth"],
+                     ["auth", "auth"], [""], [], "auth", [7], ("auth",)],
+        "secret_id": ["api-key", "", None],
+        "issued_seq": [0, 0.0, -0.0, True, False, "0", 1, -1],
+        "expires_after_seq": [-1, -1.0, 0, 5, True, "5", -2],
+        "subject": ["ann", "", 7],
+    },
+}
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_second_reader_takes_the_grants_its_store_takes(tmp_path, kind):
+    """AUD-107. Bodies drawn from the near misses of each rule, one to
+    three fields changed, a field added or one taken away, each stated
+    under its own digest or under the digest of the grant its store reads
+    from it: the store refuses the history exactly when the second reader
+    reports the grant and holds nothing."""
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    pool = _POOL[kind]
+    base = _EG if kind == "network" else _SG
+    change = st.sampled_from(sorted(pool)).flatmap(
+        lambda k: st.tuples(st.just(k), st.sampled_from(pool[k])))
+    runs = {"n": 0}
+
+    @settings(max_examples=600, deadline=None, derandomize=True,
+              database=None)
+    @given(st.lists(change, min_size=1, max_size=3),
+           st.sampled_from(("own", "read", "extra", "missing")))
+    def agree(changes, how):
+        body = dict(base, **dict(changes))
+        if how == "extra":
+            body["note"] = "x"
+        elif how == "missing":
+            body.pop(sorted(body)[runs["n"] % len(body)])
+        stated = digest(body)
+        if how == "read":
+            try:
+                stated = (N if kind == "network"
+                          else SS).grant_from_record(body).digest()
+            except (N.NetworkError, SS.SecretError):
+                pass
+        runs["n"] += 1
+        d = tmp_path / f"case-{runs['n']}"
+        d.mkdir()
+        refused, recon = _both(d, kind, body, stated)
+        held = "g1" in _table(kind, recon)
+        assert refused is not held, (body, stated, recon.anomalies)
+        assert bool(recon.anomalies) is refused, recon.anomalies
+
+    agree()
+
+
+_IP_PARTS = ("1", "0", "00", "01", "255", "256", "1234", "12345", "ffff",
+             "FFFF", "g", ".", ":", "::", "%", "eth0", "/", "a", "",
+             "\u0661", "\u00b2")
+
+
+def test_the_second_reader_reads_an_ip_literal_as_ipaddress_does():
+    """AUD-107. Restated without the module: on strings made of the
+    parts of IPv4 and IPv6 literals, scopes and slashes among them, the
+    second reader takes the literals ipaddress takes."""
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    def takes(s):
+        try:
+            ipaddress.ip_address(s)
+        except ValueError:
+            return False
+        return True
+
+    @settings(max_examples=3000, deadline=None, derandomize=True,
+              database=None)
+    @given(st.lists(st.sampled_from(_IP_PARTS), max_size=12).map("".join))
+    def agree(s):
+        assert rc._grant_ip(s) is takes(s), repr(s)
+
+    agree()
+    for s in ("1.2.3.4", "::", "::1", "1::", "fe80::1%eth0",
+              "::ffff:1.2.3.4", "1:2:3:4:5:6:7:8", "1:2:3:4:5:6:1.2.3.4"):
+        assert rc._grant_ip(s) and takes(s), s
+
+
+_PATH_PARTS = ("/", "//", "a", "b", ".", "..", "\\", " ")
+
+
+def test_the_second_reader_keeps_a_path_as_its_store_does():
+    """AUD-107. Restated without pathlib: a path prefix is in its store's
+    form exactly when the store takes it and keeps it as it is."""
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    def kept(p):
+        try:
+            return N._normalise_paths([p]) == (p,)
+        except N.NetworkError:
+            return False
+
+    @settings(max_examples=2000, deadline=None, derandomize=True,
+              database=None)
+    @given(st.lists(st.sampled_from(_PATH_PARTS), max_size=8).map("".join))
+    def agree(p):
+        assert rc._grant_path(p) is kept(p), repr(p)
+
+    agree()
+    assert PurePosixPath("//a").as_posix() == "//a"
+    assert rc._grant_path("//a") and not rc._grant_path("///a")
+
+
+_HOST_PARTS = ("a", "B", ".", "*", " ", "İ", "-", "")
+
+
+def test_the_second_reader_keeps_a_host_as_its_store_does():
+    """AUD-107. A host pattern is in its store's form exactly when the
+    store takes it and keeps it as it is."""
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    def kept(h):
+        try:
+            return N._normalise_hosts([h]) == (h,)
+        except N.NetworkError:
+            return False
+
+    @settings(max_examples=2000, deadline=None, derandomize=True,
+              database=None)
+    @given(st.lists(st.sampled_from(_HOST_PARTS), max_size=8).map("".join))
+    def agree(h):
+        assert rc._grant_host(h) is kept(h), repr(h)
+
+    agree()

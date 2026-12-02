@@ -3542,7 +3542,7 @@
     "tests/test_second_reader_rules.py::test_a_grant_not_in_its_stores_form_is_refused_by_both",
     "tests/test_agent_writers.py::test_egress_written_by_several_writers_agrees_everywhere"
    ],
-   "residual_risk": "The second reader does not restate a grant's parse: a body the stores refuse for its content or form, stated under its own digest, it holds (AUD-107).",
+   "residual_risk": "The second reader does not restate a grant's parse: a body the stores refuse for its content or form, stated under its own digest, it holds (AUD-107). The form was then held by Python's equality, which the egress authority's bool() made take a number for a bool (AUD-108, fixed in the twenty-seventh pass).",
    "verification": "REPRODUCED",
    "resolution": "FIXED",
    "mutations": [
@@ -3557,21 +3557,61 @@
    "files": [
     {
      "path": "agent_substrate/reconstruct.py",
-     "lines": "_sub_grant"
+     "lines": "_sub_grant, _grant_unreadable and its helpers"
     }
    ],
-   "behavior": "grant_from_record in each store refuses a body with unknown or missing fields, ids that are no names, schemes, ports, methods, address classes, pinned addresses or paths its rules do not take, or an expiry before the grant's start, and normalises hosts, paths and the rest; with AUD-106's correction a body not in that form is refused too. The second reader asks a body its digest, its id and its position, and nothing of its content.",
+   "behavior": "grant_from_record in each store refuses a body with unknown or missing fields, ids that are no names, schemes, ports, methods, address classes, pinned addresses or paths its rules do not take, or an expiry before the grant's start, and normalises hosts, paths and the rest; with AUD-106's correction a body not in that form is refused too. The second reader asked a body its digest, its id and its position, and nothing of its content.",
    "invariant": "The second reader reports, and does not hold, a grant the stores refuse.",
    "mechanism": "The grant rules were left to the stores, which a second reader exists to check, as the proposal envelope's were (AUD-105). Found reading the egress grant's parse after AUD-106.",
-   "reproduction": "scratchpad repro_y3.py, at 29aff0b and on this pass's tree",
-   "observed": "On this pass's tree: an egress grant naming its host in upper case, under its own digest, and one naming port 70000, under its own digest -- the authority refuses each history; the second reader holds each and reports nothing.",
-   "expected": "The second reader reports such a grant as one the stores cannot read, and does not hold it.",
-   "correction": "Not made in this pass. Restating the egress grant's parse needs the IP literals and path forms the store reads with ipaddress and pathlib, which the reader's import allow-list does not hold; it is the next pass's.",
-   "regression_tests": [],
-   "residual_risk": "Until it is made, a forged grant the stores refuse reads as a grant to the second reader; the stores refuse the history.",
+   "reproduction": "scratchpad repro_y3.py, at 29aff0b; repro_z1.py, at cdc047c and on this pass's tree",
+   "observed": "At cdc047c: an egress grant naming port 70000, one pinning 1.2.3.999, one with the path /a/../b, a secret grant whose purposes are unsorted and one carrying a field 'note', each under its own digest -- each store refuses each history; the second reader holds each grant and reports nothing.",
+   "expected": "The second reader reports such a grant as one its store does not read, and does not hold it.",
+   "correction": "_grant_unreadable restates each store's grant_from_record and grant(), and the form its issue() writes: the field set; the ids, non-empty strings; the position an int, and the expiry -1 or an int at or after it; for an egress grant its schemes, hosts, ports, methods, paths, address classes and pinned addresses, each a list of what the store takes, sorted and without repeats as it writes them, allow_unpinned_addresses a bool and the direction EGRESS; for a secret grant its purposes. Hosts and paths are held to the form the store keeps them in, and an IP literal is read as ipaddress reads one, IPv4 and IPv6, scopes among them -- restated with string scans, since the reader's import allow-list holds neither ipaddress nor pathlib. _sub_grant asks it after the position, so AUD-106's reports keep their words, and reports a grant it refuses as 'not one its store reads'. The second reader's grant fixtures in tests/test_agent_second_reader.py, minimal bodies no store reads, are built by each store's own constructor; their assertions are unchanged but one, which read the rebinding's host from the body's hosts.",
+   "regression_tests": [
+    "tests/test_second_reader_rules.py::test_a_grant_its_store_does_not_read_is_refused_by_both",
+    "tests/test_second_reader_rules.py::test_a_grant_expiring_before_it_is_issued_is_refused_by_both",
+    "tests/test_second_reader_rules.py::test_the_second_reader_takes_the_grants_its_store_takes",
+    "tests/test_second_reader_rules.py::test_the_second_reader_reads_an_ip_literal_as_ipaddress_does",
+    "tests/test_second_reader_rules.py::test_the_second_reader_keeps_a_path_as_its_store_does",
+    "tests/test_second_reader_rules.py::test_the_second_reader_keeps_a_host_as_its_store_does",
+    "tests/test_second_reader_rules.py::test_the_names_the_second_reader_restates_are_its_stores",
+    "tests/test_second_reader_rules.py::test_a_grant_its_store_reads_is_taken_by_both"
+   ],
+   "residual_risk": "The rules are restated, not shared: a change to either store's parse must be restated in the reader. The names are held to the stores' by a test, the rules by differential tests; the IP, path and host rules agreed with the stores on every string of up to five, seven and six parts of their alphabets, on Python 3.12 and 3.13.",
    "verification": "REPRODUCED",
-   "resolution": "OPEN",
-   "mutations": []
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR38 to SR65"
+   ]
+  },
+  {
+   "id": "AUD-108",
+   "title": "The egress authority held a grant record to its form by Python's equality, in which 1 is True: a body naming a number for allow_unpinned_addresses, under the digest of the grant read from it, was taken",
+   "severity": "P3",
+   "subsystem": "egress authority (the grant fold)",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "NetworkAuthority.apply"
+    }
+   ],
+   "behavior": "AUD-106's correction made both grant stores refuse a grant record not in the form they write, by asking whether the record equals the body of the grant read from it. The egress authority reads allow_unpinned_addresses through bool(), and Python's equality takes 1 and 1.0 for True and 0, 0.0 and -0.0 for False. So a body naming one of those, under the digest of the grant read from it, which is not its own body's digest, was taken. The second reader, which asks the body's digest, refused it.",
+   "invariant": "A grant record a store takes is its body: its stated digest is its body's.",
+   "mechanism": "Equality of Python values is not equality of their canonical bytes, and the one field the egress authority converts on the way in is where they part. Found writing AUD-107's differential tests, where the store took what the reader refused.",
+   "reproduction": "scratchpad repro_z1.py, at cdc047c and on this pass's tree; z_tests/netauth_eq.py, which finds where the two comparisons part",
+   "observed": "At cdc047c: an egress grant naming allow_unpinned_addresses 1, under the digest of the grant read from it -- the authority took the history; the second reader reported 'states a digest that is not its body's'. Of 1,469 egress records drawn from near misses that the authority's parse took, equality and the bytes parted on 190, all of them through allow_unpinned_addresses 0, 1, 0.0, -0.0 or 1.0.",
+   "expected": "Both readers refuse it.",
+   "correction": "The egress authority compares the record's digest with the grant's: its bytes, not Python's equality. The secret store converts none of its fields on the way in, and on the 400 of 2,671 records drawn from near misses that its parse took, its equality and the bytes never part (z_tests/secret_eq.py), so it is left as it was.",
+   "regression_tests": [
+    "tests/test_second_reader_rules.py::test_a_body_naming_a_number_for_a_bool_is_refused_by_both",
+    "tests/test_second_reader_rules.py::test_the_second_reader_takes_the_grants_its_store_takes"
+   ],
+   "residual_risk": "None found. The secret store still compares by equality, which is exact while it converts none of its fields.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR37"
+   ]
   }
  ]
 }

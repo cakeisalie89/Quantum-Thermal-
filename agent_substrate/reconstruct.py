@@ -3962,6 +3962,169 @@ def _sub_memory_status(ev, p: dict, out) -> None:
     cur["status"] = new
 
 
+#: A grant's fields, and the values its store takes, restated from
+#: agent_substrate.netauth and agent_substrate.secrets (AUD-107). A store
+#: holds a record to the form its issue() writes, byte for byte, so this
+#: reader asks the same: a body exactly as its store would write it, its
+#: types JSON's own -- a list, a bool, an int that is no bool.
+_GRANT_FIELDS = {
+    "network": frozenset({
+        "grant_id", "subject", "task_id", "tool_id", "schemes", "hosts",
+        "ports", "methods", "paths", "address_classes", "addresses",
+        "allow_unpinned_addresses", "issued_seq", "expires_after_seq",
+        "direction"}),
+    "secret": frozenset({
+        "grant_id", "subject", "task_id", "tool_id", "secret_id",
+        "purposes", "issued_seq", "expires_after_seq"}),
+}
+_GRANT_SCHEMES = frozenset({"http", "https"})
+_GRANT_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "POST", "PUT",
+                            "PATCH", "DELETE"})
+_GRANT_CLASSES = frozenset({"PUBLIC", "LOOPBACK", "PRIVATE", "SPECIAL"})
+_GRANT_HEX = frozenset("0123456789ABCDEFabcdef")
+
+
+def _grant_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _grant_list(value, item, *, empty: bool = False) -> bool:
+    """A list as a store writes one: each item one it takes, sorted, none
+    twice, and none at all only where the store allows it."""
+    return (isinstance(value, list) and (empty or len(value) > 0)
+            and all(item(v) for v in value)
+            and all(a < b for a, b in zip(value, value[1:])))
+
+
+def _grant_name(value, names) -> bool:
+    return isinstance(value, str) and value in names
+
+
+def _grant_host(h) -> bool:
+    """A host pattern in the form its store keeps: stripped, lower case, no
+    trailing dot, no empty label, a wildcard only as the first label, and
+    never alone."""
+    if not isinstance(h, str) or not h or h != h.strip().lower().rstrip("."):
+        return False
+    labels = h.split(".")
+    return h != "*" and all(labels) and "*" not in labels[1:]
+
+
+def _grant_path(p) -> bool:
+    """A path prefix in the form its store keeps, the one PurePosixPath
+    writes: absolute, two leading slashes kept and more made one, no empty
+    or '.' component, no '..', and no trailing slash."""
+    if not isinstance(p, str) or not p.startswith("/"):
+        return False
+    root = "//" if p.startswith("//") and not p.startswith("///") else "/"
+    parts = [x for x in p.split("/") if x not in ("", ".")]
+    return ".." not in parts and p == root + "/".join(parts)
+
+
+def _grant_ipv4(s: str) -> bool:
+    """An IPv4 literal as ipaddress reads one: four decimal octets, each one
+    to three ASCII digits, with no leading zero, at most 255."""
+    octets = s.split(".")
+    if len(octets) != 4:
+        return False
+    for o in octets:
+        if not (o and o.isascii() and o.isdigit()) or len(o) > 3:
+            return False
+        if (o != "0" and o[0] == "0") or int(o) > 255:
+            return False
+    return True
+
+
+def _grant_ipv6(s: str) -> bool:
+    """An IPv6 literal as ipaddress reads one: a scope after one '%', an
+    IPv4 suffix in place of the last two groups, one '::' standing for at
+    least one group, and groups of one to four hex digits."""
+    addr, sep, scope = s.partition("%")
+    if sep and (not scope or "%" in scope):
+        return False
+    parts = addr.split(":") if addr else []
+    if len(parts) < 3:
+        return False
+    if "." in parts[-1]:
+        if not _grant_ipv4(parts[-1]):
+            return False
+        parts = parts[:-1] + ["0", "0"]
+    if len(parts) > 9:
+        return False
+    skip = None
+    for i in range(1, len(parts) - 1):
+        if not parts[i]:
+            if skip is not None:
+                return False
+            skip = i
+    if skip is not None:
+        hi, lo = skip, len(parts) - skip - 1
+        if not parts[0]:
+            hi -= 1
+            if hi:
+                return False
+        if not parts[-1]:
+            lo -= 1
+            if lo:
+                return False
+        if 8 - (hi + lo) < 1:
+            return False
+    else:
+        if len(parts) != 8 or not parts[0] or not parts[-1]:
+            return False
+        hi, lo = 8, 0
+    groups = parts[:hi] + (parts[len(parts) - lo:] if lo else [])
+    return all(g and len(g) <= 4 and _GRANT_HEX.issuperset(g)
+               for g in groups)
+
+
+def _grant_ip(a) -> bool:
+    """A pinned address: an IP literal, as the store asks ipaddress."""
+    return isinstance(a, str) and "/" not in a and (
+        _grant_ipv4(a) or _grant_ipv6(a))
+
+
+def _grant_unreadable(body: dict, what: str) -> "str | None":
+    """Why the store would not take ``body`` as a grant in its own form, or
+    None: each store's grant_from_record and grant() restated, and the form
+    its issue() writes (AUD-107)."""
+    fields = _GRANT_FIELDS[what]
+    if set(body) != fields:
+        return (f"fields unknown {sorted(set(body) - fields)}, missing "
+                f"{sorted(fields - set(body))}")
+    ids = ("grant_id", "subject", "task_id", "tool_id") + (
+        ("secret_id",) if what == "secret" else ())
+    for k in ids:
+        if not isinstance(body[k], str) or not body[k]:
+            return f"{k} is no non-empty str"
+    issued, expires = body["issued_seq"], body["expires_after_seq"]
+    if not _grant_int(issued) or issued < 0:
+        return "issued_seq is no non-negative int"
+    if expires != -1 and (not _grant_int(expires) or expires < issued):
+        return "expires_after_seq is no int at or after issued_seq"
+    if what == "secret":
+        if not _grant_list(body["purposes"],
+                           lambda v: isinstance(v, str) and bool(v)):
+            return "purposes are not the strings its store writes"
+        return None
+    for k, item, empty in (
+            ("schemes", lambda v: _grant_name(v, _GRANT_SCHEMES), False),
+            ("hosts", _grant_host, False),
+            ("ports", lambda v: _grant_int(v) and 1 <= v <= 65535, False),
+            ("methods", lambda v: _grant_name(v, _GRANT_METHODS), False),
+            ("paths", _grant_path, True),
+            ("address_classes", lambda v: _grant_name(v, _GRANT_CLASSES),
+             False),
+            ("addresses", _grant_ip, True)):
+        if not _grant_list(body[k], item, empty=empty):
+            return f"{k} are not what its store writes"
+    if not isinstance(body["allow_unpinned_addresses"], bool):
+        return "allow_unpinned_addresses is no bool"
+    if body["direction"] != "EGRESS":
+        return "direction is not EGRESS, the one its store writes"
+    return None
+
+
 def _sub_grant(ev, p: dict, out, table: dict, what: str) -> None:
     if p.get("revoke"):
         gid = p.get("grant_id")
@@ -4036,6 +4199,13 @@ def _sub_grant(ev, p: dict, out, table: dict, what: str) -> None:
         _note(out, ev, f"{what} grant {gid!r} claims "
                        f"issued_seq {issued!r} at seq {ev.seq}; it would "
                        "predate its own record")
+        return
+    # WHAT A STORE READS: every rule of its parse, in the form it writes a
+    # grant in (AUD-107).
+    why = _grant_unreadable(grant, what)
+    if why is not None:
+        _note(out, ev, f"{what} grant {gid!r} is not one its store reads: "
+                       f"{why}")
         return
     table[gid] = {"grant_id": gid, "digest": whole,
                   "issued_seq": ev.seq, "revoked_seq": None,

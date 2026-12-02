@@ -1039,11 +1039,12 @@ class NetworkAuthority(DecidedWriter):
                         f"seq {ev.seq}: egress grant claims digest "
                         f"{str(claimed)[:12]} but hashes to "
                         f"{g.digest()[:12]}")
-                if rec != g.body():
+                if digest(rec) != g.digest():
                     # The form issue() writes, and only that: a body in
                     # another form, under the digest of the grant read from
                     # it, was taken as a grant its record does not state
-                    # (AUD-106).
+                    # (AUD-106). Its bytes, not Python's equality, in which
+                    # 1 is True (AUD-107).
                     raise NetworkError(
                         f"seq {ev.seq}: egress grant {g.grant_id!r} is not "
                         "recorded in the form its store writes it")

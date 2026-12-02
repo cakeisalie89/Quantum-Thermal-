@@ -30,7 +30,6 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
@@ -127,11 +126,21 @@ def _forge(gov, action, payload, actor="mallory", target="x"):
     return reconstruct_subsystems(gov.log)
 
 
-def _granted(gov, body):
-    """A grant record as its store writes one: ``body`` at the position the
-    record lands at, under the digest of what it then is."""
-    body = dict(body, issued_seq=len(gov.log.read()))
-    return {"grant": body, "grant_digest": digest(body)}
+def _granted(gov, gid, *, secret=False, host="api.example.com"):
+    """A grant record as its store writes one: built by the store's own
+    constructor, issued at the position the record lands at, under its
+    digest."""
+    from agent_substrate import netauth, secrets
+    at = len(gov.log.read())
+    if secret:
+        g = secrets.grant(grant_id=gid, subject="worker", task_id="t1",
+                          tool_id="fetch", secret_id="api-key",
+                          purposes=["auth"], issued_seq=at)
+    else:
+        g = netauth.grant(grant_id=gid, subject="worker", task_id="t1",
+                          tool_id="fetch", schemes=["https"], hosts=[host],
+                          ports=[443], methods=["GET"], issued_seq=at)
+    return {"grant": g.body(), "grant_digest": g.digest()}
 
 
 def test_a_job_born_succeeded_is_refused_by_the_second_reader(gov):
@@ -252,16 +261,15 @@ def test_a_malformed_memory_write_is_refused_not_projected(gov):
 
 def test_a_rebound_network_grant_is_refused(gov):
     """A live grant replaced by one nobody reviewed."""
-    body = {"grant_id": "g1", "host": "api.example.com", "port": 443}
-    _forge(gov, "network.grant", dict(_granted(gov, body), grant_id="g1"),
+    _forge(gov, "network.grant",
+           dict(_granted(gov, "g1", host="api.example.com"), grant_id="g1"),
            actor="stage10-worker")
-    other = {"grant_id": "g1", "host": "collector.evil.test", "port": 443}
-    recon = _forge(gov, "network.grant",
-                   {"grant": other, "grant_digest": digest(other),
-                    "grant_id": "g1"}, actor="stage10-worker")
+    other = _granted(gov, "g1", host="collector.evil.test")
+    recon = _forge(gov, "network.grant", dict(other, grant_id="g1"),
+                   actor="stage10-worker")
     assert any("re-issued with different terms" in a
                for a in recon.anomalies)
-    assert recon.net_grants["g1"]["body"]["host"] == "api.example.com"
+    assert recon.net_grants["g1"]["body"]["hosts"] == ["api.example.com"]
 
 
 def test_a_forged_job_transition_from_the_wrong_state_is_refused(gov):
@@ -839,7 +847,7 @@ def test_the_second_reader_follows_a_revocation_by_the_issuer(gov):
 
 def test_the_second_reader_refuses_an_egress_revocation_by_a_stranger(gov):
     gov.log.append(actor="control", action="network.grant", target="t1",
-                   payload=_granted(gov, {"grant_id": "g1"}))
+                   payload=_granted(gov, "g1"))
     recon = _forge(gov, "network.grant",
                    {"grant_id": "g1", "revoke": True, "reason": "dos"},
                    actor="mallory")
@@ -851,7 +859,7 @@ def test_the_second_reader_refuses_an_egress_revocation_by_a_stranger(gov):
 def test_the_second_reader_refuses_a_secret_revocation_by_a_stranger(gov):
     """The case where this reader is the only reader there is."""
     gov.log.append(actor="control", action="secret.grant", target="t1",
-                   payload=_granted(gov, {"grant_id": "sg1"}))
+                   payload=_granted(gov, "sg1", secret=True))
     recon = _forge(gov, "secret.grant",
                    {"grant_id": "sg1", "revoke": True, "reason": "dos"},
                    actor="mallory")
@@ -863,7 +871,7 @@ def test_the_second_reader_refuses_a_secret_revocation_by_a_stranger(gov):
 def test_the_second_reader_follows_a_grant_revoked_by_its_granter(gov):
     """Anti-vacuity for both grant tables."""
     gov.log.append(actor="control", action="network.grant", target="t1",
-                   payload=_granted(gov, {"grant_id": "g1"}))
+                   payload=_granted(gov, "g1"))
     recon = _forge(gov, "network.grant",
                    {"grant_id": "g1", "revoke": True, "reason": "rotated"},
                    actor="control")

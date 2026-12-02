@@ -6854,3 +6854,198 @@ and reviewed as a diff.
   killed by a regression test.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, twenty-seventh pass: a grant read by every rule its store reads it by (AUD-107 and AUD-108)
+
+The twenty-sixth pass left AUD-107 open: the second reader asked an
+egress or secret grant its digest, its id and its position, and nothing
+of its content. This pass restates both grant stores' parse in the
+second reader, as the twenty-fifth restated the proposal envelope's
+(AUD-105). Writing the tests that hold the two readers together found
+AUD-108: the egress authority held a grant record to its form by
+Python's equality, in which 1 is True. Both are fixed.
+
+**Hosted CI at cdc047c.** Read at 02:06 UTC: all 44 check runs completed
+and passed, in eight workflow runs, both mutation-matrices aggregates
+among them. The push runs are 46772801908, 46772801777, 46772801789,
+46772801817 and 46772801824, and the pull request's are 46772812807,
+46772812811 and 46772812866. Gate I is met at cdc047c. The shards took
+67 to 100 minutes from the start of their job to its end, against a plan
+of 70 or 71 minutes of specs. Shard 4, which holds
+`second_reader_rules`, took 99 minutes in the push run and 96 in the
+pull request's. In the push run `second_reader_rules` itself took 786
+seconds, against its weight of 213. Three of the pull request's shards
+waited 30 to 38 minutes for a runner before they began, and two waited
+7.
+
+**AUD-107 (P3), fixed.** `grant_from_record` and `grant()` in each store
+refuse a body with unknown or missing fields, or with ids, schemes,
+ports, methods, address classes, pinned addresses or paths their rules
+do not take. They refuse an expiry before the grant's start, and, with
+AUD-106's correction, a body not in the form the store writes. At
+cdc047c (scratchpad `repro_z1.py`), an egress grant naming port 70000,
+one pinning `1.2.3.999`, one with the path `/a/../b`, a secret grant
+whose purposes are unsorted, and one carrying a field `note`, each under
+its own digest, were refused by their store and held by the second
+reader, which reported nothing.
+
+`_grant_unreadable` now restates each store's parse and the form its
+`issue()` writes:
+
+- the field set, the ids non-empty strings, the position an int and the
+  expiry -1 or an int at or after it;
+- for an egress grant, its schemes, hosts, ports, methods, paths,
+  address classes and pinned addresses, each a list of what the store
+  takes, sorted and without repeats as it writes them;
+  `allow_unpinned_addresses` a bool, and the direction `EGRESS`;
+- for a secret grant, its purposes.
+
+Hosts and paths are held to the form the store keeps them in. An IP
+literal is read as `ipaddress` reads one, IPv4 and IPv6, scopes among
+them. The reader's import allow-list holds neither `ipaddress` nor
+`pathlib`, so both are restated with string scans. `_sub_grant` asks it
+after the position, so AUD-106's reports keep their words, and reports a
+grant it refuses as `not one its store reads`. The restatement and the
+stores agreed on every string of up to five of 21 parts of IP literals
+(3,178,305 strings), up to seven of eight path parts (1,676,649) and up
+to six of nine host parts (597,871), on Python 3.12 and on 3.13
+(scratchpad `z_tests/enum_rules.py`).
+
+**AUD-108 (P3), fixed.** AUD-106's correction made both stores refuse a
+grant record not in the form they write, by asking whether the record
+equals the body of the grant read from it. The egress authority reads
+`allow_unpinned_addresses` through `bool()`. Python's equality takes 1
+and 1.0 for True, and 0, 0.0 and -0.0 for False. So a body naming one of
+those, under the digest of the grant read from it, which is not its own
+body's digest, was taken. At cdc047c a body naming 1 so was taken by the
+authority, and the second reader, which asks the body's digest, reported
+`states a digest that is not its body's`. Of 1,469 egress records drawn
+from near misses that the authority's parse took, equality and the bytes
+parted on 190, all through those five values (scratchpad
+`z_tests/netauth_eq.py`). The authority now compares the record's digest
+with the grant's. The secret store converts none of its fields on the
+way in. On the 400 of 2,671 records drawn from near misses that its
+parse took, its equality and the bytes never parted
+(`z_tests/secret_eq.py`), so it is left as it was.
+
+**A correction to the record.** At cdc047c the report's paragraph on
+findings fixable here and open named two, AUD-040 and AUD-079, while
+AUD-107 was a third. The pull request's description named all three.
+With AUD-107 fixed the paragraph is right again. The report's row on
+merge readiness named no all-green hosted run after the sixteenth pass;
+it names cdc047c's.
+
+**Tests.** In `tests/test_second_reader_rules.py`:
+
+- 34 bodies a store does not read, one or more for each restated rule,
+  each under its own digest and refused by both readers;
+- a body naming each of the five numbers for a bool, under the digest of
+  the grant read from it, refused by both;
+- a grant expiring before it is issued, for each store, refused by both;
+- five bodies each store reads, at the bounds of its rules, taken by
+  both;
+- the names the reader restates (fields, schemes, methods, address
+  classes, direction, the expiry that never comes), held to the stores';
+- for each store, 600 bodies drawn from the near misses of every rule,
+  each stated under its own digest or the digest of the grant its store
+  reads from it: the store refuses the history exactly when the second
+  reader reports the grant and holds nothing;
+- the restated IP, path and host rules against `ipaddress` and the
+  store's normalisers, on 3,000, 2,000 and 2,000 drawn strings.
+
+Four tests in `tests/test_agent_second_reader.py` built their grants as
+minimal bodies, a grant_id and little else, which no store reads. The
+corrected reader refuses such a grant, as both stores do, so the four
+failed on its first form, each reporting its grant as `not one its store
+reads`. `_granted` now builds each grant through its store's own
+constructor. Their assertions are unchanged but one: the rebinding test
+reads the host from the body's `hosts`, the field the store writes. The
+repaired four pass on cdc047c's code and on this pass's.
+
+Of the 56 cases these two files gain or change, 47 fail on cdc047c's
+code, each with its defect's symptom: the store took the five numbers
+for a bool, the second reader held the rest, and the new names and rules
+were not there to ask. The other 9 pass, the five bodies both take and
+the four repaired fixtures. On this pass's code all 56 pass. The 23 test
+files that touch grants passed on it, but for 4 skips: this machine has
+no IPv6.
+
+**Mutations.** SR35, the egress authority's form check, is re-anchored
+to the byte comparison. Added SR37 to SR65 to `second_reader_rules`: the
+authority's form compared by equality again (SR37); the content not
+asked; and one for each restated rule, among them an unknown field, an
+empty id, a position of 0.0, an expiry before the start or of True,
+repeats, an empty list, a bare string, upper case in a host, an inner or
+bare wildcard, an empty label, two leading slashes, `..`, a path the
+store would rewrite, a leading zero, an octet of 256, digits that are
+not ASCII, an empty scope, a `::` standing for no group, a group of five
+digits, a slash in a scope, port 0, a number for a bool, a direction,
+OPTIONS, and an empty purpose. Every anchor in all 149 specs matches its
+source exactly once on this pass's tree.
+
+SR47 as first written dropped the trailing dot from the host's form, and
+it survived. A trailing dot leaves an empty last label, which the reader
+refuses on its own, so that mutant changed nothing the reader does: it
+was equivalent. It is replaced by one dropping the lower case, which a
+test kills. The form check keeps the store's normalisation as the store
+writes it.
+
+**Mutation runs.** On this pass's code:
+
+- `second_reader_rules`, run whole: 65 of 65 killed, in 1,366 seconds,
+  each of SR35 and SR37 to SR65 by a test written for it.
+- `agent_second_reader`, whose suite holds the four repaired fixtures,
+  run whole: 129 of 129 killed, in 1,335 seconds. `agent_lease_renewal`
+  and `agent_service_authority`, whose suites hold that file too, run
+  whole: 11 of 11 and 14 of 14 killed.
+- every entry on `agent_substrate/reconstruct.py` and
+  `agent_substrate/netauth.py` in the 36 other specs that hold one: 397
+  entries in 43 parts, all killed by a named test.
+
+In all, 616 entries ran on the final code and all were killed. After
+every run the sources were restored byte-identical, verified by
+re-hashing, and no lane's tree was left changed. Each lane ran on a tree
+built from the pass's scripts alone, the code, the tests and the specs,
+verified by its tree hash before every part.
+
+The container restarted while the lanes first ran. Each lane was left
+holding the mutant it was testing, which its tree hash showed. Each was
+rebuilt from the scripts, the harness's own recovery found its sources
+clean, and every part ran again on the rebuilt tree: the counts above
+are that run's.
+
+**Hosted cost.** `second_reader_rules` took 1,366 seconds here, against
+756 for its 36 entries at the last pass, which took 786 hosted at
+cdc047c. At that ratio it will take near 1,420 seconds hosted, and shard
+4, which holds it and took 99 minutes at cdc047c, near 110: inside the
+job's 150. Its weight stays the time measured for its earlier form, as
+the plan's rule is, so the plan still puts shard 4 near 71 minutes. The
+shards' spread at cdc047c, 67 to 100 minutes against a plan of 70 or 71,
+says the weights want measuring again.
+
+**Read.** At cdc047c, of `agent_substrate/netauth.py`, `grant()`,
+`grant_from_record`, `_seq`, `_lower_str`, `_normalise_hosts`,
+`_normalise_paths` and the grant fold's form check. Of
+`agent_substrate/secrets.py`, `grant()`, `grant_from_record` and the
+grant fold's form check. Of `agent_substrate/reconstruct.py`,
+`_sub_grant`. And, for the restatement, how Python 3.12's `ipaddress`
+reads an IPv4 and an IPv6 literal and how `PurePosixPath` parses a path.
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- A grant expiring after -1.0 never expires, to both stores and the
+  second reader alike: -1.0 equals -1, and the canonical form keeps the
+  number as written.
+- The second interpreter's job runs `tests/test_agent_*.py` only, so on
+  3.13 the restatement is checked by this pass's sweep, not by CI.
+
+**What is not established.**
+
+- The rules are restated, not shared: a change to either store's parse
+  must be restated in the reader. A test holds the names to the stores'
+  and the differential tests hold the rules.
+- The secret store, the research ledger and the inference gateway's
+  ledger are not held to a load of their history from several writers.
+- No mutation spec runs the searches, as before. Each new entry is
+  killed by a regression test.
