@@ -160,32 +160,32 @@
    "change": "DELETED",
    "findings": [],
    "kind": "workflow",
-   "method": "",
+   "method": "deleted by this pull request; read in full at the merge base 096fb90 (blob 422e3bd), all 113 lines: the dispatch-only trigger, default-deny and the job's contents: read and id-token: write, the throwaway subject, the keyless signing after an unpinned install of sigstore, the report of the certificate's claims and the upload. Nothing on this branch runs it; on the default branch it is registered and active, which O-6 asks the owner to end",
    "mode": "100644",
    "new_blob": null,
-   "note": "not yet examined",
+   "note": "",
    "old_blob": "422e3bdf21ce9a0799fb1e59a4cde91be53a7776",
    "path": ".github/workflows/identity-discovery.yml",
-   "reviewed_blob": null,
+   "reviewed_blob": "422e3bdf21ce9a0799fb1e59a4cde91be53a7776",
    "sha256": "ef28da78bd5e812ca65dff2bba0b248e52e7b384220863f2e94dbe37bb22a606",
    "size": 5547,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "DELETED",
    "findings": [],
    "kind": "workflow",
-   "method": "",
+   "method": "deleted by this pull request; read in full at the merge base 096fb90 (blob 46895c8), all 153 lines: the tag trigger, default-deny and the job's contents: read and id-token: write, the revision checks, the retired programme's regeneration and tests, the build, the offline verification, the keyless signing after an unpinned install of sigstore, the finalizer, the online verification and the uploads. Nothing on this branch runs it; on the default branch it is registered and active, which O-6 asks the owner to end",
    "mode": "100644",
    "new_blob": null,
-   "note": "not yet examined",
+   "note": "",
    "old_blob": "46895c8f94d7c97828517a8e478cc6683a90ff95",
    "path": ".github/workflows/release.yml",
-   "reviewed_blob": null,
+   "reviewed_blob": "46895c8f94d7c97828517a8e478cc6683a90ff95",
    "sha256": "beb86fe39479e7ddf750c6f20464d39368fa0e19e6c0863d2a7d036a7021c37e",
    "size": 7801,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -4696,18 +4696,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-121"
+   ],
    "kind": "documentation",
-   "method": "",
+   "method": "read in full at 06999ab (blob f01069c), all 205 lines: what a branch cannot deploy, the observed state and its re-observation, O-1 to O-9 and what remains true; AUD-121 found in O-4, its correction and a re-observation of 3 December written by the audit, reviewed as a diff. Not established: the Actions settings, which the session's proxy refuses",
    "mode": "100644",
-   "new_blob": "f01069c1769ee7440d0e146de033f52a8c5933d2",
-   "note": "not yet examined",
+   "new_blob": "1cd978ae3034a9f27006655f1dcaa938c4aa0312",
+   "note": "",
    "old_blob": null,
    "path": "docs/security/owner_actions.md",
-   "reviewed_blob": null,
-   "sha256": "0a5bf73d4b61a17c238a85859c3211187bd0662a4525c3cdbf2feceb990adf1c",
-   "size": 9464,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "1cd978ae3034a9f27006655f1dcaa938c4aa0312",
+   "sha256": "bc78016b493da88fb21148a229bbbdb3a1cfb42502020701a55e2ab2f8692fa1",
+   "size": 11032,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -11245,18 +11247,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-119",
+    "AUD-121"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 06999ab (blob e768d19), all 193 lines: the tree's rules, each rule's broken copy, the header, the release-policy identities, problems() reaching the rules, and the default branch's verdict against its raw file; the cases and controls of AUD-119 and the checks of AUD-121 appended by the audit, written and reviewed as a diff, not independently reviewed, failing at 06999ab",
    "mode": "100644",
-   "new_blob": "e768d1953838e6ef6eefca13809e04e667658435",
-   "note": "not yet examined",
+   "new_blob": "31e0c972cb4cb5f761f66949bb67c2383e675f2a",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_ci_authority.py",
-   "reviewed_blob": null,
-   "sha256": "4ba1203a5a5a81cab904bcc34e1c8771099d3db4590ed0529d017ac166e9ea55",
-   "size": 8379,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "31e0c972cb4cb5f761f66949bb67c2383e675f2a",
+   "sha256": "cee96db96582c029b99b6d990b8d692c60fb2b8dc143a9eccb5df9dbd51e9753",
+   "size": 20063,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -13203,18 +13208,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-120"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 06999ab (blob 063e49a), all 367 lines: the repository scope's tests, the workflow contract's jobs, commands, specs, pins and knob, a continued command, and the verifiers run against the tree; the tests of AUD-120 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 06999ab",
    "mode": "100644",
-   "new_blob": "063e49a1b7218970f07079a7f2a2187f76fd37cc",
-   "note": "not yet examined",
+   "new_blob": "9af87aa2bd511b9e193340169cb74a0301d774f0",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_repo_contract.py",
-   "reviewed_blob": null,
-   "sha256": "2196353ed93a0239a2d2b35ed397d1b50ef551a617b76a410298cb32db91033c",
-   "size": 14085,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "9af87aa2bd511b9e193340169cb74a0301d774f0",
+   "sha256": "cf06b5e01e780365314f7d5066dc776b53e52284d9e34cce25f2fe79fc199a05",
+   "size": 17934,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14089,18 +14096,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-118"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 06999ab (blob c207ac9), all 168 lines: the real tree's tests, the allowlist's, each rule and its controls, and the runtime half; three tests of AUD-118 appended by the audit, written and reviewed as a diff, not independently reviewed, failing at 06999ab",
    "mode": "100644",
-   "new_blob": "c207ac98d0098a0dfbde595e83c0942eb53f585c",
-   "note": "not yet examined",
+   "new_blob": "185eb0530bc543314b3ed05e9fedd10676165f15",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_verified_read_guard.py",
-   "reviewed_blob": null,
-   "sha256": "19b7e04ed9d8641b5ba3818a94998ad8cc896f868e7eca8b87865b16019c6c37",
-   "size": 7332,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "185eb0530bc543314b3ed05e9fedd10676165f15",
+   "sha256": "601d4cb1f5c260d1cd7c3337f832454ac1e020efe852c290f70cbb2396638c7a",
+   "size": 10354,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -15643,18 +15652,22 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-119",
+    "AUD-120",
+    "AUD-121"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 06999ab (blob afd3988), all 137 lines: its title, note, suites, and CA1 to CA18 with their anchors, replacements and rationales; CA1, CA2, CA9, CA10 and CA11 re-anchored and CA19 to CA51 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "afd3988dd6f139772a0719f0764635bb9f506ff1",
-   "note": "not yet examined",
+   "new_blob": "03cb997b9a99a2e556f991578aeb7a6a8d7af98e",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/ci_authority.json",
-   "reviewed_blob": null,
-   "sha256": "279d41338aa2dc82d920a89a4c2fda8cbefffd19ac8297b0ccf578894ffcf981",
-   "size": 6501,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "03cb997b9a99a2e556f991578aeb7a6a8d7af98e",
+   "sha256": "c7722206ce8b36341c24366bd730497e56fe35d028740f2d9ba64d1079ce6ed1",
+   "size": 19693,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17344,18 +17357,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-118"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "at 06999ab (blob bbbc7f0): its note, its suites, and VG1 to VG12 by name and anchor; VG13 to VG22 and the note's sentence on them written, reviewed as a diff; the spec run whole on this pass's code; not read: the rationales of VG1 to VG12",
    "mode": "100644",
-   "new_blob": "bbbc7f017dc9ac8466dd5b7edb09e77bbd0b62b8",
-   "note": "not yet examined",
+   "new_blob": "7c5939cb4e28efec4004586e11a2bf524c109d97",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/verified_read_guard.json",
-   "reviewed_blob": null,
-   "sha256": "1ee4e0f4f7bb38602f29135e076d11962fb51a90907b4bda74014a38a73934db",
-   "size": 4386,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "7c5939cb4e28efec4004586e11a2bf524c109d97",
+   "sha256": "ed2f4ca8530e8130296194e83649f025bc5f1c9cf1aeeeeeb84cc6cc5dfa5ddc",
+   "size": 8657,
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,
@@ -17736,18 +17751,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-118"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 06999ab (blob 3152a67), all 227 lines: its account and rules, the allowlist, production_files, _chain, _is_logish, the visitor, scan_source, scan and main: AUD-118 found; every iterating builtin and itertools function, yield from, a starred log, membership, unpacking and an unreadable file refused, written and reviewed as a diff, and the spec run whole",
    "mode": "100644",
-   "new_blob": "3152a67332f2880b478331f851818d937fd11bfd",
-   "note": "not yet examined",
+   "new_blob": "ee44f8ae41dde2f6847ae4899b3e57303adaaa5e",
+   "note": "",
    "old_blob": null,
    "path": "tools/verified_read_guard.py",
-   "reviewed_blob": null,
-   "sha256": "61e64f43d97057cc77338d7b3ae91e6a25b57a9749da69e37e334eaac712c65b",
-   "size": 9433,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "ee44f8ae41dde2f6847ae4899b3e57303adaaa5e",
+   "sha256": "96da5a1e8b7450f23534d1ef717f8a1d2b6094b255760536db4d86d9d012748c",
+   "size": 12266,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17800,18 +17817,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-119",
+    "AUD-120"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 06999ab (blob e5d1d03), all 671 lines: its account, the required jobs and commands, _run_commands, the group, command, spec, pin, knob and verifier checks, the authority rules and their constants, _load_workflows, _triggers, ai_authority_problems, the exit-capture rule, problems and main: AUD-119 and AUD-120 found; the expression parser, the rules over it, idle_steps and missing_commands' reading written and reviewed as a diff, and ci_authority run whole",
    "mode": "100644",
-   "new_blob": "e5d1d034ae8b04e5c90eb602688b330d4d5d7ebe",
-   "note": "not yet examined",
+   "new_blob": "511adc4f260f2b5c3da47867efebf6c9f066ef08",
+   "note": "",
    "old_blob": null,
    "path": "tools/workflow_contract.py",
-   "reviewed_blob": null,
-   "sha256": "d8c9b0ddea164bb54e2a63887ad1f76a56c14b30fce5dd81426ba2bb62050ffc",
-   "size": 31573,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "511adc4f260f2b5c3da47867efebf6c9f066ef08",
+   "sha256": "70300f81286fadca736c1a33388254d52c6f0e958bb6c2ffb4df592f58b8678c",
+   "size": 48681,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

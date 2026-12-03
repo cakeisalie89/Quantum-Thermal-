@@ -3903,6 +3903,127 @@
    "mutations": [
     "tools/mutations/role_authority.json: RR9 to RR17"
    ]
+  },
+  {
+   "id": "AUD-118",
+   "title": "The verified-read guard found iterating the log only as a for loop, a comprehension and four builtins, and passed over a production file it could not read",
+   "severity": "P3",
+   "subsystem": "verified-read guard",
+   "files": [
+    {
+     "path": "tools/verified_read_guard.py",
+     "lines": "_Visitor (visit_Assign, visit_YieldFrom, visit_Starred, visit_Compare, visit_Call), ITERATING, ITERTOOLS, scan"
+    }
+   ],
+   "behavior": "The guard's account refuses iterating the log outside the events module: an unverified parse. It flagged a for loop, a comprehension, and list, iter, tuple or sorted of the log, by the first argument only. enumerate, zip, map, filter, set, frozenset, min, max, sum, any, all and dict of the log; an itertools function; yield from the log; *log; membership in the log; and unpacking it each iterate it, and none was flagged. A production file it could not read as UTF-8 was passed over without a word, with every read of the log in it.",
+   "invariant": "A guard refuses every form of the rule it states, and examines every file it says it examines (D-2026-76).",
+   "mechanism": "Iteration was written as the forms the repaired sites had used; the other consumers of an iterable were not asked. Reading a file as UTF-8 and skipping it on an error answered a question the scan's account says it never skips. Found reading the guard in full.",
+   "reproduction": "seventeen sources and two files in tests/test_verified_read_guard.py, failing at 06999ab",
+   "observed": "At 06999ab, scan_source() returned no violation for enumerate(self.log), zip(xs, self.log), map(g, self.log), set(self.log), itertools.islice(self.log, 3), yield from self.log, [*self.log], ev in self.log, first, *rest = self.log, and eight more; and scan() returned no violation for a file holding self.log.read() and one byte that is not UTF-8, nor for the same file declaring latin-1.",
+   "expected": "Each form is a RAW_READ; a file the guard cannot read is refused as UNREADABLE; a file that declares its encoding is read in it, and its reads found.",
+   "correction": "The guard flags every builtin and itertools function that iterates what it is given, asking each positional argument; yield from, a starred log, membership and unpacking; and reads each file as Python reads source, in the encoding its coding line names, refusing one it cannot read. No production file iterated the log so; the tree is clean under the wider rule.",
+   "regression_tests": [
+    "tests/test_verified_read_guard.py::test_every_way_of_iterating_the_log_is_found",
+    "tests/test_verified_read_guard.py::test_iterating_anything_else_is_not_flagged",
+    "tests/test_verified_read_guard.py::test_a_file_the_guard_cannot_read_is_refused"
+   ],
+   "residual_risk": "The log is still recognised by its name, as the account states: an alias made through getattr, or a log passed to a function that iterates it, is not seen. Inside agent_substrate the runtime guard refuses the raw parse whatever the caller named the object; outside it, tools and diagnostics may parse the log and fold nothing into authority.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/verified_read_guard.json: VG13 to VG22"
+   ]
+  },
+  {
+   "id": "AUD-119",
+   "title": "The CI authority rules were held over the workflows' text, and each passed a form of what it refuses",
+   "severity": "P2",
+   "subsystem": "workflow contract (CI authority)",
+   "files": [
+    {
+     "path": "tools/workflow_contract.py",
+     "lines": "ai_authority_problems; parse_expression, _expressions, _reads, _secrets_named, _expands_event, _tag_triggers, _association_field, _is_author_gate, _agent_gate"
+    }
+   ],
+   "behavior": "ai_authority_problems() held D-2026-146's rules over text. The agent's author gate was a substring, three field names anywhere, a closing parenthesis and ') && (' somewhere in the condition of the job named claude. A condition with '|| (true)' appended, the gate inside a disjunction, 'OWNER' || before the association, the issue's author read before the commenter's (which on an issue_comment event admits anyone's comment on an issue or pull request an owner opened), and a second job holding the agent's permissions with no gate each passed. A secret was a regex over each step: a job's or the workflow's env, a container's credentials, secrets['X'], toJSON(secrets) and secrets: inherit each passed. Event text in a run: block was an expression beginning with github.event: format('{0}', github.event.comment.body), toJSON(github.event), github['event'] and toJSON(github) each passed. The signer's tag rule asked only push.tags: a push with no branch filter, tags-ignore, a release and a tag's creation each passed, and on: push written as a name or a list made the guard raise. And it refused five forms that hold the gate: a narrower list, and the gate not last, wrapped whole in ${{ }}, or in a conjunction in parentheses.",
+   "invariant": "A guard refuses every form of the rule it states, and reads an expression as the platform evaluates it (D-2026-76, D-2026-146).",
+   "mechanism": "Each rule was written against the form of the defect that prompted it and matched text: the condition's characters, a regex over a step's JSON, the start of an expression. GitHub evaluates expressions: && and || with their precedence, a property by name or by index, a context whole, every value of the workflow, and the author association of whichever field is read first. Found reading the guard in full.",
+   "reproduction": "thirty-two cases and ten controls in tests/test_ci_authority.py; at 06999ab twenty cases were not reported, two raised, and five controls were refused",
+   "observed": "At 06999ab, ai_authority_problems() returned nothing for: the agent's condition with '|| (true)' appended; the gate inside a disjunction; 'OWNER' || before the association; the tree's own condition with the issue's author read first; a second job with the agent's permissions and the mention alone; a secret in a job's env, the workflow's env or a container's credentials, by index, as toJSON(secrets) or by secrets: inherit; format('{0}', github.event.comment.body), toJSON(github.event), github['event']['comment']['body'], toJSON(github) and an unreadable expression in a run: block; and the signer on a push with paths only, with tags-ignore, on release and on create. It raised AttributeError on on: push and on: [push].",
+   "expected": "Each is reported, and the workflows are read as GitHub evaluates them; a narrower list and the gate among other conjuncts, first, wrapped whole or in a conjunction in parentheses are not refused.",
+   "correction": "An expression is parsed as GitHub's expression language (parse_expression), and each rule asks the parse. Every job of the agent's workflow carries, as a conjunct of one expression, contains(fromJSON('[...]'), ...) over a non-empty subset of OWNER, MEMBER and COLLABORATOR and github.event.<comment|review|issue>.author_association in that order, the issue's never without the comment's first. A secret is whatever the workflow names anywhere, by any syntax, secrets: inherit and a bare if: among them. Event text is any reference to github.event or to the github context whole. The signer may not run on any trigger whose ref is a tag. An expression the guard cannot read is reported. The tree holds every rule, and the default branch's verdict is the same three problems.",
+   "regression_tests": [
+    "tests/test_ci_authority.py::test_each_form_of_a_broken_rule_is_reported",
+    "tests/test_ci_authority.py::test_what_each_rule_allows_is_not_reported"
+   ],
+   "residual_risk": "The rules govern this branch's files; the deployed agent runs the default branch's file (O-1). A condition is held to a form, not proved: a gate written otherwise, as a chain of ==, is refused. Other untrusted text, such as github.head_ref, and other places it can become code, such as a script input, are outside the rules as stated.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/ci_authority.json: CA1, CA2, CA9, CA10 and CA11 re-anchored; CA19 to CA42"
+   ]
+  },
+  {
+   "id": "AUD-120",
+   "title": "The run contract counted a required command left in a comment, and nothing refused a step or job whose verdict cannot count",
+   "severity": "P2",
+   "subsystem": "workflow contract (what CI runs)",
+   "files": [
+    {
+     "path": "tools/workflow_contract.py",
+     "lines": "missing_commands, _never_counts, idle_steps, problems"
+    }
+   ],
+   "behavior": "missing_commands() asked whether each required command appeared in the text of agent-substrate.yml, comments included, the whole file joined by spaces. A step deleted with its command left in a comment, or two commands that joined spell a required one, satisfied it. And no rule asked whether a step or job could fail its run: one that continues on error, or whose if: is the literal false, kept every command and job the contract asks for in the file and took none of their verdicts.",
+   "invariant": "A contract over what CI runs is held to what a step runs and whose failure fails its run, not to the file's text, as the module's own account of _run_commands says.",
+   "mechanism": "missing_commands predates _run_commands and was not moved to it; continue-on-error and a step's condition were never asked. Found reading the contract in full.",
+   "reproduction": "thirteen tests in tests/test_repo_contract.py, all failing at 06999ab",
+   "observed": "At 06999ab, missing_commands() returned nothing for agent-substrate.yml with its harness_status.py verify command in a comment, or replaced by two commands that, joined, spell it; and no check refused continue-on-error or if: false on a step or job.",
+   "expected": "Both are reported as a missing command; a step or job that continues on error, or whose condition is a literal false, is reported wherever it appears.",
+   "correction": "missing_commands() asks the commands each step runs (_run_commands), one to a line. idle_steps(), part of problems(), refuses continue-on-error other than false and a literal-false condition on any job or step of any workflow; a condition that is not a literal is not decided. The tree has neither.",
+   "regression_tests": [
+    "tests/test_repo_contract.py::test_a_command_left_in_a_comment_is_reported",
+    "tests/test_repo_contract.py::test_two_commands_that_spell_a_required_one_are_not_it",
+    "tests/test_repo_contract.py::test_no_workflow_switches_a_verdict_off",
+    "tests/test_repo_contract.py::test_a_step_or_job_whose_verdict_cannot_count_is_reported",
+    "tests/test_repo_contract.py::test_a_condition_that_may_hold_is_not_reported",
+    "tests/test_repo_contract.py::test_the_contract_asks_whether_a_verdict_can_count"
+   ],
+   "residual_risk": "A condition that never holds but is not a literal is not decided. unturned_knobs() and unwired_verifiers() read _run_commands, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/ci_authority.json: CA43 to CA49"
+   ]
+  },
+  {
+   "id": "AUD-121",
+   "title": "O-4 asked the owner's ruleset to require six checks that a pull request to the default branch never reports",
+   "severity": "P2",
+   "subsystem": "owner actions (the default branch's ruleset)",
+   "files": [
+    {
+     "path": "docs/security/owner_actions.md",
+     "lines": "O-4, the required status checks"
+    }
+   ],
+   "behavior": "O-4 lists the checks a ruleset on the default branch should require. A required check that no run reports keeps a pull request waiting and blocks its merge. Two of the names were a matrix job's without its leg: second-interpreter runs as 'second-interpreter (3.13)', and stack-verify as 'stack-verify (core)' and 'stack-verify (full)'. Four were checks of container-verify and supply-chain, which run only on pushes to claude/scientific-python-stack-7rsq3m, so no pull request from another branch reports them. An owner following O-4 exactly would block every merge, and the way out is the bypass O-4 forbids.",
+   "invariant": "An owner action, followed exactly, achieves what it says, and a test holds it to the system it describes.",
+   "mechanism": "The list was written from the job ids, not from the check names a run shows, and each workflow's triggers were not asked. Found checking O-4 against the hosted check runs at 06999ab, read from the API.",
+   "reproduction": "tests/test_ci_authority.py::test_every_check_o4_requires_is_one_a_pull_request_reports, failing at 06999ab",
+   "observed": "The check runs at 06999ab were named 'second-interpreter (3.13)', 'stack-verify (core)' and 'stack-verify (full)'; container-verify.yml and supply-chain.yml run on pushes to this branch and on dispatch only. O-4 required second-interpreter, stack-verify, container-verify, sign-and-verify, offline-verify and rebuild-elsewhere.",
+   "expected": "Every check O-4 names is one every pull request to the default branch reports, by the name it carries.",
+   "correction": "O-4 names each check as a run shows it, says that a matrix job reports one check per leg so a change to its matrix changes the names, requires only checks that run on every pull request, and says why container-verify's and supply-chain's are left out and what requiring them needs. A test derives the checks a pull request reports from the workflows and holds O-4's list to them.",
+   "regression_tests": [
+    "tests/test_ci_authority.py::test_the_checks_a_pull_request_reports_are_derived_as_a_run_shows_them",
+    "tests/test_ci_authority.py::test_every_check_o4_requires_is_one_a_pull_request_reports"
+   ],
+   "residual_risk": "The check names were read from one hosted run; GitHub's naming is not otherwise established here. Whether the owner applies O-4 is the owner's.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/ci_authority.json: CA50 and CA51"
+   ]
   }
  ]
 }

@@ -54,6 +54,17 @@ CI-1, CI-2 and CI-3 stay open and stay the owner's. Nothing on this branch can
 repair them: the gate in this branch's `claude.yml` takes effect only when the
 default branch carries it.
 
+### Re-observed 2026-12-03, 12:35 UTC (read-only API): unchanged
+
+| Setting | Observed |
+|---|---|
+| Default branch | `096fb90`, `protected: false`, required status checks `enforcement_level: off` |
+| Rulesets | `[]` |
+| Workflows | all ten registered workflows `active`. On the default branch's tree: "Claude Code" (`claude.yml`, ungated), `release.yml` and `identity-discovery.yml`, neither ever run. Not on it: `reference-backend.yml` and `source-snapshot.yml`, last run on pushes to this branch on 2026-10-09 and 2026-09-06, before it retired them |
+| `tools/workflow_contract.py --ref origin/main` | the same three problems; since AUD-119 the gate's line names the job and why |
+| Agent runs since 2026-10-21 | thirteen, all on 2026-10-23, all skipped by the job's condition: one issue comment, run from the default branch's file, and twelve review events on this branch |
+| Actions permissions | **UNVERIFIED**: the session's proxy still refuses the path |
+
 ## Checklist
 
 Each item names what to do, where to do it, and how to confirm it. The order
@@ -99,16 +110,25 @@ branch, enforcement **Active**, with **no bypass actors**:
 * require approval of the most recent reviewable push, so whoever pushed
   last cannot be the approver;
 * require review from Code Owners (O-5);
-* require status checks to pass, with the branch up to date. Use the job
-  names, as they appear on a run:
-  * agent-substrate: `agent-substrate`, `full-suite`, `second-interpreter`,
-    `dispatch-sensitivity`, `mutation-matrices`;
+* require status checks to pass, with the branch up to date. Name each
+  check exactly as a pull request's run shows it. A matrix job reports one
+  check for each leg, named with its matrix values, so a change to the
+  matrix changes the names to require. Require only checks that run on
+  every pull request to the default branch; a test,
+  tests/test_ci_authority.py, holds this list to the workflows:
+  * agent-substrate: `agent-substrate`, `full-suite`,
+    `second-interpreter (3.13)`, `dispatch-sensitivity`,
+    `mutation-matrices`;
   * harness-integrations: `fenicsx`, `fmi`, `end-to-end`, `ro-crate`,
     `performance-telemetry`;
-  * stack-verify: `stack-verify`;
-  * container-verify: `container-verify`;
-  * supply-chain: `sign-and-verify`, `offline-verify`,
-    `rebuild-elsewhere`;
+  * stack-verify: `stack-verify (core)`, `stack-verify (full)`.
+
+  Do not require the checks of container-verify (`container-verify`) or
+  supply-chain (`sign-and-verify`, `offline-verify`,
+  `rebuild-elsewhere`). Those workflows run only on pushes to
+  `claude/scientific-python-stack-7rsq3m`, so a pull request from any
+  other branch would wait for them and never merge. Requiring them first
+  needs their triggers extended, which is your decision;
 * block force pushes;
 * restrict deletions.
 

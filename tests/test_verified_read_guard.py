@@ -115,6 +115,69 @@ def test_the_controls_are_not_flagged(src):
     assert guard.scan_source(src, "x.py") == []
 
 
+# --- AUD-118: every way of iterating the log, and a file it cannot read ------
+# The account says iterating the log is a raw read, and the guard found it
+# only as a for loop, a comprehension and list, iter, tuple or sorted. Each of
+# these iterates it too, and each read the log raw without a flag.
+
+@pytest.mark.parametrize("src", [
+    "def f(self):\n    for i, ev in enumerate(self.log):\n        pass\n",
+    "def f(self, xs):\n    return list(zip(xs, self.log))\n",
+    "def f(self, g):\n    return map(g, self.log)\n",
+    "def f(self, g):\n    return filter(g, self._log)\n",
+    "def f(self):\n    return set(self.log)\n",
+    "def f(self):\n    return frozenset(self.event_log)\n",
+    "def f(self):\n    return sum(1 for _ in [0]) + max(self.log)\n",
+    "def f(self):\n    return any(self.log)\n",
+    "def f(self):\n    return dict(self.log)\n",
+    "def f(self):\n    import itertools\n"
+    "    return itertools.islice(self.log, 3)\n",
+    "def f(self):\n    return chain(self.log)\n",
+    "def f(self):\n    yield from self.log\n",
+    "def f(self):\n    return [*self.log]\n",
+    "def f(self, ev):\n    return ev in self.log\n",
+    "def f(self, ev):\n    return ev not in self.log\n",
+    "def f(self):\n    first, *rest = self.log\n",
+    "def f(p):\n    a, b = EventLog(p)\n",
+])
+def test_every_way_of_iterating_the_log_is_found(src):
+    found = guard.scan_source(src, "x.py")
+    assert [h[2] for h in found] == ["RAW_READ"], found
+
+
+@pytest.mark.parametrize("src", [
+    "def f(self):\n    for i, x in enumerate(self.logic):\n        pass\n",
+    "def f(xs):\n    return sum(x for x in xs) + max(xs)\n",
+    "def f(self, registry):\n    return self.log in registry\n",
+    "def f(pair):\n    a, b = pair\n",
+    "def f(self):\n    return [*self.items]\n",
+    "def f(self):\n    yield from self.events\n",
+    "def f(self):\n    return reconstruct(self.log)\n",
+    "def f(self):\n    return isinstance(self.log, object)\n",
+])
+def test_iterating_anything_else_is_not_flagged(src):
+    """CONTROL: the forms above over what is not the log, and the log
+    passed to a reader or on the left of ``in``."""
+    assert guard.scan_source(src, "x.py") == []
+
+
+def test_a_file_the_guard_cannot_read_is_refused(tmp_path):
+    """A production file the scan could not read as UTF-8 was passed over,
+    and every read of the log in it with it. It is refused now; one that
+    declares its encoding is read in it, as Python reads it, and its read of
+    the log is found."""
+    (tmp_path / "bad.py").write_bytes(
+        b"def f(self):\n    return self.log.read()  # \xe9\n")
+    (tmp_path / "declared.py").write_bytes(
+        b"# -*- coding: latin-1 -*-\n"
+        b"def f(self):\n    return self.log.read()  # \xe9\n")
+    violations, allowed, n = guard.scan(root=tmp_path,
+                                        files=["bad.py", "declared.py"])
+    assert n == 2 and not allowed
+    assert sorted((v[0], v[2]) for v in violations) == [
+        ("bad.py", "UNREADABLE"), ("declared.py", "RAW_READ")]
+
+
 # --- the runtime half -----------------------------------------------------------
 
 def _log(tmp_path):

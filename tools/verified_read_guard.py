@@ -10,10 +10,16 @@ proves the repaired sites -- by name, from a table. A table proves the
 reducers that exist. It says nothing about the next one somebody writes.
 
 So this walks the parse tree of every tracked production file and refuses,
-outside ``agent_substrate/events.py`` (where the primitives live):
+outside ``agent_substrate/events.py`` (where the primitives live). A file it
+cannot read, in the encoding its coding line declares, is refused as
+``UNREADABLE`` rather than passed over (AUD-118):
 
 * ``RAW_READ``      -- ``<log>.read(...)``, or iterating ``<log>`` (``for ev
-                       in log``, ``list(log)``): an unverified parse;
+                       in log``, a comprehension, ``yield from log``,
+                       ``*log``, ``ev in log``, unpacking it, or a builtin
+                       or ``itertools`` function that iterates what it is
+                       given, ``list(log)`` and ``enumerate(log)`` among
+                       them): an unverified parse;
 * ``TAIL_PARSE``    -- ``<anything>._read_tail(...)``: the tail parser that
                        ``verify_from`` + a second read used to pair with;
 * ``READ_FROM``     -- any call or definition named ``read_from``: the removed
@@ -48,6 +54,7 @@ from __future__ import annotations
 import ast
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,6 +72,19 @@ ALLOWED = {
         "a re-chained history, which is then read back through "
         "read_verified and the witnesses; nothing is folded into state",
 }
+
+
+#: The builtins that iterate what they are given (AUD-118). Called on the
+#: log, each reads it raw, as ``for ev in log`` does; ``map``, ``filter``
+#: and ``zip`` iterate arguments after the first, so every one is asked.
+ITERATING = frozenset({"list", "iter", "tuple", "sorted", "enumerate", "set",
+                       "frozenset", "zip", "map", "filter", "min", "max",
+                       "sum", "any", "all", "dict"})
+#: ``itertools`` functions, called by these names once imported from it.
+ITERTOOLS = frozenset({"chain", "islice", "tee", "groupby", "takewhile",
+                       "dropwhile", "accumulate", "compress", "starmap",
+                       "zip_longest", "pairwise", "batched", "filterfalse",
+                       "cycle"})
 
 
 def production_files(root: Path = ROOT) -> list:
@@ -130,6 +150,29 @@ class _Visitor(ast.NodeVisitor):
             for t in node.targets:
                 if isinstance(t, ast.Name):
                     self.aliases.add(t.id)
+                elif isinstance(t, (ast.Tuple, ast.List)):
+                    self._flag(node, "RAW_READ", "unpacking " + ".".join(
+                        _chain(node.value)))
+        self.generic_visit(node)
+
+    def visit_YieldFrom(self, node):
+        if _is_logish(node.value, self.aliases):
+            self._flag(node, "RAW_READ", "yield from " + ".".join(
+                _chain(node.value)))
+        self.generic_visit(node)
+
+    def visit_Starred(self, node):
+        if isinstance(node.ctx, ast.Load) and _is_logish(node.value,
+                                                         self.aliases):
+            self._flag(node, "RAW_READ", "*" + ".".join(_chain(node.value)))
+        self.generic_visit(node)
+
+    def visit_Compare(self, node):
+        for op, right in zip(node.ops, node.comparators):
+            if isinstance(op, (ast.In, ast.NotIn)) and _is_logish(
+                    right, self.aliases):
+                self._flag(node, "RAW_READ", "membership in " + ".".join(
+                    _chain(right)))
         self.generic_visit(node)
 
     def visit_For(self, node):
@@ -148,11 +191,17 @@ class _Visitor(ast.NodeVisitor):
 
     def visit_Call(self, node):
         f = node.func
-        if (isinstance(f, ast.Name) and f.id in ("list", "iter", "tuple",
-                                                 "sorted")
-                and node.args and _is_logish(node.args[0], self.aliases)):
-            self._flag(node, "RAW_READ", f"{f.id}(" + ".".join(
-                _chain(node.args[0])) + ")")
+        named = (f.id if isinstance(f, ast.Name) and (
+            f.id in ITERATING or f.id in ITERTOOLS) else
+            f"itertools.{f.attr}" if isinstance(f, ast.Attribute)
+            and isinstance(f.value, ast.Name) and f.value.id == "itertools"
+            else None)
+        if named is not None:
+            for a in node.args:
+                if not isinstance(a, ast.Starred) and _is_logish(
+                        a, self.aliases):
+                    self._flag(node, "RAW_READ", f"{named}(" + ".".join(
+                        _chain(a)) + ")")
         if isinstance(f, ast.Attribute):
             if f.attr == "read" and _is_logish(f.value, self.aliases):
                 self._flag(node, "RAW_READ", ".".join(_chain(f)))
@@ -190,8 +239,14 @@ def scan(root: Path = ROOT, files=None) -> tuple:
         if rel == EVENT_MODULE:
             continue
         try:
-            src = (root / rel).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            # as Python reads source: in the encoding its coding line names
+            with tokenize.open(root / rel) as fh:
+                src = fh.read()
+        except (OSError, SyntaxError, UnicodeDecodeError) as exc:
+            # Refused, not passed over: a file this cannot read is a file
+            # whose reads of the log nobody has looked at (AUD-118).
+            violations.append((rel, "<module>", "UNREADABLE", 0,
+                               type(exc).__name__))
             continue
         for hit in scan_source(src, rel):
             key = (hit[0], hit[1], hit[2])

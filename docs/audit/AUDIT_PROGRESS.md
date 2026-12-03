@@ -8382,3 +8382,312 @@ Each of this pass's changes was written and reviewed as a diff.
   rule is held by the unit tests above and not by the search.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, thirty-fourth pass: two guards that matched text, the owner's ruleset, and Wave B closed (AUD-118 to AUD-121)
+
+Wave B of the campaign is memory and replay. The governed task
+projection's decided writes were the last writer it named. Read for a
+search, each decides against the log as it stands by construction, and a
+governed run's records carry what two runs deciding alike write apart:
+process identities, wall times, and outputs in the shared workspace. So
+no search is written, and the reading is recorded below. Wave B closes
+with it.
+
+The pass then reads places the ledger had left unreviewed. It begins
+with the two guards that hold a rule over the tree: the verified-read
+guard, which found AUD-118, and the workflow contract, which found
+AUD-119 and AUD-120. It reads the two signing workflows this pull
+request deletes, the repository as the API shows it, and the owner's
+actions, where O-4 found AUD-121.
+
+Hosted CI at 06999ab, read at 18:01 UTC on 3 December: all 44 check runs
+completed and passed, so Gate I is met at 06999ab. Shard 4 holds
+`role_authority`, with the thirty-third pass's RR9 to RR17; it passed in
+101 minutes in the push run and 78 in the pull request's. The sixteen
+mutation shards took 25 to 105 minutes.
+
+**The governed task projection, read.** At 06999ab:
+
+- `_move` decides under the writer lock against `projection()`, a full
+  verified replay, and refuses a task whose state or revision has moved
+  (`TaskMovedUnderWriter`), with nothing written;
+- the execution record is decided under the lock against
+  `_projection_at_head()`, which catches up from the runner's last move
+  and replays in full when it cannot, and against the lease the run
+  holds;
+- a task's creation asks the role registry, which folds what other
+  writers appended first, under a task id drawn at random;
+- `invalidate()` reads the projection fresh, and an unknown task is
+  refused as `UnknownTask`;
+- the governed model runs' origin view makes one full verified read for
+  each question it answers (`_view`).
+
+`recover()` and `sweep_orphans()` decide by whether real processes are
+alive. A search's comparison of a write with the same write made beside
+it, on a copy of the log, does not apply to any of them. The races
+between real processes are held by `tests/test_proposal_concurrency.py`
+and the crash-recovery tests.
+
+**AUD-118 (P3), fixed.** The verified-read guard's account refuses
+iterating the log outside the events module: an unverified parse. It
+flagged a for loop, a comprehension, and `list`, `iter`, `tuple` or
+`sorted` of the log, asking only the first argument. It did not flag:
+
+- `enumerate`, `zip`, `map`, `filter`, `set`, `frozenset`, `min`,
+  `max`, `sum`, `any`, `all` and `dict` of the log;
+- an `itertools` function, called by its module or by a name imported
+  from it;
+- `yield from` the log, `*log`, membership in the log, or unpacking it.
+
+Each iterates the log. And a production file the guard could not read
+as UTF-8 was passed over without a word, with every read of the log in
+it. At 06999ab no production file iterated the log in any of these
+ways, and every one read as UTF-8: the gaps were in the guard, not yet
+in the tree.
+
+The guard now flags each of these forms, asking every positional
+argument of a call. It reads each file as Python reads source, in the
+encoding its coding line names, and refuses one it cannot read as
+`UNREADABLE`. The tree is clean under the wider rule: no unverified read
+in 191 production files.
+
+In `tests/test_verified_read_guard.py`:
+
+- seventeen sources, one for each form, each flagged once;
+- a control: the same forms over what is not the log, and the log passed
+  to a reader or on the left of `in`, are not flagged;
+- a file holding a raw read and a byte that is not UTF-8 is refused as
+  unreadable, and the same file declaring latin-1 is read and its raw
+  read found.
+
+The seventeen sources and the file test fail at 06999ab, and the controls
+pass there; all pass here. VG13 to VG22 are added to
+`verified_read_guard`, whose suite is that module:
+
+- VG13 and VG14: only four builtins iterate, or only the first argument
+  is asked;
+- VG15 and VG16: `itertools` is not asked, by its module or by the names
+  imported from it;
+- VG17 to VG20: `yield from`, a starred log, membership and unpacking are
+  not reads;
+- VG21 and VG22: a file that cannot be read is passed over, or its
+  coding line is not read.
+
+**AUD-119 (P2), fixed.** `ai_authority_problems()` in
+`tools/workflow_contract.py` holds D-2026-146's rules. They cover who may
+start the agent, what each job holds, which secrets a workflow names,
+what reaches a shell, and when the CI signer may run. It held them over
+text:
+
+- the author gate was a substring of the condition of the job named
+  `claude`, with three field names anywhere in it and `) && (`
+  somewhere;
+- a secret was a regular expression over each step;
+- event text in a `run:` block was an expression beginning
+  `github.event.`.
+
+At 06999ab the guard reported nothing for:
+
+- the agent's condition with `|| (true)` appended, the gate inside a
+  disjunction, or `'OWNER' ||` before the association;
+- the tree's own condition with the issue's author read before the
+  commenter's. An `issue_comment` event carries both, so this admits
+  anyone's comment on an issue or pull request an owner opened;
+- a second job in the agent's workflow, holding its permissions, with
+  the mention alone;
+- a secret in a job's or the workflow's `env`, in a container's
+  credentials, as `secrets['X']`, as `toJSON(secrets)`, or handed on by
+  `secrets: inherit`;
+- `format('{0}', github.event.comment.body)`, `toJSON(github.event)`,
+  `github['event']['comment']['body']` or `toJSON(github)` in a `run:`
+  block;
+- the signer on a push with no branch filter, which GitHub runs for
+  every tag; on `tags-ignore`; on a release; or on a tag's creation.
+
+`on: push`, written as a name or a list, made it raise. And it refused
+five conditions that do hold the gate: a narrower list, and the gate not
+last, wrapped whole in `${{ }}`, or in a conjunction in parentheses.
+None of these forms is in the tree.
+
+The guard now reads each expression as GitHub evaluates one: parsed,
+with `&&` and `||` at their precedence, and a property by name or by
+index or a context whole. Under it:
+
+- every job of the agent's workflow must carry the gate as a conjunct
+  of one expression;
+- the gate reads the `author_association` of `github.event.comment`,
+  `review` and `issue` in that order, the issue's never without the
+  comment's before it;
+- text around an expression is refused. GitHub reads it as a non-empty
+  string, which is true;
+- a secret is whatever the workflow names, anywhere and by any syntax;
+- event text is any reference to `github.event`, or to the `github`
+  context whole;
+- the signer may run on no trigger whose ref is a tag;
+- an expression the guard cannot read is reported, not passed over.
+
+The default branch's verdict is unchanged: the same three problems, the
+gate's line now naming the job and why.
+
+**AUD-120 (P2), fixed.** The module's own account says that matching a
+file's text is not matching what it runs. `missing_commands()` still
+matched text. It asked whether each required command appeared in
+`agent-substrate.yml`, comments included, the whole file joined by
+spaces. A step deleted with its command left in a comment, or two
+commands that, joined, spell it, satisfied the contract. And nothing
+asked whether a step could fail its run. A step that continues on
+error, or whose `if:` is the literal false, keeps every command the
+contract asks for in the file. It takes none of their verdicts, which
+Gate I and the completion matrix read.
+
+`missing_commands()` now asks the commands each step runs, one to a
+line. `idle_steps()`, part of `problems()`, refuses `continue-on-error`
+other than false, and a literal-false condition, on any job or step of
+any workflow. The tree has neither.
+
+**AUD-121 (P2), fixed.** O-4 asks the owner for a ruleset on the
+default branch, and names the status checks it should require. A
+required check that no run reports keeps a pull request waiting, and
+blocks its merge. Read against the check runs at 06999ab, six of the
+names were such checks:
+
+- `second-interpreter` and `stack-verify` are matrix jobs. A matrix job
+  reports one check for each leg, named with its matrix values:
+  `second-interpreter (3.13)`, `stack-verify (core)` and
+  `stack-verify (full)`;
+- `container-verify`, `sign-and-verify`, `offline-verify` and
+  `rebuild-elsewhere` belong to workflows that run only on pushes to
+  this branch. A pull request from any other branch never reports them.
+
+An owner who followed O-4 exactly would have blocked every merge, and
+the way out is the bypass O-4 forbids. O-4 now names each check as a
+run shows it, and says that a change to a matrix changes the names. It
+requires only checks that run on every pull request. It says why the
+other four are left out, and what requiring them needs.
+
+**Tests of AUD-119 to AUD-121.** In `tests/test_ci_authority.py`:
+
+- thirty-two cases, each breaking one rule in one of the forms above in
+  a parsed copy of the real workflows, each required to be reported with
+  its reason;
+- ten controls, each a form a rule allows, required not to be reported;
+- the checks a pull request reports, derived from the workflows and
+  compared with names read from the hosted run, and O-4's list held to
+  them.
+
+In `tests/test_repo_contract.py`, for AUD-120:
+
+- a command left in a comment, and two commands that spell one;
+- six steps or jobs whose verdict cannot count, three conditions that
+  may hold, the tree, and `problems()` reaching the rule.
+
+At 06999ab, twenty of the thirty-two cases were not reported and two
+raised; seven were reported for another reason, and three as here. Five
+of the controls were refused there. All thirteen tests of AUD-120 fail
+there, and so does O-4's, while its derivation passes. All pass here.
+
+**Mutations of AUD-119 to AUD-121.** In `ci_authority`, whose suites are
+`tests/test_ci_authority.py`, `tests/test_repo_contract.py` and
+`tests/test_workflow_exit_checks.py`:
+
+- CA1, CA2, CA9, CA10 and CA11 lost their anchors when their rules were
+  rewritten. Each is re-anchored on the new rule, its intent kept;
+- CA19 to CA42 attack AUD-119:
+  - the gate's field order, the issue's author without the comment's,
+    the list, a literal operand, every job, text around an expression,
+    and an unreadable condition;
+  - every place and form of a secret, the event and the context whole, a
+    quote inside an expression, and an unreadable expression;
+  - every trigger whose ref is a tag, and a conjunction in parentheses;
+- CA43 to CA49 attack AUD-120;
+- CA50 and CA51 attack AUD-121, on `docs/security/owner_actions.md`.
+
+**Mutation runs.** On this pass's code, `verified_read_guard` was run
+whole: 22 of 22 killed in 123 seconds, each of VG13 to VG22 by a test
+written for it. So was `ci_authority`: 51 of 51 in 145 seconds, each of
+CA19 to CA51 by a test written for it, and the five re-anchored entries
+by the test that killed them before. Every other entry on
+`tools/workflow_contract.py` ran too, `repo_contract`'s twelve and
+`mutation_shards`' MS12, all killed. That is 86 entries, none stopped by
+the harness's bound, the sources restored byte-identical after each
+spec, verified by re-hashing. No other spec holds an entry on the
+verified-read guard or on `docs/security/owner_actions.md`.
+
+**The deleted signing workflows, and the repository.** This pull
+request deletes two workflows of the retired programme, read in full at
+the merge base, 096fb90:
+
+- `release.yml` signs with the repository's OIDC token (`id-token:
+  write`) on any push of a `qta-stage*` tag, after installing `sigstore`
+  unpinned at signing time;
+- `identity-discovery.yml` is dispatched by hand, holds `id-token:
+  write`, and signs a throwaway file to show the certificate a run
+  receives.
+
+Nothing on this branch runs either. What still names them is a tamper
+case in `tools/supply_chain.py`, release-policy fixtures in
+`tools/offline_verify.py`, and the retired programme's note in
+`SIGNING_BOOTSTRAP.md`.
+
+Read from the API at 12:35 UTC on 3 December, and again at 18:01,
+unchanged: the default branch, still 096fb90, is unprotected and its
+required checks are not enforced; it has no rulesets; and all ten
+registered workflows are active. The default branch's tree carries the ungated agent and
+both signing workflows, neither of which has ever run. Two more,
+`reference-backend.yml` and `source-snapshot.yml`, are registered and
+active but not on the default branch; they last ran on pushes to this
+branch, in October and September, before it retired them. The agent's
+workflow has run thirteen times since the last observation, on 23
+October, each skipped by its job's condition. The observation is
+recorded in `docs/security/owner_actions.md`. O-1, O-2, O-4 and O-6 are
+the owner's to act on, and nothing here changes a repository setting.
+
+**Read.** At 06999ab, or at the merge base where a file is deleted:
+
+- `tools/verified_read_guard.py`, all 227 lines, and
+  `tests/test_verified_read_guard.py`, all 168 lines; and
+  `verified_read_guard`'s note, suites and entries;
+- `tools/workflow_contract.py`, all 671 lines;
+  `tests/test_ci_authority.py`, all 193; `tests/test_repo_contract.py`,
+  all 367; `tools/mutations/ci_authority.json`, all 137; and
+  `docs/security/owner_actions.md`, all 205;
+- `.github/workflows/release.yml` and `identity-discovery.yml`, in full;
+  of `main`'s `claude.yml`, its triggers, condition and permissions; and
+  from the API, the repository's workflows and their runs, the default
+  branch's protection, its rulesets, and the check runs at 06999ab;
+- of `agent_substrate/governed_tasks.py`, `run`'s creation and its
+  task id, `decide_create`, `decide_execution`, `_move`,
+  `_projection_at_head`, `invalidate`, `recover` and `sweep_orphans`; of
+  `agent_substrate/tasks.py`, `TaskProjection.get`;
+- of `agent_substrate/governed_model.py`, `invalidate_task`,
+  `withdraw_evidence`, `settle`, `_invalidate`, `_follow`, `_view`,
+  `captured_by` and `artefacts_of`.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- The verified-read guard still knows the log by its name, as its
+  account states. An alias made through `getattr`, or a log passed to a
+  function that iterates it, is not seen. Inside `agent_substrate` the
+  runtime guard refuses the raw parse whatever the caller named the
+  object.
+- The agent's gate is held to one form. A gate written otherwise, as a
+  chain of `==`, would be refused rather than read.
+- The CI authority rules name `github.event` as the untrusted text a
+  shell must not receive. `github.head_ref`, a branch name a fork
+  chooses, is not named, and neither is a script input such as
+  `actions/github-script`'s. No workflow here uses either.
+- `supply-chain.yml` may be dispatched by hand at any ref, a tag
+  included. The CI policy it verifies against pins this branch's ref, so
+  a signature made at a tag would not verify there.
+
+**What is not established.**
+
+- The governed task runner is not held to a load of its history from
+  several writers by a search; its reading is recorded above.
+- The check names a run gives were read from one hosted run, at
+  06999ab.
+- The repository's Actions settings: the session's proxy refuses them.
+- Whether the owner has acted on O-1, O-2, O-4 or O-6 since 18:01 UTC on
+  3 December.

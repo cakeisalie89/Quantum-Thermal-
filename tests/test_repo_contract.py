@@ -152,6 +152,34 @@ def test_a_removed_command_is_reported():
     assert any("pytest tests/" in x for x in WC.missing_commands(body))
 
 
+def _verify_line(body):
+    line = next(ln for ln in body.splitlines()
+                if "tools/harness_status.py verify" in ln)
+    return line, line[:len(line) - len(line.lstrip())]
+
+
+def test_a_command_left_in_a_comment_is_reported():
+    """AUD-120. The step deleted and its command left in a comment where it
+    was: the file's text still holds it, and the contract asked the text.
+    A required command is one a step runs."""
+    body = WC.AGENT_WF.read_text(encoding="utf-8")
+    line, indent = _verify_line(body)
+    body = body.replace(line, indent + "# " + line.strip(), 1)
+    assert any("harness_status.py verify" in x
+               for x in WC.missing_commands(body))
+
+
+def test_two_commands_that_spell_a_required_one_are_not_it():
+    """AUD-120. Two commands that, joined, spell a required one: neither
+    runs it."""
+    body = WC.AGENT_WF.read_text(encoding="utf-8")
+    line, indent = _verify_line(body)
+    body = body.replace(line, f"{indent}run: |\n{indent}  echo uv run python"
+                        f"\n{indent}  tools/harness_status.py verify", 1)
+    assert any("harness_status.py verify" in x
+               for x in WC.missing_commands(body))
+
+
 def test_a_mutation_spec_that_no_step_runs_is_reported():
     """Adding a matrix, running it locally and never wiring it in.
 
@@ -365,3 +393,66 @@ def test_the_unwired_check_is_actually_consulted(monkeypatch):
     found = WC.problems()
     assert any("verifier is never run" in p for p in found), (
         f"unwired_verifiers() is not reached from problems(): {found}")
+
+
+# ---- AUD-120: a verdict switched off takes none ----------------------------
+
+def _workflows_with(edit):
+    import copy
+    docs = copy.deepcopy(WC._load_workflows())
+    edit(docs)
+    return docs
+
+
+def _verify_step(docs):
+    steps = docs["agent-substrate.yml"]["jobs"]["agent-substrate"]["steps"]
+    return next(s for s in steps
+                if "harness_status.py verify" in str(s.get("run", "")))
+
+
+def test_no_workflow_switches_a_verdict_off():
+    assert WC.idle_steps() == ()
+
+
+@pytest.mark.parametrize("edit, why", [
+    (lambda d: _verify_step(d).update({"continue-on-error": True}),
+     "continue-on-error: True"),
+    (lambda d: _verify_step(d).update({"if": False}), "if: False"),
+    (lambda d: _verify_step(d).update({"if": "${{ false }}"}),
+     "if: ${{ false }}"),
+    (lambda d: d["agent-substrate.yml"]["jobs"]["full-suite"].update(
+        {"continue-on-error": True}),
+     "agent-substrate.yml/full-suite: continue-on-error"),
+    (lambda d: d["agent-substrate.yml"]["jobs"]["full-suite"].update(
+        {"if": "false"}), "agent-substrate.yml/full-suite: if: false"),
+    (lambda d: d["agent-substrate.yml"]["jobs"]["mutation-shards"].update(
+        {"continue-on-error": "${{ matrix.shard == 3 }}"}),
+     "mutation-shards: continue-on-error"),
+])
+def test_a_step_or_job_whose_verdict_cannot_count_is_reported(edit, why):
+    """AUD-120. A step that continues on error is green when its command
+    fails; one whose condition is a literal false never runs. Either keeps
+    every command and job the contract asks for in the file and takes none
+    of their verdicts, which Gate I and the completion matrix read."""
+    found = WC.idle_steps(_workflows_with(edit))
+    assert any(why in f for f in found), found
+
+
+@pytest.mark.parametrize("edit", [
+    lambda d: _verify_step(d).update({"continue-on-error": False}),
+    lambda d: _verify_step(d).update({"if": "always()"}),
+    lambda d: _verify_step(d).update({"if": "${{ success() && true }}"}),
+])
+def test_a_condition_that_may_hold_is_not_reported(edit):
+    """CONTROLS: continue-on-error false, and a condition that is not a
+    literal false, are neither decided here nor refused."""
+    assert WC.idle_steps(_workflows_with(edit)) == ()
+
+
+def test_the_contract_asks_whether_a_verdict_can_count(monkeypatch):
+    """problems(), what CI runs, reaches idle_steps(): deleting the call is
+    a contract failure, not a quiet loss."""
+    broken = _workflows_with(
+        lambda d: _verify_step(d).update({"continue-on-error": True}))
+    monkeypatch.setattr(WC, "_load_workflows", lambda ref=None: broken)
+    assert any("a verdict that cannot count" in p for p in WC.problems())

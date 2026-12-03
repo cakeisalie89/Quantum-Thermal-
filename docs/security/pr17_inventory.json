@@ -3959,7 +3959,9 @@
    "trust_boundary": "security audit records",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/ci_authority.json"
+    ],
     "tests": [
      "tests/test_ci_authority.py"
     ]
@@ -9941,6 +9943,7 @@
     ],
     "tests": [
      "tests/test_harness_status.py",
+     "tests/test_repo_contract.py",
      "tests/test_typecheck_scope.py"
     ]
    }

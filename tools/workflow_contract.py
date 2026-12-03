@@ -57,7 +57,8 @@ REQUIRED_JOBS = {
                          "is red rather than absent",
 }
 
-#: Commands that must appear somewhere in agent-substrate.yml.
+#: Commands a step of agent-substrate.yml must run: in a step's run:, not
+#: merely somewhere in the file's text (AUD-120).
 REQUIRED_COMMANDS = (
     ("uv run python tools/completion_matrix.py",
      "the matrix is self-consistent"),
@@ -183,8 +184,16 @@ def undefined_dependency_groups() -> tuple:
 
 
 def missing_commands(text: str | None = None) -> tuple:
+    """A required command no step runs (AUD-120).
+
+    The text of the file used to be asked, comments and all, so a step
+    deleted with its command left in a comment above it still satisfied
+    the contract: the proxy error _run_commands() was written against. The
+    commands each step runs are asked now, one to a line, so a required
+    command cannot be found across the boundary of two.
+    """
     body = _text() if text is None else text
-    flat = " ".join(body.split())
+    flat = "\n".join(" ".join(c.split()) for c in _run_commands(body))
     return tuple(sorted(
         f"{cmd}: {why}" for cmd, why in REQUIRED_COMMANDS
         if " ".join(cmd.split()) not in flat))
@@ -433,6 +442,376 @@ FORBIDDEN_TRIGGERS = ("pull_request_target", "workflow_run")
 AGENT_OPTIONS_FORBIDDEN = ("allowed_non_write_users", "allowed_bots")
 #: The one secret any workflow may name, and the workflow that may.
 AGENT_SECRET = "secrets.ANTHROPIC_API_KEY"
+AGENT_SECRET_NAME = AGENT_SECRET.split(".", 1)[1].upper()
+#: The fields whose author_association the gate may read, in the order it
+#: must read them: each event's ACTOR first. An issue_comment event carries
+#: the issue as well as the comment, so the issue's author read before the
+#: commenter admits anyone's comment on an issue or pull request that an
+#: owner opened. A review event carries no issue; an issues event only the
+#: issue, whose author opened it.
+AGENT_GATE_FIELDS = ("comment", "review", "issue")
+
+
+# ---- GitHub's expression language, read as GitHub reads it (AUD-119) -------
+#
+# The rules below were first held over text: a substring for the author
+# gate, a regex for a secret, another for event text in a shell. Each let
+# through a form of what it refuses. `|| (true)` after the gate kept the
+# gate's text; the issue's author read before the commenter's kept every
+# field the check asked for; a second job was never asked; secrets['X'], a
+# job's env and `secrets: inherit` named no `secrets.X` inside a step;
+# format('{0}', github.event.comment.body) does not begin with github.event.
+# So an expression is parsed, and each rule asks the parse.
+
+class ExpressionError(ValueError):
+    """An expression the rules cannot read: reported, never passed over."""
+
+
+_TOKEN = re.compile(
+    r"\s*(?:(?P<str>'(?:[^']|'')*')"
+    r"|(?P<num>-?(?:0[xX][0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?"
+    r"(?:[eE][+-]?[0-9]+)?))"
+    r"|(?P<op>&&|\|\||==|!=|<=|>=|[<>!()\[\],.*])"
+    r"|(?P<name>[A-Za-z_][A-Za-z0-9_-]*))")
+_KEYWORDS = {"true": True, "false": False, "null": None}
+
+
+def _tokenize(src: str) -> list:
+    out, at = [], 0
+    while src[at:].strip():
+        m = _TOKEN.match(src, at)
+        if m is None:
+            raise ExpressionError(f"cannot read {src[at:].strip()[:24]!r}")
+        kind = str(m.lastgroup)       # every alternative is a named group
+        out.append((kind, m.group(kind)))
+        at = m.end()
+    return out
+
+
+def parse_expression(src: str) -> tuple:
+    """SRC, an expression without its ``${{ }}``, as a tree of tuples:
+    ("lit", value), ("ctx", name), ("prop", of, name), ("index", of, key),
+    ("call", name, args), ("not", x), ("cmp", op, a, b), ("and", terms),
+    ("or", terms). && and || are flattened through parentheses, so a
+    top-level ("and", terms) lists every conjunct. A function's name is
+    lower-cased, as GitHub matches it; every other name is kept as written.
+    """
+    toks, at = _tokenize(src), 0
+
+    def peek(*ops):
+        return at < len(toks) and toks[at][0] == "op" and toks[at][1] in ops
+
+    def take(op):
+        nonlocal at
+        if not peek(op):
+            got = toks[at][1] if at < len(toks) else "the end"
+            raise ExpressionError(f"expected {op!r}, found {got!r}")
+        at += 1
+
+    def junction(kind, op, sub):
+        nonlocal at
+        terms: list = []
+        while True:
+            t = sub()
+            terms.extend(t[1] if t[0] == kind else (t,))
+            if not peek(op):
+                break
+            at += 1
+        return terms[0] if len(terms) == 1 else (kind, tuple(terms))
+
+    def disjunction():
+        return junction("or", "||", conjunction)
+
+    def conjunction():
+        return junction("and", "&&", equality)
+
+    def binary(ops, sub):
+        nonlocal at
+        left = sub()
+        while peek(*ops):
+            op = toks[at][1]
+            at += 1
+            left = ("cmp", op, left, sub())
+        return left
+
+    def equality():
+        return binary(("==", "!="), relation)
+
+    def relation():
+        return binary(("<", "<=", ">", ">="), unary)
+
+    def unary():
+        nonlocal at
+        if peek("!"):
+            at += 1
+            return ("not", unary())
+        return postfix()
+
+    def postfix():
+        nonlocal at
+        node = primary()
+        while True:
+            if peek("."):
+                at += 1
+                if at < len(toks) and (toks[at][0] == "name"
+                                       or toks[at] == ("op", "*")):
+                    node = ("prop", node, toks[at][1])
+                    at += 1
+                else:
+                    raise ExpressionError("a '.' with no name after it")
+            elif peek("["):
+                at += 1
+                key = disjunction()
+                take("]")
+                node = ("index", node, key)
+            else:
+                return node
+
+    def primary():
+        nonlocal at
+        if at >= len(toks):
+            raise ExpressionError("the expression ends early")
+        kind, text = toks[at]
+        at += 1
+        if kind == "str":
+            return ("lit", text[1:-1].replace("''", "'"))
+        if kind == "num":
+            return ("lit", float(int(text, 16)) if "x" in text.lower()
+                    else float(text))
+        if kind == "name":
+            if peek("("):
+                at += 1
+                args = []
+                if not peek(")"):
+                    args.append(disjunction())
+                    while peek(","):
+                        at += 1
+                        args.append(disjunction())
+                take(")")
+                return ("call", text.lower(), tuple(args))
+            if text.lower() in _KEYWORDS:
+                return ("lit", _KEYWORDS[text.lower()])
+            return ("ctx", text)
+        if (kind, text) == ("op", "("):
+            node = disjunction()
+            take(")")
+            return node
+        raise ExpressionError(f"unexpected {text!r}")
+
+    tree = disjunction()
+    if at != len(toks):
+        raise ExpressionError(f"unexpected {toks[at][1]!r}")
+    return tree
+
+
+def _expressions(text: str) -> list:
+    """The body of every ``${{ ... }}`` in TEXT. A quote inside is read as
+    GitHub reads it, so a '}}' within a string does not close one."""
+    out: list = []
+    at = 0
+    while True:
+        start = text.find("${{", at)
+        if start < 0:
+            return out
+        end, quoted = start + 3, False
+        while end < len(text):
+            if text[end] == "'":
+                quoted = not quoted
+            elif not quoted and text.startswith("}}", end):
+                break
+            end += 1
+        else:
+            raise ExpressionError(
+                f"an expression never closed: {text[start:start + 30]!r}")
+        out.append(text[start + 3:end])
+        at = end + 2
+
+
+def _children(node: tuple) -> tuple:
+    kind = node[0]
+    if kind in ("lit", "ctx"):
+        return ()
+    if kind in ("prop", "not"):
+        return (node[1],)
+    if kind == "index":
+        return (node[1], node[2])
+    if kind == "call":
+        return node[2]
+    if kind == "cmp":
+        return (node[2], node[3])
+    return node[1]                                    # and, or
+
+
+def _somewhere(node: tuple, pred) -> bool:
+    return pred(node) or any(_somewhere(c, pred) for c in _children(node))
+
+
+def _reads(node: tuple, context: str) -> set:
+    """The names NODE reads from the context CONTEXT, as written; "*" when
+    it reads the whole context, or a name known only when it runs."""
+    kind = node[0]
+    if kind in ("prop", "index") and node[1][0] == "ctx" \
+            and node[1][1].lower() == context:
+        if kind == "prop":
+            return {node[2]}
+        key = node[2]
+        name = key[1] if key[0] == "lit" and isinstance(key[1], str) else "*"
+        return {name} | _reads(key, context)
+    if kind == "ctx" and node[1].lower() == context:
+        return {"*"}
+    found = set()
+    for child in _children(node):
+        found |= _reads(child, context)
+    return found
+
+
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str):
+                yield key
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def _conditions(value):
+    """Every `if:` under VALUE: the one place GitHub reads a value as an
+    expression without ``${{ }}``."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "if" and isinstance(item, str):
+                yield item
+            else:
+                yield from _conditions(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _conditions(item)
+
+
+def _secrets_named(part) -> set:
+    """Every secret PART names, by any syntax: secrets.X, secrets['X'],
+    every secret at once (toJSON(secrets), a name computed when it runs, or
+    `secrets: inherit`, which hands a called workflow all of them). What
+    GitHub evaluates is asked: every ``${{ }}``, and every bare `if:`."""
+    named = set()
+    for text in _strings(part):
+        for body in _expressions(text):
+            named |= _reads(parse_expression(body), "secrets")
+    for cond in _conditions(part):
+        if "${{" not in cond:
+            named |= _reads(parse_expression(cond), "secrets")
+    if isinstance(part, dict) and part.get("secrets") == "inherit":
+        named.add("*")
+    return named
+
+
+def _expands_event(run: str) -> bool:
+    """RUN expands github.event, in any form: a path into it, an index,
+    or the github context whole (toJSON(github) holds the event)."""
+    return any({r.lower() for r in _reads(parse_expression(body), "github")}
+               & {"event", "*"} for body in _expressions(run))
+
+
+def _tag_triggers(doc: dict) -> list:
+    """How DOC can run with a tag as its ref: a push with tags, or with no
+    branch filter (GitHub runs it for tags too, and evaluates no path
+    filter on a tag); a release; a tag's creation."""
+    on = doc.get(True, doc.get("on"))
+    if isinstance(on, str):
+        on = {on: None}
+    elif isinstance(on, list):
+        on = dict.fromkeys(str(t) for t in on)
+    elif not isinstance(on, dict):
+        return []
+    found = []
+    if "push" in on:
+        push = on["push"]
+        if not isinstance(push, dict):
+            found.append("on a tag push (push, unfiltered)")
+        elif "tags" in push or "tags-ignore" in push:
+            found.append("on a tag push (push: tags)")
+        elif "branches" not in push and "branches-ignore" not in push:
+            found.append("on a tag push (push, with no branch filter)")
+    if "release" in on:
+        found.append("on a release, whose ref is its tag")
+    if "create" in on:
+        found.append("on a tag's creation (create)")
+    return found
+
+
+def _association_field(term: tuple):
+    """X for github.event.X.author_association; None for anything else."""
+    if (term[0] == "prop" and term[2].lower() == "author_association"
+            and term[1][0] == "prop"
+            and term[1][1][0] == "prop"
+            and term[1][1][2].lower() == "event"
+            and term[1][1][1][0] == "ctx"
+            and term[1][1][1][1].lower() == "github"):
+        return term[1][2].lower()
+    return None
+
+
+def _is_author_gate(node: tuple) -> bool:
+    """NODE is contains(fromJSON('[...]'), A || B || C): the list a string
+    literal naming a non-empty subset of AGENT_ASSOCIATIONS; A, B, C
+    github.event.<field>.author_association for fields of AGENT_GATE_FIELDS
+    in its order, and the issue's never read without the comment's first."""
+    if node[0] != "call" or node[1] != "contains" or len(node[2]) != 2:
+        return False
+    listed, who = node[2]
+    if not (listed[0] == "call" and listed[1] == "fromjson"
+            and len(listed[2]) == 1 and listed[2][0][0] == "lit"
+            and isinstance(listed[2][0][1], str)):
+        return False
+    try:
+        admitted = json.loads(listed[2][0][1])
+    except ValueError:
+        return False
+    if not (isinstance(admitted, list) and admitted
+            and all(isinstance(a, str) and a in AGENT_ASSOCIATIONS
+                    for a in admitted)):
+        return False
+    fields = []
+    for term in (who[1] if who[0] == "or" else (who,)):
+        field = _association_field(term)
+        if field is None:
+            return False
+        fields.append(field)
+    in_order = [f for f in AGENT_GATE_FIELDS if f in fields]
+    return fields == in_order and ("issue" not in fields
+                                   or "comment" in fields)
+
+
+def _agent_gate(cond) -> str:
+    """Why COND, a job's `if:`, does not start the job only for an author
+    AGENT_ASSOCIATIONS names; "" when it does. The gate must be a conjunct
+    of one expression: text around an expression is a non-empty string to
+    GitHub, which is true."""
+    if not isinstance(cond, str) or not cond.strip():
+        return "it has no condition"
+    src = cond.strip()
+    try:
+        if "${{" in src:
+            bodies = _expressions(src)
+            if not (len(bodies) == 1 and src.startswith("${{")
+                    and src.endswith("}}")):
+                return ("it is text around an expression, which GitHub "
+                        "reads as a non-empty string: always true")
+            src = bodies[0]
+        tree = parse_expression(src)
+    except ExpressionError as exc:
+        return f"it cannot be read ({exc})"
+    terms = tree[1] if tree[0] == "and" else (tree,)
+    if any(_is_author_gate(t) for t in terms):
+        return ""
+    if _somewhere(tree, _is_author_gate):
+        return "the author gate is not a conjunct of the condition"
+    return ("no conjunct of it holds the actor's author_association to "
+            "the list")
 
 
 def _load_workflows(ref: str | None = None) -> dict:
@@ -464,6 +843,9 @@ def _triggers(doc: dict) -> set:
 def ai_authority_problems(workflows: dict | None = None) -> tuple:
     """Every way a workflow holds more than its job needs, lets an untrusted
     principal start the agent, or lets the agent's identity sign a release.
+
+    Each rule asks the parsed workflow, and an expression in it is read as
+    GitHub reads one (AUD-119): the gate, the secrets, the event text.
     """
     docs = _load_workflows() if workflows is None else workflows
     out: list = []
@@ -481,12 +863,28 @@ def ai_authority_problems(workflows: dict | None = None) -> tuple:
         if doc.get("permissions") != {}:
             out.append(f"{name}: top-level permissions are "
                        f"{doc.get('permissions')!r}, not default-deny {{}}")
-        if name == "supply-chain.yml":
-            push = (doc.get(True, doc.get("on")) or {}).get("push") or {}
-            if isinstance(push, dict) and "tags" in push:
-                out.append("supply-chain.yml: runs on a tag push; the CI "
-                           "signer must never sign on the trigger a release "
-                           "uses")
+        if name in {wf for wf, _ in SIGNING_JOBS}:
+            for how in _tag_triggers(doc):
+                out.append(f"{name}: runs {how}; the CI signer must never "
+                           "sign on the trigger a release uses")
+        parts = [(name, {k: v for k, v in doc.items() if k != "jobs"})]
+        parts += [(f"{name}/{j}", job) for j, job
+                  in sorted((doc.get("jobs") or {}).items())]
+        for where, part in parts:
+            try:
+                named = _secrets_named(part)
+            except ExpressionError as exc:
+                out.append(f"{where}: an expression this check cannot read "
+                           f"({exc}); a secret named in it would pass unseen")
+                continue
+            for ref in sorted(named):
+                if ref == "*":
+                    out.append(f"{where}: names every secret (the context "
+                               "whole, a name computed when it runs, or "
+                               "secrets: inherit)")
+                elif not (name == AGENT_WORKFLOW
+                          and ref.upper() == AGENT_SECRET_NAME):
+                    out.append(f"{where}: names secrets.{ref}")
         for jname, job in sorted((doc.get("jobs") or {}).items()):
             where = f"{name}/{jname}"
             perms = job.get("permissions")
@@ -499,7 +897,6 @@ def ai_authority_problems(workflows: dict | None = None) -> tuple:
             for step in job.get("steps") or []:
                 uses = str(step.get("uses", ""))
                 w = step.get("with") or {}
-                text = json.dumps(step, sort_keys=True, default=str)
                 if uses.startswith("actions/checkout@"):
                     if w.get("persist-credentials") is not False:
                         out.append(f"{where}: a checkout leaves its token in "
@@ -515,30 +912,31 @@ def ai_authority_problems(workflows: dict | None = None) -> tuple:
                             out.append(f"{where}: sets {opt}, which admits "
                                        "principals without write access")
                 run = step.get("run")
-                if isinstance(run, str) and re.search(
-                        r"\$\{\{\s*github\.event\.", run):
-                    out.append(f"{where}: a run: block expands "
-                               "github.event.*; untrusted text becomes shell")
-                for ref in re.findall(r"secrets\.[A-Za-z0-9_]+", text):
-                    if not (name == AGENT_WORKFLOW and ref == AGENT_SECRET):
-                        out.append(f"{where}: names {ref}")
+                if isinstance(run, str):
+                    try:
+                        expanded = _expands_event(run)
+                    except ExpressionError as exc:
+                        out.append(f"{where}: a run: block holds an "
+                                   f"expression this check cannot read "
+                                   f"({exc})")
+                        expanded = False
+                    if expanded:
+                        out.append(f"{where}: a run: block expands "
+                                   "github.event.*; untrusted text becomes "
+                                   "shell")
     agent = docs.get(AGENT_WORKFLOW)
     if isinstance(agent, dict):
-        job = (agent.get("jobs") or {}).get("claude") or {}
-        cond = " ".join(str(job.get("if", "")).split())
-        gate = ("contains(fromJSON('" + json.dumps(list(AGENT_ASSOCIATIONS))
-                + "'),")
-        fields = ("github.event.comment.author_association",
-                  "github.event.review.author_association",
-                  "github.event.issue.author_association")
-        if gate not in cond or not all(f in cond for f in fields):
-            out.append(f"{AGENT_WORKFLOW}: the job's condition does not "
-                       "require the author to be OWNER, MEMBER or "
-                       "COLLABORATOR; any account can start a job holding "
-                       "write access and the API key")
-        elif not cond.rstrip().endswith(")") or ") && (" not in cond:
-            out.append(f"{AGENT_WORKFLOW}: the author gate is not a "
-                       "conjunct of the condition")
+        for jname, job in sorted((agent.get("jobs") or {}).items()):
+            why = _agent_gate(job.get("if") if isinstance(job, dict)
+                              else None)
+            if why.startswith("the author gate is not a conjunct"):
+                out.append(f"{AGENT_WORKFLOW}: {why} ({jname})")
+            elif why:
+                out.append(f"{AGENT_WORKFLOW}: the job's condition does not "
+                           "require the author to be OWNER, MEMBER or "
+                           f"COLLABORATOR ({jname}: {why}); any account can "
+                           "start a job holding write access and the API "
+                           "key")
     import offline_verify as OV
     for wf in (f".github/workflows/{AGENT_WORKFLOW}",
                ".github/workflows/supply-chain.yml"):
@@ -609,6 +1007,62 @@ def vacuous_exit_captures(workflows: dict | None = None) -> tuple:
     return tuple(out)
 
 
+def _never_counts(part) -> str:
+    """Why a job or step takes no verdict, or "": it continues on error,
+    so its failure is its run's success; or its condition is a literal
+    false, so it never runs. A condition that is not a literal is not
+    decided here."""
+    if not isinstance(part, dict):
+        return ""
+    coe = part.get("continue-on-error")
+    if coe not in (None, False, "false"):
+        return f"continue-on-error: {coe}"
+    cond = part.get("if")
+    if cond is not None and not isinstance(cond, str) and not cond:
+        return f"if: {cond}"
+    if isinstance(cond, str) and cond.strip():
+        src = cond.strip()
+        if src.startswith("${{") and src.endswith("}}"):
+            src = src[3:-2]
+        try:
+            tree = parse_expression(src)
+        except ExpressionError:
+            return ""
+        if tree[0] == "lit" and not tree[1]:
+            return f"if: {cond.strip()}"
+    return ""
+
+
+def idle_steps(workflows: dict | None = None) -> tuple:
+    """Every job or step, in every workflow, whose verdict cannot count
+    (AUD-120).
+
+    The contract says what the workflows run, and the completion matrix and
+    Gate I read their results. A step that continues on error is green when
+    its command fails, and one whose condition is a literal false never
+    runs; either keeps every command and job this contract asks for in the
+    file, and takes none of their verdicts. Nothing here needs either, so
+    each is refused wherever it appears.
+    """
+    docs = _load_workflows() if workflows is None else workflows
+    out = []
+    for name, doc in sorted(docs.items()):
+        if not isinstance(doc, dict):
+            continue
+        for jname, job in sorted((doc.get("jobs") or {}).items()):
+            off = _never_counts(job)
+            if off:
+                out.append(f"{name}/{jname}: {off}")
+            steps = job.get("steps") if isinstance(job, dict) else None
+            for i, step in enumerate(steps or []):
+                off = _never_counts(step)
+                if off:
+                    label = (step.get("name") if isinstance(step, dict)
+                             else None) or f"step {i + 1}"
+                    out.append(f"{name}/{jname}/{label}: {off}")
+    return tuple(out)
+
+
 def problems() -> tuple:
     body = _text()
     out = []
@@ -633,6 +1087,7 @@ def problems() -> tuple:
     out += [f"mutation shards -- {x}" for x in MS.check_workflow(body)]
     out += [f"AI/CI authority -- {x}" for x in ai_authority_problems()]
     out += [f"vacuous exit check -- {x}" for x in vacuous_exit_captures()]
+    out += [f"a verdict that cannot count -- {x}" for x in idle_steps()]
     return tuple(out)
 
 
@@ -658,8 +1113,9 @@ def main(argv=None) -> int:
               f"{len(REQUIRED_COMMANDS)} commands, {specs} mutation specs "
               "all wired in, every action pinned, the long-horizon knob "
               "turned above its default, every verifier with a matrix also "
-              "run against the real tree, and every job holding no more "
-              "than its stated authority")
+              "run against the real tree, every job holding no more "
+              "than its stated authority, and no job or step whose verdict "
+              "cannot count")
         return 0
     print(f"WORKFLOW CONTRACT BROKEN ({len(found)} problem(s)):")
     for f in found:
