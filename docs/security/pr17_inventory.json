@@ -1030,6 +1030,7 @@
     ],
     "tests": [
      "tests/test_agent_crash_recovery.py",
+     "tests/test_agent_cross_process.py",
      "tests/test_agent_delegation.py",
      "tests/test_agent_execution.py",
      "tests/test_agent_governed_tasks.py",

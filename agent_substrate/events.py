@@ -110,6 +110,7 @@ import functools
 import json
 import os
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -646,6 +647,13 @@ class Anchor:
         return ChainState(self.seq, self.head_hash)
 
 
+#: The writer locks held in this process: each lock file's identity, and the
+#: thread holding it (AUD-116). A read that finds a partial final line waits
+#: for the writer lock before it calls that line a crash's residue -- except
+#: in the thread that holds the lock, which would wait for itself.
+_WRITER_LOCKS: dict = {}
+
+
 class EventLog:
     """A durable, append-only, hash-chained log stored as JSON Lines."""
 
@@ -740,7 +748,15 @@ class EventLog:
                             f"{self.LOCK_TIMEOUT_S}s; another writer is "
                             "holding it") from None
                     time.sleep(0.005)
-            yield
+            st = os.fstat(fd)
+            held = (st.st_dev, st.st_ino)
+            _WRITER_LOCKS[held] = threading.get_ident()
+            try:
+                yield
+            finally:
+                # Before the descriptor closes: until then no other thread
+                # can take this lock, so none can have recorded it since.
+                _WRITER_LOCKS.pop(held, None)
         finally:
             # Closing the descriptor releases the flock -- that is the POSIX
             # guarantee, and it is what makes this safe against an exception
@@ -749,6 +765,66 @@ class EventLog:
             # observe, which is worse than no line at all: it reads as a
             # safeguard and defends nothing.
             os.close(fd)
+
+    @contextlib.contextmanager
+    def _no_append_in_flight(self):
+        """True, with the writer lock held SHARED until the block ends; or
+        False, where waiting for it would settle nothing (AUD-116).
+
+        A reader that does not hold the writer lock reads while others
+        append, and a read that overlaps an append can end in the first
+        bytes of a record whose last bytes are still being written. Every
+        append holds this lock from before its first byte until after its
+        last, so a read made under it sees no append in flight: a partial
+        final line there is a crash's residue. SHARED, because it has to
+        exclude writers and need not exclude other readers.
+
+        It does not wait:
+
+        * in the thread that holds the writer lock already. It would wait
+          for itself until the bound below, and under that lock no append
+          is in flight: what it read is already the answer;
+        * where there is no lock file. Every append makes it before its
+          first byte, so no append has ever been in flight; and a read does
+          not make it, because a log may be read where it cannot be written;
+        * on a platform without ``fcntl``, where nothing appends;
+        * past the writer's own bound, :attr:`LOCK_TIMEOUT_S`. The read it
+          was asked to settle is then the answer, refused as it always was.
+        """
+        fd = self._lock_shared()
+        try:
+            yield fd is not None
+        finally:
+            if fd is not None:
+                os.close(fd)
+
+    def _lock_shared(self) -> "int | None":
+        """A descriptor holding the writer lock shared, or None: see
+        :meth:`_no_append_in_flight` for when it is None."""
+        if fcntl is None:   # pragma: no cover - non-POSIX: nothing appends
+            return None
+        try:
+            fd = os.open(str(self.lock_path), os.O_RDONLY)
+        except OSError:
+            return None
+        held = False
+        try:
+            st = os.fstat(fd)
+            if _WRITER_LOCKS.get((st.st_dev, st.st_ino)) \
+                    != threading.get_ident():
+                until = time.monotonic() + self.LOCK_TIMEOUT_S
+                while not held:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                        held = True
+                    except OSError:
+                        if time.monotonic() > until:
+                            break
+                        time.sleep(0.005)
+        finally:
+            if not held:
+                os.close(fd)
+        return fd if held else None
 
     # ---- reading ------------------------------------------------------
     def __iter__(self) -> Iterator[Event]:
@@ -893,7 +969,26 @@ class EventLog:
         report was handed exactly the records the report refused. The report
         is unchanged: ``count`` and ``head_seq`` still describe the file as
         parsed, because the witness comparison is about the file.
+
+        A PARTIAL FINAL LINE IS READ AGAIN UNDER THE WRITER LOCK (AUD-116).
+        This read takes no lock, and other processes append while it reads:
+        it can see the first bytes of a record whose last bytes are not yet
+        written. From those bytes alone an append in flight and a crash's
+        residue look the same, and D-2026-50 keeps the residue refused. So
+        when that is the only complaint, the read is made again holding the
+        writer lock shared, with no append in flight, and that read is the
+        answer: a record completed since is read and checked, and a line
+        still partial is a crash's residue, refused as before.
         """
+        out = self._read_verified_once(expected_head, use_witness)
+        if out[0].torn_tail_only():
+            with self._no_append_in_flight() as settled:
+                if settled:
+                    out = self._read_verified_once(expected_head, use_witness)
+        return out
+
+    def _read_verified_once(self, expected_head, use_witness) -> tuple:
+        """One pass of :meth:`read_verified`: the witness, then the log."""
         problems: list = []
         notes: list = []
         # THE WITNESS IS SAMPLED FIRST, AND THE ORDER IS THE WHOLE POINT.
@@ -1369,7 +1464,22 @@ class EventLog:
         ``(event, record_offset, next_offset)`` for the verified prefix only,
         so a caller building an anchor from the last one builds it at a
         record that was checked -- never at one past a broken link.
+
+        A partial final line is read again under the writer lock, as
+        :meth:`read_verified` reads it (AUD-116): an append in flight is the
+        record it becomes, and a crash's residue is refused as before.
         """
+        try:
+            return self._verified_tail_once(anchor, use_witness)
+        except TruncatedTail as exc:
+            torn = exc
+        with self._no_append_in_flight() as settled:
+            if settled:
+                return self._verified_tail_once(anchor, use_witness)
+        raise torn
+
+    def _verified_tail_once(self, anchor: "Anchor", use_witness) -> tuple:
+        """One pass of :meth:`_verified_tail`: the witness, then the tail."""
         problems: list = []
         notes: list = []
         # Sampled before the log, for the reason given in verify().
@@ -1459,16 +1569,22 @@ class EventLog:
         events: list = []
         fh.seek(offset)
         pos = offset
+        lineno = 0
         # Bounded: a line is refused at MAX_EVENT_BYTES, not buffered whole
         # first, which iterating the file did.
         while raw := fh.readline(MAX_EVENT_BYTES + 1):
             here, pos = pos, pos + len(raw)
+            lineno += 1
             try:
                 rec = _parse_line(raw, "after anchor")
             except _Unterminated as exc:
-                raise MalformedEvent(
+                # A TruncatedTail, as the whole-log read names it: the final
+                # line, partial, with the complete records before it. It is
+                # still a MalformedEvent to every caller that catches one.
+                raise TruncatedTail(
                     "the final record after the anchor has no newline; the "
-                    "log was truncated mid-append") from exc
+                    "log was truncated mid-append",
+                    [ev for ev, _, _ in events], lineno) from exc
             except _Unparseable as exc:
                 raise MalformedEvent(
                     f"unparseable record after the anchor "

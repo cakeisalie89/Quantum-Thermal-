@@ -12588,3 +12588,34 @@ SM11 as well.
 - Not a pin of the interpreter or of the seed, for D-2026-196's reasons.
 - Not a claim that hosted CI is green. That is for this commit's own
   runs to show.
+
+## D-2026-201 — The audit report's findings register counted 113 findings while it listed 115
+
+**FOUND BY READING**, in the thirty-second pass of the risk-ordered
+audit, while grading AUD-116 against the register's scale. Section 2 of
+docs/audit/AUDIT_REPORT.md opens by counting its findings. At 7b06655 it
+said one hundred and thirteen, while its table listed 115 and
+docs/audit/findings.json held 115. The thirtieth pass had moved the
+count to 113 with its findings; the thirty-first added AUD-114 and
+AUD-115 to the table, the invariants and the list of findings fixed, and
+left the count where it was. Nothing held it: D-2026-193 had held the
+report's coverage section to the ledger, and nothing held its register
+to the findings.
+
+The table itself agreed with findings.json, row by row: every id, and
+each finding's severity, establishment and resolution.
+
+**THE REPAIR.** The register states its count as a figure, and
+tests/test_audit_ledger.py now holds the section to findings.json: the
+count, and every row's id, severity, establishment and resolution, in
+order. Its control moves the count, changes one row's severity and drops
+one row, and requires each to be a difference. On the report as it was
+at 7b06655 the test fails.
+
+**WHAT THIS IS NOT.**
+
+- Not a change to any finding, to its severity, establishment or
+  resolution, or to the register's table.
+- Not a hold on the rest of the report. The list of findings fixed and
+  the invariants table are still kept by the pass that adds a finding,
+  and read by the next.

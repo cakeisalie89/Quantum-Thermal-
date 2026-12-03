@@ -1483,18 +1483,19 @@
     "AUD-020",
     "AUD-048",
     "AUD-050",
-    "AUD-051"
+    "AUD-051",
+    "AUD-116"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at the baseline blob (b0058f6) in session 1; the audit's own changes to it (AUD-002, AUD-003, AUD-005, AUD-006, AUD-008, AUD-012) written and reviewed as diffs, each with a regression test that fails before it and a killed mutation; the audit's GOVERNED profile (AUD-020: the declaration and its shape, the gate's comparison of both registries, the profiles' order under a pin, the signed declaration, the refusals naming the profile) written and reviewed as a diff, with GH1-GH6 killed; the audit's signing seam (AUD-021: a handle's signing of every append that brings no pre-write hook, and the unsigned refusal naming the history's own profile) written and reviewed as a diff, with SS1 killed; the AUD-048 change (_declaration_problem asks that the profile is a string before it looks it up) written and reviewed as a diff, with EP12 and AR28 killed; the AUD-050 change (MAX_NESTING, _nests_deeper and _too_deep, the line parser's bound and its handler for nesting past the parser, the head witness's, the writer's bound) written and reviewed as a diff, with JN2 to JN13 killed; the AUD-051 change (the writer asks _parse_line of the line it built) written and reviewed as a diff, with M72 to M74 killed",
+   "method": "every line read at the baseline blob (b0058f6) in session 1; the audit's own changes to it (AUD-002, AUD-003, AUD-005, AUD-006, AUD-008, AUD-012) written and reviewed as diffs, each with a regression test that fails before it and a killed mutation; the audit's GOVERNED profile (AUD-020: the declaration and its shape, the gate's comparison of both registries, the profiles' order under a pin, the signed declaration, the refusals naming the profile) written and reviewed as a diff, with GH1-GH6 killed; the audit's signing seam (AUD-021: a handle's signing of every append that brings no pre-write hook, and the unsigned refusal naming the history's own profile) written and reviewed as a diff, with SS1 killed; the AUD-048 change (_declaration_problem asks that the profile is a string before it looks it up) written and reviewed as a diff, with EP12 and AR28 killed; the AUD-050 change (MAX_NESTING, _nests_deeper and _too_deep, the line parser's bound and its handler for nesting past the parser, the head witness's, the writer's bound) written and reviewed as a diff, with JN2 to JN13 killed; the AUD-051 change (the writer asks _parse_line of the line it built) written and reviewed as a diff, with M72 to M74 killed; at 7b06655 (blob dd44cf7) the readers and the writer lock read again for a read that overlaps another process's append -- the module's account of concurrent writers, TruncatedTail, VerifyReport's torn_tail_only and raise_if_bad, _parse_line, exclusive, read, read_verified, _verified_tail, advance, verify_from, read_verified_from, _read_anchored, _read_tail, append, _checked_head, append_decided and DecidedWriter's _fold_new: AUD-116 found; the read made again under the lock shared, the record of the thread holding it and the anchored reader's TruncatedTail written and reviewed as a diff, and every entry on the module in every spec run",
    "mode": "100644",
-   "new_blob": "dd44cf7c27b8b6642eb6fc1f2064e236be4533ce",
+   "new_blob": "e82fa7b7b38f7c1cb595289c1af2a3e9a93ac542",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/events.py",
-   "reviewed_blob": "dd44cf7c27b8b6642eb6fc1f2064e236be4533ce",
-   "sha256": "aad7bacf18e4b1bea79dc27a7f79697831088fe5c7d36c05c5912785ba4a52f4",
-   "size": 95109,
+   "reviewed_blob": "e82fa7b7b38f7c1cb595289c1af2a3e9a93ac542",
+   "sha256": "4c1df0f77a56ad0f0da426243f24dd5201a878c3cb51ed7ecd90cbf48222157d",
+   "size": 100537,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -3384,13 +3385,13 @@
    "kind": "documentation",
    "method": "",
    "mode": "100644",
-   "new_blob": "fa10d6fdc7ba7f5caab5f3f87f34d8104cc228b5",
+   "new_blob": "d78e6cf05939d4a174e810de0cc5d1e7ce78f19b",
    "note": "not yet examined",
    "old_blob": null,
    "path": "docs/DEFECT_LEDGER.md",
    "reviewed_blob": null,
-   "sha256": "a478c4b55404e95f7ead2ec52737145cae893bb36b02c379e9be9316532d0803",
-   "size": 682196,
+   "sha256": "f0611d2b105501bbc904b091b5be49c5a30ee515ed8c10fa61e4d934253c6bf9",
+   "size": 683734,
    "status": "NOT_REVIEWED"
   },
   {
@@ -10033,16 +10034,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 7b06655 (blob 1f7ed93), all 63 lines, for the deadline AUD-116's tests hold a wait to: its account and limits, the two bounds, Hung and deadline; unchanged",
    "mode": "100644",
    "new_blob": "1f7ed934ef58de95fc239ea9a95caf193a3a77c3",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tests/hangguard.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "1f7ed934ef58de95fc239ea9a95caf193a3a77c3",
    "sha256": "218581362048d51b821940fb0edcdde3612dcea73cf32f2b15e528ae40185f22",
    "size": 2649,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -10311,18 +10312,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-054"
+    "AUD-054",
+    "AUD-116"
    ],
    "kind": "test",
-   "method": "read: _burn_one_attempt and the budget tests that write filler records into the scheduler's log; written by the audit and reviewed as a diff: the AUD-054 change, FILLER, another subsystem's action; not read: the rest",
+   "method": "read: _burn_one_attempt and the budget tests that write filler records into the scheduler's log; written by the audit and reviewed as a diff: the AUD-054 change, FILLER, another subsystem's action; not read: the rest; at 7b06655 (blob f142a3b): the module's account, its imports and test_a_concurrent_append_is_not_reported_as_truncation read; the eight tests of AUD-116 and their helpers appended by the audit, written and reviewed as a diff, not independently reviewed, five of them failing at 7b06655",
    "mode": "100644",
-   "new_blob": "f142a3bff484c9524a8a3e1e12a95dea2ccfc741",
+   "new_blob": "a5a67c9defd25ea1b4862f98e1961bed41f414f2",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_cross_process.py",
-   "reviewed_blob": "f142a3bff484c9524a8a3e1e12a95dea2ccfc741",
-   "sha256": "032f027c9abe58955d68353c95340267e02c81c3be774f9637c1cb1287fbf182",
-   "size": 66767,
+   "reviewed_blob": "a5a67c9defd25ea1b4862f98e1961bed41f414f2",
+   "sha256": "46463b3c1740916be3f5a920aed3eacfa579dfb600b90032e2d78afc173a019e",
+   "size": 75812,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -12935,18 +12937,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-116"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 7b06655 (blob b869c59), all 302 lines, for the refusal pass AC's run of it met (AUD-116): its account, the refusals a loser may meet, its workers, the race and the five races; unchanged",
    "mode": "100644",
    "new_blob": "b869c59db024d9d9023f83ceda4ede97e7806766",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_proposal_concurrency.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "b869c59db024d9d9023f83ceda4ede97e7806766",
    "sha256": "a54e17df215a6096a98a75d6f8ef70dacef8b97a120ad2b14976c12fbe776daf",
    "size": 13135,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -15078,18 +15082,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-099"
+    "AUD-099",
+    "AUD-116"
    ],
    "kind": "mutation-spec",
-   "method": "read at fe3f9c3 (blob ff986de): the title, the note's opening, the suites and every entry's name; X4 re-anchored by the audit to the line AUD-099's correction moved, keeping its fault, written and reviewed as a diff, and killed",
+   "method": "read at fe3f9c3 (blob ff986de): the title, the note's opening, the suites and every entry's name; X4 re-anchored by the audit to the line AUD-099's correction moved, keeping its fault, written and reviewed as a diff, and killed; at 7b06655 (blob 0b676da): X5 read again; X13 to X23 and the note's sentence on them written, reviewed as a diff; the spec run whole on this pass's tree",
    "mode": "100644",
-   "new_blob": "0b676dab23744e73d31e6fd95c69f09d9130462e",
+   "new_blob": "0218913fa2c331631ba0e3e6ad19962000e81338",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_cross_process.json",
-   "reviewed_blob": "0b676dab23744e73d31e6fd95c69f09d9130462e",
-   "sha256": "5547b501df5f052b08e2c69d87e8270cb0fea75fffe0103fdf97437da51b25a7",
-   "size": 7378,
+   "reviewed_blob": "0218913fa2c331631ba0e3e6ad19962000e81338",
+   "sha256": "f928caa9b1b6ac065c2b4c49bf870cc55c948e8831d7514c07cde059c62c1851",
+   "size": 13325,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -15319,18 +15324,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-116"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "at 7b06655 (blob 575b4ec): its suites and R61 read; R61 re-anchored on the anchored reader's TruncatedTail, the same mutation of the same lines, written and reviewed as a diff, and run with the spec's other entries on events.py; not read: the title, the note and the other entries",
    "mode": "100644",
-   "new_blob": "575b4ecd126be0871a16134b4779ca8651b6a8ad",
-   "note": "not yet examined",
+   "new_blob": "f9aa1eddba271864a5d348f24ed3b3d9ac43fd85",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_recovery.json",
-   "reviewed_blob": null,
-   "sha256": "61ea4bd3b22080c5a105e3123ac04b8422a6f9e7ae7143752e58667761f1f7eb",
-   "size": 9828,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "f9aa1eddba271864a5d348f24ed3b3d9ac43fd85",
+   "sha256": "65d5abfd864eee3e74a77a5c78f0c9f72ab25865d45e0401f4db1504fa2d4ddd",
+   "size": 10116,
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,

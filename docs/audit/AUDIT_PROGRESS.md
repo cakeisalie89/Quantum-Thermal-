@@ -8018,3 +8018,187 @@ Each of this pass's changes was written and reviewed as a diff.
   killed by a regression test.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, thirty-second pass: a read made during another process's append (Wave B, part 11; AUD-116 and D-2026-201)
+
+Wave B of the campaign is memory and replay. The thirtieth pass
+recorded, and did not establish, a refusal its mutation lanes met once:
+a process in
+`test_four_resubmissions_of_one_stranded_proposal_take_it_up_once` was
+refused with `ChainBroken` after reading another process's half-written
+final line. This pass establishes it. A verified read that overlaps
+another process's append refuses a log that is only being written to,
+and a projection that meets one keeps refusing until it is loaded again
+(AUD-116). It is repaired here. Grading it on the register's scale found
+the register's own count stale (D-2026-201).
+
+Hosted CI at 7b06655, read at 07:29 UTC on 3 December: all 44 check runs
+completed and passed, so Gate I is met at 7b06655. Both of the
+thirty-first pass's repairs held there. Shard 2 holds
+`repository_content`, whose suites crossed the harness's bound at
+d1786f7 (D-2026-199); it passed in 35 minutes in the push run and 27 in
+the pull request's. Shard 8 holds `simulation`, whose SM7 and SM8 were
+stopped by the bound in both runs at d1786f7 (D-2026-200); it passed in
+77 and 102 minutes. The sixteen mutation shards took 27 to 102 minutes.
+
+**AUD-116 (P2), fixed.** An append writes its record under the writer
+lock. A read takes no lock, and a read that overlaps an append can see
+the record's first bytes and not yet its last. Its snapshot then ends
+in a partial line. From the bytes alone, that line is either a crash's
+residue, which D-2026-50 keeps a refusal because the next append would
+bury it, or an append in flight, the ordinary state of a log being
+written to (D-2026-51). Every reader took its first snapshot as the
+answer:
+
+- `read_verified()` reported `ok=False`, with the torn tail its only
+  problem, and the 35 calls of `raise_if_bad()` on such a report in
+  `agent_substrate` and `tools` refused the log;
+- `advance()`, the catch-up of every projection, raised
+  `MalformedEvent`. The governed runner's `_head_seq()` asks it with no
+  whole-log read to fall back on;
+- a projection's catch-up fell back to the whole-log read, refused, and
+  remembered the refusal (D-2026-156). It refused every read after,
+  with the record long since whole, until it was loaded again.
+
+D-2026-51 had repaired this composition for the checkpoint alone, which
+acts on the verified prefix of a torn log.
+
+Reproduced by holding another process's append between its two halves
+under the writer lock (scratchpad `probe_ae1.py`, then the tests below).
+At 7b06655, on a capability ledger's history:
+
+- the whole-log read returned `ok=False`;
+- `advance()` raised "the final record after the anchor has no newline";
+- `CapabilityLedger.load()` raised `ChainBroken: line 5: partial final
+  record (no newline)`, the thirtieth pass's message;
+- a ledger loaded before raised it from `in_force(4)`, and again after
+  the append had completed.
+
+**The correction.** The writer lock tells the two apart. Every append
+holds it from before its first byte until after its last, so a read made
+under it sees no append in flight. When the only thing wrong with what
+`read_verified()` or the anchored reader read is a partial final line,
+the read is made again holding the lock shared, and that read is the
+answer. It is either the record completed since, read and checked, or a
+crash's residue, refused as before. One snapshot still decides
+(D-2026-50). The anchored reader names the line a `TruncatedTail`, which
+every caller still catches as a `MalformedEvent`. A read does not wait:
+
+- in the thread that holds the writer lock, where no append is in flight
+  and it would wait for itself. `exclusive()` now records which thread
+  holds which lock, and forgets it before the lock is released;
+- where there is no lock file, because every append makes one before its
+  first byte. A read does not make one, since a log may be read where it
+  cannot be written;
+- on a platform without `fcntl`, where nothing appends;
+- past the writer's own bound, `LOCK_TIMEOUT_S`. The read it waited to
+  settle is then the answer, refused as before.
+
+**Tests.** In `tests/test_agent_cross_process.py`, eight tests. Another
+process takes the writer lock, writes half of the next record and holds
+the rest, and the reader's first look releases it. Five fail at 7b06655
+and pass here:
+
+- the whole-log read during the append reads the record, checked, and
+  keeps no lock after: the next append goes ahead;
+- the anchored read during the append reads the record;
+- a capability ledger loaded during the append loads;
+- one loaded before answers `in_force()` during the append and after it;
+- a writer holding the lock past the bound leaves the read refused, once
+  the bound has passed.
+
+In the first four, the other writer finishes half a second after the
+reader's first look, so a read made again without waiting for it finds
+the same partial line. Three controls pass at
+7b06655 and here:
+
+- a partial line nothing is writing is still refused, by every reader;
+- a reader holding the writer lock, by its own handle or by another in
+  the same thread, refuses one at once;
+- a log with no lock file is refused without one being made.
+
+**Mutations.** Added to `agent_cross_process`, whose suite is that
+module:
+
+- X13 and X14: the whole-log read never reads again, or reads again and
+  answers with its first look;
+- X15 and X16: the anchored tail never reads again, or names a partial
+  final line as any malformed record;
+- X17 and X18: a read waits for the lock its own thread holds, or no
+  thread is recorded as holding it;
+- X19: a read makes the lock file;
+- X20: a read waits for the writer without bound;
+- X21: the record of a thread's lock outlives the lock;
+- X22: the shared hold is kept after the read;
+- X23: the read is made again at once, without the lock.
+
+`agent_recovery`'s R61 is re-anchored on the anchored reader's
+`TruncatedTail`: the same mutation of the same lines.
+
+**Mutation runs.** On this pass's code, in four lanes, each in its own
+worktree:
+
+- `agent_cross_process`, run whole: 22 of 22 killed, in 305 seconds,
+  each of X13 to X23 by a test written for it;
+- every entry on `agent_substrate/events.py` in the 15 other specs that
+  hold one: 97 entries in 16 parts, all killed by a named test, R61 by
+  `test_the_anchored_read_refuses_a_tail_without_its_newline`.
+
+In all, 119 entries ran and all were killed, none by the harness's
+bound. After every part the sources were restored byte-identical,
+verified by re-hashing, and no lane's tree was left changed. Each lane's
+tree was verified by its tree hash before every part. It is this
+commit's code, its tests and its specs, without the records.
+
+**D-2026-201.** At 7b06655 the report's register said one hundred and
+thirteen findings, while its table listed, and `findings.json` held,
+115. The thirty-first pass added its two findings everywhere but the
+count. The register now states its count as a figure, and
+`tests/test_audit_ledger.py` holds the section to `findings.json`: the
+count, and every row's severity, establishment and resolution. The test
+fails on the report as it was.
+
+**Read.** At 7b06655:
+
+- of `agent_substrate/events.py`, the account of concurrent writers,
+  `TruncatedTail`, `VerifyReport`'s `torn_tail_only` and
+  `raise_if_bad`, `_parse_line`, `exclusive`, `read`, `read_verified`,
+  `_verified_tail`, `advance`, `verify_from`, `read_verified_from`,
+  `_read_anchored`, `_read_tail`, `append`, `_checked_head`,
+  `append_decided` and `DecidedWriter._fold_new`;
+- D-2026-50 and D-2026-51, and the test of the witness's order, beside
+  which the new tests sit;
+- each projection's catch-up: the agent directory's, the idempotency
+  ledger's, the proposal ingress's, the policy store's, the memory
+  store's, the scheduler's and the authority store's; and the governed
+  runner's `_head_seq()` and its read after a move;
+- the capability ledger's `in_force()`;
+- `tests/test_proposal_concurrency.py` and `tests/hangguard.py`, in
+  full;
+- of the mutation specs, `agent_cross_process`'s X5, `agent_recovery`'s
+  suites and R61, and each spec's entries on `events.py`, by name and
+  anchor.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- The checkpoint still acts on the verified prefix of a torn log
+  (D-2026-51). Now that a read waits out an append in flight, the
+  checkpoint meets a torn tail only where the line is a crash's residue.
+  The position it records is still the last record before the line.
+- A process that writes the log without the lock is not waited for. The
+  module states that the lock is advisory.
+- `exclusive()` is not reentrant, as before. The record of which thread
+  holds a lock is read only by a read deciding whether to wait.
+
+**What is not established.**
+
+- The role delegations (`roles.RoleDelegations`) and the governed task
+  projection's decided writes are not held to a load of their history
+  from several writers.
+- Whether `flock`'s shared and exclusive holds behave so on a network
+  file system. The module states that boundary.
+- How often a reader met a half-written line before this pass. The new
+  tests hold the writer between two halves; the thirtieth pass's lanes
+  met it once.

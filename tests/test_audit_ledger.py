@@ -219,3 +219,48 @@ def test_a_report_count_the_ledger_does_not_hold_is_found():
     dropped = text.replace("`research`, ", "", 1)
     assert _report_coverage(dropped)["in full"] == now["in full"] - {
         "research"}
+
+
+FINDINGS = ROOT / "docs" / "audit" / "findings.json"
+_ROW = re.compile(r"^\| (AUD-\d{3}) \| (P\d) \| ([A-Z_]+) \| ([A-Z_]+) \|",
+                  re.M)
+
+
+def _report_register(text: str) -> dict:
+    """What the report's findings register says: how many findings it
+    holds, and each row's id, severity, establishment and resolution."""
+    sec = text.split("## 2. Findings register", 1)[1].split("\n## ", 1)[0]
+    count = re.search(r"The register holds (\d+) findings\.", sec)
+    return {"count": int(count.group(1)) if count else None,
+            "rows": [m.groups() for m in _ROW.finditer(sec)]}
+
+
+def _findings_register() -> dict:
+    found = json.loads(FINDINGS.read_text(encoding="utf-8"))["findings"]
+    return {"count": len(found),
+            "rows": sorted((f["id"], f["severity"], f["verification"],
+                            f["resolution"]) for f in found)}
+
+
+def test_the_report_states_the_register_the_findings_hold():
+    """D-2026-201. The report's register opens by counting its findings,
+    and nothing held the count to them: at 7b06655 it said one hundred and
+    thirteen while it listed, and findings.json held, 115. It is held as a
+    figure, with every row's severity, establishment and resolution."""
+    assert _report_register(REPORT.read_text(encoding="utf-8")) == \
+        _findings_register()
+
+
+def test_a_register_count_or_row_the_findings_do_not_hold_is_found():
+    """CONTROL for the test above: the comparison reads the count and every
+    row, so a count moved, a row changed or a row dropped is a difference."""
+    text = REPORT.read_text(encoding="utf-8")
+    now = _report_register(text)
+    n = now["count"]
+    moved = text.replace(f"The register holds {n} findings.",
+                         f"The register holds {n + 1} findings.", 1)
+    assert _report_register(moved)["count"] == n + 1
+    changed = text.replace("| AUD-001 | P3 |", "| AUD-001 | P2 |", 1)
+    assert _report_register(changed)["rows"] != now["rows"]
+    dropped = re.sub(r"^\| AUD-002 \|.*\n", "", text, count=1, flags=re.M)
+    assert len(_report_register(dropped)["rows"]) == len(now["rows"]) - 1

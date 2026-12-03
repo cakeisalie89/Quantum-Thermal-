@@ -3836,6 +3836,41 @@
    "mutations": [
     "tools/mutations/inference_gateway.json: IG31 to IG33"
    ]
+  },
+  {
+   "id": "AUD-116",
+   "title": "A verified read that overlapped another process's append refused the log as torn: every reader that takes no lock, the governed runner's head read, and a projection's catch-up, which then refused every read until it was loaded again",
+   "severity": "P2",
+   "subsystem": "event log",
+   "files": [
+    {
+     "path": "agent_substrate/events.py",
+     "lines": "EventLog.read_verified, EventLog._verified_tail, EventLog._read_tail, EventLog.exclusive, and EventLog._no_append_in_flight and _lock_shared"
+    }
+   ],
+   "behavior": "An append writes its record under the writer lock; a read takes no lock. A read that overlapped an append could see the record's first bytes and not yet its last, and its snapshot then ended in a partial line, which it classified as a torn tail: the crash signature D-2026-50 keeps a refusal. read_verified() reported ok=False, and the 35 calls of raise_if_bad() on it in agent_substrate and tools refused the log. advance() raised MalformedEvent, which the governed runner's _head_seq() does not catch. A projection's catch-up fell back to the whole-log read, refused, and remembered the refusal (D-2026-156), so it refused every later read until it was loaded again.",
+   "invariant": "A reader refuses what is wrong with the log, not the ordinary state of a log being written to (D-2026-51); a partial final line is a crash's residue only where no append can be in flight, and one snapshot decides (D-2026-50).",
+   "mechanism": "D-2026-51 repaired this composition for the checkpoint alone, which acts on the verified prefix; every other reader took its first snapshot as the answer. From the bytes alone an append in flight and a crash's residue look the same; the writer lock tells them apart, and no reader asked it. Seen in pass AC's mutation lanes, where one of four processes resubmitting a stranded proposal in tests/test_proposal_concurrency.py was refused with ChainBroken: 'line 24: partial final record (no newline)'.",
+   "reproduction": "scratchpad probe_ae1.py, at 7b06655; and five tests in tests/test_agent_cross_process.py, failing at 7b06655",
+   "observed": "At 7b06655, with another process's append held between its two halves under the writer lock: read_verified() returned ok=False with the torn tail its only problem; advance() raised MalformedEvent: the final record after the anchor has no newline; CapabilityLedger.load() raised ChainBroken: line 5: partial final record (no newline); and a ledger loaded before raised ChainBroken from in_force(4), and raised it again after the append had completed.",
+   "expected": "Each read returns the record the append completes, checked; a partial final line that no writer is completing is refused as before.",
+   "correction": "read_verified() and the anchored reader read again, holding the writer lock shared, when the only thing wrong with what they read is a partial final line. No append is in flight under the lock, so that read is the answer: the record completed since, or a crash's residue, refused as before. The anchored reader names that line a TruncatedTail, still a MalformedEvent to every caller. A read does not wait in the thread that holds the writer lock, which exclusive() now records; where there is no lock file, and a read does not make one; on a platform without fcntl; or past the writer's own bound.",
+   "regression_tests": [
+    "tests/test_agent_cross_process.py::test_a_read_during_another_process_s_append_reads_the_record",
+    "tests/test_agent_cross_process.py::test_a_catch_up_during_another_process_s_append_reads_the_record",
+    "tests/test_agent_cross_process.py::test_a_projection_loaded_during_another_process_s_append_loads",
+    "tests/test_agent_cross_process.py::test_a_projection_reading_during_another_process_s_append_is_not_left_refusing",
+    "tests/test_agent_cross_process.py::test_a_reader_waits_for_a_writer_only_within_the_writer_s_bound",
+    "tests/test_agent_cross_process.py::test_a_partial_final_line_nothing_is_writing_is_still_refused",
+    "tests/test_agent_cross_process.py::test_a_reader_holding_the_writer_lock_refuses_a_partial_line_at_once",
+    "tests/test_agent_cross_process.py::test_a_read_never_makes_the_lock_file"
+   ],
+   "residual_risk": "The wait is bounded by LOCK_TIMEOUT_S, the writer's own: a writer holding the lock longer leaves the read refused, as before. A process that writes the log without the lock is not waited for; the module states that the lock is advisory. The checkpoint still acts on the verified prefix of a crash's residue (D-2026-51).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_cross_process.json: X13 to X23"
+   ]
   }
  ]
 }

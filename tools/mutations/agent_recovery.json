@@ -122,7 +122,7 @@
     {
       "name": "R61_the_anchored_tail_stops_quietly_at_a_tear",
       "path": "agent_substrate/events.py",
-      "find": "            except _Unterminated as exc:\n                raise MalformedEvent(\n                    \"the final record after the anchor has no newline; the \"\n                    \"log was truncated mid-append\") from exc",
+      "find": "            except _Unterminated as exc:\n                # A TruncatedTail, as the whole-log read names it: the final\n                # line, partial, with the complete records before it. It is\n                # still a MalformedEvent to every caller that catches one.\n                raise TruncatedTail(\n                    \"the final record after the anchor has no newline; the \"\n                    \"log was truncated mid-append\",\n                    [ev for ev, _, _ in events], lineno) from exc",
       "replace": "            except _Unterminated:\n                break",
       "rationale": "AUD-002, from an anchor. The tail read ends at the unterminated line as if the log ended there, so a running writer's head check passes and only the write path's own guard is left between the next record and the torn line"
     },

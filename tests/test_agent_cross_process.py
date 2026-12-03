@@ -35,8 +35,11 @@ same program run twice by an operator who forgot the first was still going.
 """
 from __future__ import annotations
 
+import contextlib
 import multiprocessing as mp
+import os
 import random
+import shutil
 import sys
 import threading
 import time
@@ -54,11 +57,17 @@ HERE = str(Path(__file__).resolve().parent)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from hangguard import PROCESS_DEADLINE_S  # noqa: E402
+from hangguard import PROCESS_DEADLINE_S, deadline  # noqa: E402
 
 from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
-from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.capability import (  # noqa: E402
+    Action, CapabilityLedger,
+)
+from agent_substrate.capability import issue as cap_issue  # noqa: E402
+from agent_substrate.events import (  # noqa: E402
+    ChainBroken, EventLog, MalformedEvent,
+)
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
 from agent_substrate.scheduler import (  # noqa: E402
@@ -528,6 +537,210 @@ def test_a_concurrent_append_is_not_reported_as_truncation(tmp_path,
     assert report.count == 1, (
         "this reader saw one record and another arrived after it looked; "
         "the next read will see both")
+
+
+# ---- AUD-116: a read that overlaps another process's append ---------------
+#
+# A record is written by one append, but a read that overlaps it can see the
+# record's first bytes and not yet its last. Every reader that takes no lock
+# -- a projection's load, its catch-up, the governed runner's head -- found
+# such a line and refused the log as torn: a log that was only being written
+# to. A projection's catch-up remembered the refusal until it was reloaded.
+# The append is held between its two halves here, in another process, so
+# the overlap is the one the test is about rather than one it hopes for.
+
+def _issue(caps, tag) -> None:
+    caps.issue(cap_issue(
+        capability_id=f"cap-{tag}", subject="w", action=Action.EXECUTE_TOOL,
+        task_id="t1", tool_id="stage10.emit_artifact",
+        scope=("verification/stage10",), issued_seq=0,
+        issued_wall_time=time.time()), actor="scheduler")
+
+
+def _grants(tmp_path):
+    """A capability ledger's history -- its root and three grants -- and the
+    line and witness its next append writes, made on a copy of the log."""
+    log = EventLog(tmp_path / "log.jsonl")
+    caps = CapabilityLedger(log).load()
+    for i in range(3):
+        _issue(caps, i)
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    for f in (log.path, log.head_path):
+        shutil.copy(f, copy / f.name)
+    other = EventLog(copy / log.path.name)
+    _issue(CapabilityLedger(other).load(), "next")
+    line = other.path.read_bytes().splitlines(keepends=True)[-1]
+    return log, line, other.head_path.read_bytes()
+
+
+def _append_in_halves(path, line, head, torn, go_on, after_s):
+    """ANOTHER PROCESS'S APPEND, between its two halves: the writer lock
+    taken, the record's first half written, and the rest written ``after_s``
+    seconds after the reader has looked -- the lock held throughout."""
+    log = EventLog(path)
+    with log.exclusive():
+        with open(path, "ab") as fh:
+            fh.write(line[:len(line) // 2])
+            fh.flush()
+            torn.set()
+            go_on.wait(PROCESS_DEADLINE_S)
+            time.sleep(after_s)
+            fh.write(line[len(line) // 2:])
+            fh.flush()
+        tmp = log.head_path.with_name(log.head_path.name + ".tmp")
+        tmp.write_bytes(head)
+        os.replace(tmp, log.head_path)
+
+
+@contextlib.contextmanager
+def _append_in_flight(log, line, head, *looks, after_s=0.0):
+    """Another process half way through appending ``line`` to ``log`` when
+    the block begins. It finishes once the reader has taken its first look
+    by one of ``looks`` -- reads of this handle -- or when the block ends."""
+    ctx = mp.get_context("spawn")
+    torn, go_on = ctx.Event(), ctx.Event()
+    writer = ctx.Process(target=_append_in_halves, args=(
+        str(log.path), line, head, torn, go_on, after_s))
+    writer.start()
+    try:
+        assert torn.wait(PROCESS_DEADLINE_S), "the other append never began"
+        for name in looks:
+            def looked(*a, _real=getattr(log, name), **kw):
+                try:
+                    return _real(*a, **kw)
+                finally:
+                    go_on.set()
+            setattr(log, name, looked)
+        yield
+    finally:
+        go_on.set()
+        writer.join(PROCESS_DEADLINE_S)
+        for name in looks:
+            log.__dict__.pop(name, None)
+    assert writer.exitcode == 0, writer.exitcode
+
+
+def test_a_read_during_another_process_s_append_reads_the_record(
+        tmp_path, monkeypatch):
+    """The whole-log read, made while the next record is half written: it
+    is the record once written, read and checked -- not a torn tail. The
+    other writer finishes half a second after the first look, so a read
+    made again without waiting for it would find the same partial line.
+    And the lock the read waited for is not kept: the next append goes
+    ahead."""
+    log, line, head = _grants(tmp_path)
+    with _append_in_flight(log, line, head, "read", after_s=0.5):
+        report, events = log.read_verified()
+    assert report.ok, report.problems
+    assert not report.truncated_tail
+    assert [e.seq for e in events] == [0, 1, 2, 3, 4]
+    assert events[-1].payload["capability_id"] == "cap-next"
+    monkeypatch.setattr(EventLog, "LOCK_TIMEOUT_S", 2.0)
+    with deadline(10.0):
+        _issue(CapabilityLedger(log).load(), "after")
+    assert log.verify().count == 6
+
+
+def test_a_catch_up_during_another_process_s_append_reads_the_record(
+        tmp_path):
+    """From an anchor, as every projection catches up and as the governed
+    runner reads its head: the record, not a refusal of the log."""
+    log, line, head = _grants(tmp_path)
+    anchor = log.verify().verified_anchor
+    with _append_in_flight(log, line, head, "_read_tail", after_s=0.5):
+        events, moved = log.advance(anchor)
+    assert [e.seq for e in events] == [4] and moved.seq == 4
+
+
+def test_a_projection_loaded_during_another_process_s_append_loads(
+        tmp_path):
+    log, line, head = _grants(tmp_path)
+    with _append_in_flight(log, line, head, "read", after_s=0.5):
+        caps = CapabilityLedger(log).load()
+    assert "cap-next" in caps.issued_ids()
+
+
+def test_a_projection_reading_during_another_process_s_append_is_not_left_refusing(
+        tmp_path):
+    """The read a governed run makes of a ledger it loaded before: it
+    folds what other writers appended first. It met the half-written record,
+    refused the log -- and, as a fold that raised, kept refusing after the
+    record was whole, until the ledger was loaded again. The other writer
+    finishes half a second after the first look; a reader that does not
+    wait for it looks again well inside that."""
+    log, line, head = _grants(tmp_path)
+    caps = CapabilityLedger(log).load()
+    with _append_in_flight(log, line, head, "read", "_read_tail",
+                           after_s=0.5):
+        during = caps.in_force(4)
+    assert "cap-next" in during.issued
+    assert "cap-next" in caps.in_force(4).issued
+
+
+def test_a_partial_final_line_nothing_is_writing_is_still_refused(tmp_path):
+    """CONTROL: the crash's residue. No writer holds the lock, so reading
+    again under it finds the same partial line, and every reader refuses as
+    D-2026-50 has it -- the whole-log read, the anchored one and a load."""
+    log, line, _head = _grants(tmp_path)
+    anchor = log.verify().verified_anchor
+    with open(log.path, "ab") as fh:
+        fh.write(line[:len(line) // 2])
+    with deadline(10.0):
+        report = log.verify()
+        assert not report.ok and report.torn_tail_only(), report.problems
+        with pytest.raises(MalformedEvent, match="no newline"):
+            log.advance(anchor)
+        with pytest.raises(ChainBroken, match="partial final record"):
+            CapabilityLedger(log).load()
+
+
+def test_a_reader_holding_the_writer_lock_refuses_a_partial_line_at_once(
+        tmp_path):
+    """CONTROL: under the writer lock no append is in flight, so a partial
+    line there is a crash's residue, and the read refuses it without
+    waiting for the lock it holds -- by this handle or by another one on
+    the same log in the same thread."""
+    log, line, _head = _grants(tmp_path)
+    anchor = log.verify().verified_anchor
+    with open(log.path, "ab") as fh:
+        fh.write(line[:len(line) // 2])
+    with deadline(10.0):
+        with log.exclusive():
+            assert log.verify().torn_tail_only()
+            with pytest.raises(MalformedEvent):
+                log.advance(anchor)
+            assert EventLog(log.path).verify().torn_tail_only()
+
+
+def test_a_read_never_makes_the_lock_file(tmp_path):
+    """CONTROL: a log nothing has appended to through this class -- copied,
+    or on a medium it cannot be written to -- has no lock file, and so no
+    append in flight. Its partial line is refused, and reading it does not
+    make one."""
+    src, line, _head = _grants(tmp_path)
+    log = EventLog(tmp_path / "copied" / "log.jsonl")
+    log.path.parent.mkdir()
+    log.path.write_bytes(src.path.read_bytes() + line[:len(line) // 2])
+    with deadline(10.0):
+        assert log.verify().torn_tail_only()
+    assert not log.lock_path.exists()
+
+
+def test_a_reader_waits_for_a_writer_only_within_the_writer_s_bound(
+        tmp_path, monkeypatch):
+    """The wait is the writer's own, bounded one. A writer holding the lock
+    past it leaves the read the wait was to settle as the answer: refused,
+    once the bound has passed and not long after."""
+    log, line, head = _grants(tmp_path)
+    monkeypatch.setattr(EventLog, "LOCK_TIMEOUT_S", 0.5)
+    with _append_in_flight(log, line, head):
+        start = time.monotonic()
+        with deadline(10.0):
+            report = log.verify()
+        waited = time.monotonic() - start
+    assert report.torn_tail_only(), report.problems
+    assert waited >= 0.5, waited
 
 
 def test_a_refused_lease_renewal_writes_nothing(tmp_path):

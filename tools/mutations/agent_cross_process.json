@@ -1,6 +1,6 @@
 {
   "title": "Read-decide-write across processes",
-  "note": "Every mutation here restores a defect that four to six real processes found and that no single-threaded test could see. The writer lock makes one APPEND atomic; it never made read-decide-write atomic, and every reducer in this package does exactly that. X1-X3 attack the decision happening under the lock and against a re-read projection -- remove any of them and two processes each move the same job out of the same state, leaving a perfect hash chain nobody can replay. X4 attacks the dry run, which is what stops a writer producing a record its own reducer will reject. X5 attacks the order in which verify() samples the witness against the log: sampled in the same order as the write, another process's ordinary append reads as TRUNCATED. X6 attacks the retry budget, which was consulted only where a worker REPORTED a failure -- so a worker that simply died requeued the job forever. X7 attacks reconcile's tolerance of a world that moved under its scan.",
+  "note": "Every mutation here restores a defect that four to six real processes found and that no single-threaded test could see. The writer lock makes one APPEND atomic; it never made read-decide-write atomic, and every reducer in this package does exactly that. X1-X3 attack the decision happening under the lock and against a re-read projection -- remove any of them and two processes each move the same job out of the same state, leaving a perfect hash chain nobody can replay. X4 attacks the dry run, which is what stops a writer producing a record its own reducer will reject. X5 attacks the order in which verify() samples the witness against the log: sampled in the same order as the write, another process's ordinary append reads as TRUNCATED. X6 attacks the retry budget, which was consulted only where a worker REPORTED a failure -- so a worker that simply died requeued the job forever. X7 attacks reconcile's tolerance of a world that moved under its scan. X13-X23 attack AUD-116, a read that overlaps another process's append: a reader that takes no lock can see a record's first bytes and not yet its last, and a partial final line it reads again holding the writer lock shared is the record or a crash's residue -- not reading it again, from the whole log or from an anchor, refuses a live log; waiting for a lock the reader's own thread holds, or without bound, or keeping the lock after, stalls the writers; a read that makes the lock file writes where it only reads.",
   "suites": [
     "tests/test_agent_cross_process.py"
   ],
@@ -81,6 +81,83 @@
       "find": "        if want > job.max_attempts:\n            raise JobTransitionError(",
       "replace": "        if False:\n            raise JobTransitionError(",
       "rationale": "the reducer bounded the count's arithmetic and not its size, so a forged hand-out record replayed clean. The write path only stops callers who were not attacking"
+    },
+    {
+      "name": "X13_a_partial_final_line_is_never_read_again",
+      "path": "agent_substrate/events.py",
+      "find": "        out = self._read_verified_once(expected_head, use_witness)\n        if out[0].torn_tail_only():",
+      "replace": "        out = self._read_verified_once(expected_head, use_witness)\n        if False:",
+      "rationale": "AUD-116. The whole-log read answers with its first look: another process's append, half written when it looked, is a torn tail, and every reader that takes no lock refuses a log that was only being written to"
+    },
+    {
+      "name": "X14_the_read_made_again_is_not_the_answer",
+      "path": "agent_substrate/events.py",
+      "find": "                if settled:\n                    out = self._read_verified_once(expected_head, use_witness)",
+      "replace": "                if settled:\n                    pass",
+      "rationale": "AUD-116. The read waits for the other writer and then answers with what it saw before waiting, so the record completed since is never read and the log is still refused"
+    },
+    {
+      "name": "X15_the_anchored_tail_is_never_read_again",
+      "path": "agent_substrate/events.py",
+      "find": "            if settled:\n                return self._verified_tail_once(anchor, use_witness)",
+      "replace": "            if False:\n                return self._verified_tail_once(anchor, use_witness)",
+      "rationale": "AUD-116, from an anchor: a projection's catch-up that overlaps another process's append refuses the log, and the governed runner's head read, which has no whole-log read to fall back on, raises"
+    },
+    {
+      "name": "X16_the_anchored_reader_calls_a_partial_final_line_damage",
+      "path": "agent_substrate/events.py",
+      "find": "                raise TruncatedTail(\n                    \"the final record after the anchor has no newline; the \"",
+      "replace": "                raise MalformedEvent(\n                    \"the final record after the anchor has no newline; the \"",
+      "rationale": "AUD-116. The anchored reader names a partial final line as it names any malformed record, so nothing reads it again under the writer lock"
+    },
+    {
+      "name": "X17_a_read_waits_for_the_lock_its_own_thread_holds",
+      "path": "agent_substrate/events.py",
+      "find": "            if _WRITER_LOCKS.get((st.st_dev, st.st_ino)) \\\n                    != threading.get_ident():",
+      "replace": "            if True:",
+      "rationale": "AUD-116. A read made under its own thread's writer lock -- the head check before every append, a decide() that folds -- waits for that lock until the writer's bound before refusing a crash's residue: every append onto one stalls for the whole bound"
+    },
+    {
+      "name": "X18_the_writer_lock_is_not_recorded",
+      "path": "agent_substrate/events.py",
+      "find": "            _WRITER_LOCKS[held] = threading.get_ident()\n",
+      "replace": "            _ = threading.get_ident()\n",
+      "rationale": "AUD-116. No thread is known to hold the writer lock, so a read under it waits for the lock its own thread holds"
+    },
+    {
+      "name": "X19_a_read_makes_the_lock_file",
+      "path": "agent_substrate/events.py",
+      "find": "            fd = os.open(str(self.lock_path), os.O_RDONLY)",
+      "replace": "            fd = os.open(str(self.lock_path), os.O_RDONLY | os.O_CREAT, 0o600)",
+      "rationale": "AUD-116. A read of a log nothing has appended to makes its lock file: reading a copied log writes beside it, and one where it cannot be written fails where it used to read"
+    },
+    {
+      "name": "X20_a_read_waits_for_the_writer_without_bound",
+      "path": "agent_substrate/events.py",
+      "find": "                        if time.monotonic() > until:\n                            break",
+      "replace": "                        if False:\n                            break",
+      "rationale": "AUD-116. A read waits for a writer that holds the lock for as long as it holds it: a writer that never lets go hangs every reader that meets its partial line, where the writer's own wait is bounded"
+    },
+    {
+      "name": "X21_the_record_of_a_writer_lock_outlives_it",
+      "path": "agent_substrate/events.py",
+      "find": "                _WRITER_LOCKS.pop(held, None)",
+      "replace": "                pass",
+      "rationale": "AUD-116. A thread that has appended is held to hold the lock still, so its later reads never wait for another process's append and refuse the log again"
+    },
+    {
+      "name": "X22_the_read_made_again_keeps_the_lock",
+      "path": "agent_substrate/events.py",
+      "find": "        finally:\n            if fd is not None:\n                os.close(fd)",
+      "replace": "        finally:\n            if fd is not None:\n                pass",
+      "rationale": "AUD-116. The shared hold a read waited for is never released, and every append after it waits until its bound and is refused"
+    },
+    {
+      "name": "X23_the_read_made_again_does_not_wait_for_the_writer",
+      "path": "agent_substrate/events.py",
+      "find": "                        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)\n                        held = True",
+      "replace": "                        held = True",
+      "rationale": "AUD-116. The read is made again at once, without the lock: the other writer is still writing, and the same partial line is refused"
     }
   ]
 }
