@@ -28,7 +28,10 @@ import generic_consistency as GC  # noqa: E402
 from agent_substrate.authority import State  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
-from agent_substrate.governed_model import REVIEWER_ID, GovernedModelRuns  # noqa: E402
+from agent_substrate.governed_model import (  # noqa: E402
+    REVIEWER_ID, GovernedModelRuns, model_registry)
+from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
+from agent_substrate.store import AuthorityStore  # noqa: E402
 from agent_substrate.reconstruct import Divergence  # noqa: E402
 
 WS = "verification/stage10/_pytest_generic_consistency"
@@ -248,3 +251,70 @@ def test_it_reads_and_says_nothing_of_the_retired_programme():
 def test_the_cli_cannot_ask_without_a_log(tmp_path):
     assert GC.main([str(tmp_path / "none.jsonl"), "--evidence",
                     str(tmp_path)]) == GC.CANNOT_ASK
+
+
+# ---- AUD-122: the verifier writes nothing ----------------------------------
+#
+# The live store is built by the governed runner, and the runner opens a
+# history by completing it: where the history lacks them, it publishes the
+# governed policy and binds it as owner, and registers its parties as
+# system. At 06999ab the verifier, given such a history, wrote them -- seven
+# records, two in the owner's name, and a lock and a head file beside the
+# log -- and reported the history it had changed as consistent. Given one
+# bound to another policy authority, it raised. A verifier reads.
+
+def _files(base: Path) -> dict:
+    """Every file beneath BASE, by its bytes."""
+    return {p.relative_to(base).as_posix(): p.read_bytes()
+            for p in sorted(base.rglob("*")) if p.is_file()}
+
+
+def _bare(base: Path) -> Path:
+    (base / "evidence").mkdir()
+    (base / "log.jsonl").write_bytes(b"")
+    return base
+
+
+def test_verifying_a_genuine_history_writes_nothing(world):
+    """CONTROL: a history the harness produced carries everything the runner
+    would supply, and verifying it writes nothing; at 06999ab as here."""
+    base = _copy("read_only")
+    before = _files(base)
+    found = _verify(base)
+    assert not any(found[c] for c in GC.CHECKS), found
+    assert _files(base) == before
+
+
+def test_a_history_the_runner_would_complete_is_a_finding_left_unwritten(
+        tmp_path):
+    base = _bare(tmp_path)
+    before = _files(base)
+    found = _verify(base)
+    assert any("cannot open the history without writing" in f
+               for f in found["RECONSTRUCTION"]), found
+    assert _files(base) == before
+
+
+def test_a_history_bound_to_another_authority_is_a_finding_left_unwritten(
+        tmp_path):
+    """Its policy and parties are there, and its policies are bound to
+    another authority, which the runner refuses."""
+    base = _bare(tmp_path)
+    log = EventLog(base / "log.jsonl")
+    GovernedTasks(root=ROOT, log=log, evidence=EvidenceStore(
+        base / "evidence"), registry=model_registry())
+    AuthorityStore(log).load().bind_policies(actor="mallory",
+                                             publishers=("mallory",))
+    before = _files(base)
+    found = _verify(base)
+    assert any("refuses the history" in f and "mallory" in f
+               for f in found["RECONSTRUCTION"]), found
+    assert _files(base) == before
+
+
+def test_the_cli_reports_such_a_history_and_writes_nothing(tmp_path):
+    base = _bare(tmp_path)
+    before = _files(base)
+    assert GC.main([str(base / "log.jsonl"), "--evidence",
+                    str(base / "evidence")]) == GC.FINDING
+    assert _files(base) == before

@@ -8691,3 +8691,161 @@ Each of this pass's changes was written and reviewed as a diff.
 - The repository's Actions settings: the session's proxy refuses them.
 - Whether the owner has acted on O-1, O-2, O-4 or O-6 since 18:01 UTC on
   3 December.
+
+### Stage 5, thirty-fifth pass: a verifier that wrote what it was asked to check, and the claims boundary read plainly (AUD-122, AUD-123)
+
+The risk-ordered reading of the files the ledger left unreviewed goes
+on from the guards to the tools that read a governed history for CI,
+and to the check that holds the claims boundary. It found AUD-122 in the
+consistency verifier and AUD-123 in the claims boundary.
+
+Hosted CI at 06da721, the thirty-fourth pass's commit, was running when
+these records were written: 17 of its 42 check runs so far had completed
+at 18:54 UTC on 3 December, each passed. Gate I is not claimed there. At
+06999ab, the commit before it, all 44 check runs completed and passed,
+read at 18:01.
+
+**AUD-122 (P1), fixed.** `tools/generic_consistency.py` checks a
+governed history "by its bytes, and nothing else", and exits as the
+auditor does. To compare the live store with the independent reader, it
+built the store through `GovernedModelRuns`, on the log it was given.
+The governed runner opens a history by completing it. Where the history
+lacks them:
+
+- `GovernedTasks` publishes the governed policy as `owner`, and
+  registers its parties as `system`;
+- `GovernedModelRuns` binds the history's policies to the owner, and
+  registers two more parties.
+
+Given such a history, the verifier wrote all of it. On an empty log that
+was seven records, among them a policy publication and a policy binding
+in the owner's name, and a lock file and a head file beside the log. It
+then reported every check consistent and exited 0. Given a history
+whose policies were bound to another authority, it raised
+`ModelRunRefused`, uncaught; where that history lacked its policy, it
+wrote the policy first. The governed history CI verifies carries all of
+these, so nothing was written there.
+
+The live store is now built on a handle on the same history that cannot
+write. Its writer lock, which every append and every multi-record write
+takes first, raises `WouldWrite` before a byte, or the lock file, is
+written. A history the store could open only by writing is a
+`RECONSTRUCTION` finding, and so is one the runner refuses; the command
+exits 1. A history the harness produced is read as before, and nothing
+is written beneath it.
+
+In `tests/test_generic_consistency.py`:
+
+- a control: verifying the genuine history leaves every file beneath it
+  as it was;
+- an empty history, and one bound to another policy authority, are each
+  a finding, and each is left byte for byte as it was;
+- the command exits 1 on the empty history, and writes nothing.
+
+The three cases fail at 06da721, and the control passes there; all pass
+here.
+
+**AUD-123 (P3), fixed.** `tools/claims_enforcement.py` holds the
+registry of the claims boundary to the seventeen boundaries directive 14
+and NF-1T require. Each is a negation in its order: a simulation result
+is not a measurement, and the rest. Its account says that inverting one
+is a finding. It read a statement by splitting it at its first ` is not
+`, and asked only that the subject appear before it and the object
+after, as substrings. Put in place of EB1, each of these passed:
+
+- "A simulation result is not only a measurement", or "not always a
+  measurement";
+- "is not a measurement unless it is calibrated", "is not a measurement:
+  except when it is calibrated", or "is not a measurement, but it may
+  stand for one";
+- "It is false that a simulation result is not a measurement".
+
+So did "An unsigned artifact is not scientifically correct" for EB5,
+whose subject holds the word "signed", and "A learned prediction is not
+accepted without authority" for EB12. Each says less than its boundary,
+or its opposite.
+
+The check now reads the sentence:
+
+- the subject names the term in whole words, with no negation or clause
+  in it;
+- the object opens what follows ` is not `, after at most an article;
+- the sentence ends there, says "one", or explains after a colon with no
+  exception in the explanation.
+
+The seventeen registered statements are read as before. In
+`tests/test_claims_boundary.py`, the eight statements above are each
+required to be reported as their boundary not stated. All eight fail at
+06da721; all pass here, with the test that the repository holds its
+boundary.
+
+**Mutations.** Added to `generic_consistency`, whose suite is its test
+module:
+
+- GC13: the live store is built on the log it was given;
+- GC14: the handle grants the writer lock;
+- GC15: a history that needs writing is reported consistent;
+- GC16: a refusal by the runner raises.
+
+In `claims_boundary`, whose suite is `tests/test_claims_boundary.py`,
+CB3 and CB4 lost their anchor when `_states` was rewritten. Each is
+re-anchored on the new reading, its intent kept. CB17 to CB21 attack the
+new reading:
+
+- a negation in the subject;
+- a term inside another word;
+- an object that does not open the rest;
+- a qualifier after it;
+- an exception after a colon.
+
+**Mutation runs.** On this pass's code, `generic_consistency` was run
+whole: 16 of 16 killed in 125 seconds, each of GC13 to GC16 by a test
+written for it. So was `claims_boundary`: 21 of 21 in 170 seconds, each
+of CB17 to CB21 by a test written for it, and CB3 and CB4 by the test
+that held them before. The harness refused the first form of the
+re-anchored CB4: its mutant left a name unbound, so that a kill would
+have been a crash. Its replacement binds the name, and reads any phrase
+as the object. No other spec holds an entry on either file. None was
+stopped by the harness's bound, and the sources were restored
+byte-identical after each spec, verified by re-hashing.
+
+**Read.** At 06da721:
+
+- `tools/generic_consistency.py`, `tests/test_generic_consistency.py`
+  and `tools/mutations/generic_consistency.json`, in full;
+- `tools/claims_enforcement.py`, `tests/test_claims_boundary.py` and
+  `tools/mutations/claims_boundary.json`, in full;
+- `tools/audit_log.py`, `tools/test_isolation.py`,
+  `tools/confinement_probe.py` and `tests/test_workflow_exit_checks.py`,
+  in full;
+- of `agent_substrate/governed_model.py`, `GovernedOrigins` and
+  `GovernedModelRuns.__init__`; of `agent_substrate/governed_tasks.py`,
+  `GovernedTasks.__init__` and `_bootstrap`; of
+  `agent_substrate/events.py`, `EventLog.__init__`, `exclusive`,
+  `append`, `_no_append_in_flight` and `_lock_shared`;
+- of `docs/claims_boundary.json`, its seventeen statements.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- `tools/audit_log.py`'s account says it takes no lock. Since AUD-116, a
+  verified read that meets a partly written final line takes the writer
+  lock shared, and re-reads under it, so a writer waits for that
+  re-read. It leaves no lock behind and creates nothing, as its tests
+  hold.
+- The workflow contract's exit rule exempts a step run by a shell it does
+  not name, `bash -e {0}` among them, although that shell stops on a
+  failure. And one `set +e` line exempts a whole step, although a later
+  `set -e` turns the stop back on. No step here is either.
+- `tools/test_isolation.py`'s account counts 103 of 106 modules, the
+  tree when it was written.
+- The claims boundary still holds the page, `CLAIMS_BOUNDARY.md`, to each
+  statement as text anywhere in it, and counts a named test that is
+  skipped as one that exists.
+
+**What is not established.**
+
+- The demonstration and experiment tools build the same governed runner,
+  and write by design; that none of them is relied on to read a history
+  without changing it was not re-read here.

@@ -1,6 +1,6 @@
 {
   "title": "The generic consistency verifier: every check it makes, removed",
-  "note": "tools/generic_consistency.py checks a governed history by its bytes (directive 17): event history, evidence, independent reconstruction, scientific artifacts, model identity. Each check is removed here and tests/test_generic_consistency.py, on a real governed history damaged one way at a time, must notice.",
+  "note": "tools/generic_consistency.py checks a governed history by its bytes (directive 17): event history, evidence, independent reconstruction, scientific artifacts, model identity. Each check is removed here and tests/test_generic_consistency.py, on a real governed history damaged one way at a time, must notice. GC13 to GC16 attack AUD-122: the live store is built on a handle that cannot write, a history it could open only by writing is a finding, and so is one its runner refuses; the verifier writes nothing.",
   "suites": [
     "tests/test_generic_consistency.py"
   ],
@@ -88,6 +88,34 @@
       "find": "    return FINDING if found else OK\n",
       "replace": "    return OK\n",
       "rationale": "the CI step exits 0 with findings printed"
+    },
+    {
+      "name": "GC13_the_live_store_is_built_on_the_given_log",
+      "path": "tools/generic_consistency.py",
+      "find": "    read_only = _ReadOnlyLog(log.path, authenticator=log.authenticator,\n                             required_profile=log.required_profile,\n                             roles=log.roles)",
+      "replace": "    read_only = log",
+      "rationale": "AUD-122. The runner opens a history by completing it, and the verifier writes the owner's policy, its binding and the parties into the history it checks"
+    },
+    {
+      "name": "GC14_the_writer_lock_is_granted",
+      "path": "tools/generic_consistency.py",
+      "find": "        raise WouldWrite(\"it asked for the writer lock, which every write \"\n                         \"takes first\")",
+      "replace": "        return super().exclusive()",
+      "rationale": "AUD-122. The read-only handle hands out the writer lock, and every write the runner makes goes through"
+    },
+    {
+      "name": "GC15_a_history_that_needs_writing_is_consistent",
+      "path": "tools/generic_consistency.py",
+      "find": "        out[\"RECONSTRUCTION\"].append(f\"the live store cannot open the \"\n                                     f\"history without writing to it: \"\n                                     f\"{exc}\")",
+      "replace": "        pass",
+      "rationale": "AUD-122. A history the runner would have completed is reported consistent, with nothing compared"
+    },
+    {
+      "name": "GC16_a_runner_refusal_raises",
+      "path": "tools/generic_consistency.py",
+      "find": "    except (StoreError, ModelRunRefused) as exc:",
+      "replace": "    except StoreError as exc:",
+      "rationale": "AUD-122. A history bound to another policy authority makes the verifier raise rather than report"
     }
   ]
 }

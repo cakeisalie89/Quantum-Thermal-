@@ -11,7 +11,9 @@ from the source rather than from anyone's say-so:
 
 * every boundary the directive requires is registered, as a negation in the
   right order -- dropping one is a finding, not a quiet shrink, and so is
-  inverting one ("a simulation result is a measurement" names both terms);
+  inverting one ("a simulation result is a measurement" names both terms),
+  or qualifying it ("is not only a measurement", "unless it is calibrated",
+  AUD-123);
 * every named module exists and DEFINES the named symbol (a class, function
   or assignment at module level, read from the parse tree);
 * every named test exists as a function in the named file;
@@ -26,6 +28,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -61,12 +64,38 @@ REQUIRED = (
 )
 
 
+#: Words that, in a boundary's subject, make its sentence say something
+#: other than that the subject is not the object: a negation, or a clause
+#: before it ("it is false that a simulation result is not ...").
+_SUBJECT_REFUSES = frozenset({"not", "no", "never", "false", "untrue",
+                              "neither", "nor", "is", "are", "was", "were",
+                              "be", "that"})
+#: Words that turn an explanation after the colon into an exception.
+_QUALIFIERS = frozenset({"except", "unless", "but", "only", "if", "when",
+                         "until", "sometimes", "usually", "always"})
+
+
 def _states(statement: str, is_: str, is_not: str) -> bool:
     """Whether ``statement`` says a ``is_`` is not a ``is_not``, in that
-    order. Naming both is not enough."""
-    head, sep, tail = " ".join(statement.lower().split()).partition(
-        " is not ")
-    return bool(sep) and is_ in head and is_not in tail
+    order. Naming both is not enough, and neither is saying something near
+    it (AUD-123): the subject names ``is_`` in whole words, with no
+    negation or clause in it; what follows " is not " is ``is_not`` itself,
+    after at most an article; and nothing after it qualifies the boundary.
+    The sentence ends there, or says "one", or explains after a colon with
+    no exception in the explanation."""
+    s = " ".join(statement.lower().split())
+    head, sep, tail = s.partition(" is not ")
+    if not sep or set(re.findall(r"[a-z]+", head)) & _SUBJECT_REFUSES:
+        return False
+    if not re.search(rf"(?<![\w-]){re.escape(is_)}(?![\w-])", head):
+        return False
+    m = re.match(rf"(?:(?:a|an|the) )?{re.escape(is_not)}(?![\w-])", tail)
+    if m is None:
+        return False
+    rest = tail[m.end():]
+    if rest.startswith(": "):
+        return not set(re.findall(r"[a-z]+", rest)) & _QUALIFIERS
+    return rest in ("", ".", " one", " one.")
 
 
 def _defined(module: Path, symbol: str) -> bool:

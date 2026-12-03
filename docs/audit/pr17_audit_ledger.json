@@ -11298,18 +11298,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-123"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 06da721 (blob 9d7a0ba), all 147 lines: the repository's boundary, each rule's broken registry, the definitions read from the parse and the page's vocabulary; the statements of AUD-123 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 06da721",
    "mode": "100644",
-   "new_blob": "9d7a0ba23862a5fc2775ea48edff54ac1851f526",
-   "note": "not yet examined",
+   "new_blob": "3af7154fcaa4b282cc4d5a8f6dc8d3865e08e88c",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_claims_boundary.py",
-   "reviewed_blob": null,
-   "sha256": "a6700061334e8ad8e5b85093ada56a17a1b00af04dad3b2601de19ddb4829b9b",
-   "size": 5625,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "3af7154fcaa4b282cc4d5a8f6dc8d3865e08e88c",
+   "sha256": "0424ba4b157ec6c714956ce67de0e4b063bcdf48341f9dc627044e4f2526a3ca",
+   "size": 7136,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -11894,18 +11896,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-122"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 06da721 (blob c41d355), all 250 lines: the genuine history and every check's damaged copy; the tests of AUD-122 appended by the audit, written and reviewed as a diff, not independently reviewed, failing at 06da721 but the control",
    "mode": "100644",
-   "new_blob": "c41d355b05becaee1daa18de3dcc6824802a97e0",
-   "note": "not yet examined",
+   "new_blob": "eea988f09734065356769c3f9d08c889309e3df2",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_generic_consistency.py",
-   "reviewed_blob": null,
-   "sha256": "91f31352190fa1df79b9e49bde2c5aa5d3efacccd59336128818cecc98f3bde7",
-   "size": 9996,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "eea988f09734065356769c3f9d08c889309e3df2",
+   "sha256": "0abfaef6df4f43dbc5a3fe3c5a73eb03362daedf1ac8a64acd926909eed62ca7",
+   "size": 12794,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14182,16 +14186,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 06da721 (blob d140464), all 126 lines: bash's behaviour, the rule's refusals and the forms it leaves alone, the shipped step and the offline verifier's script; no finding. The rule's exemption of a shell it does not name, and of a step with one set +e, recorded as observations",
    "mode": "100644",
    "new_blob": "d1404646e335621eb4a995fff905e224ec0f44f5",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_workflow_exit_checks.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "d1404646e335621eb4a995fff905e224ec0f44f5",
    "sha256": "102ad41abd9b6638290be69bdfcdc0fff1d619856a9c83fa42de5e5c0c9cabd5",
    "size": 5034,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14392,16 +14396,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 06da721 (blob 0d1e710), all 302 lines: its account, every command, the parser and main; no finding. Its account says it takes no lock, and since AUD-116 a verified read that meets a partly written final line takes the writer lock shared: recorded as an observation",
    "mode": "100644",
    "new_blob": "0d1e710dd826a8f0a43371c9d5506292f22b859e",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/audit_log.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "0d1e710dd826a8f0a43371c9d5506292f22b859e",
    "sha256": "a56de161ca2ae7b4fef36f5dd0b9417fc79da20ce2ca7572f6e5f68a6425420c",
    "size": 12284,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14438,18 +14442,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-123"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 06da721 (blob 1c6b094), all 161 lines: its account, the required boundaries, _states, _defined, _test_exists, problems and main: AUD-123 found; the reading of a statement written and reviewed as a diff, and claims_boundary run whole",
    "mode": "100644",
-   "new_blob": "1c6b0945a806a3f8c5ef9ed3e345a3a591bbc12e",
-   "note": "not yet examined",
+   "new_blob": "b95a07e7fe05f14b89c0dd46f98dfcf6ef44ab47",
+   "note": "",
    "old_blob": null,
    "path": "tools/claims_enforcement.py",
-   "reviewed_blob": null,
-   "sha256": "421b3279c31b134ce1d3c812048c774d6bed82a5cb5fc15d4c665a82b1abc43c",
-   "size": 6669,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "b95a07e7fe05f14b89c0dd46f98dfcf6ef44ab47",
+   "sha256": "260aa0c86d8cdb35f21a409dcff18db420e47676a64d3ff8aa7b34578a53240e",
+   "size": 8162,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14472,16 +14478,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 06da721 (blob 804328f), all 113 lines: its account, the probe tool, the observations it expects, the executor's recorded confinement and main; no finding",
    "mode": "100644",
    "new_blob": "804328fe264d824e1ef5c0e6e1fea29255bb1fca",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/confinement_probe.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "804328fe264d824e1ef5c0e6e1fea29255bb1fca",
    "sha256": "e552688a1380dd326e8e7f10cc058bdd9546c38efc6216d2662eaa6b7588b8fa",
    "size": 4755,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14648,18 +14654,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-122"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 06da721 (blob 7a2fbd2), all 205 lines: its account, the live store, the result and identity readers, verify and main: AUD-122 found; the read-only handle and the findings it makes written and reviewed as a diff, and generic_consistency run whole",
    "mode": "100644",
-   "new_blob": "7a2fbd25c3ac745fb2bf3a5747c62d8d46dbea6f",
-   "note": "not yet examined",
+   "new_blob": "c4e05aa6c10df6e6b1275bb7de7742835353908c",
+   "note": "",
    "old_blob": null,
    "path": "tools/generic_consistency.py",
-   "reviewed_blob": null,
-   "sha256": "c6bd8603825ad2a801bcddf1c177d954be87ce45b3c24f94e75332a3f0e39c04",
-   "size": 8671,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "c4e05aa6c10df6e6b1275bb7de7742835353908c",
+   "sha256": "0ad23db25a9620cb762c280c09b0273285a81ad7bf259f34ba0c04deef96b4d8",
+   "size": 10557,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -15704,18 +15712,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-123"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 06da721 (blob 0670e7e), all 121 lines: its title, note, suite, and CB1 to CB16 with their anchors, replacements and rationales; CB3 and CB4 re-anchored and CB17 to CB21 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "0670e7e826105ca1f3b3e7868a3d8aeb4015e6e1",
-   "note": "not yet examined",
+   "new_blob": "48efd6248dd97f18fa9faad2c62e32635c0e9dde",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/claims_boundary.json",
-   "reviewed_blob": null,
-   "sha256": "d71d65ab515d381b3ed7dc0ce11564bb7f037d43b585aeb71d10aeefdf656f26",
-   "size": 5656,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "48efd6248dd97f18fa9faad2c62e32635c0e9dde",
+   "sha256": "3b135e1d2e5a9dfe1f55cdc017518efcaf4c8efb0474607202fc9daee1ef3003",
+   "size": 7976,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16058,18 +16068,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-122"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 06da721 (blob 544f0b9), all 93 lines: its title, note, suite, and GC1 to GC12 with their anchors, replacements and rationales; GC13 to GC16 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "544f0b9ebff10ecc9dbcf905448d3e4034177b3d",
-   "note": "not yet examined",
+   "new_blob": "6a63fa8d2cb9076918024d7dfb638a13b1e06bb3",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/generic_consistency.json",
-   "reviewed_blob": null,
-   "sha256": "6e34408e1574f8a6800b9a9f628464260884db089a71e84b5a135b5fb1fcb649",
-   "size": 4277,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "6a63fa8d2cb9076918024d7dfb638a13b1e06bb3",
+   "sha256": "381d194d85b75caad42d304e6cd628411a5ea963d61764dc280384922598fa23",
+   "size": 6276,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17721,16 +17733,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 06da721 (blob 911a23a), all 113 lines: its account, the scope refusal, the collection of each module alone and main; no finding. Its account's count of modules is the tree's when it was written",
    "mode": "100644",
    "new_blob": "911a23a9261281fbead36882010c7f8480c5d67f",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/test_isolation.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "911a23a9261281fbead36882010c7f8480c5d67f",
    "sha256": "c342680aca6f7517d3e83335b94c7ca9f519a3344b2f20e4b1ccc3c91a1e3da9",
    "size": 4057,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

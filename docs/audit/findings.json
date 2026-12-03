@@ -4024,6 +4024,66 @@
    "mutations": [
     "tools/mutations/ci_authority.json: CA50 and CA51"
    ]
+  },
+  {
+   "id": "AUD-122",
+   "title": "The consistency verifier wrote the owner's policy, its binding and the parties into a history it was given, and reported the history it had changed as consistent",
+   "severity": "P1",
+   "subsystem": "generic consistency verifier",
+   "files": [
+    {
+     "path": "tools/generic_consistency.py",
+     "lines": "_live_store, verify; WouldWrite, _ReadOnlyLog"
+    }
+   ],
+   "behavior": "tools/generic_consistency.py checks a governed history 'by its bytes, and nothing else', with the auditor's exit status. To compare the live store with the independent reader it built the store through GovernedModelRuns on the log it was given. The governed runner opens a history by completing it: where the history lacks them, GovernedTasks publishes the governed policy as owner and registers its parties as system, and GovernedModelRuns binds the history's policies to the owner and registers two more. Given such a history, the verifier wrote all of it. On an empty log that was seven records, a policy publication and a policy binding among them in the owner's name, and a lock and a head file beside the log; and it reported every check consistent and exited 0. Given a history whose policies were bound to another authority, it raised ModelRunRefused, which it did not catch, and where that history lacked its policy it first wrote it.",
+   "invariant": "A verifier writes nothing, to the history it checks or beside it, and what it cannot read without writing is a finding: the account the auditor, tools/audit_log.py, keeps and tests.",
+   "mechanism": "The live store was built the way production opens a history, and production completes what it opens: the verifier borrowed the writer's constructor. Found reading the verifier in full, and reproduced on an empty log.",
+   "reproduction": "three tests in tests/test_generic_consistency.py, failing at 06da721; a control passing there",
+   "observed": "At 06da721, verify() on an empty log appended policy.publish and authority.policy_binding as owner and five agent.register records as system, made log.jsonl.lock and log.jsonl.head, and returned no finding; the command exited 0. On a history holding its policy and parties, with its policies bound to another authority, it raised ModelRunRefused.",
+   "expected": "Verifying a history changes nothing beneath it. A history the live store cannot open without writing is a finding, and so is one its runner refuses; the command exits 1.",
+   "correction": "The live store is built on a handle on the same history that cannot write. Its writer lock, which every append and every multi-record write takes first, raises WouldWrite before a byte, or the lock file, is written. A WouldWrite, and the runner's refusal of another policy authority, are RECONSTRUCTION findings. A history the harness produced carries its policy, binding and parties, so the governed history CI verifies, and the genuine one in the tests, are read as before, and nothing is written.",
+   "regression_tests": [
+    "tests/test_generic_consistency.py::test_verifying_a_genuine_history_writes_nothing",
+    "tests/test_generic_consistency.py::test_a_history_the_runner_would_complete_is_a_finding_left_unwritten",
+    "tests/test_generic_consistency.py::test_a_history_bound_to_another_authority_is_a_finding_left_unwritten",
+    "tests/test_generic_consistency.py::test_the_cli_reports_such_a_history_and_writes_nothing"
+   ],
+   "residual_risk": "The handle refuses at the writer lock, which every write of the event log takes; a write that took none would not be refused, and the log has none. The demonstration and experiment tools build the same runner and write by design. Whether a history's actors are who they say is outside this check.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/generic_consistency.json: GC13 to GC16"
+   ]
+  },
+  {
+   "id": "AUD-123",
+   "title": "The claims boundary check read a required boundary as stated wherever its words fell on either side of ' is not ', so a qualified or inverted one passed",
+   "severity": "P3",
+   "subsystem": "claims boundary",
+   "files": [
+    {
+     "path": "tools/claims_enforcement.py",
+     "lines": "_states, _SUBJECT_REFUSES, _QUALIFIERS"
+    }
+   ],
+   "behavior": "tools/claims_enforcement.py holds docs/claims_boundary.json to the seventeen boundaries directive 14 and NF-1T require, each a negation in order: a simulation result is not a measurement, and the rest. Its account says inverting one is a finding. _states split a statement at its first ' is not ' and asked only that the subject appear before it and the object after it, as substrings. Put in place of EB1, 'A simulation result is not only a measurement', 'is not always a measurement', 'is not a measurement unless it is calibrated', 'is not a measurement: except when it is calibrated', 'is not a measurement, but it may stand for one' and 'It is false that a simulation result is not a measurement' each passed. So did 'An unsigned artifact is not scientifically correct' for EB5, its subject holding the word 'signed', and 'A learned prediction is not accepted without authority' for EB12. Each says less than its boundary, or its opposite.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): a boundary is stated plainly, or it is not stated.",
+   "mechanism": "Substring tests on either side of the first ' is not ': the order was read, and nothing else about the sentence. Found reading the checker in full.",
+   "reproduction": "eight statements in tests/test_claims_boundary.py, each failing at 06da721",
+   "observed": "At 06da721, problems() reported no REQUIRED finding for any of the eight statements put in place of EB1, EB5 or EB12.",
+   "expected": "Each is reported as its boundary not stated, and every registered statement still states its own.",
+   "correction": "_states reads the sentence. The subject names the term in whole words, with no negation or clause in it; the object opens what follows ' is not ', after at most an article; and the sentence ends there, says 'one', or explains after a colon with no exception in the explanation. The seventeen registered statements are read as before.",
+   "regression_tests": [
+    "tests/test_claims_boundary.py::test_a_boundary_qualified_is_not_that_boundary",
+    "tests/test_claims_boundary.py::test_the_repository_holds_its_claims_boundary"
+   ],
+   "residual_risk": "A qualifier the lists do not name after a colon ('typically') passes. The page, CLAIMS_BOUNDARY.md, is still held to each statement as text anywhere in it, a comment included, and a named test that is skipped still exists.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/claims_boundary.json: CB3 and CB4 re-anchored; CB17 to CB21"
+   ]
   }
  ]
 }

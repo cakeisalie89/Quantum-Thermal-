@@ -1,6 +1,6 @@
 {
   "title": "The framework claims boundary: the checker's own rules",
-  "note": "tools/claims_enforcement.py holds each boundary of CLAIMS_BOUNDARY.md to code that defines it and tests that exist (directive 14); each rule it applies is removed here and tests/test_claims_boundary.py must notice.",
+  "note": "tools/claims_enforcement.py holds each boundary of CLAIMS_BOUNDARY.md to code that defines it and tests that exist (directive 14); each rule it applies is removed here and tests/test_claims_boundary.py must notice. AUD-123 re-anchored CB3 and CB4 on its reading of a statement, their intent kept; CB17 to CB21 attack it: a negation or a clause in the subject, a term inside another word, an object that does not open the rest, a qualifier after it, and an exception after a colon.",
   "suites": [
     "tests/test_claims_boundary.py"
   ],
@@ -22,16 +22,16 @@
     {
       "name": "CB3_naming_both_terms_is_enough",
       "path": "tools/claims_enforcement.py",
-      "find": "    return bool(sep) and is_ in head and is_not in tail\n",
-      "replace": "    s = statement.lower()\n    return is_ in s and is_not in s\n",
-      "rationale": "an inverted or reversed statement registers the boundary it denies"
+      "find": "    s = \" \".join(statement.lower().split())\n    head, sep, tail = s.partition(\" is not \")\n",
+      "replace": "    s = statement.lower()\n    return is_ in s and is_not in s\n    head, sep, tail = s.partition(\" is not \")\n",
+      "rationale": "an inverted or reversed statement registers the boundary it denies (re-anchored by AUD-123)"
     },
     {
       "name": "CB4_the_negated_term_is_not_read",
       "path": "tools/claims_enforcement.py",
-      "find": "    return bool(sep) and is_ in head and is_not in tail\n",
-      "replace": "    return bool(sep) and is_ in head\n",
-      "rationale": "a simulation result is not a surrogate registers 'not a measurement'"
+      "find": "    m = re.match(rf\"(?:(?:a|an|the) )?{re.escape(is_not)}(?![\\w-])\", tail)\n    if m is None:\n        return False\n",
+      "replace": "    m = re.match(r\"(?:(?:a|an|the) )?[^.:]*\", tail)\n    if m is None:\n        return False\n",
+      "rationale": "a simulation result is not a surrogate registers 'not a measurement': the object is any phrase (re-anchored by AUD-123)"
     },
     {
       "name": "CB5_every_symbol_is_defined",
@@ -116,6 +116,41 @@
       "find": "        print(f\"claims boundary NOT held: {len(found)} problem(s)\")\n        return 1\n",
       "replace": "        print(f\"claims boundary NOT held: {len(found)} problem(s)\")\n        return 0\n",
       "rationale": "the CI step exits 0 with problems printed"
+    },
+    {
+      "name": "CB17_a_negation_in_the_subject_is_not_read",
+      "path": "tools/claims_enforcement.py",
+      "find": "    if not sep or set(re.findall(r\"[a-z]+\", head)) & _SUBJECT_REFUSES:",
+      "replace": "    if not sep:",
+      "rationale": "AUD-123. 'it is false that a simulation result is not a measurement' registers the boundary it denies"
+    },
+    {
+      "name": "CB18_a_word_inside_another_is_the_term",
+      "path": "tools/claims_enforcement.py",
+      "find": "    if not re.search(rf\"(?<![\\w-]){re.escape(is_)}(?![\\w-])\", head):",
+      "replace": "    if is_ not in head:",
+      "rationale": "AUD-123. 'an unsigned artifact' registers what a signed one is not"
+    },
+    {
+      "name": "CB19_the_object_need_not_open_the_rest",
+      "path": "tools/claims_enforcement.py",
+      "find": "    m = re.match(rf\"(?:(?:a|an|the) )?{re.escape(is_not)}(?![\\w-])\", tail)",
+      "replace": "    m = re.search(rf\"{re.escape(is_not)}(?![\\w-])\", tail)",
+      "rationale": "AUD-123. 'is not only a measurement' registers 'is not a measurement'"
+    },
+    {
+      "name": "CB20_a_qualifier_after_the_object_ends_nothing",
+      "path": "tools/claims_enforcement.py",
+      "find": "    return rest in (\"\", \".\", \" one\", \" one.\")",
+      "replace": "    return True",
+      "rationale": "AUD-123. 'is not a measurement unless it is calibrated' registers the boundary"
+    },
+    {
+      "name": "CB21_an_exception_after_a_colon_is_an_explanation",
+      "path": "tools/claims_enforcement.py",
+      "find": "        return not set(re.findall(r\"[a-z]+\", rest)) & _QUALIFIERS",
+      "replace": "        return True",
+      "rationale": "AUD-123. 'is not a measurement: except when it is calibrated' registers the boundary"
     }
   ]
 }

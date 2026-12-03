@@ -62,6 +62,38 @@ def test_a_boundary_stated_otherwise_is_not_that_boundary(statement):
             "measurement") in found, found
 
 
+_SIM = ("simulation result", "measurement")
+
+
+@pytest.mark.parametrize("bid, statement, pair", [
+    ("EB1", "A simulation result is not only a measurement.", _SIM),
+    ("EB1", "It is false that a simulation result is not a measurement.",
+     _SIM),
+    ("EB1", "A simulation result is not a measurement unless it is "
+            "calibrated.", _SIM),
+    ("EB1", "A simulation result is not always a measurement.", _SIM),
+    ("EB1", "A simulation result is not a measurement: except when it is "
+            "calibrated.", _SIM),
+    ("EB1", "A simulation result is not a measurement, but it may stand for "
+            "one.", _SIM),
+    ("EB5", "An unsigned artifact is not scientifically correct.",
+     ("signed", "scientifically correct")),
+    ("EB12", "A learned prediction is not accepted without authority.",
+     ("learned prediction", "authority")),
+])
+def test_a_boundary_qualified_is_not_that_boundary(bid, statement, pair):
+    """AUD-123. Each says less than its boundary, or its opposite: only a
+    measurement, not always one, one with an exception, a double negation,
+    another subject ("unsigned" holds the word "signed"), another object.
+    At 06999ab each was read as the boundary it weakens."""
+    reg = copy.deepcopy(REG)
+    next(e for e in reg["boundaries"] if e["id"] == bid)["statement"] = \
+        statement
+    found = CE.problems(reg, DOC + "\n" + statement + "\n")
+    assert (f"REQUIRED: no boundary says a {pair[0]} is not a {pair[1]}"
+            in found), found
+
+
 def test_code_that_does_not_define_the_symbol_is_a_finding():
     reg = copy.deepcopy(REG)
     reg["boundaries"][0]["enforced_in"][0]["symbol"] = "NO_SUCH_SYMBOL"

@@ -41,7 +41,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -58,11 +58,39 @@ CHECKS = ("EVENT_HISTORY", "EVIDENCE", "RECONSTRUCTION",
           "SCIENTIFIC_ARTIFACTS", "IDENTITY")
 
 
+class WouldWrite(RuntimeError):
+    """The verifier was about to write to the history it verifies."""
+
+
+class _ReadOnlyLog(EventLog):
+    """The history the verifier was given, on a handle that cannot write
+    (AUD-122).
+
+    The live store is built by the governed runner, and the runner opens a
+    history by completing it: it publishes the governed policy and binds it
+    as ``owner``, and registers its parties as ``system``, where the history
+    lacks them. Given such a history, the verifier supplied them: it wrote,
+    in the owner's name, part of what it was asked to check, and reported
+    the history it had changed as consistent. Every append takes the writer
+    lock first, so refusing the lock refuses every write before a byte, or
+    the lock file, is written.
+    """
+
+    def exclusive(self) -> NoReturn:
+        raise WouldWrite("it asked for the writer lock, which every write "
+                         "takes first")
+
+
 def _live_store(log: EventLog, evidence: EvidenceStore):
     """The store's own projection of the log, with governed origin attached
-    as production has it."""
+    as production has it -- built on a handle that cannot write, so that
+    verifying a history never changes it (AUD-122)."""
     from agent_substrate.governed_model import GovernedModelRuns
-    return GovernedModelRuns(root=ROOT, log=log, evidence=evidence).authority
+    read_only = _ReadOnlyLog(log.path, authenticator=log.authenticator,
+                             required_profile=log.required_profile,
+                             roles=log.roles)
+    return GovernedModelRuns(root=ROOT, log=read_only,
+                             evidence=evidence).authority
 
 
 def _scientific(recon) -> dict:
@@ -117,7 +145,9 @@ def identity_findings(bundle, vr, registry, admitted_check) -> list:
 
 
 def verify(log_path: Path, evidence_dir: Path) -> dict:
-    """``{check: [finding, ...]}`` for every check, plus ``"notes"``."""
+    """``{check: [finding, ...]}`` for every check, plus ``"notes"``. It
+    writes nothing: not to the log, not beside it (AUD-122)."""
+    from agent_substrate.governed_model import ModelRunRefused
     from scientific import catalog
 
     out: dict = {c: [] for c in CHECKS}
@@ -149,9 +179,17 @@ def verify(log_path: Path, evidence_dir: Path) -> dict:
                               for u in recon.unverifiable]
     try:
         live = _live_store(log, evidence)
-    except StoreError as exc:
+    except WouldWrite as exc:
+        # a history the harness produced carries its governed policy, its
+        # binding and its parties; this one lacks one, and the runner would
+        # have written it
+        out["RECONSTRUCTION"].append(f"the live store cannot open the "
+                                     f"history without writing to it: "
+                                     f"{exc}")
+    except (StoreError, ModelRunRefused) as exc:
         # the store refuses to project a history it cannot authorize --
         # e.g. a transition naming no admission policy it can decide under
+        # -- and the runner one bound to another policy authority
         out["RECONSTRUCTION"].append(f"the live store refuses the history: "
                                      f"{exc}")
     else:

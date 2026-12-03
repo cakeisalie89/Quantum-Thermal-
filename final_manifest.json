@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 456895,
-      "sha256": "25aa8c1c3ba8000aedc49d2bb61ac89269934014e24b80cf6f492aff05a9e5e7"
+      "size_bytes": 464388,
+      "sha256": "45c6ac1ea9d7b7833fb77f49b46e07a14f156d8fab2dba6edbca247c92096d79"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 67516,
-      "sha256": "2e8f6e9085b7516d3e843eba43e4ff886070cd1a82dace43e6c88e802f7b2840"
+      "size_bytes": 68229,
+      "sha256": "ee1bccd3e0292e82f09cc6286732540e10ac142d088aba46fc853a0215ed3122"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 430437,
-      "sha256": "799f6799585f97e118fd72444b564b306d236774c040474abb7898fb44aaf7b9"
+      "size_bytes": 437300,
+      "sha256": "3241181207b810e5af9ba3f9eb072a0132d15accdde41c6e3311ee114a8da612"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 614242,
-      "sha256": "231eb7aaa072b554952926e4948f887f372572cd5dec303690cc2aba830085b8"
+      "size_bytes": 617124,
+      "sha256": "b4cc748e93710151dd6676ca1da284e9f886fa580ebf442d4a8dd119382c6f7d"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "3e65217a99fab65edf09b7125463bbd9e34a1e614c1e85df9664715bf00f0925"
+      "sha256": "16660d7984e7e7fcecb5f827c720f5ff38fc760ae474318c4a58d5eb9419ec41"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 313513,
-      "sha256": "53d6fe69aece8f2a8d6c2112735d38a9258ec6af4d9d33686974a9d80269a266"
+      "size_bytes": 313597,
+      "sha256": "cf1a37eb1ff407993f7e5b5102a4f9fb411b479beed3f9e56b76901c4a0d0c03"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "e625a66f41206390cd72e2fe2a1c8ecd679f83c92ec3251ae6a42f65f4f4b1cb"
+      "sha256": "e60a222fac92be3b82d29793f6bbba141798343c58b146581d177fbe8d0f9104"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1749,8 +1749,8 @@
     },
     {
       "filename": "tests/test_claims_boundary.py",
-      "size_bytes": 5625,
-      "sha256": "a6700061334e8ad8e5b85093ada56a17a1b00af04dad3b2601de19ddb4829b9b"
+      "size_bytes": 7136,
+      "sha256": "0424ba4b157ec6c714956ce67de0e4b063bcdf48341f9dc627044e4f2526a3ca"
     },
     {
       "filename": "tests/test_claude_workflow_prompt.py",
@@ -1879,8 +1879,8 @@
     },
     {
       "filename": "tests/test_generic_consistency.py",
-      "size_bytes": 9996,
-      "sha256": "91f31352190fa1df79b9e49bde2c5aa5d3efacccd59336128818cecc98f3bde7"
+      "size_bytes": 12794,
+      "sha256": "0abfaef6df4f43dbc5a3fe3c5a73eb03362daedf1ac8a64acd926909eed62ca7"
     },
     {
       "filename": "tests/test_governed_history.py",
@@ -2474,8 +2474,8 @@
     },
     {
       "filename": "tools/claims_enforcement.py",
-      "size_bytes": 6669,
-      "sha256": "421b3279c31b134ce1d3c812048c774d6bed82a5cb5fc15d4c665a82b1abc43c"
+      "size_bytes": 8162,
+      "sha256": "260aa0c86d8cdb35f21a409dcff18db420e47676a64d3ff8aa7b34578a53240e"
     },
     {
       "filename": "tools/completion_matrix.py",
@@ -2539,8 +2539,8 @@
     },
     {
       "filename": "tools/generic_consistency.py",
-      "size_bytes": 8671,
-      "sha256": "c6bd8603825ad2a801bcddf1c177d954be87ce45b3c24f94e75332a3f0e39c04"
+      "size_bytes": 10557,
+      "sha256": "0ad23db25a9620cb762c280c09b0273285a81ad7bf259f34ba0c04deef96b4d8"
     },
     {
       "filename": "tools/grounding_bench/__init__.py",
@@ -2849,8 +2849,8 @@
     },
     {
       "filename": "tools/mutations/claims_boundary.json",
-      "size_bytes": 5656,
-      "sha256": "d71d65ab515d381b3ed7dc0ce11564bb7f037d43b585aeb71d10aeefdf656f26"
+      "size_bytes": 7976,
+      "sha256": "3b135e1d2e5a9dfe1f55cdc017518efcaf4c8efb0474607202fc9daee1ef3003"
     },
     {
       "filename": "tools/mutations/completion_matrix.json",
@@ -2959,8 +2959,8 @@
     },
     {
       "filename": "tools/mutations/generic_consistency.json",
-      "size_bytes": 4277,
-      "sha256": "6e34408e1574f8a6800b9a9f628464260884db089a71e84b5a135b5fb1fcb649"
+      "size_bytes": 6276,
+      "sha256": "381d194d85b75caad42d304e6cd628411a5ea963d61764dc280384922598fa23"
     },
     {
       "filename": "tools/mutations/governed_breadth.json",
