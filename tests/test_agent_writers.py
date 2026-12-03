@@ -5,8 +5,8 @@ several writers) held one projection to a full load after every operation.
 These hold the others that decide against the history they write onto: the
 capability ledger, the policy store, the agent directory, the scheduler, the
 authority store, the idempotency ledger, the proposal ingress, the egress
-authority, the secret store, the research ledger and the inference
-gateway.
+authority, the secret store, the research ledger, the inference gateway
+and the role delegations.
 
 Three writers, each a projection of its own on one log, write a history
 between them; each catches up from its anchor when it writes and when it is
@@ -26,7 +26,9 @@ operation:
   * a result made VERIFIED past the authority store, closing a history,
     grounds an observation in neither reader (AUD-111);
   * a record the inference gateway's parse refuses, closing a history, is
-    refused by both readers (AUD-114).
+    refused by both readers (AUD-114);
+  * a role record the role delegations refuse to read, closing a history,
+    is refused by both readers (AUD-117).
 
 The histories are Hypothesis's, derandomized: each search runs the same 200
 histories on every machine.
@@ -48,6 +50,7 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import netauth as N  # noqa: E402
 from agent_substrate import proposals as PR  # noqa: E402
+from agent_substrate import roles as RL  # noqa: E402
 from agent_substrate.agents import (  # noqa: E402
     BOOTSTRAP, AgentDirectory, AgentError, AgentRole, PrincipalKind, identity,
 )
@@ -143,9 +146,9 @@ def _house_ops(st) -> dict:
 
 class _Search:
     """One projection's search. A subclass says how to build, read, write
-    and catch one up; :meth:`run` is the same for all eleven, the
-    ingress's, the research ledger's and the gateway's closing a history
-    with one step more."""
+    and catch one up; :meth:`run` is the same for all twelve, the
+    ingress's, the research ledger's, the gateway's and the role
+    delegations' closing a history with one step more."""
 
     #: What a refusal raises.
     refusal: tuple = ()
@@ -2571,5 +2574,269 @@ def test_inference_written_by_several_writers_agrees_everywhere(
     monkeypatch.setattr(I, "_ms", lambda start: 1)
     totals = _search(tmp_path_factory, _Inference(), _g_history(),
                      fixed=_g_fixed())
+    assert totals["writes"] and totals["behind"] and totals["forged"], \
+        totals
+
+
+# ==========================================================================
+# THE ROLE DELEGATIONS
+#
+# Grants of a fixed registry delegated by their holders and by others: grants
+# that may be delegated and one that may not, a root role, a grant that holds
+# throughout, one that ends, one that begins late and one revoked
+# mid-history; delegations narrower than their parents and wider, to their
+# delegators and to others, outlasting their parents and not; revoked by
+# their delegators and by others, once and again. Another subsystem's
+# records fall between them and carry the log across each grant's edges.
+# ==========================================================================
+_RD_REG = RL.RoleRegistry([
+    RL.RoleGrant("g-ann", "ann", RL.VERIFIER, ("kind:note",),
+                 may_delegate=True),
+    RL.RoleGrant("g-bob", "bob", RL.PROPOSER, ("kind:*",),
+                 valid_until_seq=8, may_delegate=True),
+    RL.RoleGrant("g-cat", "cat", RL.PROMOTER, ("kind:note", "tool:t1"),
+                 valid_from_seq=4, may_delegate=True),
+    RL.RoleGrant("g-dan", "dan", RL.VERIFIER, ("kind:*",)),
+    RL.RoleGrant("g-eve", "eve", RL.EXECUTOR, ("tool:*",),
+                 revoked_at_seq=10, revocation_reason="compromised",
+                 may_delegate=True),
+    RL.RoleGrant("g-fay", "fay", RL.VERIFIER, ("kind:*",),
+                 may_delegate=True),
+    RL.RoleGrant("g-own", "owner", RL.POLICY_OWNER, ("policy:p1",)),
+])
+#: The grants delegations name, weighted toward those that may be delegated
+#: and whose edges a history crosses: bob's, cat's and eve's.
+_RD_PARENTS = ("g-ann", "g-bob", "g-bob", "g-cat", "g-cat", "g-dan",
+               "g-eve", "g-eve", "g-fay", "g-own", "g-none")
+_RD_IDS = ("d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7")
+_RD_WHO = ("ann", "bob", "walt", "xena")
+#: A scope as wide as, narrower than or wider than its parent's.
+_RD_SCOPES = ("narrow", "same", "wider", "elsewhere")
+_RD_FORGED = (
+    "an id past 256 characters", "a principal past 256 characters",
+    "a scope entry past 256 characters", "a scope of 257 entries",
+    "a revocation naming a field more",
+    "a revocation's reason past 256 characters",
+    "by another than the holder", "wider than its parent",
+    "to its delegator", "a revocation by another than its delegator")
+
+
+def _rd_scope(parent, variant) -> list:
+    g = _RD_REG.get(parent)
+    have = list(g.scope) if g is not None else ["kind:note"]
+    narrow = [{"kind:*": "kind:note", "tool:*": "tool:t1"}.get(e, e)
+              for e in have[:1]]
+    return {"narrow": narrow, "same": have, "wider": ["*"],
+            "elsewhere": ["egress:x.example"]}[variant]
+
+
+def _rd_history():
+    from hypothesis import strategies as st
+    w = st.integers(0, _WRITERS - 1)
+    kinds = {
+        "delegate": st.tuples(
+            st.just("delegate"), w, st.sampled_from(_RD_IDS),
+            st.sampled_from(_RD_PARENTS),
+            st.sampled_from(("the holder",) * 4 + _RD_WHO),
+            st.sampled_from(_RD_WHO + ("the delegator",)),
+            st.sampled_from(_RD_SCOPES),
+            st.sampled_from((None, None, 6, 12))),
+        "revoke": st.tuples(
+            st.just("revoke"), w, st.integers(0, 4),
+            st.sampled_from(("the delegator",) * 3 + _RD_WHO),
+            st.sampled_from(("withdrawn", "withdrawn", ""))),
+        "filler": st.tuples(st.just("filler"), w),
+        **_house_ops(st),
+    }
+    ops = _ops(kinds, {"delegate": 5, "revoke": 2, "filler": 3,
+                       "catch_up": 2, "reopen": 1}, "delegate")
+    forge = st.tuples(st.just("forge"), st.just(0),
+                      st.sampled_from(_RD_FORGED))
+    return st.tuples(ops, st.one_of(st.none(), forge)).map(
+        lambda t: t[0] + ([t[1]] if t[1] else []))
+
+
+def _rd_fixed() -> list:
+    """Each grant's edges crossed: bob's grant delegated before and after it
+    ends at seq 8, cat's before and after it begins at seq 4, eve's before
+    and after its revocation at seq 10, and a delegation revoked and
+    revoked again by a writer behind the log. Then each forged record
+    closes a history of its own."""
+    fill = [("filler", 0)] * 3
+    return [
+        *[[("delegate", 0, "d0", "g-fay", "the holder", "walt", "narrow",
+            None), ("filler", 1), ("forge", 0, form)]
+          for form in _RD_FORGED],
+        [("delegate", 0, "d0", "g-cat", "the holder", "walt", "same", None),
+         *fill,
+         ("delegate", 1, "d1", "g-cat", "the holder", "walt", "same", None),
+         ("delegate", 2, "d2", "g-bob", "the holder", "xena", "narrow", 8),
+         ("delegate", 0, "d5", "g-eve", "the holder", "walt", "narrow",
+          None),
+         *fill, *fill,
+         ("delegate", 0, "d3", "g-bob", "the holder", "xena", "narrow",
+          None),
+         ("delegate", 1, "d4", "g-eve", "the holder", "walt", "narrow",
+          None),
+         ("revoke", 2, 0, "the delegator", "withdrawn"),
+         ("revoke", 0, 0, "the delegator", "withdrawn"),
+         ("forge", 0, "a revocation by another than its delegator")],
+        [("delegate", 0, "d0", "g-ann", "the holder", "walt", "same", None),
+         ("delegate", 1, "d0", "g-fay", "the holder", "xena", "narrow", 6),
+         ("revoke", 2, 0, "xena", "withdrawn"),
+         ("delegate", 2, "d1", "g-dan", "the holder", "walt", "same", None),
+         ("delegate", 0, "d2", "g-fay", "the holder", "fay", "same", None),
+         ("delegate", 1, "d3", "g-fay", "the holder", "walt", "wider", None),
+         ("delegate", 2, "d4", "g-ann", "bob", "walt", "same", None),
+         ("forge", 0, "a scope of 257 entries")],
+    ]
+
+
+class _Roles(_Search):
+    refusal = (RL.RoleError,)
+
+    def make(self, log):
+        return RL.RoleDelegations(log, _RD_REG)
+
+    def setup(self, path) -> None:
+        CapabilityLedger(EventLog(path)).load().anoint(actor="root")
+
+    def held(self, p) -> dict:
+        return {"view": p.view.export(),
+                "position": (p._folded_through, p._folded_hash)}
+
+    def position(self, p) -> int:
+        return p._folded_through
+
+    def resolve(self, op, fresh):
+        kind = op[0]
+        if kind == "delegate":
+            _, w, did, parent, actor, principal, scope, until = op
+            if actor == "the holder":
+                g = _RD_REG.get(parent)
+                actor = g.principal if g is not None else "ann"
+            if principal == "the delegator":
+                principal = actor
+            return (kind, w, did, parent, actor, principal,
+                    _rd_scope(parent, scope), until)
+        if kind == "revoke":
+            _, w, i, actor, reason = op
+            ids = sorted(fresh.view.delegations)
+            did = ids[i % len(ids)] if ids else _RD_IDS[i % len(_RD_IDS)]
+            if actor == "the delegator":
+                d = fresh.view.delegations.get(did)
+                actor = d.delegator if d is not None else "ann"
+            return (kind, w, did, actor, reason)
+        return op
+
+    def write(self, p, op) -> None:
+        kind = op[0]
+        if kind == "delegate":
+            _, _, did, parent, actor, principal, scope, until = op
+            p.delegate(actor=actor, delegation_id=did, parent=parent,
+                       principal=principal, scope=scope,
+                       valid_until_seq=until)
+        elif kind == "revoke":
+            _, _, did, actor, reason = op
+            p.revoke(actor=actor, delegation_id=did, reason=reason)
+        elif kind == "filler":
+            # another subsystem's record, written past this projection
+            n = _lines(p.log.path)
+            CapabilityLedger(EventLog(p.log.path)).load().issue(
+                _c_cap(f"f{n}", "ann"), actor="root")
+
+    def catch_up(self, p, route) -> None:
+        if route == "full":
+            p._fold_anchor = None
+        p._fold_new()
+
+    def second(self, path):
+        return reconstruct_subsystems(EventLog(path), roles=_RD_REG)
+
+    def agree(self, fresh, sub, path) -> None:
+        assert not sub.anomalies, sub.anomalies
+        assert {k: (d["parent"], d["delegator"], d["principal"], d["role"],
+                    tuple(d["scope"]), d["seq"], d["valid_until_seq"],
+                    d["revoked_at_seq"])
+                for k, d in sub.role_delegations.items()} == {
+            k: (d.parent, d.delegator, d.principal, d.role, d.scope, d.seq,
+                d.valid_until_seq, d.revoked_at_seq)
+            for k, d in fresh.view.delegations.items()}
+
+    def run(self, d, ops) -> collections.Counter:
+        forged = ops[-1] if ops[-1][0] == "forge" else None
+        n = super().run(d, ops[:-1] if forged else ops)
+        if forged is not None:
+            self.forge(d / "log.jsonl", forged)
+            n["forged"] += 1
+        return n
+
+    def forge(self, path, op) -> None:
+        """A role record the role delegations refuse, appended past them:
+        they refuse the history, on a load and along either route of a
+        catch-up, and the second reader notes the record (AUD-117)."""
+        form = op[2]
+        fresh = self.load(path)
+        live = {k: v for k, v in fresh.view.delegations.items()
+                if v.revoked_at_seq is None}
+        if "revocation" in form and not live:
+            fresh.delegate(actor="fay", delegation_id="dz", parent="g-fay",
+                           principal="walt", scope=["kind:note"])
+            live = {"dz": fresh.view.delegations["dz"]}
+        anchored, whole = self.load(path), self.load(path)
+        log = EventLog(path)
+        body = {"delegation_id": "dx", "parent": "g-fay",
+                "role": RL.VERIFIER, "principal": "xena",
+                "scope": ["kind:note"], "valid_until_seq": None}
+        actor = "fay"
+        if "revocation" in form:
+            did, d = sorted(live.items())[0]
+            payload = {"delegation_id": did, "reason": "withdrawn"}
+            actor = d.delegator
+            if form == "a revocation naming a field more":
+                payload["by"] = actor
+            elif form == "a revocation's reason past 256 characters":
+                payload["reason"] = "r" * 257
+            else:
+                actor = "mallory"
+            ev = log.append(actor=actor, action=RL.ACT_REVOKE, target=did,
+                            payload=payload)
+        else:
+            body.update({
+                "an id past 256 characters": {"delegation_id": "d" * 257},
+                "a principal past 256 characters": {"principal": "x" * 257},
+                "a scope entry past 256 characters": {
+                    "scope": ["kind:" + "n" * 252]},
+                "a scope of 257 entries": {
+                    "scope": sorted(f"kind:k{i:03d}" for i in range(257))},
+                "by another than the holder": {},
+                "wider than its parent": {"scope": ["*"]},
+                "to its delegator": {"principal": "fay"}}[form])
+            if form == "by another than the holder":
+                actor = "mallory"
+            ev = log.append(actor=actor, action=RL.ACT_DELEGATE,
+                            target="dx", payload=body)
+        with pytest.raises(RL.RoleError):
+            self.load(path)
+        with pytest.raises(RL.RoleError):
+            anchored._fold_new()
+        whole._fold_anchor = None
+        with pytest.raises(RL.RoleError):
+            whole._fold_new()
+        sub = self.second(path)
+        assert [a for a in sub.anomalies
+                if a.startswith(f"seq {ev.seq}: ")], (form, sub.anomalies)
+
+
+def test_role_delegations_written_by_several_writers_agree_everywhere(
+        tmp_path_factory):
+    """Wave B. Every writer of the role delegations holds what a load of the
+    history up to its own position holds, after every operation; each
+    delegation and revocation decides as a projection just loaded decides;
+    the second reader folds the delegations a fresh load holds; and a role
+    record the role delegations refuse to read, closing a history, is
+    refused by both readers (AUD-117)."""
+    totals = _search(tmp_path_factory, _Roles(), _rd_history(),
+                     fixed=_rd_fixed())
     assert totals["writes"] and totals["behind"] and totals["forged"], \
         totals

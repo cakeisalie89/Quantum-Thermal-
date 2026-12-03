@@ -58,7 +58,7 @@ git.
 
 ## 2. Findings register
 
-The register holds 116 findings. Severity follows the register's scale: P0 is an
+The register holds 117 findings. Severity follows the register's scale: P0 is an
 authority bypass or integrity failure, P3 is information for the owner.
 
 | ID | Sev | Established | Resolution | In brief |
@@ -179,6 +179,7 @@ authority bypass or integrity failure, P3 is information for the owner.
 | AUD-114 | P3 | REPRODUCED | FIXED | the second reader restated only part of the inference gateway's parse, and held, without a word, a budget, a request or an OK answer the gateway refuses to read |
 | AUD-115 | P3 | REPRODUCED | FIXED | the gateway's budget_usage() and attempts() answered from the position it last read, and after a refused fold; budget_usage() raised KeyError for a budget never granted |
 | AUD-116 | P2 | REPRODUCED | FIXED | a verified read that overlapped another process's append refused the log as torn, and a projection's catch-up kept refusing until it was loaded again |
+| AUD-117 | P3 | REPRODUCED | FIXED | the second reader restated only part of how the role delegations read a delegation and a revocation, and held, without a word, a record they refuse to read |
 
 **How far each is established.** REPRODUCED means shown failing by a
 test or a script; CONFIRMED means established by reading, not executed.
@@ -563,12 +564,13 @@ The audit restored none of it.
 | AUD-114 | The second reader reads a budget, a request and an answer by every rule the gateway reads them by, and holds none of what it reports | `_sub_inference_budget`, `_sub_inference_reserve`, `_sub_inference_result`, `_inf_budget_unreadable`, `_inf_request_unreadable` |
 | AUD-115 | A read answers about the log as it is, and for no position after a refused fold, in the gateway's own words | `InferenceGateway.budget_usage`, `InferenceGateway.attempts` |
 | AUD-116 | A reader refuses what is wrong with the log, not a record another process is still writing | `EventLog.read_verified`, `EventLog._verified_tail`, `EventLog._no_append_in_flight` |
+| AUD-117 | The second reader reads a delegation and a revocation by every rule the role delegations read them by, and holds none of what it reports | `_role_delegation_refusal`, `_role_fold`, `_role_keyholders` |
 
 ## 7. Owner decisions
 
 **Fixable here, and fixed.** AUD-002 to AUD-009, AUD-011 to
 AUD-018, AUD-020 to AUD-034, AUD-036 to AUD-039, and AUD-041 to
-AUD-074, AUD-076 to AUD-078, and AUD-080 to AUD-116. For AUD-011 and AUD-017 the mechanism is what was
+AUD-074, AUD-076 to AUD-078, and AUD-080 to AUD-117. For AUD-011 and AUD-017 the mechanism is what was
 fixed, and it holds where a reader is given a registry. Provisioning the
 production registry is the owner action below.
 
@@ -697,7 +699,7 @@ Each line names its weakest point. No aggregate is given.
 | CI and supply-chain assurance | partial | branch workflows default-deny and pinned; owner settings O-1 to O-9 not done; no release trust root |
 | Readiness to connect a live model | blocked | OD-1, OD-2, OD-6 undecided; no role registry provisioned |
 | Production readiness | not met | keys, witnesses, release root, role authority and human principal are all absent |
-| Merge readiness | not assessed as ready | 791 of 1083 files not reviewed; hosted runs all green at 7a18167 (all eight workflow runs, read from the API); at 549e9a4 and 3ddce54 seven of eight, the container job cut off by its 60-minute budget on slower runners (now 90); at 9a918a1, the commit before the sixteenth pass, all 44 check runs green, read from the API; at cdc047c, the commit before the twenty-seventh, all 44 again, and at 6fe307d, 3b5de26 and 03615b3, the commits before the twenty-eighth, the twenty-ninth and the thirtieth; at d1786f7, the commit before the thirty-first, 39 of 44, three mutation shards stopped at the harness's 300-second bound and with them both aggregates (D-2026-199, D-2026-200); at 7b06655, the commit before the thirty-second, all 44, the two shards that had failed among them |
+| Merge readiness | not assessed as ready | 791 of 1083 files not reviewed; hosted runs all green at 7a18167 (all eight workflow runs, read from the API); at 549e9a4 and 3ddce54 seven of eight, the container job cut off by its 60-minute budget on slower runners (now 90); at 9a918a1, the commit before the sixteenth pass, all 44 check runs green, read from the API; at cdc047c, the commit before the twenty-seventh, all 44 again, and at 6fe307d, 3b5de26 and 03615b3, the commits before the twenty-eighth, the twenty-ninth and the thirtieth; at d1786f7, the commit before the thirty-first, 39 of 44, three mutation shards stopped at the harness's 300-second bound and with them both aggregates (D-2026-199, D-2026-200); at 7b06655, the commit before the thirty-second, all 44, the two shards that had failed among them; at 6009696, the commit before the thirty-third, all 44 again |
 
 ## 9. What remains unknown
 

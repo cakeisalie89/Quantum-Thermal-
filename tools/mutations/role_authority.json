@@ -1,6 +1,6 @@
 {
  "title": "Who may hold a role: grants rooted outside the log, held live, on replay and by the second reader",
- "note": "AUD-011 and AUD-017. Each mutation removes one enforcement point of the role registry (agent_substrate/roles.py) or one of its rules: the authority store's checks on proposing and on each transition, live and on replay; the snapshot a reader holding other grants would restore; the policy, secret and egress issuers; the governed runner's checks where each record is written and on replay; the registry's lifecycle, scope and delegation rules; and the independent reader's restatement. tests/test_role_authority.py holds each.",
+ "note": "AUD-011 and AUD-017. Each mutation removes one enforcement point of the role registry (agent_substrate/roles.py) or one of its rules: the authority store's checks on proposing and on each transition, live and on replay; the snapshot a reader holding other grants would restore; the policy, secret and egress issuers; the governed runner's checks where each record is written and on replay; the registry's lifecycle, scope and delegation rules; and the independent reader's restatement. tests/test_role_authority.py holds each. RR9 to RR17 attack AUD-117, the second reader's restatement of how a delegation and a revocation are read: a name of 1 to 256 characters, a scope of at most 256 entries, a revocation of exactly its fields, and, given the key registry the role registry is bound to, a principal that holds a key there.",
  "suites": [
   "tests/test_role_authority.py"
  ],
@@ -312,6 +312,69 @@
    "find": "            if roles is not None and isinstance(doc, dict):\n                # a version published by no POLICY_OWNER of it is not a",
    "replace": "            if False:\n                # a version published by no POLICY_OWNER of it is not a",
    "rationale": "the second reader binds a promotion to a policy version no owner published"
+  },
+  {
+   "name": "RR9_the_reader_takes_any_delegation_id",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not _role_name(did):\n        return \"a delegation names no id of 1 to 256 characters\"",
+   "replace": "    if not isinstance(did, str) or not did:\n        return \"a delegation names no id of 1 to 256 characters\"",
+   "rationale": "AUD-117. The second reader takes a delegation id of any length, which the role delegations refuse, and with it every load of the history"
+  },
+  {
+   "name": "RR10_the_reader_takes_any_principal_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not _role_name(p[\"principal\"]):",
+   "replace": "    if not isinstance(p[\"principal\"], str) or not p[\"principal\"]:",
+   "rationale": "AUD-117. The second reader takes a delegation to a principal named past 256 characters, which the role delegations refuse"
+  },
+  {
+   "name": "RR11_a_scope_entry_is_any_length",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    ns, sep, rest = value.partition(\":\") if _role_name(value) \\",
+   "replace": "    ns, sep, rest = value.partition(\":\") if isinstance(value, str) \\",
+   "rationale": "AUD-117. A scope entry of any length reads, where the registry module reads one as a name of at most 256 characters"
+  },
+  {
+   "name": "RR12_a_scope_holds_any_number_of_entries",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or len(scope) > _ROLE_MAX_SCOPE\n",
+   "replace": "            or False\n",
+   "rationale": "AUD-117. A delegation's scope of more than 256 entries reads, where the role delegations refuse it"
+  },
+  {
+   "name": "RR13_a_revocation_of_any_shape",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(p, dict) or set(p) != _ROLE_REVOKE_FIELDS:\n        return \"a role.revoke record of the wrong shape\"",
+   "replace": "    if not isinstance(p, dict) or \"delegation_id\" not in p:\n        return \"a role.revoke record of the wrong shape\"",
+   "rationale": "AUD-117. A revocation naming fields besides its two reads, where the role delegations refuse it"
+  },
+  {
+   "name": "RR14_a_revocation_s_reason_is_any_length",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not _role_name(p[\"reason\"]):",
+   "replace": "    if not isinstance(p.get(\"reason\"), str) or not p[\"reason\"]:",
+   "rationale": "AUD-117. A revocation's reason past 256 characters reads, where the role delegations refuse it"
+  },
+  {
+   "name": "RR15_the_reader_asks_no_key",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if why is None and holders is not None \\\n                and p[\"principal\"] not in holders:",
+   "replace": "        if False:",
+   "rationale": "AUD-117. Given the key registry its role registry is bound to, the second reader still takes a delegation to a principal holding no key there, which the role delegations refuse"
+  },
+  {
+   "name": "RR16_the_bound_key_registry_is_never_read",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if want is None or not callable(document):\n        return None",
+   "replace": "    if True:\n        return None",
+   "rationale": "AUD-117. The second reader never reads the key registry its role registry is bound to, and asks no delegation's principal for a key"
+  },
+  {
+   "name": "RR17_any_key_registry_is_taken_for_the_bound_one",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if _sci_json_digest(keys) != want or not isinstance(",
+   "replace": "    if not isinstance(",
+   "rationale": "AUD-117. The key registry this reader holds is taken for the one the role registry is bound to, whatever its digest: a principal holding a key in the bound one and not in this one is refused here and taken by the role delegations"
   }
  ]
 }

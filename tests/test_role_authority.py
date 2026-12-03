@@ -404,6 +404,143 @@ def test_a_forged_delegation_is_refused_on_replay_by_both_readers(tmp_path):
     assert _kind_of(rec.unauthorized[1]) == R.NOT_GRANTED
 
 
+# ---- AUD-117: a role record the delegations cannot read -------------------
+# The role delegations read a delegation's id and principal, and a
+# revocation's reason, as names of 1 to 256 characters; a scope as at most
+# 256 entries, each a name; a revocation as exactly its two fields; and,
+# under a registry bound to a key registry, a delegation's principal as one
+# holding a key there. A record failing any refuses every load of its
+# history. The second reader held each without a word.
+_D2 = {"delegation_id": "d2", "parent": "g-vic", "role": R.VERIFIER,
+       "principal": "xena", "scope": ["kind:note"], "valid_until_seq": None}
+_UNREADABLE_ROLE_RECORDS = [
+    ("an id past 256 characters", R.ACT_DELEGATE,
+     {**_D2, "delegation_id": "d" * 257}),
+    ("a principal past 256 characters", R.ACT_DELEGATE,
+     {**_D2, "principal": "x" * 257}),
+    ("a scope entry past 256 characters", R.ACT_DELEGATE,
+     {**_D2, "scope": ["kind:" + "n" * 252]}),
+    ("a scope of 257 entries", R.ACT_DELEGATE,
+     {**_D2, "scope": sorted(f"kind:k{i:03d}" for i in range(257))}),
+    ("a revocation naming a field more", R.ACT_REVOKE,
+     {"delegation_id": "d1", "reason": "withdrawn", "by": "vic"}),
+    ("a revocation's reason past 256 characters", R.ACT_REVOKE,
+     {"delegation_id": "d1", "reason": "r" * 257}),
+]
+
+
+def _delegated(path) -> EventLog:
+    """vic's grant delegated once, to walt, at seq 0."""
+    log = EventLog(path)
+    R.RoleDelegations(log, _reg()).load().delegate(
+        actor="vic", delegation_id="d1", parent="g-vic", principal="walt",
+        scope=["kind:note"])
+    return log
+
+
+@pytest.mark.parametrize("case, action, payload", _UNREADABLE_ROLE_RECORDS,
+                         ids=[c[0] for c in _UNREADABLE_ROLE_RECORDS])
+def test_a_role_record_the_delegations_cannot_read_is_refused_by_both_readers(
+        case, action, payload, tmp_path):
+    log = _delegated(tmp_path / "log.jsonl")
+    log.append(actor="vic", action=action, target="d", payload=payload)
+    with pytest.raises(R.RoleError, match="seq 1"):
+        R.RoleDelegations(EventLog(log.path), _reg()).load()
+    sub = reconstruct_subsystems(log, roles=_reg())
+    assert [a for a in sub.anomalies if a.startswith("seq 1:")], (
+        case, sub.anomalies)
+    rec = reconstruct(log, roles=_reg())
+    assert [u for u in rec.unauthorized if u.startswith("seq 1:")], (
+        case, rec.unauthorized)
+
+
+def test_a_role_record_at_the_bounds_is_read_by_both(tmp_path):
+    """CONTROL: an id, a principal, a scope entry and a reason of 256
+    characters, and a scope of 256 entries, are read by both readers."""
+    log = _delegated(tmp_path / "log.jsonl")
+    for did, principal, scope in (
+            ("d" * 256, "xena", ["kind:note"]),
+            ("d3", "x" * 256, ["kind:note"]),
+            ("d4", "xena", ["kind:" + "n" * 251]),
+            ("d5", "xena", sorted(f"kind:k{i:03d}" for i in range(256)))):
+        log.append(actor="vic", action=R.ACT_DELEGATE, target="d",
+                   payload={**_D2, "delegation_id": did,
+                            "principal": principal, "scope": scope})
+    log.append(actor="vic", action=R.ACT_REVOKE, target="d1",
+               payload={"delegation_id": "d1", "reason": "r" * 256})
+    held = R.RoleDelegations(EventLog(log.path), _reg()).load()
+    assert len(held.view.delegations) == 5
+    assert reconstruct_subsystems(log, roles=_reg()).anomalies == []
+    assert reconstruct(log, roles=_reg()).unauthorized == []
+
+
+def _keyed(tmp_path, *, holders, bound):
+    """A history begun by owner under a key registry of ``holders``, and a
+    role registry granting bob a VERIFIER grant he may delegate, bound to the
+    key registry of ``bound``."""
+    keys = pr.KeyRegistry([s.registered() for s in holders],
+                          allow_test_keys=True)
+    bound_keys = pr.KeyRegistry([s.registered() for s in bound],
+                                allow_test_keys=True)
+    reg = R.RoleRegistry(
+        [_g("g-bob", "bob", R.VERIFIER, ["kind:note"], may_delegate=True)],
+        principals=bound_keys.principals,
+        key_registry=pr.registry_digest(bound_keys.to_document()))
+    att = pr.Attestations(tmp_path / "log.attestations.jsonl")
+    auth = pr.Authenticator(att, keys)
+    log = EventLog(tmp_path / "log.jsonl", authenticator=auth)
+    pr.begin_history(log, att, OWNER)
+    return log, att, auth, reg
+
+
+def _bob_delegates_to(log, att, principal):
+    pr.signed_append(log, att, BOB, action=R.ACT_DELEGATE, target="d1",
+                     payload={"delegation_id": "d1", "parent": "g-bob",
+                              "role": R.VERIFIER, "principal": principal,
+                              "scope": ["kind:note"],
+                              "valid_until_seq": None})
+
+
+def test_a_delegation_to_a_principal_holding_no_key_is_refused_by_both(
+        tmp_path):
+    """Under a role registry bound to a key registry, the second reader
+    given that key registry reads its principals from its document, and
+    notes a delegation to one holding no key there; one to a holder it
+    reads."""
+    log, att, auth, reg = _keyed(tmp_path, holders=(OWNER, BOB, CAROL),
+                                 bound=(OWNER, BOB, CAROL))
+    _bob_delegates_to(log, att, "zed")
+    with pytest.raises(R.RoleError, match="holds no key"):
+        R.RoleDelegations(EventLog(log.path, authenticator=auth), reg).load()
+    sub = reconstruct_subsystems(log, roles=reg, authenticator=auth)
+    assert [a for a in sub.anomalies if "holds no key" in a], sub.anomalies
+    rec = reconstruct(log, roles=reg, authenticator=auth)
+    assert [u for u in rec.unauthorized if "holds no key" in u], (
+        rec.unauthorized)
+
+    again = tmp_path / "again"
+    again.mkdir()
+    log, att, auth, reg = _keyed(again, holders=(OWNER, BOB, CAROL),
+                                 bound=(OWNER, BOB, CAROL))
+    _bob_delegates_to(log, att, "carol")
+    R.RoleDelegations(EventLog(log.path, authenticator=auth), reg).load()
+    assert reconstruct_subsystems(log, roles=reg,
+                                  authenticator=auth).anomalies == []
+
+
+def test_a_key_registry_other_than_the_one_bound_is_not_asked(tmp_path):
+    """CONTROL: the key registry this reader holds is not the one the role
+    registry names, so who holds a key there says nothing about who holds
+    one in the registry the roles are bound to. Carol holds a key in that
+    one and not in this one, and a delegation to her is read by both."""
+    log, att, auth, reg = _keyed(tmp_path, holders=(OWNER, BOB),
+                                 bound=(OWNER, BOB, CAROL))
+    _bob_delegates_to(log, att, "carol")
+    R.RoleDelegations(EventLog(log.path, authenticator=auth), reg).load()
+    assert reconstruct_subsystems(log, roles=reg,
+                                  authenticator=auth).anomalies == []
+
+
 def test_a_revoked_delegation_authorizes_nothing_after_it(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
     ledger = R.RoleDelegations(log, _reg()).load()

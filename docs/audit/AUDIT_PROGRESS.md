@@ -8202,3 +8202,183 @@ Each of this pass's changes was written and reviewed as a diff.
 - How often a reader met a half-written line before this pass. The new
   tests hold the writer between two halves; the thirtieth pass's lanes
   met it once.
+
+### Stage 5, thirty-third pass: the role delegations held to a full load (Wave B, part 12; AUD-117)
+
+Wave B of the campaign is memory and replay. This pass holds the role
+delegations (`roles.RoleDelegations`) to a load of their history from
+several writers. A holder of a registry grant that may be delegated
+passes a narrower copy of it to another principal in the log, and
+revokes it there; each is decided against the history it is written
+onto. Reading the second reader's role rules beside the role
+delegations' found AUD-117, which is fixed. The search, written after,
+fails at 6009696 only at its closing step, on AUD-117.
+
+Hosted CI at 6009696, read at 10:13 UTC on 3 December: all 44 check runs
+completed and passed, so Gate I is met at 6009696. The shard holding
+`agent_cross_process`, with the thirty-second pass's X13 to X23, passed
+in 103 minutes in the push run and 85 in the pull request's. The sixteen
+mutation shards took 24 to 105 minutes.
+
+**The search.** `tests/test_agent_writers.py` gains a twelfth search,
+`_Roles`. Its three writers are role delegations under one registry of
+seven grants:
+
+- ann's VERIFIER over `kind:note`, which she may delegate;
+- bob's PROPOSER over `kind:*`, which ends at seq 8;
+- cat's PROMOTER over `kind:note` and `tool:t1`, which begins at seq 4;
+- dan's VERIFIER over `kind:*`, which he may not delegate;
+- eve's EXECUTOR over `tool:*`, revoked at seq 10;
+- fay's VERIFIER over `kind:*`, open;
+- owner's POLICY_OWNER over `policy:p1`, a root role.
+
+The writers delegate grants, by their holders and by others, of grants
+that may be delegated, of one that may not, of a root role and of none;
+to the delegator and to others; narrower than the parent, as wide,
+wider and elsewhere; to end before the parent ends, after it, and
+never. They revoke delegations, by their delegators and by others, once
+and again, and with no reason. Another subsystem's records, capability
+grants by the capability ledger's root, fall between them and carry the
+log across each grant's edges. A fixed history crosses each edge: bob's
+grant delegated before and after it ends, cat's before and after it
+begins, eve's before and after its revocation, and a delegation revoked
+again by a writer behind the log. A history may close with one of ten
+role records the role delegations refuse: AUD-117's six, and four the
+second reader already refused. A fixed history closes with each.
+
+After every operation each writer holds what a load up to its own
+position holds, and each write decides as a projection just loaded
+decides. The second reader notes nothing on a history the role
+delegations load, and folds the delegations a fresh load holds. It now
+reports them (`role_delegations`).
+
+On the test's seeds the search makes 1,734 writes, 576 of them by a
+writer behind the log, with 346 catch-ups, 152 reopens and 87 closing
+forgeries. It writes 109 delegations, 17 revocations and 494 records of
+the other subsystem, and refuses 1,114:
+
+- 297 delegations by another than the grant's holder;
+- 207 revocations of a delegation never made;
+- 161 delegations wider than their parent;
+- 133 to the delegator itself;
+- 109 of a grant that may not be delegated;
+- 72 naming no grant of the registry;
+- 42 of a grant before it begins;
+- 33 of an id already made;
+- 31 revocations by another than the delegator;
+- 25 outlasting their parent;
+- 2 of a revoked grant, 1 of an ended grant, and 1 revocation of a
+  delegation already revoked.
+
+**AUD-117 (P3), fixed.** The role delegations read a delegation's id
+and principal, and a revocation's reason, as names of 1 to 256
+characters; a scope as at most 256 entries, each a name; a revocation as
+exactly its two fields; and, under a registry bound to a key registry, a
+delegation's principal as one holding a key there. A record failing any
+of these refuses every load of its history. The second reader asked an
+id, a principal and a reason only to be strings that are not empty, a
+scope entry only its form, a scope not its length and a revocation not
+its fields. It never asked whether a principal holds a key. At 6009696
+each of seven such records, appended past the role delegations, refused
+their load, and the second reader reported nothing.
+
+It now holds an id, a principal, a reason and a scope entry to a name of
+1 to 256 characters, a scope to at most 256 entries, and a revocation to
+exactly its two fields. It reads a role registry through its document,
+which names the key registry the registry is bound to by digest and not
+its principals. So, given a key registry -- through its authenticator,
+or its log's -- whose document has that digest, it reads the principals
+from that document, and refuses a delegation to one holding no key.
+
+**Tests.** In `tests/test_role_authority.py`:
+
+- each of six forms, appended past the role delegations, refuses their
+  load and is noted by both of the second reader's replays, the
+  subsystems' and the records';
+- under a role registry bound to a key registry, a delegation to a
+  principal holding no key is refused by the role delegations and noted
+  by the second reader given that key registry; one to a holder is read
+  by both;
+- a control: an id, a principal, a scope entry and a reason of 256
+  characters, and a scope of 256 entries, are read by both;
+- a control: a key registry other than the one the roles are bound to is
+  not asked. Carol holds a key in the bound one and not in this one, and
+  a delegation to her is read by both.
+
+The six forms and the key-holder test, seven cases, fail at 6009696, and
+the two controls pass there; all pass here. The search, at 6009696 with
+only the second reader's report of its delegations added, fails at its
+closing step on an id of 257 characters. With only the four forgeries
+the second reader already refused closing its histories, it passes
+there.
+
+**Mutations.** Added to `role_authority`, whose suite is that module:
+
+- RR9 and RR10: an id, or a principal, of any length;
+- RR11 and RR12: a scope entry of any length, or a scope of any number
+  of entries;
+- RR13 and RR14: a revocation naming any fields, or a reason of any
+  length;
+- RR15: a principal holding no key, given the key registry the roles are
+  bound to;
+- RR16: the bound key registry never read;
+- RR17: any key registry taken for the bound one.
+
+**Mutation runs.** On this pass's code:
+
+- `role_authority`, run whole: 53 of 53 killed, in 273 seconds, each of
+  RR9 to RR17 by a test written for it;
+- every entry on `agent_substrate/reconstruct.py` in the 36 other specs
+  that hold one: 529 entries in 76 parts, in four lanes, each in its own
+  worktree, all killed by a named test.
+
+In all, 582 entries ran and all were killed, none by the harness's
+bound. After every part the sources were restored byte-identical,
+verified by re-hashing, and no tree was left changed. The lanes ran on a
+tree verified by its hash before every part. It differs from this
+commit's code in two files no lane's part reads: `role_authority.json`,
+whose RR12 first replaced its line with nothing, which the harness
+refused before running anything, and now with `or False`; and
+`tests/test_agent_writers.py`, whose fixed history now delegates eve's
+grant before its revocation. `role_authority` was then run whole on this
+commit's code.
+
+**Read.** At 6009696:
+
+- `agent_substrate/roles.py`, all 763 lines, written by the audit and
+  read for the rules the second reader restates;
+- of `agent_substrate/reconstruct.py`, the role restatement from its
+  constants to `_role_fold`, the three readers' registry reads and role
+  folds, and `_governed_problem`;
+- of `agent_substrate/principals.py`, `KeyRegistry`'s principals and
+  document;
+- the governed runner's `_role_refusal` and its registry read;
+- of `tests/test_role_authority.py`, its helpers, its delegation tests
+  and the authenticated promotion test;
+- `role_authority`'s note, suites and entries, and the shard tool's
+  weights.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- A role registry built in code may be bound to principals without its
+  document naming a key registry. A second reader given that registry
+  asks no delegation's principal for a key. Without authentication a
+  name is only a name, as the registry module states.
+- The second reader's parse of a registry document restates less than
+  the registry module's own: a grant's id, principal and reason as
+  names, its exact fields, an end before its start, and a revocation's
+  position and reason together. Every reader in the repository is given
+  a registry object, which the module has already parsed, so the two
+  readers read the same grants. Only a raw document passed to the second
+  reader would differ.
+
+**What is not established.**
+
+- The governed task projection's decided writes are not held to a load
+  of their history from several writers.
+- The search runs without authentication or a key registry, so the key
+  rule is held by the unit tests above and not by the search.
+- Which histories a search draws moves with its source; the counts above
+  are for this source.

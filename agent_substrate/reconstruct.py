@@ -789,6 +789,17 @@ _TASK_ROLE_BEHIND = {"SUBMITTER": "PROPOSER", "WORKER": "EXECUTOR",
 _ROLE_DELEGATION_FIELDS = frozenset({"delegation_id", "parent", "role",
                                      "principal", "scope",
                                      "valid_until_seq"})
+#: A revocation names exactly these (AUD-117).
+_ROLE_REVOKE_FIELDS = frozenset({"delegation_id", "reason"})
+#: The registry module's bounds, restated (AUD-117): an id, a principal, a
+#: reason and a scope entry are each a name of 1 to 256 characters, and a
+#: scope holds at most 256 entries.
+_ROLE_MAX_NAME = 256
+_ROLE_MAX_SCOPE = 256
+
+
+def _role_name(value) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= _ROLE_MAX_NAME
 
 
 def _role_seq(value) -> bool:
@@ -799,7 +810,7 @@ def _role_seq(value) -> bool:
 def _role_entry_ok(value) -> bool:
     if value == "*":
         return True
-    ns, sep, rest = value.partition(":") if isinstance(value, str) \
+    ns, sep, rest = value.partition(":") if _role_name(value) \
         else ("", "", "")
     return bool(sep) and ns in _ROLE_NAMESPACES and bool(rest)
 
@@ -833,6 +844,28 @@ def _roles_read(doc) -> tuple:
                         f"{g['role']}, which only the root gives")
         grants[g["grant_id"]] = g
     return grants, None
+
+
+def _role_keyholders(roles, authenticator):
+    """Who holds a key in the key registry ``roles`` is bound to (AUD-117):
+    the principals of that key registry's document, when this reader was
+    given a key registry -- through ``authenticator`` -- whose document has
+    the digest the role registry's document names. None when it names none,
+    or this reader holds none at that digest; then who holds a key is not
+    asked here."""
+    doc = roles.to_document() if hasattr(roles, "to_document") else roles
+    want = doc.get("key_registry") if isinstance(doc, dict) else None
+    document = getattr(getattr(authenticator, "registry", None),
+                       "to_document", None)
+    if want is None or not callable(document):
+        return None
+    keys = document()
+    if _sci_json_digest(keys) != want or not isinstance(
+            keys.get("keys"), list):
+        return None
+    return frozenset(k["principal"] for k in keys["keys"]
+                     if isinstance(k, dict)
+                     and isinstance(k.get("principal"), str))
 
 
 def _role_lapse(g: dict, seq: int):
@@ -918,8 +951,8 @@ def _role_delegation_refusal(grants: dict, delegations: dict, actor, p,
     if not isinstance(p, dict) or set(p) != _ROLE_DELEGATION_FIELDS:
         return "a role.delegate record of the wrong shape"
     did = p["delegation_id"]
-    if not isinstance(did, str) or not did:
-        return "a delegation names no id"
+    if not _role_name(did):
+        return "a delegation names no id of 1 to 256 characters"
     if did in delegations:
         return f"delegation {did!r} is made a second time"
     parent = grants.get(p["parent"]) if isinstance(p["parent"], str) \
@@ -937,12 +970,14 @@ def _role_delegation_refusal(grants: dict, delegations: dict, actor, p,
         return f"grant {p['parent']!r} does not hold here: {lapse[1]}"
     if p["role"] != parent["role"]:
         return f"delegation {did!r} names another role than its parent's"
-    if not isinstance(p["principal"], str) or not p["principal"]:
-        return f"delegation {did!r} names no principal"
+    if not _role_name(p["principal"]):
+        return (f"delegation {did!r} names no principal of 1 to 256 "
+                "characters")
     if p["principal"] == actor:
         return f"{actor!r} delegates {parent['role']} to itself"
     scope = p["scope"]
     if (not isinstance(scope, list) or not scope
+            or len(scope) > _ROLE_MAX_SCOPE
             or not all(_role_entry_ok(x) for x in scope)
             or scope != sorted(set(scope))):
         return f"delegation {did!r}: a scope is a sorted list of entries"
@@ -963,12 +998,19 @@ def _role_delegation_refusal(grants: dict, delegations: dict, actor, p,
     return None
 
 
-def _role_fold(grants: dict, delegations: dict, ev, p) -> str | None:
+def _role_fold(grants: dict, delegations: dict, ev, p,
+               holders=None) -> str | None:
     """Fold a role record into ``delegations``; the refusal if it is one
-    these rules refuse, which is then not folded."""
+    these rules refuse, which is then not folded. ``holders``, when not
+    None, are the principals the role registry is bound to
+    (:func:`_role_keyholders`)."""
     if ev.action == "role.delegate":
         why = _role_delegation_refusal(grants, delegations, ev.actor, p,
                                        ev.seq)
+        if why is None and holders is not None \
+                and p["principal"] not in holders:
+            why = (f"{p['principal']!r} holds no key in the key registry "
+                   "the role registry is bound to")
         if why is None:
             delegations[p["delegation_id"]] = {
                 "delegation_id": p["delegation_id"], "parent": p["parent"],
@@ -977,7 +1019,9 @@ def _role_fold(grants: dict, delegations: dict, ev, p) -> str | None:
                 "seq": ev.seq, "valid_until_seq": p["valid_until_seq"],
                 "revoked_at_seq": None}
         return why
-    did = p.get("delegation_id") if isinstance(p, dict) else None
+    if not isinstance(p, dict) or set(p) != _ROLE_REVOKE_FIELDS:
+        return "a role.revoke record of the wrong shape"
+    did = p["delegation_id"]
     d = delegations.get(did) if isinstance(did, str) else None
     if d is None:
         return f"a revocation names delegation {did!r}, never made"
@@ -986,8 +1030,8 @@ def _role_fold(grants: dict, delegations: dict, ev, p) -> str | None:
                 f"{d['delegator']!r}")
     if d["revoked_at_seq"] is not None:
         return f"delegation {did!r} was already revoked"
-    if not isinstance(p.get("reason"), str) or not p["reason"]:
-        return "a revocation says why"
+    if not _role_name(p["reason"]):
+        return "a revocation says why, in 1 to 256 characters"
     d["revoked_at_seq"] = ev.seq
     return None
 
@@ -1285,8 +1329,11 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
     # from its document, and the delegations from the history, restated.
     role_grants: dict = {}
     delegations: dict = {}
+    holders = None
     if roles is not None:
         role_grants, problem = _roles_read(roles)
+        holders = _role_keyholders(roles, authenticator or getattr(
+            log, "authenticator", None))
         if problem is not None:
             out.unauthorized.append(
                 f"{problem}: none of the history's events is folded")
@@ -1325,7 +1372,7 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
         rid = p.get("record_id")
 
         if roles is not None and action in ("role.delegate", "role.revoke"):
-            why = _role_fold(role_grants, delegations, ev, p)
+            why = _role_fold(role_grants, delegations, ev, p, holders)
             if why is not None:
                 out.unauthorized.append(f"seq {ev.seq}: {why}; not applied")
             out.foreign_events += 1
@@ -1684,8 +1731,11 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
         events = []
     role_grants: dict = {}
     delegations: dict = {}
+    holders = None
     if roles is not None:
         role_grants, problem = _roles_read(roles)
+        holders = _role_keyholders(roles, authenticator or getattr(
+            log, "authenticator", None))
         if problem is not None:
             out.unauthorized.append(
                 f"{problem}: none of the history's events is folded")
@@ -1715,7 +1765,8 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
         if ev.seq in unsigned:
             continue
         if roles is not None and action in ("role.delegate", "role.revoke"):
-            why = _role_fold(role_grants, delegations, ev, ev.payload)
+            why = _role_fold(role_grants, delegations, ev, ev.payload,
+                             holders)
             if why is not None:
                 out.unauthorized.append(f"seq {ev.seq}: {why}; not applied")
             out.foreign_events += 1
@@ -2039,6 +2090,9 @@ class SubsystemReconstruction:
     inference_attempts: dict = field(default_factory=dict)
     #: idempotency key -> the request first granted under it
     inference_keys: dict = field(default_factory=dict)
+    #: delegation id -> the delegation as this reader folded it, with its
+    #: revocation's position, when it was given a role registry (AUD-117)
+    role_delegations: dict = field(default_factory=dict)
     #: research id -> ``{"kind", "status", "body", "basis"}`` (Gate C):
     #: objectives, hypotheses and observations as this reader rebuilt them.
     research: dict = field(default_factory=dict)
@@ -2208,12 +2262,16 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
         events = []
     role_grants: dict = {}
     delegations: dict = {}
+    holders = None
     if roles is not None:
         role_grants, problem = _roles_read(roles)
+        holders = _role_keyholders(roles, authenticator or getattr(
+            log, "authenticator", None))
         if problem is not None:
             out.anomalies.append(
                 f"{problem}: none of the history's events is folded")
             events = []
+    out.role_delegations = delegations
     # A scientific record's state here is the one the record replay gives
     # it (AUD-111): only a create or a transition reconstruct() takes is
     # read. Read as the log left it, a record.transition anyone appended
@@ -2267,7 +2325,7 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
         p = ev.payload if isinstance(ev.payload, dict) else {}
         a = ev.action
         if roles is not None and a in ("role.delegate", "role.revoke"):
-            why = _role_fold(role_grants, delegations, ev, p)
+            why = _role_fold(role_grants, delegations, ev, p, holders)
             if why is not None:
                 _note(out, ev, f"{why}; not applied")
         elif a == "scheduler.enqueue":

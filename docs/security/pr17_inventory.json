@@ -2348,6 +2348,7 @@
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
+     "tests/test_agent_writers.py",
      "tests/test_assurance_package.py",
      "tests/test_authenticated_history.py",
      "tests/test_egress_perimeter.py",

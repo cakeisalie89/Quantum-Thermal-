@@ -3871,6 +3871,38 @@
    "mutations": [
     "tools/mutations/agent_cross_process.json: X13 to X23"
    ]
+  },
+  {
+   "id": "AUD-117",
+   "title": "The second reader restated only part of how the role delegations read a delegation and a revocation: a record they refuse to read, and every load of its history with it, it held without a word",
+   "severity": "P3",
+   "subsystem": "second reader (role delegations)",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_role_delegation_refusal, _role_fold, _role_entry_ok, and _role_name and _role_keyholders"
+    }
+   ],
+   "behavior": "The role delegations read a delegation's id and principal, and a revocation's reason, as names of 1 to 256 characters; a scope as at most 256 entries, each a name; a revocation as exactly its two fields; and, under a registry bound to a key registry, a delegation's principal as one holding a key there. A record failing any of these refuses every load of its history. The second reader asked an id, a principal and a reason only to be strings that are not empty, a scope entry only its form, a scope not its length and a revocation not its fields, and never asked whether a principal holds a key.",
+   "invariant": "The second reader refuses a role record by every rule the role delegations read it by, in its own words, and holds none of what it reports (AUD-105, AUD-107, AUD-114).",
+   "mechanism": "The restatement was written for the delegation's rules of authority -- the parent, its holder, its lapse, the widening of a scope -- and not for its parse. Found reading the second reader's role rules beside RoleView's for the role delegations' Wave B search.",
+   "reproduction": "scratchpad probe_af1.py, at 6009696; and seven cases in tests/test_role_authority.py, failing at 6009696",
+   "observed": "At 6009696, each of seven records appended past the role delegations -- an id or a principal of 300 characters, a principal holding no key, a scope entry of 300 characters, a scope of 300 entries, a revocation naming a field more, and a revocation's reason of 300 characters -- made RoleDelegations.load() raise RoleError, and reconstruct_subsystems() reported no anomaly.",
+   "expected": "Each such record is refused by both readers, and noted by the second, which does not fold it.",
+   "correction": "The second reader holds an id, a principal, a reason and a scope entry to a name of 1 to 256 characters, a scope to at most 256 entries, and a revocation to exactly its two fields. Given a key registry -- through its authenticator, or its log's -- whose document has the digest the role registry's document names, it reads that key registry's principals from the document and refuses a delegation to a principal holding no key. It now reports the delegations it folded (role_delegations), which the Wave B search compares with a fresh load's.",
+   "regression_tests": [
+    "tests/test_role_authority.py::test_a_role_record_the_delegations_cannot_read_is_refused_by_both_readers",
+    "tests/test_role_authority.py::test_a_role_record_at_the_bounds_is_read_by_both",
+    "tests/test_role_authority.py::test_a_delegation_to_a_principal_holding_no_key_is_refused_by_both",
+    "tests/test_role_authority.py::test_a_key_registry_other_than_the_one_bound_is_not_asked",
+    "tests/test_agent_writers.py::test_role_delegations_written_by_several_writers_agree_everywhere"
+   ],
+   "residual_risk": "A role registry bound to principals in code, with no key registry named in its document, or read by a second reader given no key registry at that digest, has no key asked of a delegation's principal there; without authentication a name is only a name, as the registry module states. The registry document's own parse is restated as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/role_authority.json: RR9 to RR17"
+   ]
   }
  ]
 }
