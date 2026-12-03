@@ -1,6 +1,6 @@
 {
  "title": "Harness completion status and hosted-evidence attachment",
- "note": "HS1-HS15: the derived status refusing COMPLETE (stale or absent evidence, residual gaps, classifications, unclassified elements, audits, facts, external-blocker attribution, stale documents, --require-complete); AE1-AE6: the evidence tool refusing runs that are not green on exactly the commit, and digesting the commit's tree rather than the working tree.",
+ "note": "HS1-HS15: the derived status refusing COMPLETE (stale or absent evidence, residual gaps, classifications, unclassified elements, audits, facts, external-blocker attribution, stale documents, --require-complete); AE1-AE6: the evidence tool refusing runs that are not green on exactly the commit, and digesting the commit's tree rather than the working tree. AE7 attacks AUD-124: a commit the clone lacks is refused, not digested as every file absent.",
  "suites": [
   "tests/test_harness_status.py"
  ],
@@ -151,6 +151,13 @@
    "find": "        if row is None:\n            raise EvidenceRefused(f\"no row {rid}\")\n",
    "replace": "        if row is None:\n            continue\n",
    "rationale": "a misspelt row id is silently skipped"
+  },
+  {
+   "name": "AE7_a_commit_the_clone_lacks_is_digested_as_absent",
+   "path": "tools/attach_hosted_evidence.py",
+   "find": "        raise EvidenceRefused(f\"{commit} is not in this clone\")",
+   "replace": "        return (lambda p: None, lambda p: [])",
+   "rationale": "AUD-124. a commit the clone does not hold is read as every file absent, and that digest is recorded as what the runs tested"
   }
  ]
 }

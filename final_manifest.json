@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 464388,
-      "sha256": "45c6ac1ea9d7b7833fb77f49b46e07a14f156d8fab2dba6edbca247c92096d79"
+      "size_bytes": 472563,
+      "sha256": "4904033a2d33d6435d364dce898af7e7d5ea8eeec2878541cd1b6c198f8b1f25"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 68229,
-      "sha256": "ee1bccd3e0292e82f09cc6286732540e10ac142d088aba46fc853a0215ed3122"
+      "size_bytes": 69096,
+      "sha256": "940ba47f1ee30307b857a23989bbfd43457cd79e84b09c0bc2bc1b2ac09f7cd9"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 437300,
-      "sha256": "3241181207b810e5af9ba3f9eb072a0132d15accdde41c6e3311ee114a8da612"
+      "size_bytes": 445708,
+      "sha256": "692bde5ed529439d3cb877cc9abeb8d6ef15062bf03cea32a95219746f9dc7c5"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 617124,
-      "sha256": "b4cc748e93710151dd6676ca1da284e9f886fa580ebf442d4a8dd119382c6f7d"
+      "size_bytes": 620971,
+      "sha256": "840d288973dfcb395a371dd08d713ba262774ecb99690e40ba6746fdb7a760ec"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "16660d7984e7e7fcecb5f827c720f5ff38fc760ae474318c4a58d5eb9419ec41"
+      "sha256": "919d512b72d86251b6dcd5537d4120970eb74c5b25b4e91b87151990d28828bd"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "e60a222fac92be3b82d29793f6bbba141798343c58b146581d177fbe8d0f9104"
+      "sha256": "f4c9234da918687822e3bcf6a40ad99327d77b519d6e350a1eeb6c1d3b798e56"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1759,8 +1759,8 @@
     },
     {
       "filename": "tests/test_completion_matrix.py",
-      "size_bytes": 55024,
-      "sha256": "0a74efd9929f6843e1a976d6c0a3e145371b47b54906cc23b733f4960c033279"
+      "size_bytes": 57682,
+      "sha256": "2925611c1929bad24b66d75083c3fc20c1d0b6d898658caf39959e7e3e246a2c"
     },
     {
       "filename": "tests/test_composed_campaigns.py",
@@ -1924,8 +1924,8 @@
     },
     {
       "filename": "tests/test_harness_status.py",
-      "size_bytes": 14818,
-      "sha256": "a6ee3e8098b3debeda17f294de7176c02510c22d60b03288d14a49fc88cca1df"
+      "size_bytes": 15978,
+      "sha256": "0997fa57865005ab7a2e8fe9309b99be391fac91497122246ceb6a204598a5f0"
     },
     {
       "filename": "tests/test_hdf5_bundle.py",
@@ -2154,8 +2154,8 @@
     },
     {
       "filename": "tests/test_readiness_matrix.py",
-      "size_bytes": 8517,
-      "sha256": "696c7f3b40ce6aeeb6c028b140959bc7efdc0a2fd9c5b4efa847057df33c0454"
+      "size_bytes": 10803,
+      "sha256": "09aea988e91e94467821ecdaa1352f6070d78d3cf25c89b2a32ecfc923b2bad6"
     },
     {
       "filename": "tests/test_refused_fold.py",
@@ -2424,8 +2424,8 @@
     },
     {
       "filename": "tests/test_workflow_exit_checks.py",
-      "size_bytes": 5034,
-      "sha256": "102ad41abd9b6638290be69bdfcdc0fff1d619856a9c83fa42de5e5c0c9cabd5"
+      "size_bytes": 6435,
+      "sha256": "a419b6b5d52848da5a8837d8b5250feede76e285a089bd7082002e8f00819a44"
     },
     {
       "filename": "tests/test_workflow_generic.py",
@@ -2449,8 +2449,8 @@
     },
     {
       "filename": "tools/attach_hosted_evidence.py",
-      "size_bytes": 5542,
-      "sha256": "94fe3bead6057815a3ed97f8f49eb0b2cd67217e2e7e4b08e722a25369dc8aae"
+      "size_bytes": 5307,
+      "sha256": "71053c4bcab83204954c64759fb6f0018d409ec88217c1ad1037360cd77805d1"
     },
     {
       "filename": "tools/audit_ledger.py",
@@ -2479,8 +2479,8 @@
     },
     {
       "filename": "tools/completion_matrix.py",
-      "size_bytes": 36490,
-      "sha256": "a942cbddba14a03cf8476a8dac6d7f81fc3f92bae8851f7aec74e7a07f8fc007"
+      "size_bytes": 40038,
+      "sha256": "46002134fce8cf5e73638c960b78240044b0e480a31248df15cf1b3511d757ef"
     },
     {
       "filename": "tools/confinement_probe.py",
@@ -2834,8 +2834,8 @@
     },
     {
       "filename": "tools/mutations/ci_authority.json",
-      "size_bytes": 19693,
-      "sha256": "c7722206ce8b36341c24366bd730497e56fe35d028740f2d9ba64d1079ce6ed1"
+      "size_bytes": 20625,
+      "sha256": "569232b52f77f7881beed81f67b5682ce8e49c249b5de05a5ac5baafb3563acd"
     },
     {
       "filename": "tools/mutations/claim_check.json",
@@ -2854,8 +2854,8 @@
     },
     {
       "filename": "tools/mutations/completion_matrix.json",
-      "size_bytes": 11633,
-      "sha256": "49d119bb610a61ad023f3eb3590fd5ed682250188ae2e65fc23536f4e93ad7c3"
+      "size_bytes": 12969,
+      "sha256": "3bd172235f6bc9d3f4dc898227773195788a931dbc528bfb091cf537abd975ca"
     },
     {
       "filename": "tools/mutations/composed_campaigns.json",
@@ -3014,8 +3014,8 @@
     },
     {
       "filename": "tools/mutations/harness_status.json",
-      "size_bytes": 7075,
-      "sha256": "4d3c916353452a1780bb491a7f1fcda9dc0d9451942b66302fe4c14d244c79b1"
+      "size_bytes": 7573,
+      "sha256": "c27be5746d2d759a6b140a2912ce9c08c1b97d1fe9e493b926cce8948af2097b"
     },
     {
       "filename": "tools/mutations/hdf5_bundle.json",
@@ -3159,8 +3159,8 @@
     },
     {
       "filename": "tools/mutations/readiness.json",
-      "size_bytes": 4753,
-      "sha256": "9c0c6948b3fbbeecc4d2321c2ac4c77afc056628d023a25463b9923d3994f8f6"
+      "size_bytes": 5637,
+      "sha256": "8795d6e6d3ff559d88187acd52358b8edbc9d215773f27320324a93caa6cc47f"
     },
     {
       "filename": "tools/mutations/replay_origin_view.json",
@@ -3414,8 +3414,8 @@
     },
     {
       "filename": "tools/readiness.py",
-      "size_bytes": 11213,
-      "sha256": "e63bf442cd4a266b92a3dba6aa3a28f9935d50f7003944b7b527b8bc5339a1b5"
+      "size_bytes": 12780,
+      "sha256": "01faa22cc655187dc89fb8c47b1ebfe9c7a51d1cd5906d99a5e7b56167751bbb"
     },
     {
       "filename": "tools/repo_content_audit.py",
@@ -3489,8 +3489,8 @@
     },
     {
       "filename": "tools/workflow_contract.py",
-      "size_bytes": 48681,
-      "sha256": "70300f81286fadca736c1a33388254d52c6f0e958bb6c2ffb4df592f58b8678c"
+      "size_bytes": 50039,
+      "sha256": "adf6a8e24995d7b2661c5f5f9972dd60afee467ddc71f5eda3e43cdfe8f7d9f0"
     },
     {
       "filename": "typecheck_active.ini",

@@ -1,6 +1,6 @@
 {
  "title": "AI and CI authority: who may start the agent, what each job holds, who may sign",
- "note": "D-2026-146 (CI-4). Each mutation deletes one rule of tools/workflow_contract.py ai_authority_problems, or (CA14-CA18, D-2026-152) of vacuous_exit_captures; tests/test_ci_authority.py breaks that rule in a parsed copy of the real workflows and requires it reported. These rules govern the files on this branch; the deployed agent runs the default branch's file, which is an owner action (docs/security/owner_actions.md). AUD-119 re-anchored CA1, CA2, CA9, CA10 and CA11 on the parsed rules, their intent kept; CA19 to CA42 attack them: each event's actor read first by the author gate, every job of the agent's workflow, a literal or an unreadable condition, text around an expression, a secret named anywhere and by any syntax, the event or the github context whole in a shell, and every trigger whose ref is a tag. CA43 to CA49 attack AUD-120: a required command is one a step runs, and no job or step continues on error or is switched off by a literal false. CA50 and CA51 attack AUD-121, on docs/security/owner_actions.md: each check O-4 asks the ruleset to require is one every pull request to the default branch reports, by the name a run gives it.",
+ "note": "D-2026-146 (CI-4). Each mutation deletes one rule of tools/workflow_contract.py ai_authority_problems, or (CA14-CA18, D-2026-152) of vacuous_exit_captures; tests/test_ci_authority.py breaks that rule in a parsed copy of the real workflows and requires it reported. These rules govern the files on this branch; the deployed agent runs the default branch's file, which is an owner action (docs/security/owner_actions.md). AUD-119 re-anchored CA1, CA2, CA9, CA10 and CA11 on the parsed rules, their intent kept; CA19 to CA42 attack them: each event's actor read first by the author gate, every job of the agent's workflow, a literal or an unreadable condition, text around an expression, a secret named anywhere and by any syntax, the event or the github context whole in a shell, and every trigger whose ref is a tag. CA43 to CA49 attack AUD-120: a required command is one a step runs, and no job or step continues on error or is switched off by a literal false. CA50 and CA51 attack AUD-121, on docs/security/owner_actions.md: each check O-4 asks the ruleset to require is one every pull request to the default branch reports, by the name a run gives it. AUD-125 re-anchored CA17 on the exit rule's line-by-line reading, its intent kept; CA52 and CA53 attack it: a shell named in full that stops on a failure, and set -e after set +e.",
  "suites": [
   "tests/test_ci_authority.py",
   "tests/test_repo_contract.py",
@@ -122,9 +122,9 @@
   {
    "name": "CA17_any_set_line_exempts_the_step",
    "path": "tools/workflow_contract.py",
-   "find": "if any(re.match(r\"\\s*set\\s+\\+e\\b\", x) for x in lines):",
-   "replace": "if any(re.match(r\"\\s*set\\b\", x) for x in lines):",
-   "rationale": "D-2026-152: `set -uo pipefail`, which leaves -e on, is read as turning it off -- the shipped defect's own first line"
+   "find": "                    if re.match(r\"\\s*set\\s+\\+[A-Za-z]*e\", line) or \\",
+   "replace": "                    if re.match(r\"\\s*set\\b\", line) or \\",
+   "rationale": "D-2026-152: `set -uo pipefail`, which leaves -e on, is read as turning it off -- the shipped defect's own first line (re-anchored by AUD-125)"
   },
   {
    "name": "CA18_the_contract_skips_the_exit_rule",
@@ -363,6 +363,20 @@
    "find": "  * stack-verify: `stack-verify (core)`, `stack-verify (full)`.\n",
    "replace": "  * stack-verify: `stack-verify (core)`, `stack-verify (full)`;\n  * supply-chain: `sign-and-verify`.\n",
    "rationale": "AUD-121. O-4 requires a check whose workflow runs only on pushes to one branch, so a pull request from any other waits forever"
+  },
+  {
+   "name": "CA52_a_shell_named_in_full_is_exempt",
+   "path": "tools/workflow_contract.py",
+   "find": "    return (any(re.fullmatch(r\"-[A-Za-z]*e[A-Za-z]*\", w) for w in opts)",
+   "replace": "    return (False",
+   "rationale": "AUD-125. bash -e {0}, or GitHub's own bash written out, stops on a failure and is exempt from the rule"
+  },
+  {
+   "name": "CA53_set_e_after_set_plus_e_is_not_read",
+   "path": "tools/workflow_contract.py",
+   "find": "                    elif re.match(r\"\\s*set\\s+-[A-Za-z]*e\", line) or \\",
+   "replace": "                    elif False and \\",
+   "rationale": "AUD-125. One set +e exempts the rest of the step though a later set -e turns the stop back on"
   }
  ]
 }

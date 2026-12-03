@@ -8849,3 +8849,173 @@ Each of this pass's changes was written and reviewed as a diff.
 - The demonstration and experiment tools build the same governed runner,
   and write by design; that none of them is relied on to read a history
   without changing it was not re-read here.
+
+### Stage 5, thirty-sixth pass: evidence held to the commit it names, and the exit rule read by what a shell does (AUD-124, AUD-125)
+
+The risk-ordered reading of the files the ledger left unreviewed goes
+on, from the tools that read a governed history for CI to the validator
+that decides whether the completion matrix's rows tell the truth. It
+found AUD-124 there, and in the readiness matrix beside it. It also
+fixes AUD-125 in the workflow contract's exit rule, which the
+thirty-fifth pass recorded as an observation.
+
+Hosted CI at 961077d, the thirty-fifth pass's commit, was running when
+these records were written: 16 of its 42 check runs so far had completed
+at 19:59 UTC on 3 December, each passed. At 06da721, the thirty-fourth
+pass's commit, 29 of its 42 had completed by then, each passed, and
+thirteen mutation shards were still running. Gate I is claimed at
+neither. At 06999ab, the commit before them, all 44 check runs completed
+and passed, read at 18:01.
+
+**AUD-124 (P2), fixed.** `tools/completion_matrix.py` validates
+`docs/completion_matrix.json`. A row's hosted evidence records facts:
+which runs, at which commit, and the digest of the row's implementation
+files as they were at that commit. The verdict is derived: the digest is
+computed again from the working tree, and if the two are equal the row
+reads `COVERS_CURRENT_IMPLEMENTATION`. The account says a row cannot
+assert that its evidence is current, because "a self-declared field is
+not an authority".
+
+The recorded digest was such a field. `validate()` checked its form, and
+nothing held it to the commit it names. Copy the working tree's digest
+beside the same commit and runs, and a row whose evidence predates its
+code reads as covering it; `validate()` said nothing. That is re-pinning
+stale hosted evidence.
+
+`tools/readiness.py` binds a `HOSTED_TESTED` row in the same way
+(D-2026-154), and its check had the same gap. And both tools that write
+the evidence went wrong on a commit the clone does not hold:
+
+- `git rev-parse` echoes a full commit id that the clone lacks;
+- `git show` then finds no file at that commit;
+- so the commit's tree read as every file absent, and a digest of
+  absence was recorded as what the runs tested.
+
+None of the records here was re-pinned. Each of the 49 digests in the
+completion matrix, and each of the 4 in the readiness matrix, is the
+digest of its own commit.
+
+Each validator now computes the digest again from the cited commit's own
+tree, wherever the clone holds that commit, and reports a recorded
+digest that differs. Reading a commit's tree is now one function,
+`commit_reader`, which both writers use too, so a validator and a writer
+cannot compute different digests. It answers None for a commit the clone
+lacks, and the writers refuse such a commit. Where the clone lacks the
+commit, as in a shallow checkout, a validator cannot say what that
+commit held and makes no check; the completion matrix's report names
+those commits.
+
+The tests:
+
+- in `tests/test_completion_matrix.py` and
+  `tests/test_readiness_matrix.py`, a re-pinned row is refused;
+- in `tests/test_readiness_matrix.py` and `tests/test_harness_status.py`,
+  a commit the clone lacks is refused;
+- two controls: every shipped digest is its commit's, in each matrix;
+- a control: a commit the clone lacks is not called re-pinned.
+
+The four refusals fail at 961077d, and the three controls pass there;
+all pass here. The tests of the shipped records skip where a cited
+commit is not in the clone; CI's full-suite job checks out the whole
+history.
+
+**AUD-125 (P3), fixed.** `tools/workflow_contract.py`'s exit rule
+(D-2026-152) refuses a step that captures `$?` after a command, in a
+shell that stops at the first failing command: there the capture can
+never see a failure. The thirty-fifth pass recorded two gaps in it:
+
+- It held a step only where the shell was unnamed, `bash` or `sh`, by
+  those exact names. A step run by `bash -e {0}`, `sh -e {0}` or `bash -o
+  errexit {0}` stops the same way, and so does GitHub's own bash written
+  out, `bash --noprofile --norc -eo pipefail {0}`. Each was exempt.
+- One `set +e` line anywhere exempted the whole step. A capture after a
+  later `set -e`, which turns the stop back on, was not read.
+
+No step here was either. The rule now asks what the shell does: bash or
+sh with `-e` among its options, or `-o errexit`, holds the step. And it
+reads the script line by line: `set +e` or `set +o errexit` turns the
+stop off for the lines after it, and `set -e` or `set -o errexit` turns
+it back on.
+
+In `tests/test_workflow_exit_checks.py`, a step run by each of the four
+shells, and a capture after `set -e` that follows `set +e`, are each
+required to be reported. All five fail at 961077d. Four shells that do
+not stop on a failure are left alone, at 961077d and here: `bash -x
+{0}`, `bash --noprofile {0}`, `python {0}` and a PowerShell.
+
+**Mutations.** Added to `completion_matrix`, whose suite is
+`tests/test_completion_matrix.py`:
+
+- C19: a recorded digest that is not its commit's is accepted;
+- C20: the commit is read from the working tree;
+- C21: a commit the clone lacks is read as every file absent.
+
+Added to `readiness`, whose suites are `tests/test_readiness_matrix.py`
+and `tests/test_deployment_evidence.py`:
+
+- RM13: a recorded digest that is not its commit's is accepted;
+- RM14: the commit is read from the working tree.
+
+Added to `harness_status`, whose suite is `tests/test_harness_status.py`:
+
+- AE7: the writer digests a commit the clone lacks as every file absent.
+
+In `ci_authority`, CA17 lost its anchor when the exit rule was
+rewritten. It is re-anchored with its intent kept: a `set` line that
+leaves `-e` on is read as turning it off. CA52 and CA53 attack the new
+reading:
+
+- CA52: a shell named in full is exempt;
+- CA53: `set -e` after `set +e` is not read.
+
+**Mutation runs.** On this pass's code, four specs were run whole:
+
+- `completion_matrix`: 25 of 25 killed in 72 seconds. C19 was killed by
+  the test written for it. C20 was killed by the test that the shipped
+  matrix holds, whose honest records a reading of the working tree
+  refuses. C21 was killed by the control for a well-formed record, whose
+  commit this clone lacks.
+- `readiness`: 14 of 14 in 49 seconds, RM13 and RM14 by the test written
+  for them.
+- `harness_status`: 22 of 22 in 117 seconds, AE7 by the test written for
+  it.
+- `ci_authority`: 53 of 53 in 126 seconds. CA52 and CA53 were killed by
+  the tests written for them, and CA17 by the test that held it before.
+
+The other entries on `tools/workflow_contract.py`, twelve in
+`repo_contract` and one in `mutation_shards`, were run too: 13 of 13.
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after each spec, verified by re-hashing.
+
+**Read.** At 961077d:
+
+- `tools/completion_matrix.py` and `tools/readiness.py`, in full;
+- `tools/attach_hosted_evidence.py`, in full;
+- `tests/test_readiness_matrix.py`, in full;
+- `tools/mutations/completion_matrix.json`,
+  `tools/mutations/readiness.json` and
+  `tools/mutations/harness_status.json`, in full;
+- of `tests/test_harness_status.py`, the tests of the evidence writer;
+- of `tests/test_completion_matrix.py`, the tests of the evidence axis;
+- of `tools/workflow_contract.py`, the exit rule: `_ERREXIT_SHELLS`,
+  `_outside_heredocs` and `vacuous_exit_captures`;
+- of `docs/completion_matrix.json` and
+  `docs/security/readiness_matrix.json`, every hosted evidence record,
+  each held to its commit's own tree.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- The completion matrix's report, `main()`, reads the working tree
+  relative to the current directory, not the repository's root. Run from
+  anywhere else, every file reads as absent, and no row reads as
+  covered. `validate()` is not affected.
+- Each writer resolves the commit with `git rev-parse`. An id git cannot
+  resolve escapes as git's error, not as `EVIDENCE REFUSED`; nothing is
+  written either way.
+
+**What is not established.**
+
+- That the runs a record cites ran on the commit it names. That needs
+  the API: the writers ask it, and the offline validators do not.

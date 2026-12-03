@@ -70,18 +70,12 @@ def check_run(run_id: str, commit: str, fetch=_gh) -> dict:
 
 
 def _at_commit(commit: str, root: Path = ROOT):
-    def read(p):
-        r = subprocess.run(["git", "show", f"{commit}:{p}"], cwd=root,
-                           capture_output=True)
-        return r.stdout if r.returncode == 0 else None
-
-    def listdir(p):
-        r = subprocess.run(["git", "ls-tree", "-r", "--name-only", commit,
-                            "--", p], cwd=root, capture_output=True,
-                           text=True)
-        names = [n for n in r.stdout.splitlines() if n]
-        return names if names and names != [p] else []
-    return read, listdir
+    """The commit's own tree, read as the validator reads it to hold the
+    digest written here to the commit (AUD-124): one reader, not two."""
+    reader = CM.commit_reader(commit, root)
+    if reader is None:
+        raise EvidenceRefused(f"{commit} is not in this clone")
+    return reader
 
 
 def attach(doc: dict, rows: list, commit: str, runs: list, note: str,

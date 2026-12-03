@@ -526,6 +526,70 @@ def test_a_cited_run_with_no_recorded_commit_is_not_called_stale():
         CM.EV_UNRESOLVABLE
 
 
+# --- AUD-124: the recorded digest is the cited commit's --------------------
+
+def _rd(p):
+    q = ROOT / p
+    return q.read_bytes() if q.is_file() else None
+
+
+def _ls(p):
+    q = ROOT / p
+    return (sorted(x.relative_to(ROOT).as_posix() for x in q.rglob("*")
+                   if x.is_file()) if q.is_dir() else [])
+
+
+def _need_cited_commits(doc):
+    import subprocess
+    cited = sorted({r["hosted_evidence"]["commit"] for r in doc["rows"]
+                    if (r.get("hosted_evidence") or {}).get("runs")})
+    missing = [c for c in cited if subprocess.run(
+        ["git", "cat-file", "-e", f"{c}^{{commit}}"], cwd=ROOT,
+        capture_output=True).returncode != 0]
+    if missing:
+        pytest.skip(f"cited commit(s) {missing} are not in this clone; CI's "
+                    "full-suite job checks out the whole history")
+
+
+def test_every_recorded_digest_is_its_commits():
+    """CONTROL for AUD-124: the evidence tool wrote every record from its
+    commit's own tree, and each still reads as that commit's; at 961077d
+    as here."""
+    doc = CM.load()
+    _need_cited_commits(doc)
+    assert not [p for p in CM.validate(doc)
+                if "is not its implementation's digest" in p]
+
+
+def test_a_digest_re_pinned_to_the_working_tree_is_refused():
+    """AUD-124. The verdict compares a row's recorded digest with the
+    working tree, and nothing held the recorded digest to the commit it
+    names. A row whose evidence predates its code, given the working
+    tree's digest beside the same commit and runs, read as covering it --
+    re-pinned -- and at 961077d validate() said nothing."""
+    import copy
+    doc = CM.load()
+    _need_cited_commits(doc)
+    row = next(r for r in doc["rows"]
+               if CM.evidence_state(r, _rd, _ls) == CM.EV_PREDATES)
+    forged = copy.deepcopy(row)
+    forged["hosted_evidence"]["implementation_sha256"] = \
+        CM.implementation_digest(forged["implementation"], _rd, _ls)
+    assert CM.evidence_state(forged, _rd, _ls) == CM.EV_COVERS
+    found = [p for p in CM.validate({"rows": [forged]})
+             if "is not its implementation's digest" in p]
+    assert found and found[0].startswith(row["id"] + ":"), found
+
+
+def test_a_commit_this_clone_lacks_is_not_called_re_pinned():
+    """CONTROL: a shallow checkout cannot say what a commit held, and a
+    digest recorded for a commit it lacks is not refused there."""
+    row = _row(hosted_evidence={"runs": ["34015444218"], "commit": "f" * 40,
+                                "implementation_sha256": "a" * 64})
+    assert not [p for p in CM.validate({"rows": [row]})
+                if "is not its implementation's digest" in p]
+
+
 def test_none_is_an_honest_hosted_answer():
     """A row with no hosted coverage should say so, not be forced to invent."""
     for value in ("none", "n/a", ""):

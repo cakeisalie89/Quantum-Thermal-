@@ -1,6 +1,6 @@
 {
   "title": "The completion matrix validator: the ledger's own guards",
-  "note": "This file is not a subsystem, it is the thing that decides whether the other rows are telling the truth -- so it is in the trust boundary for every completion claim this repository makes, and a guard here that quietly stopped working would be invisible in exactly the way that matters most. C1-C4 attack the boundary vocabulary, which is the cheapest available route to a finished matrix over an unfinished system: move a sentence from residual_gaps to boundaries and the row goes COMPLETE with nothing else changed. C5-C8 attack the checks that keep a row's evidence its own -- COMPLETE with gaps still listed, COMPLETE with no mutation coverage, borrowed coverage, a hosted claim with no run behind it. C9-C10 attack the two staleness guards, which exist because twelve rows were once found describing subsystems that had been built months earlier. C9 was rewritten and C13-C18 added with D-2026-44. The old C9 anchored on the rule 'hosted_ci must contain a run id', which was deleted: that rule was satisfied by a sentence denying a hosted run while naming one, so it certified 14 rows as having evidence they had never had. The evidence axis it was replaced by is checkable, and these mutations attack each part of it -- the prose contradiction, the missing commit, the missing digest, absence inside the digest, directory membership, and the two ways the derived verdict can be made to assert instead of measure.",
+  "note": "This file is not a subsystem, it is the thing that decides whether the other rows are telling the truth -- so it is in the trust boundary for every completion claim this repository makes, and a guard here that quietly stopped working would be invisible in exactly the way that matters most. C1-C4 attack the boundary vocabulary, which is the cheapest available route to a finished matrix over an unfinished system: move a sentence from residual_gaps to boundaries and the row goes COMPLETE with nothing else changed. C5-C8 attack the checks that keep a row's evidence its own -- COMPLETE with gaps still listed, COMPLETE with no mutation coverage, borrowed coverage, a hosted claim with no run behind it. C9-C10 attack the two staleness guards, which exist because twelve rows were once found describing subsystems that had been built months earlier. C9 was rewritten and C13-C18 added with D-2026-44. The old C9 anchored on the rule 'hosted_ci must contain a run id', which was deleted: that rule was satisfied by a sentence denying a hosted run while naming one, so it certified 14 rows as having evidence they had never had. The evidence axis it was replaced by is checkable, and these mutations attack each part of it -- the prose contradiction, the missing commit, the missing digest, absence inside the digest, directory membership, and the two ways the derived verdict can be made to assert instead of measure. C19 to C21 attack AUD-124: a row's recorded evidence digest is the digest of its implementation at the commit it names, recomputed from that commit's own tree wherever the clone holds it.",
   "suites": [
     "tests/test_completion_matrix.py"
   ],
@@ -158,6 +158,27 @@
       "find": "        return {o[\"id\"]: o[\"class\"]\n                for o in doc[\"outside_this_software_completion\"]}",
       "replace": "        return {}",
       "rationale": "no frontier item can ever be accepted, so a real one is forced into residual_gaps or deleted"
+    },
+    {
+      "name": "C19_a_re_pinned_digest_is_accepted",
+      "path": "tools/completion_matrix.py",
+      "find": "                    if at != dig:",
+      "replace": "                    if False:",
+      "rationale": "AUD-124. the working tree's digest beside an old commit reads as evidence covering the current code"
+    },
+    {
+      "name": "C20_the_working_tree_stands_for_the_commit",
+      "path": "tools/completion_matrix.py",
+      "find": "    return (lambda p: _blob_at(commit, p, str(root)),",
+      "replace": "    return (lambda p: (root / p).read_bytes()\n            if (root / p).is_file() else None,",
+      "rationale": "AUD-124. the commit is read from the working tree, so a re-pinned digest matches what it was copied from"
+    },
+    {
+      "name": "C21_an_absent_commit_reads_as_absent_files",
+      "path": "tools/completion_matrix.py",
+      "find": "    if not _commit_present(commit, str(root)):\n        return None\n",
+      "replace": "    if False:\n        return None\n",
+      "rationale": "AUD-124. a commit a shallow clone lacks digests as every file absent, and honest evidence is refused there"
     }
   ]
 }

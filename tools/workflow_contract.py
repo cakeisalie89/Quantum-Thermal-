@@ -969,6 +969,25 @@ def _outside_heredocs(script: str) -> list:
     return out
 
 
+def _stops_on_failure(shell) -> bool:
+    """Whether a step run by SHELL stops at its first failing command: an
+    unnamed shell, ``bash`` or ``sh``, and a shell named in full that is
+    bash or sh with ``-e`` among its options -- ``bash -e {0}``, or
+    GitHub's own ``bash --noprofile --norc -eo pipefail {0}`` written out.
+    Those were exempt as custom shells (AUD-125)."""
+    if shell in _ERREXIT_SHELLS:
+        return True
+    if not isinstance(shell, str) or not shell.split():
+        return False
+    words = shell.split()
+    if Path(words[0]).name not in ("bash", "sh"):
+        return False
+    opts = words[1:]
+    return (any(re.fullmatch(r"-[A-Za-z]*e[A-Za-z]*", w) for w in opts)
+            or any(a == "-o" and b == "errexit"
+                   for a, b in zip(opts, opts[1:])))
+
+
 def vacuous_exit_captures(workflows: dict | None = None) -> tuple:
     """Every ``$?`` a step reads after a command that would already have
     ended the step.
@@ -990,13 +1009,22 @@ def vacuous_exit_captures(workflows: dict | None = None) -> tuple:
                 "shell", top)
             for i, step in enumerate(job.get("steps") or []):
                 run = step.get("run")
-                if not isinstance(run, str) or step.get(
-                        "shell", jshell) not in _ERREXIT_SHELLS:
+                if not isinstance(run, str) or not _stops_on_failure(
+                        step.get("shell", jshell)):
                     continue
-                lines = _outside_heredocs(run)
-                if any(re.match(r"\s*set\s+\+e\b", x) for x in lines):
-                    continue
-                for line in lines:
+                # Read line by line: set +e turns the stop off for the lines
+                # after it, and set -e turns it back on. One set +e used to
+                # exempt the whole step, a later set -e included (AUD-125).
+                stops = True
+                for line in _outside_heredocs(run):
+                    if re.match(r"\s*set\s+\+[A-Za-z]*e", line) or \
+                            re.match(r"\s*set\s+\+o\s+errexit\b", line):
+                        stops = False
+                    elif re.match(r"\s*set\s+-[A-Za-z]*e", line) or \
+                            re.match(r"\s*set\s+-o\s+errexit\b", line):
+                        stops = True
+                    if not stops:
+                        continue
                     for m in re.finditer(r"(\|\|\s*)?(?:\w+=)?\$\?", line):
                         if not m.group(1):
                             label = step.get("name") or f"step {i + 1}"

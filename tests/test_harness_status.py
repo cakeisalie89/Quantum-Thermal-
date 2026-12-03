@@ -378,6 +378,30 @@ def test_evidence_is_digested_at_the_commit_not_the_working_tree(tmp_path):
         CM.EV_PREDATES
 
 
+def test_a_commit_the_clone_lacks_is_refused_not_digested_as_absent(
+        tmp_path):
+    """AUD-124. ``git rev-parse`` echoes a full commit id this clone does
+    not hold, and the commit's tree was then read as every file absent: the
+    tool recorded a digest of absence as what the runs tested. It refuses,
+    as the validator will not hold a record to a commit it cannot read."""
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "impl.py").write_text("as committed\n")
+    _git(tmp_path, "add", "impl.py")
+    _git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@t",
+         "commit", "-qm", "c")
+    lacked = "d" * 40
+    doc = {"rows": [{"id": "R1", "implementation": ["impl.py"]}]}
+
+    def fetch(path):
+        if path.endswith("per_page=100"):
+            return {"jobs": [{"name": "a", "conclusion": "success"}]}
+        return {"head_sha": lacked, "status": "completed",
+                "conclusion": "success", "name": "wf", "event": "push"}
+    with pytest.raises(AHE.EvidenceRefused, match="not in this clone"):
+        AHE.attach(doc, ["R1"], lacked, ["9"], "", fetch, root=tmp_path)
+    assert "hosted_evidence" not in doc["rows"][0]
+
+
 def test_attaching_to_a_row_that_does_not_exist_is_refused(tmp_path):
     with pytest.raises(AHE.EvidenceRefused, match="no row R404"):
         AHE.attach({"rows": []}, ["R404"], "HEAD", [], "", _api())

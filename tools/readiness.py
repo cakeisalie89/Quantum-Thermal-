@@ -17,7 +17,10 @@ names its implementation files. ``attach`` re-checks each run against the
 API with the completion matrix's own check and digests the implementation,
 tests and mutation specifications from the commit's tree. ``check``
 refuses the row once the working tree no longer matches that digest:
-evidence about an older implementation is not evidence about this one.
+evidence about an older implementation is not evidence about this one. It
+refuses, too, a digest that is not the commit's, wherever the clone holds
+the commit: the working tree's digest, written beside an old commit, would
+re-pin evidence that predates the code (AUD-124).
 
 A DEPLOYMENT_REQUIRED row counts toward the verdict only when the
 deployment itself attests that its check passed there, in a signed
@@ -68,6 +71,19 @@ def tree_digest(row: dict, root: Path = ROOT) -> str:
                                     lambda p: [])
 
 
+def commit_digest(row: dict, root: Path = ROOT):
+    """The row's evidence paths as the commit its hosted runs tested held
+    them, digested as ``attach`` digests them; None where the row names no
+    full commit, or the clone does not hold it (AUD-124)."""
+    commit = str((row.get("hosted") or {}).get("commit", ""))
+    reader = (CM.commit_reader(commit, root)
+              if re.fullmatch(r"[0-9a-f]{40}", commit) else None)
+    if reader is None:
+        return None
+    return CM.implementation_digest(evidence_paths(row), reader[0],
+                                    lambda p: [])
+
+
 def problems(doc: dict, root: Path = ROOT) -> list:
     out = []
     if set(doc.get("statuses", {})) != set(STATUSES):
@@ -111,6 +127,18 @@ def problems(doc: dict, root: Path = ROOT) -> list:
                     "specifications are not what the run at "
                     f"{str(h.get('commit', ''))[:7]} tested; the evidence "
                     "predates them")
+            # THE DIGEST IS THE COMMIT'S (AUD-124): the check above compares
+            # the recorded digest with the working tree, so the digest itself
+            # has to be what the runs tested.
+            at = commit_digest(r, root)
+            if at is not None and h.get("implementation_sha256") != at:
+                out.append(
+                    f"{rid}: HOSTED_TESTED, but the digest it records is not "
+                    "that of its implementation, tests and specifications at "
+                    f"{str(h.get('commit'))[:7]}, the commit its runs tested; "
+                    "a digest from anywhere else -- the working tree's, "
+                    "re-pinning evidence that predates them -- is not what "
+                    "the runs covered")
         if st in ("IMPLEMENTED", "HOSTED_TESTED") and not r.get("tests"):
             out.append(f"{rid}: {st} cites no test")
         if st == "EXTERNALLY_BLOCKED" and "owner action" not in note \

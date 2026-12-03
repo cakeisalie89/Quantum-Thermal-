@@ -81,6 +81,35 @@ def test_a_job_default_errexit_shell_is_held_too():
     assert WC.vacuous_exit_captures(docs)
 
 
+@pytest.mark.parametrize("shell", [
+    "bash -e {0}", "bash --noprofile --norc -eo pipefail {0}", "sh -e {0}",
+    "bash -o errexit {0}",
+])
+def test_a_shell_named_in_full_that_stops_on_a_failure_is_held_too(shell):
+    """AUD-125. GitHub's own bash is ``bash --noprofile --norc -eo pipefail
+    {0}``. Written out, or as ``bash -e {0}``, it stops at the first failing
+    command as an unnamed shell does, and the rule exempted it as a shell
+    it does not name."""
+    assert WC.vacuous_exit_captures(_workflow("(exit 3)\ncode=$?\n",
+                                              shell=shell))
+
+
+def test_set_e_after_set_plus_e_holds_the_rest_of_the_step():
+    """AUD-125. One set +e line exempted the whole step, although a later
+    set -e turns the stop back on: the capture after it is the shipped
+    defect again. The capture made under set +e is left alone."""
+    found = WC.vacuous_exit_captures(_workflow(
+        "set +e\n(exit 3)\ncode=$?\nset -e\n(exit 4)\nother=$?\n"))
+    assert len(found) == 1 and "other=$?" in found[0], found
+
+
+@pytest.mark.parametrize("shell", ["bash -x {0}", "bash --noprofile {0}",
+                                   "python {0}", "pwsh -command . '{0}'"])
+def test_control_a_shell_named_without_e_is_left_alone(shell):
+    assert WC.vacuous_exit_captures(_workflow("(exit 3)\ncode=$?\n",
+                                              shell=shell)) == ()
+
+
 @pytest.mark.parametrize("run, step", [
     ("code=0\n(exit 3) || code=$?\n", {}),
     ("set +e\n(exit 3)\ncode=$?\n", {}),

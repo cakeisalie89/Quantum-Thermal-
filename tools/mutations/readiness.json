@@ -1,6 +1,6 @@
 {
  "title": "The production-readiness matrix: statuses held to the tree, hosted rows bound to the code their runs tested",
- "note": "D-2026-150, D-2026-154 and D-2026-155. Each mutation deletes one rule of tools/readiness.py: a check of the matrix, a condition of the verdict, or a guarantee of attach(). tests/test_readiness_matrix.py breaks each rule in a copy of the shipped matrix or in a one-commit throwaway repository, and requires it refused.",
+ "note": "D-2026-150, D-2026-154 and D-2026-155. Each mutation deletes one rule of tools/readiness.py: a check of the matrix, a condition of the verdict, or a guarantee of attach(). tests/test_readiness_matrix.py breaks each rule in a copy of the shipped matrix or in a one-commit throwaway repository, and requires it refused. RM13 and RM14 attack AUD-124: a HOSTED_TESTED row's recorded digest is the one its commit holds, wherever the clone holds that commit.",
  "suites": [
   "tests/test_deployment_evidence.py",
   "tests/test_readiness_matrix.py"
@@ -89,6 +89,20 @@
    "find": "    met = met and not broken\n",
    "replace": "    met = met\n",
    "rationale": "AUD-038: the verdict counts statuses without asking whether the matrix holds, so rows made HOSTED_TESTED with no run behind them, or with evidence older than their code, read as PRODUCTION_READINESS_CONTRACT_MET"
+  },
+  {
+   "name": "RM13_a_re_pinned_digest_is_accepted",
+   "path": "tools/readiness.py",
+   "find": "            if at is not None and h.get(\"implementation_sha256\") != at:",
+   "replace": "            if False:",
+   "rationale": "AUD-124. the working tree's digest beside an old commit keeps a row HOSTED_TESTED after its code changed"
+  },
+  {
+   "name": "RM14_the_working_tree_stands_for_the_commit",
+   "path": "tools/readiness.py",
+   "find": "    return CM.implementation_digest(evidence_paths(row), reader[0],\n                                    lambda p: [])",
+   "replace": "    return tree_digest(row, root)",
+   "rationale": "AUD-124. the commit is read from the working tree, so a re-pinned digest matches what it was copied from"
   }
  ]
 }

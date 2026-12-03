@@ -212,6 +212,53 @@ def test_a_row_without_implementation_files_cannot_be_attached(repo):
                   root=root)
 
 
+def test_a_digest_re_pinned_to_the_working_tree_is_refused(repo):
+    """AUD-124. check compared a HOSTED_TESTED row's recorded digest with
+    the working tree, and nothing held it to the commit it names: after the
+    code changed, the working tree's digest written beside the same commit
+    and runs read as the runs having tested the change."""
+    root, commit, doc = repo
+    RD.attach(doc, ["X-1"], commit, ["7"], "w", fetch=_fetch(commit),
+              root=root)
+    (root / "impl.py").write_text("RULE = 2\n")
+    row = doc["rows"][0]
+    row["hosted"]["implementation_sha256"] = RD.tree_digest(row, root)
+    found = [p for p in RD.problems(doc, root)
+             if "the digest it records is not" in p]
+    assert found and found[0].startswith("X-1:"), RD.problems(doc, root)
+
+
+def test_a_commit_the_clone_lacks_cannot_be_attached(repo):
+    """AUD-124. ``git rev-parse`` echoes a full commit id the clone does not
+    hold, and its tree was read as every file absent: the row was made
+    HOSTED_TESTED on a digest of absence."""
+    root, commit, doc = repo
+    lacked = "d" * 40
+    with pytest.raises(AH.EvidenceRefused, match="not in this clone"):
+        RD.attach(doc, ["X-1"], lacked, ["7"], "w", fetch=_fetch(lacked),
+                  root=root)
+    assert doc["rows"][0]["status"] == "IMPLEMENTED"
+
+
+def test_every_shipped_hosted_digest_is_its_commits():
+    """CONTROL for AUD-124: each shipped HOSTED_TESTED row records the
+    digest its commit holds, read with the writer's own reader."""
+    hosted = [r for r in RD.load()["rows"] if r["status"] == "HOSTED_TESTED"]
+    assert hosted, "the control would be vacuous"
+    lacked = sorted({r["hosted"]["commit"][:12] for r in hosted
+                     if subprocess.run(
+                         ["git", "cat-file", "-e",
+                          r["hosted"]["commit"] + "^{commit}"],
+                         cwd=ROOT, capture_output=True).returncode != 0})
+    if lacked:
+        pytest.skip(f"cited commit(s) {lacked} are not in this clone")
+    assert [r["id"] for r in hosted
+            if RD.CM.implementation_digest(
+                RD.evidence_paths(r),
+                AH._at_commit(r["hosted"]["commit"], ROOT)[0],
+                lambda p: []) != r["hosted"]["implementation_sha256"]] == []
+
+
 def test_every_shipped_hosted_row_is_bound():
     for r in RD.load()["rows"]:
         if r["status"] == "HOSTED_TESTED":

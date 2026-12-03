@@ -4084,6 +4084,80 @@
    "mutations": [
     "tools/mutations/claims_boundary.json: CB3 and CB4 re-anchored; CB17 to CB21"
    ]
+  },
+  {
+   "id": "AUD-124",
+   "title": "The completion and readiness matrices held a row's recorded evidence digest to nothing, so the working tree's digest beside an old commit re-pinned stale hosted evidence as covering the code",
+   "severity": "P2",
+   "subsystem": "completion matrix; readiness matrix",
+   "files": [
+    {
+     "path": "tools/completion_matrix.py",
+     "lines": "commit_reader, validate's hosted_evidence checks, main"
+    },
+    {
+     "path": "tools/readiness.py",
+     "lines": "commit_digest, problems' HOSTED_TESTED checks"
+    },
+    {
+     "path": "tools/attach_hosted_evidence.py",
+     "lines": "_at_commit"
+    }
+   ],
+   "behavior": "tools/completion_matrix.py derives a row's evidence verdict by recomputing the digest of the row's implementation from the working tree and comparing it with the digest the row records: equal reads COVERS_CURRENT_IMPLEMENTATION. Its account says a row cannot assert that its evidence is current, because a self-declared field is not an authority. But the recorded digest was such a field: validate() checked only its form, and nothing held it to the commit the evidence names. Copying the working tree's digest beside the same commit and runs turned a row whose evidence predates its code into one whose evidence covers it, and validate() reported nothing. That is re-pinning stale hosted evidence. tools/readiness.py binds a HOSTED_TESTED row the same way (D-2026-154), with the same gap: its check compared the recorded digest with the working tree alone. And both writers, given a full commit id the clone does not hold, read that commit's tree as every file absent: git rev-parse echoes such an id, and git show then finds no file, so a digest of absence was recorded as what the runs tested.",
+   "invariant": "A row's evidence verdict is measured, never asserted: the recorded digest is the digest of the row's implementation at the commit its runs tested.",
+   "mechanism": "The verdict compares two digests, and one was taken on trust. The writers compute it from the commit's own tree, but each matrix is a JSON file anyone can edit, and neither validator derived the digest again. Found reading tools/completion_matrix.py in full; the readiness matrix and the writers' reading of an absent commit found reading the other callers of the writer's reader.",
+   "reproduction": "a re-pinned row in each of tests/test_completion_matrix.py and tests/test_readiness_matrix.py, and a commit the clone lacks in each of tests/test_readiness_matrix.py and tests/test_harness_status.py: all four failing at 961077d; three controls passing there",
+   "observed": "At 961077d, a completion-matrix row whose evidence predates its code, given the working tree's digest beside the same commit and runs, derived COVERS_CURRENT_IMPLEMENTATION, and validate() returned no problem for it; a readiness row so changed stayed HOSTED_TESTED, and check returned no problem. Each writer, given a commit id the clone lacked, wrote evidence on a digest of absence, and the readiness writer made the row HOSTED_TESTED.",
+   "expected": "Each validator recomputes the digest at the cited commit and refuses a recorded digest that is not that commit's. Each writer refuses a commit the clone does not hold.",
+   "correction": "validate() recomputes the digest of the row's implementation from the cited commit's own tree wherever the clone holds that commit, and reports a recorded digest that differs; readiness's check does the same through commit_digest, digesting as its writer does. Reading a commit's tree is now one function, commit_reader, which both writers use too, so the validators and the writers cannot compute different digests; and it answers None for a commit the clone lacks, which the writers refuse. Where the clone lacks the commit, a validator does not make the check, and the completion matrix's main() names the commits it could not hold rows to. The 49 completion-matrix digests and the 4 readiness digests are each their commit's, and read as before.",
+   "regression_tests": [
+    "tests/test_completion_matrix.py::test_a_digest_re_pinned_to_the_working_tree_is_refused",
+    "tests/test_readiness_matrix.py::test_a_digest_re_pinned_to_the_working_tree_is_refused",
+    "tests/test_readiness_matrix.py::test_a_commit_the_clone_lacks_cannot_be_attached",
+    "tests/test_harness_status.py::test_a_commit_the_clone_lacks_is_refused_not_digested_as_absent",
+    "tests/test_completion_matrix.py::test_every_recorded_digest_is_its_commits",
+    "tests/test_readiness_matrix.py::test_every_shipped_hosted_digest_is_its_commits",
+    "tests/test_completion_matrix.py::test_a_commit_this_clone_lacks_is_not_called_re_pinned"
+   ],
+   "residual_risk": "Where the clone lacks a cited commit, as in a shallow checkout, the digest is not held to it: the tests of the shipped records skip there, and the completion matrix's main() says so. CI's full-suite job checks out the whole history. The runs are not held to the commit by the validators: that needs the API, which the writers ask and the offline validators do not. So a record citing a commit at which the implementation matched the working tree, with runs that tested another commit, still reads as covering it.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/completion_matrix.json: C19 to C21",
+    "tools/mutations/readiness.json: RM13 and RM14",
+    "tools/mutations/harness_status.json: AE7"
+   ]
+  },
+  {
+   "id": "AUD-125",
+   "title": "The exit-capture rule exempted a shell named in full that stops on a failure, and let one set +e exempt a step that turns the stop back on",
+   "severity": "P3",
+   "subsystem": "workflow contract",
+   "files": [
+    {
+     "path": "tools/workflow_contract.py",
+     "lines": "_stops_on_failure, vacuous_exit_captures"
+    }
+   ],
+   "behavior": "tools/workflow_contract.py's exit rule (D-2026-152) refuses a step that captures $? after a command where the shell stops at the first failing command, so the capture can never see a failure. It held only steps whose shell was unnamed, bash or sh, by those exact names. A step run by bash -e {0}, sh -e {0} or bash -o errexit {0}, or by GitHub's own bash written out, bash --noprofile --norc -eo pipefail {0}, stops the same way, and was exempt as a custom shell. And one set +e line anywhere exempted the whole step, so a capture after a later set -e, which turns the stop back on, was not read.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76).",
+   "mechanism": "The rule asked which shell a step names, not what that shell does; and it read set +e as a property of the step, not of the lines after it. Recorded as an observation in the thirty-fifth pass, reading tests/test_workflow_exit_checks.py, and reproduced here.",
+   "reproduction": "five cases in tests/test_workflow_exit_checks.py, each failing at 961077d; four control shells passing there",
+   "observed": "At 961077d, vacuous_exit_captures() returned nothing for a step run by each of the four shells that captured $? after (exit 3), nor for a step that captured $? after a set -e following set +e.",
+   "expected": "Each capture is reported. A capture made under set +e, and a step whose shell does not stop on a failure, are left alone.",
+   "correction": "A shell named in full holds the step when it is bash or sh with -e among its options, or -o errexit. The script is read line by line: set +e, or set +o errexit, turns the stop off for the lines after it, and set -e or set -o errexit turns it back on. The shipped steps read as before; none was either.",
+   "regression_tests": [
+    "tests/test_workflow_exit_checks.py::test_a_shell_named_in_full_that_stops_on_a_failure_is_held_too",
+    "tests/test_workflow_exit_checks.py::test_set_e_after_set_plus_e_holds_the_rest_of_the_step",
+    "tests/test_workflow_exit_checks.py::test_control_a_shell_named_without_e_is_left_alone"
+   ],
+   "residual_risk": "A set written after ; or && on a line is not read, as before. An -e written after the script's path is read as an option, though bash passes it to the script: the rule then holds that step, which is stricter, not an exemption. A shell that is neither bash nor sh is not read.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/ci_authority.json: CA17 re-anchored; CA52 and CA53"
+   ]
   }
  ]
 }

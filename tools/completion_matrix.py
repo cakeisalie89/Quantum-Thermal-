@@ -39,9 +39,11 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -71,6 +73,39 @@ REQUIRED = (
     "property_tests", "mutation_tests", "fuzzing", "differential",
     "hosted_ci", "hosted_evidence", "residual_gaps", "boundaries", "blocker",
 )
+
+@functools.lru_cache(maxsize=None)
+def _commit_present(commit: str, root: str) -> bool:
+    return subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"],
+                          cwd=root, capture_output=True).returncode == 0
+
+
+@functools.lru_cache(maxsize=None)
+def _blob_at(commit: str, path: str, root: str):
+    r = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=root,
+                       capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+@functools.lru_cache(maxsize=None)
+def _members_at(commit: str, path: str, root: str) -> tuple:
+    r = subprocess.run(["git", "ls-tree", "-r", "--name-only", commit, "--",
+                        path], cwd=root, capture_output=True, text=True)
+    names = [n for n in r.stdout.splitlines() if n]
+    return tuple(names) if names and names != [path] else ()
+
+
+def commit_reader(commit: str, root: Path = ROOT):
+    """``(read, listdir)`` over ``commit``'s own tree, for
+    :func:`implementation_digest` -- the reader the evidence writer digests
+    with (tools/attach_hosted_evidence.py), so the two cannot differ. None
+    where the commit is not in this clone: a shallow checkout cannot say
+    what a commit held, and None is that answer, not a digest of absence."""
+    if not _commit_present(commit, str(root)):
+        return None
+    return (lambda p: _blob_at(commit, p, str(root)),
+            lambda p: list(_members_at(commit, p, str(root))))
+
 
 #: THE EVIDENCE AXIS, WHICH IS NOT THE IMPLEMENTATION AXIS.
 #:
@@ -569,6 +604,32 @@ def validate(doc: dict) -> list:
                         f"{rid}: hosted_evidence names a commit but no "
                         "well-formed implementation_sha256, so nothing can "
                         "be recomputed from it")
+                # THE DIGEST IS THE COMMIT'S (AUD-124). The verdict compares
+                # the recorded digest with the working tree, so the digest
+                # itself has to be what the runs tested: recomputed from
+                # the cited commit's own tree wherever the clone holds it.
+                # Otherwise the working tree's digest, copied beside an old
+                # commit, re-pins evidence that predates the code as
+                # covering it -- a row asserting its evidence is current.
+                commit = ev.get("commit")
+                reader = (commit_reader(commit)
+                          if isinstance(dig, str)
+                          and re.fullmatch(r"[0-9a-f]{64}", dig)
+                          and isinstance(commit, str)
+                          and re.fullmatch(r"[0-9a-f]{7,40}", commit)
+                          else None)
+                if reader is not None:
+                    at = implementation_digest(
+                        row.get("implementation") or [], *reader)
+                    if at != dig:
+                        problems.append(
+                            f"{rid}: hosted_evidence's implementation_sha256 "
+                            "is not its implementation's digest at "
+                            f"{str(commit)[:12]}, the commit its runs tested "
+                            f"({at[:16]}...). A digest from anywhere else -- "
+                            "the working tree's, re-pinning evidence that "
+                            "predates the code -- is not what the runs "
+                            "covered")
             elif re.search(r"\b\d{8,}\b", hosted):
                 problems.append(
                     f"{rid}: hosted_evidence records NO run, and hosted_ci "
@@ -746,6 +807,14 @@ def main() -> int:
         print(f"  {ev_counts.get(state, 0):3d}  {state}")
     print(f"  {ev_counts.get(EV_COVERS, 0)}/{total} rows have hosted "
           "evidence that covers the code they describe")
+    absent = sorted({str((r.get("hosted_evidence") or {}).get("commit"))[:12]
+                     for r in rows
+                     if (r.get("hosted_evidence") or {}).get("runs")
+                     and commit_reader(str(r["hosted_evidence"].get("commit")))
+                     is None})
+    if absent:
+        print(f"  cited commit(s) not in this clone: {', '.join(absent)}; "
+              "their rows' recorded digests were not held to them here")
 
     print(f"\n{done}/{total} complete, {blocked} blocked, "
           f"{total - done - blocked} open")
