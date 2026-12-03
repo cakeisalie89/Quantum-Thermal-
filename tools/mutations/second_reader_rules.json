@@ -1,0 +1,492 @@
+{
+ "title": "What a capture is, who the second reader asks about each record, and rules it had stated more widely than the primaries",
+ "note": "AUD-062 to AUD-067. A capture is the runner's, made while its task executes, in the origin view, the duplicate's answer, the second reader's task replay and the decision proof (SR1 to SR8); an authenticator given to the second reader reaches the task and subsystem replays it consults (SR9 to SR13); a HUMAN is admitted by the bootstrap or an active human (SR14, SR15); a move from a state the replay does not have is refused (SR16, SR17); a policy version is an integer (SR18); an allowed read asks of every ancestor (SR19, SR20). tests/test_second_reader_rules.py holds each; SR29-SR36 a grant read by its body's digest, its identity before its position, in the second reader and in the form both stores write (AUD-106); SR37-SR65 a grant read by every rule of its store's parse, in the second reader, and the egress authority's form held by its bytes (AUD-107); SR66-SR69 a use judged where its record lands, by the read path, the egress authority and the secret store (AUD-109).",
+ "suites": [
+  "tests/test_second_reader_rules.py"
+ ],
+ "mutations": [
+  {
+   "name": "SR1_a_capture_is_anyones_at_any_time",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if reauthorize and (cur[\"state\"] != _TASK_EXECUTING\n                                or ev.actor != _CAPTURER):\n",
+   "replace": "            if False:\n",
+   "rationale": "the second reader takes any record naming a task as its capture, and an admission stands on a report no check produced"
+  },
+  {
+   "name": "SR2_a_capture_is_anyones_while_it_runs",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if reauthorize and (cur[\"state\"] != _TASK_EXECUTING\n                                or ev.actor != _CAPTURER):\n",
+   "replace": "            if reauthorize and (cur[\"state\"] != _TASK_EXECUTING):\n",
+   "rationale": "another principal's record made while the task executes reads as the runner's capture"
+  },
+  {
+   "name": "SR3_the_runners_capture_at_any_time",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if reauthorize and (cur[\"state\"] != _TASK_EXECUTING\n                                or ev.actor != _CAPTURER):\n",
+   "replace": "            if reauthorize and (ev.actor != _CAPTURER):\n",
+   "rationale": "a record in the runner's name after the run reads as a capture of it"
+  },
+  {
+   "name": "SR4_the_store_takes_any_capture",
+   "path": "agent_substrate/governed_model.py",
+   "find": "                if ev.actor != CAPTURER or \\\n                        state.get(tid) != TaskState.EXECUTING.value:\n                    continue\n",
+   "replace": "                if False:\n                    continue\n",
+   "rationale": "the origin view takes any record naming a task as its capture, and the store admits a result on a report no check produced"
+  },
+  {
+   "name": "SR5_the_store_takes_anyones_capture_while_it_runs",
+   "path": "agent_substrate/governed_model.py",
+   "find": "                if ev.actor != CAPTURER or \\\n                        state.get(tid) != TaskState.EXECUTING.value:\n                    continue\n",
+   "replace": "                if state.get(tid) != TaskState.EXECUTING.value:\n                    continue\n",
+   "rationale": "the origin view takes another principal's record made while the task executes"
+  },
+  {
+   "name": "SR6_the_store_takes_the_runners_record_at_any_time",
+   "path": "agent_substrate/governed_model.py",
+   "find": "                if ev.actor != CAPTURER or \\\n                        state.get(tid) != TaskState.EXECUTING.value:\n                    continue\n",
+   "replace": "                if ev.actor != CAPTURER:\n                    continue\n",
+   "rationale": "the origin view takes a record in the runner's name made after the run"
+  },
+  {
+   "name": "SR7_a_duplicate_is_answered_with_anyones_record",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "            elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \\\n                    state == TaskState.EXECUTING.value:\n",
+   "replace": "            elif ev.action == ACT_EVIDENCE:\n",
+   "rationale": "a duplicate submission is answered with the artefacts of the last record naming the task, whoever wrote it"
+  },
+  {
+   "name": "SR8_a_proof_names_whoever_named_the_bundle",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if e.action == \"task.evidence\" and e.actor == _CAPTURER and \\\n                state.get(e.payload.get(\"task_id\")) == _TASK_EXECUTING \\\n                and bundle in (e.payload.get(\"artifacts\") or {}).values():\n",
+   "replace": "        if e.action == \"task.evidence\" and \\\n                bundle in (e.payload.get(\"artifacts\") or {}).values():\n",
+   "rationale": "the decision proof names as the bundle's producer the task of the last record naming it, by anyone"
+  },
+  {
+   "name": "SR9_admission_reads_tasks_unauthenticated",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            held.append(reconstruct_tasks(log, roles=roles,\n                                          authenticator=authenticator).tasks)\n",
+   "replace": "            held.append(reconstruct_tasks(log, roles=roles,\n                                          authenticator=None).tasks)\n",
+   "rationale": "an admission stands on a verification task whose verdict the reader itself names unauthenticated"
+  },
+  {
+   "name": "SR10_the_task_reader_folds_what_it_cannot_attest",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        action = ev.action\n        if ev.seq in unsigned:\n            continue\n",
+   "replace": "        action = ev.action\n        if False:\n            continue\n",
+   "rationale": "the task reader given an authenticator folds a record whose writer it does not attest"
+  },
+  {
+   "name": "SR11_the_subsystem_reader_folds_what_it_cannot_attest",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if ev.seq in unsigned:\n            prev = (ev.seq, ev.hash)        # in the chain, attested or not\n",
+   "replace": "        if False:\n            prev = (ev.seq, ev.hash)        # in the chain, attested or not\n",
+   "rationale": "the subsystem reader given an authenticator folds a record whose writer it does not attest"
+  },
+  {
+   "name": "SR12_an_authenticators_verdict_refuses_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    findings.extend(f\"unauthenticated: {line}\" for line in auth.lines())\n    return events, set(auth.refused)\n",
+   "replace": "    findings.extend(f\"unauthenticated: {line}\" for line in auth.lines())\n    return events, set()\n",
+   "rationale": "the task and subsystem readers note what is unauthenticated and fold it anyway"
+  },
+  {
+   "name": "SR13_a_research_proof_reads_its_subsystems_unauthenticated",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=roots[\"authenticator\"])\n",
+   "replace": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=None)\n",
+   "rationale": "a research proof's subsystem replay reads the history unauthenticated"
+  },
+  {
+   "name": "SR14_a_human_admitted_by_a_stranger_or_a_retired_human",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if registrar is None or registrar.get(\"retired_seq\") is not None:\n",
+   "replace": "        if False:\n",
+   "rationale": "the second reader takes a HUMAN admitted by a name the log never admitted, or by a retired human, and that human's answer"
+  },
+  {
+   "name": "SR15_a_human_admitted_by_a_retired_human",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if registrar is None or registrar.get(\"retired_seq\") is not None:\n",
+   "replace": "        if registrar is None:\n",
+   "rationale": "the second reader takes a HUMAN admitted by a human who has left"
+  },
+  {
+   "name": "SR16_a_record_moves_from_where_it_is_not",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                if reauthorize and src_claimed is not None:\n",
+   "replace": "                if False:\n",
+   "rationale": "a record transition naming a starting state the replay does not have is judged from the state it had and applied"
+  },
+  {
+   "name": "SR17_a_task_moves_from_where_it_is_not",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if reauthorize:\n                # The task projection refuses it, and one that names no\n",
+   "replace": "            if False:\n                # The task projection refuses it, and one that names no\n",
+   "rationale": "a task transition naming a starting state the replay does not have, or none, is applied"
+  },
+  {
+   "name": "SR18_any_version_is_published",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    and not isinstance(doc.get(\"version\"), int)):\n",
+   "replace": "                    and False):\n",
+   "rationale": "a policy version that is not an integer counts as published, and a bound promotion stands on it"
+  },
+  {
+   "name": "SR19_a_read_asks_only_of_the_capability_it_cites",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _sub_grant_live(cap, ev.seq) or _sub_chain_problem(out, cap,\n                                                              ev.seq)\n",
+   "replace": "    why = _sub_grant_live(cap, ev.seq)\n",
+   "rationale": "an allowed read under a child of a revoked grant reads as covered"
+  },
+  {
+   "name": "SR20_an_ancestor_in_force_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _sub_grant_live(parent, at_seq)\n",
+   "replace": "        why = \"\"\n",
+   "rationale": "the chain is walked and no ancestor's revocation counts"
+  },
+  {
+   "name": "SR21_a_move_keeps_the_stale_reason_it_does_not_state",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if \"stale_reason\" in p:\n                cur[\"stale_reason\"] = p[\"stale_reason\"]\n",
+   "replace": "            if p.get(\"stale_reason\") is not None:\n                cur[\"stale_reason\"] = p[\"stale_reason\"]\n",
+   "rationale": "a record picked up again after STALE reads here as stale for the reason the store cleared"
+  },
+  {
+   "name": "SR22_a_move_keeps_the_policy_it_does_not_state",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if \"policy_id\" in p:\n                cur[\"policy_id\"] = p[\"policy_id\"]\n",
+   "replace": "            if p.get(\"policy_id\") is not None:\n                cur[\"policy_id\"] = p[\"policy_id\"]\n",
+   "rationale": "a promotion the store refuses for naming no policy (I5) stands here on the policy a move cleared, PROMOTED and canonical"
+  },
+  {
+   "name": "SR23_a_move_always_clears_the_stale_reason",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if \"stale_reason\" in p:\n                cur[\"stale_reason\"] = p[\"stale_reason\"]\n",
+   "replace": "            cur[\"stale_reason\"] = None\n",
+   "rationale": "the reason a move into STALE states is dropped here and held by the store"
+  },
+  {
+   "name": "SR24_a_move_stating_no_stale_reason_clears_it",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if \"stale_reason\" in p:\n                cur[\"stale_reason\"] = p[\"stale_reason\"]\n",
+   "replace": "            cur[\"stale_reason\"] = p.get(\"stale_reason\")\n",
+   "rationale": "a payload without the key clears the stale reason here; the store keeps the record's"
+  },
+  {
+   "name": "SR25_a_move_stating_no_policy_clears_it",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if \"policy_id\" in p:\n                cur[\"policy_id\"] = p[\"policy_id\"]\n",
+   "replace": "            cur[\"policy_id\"] = p.get(\"policy_id\")\n",
+   "rationale": "a payload without the key clears the policy here; the store keeps the record's"
+  },
+  {
+   "name": "SR26_compare_does_not_diff_the_stale_reason",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            (\"stale_reason\", lv.stale_reason, rc[\"stale_reason\"]),\n            (\"created_seq\", lv.created_seq, rc[\"created_seq\"]),\n",
+   "replace": "            (\"created_seq\", lv.created_seq, rc[\"created_seq\"]),\n",
+   "rationale": "the two readers part on the stale reason unseen"
+  },
+  {
+   "name": "SR27_compare_does_not_diff_where_a_record_was_created",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            (\"created_seq\", lv.created_seq, rc[\"created_seq\"]),\n            (\"updated_seq\", lv.updated_seq, rc[\"updated_seq\"]),\n",
+   "replace": "            (\"updated_seq\", lv.updated_seq, rc[\"updated_seq\"]),\n",
+   "rationale": "the two readers part on where a record was created unseen"
+  },
+  {
+   "name": "SR28_compare_does_not_diff_where_a_record_last_moved",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            (\"updated_seq\", lv.updated_seq, rc[\"updated_seq\"]),\n            # Decided by two implementations",
+   "replace": "            # Decided by two implementations",
+   "rationale": "the two readers part on where a record last moved unseen"
+  },
+  {
+   "name": "SR29_reader_grant_digest_unasked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if p.get(\"grant_digest\") != whole:\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant whose stated digest is not its body's is held"
+  },
+  {
+   "name": "SR30_reader_grant_retry_is_a_rebinding",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if prior[\"digest\"] == whole:\n            return                          # a retried append of the same\n",
+   "replace": "        if False:\n            return                          # a retried append of the same\n",
+   "rationale": "a grant appended again is reported as re-issued with other terms"
+  },
+  {
+   "name": "SR31_reader_grant_id_beside_its_body",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    gid = grant.get(\"grant_id\")\n",
+   "replace": "    gid = grant.get(\"grant_id\") or p.get(\"grant_id\")\n",
+   "rationale": "a body naming no grant_id is read by the id beside it"
+  },
+  {
+   "name": "SR32_reader_grant_position_true",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if isinstance(issued, bool) or issued != ev.seq:\n",
+   "replace": "    if issued != ev.seq:\n",
+   "rationale": "a grant issued at True is read as issued at 1"
+  },
+  {
+   "name": "SR33_reader_grant_position_optional",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    issued = grant.get(\"issued_seq\")\n",
+   "replace": "    issued = grant.get(\"issued_seq\", ev.seq)\n",
+   "rationale": "a grant naming no position is read as issued where it lands"
+  },
+  {
+   "name": "SR34_reader_grant_position_unasked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if isinstance(issued, bool) or issued != ev.seq:\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant's position is not asked"
+  },
+  {
+   "name": "SR35_egress_store_takes_another_form",
+   "path": "agent_substrate/netauth.py",
+   "find": "                if digest(rec) != g.digest():\n",
+   "replace": "                if False:\n",
+   "rationale": "the egress authority takes a body in another form than it writes"
+  },
+  {
+   "name": "SR36_secret_store_takes_another_form",
+   "path": "agent_substrate/secrets.py",
+   "find": "        if p[\"grant\"] != g.body():\n",
+   "replace": "        if False:\n",
+   "rationale": "the secret store takes a body in another form than it writes"
+  },
+  {
+   "name": "SR37_egress_store_form_by_equality",
+   "path": "agent_substrate/netauth.py",
+   "find": "                if digest(rec) != g.digest():\n",
+   "replace": "                if rec != g.body():\n",
+   "rationale": "the egress authority holds a record to its form by Python's equality, in which 1 is True"
+  },
+  {
+   "name": "SR38_reader_grant_content_unasked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _grant_unreadable(grant, what)\n",
+   "replace": "    why = None\n",
+   "rationale": "the second reader asks nothing of a grant's content"
+  },
+  {
+   "name": "SR39_reader_grant_unknown_field",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if set(body) != fields:\n",
+   "replace": "    if not fields <= set(body):\n",
+   "rationale": "a grant naming a field its store does not know is held"
+  },
+  {
+   "name": "SR40_reader_grant_id_empty",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not isinstance(body[k], str) or not body[k]:\n",
+   "replace": "        if not isinstance(body[k], str):\n",
+   "rationale": "a grant naming an empty id is held"
+  },
+  {
+   "name": "SR41_reader_grant_issued_float",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not _grant_int(issued) or issued < 0:\n",
+   "replace": "    if issued < 0:\n",
+   "rationale": "a grant issued at 0.0 is held"
+  },
+  {
+   "name": "SR42_reader_grant_expiry_before_issue",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if expires != -1 and (not _grant_int(expires) or expires < issued):\n",
+   "replace": "    if expires != -1 and not _grant_int(expires):\n",
+   "rationale": "a grant expiring before it is issued is held"
+  },
+  {
+   "name": "SR43_reader_grant_expiry_any_number",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if expires != -1 and (not _grant_int(expires) or expires < issued):\n",
+   "replace": "    if expires != -1 and (not isinstance(expires, (int, float)) or expires < issued):\n",
+   "rationale": "a grant expiring after True, or after a float, is held"
+  },
+  {
+   "name": "SR44_reader_grant_list_repeats",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and all(a < b for a, b in zip(value, value[1:])))\n",
+   "replace": "            and all(a <= b for a, b in zip(value, value[1:])))\n",
+   "rationale": "a grant naming a port, host or purpose twice is held"
+  },
+  {
+   "name": "SR45_reader_grant_list_empty",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return (isinstance(value, list) and (empty or len(value) > 0)\n",
+   "replace": "    return (isinstance(value, list)\n",
+   "rationale": "a grant naming no purpose, port or scheme is held"
+  },
+  {
+   "name": "SR46_reader_grant_list_any_sequence",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return (isinstance(value, list) and (empty or len(value) > 0)\n",
+   "replace": "    return ((empty or len(value) > 0)\n",
+   "rationale": "a grant whose purposes are a bare string is held"
+  },
+  {
+   "name": "SR47_reader_grant_host_upper_case",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(h, str) or not h or h != h.strip().lower().rstrip(\".\"):\n",
+   "replace": "    if not isinstance(h, str) or not h or h != h.strip().rstrip(\".\"):\n",
+   "rationale": "a host in upper case, which its store lowers, is held"
+  },
+  {
+   "name": "SR48_reader_grant_host_inner_wildcard",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return h != \"*\" and all(labels) and \"*\" not in labels[1:]\n",
+   "replace": "    return h != \"*\" and all(labels) and \"*\" not in labels[-1:]\n",
+   "rationale": "a host with a wildcard inside it is held"
+  },
+  {
+   "name": "SR49_reader_grant_host_bare_wildcard",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return h != \"*\" and all(labels) and \"*\" not in labels[1:]\n",
+   "replace": "    return all(labels) and \"*\" not in labels[1:]\n",
+   "rationale": "a host of '*' alone, the whole internet, is held"
+  },
+  {
+   "name": "SR50_reader_grant_host_empty_label",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return h != \"*\" and all(labels) and \"*\" not in labels[1:]\n",
+   "replace": "    return h != \"*\" and \"*\" not in labels[1:]\n",
+   "rationale": "a host with an empty label is held"
+  },
+  {
+   "name": "SR51_reader_grant_path_double_slash",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    root = \"//\" if p.startswith(\"//\") and not p.startswith(\"///\") else \"/\"\n",
+   "replace": "    root = \"/\"\n",
+   "rationale": "a path its store keeps with two leading slashes is refused"
+  },
+  {
+   "name": "SR52_reader_grant_path_dotdot",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return \"..\" not in parts and p == root + \"/\".join(parts)\n",
+   "replace": "    return p == root + \"/\".join(parts)\n",
+   "rationale": "a path climbing out with '..' is held"
+  },
+  {
+   "name": "SR53_reader_grant_path_unkept",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return \"..\" not in parts and p == root + \"/\".join(parts)\n",
+   "replace": "    return \"..\" not in parts\n",
+   "rationale": "a path its store would rewrite is held as written"
+  },
+  {
+   "name": "SR54_reader_grant_ipv4_leading_zero",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if (o != \"0\" and o[0] == \"0\") or int(o) > 255:\n",
+   "replace": "        if int(o) > 255:\n",
+   "rationale": "an IPv4 octet with a leading zero is held"
+  },
+  {
+   "name": "SR55_reader_grant_ipv4_256",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if (o != \"0\" and o[0] == \"0\") or int(o) > 255:\n",
+   "replace": "        if (o != \"0\" and o[0] == \"0\") or int(o) > 256:\n",
+   "rationale": "an IPv4 octet of 256 is held"
+  },
+  {
+   "name": "SR56_reader_grant_ipv4_non_ascii",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not (o and o.isascii() and o.isdigit()) or len(o) > 3:\n",
+   "replace": "        if not (o and o.isdigit()) or len(o) > 3:\n",
+   "rationale": "an IPv4 octet in digits that are not ASCII is held"
+  },
+  {
+   "name": "SR57_reader_grant_ipv6_empty_scope",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if sep and (not scope or \"%\" in scope):\n",
+   "replace": "    if sep and \"%\" in scope:\n",
+   "rationale": "an IPv6 address with an empty scope is held"
+  },
+  {
+   "name": "SR58_reader_grant_ipv6_skips_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if 8 - (hi + lo) < 1:\n",
+   "replace": "        if 8 - (hi + lo) < 0:\n",
+   "rationale": "an IPv6 address whose '::' stands for no group is held"
+  },
+  {
+   "name": "SR59_reader_grant_ipv6_wide_group",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return all(g and len(g) <= 4 and _GRANT_HEX.issuperset(g)\n",
+   "replace": "    return all(g and len(g) <= 5 and _GRANT_HEX.issuperset(g)\n",
+   "rationale": "an IPv6 group of five hex digits is held"
+  },
+  {
+   "name": "SR60_reader_grant_ip_slash",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return isinstance(a, str) and \"/\" not in a and (\n",
+   "replace": "    return isinstance(a, str) and (\n",
+   "rationale": "a pinned address with a slash in its scope is held"
+  },
+  {
+   "name": "SR61_reader_grant_port_zero",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            (\"ports\", lambda v: _grant_int(v) and 1 <= v <= 65535, False),\n",
+   "replace": "            (\"ports\", lambda v: _grant_int(v) and 0 <= v <= 65535, False),\n",
+   "rationale": "a grant naming port 0 is held"
+  },
+  {
+   "name": "SR62_reader_grant_unpinned_any",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(body[\"allow_unpinned_addresses\"], bool):\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant naming 1 for allow_unpinned_addresses, under its own digest, is held"
+  },
+  {
+   "name": "SR63_reader_grant_direction_unasked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if body[\"direction\"] != \"EGRESS\":\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant naming a direction its store does not write is held"
+  },
+  {
+   "name": "SR64_reader_grant_method_dropped",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "_GRANT_METHODS = frozenset({\"GET\", \"HEAD\", \"OPTIONS\", \"POST\", \"PUT\",\n",
+   "replace": "_GRANT_METHODS = frozenset({\"GET\", \"HEAD\", \"POST\", \"PUT\",\n",
+   "rationale": "a grant naming OPTIONS, which its store takes, is refused"
+  },
+  {
+   "name": "SR65_reader_grant_purpose_empty",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                           lambda v: isinstance(v, str) and bool(v)):\n",
+   "replace": "                           lambda v: isinstance(v, str)):\n",
+   "rationale": "a secret grant naming an empty purpose is held"
+  },
+  {
+   "name": "SR66_readpath_use_judged_at_the_head",
+   "path": "agent_substrate/readpath.py",
+   "find": "                self._check(req, capability_id, self._grants(head_seq + 1))\n",
+   "replace": "                self._check(req, capability_id, self._grants(head_seq))\n",
+   "rationale": "a read is decided at the head and recorded past it: a capability expiring there authorizes a read recorded after its end"
+  },
+  {
+   "name": "SR67_egress_use_judged_at_the_head",
+   "path": "agent_substrate/netauth.py",
+   "find": "                self._at_seq = max(self._at_seq, head_seq + 1)\n",
+   "replace": "                self._at_seq = max(self._at_seq, head_seq)\n",
+   "rationale": "a request is decided at the head and recorded past it: a grant expiring there allows a request recorded after its end"
+  },
+  {
+   "name": "SR68_secret_use_judged_at_the_head",
+   "path": "agent_substrate/secrets.py",
+   "find": "                                else max(self._at_seq, head_seq + 1))\n",
+   "replace": "                                else max(self._at_seq, head_seq))\n",
+   "rationale": "a secret is revealed on a decision at the head and the use recorded past it, after its grant's end"
+  },
+  {
+   "name": "SR69_secret_authorized_at_its_own_position",
+   "path": "agent_substrate/secrets.py",
+   "find": "        at = self._at_seq if at_seq is None else at_seq\n",
+   "replace": "        at = self._at_seq\n",
+   "rationale": "the position a recorded use lands at is ignored, and a grant expiring at the head reveals"
+  }
+ ]
+}
