@@ -387,12 +387,16 @@ class ResearchSimulation(RuleBasedStateMachine):
         assert sub.research_steps.get("o1", 0) == self.steps
 
 
-# Defined before the search, so a run that stops at its first failure, as
-# the mutation harness's does, stops here. The derandomized search takes its
-# seed from the machine's source as the interpreter re-tokenizes it, and
-# CPython 3.12.3 and 3.12.13 re-tokenize a backslash continuation
-# differently: on 3.12.13 the search reached SM9's corner in more than half
-# the time the harness allows (D-2026-196).
+# Every fixed path is defined before the search, so a run that stops at its
+# first failure, as the mutation harness's does, stops at one. The
+# derandomized search takes its seed from the machine's source as the
+# interpreter re-tokenizes it, and CPython 3.12.3 and 3.12.13 re-tokenize a
+# backslash continuation differently: on 3.12.13 the search reached SM9's
+# corner in more than half the time the harness allows (D-2026-196). Any
+# change to the machine's source moves the seed under every interpreter:
+# after the thirtieth pass rewrote two of its methods, the hosted runs of
+# SM7's and SM8's mutants passed that bound in the search, SM7's before
+# reaching its path, then defined after the search (D-2026-200).
 def test_disagreeing_observations_on_a_fixed_path():
     """SM9's corner, reached on one fixed path through the same machine,
     its rules and its invariant. One verified result below the threshold
@@ -415,16 +419,23 @@ def test_disagreeing_observations_on_a_fixed_path():
         m.teardown()
 
 
-# Shorter programs, more of them, and one bug at a time: a failing example
-# must SHRINK within a bounded time, or the counterexample nobody can read
-# is the only thing the run produces (mutation testing found the shrink of
-# a 50-step program taking over five minutes).
-ResearchSimulation.TestCase.settings = settings(
-    max_examples=800, stateful_step_count=30, deadline=None,
-    derandomize=True, database=None, report_multiple_bugs=False,
-    suppress_health_check=[HealthCheck.too_slow,
-                           HealthCheck.filter_too_much])
-test_research_simulation = ResearchSimulation.TestCase
+def test_a_straddling_result_decides_nothing_on_a_fixed_path():
+    """SM8's corner, reached on one fixed path through the same machine,
+    its rules and its invariant. One verified result, 399.8 K at a
+    resolution of 0.5 K, whose interval straddles the threshold, observed:
+    the evaluation is INCONCLUSIVE, as the oracle has it. The search stays;
+    this path does not depend on it."""
+    m = ResearchSimulation()
+    try:
+        m.setup()
+        m.hypothesize(0, "h1", [])
+        m.a_result_is_verified(399.8)
+        m.observe(0, 0)
+        m.evaluate(1, "h1")
+        m.the_record_holds()
+        assert m.status["h1"] == "INCONCLUSIVE"
+    finally:
+        m.teardown()
 
 
 def _decided_on_one_result(m):
@@ -459,3 +470,15 @@ def test_each_corner_on_a_fixed_path(corner):
         assert m.status["h1"] not in DECIDED
     finally:
         m.teardown()
+
+
+# Shorter programs, more of them, and one bug at a time: a failing example
+# must SHRINK within a bounded time, or the counterexample nobody can read
+# is the only thing the run produces (mutation testing found the shrink of
+# a 50-step program taking over five minutes).
+ResearchSimulation.TestCase.settings = settings(
+    max_examples=800, stateful_step_count=30, deadline=None,
+    derandomize=True, database=None, report_multiple_bugs=False,
+    suppress_health_check=[HealthCheck.too_slow,
+                           HealthCheck.filter_too_much])
+test_research_simulation = ResearchSimulation.TestCase

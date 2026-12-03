@@ -1,6 +1,6 @@
 {
   "title": "Gate B: the inference gateway, its budget, its context binding and its second reading",
-  "note": "Every mutation here would let a model call do something the gateway exists to stop: spend without authority, spend past a budget, answer under stale rules, leak a credential, or turn into a proposal that is not what the model said. The second reader's mutations check that it would notice each of those independently. MR1-MR7: the fold refuses a malformed record in its own words, infer() raises only what it documents, and the worker boundary refuses a reply that is not one (AUD-080 to AUD-082).",
+  "note": "Every mutation here would let a model call do something the gateway exists to stop: spend without authority, spend past a budget, answer under stale rules, leak a credential, or turn into a proposal that is not what the model said. The second reader's mutations check that it would notice each of those independently. MR1-MR7: the fold refuses a malformed record in its own words, infer() raises only what it documents, and the worker boundary refuses a reply that is not one (AUD-080 to AUD-082). RI7-RI30: the second reader reads a budget, a request and an answer as the gateway's own parse reads them, rule by rule (AUD-114). IG31-IG33: the gateway reads what a budget holds and a request's attempts from the log as it is, and refuses a budget it does not hold in its own words (AUD-115).",
   "suites": [
     "tests/test_inference_gateway.py",
     "tests/test_inference_second_reader.py",
@@ -468,6 +468,195 @@
       "find": "            if o[\"item_id\"] in claimed:\n                return False",
       "replace": "            if False:\n                return False",
       "rationale": "an omitted source a shown summary claims could stay silent about it"
+    },
+    {
+      "name": "RI7_second_reader_holds_a_budget_the_gateway_cannot_read",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    why = _inf_budget_unreadable(body)\n    if why is not None:",
+      "replace": "    why = _inf_budget_unreadable(body)\n    if False:",
+      "rationale": "a budget the gateway's parse refuses -- no calls, models out of order, a provider that is no name -- would be spending authority here while every load of the history refuses it (AUD-114)"
+    },
+    {
+      "name": "RI8_second_reader_holds_a_request_the_gateway_cannot_read",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    why = _inf_request_unreadable(req)\n    if why is not None:",
+      "replace": "    why = _inf_request_unreadable(req)\n    if False:",
+      "rationale": "a reservation whose request the gateway's parse refuses would be held, granted or refused, and a granted one would hold spending (AUD-114)"
+    },
+    {
+      "name": "RI9_second_reader_takes_any_string_for_a_response",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if outcome == \"OK\" and (not good_usage or not _is_digest(\n            p.get(\"response_sha256\"))):",
+      "replace": "    if outcome == \"OK\" and (not good_usage or not isinstance(\n            p.get(\"response_sha256\"), str)):",
+      "rationale": "an OK answer naming its response by something that is no digest would settle its attempt here, an answer no reader can fetch (AUD-114)"
+    },
+    {
+      "name": "RI10_a_budget_bound_may_be_below_its_least",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if not _inf_int(got[k]) or got[k] < n:",
+      "replace": "            if not _inf_int(got[k]) or got[k] < 0:",
+      "rationale": "a budget of no calls, no window or no time for a request would be held (AUD-114)"
+    },
+    {
+      "name": "RI11_a_budget_bound_may_be_a_bool",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if not _inf_int(got[k]) or got[k] < n:",
+      "replace": "            if not isinstance(got[k], int) or got[k] < n:",
+      "rationale": "a bound stated as true would be held as the number one (AUD-114)"
+    },
+    {
+      "name": "RI12_a_budget_states_any_bounds",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not isinstance(got, dict) or set(got) != set(least):",
+      "replace": "        if not isinstance(got, dict) or not set(least) <= set(got):",
+      "rationale": "a budget stating a bound the gateway does not have would be held (AUD-114)"
+    },
+    {
+      "name": "RI13_a_budget_names_a_caller_twice",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if any(a >= b for a, b in zip(names, names[1:])):",
+      "replace": "        if any(a > b for a, b in zip(names, names[1:])):",
+      "rationale": "a caller or model named twice would be held (AUD-114)"
+    },
+    {
+      "name": "RI14_a_budget_names_its_models_in_any_order",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if any(a >= b for a, b in zip(names, names[1:])):",
+      "replace": "        if any(a == b for a, b in zip(names, names[1:])):",
+      "rationale": "models or callers out of the order the gateway writes them would be held (AUD-114)"
+    },
+    {
+      "name": "RI15_a_budget_names_no_caller",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not isinstance(names, list) or not names or not all(",
+      "replace": "        if not isinstance(names, list) or not all(",
+      "rationale": "a budget no caller may spend would be held (AUD-114)"
+    },
+    {
+      "name": "RI16_a_budget_names_anything_as_a_caller",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                _inf_name(v) for v in names):",
+      "replace": "                isinstance(v, str) for v in names):",
+      "rationale": "a caller or model that is no name would be held (AUD-114)"
+    },
+    {
+      "name": "RI17_a_budget_prices_other_models",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(prices, dict) or set(prices) != set(body[\"models\"]):",
+      "replace": "    if not isinstance(prices, dict) or not set(body[\"models\"]) <= set(prices):",
+      "rationale": "a budget pricing a model it does not name would be held (AUD-114)"
+    },
+    {
+      "name": "RI18_a_price_may_be_anything",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                not all(_inf_int(v) and v >= 0 for v in pr.values()):",
+      "replace": "                not all(v is not None for v in pr.values()):",
+      "rationale": "a price that is no int would be held (AUD-114)"
+    },
+    {
+      "name": "RI19_a_budget_states_any_fields",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if set(body) != _INF_BUDGET_FIELDS:",
+      "replace": "    if not _INF_BUDGET_FIELDS <= set(body):",
+      "rationale": "a budget carrying a field the gateway does not read would be held (AUD-114)"
+    },
+    {
+      "name": "RI20_a_budget_id_or_provider_need_not_be_a_name",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    for k in (\"budget_id\", \"provider\"):\n        if not _inf_name(body[k]):",
+      "replace": "    for k in (\"budget_id\", \"provider\"):\n        if not isinstance(body[k], str):",
+      "rationale": "a budget for a provider that is no name would be held (AUD-114)"
+    },
+    {
+      "name": "RI21_a_request_asks_for_any_response",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if req[\"response_schema\"] != \"proposal-response/1\":",
+      "replace": "    if False:",
+      "rationale": "a request asking for a response other than a proposal's would be held (AUD-114)"
+    },
+    {
+      "name": "RI22_a_request_names_its_prompt_by_any_string",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not _is_digest(req[k]):\n            return f\"{k} is no digest\"",
+      "replace": "        if not isinstance(req[k], str):\n            return f\"{k} is no digest\"",
+      "rationale": "a request naming its prompt by something that is no digest would be held (AUD-114)"
+    },
+    {
+      "name": "RI23_a_request_states_no_purpose",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            not 0 < len(req[\"purpose\"]) <= 200:",
+      "replace": "            not 0 <= len(req[\"purpose\"]) <= 200:",
+      "rationale": "a request with no purpose would be held (AUD-114)"
+    },
+    {
+      "name": "RI24_a_request_states_a_purpose_of_any_length",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            not 0 < len(req[\"purpose\"]) <= 200:",
+      "replace": "            not 0 < len(req[\"purpose\"]) <= 10_000:",
+      "rationale": "a request whose purpose is longer than the gateway reads would be held (AUD-114)"
+    },
+    {
+      "name": "RI25_a_request_names_its_key_by_anything",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    for k in (\"budget_id\", \"caller\", \"model\", \"idempotency_key\"):\n        if not _inf_name(req[k]):",
+      "replace": "    for k in (\"budget_id\", \"caller\", \"model\", \"idempotency_key\"):\n        if not isinstance(req[k], str):",
+      "rationale": "a request under a key, caller or model that is no name would be held (AUD-114)"
+    },
+    {
+      "name": "RI26_a_request_asks_for_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not _inf_int(req[k]) or req[k] < 1:",
+      "replace": "        if not _inf_int(req[k]) or req[k] < 0:",
+      "rationale": "a request for no output tokens or no attempts would be held (AUD-114)"
+    },
+    {
+      "name": "RI27_a_request_counts_in_bools",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not _inf_int(req[k]) or req[k] < 1:",
+      "replace": "        if not isinstance(req[k], int) or req[k] < 1:",
+      "rationale": "a request whose prompt size is true would be held as one byte (AUD-114)"
+    },
+    {
+      "name": "RI28_a_name_may_start_with_any_of_its_characters",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            and v[0] in _INF_NAME_FIRST",
+      "replace": "            and v[0] in _INF_NAME_REST",
+      "rationale": "a model named '-model' would be a name (AUD-114)"
+    },
+    {
+      "name": "RI29_a_name_may_hold_any_character",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            and all(c in _INF_NAME_REST for c in v[1:]))",
+      "replace": "            and all(isinstance(c, str) for c in v[1:]))",
+      "rationale": "a key or provider with a space or a '!' in it would be a name (AUD-114)"
+    },
+    {
+      "name": "RI30_a_name_may_be_any_length",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return (isinstance(v, str) and 0 < len(v) <= 128",
+      "replace": "    return (isinstance(v, str) and 0 < len(v)",
+      "rationale": "a budget id of 129 characters would be a name (AUD-114)"
+    },
+    {
+      "name": "IG31_usage_is_answered_from_the_gateway_s_position",
+      "path": "agent_substrate/inference.py",
+      "find": "        granted, in the gateway's own words (AUD-115).\"\"\"\n        self._fold_new()\n",
+      "replace": "        granted, in the gateway's own words (AUD-115).\"\"\"\n",
+      "rationale": "a gateway behind the log would answer what a budget holds as it last read it, and after a refused fold, for a position it can no longer vouch for (AUD-115)"
+    },
+    {
+      "name": "IG32_attempts_are_answered_from_the_gateway_s_position",
+      "path": "agent_substrate/inference.py",
+      "find": "        or None) (AUD-115).\"\"\"\n        self._fold_new()\n",
+      "replace": "        or None) (AUD-115).\"\"\"\n",
+      "rationale": "a gateway behind the log would answer a request's attempts as it last read them (AUD-115)"
+    },
+    {
+      "name": "IG33_an_unknown_budget_raises_key_error",
+      "path": "agent_substrate/inference.py",
+      "find": "        st = self._budgets.get(budget_id)\n        if st is None:\n            raise InferenceError(f\"no budget {budget_id!r}\")",
+      "replace": "        st = self._budgets[budget_id]",
+      "rationale": "a budget the log never granted would raise KeyError past every caller that handles the gateway's refusals (AUD-115)"
     }
   ]
 }

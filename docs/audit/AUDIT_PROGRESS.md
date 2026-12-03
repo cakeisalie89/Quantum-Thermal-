@@ -7654,3 +7654,367 @@ Each of this pass's changes was written and reviewed as a diff.
   killed by a regression test.
 - Which histories a search draws moves with its source; the counts above
   are for this source.
+
+### Stage 5, thirty-first pass: the inference gateway held to a full load (Wave B, part 10; AUD-114, AUD-115, D-2026-199 and D-2026-200)
+
+Wave B of the campaign is memory and replay. The thirtieth pass held the
+research ledger to a load of its history from several writers. This pass
+holds the inference gateway. The gateway grants spending on the root's
+budgets, and reserves, dispatches and settles model calls, each decided
+against the history it appends onto.
+
+Reading the second reader's inference reducers beside the gateway's
+parse found AUD-114, and reading the gateway's reads found AUD-115. The
+gateway's search was written after. At d1786f7 it fails only at its
+closing step, on AUD-114. Both are fixed. Hosted CI at d1786f7 found
+two of the mutation runs past the harness's bound, and both are repaired
+here too (D-2026-199, D-2026-200).
+
+**Hosted CI at d1786f7.** Read at 03:55 UTC on 3 December: all 44 check
+runs completed; 39 passed, and five, all in the mutation matrices,
+failed:
+
+- The push run's shard 2 (run 46965858615, job 143766475341). The
+  harness's run of `repository_content`'s suites, made before any
+  mutation, was stopped at its 300-second bound (D-2026-199). The pull
+  request's shard 2 (run 46965877412, job 143766539883) passed, on a
+  runner where the shard's specs took about a quarter less time, and
+  `repository_content` took 2,025 seconds there.
+- Shard 8 in both runs (jobs 143766475208 and 143766540800). There
+  `simulation`'s SM7 and SM8 were stopped by the same bound, 300 seconds
+  each, which the harness does not count as a kill (D-2026-200).
+- Each run's aggregate of its shards, which fails when one does.
+
+Every other spec in those shards was killed in full. Gate I is not met
+at d1786f7.
+
+**D-2026-199, the content audit's tests.** The suites that crossed the
+bound are the content audit's. `tests/test_repo_content_audit.py` copies
+the tracked tree for each of 15 retired files it puts back, and for four
+tests more, and audits each copy, twice for each of the 15. At d1786f7,
+while four mutation runs held the machine, those cases took 268 of the
+three suites' 286 seconds, and one audit of the tree took 7.8. Most of
+an audit is walking every module's syntax for its imports and scanning
+every file for the retired vocabulary, and both grow with the tree. What
+a text imports, and which of the vocabulary it shows, are functions of
+the text alone, so the audit now reads each distinct text once per
+process. On a copy of the tree, clean, with each of the 18 files the
+tests put back in turn and with an allowance nothing uses, it returned
+the same document as before all 20 times. The three suites took 26
+seconds under the same load. The defect ledger has the measurements.
+
+**D-2026-200, the research simulation's fixed paths.** The thirtieth
+pass rewrote two of the research simulation's methods (AUD-111), and its
+derandomized search takes its seed from the machine's source, so the
+search tries other programs now. The harness stops a mutation's run at
+its first failure. SM7's fixed path was defined after the search and SM8
+had none, so both were left to the search. At d1786f7, under CPython
+3.12.13, timed while four other runs held the machine, the search killed
+SM7 after 340 seconds and SM8 after 359; under 3.12.3 SM7's path and the
+search killed them inside the bound. Every fixed path is now defined
+before the search, and SM8 has one of its own: a result of 399.8 K at a
+resolution of 0.5 K, whose interval straddles the threshold, is
+evaluated INCONCLUSIVE. Each of the two is now killed by its path, in 37
+to 41 seconds under either interpreter. `simulation` whole, on this
+pass's code: 15 of 15 killed under each interpreter, by the same tests
+under each, in 1,177 seconds under 3.12.3 and 1,160 under 3.12.13, and
+every source restored. Run first, D-2026-169's paths kill SM10 and SM11
+as well. The defect ledger has the measurements.
+
+**The search.** `tests/test_agent_writers.py` gains an eleventh search,
+`_Inference`, on the same harness. Its three writers are three processes
+of one gateway, under its one actor. Every history starts from a root,
+version 1 of the inference policy, three contexts recorded, two built
+under that version and one under version 2, and three budgets granted:
+
+- b1, roomy;
+- b2, tight: four calls, two requests' output tokens and three calls a
+  minute, for two callers;
+- b3, one call a minute.
+
+Each idempotency key names one question, as the step that holds it asks
+it. Now and then a question departs from its key's in one field: another
+budget, caller, context or size, or a model no budget covers. The
+writers then:
+
+- grant budgets, by the root and by another, on the terms first granted
+  and on others;
+- withdraw them, by their issuer and by another;
+- reserve questions, under keys another question holds and not;
+- dispatch attempts, and settle them at every outcome, inside the lease
+  and past it;
+- ask whole questions of a scripted provider that answers, fails, fails
+  first, times out, answers what no parser reads, or states no usage;
+- recover attempts whose leases ran out.
+
+Another subsystem's records fall between them: version 2 of the policy,
+which runs out 100 seconds into a history, version 3 after it, and
+contexts recorded under each. The clock moves by 1 to 61 seconds, across
+a dispatch's last moment, a lease's and the rate window's. It starts
+past every wall time another subsystem's record carries, which are the
+host's, so a lease, the window and an expiry are judged on the search's
+own time on every machine. A whole question records how long its
+provider took. That is the host's time, and the one field two gateways
+deciding alike write apart, so the test pins it at one millisecond.
+
+A history may close with one of eleven records the gateway's parse
+refuses, appended past it: five budgets, five requests, and an OK answer
+naming its response by no digest. The gateway must refuse the history on
+load and along either route of a catch-up, and the second reader must
+note the record.
+
+On the test's seeds the search makes 2,114 writes, 1,018 of them by a
+writer behind the log, with 117 catch-ups, 46 reopens and 83 closing
+forgeries. It refuses 412:
+
+- 148 reservations the budget refuses, each recorded as refused: 67 for
+  a context whose policy is no longer in force, 31 for one never
+  recorded, 12 by a caller the budget does not name, 11 on a budget
+  never granted, 7 over the per-request bound, 6 for a model it does not
+  cover, 6 over its totals, 5 over its rate window and 3 on a withdrawn
+  budget;
+- 20 questions asked by the gateway for itself, and 26 whole questions
+  on a budget it does not hold;
+- 20 questions whose attempt is open, and 12 under a key another
+  question holds;
+- 97 grants, by another than the root or on other terms;
+- 49 withdrawals, by another than the issuer, of a budget never granted,
+  or of one already withdrawn;
+- 19 dispatches, twice or after a result (10) or past the lease's last
+  moment (9);
+- 21 settlements, 20 that the dispatch record contradicts and one inside
+  the lease.
+
+Its logs, the closing forgeries' own records among them, hold 204
+granted reservations, 31 of them a second or later attempt, a recorded
+refusal of each of the ten codes the budget gives, and 117 dispatches.
+The settlements are 42 OK, one of them over its reservation; 23
+PROVIDER_ERROR, 16 SCHEMA_REFUSED, 20 TIMEOUT and 11 CANCELLED; 11
+NOT_SENT, all by recovery; and 8 LOST, one by recovery.
+
+Four fixed histories run first, each traced step by step against what
+its docstring says (scratchpad `trace_ad.py`):
+
+- A question is asked again by a writer behind the one that asked it
+  while its attempt is open. It is dispatched at its lease's last moment
+  and answered, and a second question under its key is refused. A third
+  is not dispatched by its lease's last moment and is settled NOT_SENT
+  by recovery; the settlement its own writer then tries is not written.
+  It is asked again, dispatched and settled LOST by recovery, and asked
+  a third time and answered over its reservation. Asked again, it is
+  answered already.
+- A budget granted by another than the root, and one granted again on
+  other terms, are refused. The tight budget's rate window fills and
+  passes, and its output tokens and calls run out. It is withdrawn by
+  another and by its issuer, and asked of after.
+- A context is superseded by a later version of the policy. The context
+  built for that version is granted until the version runs out, and the
+  one after it then.
+- Whole questions go to a provider that fails first and answers, that is
+  asked again, that fails with one attempt allowed, that answers what no
+  parser reads, that times out until the budget refuses the next
+  attempt, and that states no usage.
+
+Each of the eleven closing records then closes the first six steps of
+one of them.
+
+**AUD-114 (P3), fixed.** The gateway reads a budget by
+`Budget.from_body`. That means exactly a budget's fields and bounds,
+each bound an int at or above its least, never a bool; models and
+callers non-empty lists of names, without repeats and in the order the
+gateway writes them; prices for exactly its models, in ints; and an id
+and a provider that are names. It reads a reservation's request by
+`InferenceRequest.from_body`: a proposal's response asked for, the
+prompt and the context named by digests, a purpose of 1 to 200
+characters, a budget, caller, model and key that are names, and counts
+of at least one. An OK answer names its response by a digest. A record
+failing any of these refuses every load of its history. The second
+reader asked a budget its schema, digest and issuer, a request its
+field set and schema, and an OK answer for a string.
+
+At d1786f7 (scratchpad `repro_ad1.py`), eleven records were appended
+past the gateway, each refused there on load and passed by the second
+reader without a word:
+
+- budgets granted by the root under their own digests: max_calls 0,
+  models out of order, a caller twice, a provider `no name!`, and a
+  per-request bound `extra`;
+- granted reservations whose request asks for `free-text/1`, names its
+  prompt by `'p' * 64`, states no purpose, a key `not a name!`, or
+  max_output_tokens 0;
+- an OK answer whose response is `not-a-digest`.
+
+The search found each again at its closing step. There the gateway also
+refused the history along either route of a catch-up.
+
+The second reader now restates both parses (`_inf_budget_unreadable`,
+`_inf_request_unreadable`) and the gateway's name rule (`_inf_name`),
+with string scans, since the reader imports no `re`. It asks a budget's
+parse after its schema. It asks a request's after its field set and
+schema, before anything else, whether the reservation was granted or
+refused, as the gateway refuses it first for that. An OK answer's
+response must be a digest.
+
+**AUD-115 (P3), fixed.** Five of the gateway's reads fold what other
+writers appended first, and so raise a refusal a fold remembered
+(D-2026-156): `context_recorded`, `request_for`, `attempts_under`,
+`outcome` and `binding_problems`. `budget_usage()` and `attempts()` read
+the projection as it was, and `budget_usage()` indexed its budgets raw.
+
+At d1786f7 (`repro_ad2.py`):
+
+- `budget_usage('b9')` raised `KeyError: 'b9'`, out of every caller's
+  `except InferenceError`.
+- A gateway loaded before another one asked a question answered
+  `budget_usage('b1')` with no calls and `attempts()` with nothing,
+  while its `attempts_under()` counted the question.
+- After its fold refused a withdrawal by another than the budget's
+  issuer, both still answered, where `outcome()` raised the refusal.
+
+Both now fold first, and `budget_usage()` refuses a budget the log never
+granted as `no budget 'b9'`. Each caller in the repository reads what
+that gateway itself wrote, a gateway just loaded, or one folded first,
+as the simulation's invariant does, so each reads the same answer now.
+
+**Tests.** In `tests/test_inference_second_reader.py`, three tests in 46
+cases (AUD-114):
+
+- 16 budgets the gateway's parse refuses, each granted by the root under
+  its own digest;
+- 13 requests it refuses, each in a reservation recorded as refused and
+  in one recorded as granted at the request's worst case;
+- four OK answers naming their response by no digest: none, upper case,
+  too short, and prefixed.
+
+In each, the gateway refuses the history in its own words. The second
+reader notes the record as one the gateway cannot read, and holds no
+budget, no attempt, no key and no settlement of it.
+
+In `tests/test_inference_gateway.py`, three tests (AUD-115): a budget
+never granted refused in the gateway's words; a gateway behind the log
+answering what it holds and what was asked; and both reads raising
+after a refused fold.
+
+On d1786f7's code, all 49 cases fail and the files' other cases pass;
+the gateway's search fails there too. All pass on this pass's code. Of
+the 46 cases of AUD-114, 40 were held there without a word
+(`prefix_ad.py`). The other six, granted reservations whose request
+names its context by no digest, a caller, model or budget that is no
+name, a prompt size `true`, or no attempts, were reported under a grant
+rule. Each is now reported for its parse first.
+
+**Mutations.** Added to `inference_gateway`:
+
+- RI7 to RI30 (AUD-114): the second reader holding a budget, or a
+  request, the gateway cannot read; taking any string for a response;
+  and, rule by rule, a bound below its least or a bool, bounds not
+  exactly the budget's, a caller twice, models out of order, no callers,
+  a caller, budget id or provider that is no name, prices for other
+  models or not ints, a field a budget does not have, a request for
+  another response, a prompt named by any string, no purpose or one too
+  long, a key that is no name, counts of none or in bools, and a name
+  that starts with any of its characters, holds any character or runs
+  to any length.
+- IG31 to IG33 (AUD-115): `budget_usage()` and `attempts()` answered
+  from the gateway's position, and an unknown budget raising `KeyError`.
+
+Every anchor in all 149 specs matches its source exactly once on this
+pass's tree.
+
+**Mutation runs.** On this pass's code:
+
+- `inference_gateway`, run whole: 93 of 93 killed, in 1,078 seconds,
+  each of RI7 to RI30 and IG31 to IG33 by a test written for it.
+- Every entry on `agent_substrate/reconstruct.py` and
+  `agent_substrate/inference.py` in the 40 other specs that hold one:
+  509 entries in 52 parts, all killed by a named test.
+- `repository_content`, run whole with D-2026-199's change: 16 of 16
+  killed, in 544 seconds.
+- `simulation`, run whole with D-2026-200's change: 15 of 15 killed
+  under CPython 3.12.3 and 15 of 15 under 3.12.13, by the same
+  tests under each, in 1,177 and 1,160 seconds; SM7 and SM8 by
+  their fixed paths.
+
+In all, 618 entries ran in the lanes and in `repository_content`, and
+all were killed, and `simulation`'s 15 ran again under each interpreter.
+After every run the sources were restored byte-identical, verified by
+re-hashing, and no lane's tree was left changed. The lanes ran on a tree
+built from the pass's scripts alone (the code, the tests and the specs),
+verified by its tree hash before every part. That tree differs from this
+commit's code by D-2026-199's change to the content audit, by
+D-2026-200's to the research simulation's tests, and by one blank line
+in `tests/test_inference_gateway.py`. Of the parts run there, only
+`neural_authority`'s suites read the content audit, and only through
+functions D-2026-199 leaves unchanged. `simulation`'s part, its entries
+on `inference.py`, ran there with the research simulation's tests as
+they were before D-2026-200, and `simulation` was then run whole again
+on this pass's code.
+
+**Read.** At d1786f7, of `agent_substrate/inference.py`:
+
+- the parse: `Budget`, `InferenceRequest` and their `from_body`,
+  `_count`, `_name`, `_exact`, `_usage`, `_claimed`, `settlement`,
+  `cost_micro` and `input_bound`;
+- the fold: `load`, `apply`, `_apply_context`, `_apply_budget`,
+  `_apply_reserve`, `_held`, `_apply_dispatch`, `_apply_result`,
+  `grant_problem`, `_next_attempt` and `_policy_problem`;
+- every write: `publish_budget`, `withdraw_budget`, `_reserve`,
+  `_dispatch`, `_settle`, `infer`, `_call`, `_classify` and `recover`;
+- every read, and of `binding_problems` only that it folds first.
+
+Of `agent_substrate/reconstruct.py`: the gateway's second reading, from
+its constants to `_sub_inference_result`, `_sub_context`, the root's
+rule, `_is_digest` and `_never_raising`. And elsewhere:
+
+- `events`' `DecidedWriter`, `projection_load`, `projection_fold`,
+  `check_projection`, `require_extends`, `judged_at` and how an append
+  stamps its wall time;
+- `PolicyStore.at_head` and `in_force_at`, and
+  `PolicyDocument.expired_at`;
+- `ContextBuilder`'s arguments and `record_context`;
+- of `tests/test_inference_gateway.py`, its world, its B1 tests and its
+  replay helpers;
+- of `tests/test_inference_second_reader.py`, everything but its three
+  /2 receipt tests;
+- of `tests/test_formal_conformance.py`,
+  `tests/test_simulation_gateway.py` and
+  `tests/test_gate_b_acceptance.py`, where they read `budget_usage()`
+  and `attempts()`;
+- for D-2026-199: of `tools/repo_content_audit.py`, its account, its
+  retired roots and protocol identifiers, `allowance`,
+  `retired_from_inventory`, `_strip_protocol`, `_imports`, `audit` and
+  `render`; `tests/test_repo_content_audit.py` in full;
+  `repository_content`'s entries; and `tools/mutation_matrix.py`'s suite
+  bound and `run_suite`;
+- for D-2026-200: of `tests/test_simulation_research.py`, its account,
+  constants and oracle, its machine's setup and the rules that verify,
+  observe, evaluate and turn the evidence, its fixed paths and its
+  search's settings; and `simulation`'s SM1, SM4, SM7 and SM8.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- `root_issuer()` answers without folding, as the capability ledger's
+  does. The root is set once, by the first record that names its own
+  actor.
+- A settlement's `settled_by` is recorded and read by neither reader.
+  Only `recover()` writes LOST or NOT_SENT, but a gateway's own
+  settlement past the lease takes either, and both readers take it; the
+  search wrote seven LOST so.
+- A whole question the budget refuses at a retry raises
+  `InferenceRefused` after the attempts before it are written. The
+  search compares what such a question writes, not its verdict.
+- Replaying a reservation folds the policy store to the log's head and
+  asks it about the position before the record, so a replay judges each
+  reservation by the policy as it stood there.
+
+**What is not established.**
+
+- The role delegations (`roles.RoleDelegations`) and the governed task
+  projection's decided writes are not held to a load of their history
+  from several writers.
+- No mutation spec runs the searches, as before. Each new entry is
+  killed by a regression test.
+- Which histories a search draws moves with its source; the counts above
+  are for this source.

@@ -1102,13 +1102,23 @@ class InferenceGateway(DecidedWriter):
         return self._root
 
     def budget_usage(self, budget_id: str) -> dict:
-        st = self._budgets[budget_id]
+        """What is held against ``budget_id`` in the log as it is: calls,
+        cost and tokens, settled where settled and reserved where open, and
+        its withdrawal. Read after what other writers appended, as every
+        read here but the root's is, and refused for a budget the log never
+        granted, in the gateway's own words (AUD-115)."""
+        self._fold_new()
+        st = self._budgets.get(budget_id)
+        if st is None:
+            raise InferenceError(f"no budget {budget_id!r}")
         return {"calls": st.calls, "cost_micro": st.held_cost,
                 "input_tokens": st.held_in, "output_tokens": st.held_out,
                 "withdrawn_seq": st.withdrawn_seq}
 
     def attempts(self, request_id: str) -> tuple:
-        """Every attempt of a request: (attempt, outcome or None)."""
+        """Every attempt of a request in the log as it is: (attempt, outcome
+        or None) (AUD-115)."""
+        self._fold_new()
         return tuple((n, a.result["outcome"] if a.result else None)
                      for n, a in sorted(self._requests.get(request_id,
                                                            {}).items()))

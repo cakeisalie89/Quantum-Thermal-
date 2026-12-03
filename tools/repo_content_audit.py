@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import ast
 import fnmatch
+import functools
 import json
 import re
 import subprocess
@@ -230,6 +231,34 @@ def _imports(source: str) -> set:
     return found
 
 
+# What a text imports, and which of the vocabulary it shows, are functions
+# of the text alone, so each is read once per distinct text in a process
+# (D-2026-199). The audit reads a whole tree, and its tests read some thirty
+# copies of one tree in one process, each with one file put back: walking
+# every module's syntax and scanning every file again for each copy was
+# nearly all of a run that crossed the mutation harness's 300-second bound
+# on a hosted runner. Allowances are still asked of each path, every time.
+
+@functools.lru_cache(maxsize=None)
+def _imports_of(source: str) -> frozenset:
+    """:func:`_imports` of ``source``, read once per distinct source."""
+    return frozenset(_imports(source))
+
+
+@functools.lru_cache(maxsize=None)
+def _term_hits(text: str) -> tuple:
+    """``((category, hits), ...)``: each category of the vocabulary that
+    ``text`` shows once :data:`PROTOCOL_IDENTIFIERS` are struck out, in the
+    order of :data:`TERMS`, with what it matched, lowered and sorted."""
+    scanned = _strip_protocol(text)
+    found = []
+    for category, rx in _TERMS:
+        hits = sorted({m.group(0).lower() for m in rx.finditer(scanned)})
+        if hits:
+            found.append((category, tuple(hits)))
+    return tuple(found)
+
+
 def audit(root: Path = ROOT, files: list | None = None) -> dict:
     files = tracked(root) if files is None else sorted(files)
     gone, retired_modules = retired_from_inventory(root)
@@ -264,7 +293,7 @@ def audit(root: Path = ROOT, files: list | None = None) -> dict:
             continue
         text = raw.decode("utf-8", "replace")
         if path.endswith(".py") or path == "Snakefile":
-            for mod in sorted(_imports(text) if path.endswith(".py")
+            for mod in sorted(_imports_of(text) if path.endswith(".py")
                               else set()):
                 parts = mod.split(".")
                 hit = next((".".join(parts[:i])
@@ -274,11 +303,7 @@ def audit(root: Path = ROOT, files: list | None = None) -> dict:
                     find("RETIRED_IMPORT", path, f"imports {mod} "
                                                  f"(retired: {hit})")
         allowed = allowance(path)
-        scanned = _strip_protocol(text)
-        for category, rx in _TERMS:
-            hits = sorted({m.group(0).lower() for m in rx.finditer(scanned)})
-            if not hits:
-                continue
+        for category, hits in _term_hits(text):
             if allowed:
                 used_allowances[allowed] += 1
                 continue

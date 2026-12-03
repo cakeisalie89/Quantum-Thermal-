@@ -12469,3 +12469,122 @@ mutation spec kills 12 of 12.
   spec can take 86 percent longer in another run, as
   `repository_content` did; this commit's own runs will show what each
   shard takes.
+
+## D-2026-199 — The content audit's tests crossed the mutation harness's 300-second bound
+
+**FOUND BY HOSTED CI.** At d1786f7, in the push run 46965858615, the
+mutation shard holding `repository_content.json` (job 143766475341)
+failed. The harness runs a spec's suites once before mutating anything,
+to show them green, and that run of `tests/test_repo_content_audit.py`,
+`tests/test_repo_inventory.py` and `tests/test_neural_boundary.py` was
+stopped at the harness's bound, `SUITE_TIMEOUT_S`, 300 seconds: its
+header is stamped 21:08:24 and the traceback 21:13:24. Every other spec
+in the shard was killed in full, each within a few seconds of its time
+in the same shard at 03615b3 (job 143569582339). There
+`repository_content.json` took 3,777 seconds for its 16 mutations, about
+236 seconds a run of its suites, and a mutated run stops at its first
+failure, so the run the harness times out was the longest of them.
+D-2026-198 had already seen the spec take 2,008 seconds in one run and
+3,729 in the next.
+
+**MEASURED.** At d1786f7, with the locked environment, while four
+mutation runs held the machine's four processors, the three suites took
+286 seconds. The 15 cases of
+`test_reintroduced_content_is_found` took 14.7 to 17.4 seconds each, and
+four more tests 7.6 to 7.9, together 268 of them. Each such case copies
+the tracked tree and audits the copy twice, once clean and once with a
+retired file put back; each of the four audits a copy once. One audit
+of the tree took 7.8 seconds. Under a profiler, walking the syntax of
+its 393 Python modules for imports took about half of it, and scanning
+every file for the retired vocabulary most of the rest. Both grow with
+the tree: the audit's passes add Python and text to it at every commit.
+
+**THE REPAIR.** What a text imports, and which of the vocabulary it
+shows once the protocol identifiers are struck out, are functions of the
+text alone. `tools/repo_content_audit.py` now reads each distinct text
+once per process: `_imports_of` holds `_imports`' answer, and
+`_term_hits` the scan's, each by the text. `audit()` asks them, and asks
+each path its allowance every time, as before. A copy with one file put
+back reads only that file anew. `_imports`, `_strip_protocol` and
+`_TERMS`, which other tests read, are unchanged, and every mutation
+anchored on the audit matches its source as before.
+
+On a copy of the tree at d1786f7 -- clean, with each of the 18 files the
+tests put back in turn, and with an allowance nothing uses -- the audit
+before and after this change returned the same document all 20 times,
+and its audits took 158.8 seconds before and 8.5 after (scratchpad
+`equiv_ad.py`, under the same load). The three suites took 26.4 seconds,
+all 106 tests passing. Run whole on this pass's code, under the same
+load, the spec took 544 seconds, and each of its 16 mutations was killed
+by a named test, the sources restored byte-identical after.
+
+**WHAT THIS IS NOT.**
+
+- Not a change to what the audit finds or reports, to any test, to the
+  harness or its bound, to any spec, or to a weight.
+- `WEIGHTS` still holds 3,729 seconds for `repository_content.json`,
+  measured before this change, so its shard will finish early. The next
+  weighing takes the time measured.
+
+## D-2026-200 — SM7 and SM8 were killed only by the bound once the research simulation's seed moved
+
+**FOUND BY HOSTED CI.** At d1786f7, mutation shard 8 failed in both
+runs: in the push run 46965858615 (job 143766475208) and in the pull
+request's, 46965877412 (job 143766540800). In each, `simulation`'s SM7,
+a decided hypothesis flipping in one move, and SM8, an evaluation that
+ignores a value's resolution, were stopped by the harness's 300-second
+bound, which it does not count as a kill; the other 13 were killed by a
+test. At 03615b3 all 15 had been killed in both runs.
+
+**THE CAUSE.** The thirtieth pass rewrote two methods of the research
+simulation's machine, `_verified` and `_loses_standing`, to make their
+records through the authority store (AUD-111). A derandomized search
+takes its seed from the machine's source (D-2026-196), so the search now
+tries other programs, under every interpreter. The harness runs a
+spec's suites once per mutation and stops at the first failure, so a
+fixed path defined after the search runs only once the search has
+passed. D-2026-169's path for SM7 was defined after the search, and SM8
+had no fixed path: each was left to the search.
+
+**REPRODUCED HERE** at d1786f7, with SM7 and SM8 alone, each mutation
+run by the harness with the locked environment:
+
+- under CPython 3.12.3, SM7 was killed by D-2026-169's path, after the
+  search had passed under it, and SM8 by the search;
+- under CPython 3.12.13, installed with uv and synced from `uv.lock`,
+  SM7 was killed by the search, and SM8 only by the bound.
+
+The same two mutations, each timed alone with the harness's own run of
+the suites while four other runs held the machine's four processors,
+took 340 and 359 seconds under 3.12.13 before the search killed each:
+past the bound, and close enough to it that load decides. Hosted CI's
+shards run under the CPython 3.12 that `uv sync` provides, read as
+3.12.16 (D-2026-194), which uv does not offer here; SM7's timeout there
+is not reproduced under either interpreter.
+
+**THE REPAIR.** Every fixed path in `tests/test_simulation_research.py`
+is now defined before the search. D-2026-169's paths for SM7 and SM10
+move there, unchanged, and SM8 gains one,
+`test_a_straddling_result_decides_nothing_on_a_fixed_path`: one verified
+result of 399.8 K at a resolution of 0.5 K, whose interval straddles the
+threshold, observed, is evaluated INCONCLUSIVE, as the oracle has it.
+The machine is unchanged, so the search tries what it tried at
+d1786f7, after the paths.
+
+On d1786f7 with this change alone, SM7 and SM8 were each killed by its
+fixed path under each interpreter: SM7 in 40 seconds under 3.12.13 and
+41 under 3.12.3, SM8 in 37 and 40, most of each the gateway simulation's
+file, which runs first. Run by the harness, the two took 394 and 404
+seconds, their baselines and null controls included. `simulation` whole,
+on this pass's code: 15 of 15 killed under each interpreter, by the same
+tests under each, in 1,177 seconds under 3.12.3 and 1,160 under 3.12.13,
+and every source restored. Run first, D-2026-169's paths kill SM10 and
+SM11 as well.
+
+**WHAT THIS IS NOT.**
+
+- Not a change to the harness or its bound, to either machine or its
+  settings, or to either search.
+- Not a pin of the interpreter or of the seed, for D-2026-196's reasons.
+- Not a claim that hosted CI is green. That is for this commit's own
+  runs to show.

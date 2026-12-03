@@ -991,6 +991,7 @@
      "tests/test_governed_model_reuse.py",
      "tests/test_hostile_composition.py",
      "tests/test_inference_gateway.py",
+     "tests/test_inference_second_reader.py",
      "tests/test_json_nesting.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_ingress.py",
@@ -1144,6 +1145,7 @@
      "tests/test_agent_context.py",
      "tests/test_agent_governed_tasks.py",
      "tests/test_agent_second_reader.py",
+     "tests/test_agent_writers.py",
      "tests/test_completion_matrix.py",
      "tests/test_composed_campaigns.py",
      "tests/test_gate_b_acceptance.py",
@@ -1678,6 +1680,7 @@
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
+     "tests/test_agent_writers.py",
      "tests/test_authenticated_history.py",
      "tests/test_composed_campaigns.py",
      "tests/test_formal_conformance.py",

@@ -3775,6 +3775,67 @@
    "mutations": [
     "tools/mutations/research.json: RS35, RS36"
    ]
+  },
+  {
+   "id": "AUD-114",
+   "title": "The second reader restated only part of the inference gateway's parse: a budget, a reservation's request or an OK answer the gateway refuses to read, appended past it, it held without a word",
+   "severity": "P3",
+   "subsystem": "second reader (inference gateway)",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_inference_budget, _sub_inference_reserve, _sub_inference_result, and _inf_budget_unreadable, _inf_request_unreadable and _inf_name"
+    }
+   ],
+   "behavior": "The gateway reads a budget by Budget.from_body: exactly a budget's fields and bounds, each bound an int, no bool, at or above its least; models and callers non-empty lists of names, without repeats and in the order the gateway writes them; prices for exactly its models, in ints; an id and a provider that are names. It reads a reservation's request by InferenceRequest.from_body: a proposal's response asked for, the prompt and the context named by digests, a purpose of 1 to 200 characters, a budget, caller, model and key that are names, and counts of at least one. An OK answer names its response by a digest. A record failing any of these refuses every load of its history. The second reader asked a budget its schema, digest and issuer; a request its field set and schema; an OK answer for a string.",
+   "invariant": "The second reader reports, and does not hold, an inference record the gateway refuses to read (Gate B), as it does a grant its store refuses (AUD-107).",
+   "mechanism": "The parse was left to the gateway, which the second reader exists to check, as the grant parse was (AUD-107). Found reading the second reader beside the gateway before its Wave B search was written, and found again by the search's closing step.",
+   "reproduction": "scratchpad repro_ad1.py, at d1786f7; the gateway's search in tests/test_agent_writers.py, its closing step, against d1786f7's reconstruct.py",
+   "observed": "At d1786f7: a budget of max_calls 0, one naming its models out of order, a caller twice, a provider 'no name!' or a per-request bound 'extra', each granted by the root under its own digest; a granted reservation whose request asks for 'free-text/1', names its prompt by 'p' * 64, states no purpose, a key 'not a name!' or max_output_tokens 0; an OK answer whose response_sha256 is 'not-a-digest'. The gateway refuses each history on load, and the search's closing step finds it refused along either route of a catch-up too; the second reader holds each record and reports nothing. Of the 46 regression cases, 40 were held without a word. The other 6, granted reservations whose request names its context by no digest, a caller, model or budget that is no name, a prompt size true or no attempts, were reported under a grant rule.",
+   "expected": "The second reader reports each such record as one the gateway cannot read, for that first, as the gateway refuses it for that first, and holds nothing of it.",
+   "correction": "_inf_budget_unreadable and _inf_request_unreadable restate Budget.from_body and InferenceRequest.from_body, and _inf_name the gateway's name rule, with string scans (the reader imports no re). _sub_inference_budget asks the budget's after its schema, and _sub_inference_reserve the request's after its field set and schema, before anything else, granted or refused. An OK answer's response_sha256 must be a digest.",
+   "regression_tests": [
+    "tests/test_inference_second_reader.py::test_a_budget_the_gateway_cannot_read",
+    "tests/test_inference_second_reader.py::test_a_reservation_whose_request_the_gateway_cannot_read",
+    "tests/test_inference_second_reader.py::test_an_answer_naming_its_response_by_no_digest",
+    "tests/test_agent_writers.py::test_inference_written_by_several_writers_agrees_everywhere"
+   ],
+   "residual_risk": "The gateway's own fold refuses each such history, so nothing it decides rests on one; the second reader is the independent check that it does. A rule added to either parse and not the other opens it again: the search's closing step holds the eleven forms it draws, and a mutation each rule restated.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: RI7 to RI30"
+   ]
+  },
+  {
+   "id": "AUD-115",
+   "title": "The inference gateway's budget_usage() and attempts() answered from the position the gateway last read, and after a refused fold; budget_usage() raised KeyError for a budget the log never granted",
+   "severity": "P3",
+   "subsystem": "inference gateway",
+   "files": [
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "InferenceGateway.budget_usage, InferenceGateway.attempts"
+    }
+   ],
+   "behavior": "Five of the gateway's reads (context_recorded, request_for, attempts_under, outcome, binding_problems) fold what other writers appended first, and so raise a refusal a fold remembered (D-2026-156). budget_usage() and attempts() read the projection as it was, and budget_usage() indexed its budgets raw.",
+   "invariant": "A read answers about the log as it is, and a gateway whose fold refused a record answers for no position until it loads again (D-2026-156); a refusal is in the gateway's own words (AUD-007, AUD-113).",
+   "mechanism": "Two reads written before the others folded first, and a raw index where the gateway's other refusals are its own. Found reading the gateway's reads for its Wave B search.",
+   "reproduction": "scratchpad repro_ad2.py, at d1786f7",
+   "observed": "At d1786f7: budget_usage('b9') raised KeyError: 'b9'. A gateway loaded before another one asked a question answered budget_usage('b1') with 0 calls and attempts() with (), while attempts_under() answered 1. After its fold refused a withdrawal by another than the budget's issuer, budget_usage() and attempts() still answered, where outcome() raised the refusal.",
+   "expected": "budget_usage() and attempts() answer what the log holds, raise a remembered refusal, and a budget the log never granted is refused as InferenceError: no budget 'b9'.",
+   "correction": "budget_usage() and attempts() fold first, as the gateway's other reads do; budget_usage() refuses a budget it does not hold in the gateway's own words.",
+   "regression_tests": [
+    "tests/test_inference_gateway.py::test_a_budget_the_log_never_granted_is_refused_in_the_gateway_s_words",
+    "tests/test_inference_gateway.py::test_what_is_held_and_asked_is_read_from_the_log_as_it_is",
+    "tests/test_inference_gateway.py::test_after_a_refused_fold_what_is_held_is_answered_for_no_position"
+   ],
+   "residual_risk": "Each caller in the repository read what that gateway itself wrote, a gateway just loaded, or one folded first, so each reads the same answer now. root_issuer() still answers without folding, as the capability ledger's does; the root is set once.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: IG31 to IG33"
+   ]
   }
  ]
 }

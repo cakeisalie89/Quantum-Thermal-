@@ -23,6 +23,7 @@ import test_inference_gateway as G  # noqa: E402
 
 from agent_substrate import inference as I  # noqa: E402
 from agent_substrate import proposals as PR  # noqa: E402
+from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
 
 
@@ -235,3 +236,161 @@ def test_a_v2_receipt_the_gateway_wrote_reads_clean(tmp_path):
     PR.ProposalIngress(w.log, inference_check=w.gw.binding_problems
                        ).receive(rec)
     assert _anomalies(w) == []
+
+
+# ------------------------------------------------ the gateway's parse (AUD-114)
+#
+# A budget, a request and an answer the gateway's own parse refuses. Each
+# refuses every load of its history, so the second reader notes it rather
+# than holding it. Each change below is one the parse refuses, on a record
+# that is otherwise what a writer would append: a budget granted by the
+# root under its own digest, a reservation filed under its request's own
+# digest, an answer to a granted, dispatched attempt at the rule's cost.
+
+#: (what is wrong, the change to a budget's body, the gateway's words)
+_UNREADABLE_BUDGETS = [
+    ("no calls", lambda b: b["limits"].update(max_calls=0),
+     "max_calls must be an int >= 1"),
+    ("no window", lambda b: b["limits"].update(window_s=0),
+     "window_s must be an int >= 1"),
+    ("a cost bound that is a bool",
+     lambda b: b["limits"].update(max_cost_micro=True),
+     "max_cost_micro must be an int >= 0"),
+    ("no time for a request", lambda b: b["per_request"].update(timeout_s=0),
+     "timeout_s must be an int >= 1"),
+    ("a bound it does not have",
+     lambda b: b["per_request"].update(extra=1),
+     "budget.per_request must have exactly"),
+    ("a bound missing", lambda b: b["limits"].pop("max_calls"),
+     "budget.limits must have exactly"),
+    ("models out of order", lambda b: (
+        b.update(models=["zz-model", G.MODEL]),
+        b["prices"].update({"zz-model": {"input": 1, "output": 1}})),
+     "canonical form"),
+    ("a caller twice", lambda b: b.update(callers=[G.CALLER, G.CALLER]),
+     "without repeats"),
+    ("no callers", lambda b: b.update(callers=[]), "a non-empty list"),
+    ("a caller that is no name", lambda b: b.update(callers=["no name!"]),
+     "budget.callers.. is not a name"),
+    ("a provider that is no name", lambda b: b.update(provider="no name!"),
+     "budget.provider is not a name"),
+    ("an id that is no name", lambda b: b.update(budget_id="b 2"),
+     "budget_id is not a name"),
+    ("a price for a model it does not name", lambda b: b["prices"].update(
+        {"zz-model": {"input": 1, "output": 1}}),
+     "price exactly the models"),
+    ("a price that is no int",
+     lambda b: b["prices"][G.MODEL].update(input="1"),
+     "input must be an int >= 0"),
+    ("a price without its output",
+     lambda b: b["prices"][G.MODEL].pop("output"), "must have exactly"),
+    ("a field a budget does not have", lambda b: b.update(note="x"),
+     "budget must have exactly"),
+]
+
+
+@pytest.mark.parametrize("what,change,words", _UNREADABLE_BUDGETS,
+                         ids=[c[0] for c in _UNREADABLE_BUDGETS])
+def test_a_budget_the_gateway_cannot_read(tmp_path, what, change, words):
+    """Granted by the root under its own digest, and refused by the
+    gateway's parse: the second reader notes it and holds no such budget
+    (AUD-114)."""
+    w = G.World(tmp_path)
+    body = G.budget(budget_id="b2").body()
+    change(body)
+    G._append_raw(w, I.ACT_BUDGET, "b2", {"budget": body,
+                                          "budget_digest": digest(body)},
+                  actor="owner")
+    _both_refuse(w, words, "an inference budget the gateway cannot read")
+    assert set(reconstruct_subsystems(w.log).inference_budgets) == {"b1"}
+
+
+#: (what is wrong, the change to a request's body, the gateway's words)
+_UNREADABLE_REQUESTS = [
+    ("another response schema",
+     lambda r: r.update(response_schema="free-text/1"),
+     "a proposal response"),
+    ("a prompt digest that is not one",
+     lambda r: r.update(prompt_sha256="p" * 64),
+     "prompt_sha256 is not a digest"),
+    ("a prompt digest in upper case",
+     lambda r: r.update(prompt_sha256=r["prompt_sha256"].upper()),
+     "prompt_sha256 is not a digest"),
+    ("a manifest digest that is not one",
+     lambda r: r.update(context_manifest_digest="sha256:" + "0" * 57),
+     "context_manifest_digest is not a digest"),
+    ("no purpose", lambda r: r.update(purpose=""), "1..200 characters"),
+    ("a purpose too long", lambda r: r.update(purpose="p" * 201),
+     "1..200 characters"),
+    ("a key that is no name",
+     lambda r: r.update(idempotency_key="not a name!"),
+     "idempotency_key is not a name"),
+    ("a caller that is no name", lambda r: r.update(caller="researcher a"),
+     "request.caller is not a name"),
+    ("a model that is no name", lambda r: r.update(model="-model"),
+     "request.model is not a name"),
+    ("a budget id that is no name", lambda r: r.update(budget_id="b" * 129),
+     "request.budget_id is not a name"),
+    ("no output tokens", lambda r: r.update(max_output_tokens=0),
+     "max_output_tokens must be an int >= 1"),
+    ("a prompt size that is a bool", lambda r: r.update(prompt_bytes=True),
+     "prompt_bytes must be an int >= 1"),
+    ("no attempts", lambda r: r.update(max_attempts=0),
+     "max_attempts must be an int >= 1"),
+]
+
+
+@pytest.mark.parametrize("granted", [False, True], ids=["refused", "granted"])
+@pytest.mark.parametrize("what,change,words", _UNREADABLE_REQUESTS,
+                         ids=[c[0] for c in _UNREADABLE_REQUESTS])
+def test_a_reservation_whose_request_the_gateway_cannot_read(
+        tmp_path, what, change, words, granted):
+    """A reservation filed under its request's own digest, recorded as
+    refused or as granted at the request's worst case, whose request the
+    gateway's parse refuses: the second reader notes it for that, as the
+    gateway refuses it first for that, and holds no attempt (AUD-114)."""
+    w = G.World(tmp_path)
+    req = w.request(key="k-raw").body()
+    change(req)
+    rid = "infer-" + digest(req)
+    p = {"request_id": rid, "request": req, "attempt": 1, "granted": False,
+         "refusal": "BUDGET_UNKNOWN", "reason": "", "reserved": None,
+         "lease_until": None}
+    if granted:
+        tin, tout = I.input_bound(req["prompt_bytes"]), req["max_output_tokens"]
+        p.update(granted=True, refusal=None, reserved={
+            "input_tokens": tin, "output_tokens": tout,
+            "cost_micro": I.cost_micro(G.budget().prices, G.MODEL, tin,
+                                       tout)},
+            lease_until=w.clock.t + req["timeout_s"] + I.LEASE_GRACE_S)
+    G._append_raw(w, I.ACT_RESERVE, rid, p)
+    _both_refuse(w, words, "whose request the gateway cannot read")
+    sub = reconstruct_subsystems(w.log)
+    assert not sub.inference_attempts and not sub.inference_keys
+
+
+@pytest.mark.parametrize("named", ["not-a-digest", "A" * 64, "ab" * 31,
+                                   "sha256:" + "0" * 64],
+                         ids=["no digest", "upper case", "too short",
+                              "prefixed"])
+def test_an_answer_naming_its_response_by_no_digest(tmp_path, named):
+    """An OK answer to a granted, dispatched attempt, at the rule's cost,
+    naming its response by something that is no digest: the gateway refuses
+    it, and the second reader notes it and holds the attempt unsettled
+    (AUD-114)."""
+    w = G.World(tmp_path)
+    req = w.request()
+    att = w.gw._reserve(req)
+    w.gw._dispatch(att)
+    cost, _, _, over = I.settlement(att, I.OK, G.USAGE, G.budget().prices,
+                                    G.MODEL)
+    G._append_raw(w, I.ACT_RESULT, req.request_id, {
+        "request_id": req.request_id, "attempt": 1, "outcome": I.OK,
+        "dispatched": True, "usage": dict(G.USAGE), "cost_micro": cost,
+        "overrun": over, "response_sha256": named, "response_bytes": 10,
+        "claimed": None, "error": "", "latency_ms": 1,
+        "settled_by": "gateway"})
+    _both_refuse(w, "OK without usage or a response",
+                 "without usage or a response digest")
+    held = reconstruct_subsystems(w.log).inference_attempts
+    assert held[(req.request_id, 1)]["result"] is None

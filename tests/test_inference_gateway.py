@@ -1212,3 +1212,42 @@ def test_a_context_past_the_item_bound_is_held_by_neither_reader(tmp_path):
     md = _context_record(w, past)
     assert md not in w.gateway()._contexts
     assert md not in reconstruct_subsystems(w.log).context_manifests
+
+
+# ------------------------------------------- what a gateway reads (AUD-115)
+
+def test_a_budget_the_log_never_granted_is_refused_in_the_gateway_s_words(
+        tmp_path):
+    """Asked what is held against a budget it does not hold, the gateway
+    refuses in its own words, as every caller of it expects; the raw index
+    raised KeyError past them (AUD-115)."""
+    w = World(tmp_path)
+    with pytest.raises(I.InferenceError, match="no budget 'b9'"):
+        w.gw.budget_usage("b9")
+
+
+def test_what_is_held_and_asked_is_read_from_the_log_as_it_is(tmp_path):
+    """A gateway loaded before another one asked answers what the log
+    holds, as its other reads do: the call made, and its attempt (AUD-115)."""
+    w = World(tmp_path)
+    behind = w.gateway()
+    out = w.infer(w.request("k1"))
+    assert behind.budget_usage("b1") == w.gw.budget_usage("b1")
+    assert behind.budget_usage("b1")["calls"] == 1
+    assert behind.attempts(out.request_id) == ((1, I.OK),)
+
+
+def test_after_a_refused_fold_what_is_held_is_answered_for_no_position(
+        tmp_path):
+    """Once a gateway's fold has refused a record, it answers for no
+    position until it loads again: neither what a budget holds nor what was
+    asked, as it decides nothing (D-2026-156, AUD-115)."""
+    w = World(tmp_path)
+    out = w.infer(w.request("k1"))
+    other = w.gateway()
+    _append_raw(w, I.ACT_BUDGET, "b1", {"budget_id": "b1", "withdraw": True,
+                                        "reason": "x"}, actor="mallory")
+    for read in (lambda: other.budget_usage("b1"),
+                 lambda: other.attempts(out.request_id)):
+        with pytest.raises(I.InferenceError, match="withdrawn by whoever"):
+            read()

@@ -5,7 +5,8 @@ several writers) held one projection to a full load after every operation.
 These hold the others that decide against the history they write onto: the
 capability ledger, the policy store, the agent directory, the scheduler, the
 authority store, the idempotency ledger, the proposal ingress, the egress
-authority, the secret store and the research ledger.
+authority, the secret store, the research ledger and the inference
+gateway.
 
 Three writers, each a projection of its own on one log, write a history
 between them; each catches up from its anchor when it writes and when it is
@@ -23,7 +24,9 @@ operation:
   * a receipt the ingress never writes, closing a history, is refused by
     both readers (AUD-104, AUD-105);
   * a result made VERIFIED past the authority store, closing a history,
-    grounds an observation in neither reader (AUD-111).
+    grounds an observation in neither reader (AUD-111);
+  * a record the inference gateway's parse refuses, closing a history, is
+    refused by both readers (AUD-114).
 
 The histories are Hypothesis's, derandomized: each search runs the same 200
 histories on every machine.
@@ -140,8 +143,9 @@ def _house_ops(st) -> dict:
 
 class _Search:
     """One projection's search. A subclass says how to build, read, write
-    and catch one up; :meth:`run` is the same for all ten, the ingress's
-    and the research ledger's closing a history with one step more."""
+    and catch one up; :meth:`run` is the same for all eleven, the
+    ingress's, the research ledger's and the gateway's closing a history
+    with one step more."""
 
     #: What a refusal raises.
     refusal: tuple = ()
@@ -2038,5 +2042,534 @@ def test_research_written_by_several_writers_agrees_everywhere(
     (AUD-111)."""
     totals = _search(tmp_path_factory, _Research(), _o_history(),
                      fixed=_o_fixed())
+    assert totals["writes"] and totals["behind"] and totals["forged"], \
+        totals
+
+
+# ==========================================================================
+# THE INFERENCE GATEWAY
+#
+# Three processes of one gateway, under its one actor. Spending authority
+# granted by the root and by another, on the terms it was granted on and on
+# others, and withdrawn by its issuer and by another. Questions asked under
+# keys that come again, by callers a budget names and ones it does not, for
+# contexts recorded under the policy in force, under one a later version
+# superseded and under one that runs out; reserved by writers behind the
+# log, dispatched and settled by them at every outcome, inside the lease and
+# past it, or asked whole of a scripted provider; leases run out and
+# recovery settles them; the rate window and the totals fill. And, closing
+# a history, a record the gateway's parse refuses, appended past it: a
+# budget, a request, or an answer naming no response (AUD-114).
+# ==========================================================================
+from agent_substrate import inference as I  # noqa: E402
+from agent_substrate.context import (  # noqa: E402
+    ContextBuilder, Tier, record_context,
+)
+
+_G_POLICY = "inference.default"
+_G_MODEL = "fixture-model"
+_G_PROVIDER = "fixture-provider"
+#: The search's clock starts past every wall time another subsystem's
+#: record carries -- those are the host's -- so a lease, the rate window
+#: and a policy's expiry are judged on the search's own time everywhere.
+_G_T0 = 4_000_000_000.0
+#: Version 2 of the policy runs out 100 s into a history.
+_G_EXPIRES = {2: _G_T0 + 100.0}
+#: (task, policy version) of each context a request may name; the first
+#: three are recorded before any writer reads.
+_G_CTX = (("t1", 1), ("t2", 1), ("t1", 2), ("t1", 3))
+#: (max_output_tokens, timeout_s, max_attempts, model): within every
+#: bound, one attempt only, over the per-request bound, and for a model no
+#: budget covers
+_G_SIZES = ((100, 5, 3, _G_MODEL), (100, 5, 1, _G_MODEL),
+            (2000, 5, 3, _G_MODEL), (100, 5, 3, "other-model"))
+#: The question each idempotency key names -- (budget, context, caller,
+#: size) -- as the step that holds the key asks it
+_G_QUESTIONS = {"k0": ("b1", 0, "researcher-a", 0),
+                "k1": ("b2", 1, "researcher-b", 0),
+                "k2": ("b2", 0, "researcher-a", 1),
+                "k3": ("b1", 2, "researcher-a", 0),
+                "k4": ("b3", 1, "researcher-a", 0),
+                "k5": ("b2", 3, "researcher-a", 0)}
+_G_KEYS = tuple(_G_QUESTIONS)
+#: How a question departs from its key's, in one field (index, value): a
+#: different question under a key another holds, unless it is the first
+_G_ASKED = ((None, None),) * 8 + (
+    (0, "b1"), (0, "b4"), (2, "researcher-b"), (2, I.GATEWAY_ID), (1, 1),
+    (1, 2), (3, 2), (3, 3))
+#: Seconds the clock moves: 30 past a reservation is its dispatch's last
+#: moment, 35 its lease's, and 60 its rate window's.
+_G_TICKS = (1, 5, 30, 31, 36, 61)
+_G_OUTCOMES = (I.OK, I.OK, I.SCHEMA_REFUSED, I.PROVIDER_ERROR, I.TIMEOUT,
+               I.CANCELLED, I.NOT_SENT, I.LOST)
+#: How an OK settlement is stated: usage within the reservation, over it,
+#: none, or no response
+_G_SETTLE = ("within", "within", "over", "no usage", "no response")
+_G_USAGE = {"within": {"input_tokens": 100, "output_tokens": 50},
+            "over": {"input_tokens": 5000, "output_tokens": 50}}
+#: What the scripted provider answers a whole question with
+_G_REPLIES = ("ok", "ok", "flaky", "error", "timeout", "malformed",
+              "no usage")
+_G_RESPONSE = json.dumps({
+    "kind": "MODEL_RUN", "provider": "some-provider", "model": "some-model",
+    "rationale": "run the transient slab at the documented point",
+    "request": {"model_id": "thermal.slab_transient",
+                "model_version": "1.0.0", "parameters": {"n": 1}}},
+    sort_keys=True).encode()
+_G_FORGED = ("budget: max_calls 0", "budget: models out of order",
+             "budget: a caller twice", "budget: a provider that is no name",
+             "budget: a per-request bound it does not have",
+             "request: another response schema",
+             "request: a prompt digest that is not one",
+             "request: no purpose", "request: a key that is no name",
+             "request: no output tokens",
+             "answer: a response digest that is not one")
+
+
+def _g_policy(version, pid=_G_POLICY):
+    return document(policy_id=pid, version=version,
+                    not_after=_G_EXPIRES.get(version) if pid == _G_POLICY
+                    else None,
+                    rules=(rule(rule_id="r", effect=Effect.ALLOW,
+                                actions=("infer",), subjects=(ANY,),
+                                roles=(ANY,), resources=(ANY,)),))
+
+
+_G_BUILT: dict = {}
+
+
+def _g_context(task, version, pid=_G_POLICY):
+    """A context built for ``task`` under ``pid@version``: the same one,
+    byte for byte, every time it is asked for."""
+    if (task, version, pid) not in _G_BUILT:
+        b = ContextBuilder(task_id=task, purpose="propose a model run",
+                           policy_identity=f"{pid}@{version}",
+                           policy_digest=_g_policy(version, pid).digest(),
+                           at_seq=0)
+        b.add(item_id="instr", tier=Tier.OWNER_INSTRUCTION,
+              text=f"propose one run of the transient slab for {task}")
+        b.add(item_id="policy", tier=Tier.SYSTEM_POLICY,
+              text=f"policy {pid}@{version}")
+        b.add(item_id="state", tier=Tier.TASK_STATE, text="no runs yet")
+        _G_BUILT[(task, version, pid)] = b.build(budget_bytes=10_000)
+    return _G_BUILT[(task, version, pid)]
+
+
+def _g_request(bid, key, ci, caller, size, ctx=None):
+    ctx = ctx or _g_context(*_G_CTX[ci])
+    tokens, timeout, attempts, model = _G_SIZES[size]
+    return I.InferenceRequest.for_prompt(
+        I.render_prompt(ctx), context=ctx, budget_id=bid, caller=caller,
+        model=model, idempotency_key=key, max_output_tokens=tokens,
+        max_output_bytes=4000, timeout_s=timeout, max_attempts=attempts)
+
+
+def _g_ask(key, how):
+    """The question asked under ``key``: its own, or departing as ``how``
+    says. As (budget, key, context, caller, size)."""
+    q = list(_G_QUESTIONS[key])
+    if how[0] is not None:
+        q[how[0]] = how[1]
+    bid, ci, caller, size = q
+    return (bid, key, ci, caller, size)
+
+
+def _g_budget(bid, terms="as granted"):
+    """b1 roomy; b2 tight -- four calls, two requests' output tokens and
+    three calls a minute, for two callers; b3 one call a minute; b4 roomy.
+    On other terms, one call fewer. b1, b2 and b3 are granted before any
+    writer reads, b4 by the search, and b5 never."""
+    tight = bid == "b2"
+    calls = (4 if tight else 20) - (terms != "as granted")
+    return I.Budget(
+        budget_id=bid, provider=_G_PROVIDER, models=(_G_MODEL,),
+        callers=("researcher-a", "researcher-b") if tight
+        else ("researcher-a",),
+        max_calls=calls, max_cost_micro=10_000_000,
+        max_input_tokens=1_000_000,
+        max_output_tokens=200 if tight else 100_000, window_s=60,
+        max_calls_per_window={"b2": 3, "b3": 1}.get(bid, 20),
+        max_input_bytes=100_000,
+        max_request_output_tokens=1000, max_output_bytes=10_000,
+        max_timeout_s=30, max_attempts=3,
+        prices={_G_MODEL: {"input": 1_000_000, "output": 2_000_000}})
+
+
+def _g_history():
+    from hypothesis import strategies as st
+    w = st.integers(0, _WRITERS - 1)
+    ask = st.builds(_g_ask, st.sampled_from(_G_KEYS),
+                    st.sampled_from(_G_ASKED))
+    kinds = {
+        "publish": st.tuples(st.just("publish"), w, st.sampled_from(
+            ("b1", "b2", "b3", "b4", "b4")), st.sampled_from(
+            ("owner",) * 4 + ("mallory",)), st.sampled_from(
+            ("as granted",) * 3 + ("other terms",))),
+        "withdraw": st.tuples(st.just("withdraw"), w, st.sampled_from(
+            ("b1", "b2", "b3", "b4", "b5")), st.sampled_from(
+            ("owner", "owner", "mallory"))),
+        "reserve": st.tuples(st.just("reserve"), w, ask),
+        "dispatch": st.tuples(st.just("dispatch"), w, st.integers(0, 7)),
+        "settle": st.tuples(st.just("settle"), w, st.integers(0, 7),
+                            st.sampled_from(_G_OUTCOMES),
+                            st.sampled_from(_G_SETTLE)),
+        "infer": st.tuples(st.just("infer"), w, ask,
+                           st.sampled_from(_G_REPLIES)),
+        "recover": st.tuples(st.just("recover"), w),
+        "tick": st.tuples(st.just("tick"), w, st.sampled_from(_G_TICKS)),
+        "policy": st.tuples(st.just("policy"), w),
+        "context": st.tuples(st.just("context"), w,
+                             st.integers(0, len(_G_CTX) - 1)),
+        **_house_ops(st),
+    }
+    forged = st.tuples(st.just("forge"), w, st.sampled_from(_G_FORGED))
+    return st.tuples(
+        _ops(kinds, {"publish": 2, "withdraw": 1, "reserve": 5,
+                     "dispatch": 4, "settle": 3, "infer": 3, "recover": 3,
+                     "tick": 5, "policy": 1, "context": 2, "catch_up": 2,
+                     "reopen": 1}, "publish"),
+        st.one_of(st.none(), forged)).map(
+            lambda t: t[0] + ([t[1]] if t[1] else []))
+
+
+def _g_fixed() -> list:
+    """A question asked by one writer and again by a writer behind it while
+    its attempt is open; dispatched at its lease's last moment and
+    answered. A second question under the key the first holds. A third,
+    not dispatched by its lease's last moment and settled NOT_SENT by
+    recovery, the settlement its own writer then tried not written; asked
+    again, dispatched and settled LOST by recovery; asked a third time and
+    answered over its reservation; and asked again, answered already.
+    A budget granted by another than the root and re-granted on other
+    terms; a tight one whose rate window fills and passes, whose output
+    tokens and calls run out, withdrawn by another and by its issuer, and
+    asked of after. A context superseded by a later policy version, the
+    context built for that version granted until the version runs out, and
+    the one after it. Whole questions of a provider that fails first and
+    answers, that is asked again, that fails with one attempt allowed, that
+    answers what no parser reads, that times out until the budget refuses
+    the next attempt, and that states no usage. And each record the
+    gateway's parse refuses, closing a history (AUD-114)."""
+    a = ("b1", "k0", 0, "researcher-a", 0)
+    third = ("b1", "k1", 0, "researcher-a", 0)
+    tight = ("b2", "k1", 1, "researcher-b", 0)
+    tight2 = ("b2", "k2", 0, "researcher-a", 1)
+    tight3 = ("b2", "k0", 1, "researcher-b", 0)
+    histories = [
+        [("reserve", 0, a), ("reserve", 1, a), ("tick", 2, 30),
+         ("dispatch", 2, 0), ("settle", 1, 0, I.OK, "within"),
+         ("reserve", 2, ("b1", "k0", 1, "researcher-a", 0)),
+         ("reserve", 1, third), ("tick", 0, 31), ("dispatch", 0, 1),
+         ("tick", 0, 5), ("recover", 1), ("settle", 0, 0, I.LOST, "within"),
+         ("reserve", 2, third), ("dispatch", 1, 0), ("tick", 2, 36),
+         ("recover", 0), ("reserve", 1, third), ("dispatch", 2, 0),
+         ("settle", 0, 0, I.OK, "over"), ("catch_up", 2, "full"),
+         ("reserve", 0, third)],
+        [("publish", 0, "b4", "mallory", "as granted"),
+         ("publish", 1, "b2", "owner", "as granted"),
+         ("publish", 2, "b2", "owner", "other terms"),
+         ("reserve", 0, tight), ("settle", 1, 0, I.CANCELLED, "within"),
+         ("reserve", 1, tight), ("dispatch", 2, 0),
+         ("settle", 0, 0, I.TIMEOUT, "within"), ("reserve", 2, tight),
+         ("reserve", 0, tight2), ("settle", 1, 0, I.CANCELLED, "within"),
+         ("reserve", 0, tight2), ("tick", 1, 61), ("reserve", 2, tight2),
+         ("reserve", 1, tight3), ("withdraw", 0, "b2", "mallory"),
+         ("withdraw", 1, "b2", "owner"), ("withdraw", 2, "b2", "owner"),
+         ("reserve", 0, ("b2", "k5", 1, "researcher-b", 0))],
+        [("policy", 0), ("reserve", 1, a),
+         ("reserve", 0, ("b1", "k1", 2, "researcher-a", 0)),
+         ("tick", 1, 36), ("tick", 1, 36), ("tick", 2, 31),
+         ("reserve", 2, ("b1", "k2", 2, "researcher-a", 0)),
+         ("policy", 1), ("context", 0, 3),
+         ("reserve", 1, ("b1", "k2", 3, "researcher-a", 0)),
+         ("recover", 0)],
+        [("infer", 0, a, "flaky"), ("infer", 1, a, "ok"),
+         ("infer", 2, ("b1", "k1", 0, "researcher-a", 1), "error"),
+         ("infer", 0, ("b1", "k1", 0, "researcher-a", 1), "ok"),
+         ("infer", 1, ("b1", "k2", 1, "researcher-a", 0), "malformed"),
+         ("infer", 2, ("b5", "k2", 1, "researcher-a", 0), "ok"),
+         ("infer", 0, ("b2", "k5", 1, "researcher-b", 0), "timeout"),
+         ("infer", 1, ("b1", "k3", 1, "researcher-a", 0), "no usage"),
+         ("reopen", 0), ("catch_up", 1, "anchored")],
+    ]
+    out = list(histories)
+    for i, form in enumerate(_G_FORGED):
+        out.append(histories[i % len(histories)][:6] + [("forge", i % 3,
+                                                          form)])
+    return out
+
+
+class _Inference(_Search):
+    refusal = (I.InferenceError, PolicyError)
+    #: a reservation the budget refuses is recorded as refused (B2)
+    refusal_records = (I.ACT_RESERVE,)
+
+    def setup(self, path) -> None:
+        self.now, self.reply = _G_T0, "ok"
+        # transcripts are content-addressed and shared, as a deployment's
+        # are: a gateway loaded beside a writer reads the same responses
+        self.ts = EvidenceStore(path.parent / "transcripts")
+        log = EventLog(path)
+        CapabilityLedger(log).load().anoint(actor="owner")
+        PolicyStore(log).load().publish(_g_policy(1), actor="owner")
+        for task, version in _G_CTX[:3]:
+            record_context(log, _g_context(task, version).manifest,
+                           actor="context-builder")
+        gw = self.make(log).load()
+        for bid in ("b1", "b2", "b3"):
+            gw.publish_budget(_g_budget(bid), actor="owner")
+
+    def make(self, log):
+        return I.InferenceGateway(
+            log, transcripts=self.ts, policies=PolicyStore(log).load(),
+            provider=I.FixtureProvider(_G_PROVIDER, self._reply),
+            clock=lambda: self.now, sleep=lambda s: None)
+
+    def _reply(self, req, prompt, n):
+        how = self.reply
+        if how == "flaky":
+            how = "error" if n == 1 else "ok"
+        if how == "error":
+            return I.ProviderReply("ERROR", error="the search's")
+        if how == "timeout":
+            return I.ProviderReply(I.TIMEOUT)
+        body = (b'{"not": "a response"}' if how == "malformed"
+                else _G_RESPONSE)
+        return I.ProviderReply(
+            "OK", body, None if how == "no usage"
+            else dict(_G_USAGE["within"]),
+            {"provider": "claimed-p", "model": "claimed-m"})
+
+    def held(self, p) -> dict:
+        return {"root": p._root,
+                "budgets": {bid: (st.budget.digest(), st.issued_by, st.seq,
+                                  st.withdrawn_seq, st.calls, st.held_cost,
+                                  st.held_in, st.held_out,
+                                  tuple(st.reserve_times))
+                            for bid, st in sorted(p._budgets.items())},
+                "attempts": {key: (req.request_id, a.actor, a.reserve_seq,
+                                   a.reserved_in, a.reserved_out,
+                                   a.reserved_cost, a.lease_until,
+                                   a.timeout_s, a.dispatch_seq, a.result,
+                                   a.result_seq)
+                             for key, (a, req) in sorted(
+                                 p._attempts.items())},
+                "requests": {rid: sorted(atts) for rid, atts in
+                             sorted(p._requests.items())},
+                "keys": dict(p._keys),
+                "contexts": {d: s for d, (s, _m) in p._contexts.items()},
+                "latest_wall": p._latest_wall,
+                "position": (p._folded_through, p._folded_hash)}
+
+    def position(self, p) -> int:
+        return p._folded_through
+
+    def resolve(self, op, fresh):
+        kind = op[0]
+        if kind == "tick":
+            # the one clock every gateway reads, moved once
+            self.now += op[2]
+        elif kind in ("dispatch", "settle"):
+            # an attempt a fresh load holds: an open one, mostly
+            every = sorted(fresh._attempts)
+            open_ = [k for k in every if fresh._attempts[k][0].result is None]
+            pool = open_ if open_ and op[2] < 6 else every
+            return (kind, op[1], pool[op[2] % len(pool)] if pool else None,
+                    *op[3:])
+        elif kind == "policy":
+            version = len(PolicyStore(fresh.log).load().versions(
+                _G_POLICY)) + 1
+            return (kind, op[1], version if version <= 3 else None)
+        return op
+
+    def write(self, p, op) -> None:
+        kind = op[0]
+        if kind == "publish":
+            _, _, bid, who, terms = op
+            p.publish_budget(_g_budget(bid, terms), actor=who)
+        elif kind == "withdraw":
+            _, _, bid, who = op
+            p.withdraw_budget(bid, actor=who, reason="spent")
+        elif kind == "reserve":
+            try:
+                p._reserve(_g_request(*op[2]))
+            except I._Answered:
+                pass                  # answered already: nothing reserved
+        elif kind in ("dispatch", "settle"):
+            key = op[2]
+            if key is None:
+                return
+            if key not in p._attempts:
+                # a writer acts on an attempt it has read: the one it
+                # reserved, or one a catch-up brought
+                p._fold_new()
+            att, req = p._attempts[key]
+            try:
+                if kind == "dispatch":
+                    p._dispatch(att)
+                    return
+                outcome, how = op[3], op[4]
+                ok = outcome == I.OK
+                resp = (self.ts.put(_G_RESPONSE,
+                                    media_type="application/json")
+                        if ok and how != "no response" else None)
+                p._settle(att, req, outcome,
+                          usage=dict(_G_USAGE[how]) if ok and how in
+                          _G_USAGE else None, response_sha256=resp,
+                          response_bytes=len(_G_RESPONSE) if resp else None,
+                          claimed=None, error="" if ok else "the search's",
+                          latency_ms=1)
+            except I._Settled:
+                pass                  # settled by another first: nothing
+        elif kind == "infer":
+            self.reply = op[3]
+            req = _g_request(*op[2])
+            try:
+                p.infer(req, I.render_prompt(_g_context(*_G_CTX[op[2][2]])))
+            except I.InferenceRefused:
+                # a retry the budget refused, after attempts recorded
+                # before it: what was written is compared, not the verdict
+                pass
+        elif kind == "recover":
+            p.recover()
+        elif kind == "policy":
+            if op[2] is not None:
+                PolicyStore(p.log).load().publish(_g_policy(op[2]),
+                                                  actor="owner")
+        elif kind == "context":
+            record_context(p.log, _g_context(*_G_CTX[op[2]]).manifest,
+                           actor="context-builder")
+
+    def catch_up(self, p, route) -> None:
+        if route == "full":
+            p._fold_anchor = None
+        p._fold_new()
+
+    def agree(self, fresh, sub, path) -> None:
+        assert not sub.anomalies, sub.anomalies
+        assert sub.root_issuer == fresh._root
+        assert {bid: (b["issued_by"], b["digest"], b["withdrawn_seq"],
+                      b["calls"], b["cost"], b["in"], b["out"],
+                      tuple(b["times"]))
+                for bid, b in sub.inference_budgets.items()} == {
+            bid: (st.issued_by, st.budget.digest(), st.withdrawn_seq,
+                  st.calls, st.held_cost, st.held_in, st.held_out,
+                  tuple(st.reserve_times))
+            for bid, st in fresh._budgets.items()}
+        assert {key: (a["actor"], a["in"], a["out"], a["cost"],
+                      a["lease_until"], a["dispatch_seq"],
+                      a["result"] and (a["result"]["outcome"],
+                                       a["result"]["response_sha256"],
+                                       a["result"]["cost"]))
+                for key, a in sub.inference_attempts.items()} == {
+            key: (att.actor, att.reserved_in, att.reserved_out,
+                  att.reserved_cost, att.lease_until, att.dispatch_seq,
+                  att.result and (att.result["outcome"],
+                                  att.result["response_sha256"],
+                                  att.result["cost_micro"]))
+            for key, (att, _req) in fresh._attempts.items()}
+        assert sub.inference_keys == fresh._keys
+        assert {d: c["seq"] for d, c in sub.context_manifests.items()} == {
+            d: s for d, (s, _m) in fresh._contexts.items()}
+
+    def run(self, d, ops) -> collections.Counter:
+        forged = ops[-1] if ops[-1][0] == "forge" else None
+        n = super().run(d, ops[:-1] if forged else ops)
+        if forged is not None:
+            self.forge(d / "log.jsonl", forged)
+            n["forged"] += 1
+        return n
+
+    def forge(self, path, op) -> None:
+        """A record the gateway's parse refuses, appended past it: the
+        gateway refuses the history, on a load and along either route of a
+        catch-up, and the second reader notes the record (AUD-114)."""
+        form = op[2]
+        anchored, whole = self.load(path), self.load(path)
+        log = EventLog(path)
+        what, _, how = form.partition(": ")
+        if what == "budget":
+            body = _g_budget("b9").body()
+            {"max_calls 0": lambda: body["limits"].update(max_calls=0),
+             "models out of order": lambda: (
+                 body.update(models=["zz-model", _G_MODEL]),
+                 body["prices"].update(
+                     {"zz-model": {"input": 1, "output": 1}})),
+             "a caller twice": lambda: body.update(
+                 callers=["researcher-a", "researcher-a"]),
+             "a provider that is no name": lambda: body.update(
+                 provider="no name!"),
+             "a per-request bound it does not have": lambda: body[
+                 "per_request"].update(extra=1)}[how]()
+            ev = log.append(actor="owner", action=I.ACT_BUDGET, target="b9",
+                            payload={"budget": body,
+                                     "budget_digest": digest(body)})
+        elif what == "request":
+            req = _g_request("b1", "kx", 0, "researcher-a", 0).body()
+            req.update({"another response schema": {
+                            "response_schema": "free-text/1"},
+                        "a prompt digest that is not one": {
+                            "prompt_sha256": "p" * 64},
+                        "no purpose": {"purpose": ""},
+                        "a key that is no name": {
+                            "idempotency_key": "not a name!"},
+                        "no output tokens": {"max_output_tokens": 0}}[how])
+            rid = "infer-" + digest(req)
+            ev = log.append(
+                actor=I.GATEWAY_ID, action=I.ACT_RESERVE, target=rid,
+                wall_time=self.now, payload={
+                    "request_id": rid, "request": req, "attempt": 1,
+                    "granted": False, "refusal": "BUDGET_UNKNOWN",
+                    "reason": "", "reserved": None, "lease_until": None})
+        else:
+            # a question granted and dispatched on spending of its own, for
+            # a context under a policy of its own, and answered past the
+            # gateway with no response it could read
+            gw = self.load(path)
+            gw.publish_budget(_g_budget("b9"), actor="owner")
+            PolicyStore(log).load().publish(
+                _g_policy(1, "inference.forge"), actor="owner")
+            ctx = _g_context("tx", 1, "inference.forge")
+            record_context(log, ctx.manifest, actor="context-builder")
+            req = _g_request("b9", "kx", 0, "researcher-a", 0, ctx=ctx)
+            att = gw._reserve(req)
+            gw._dispatch(att)
+            usage = dict(_G_USAGE["within"])
+            cost, _, _, over = I.settlement(
+                att, I.OK, usage, gw._budgets["b9"].budget.prices, _G_MODEL)
+            ev = log.append(
+                actor=I.GATEWAY_ID, action=I.ACT_RESULT,
+                target=req.request_id, wall_time=self.now, payload={
+                    "request_id": req.request_id, "attempt": att.attempt,
+                    "outcome": I.OK, "dispatched": True, "usage": usage,
+                    "cost_micro": cost, "overrun": over,
+                    "response_sha256": "not-a-digest",
+                    "response_bytes": len(_G_RESPONSE), "claimed": None,
+                    "error": "", "latency_ms": 1, "settled_by": "gateway"})
+        with pytest.raises(I.InferenceError):
+            self.load(path)
+        with pytest.raises(I.InferenceError):
+            anchored._fold_new()
+        whole._fold_anchor = None
+        with pytest.raises(I.InferenceError):
+            whole._fold_new()
+        sub = reconstruct_subsystems(EventLog(path))
+        assert [a for a in sub.anomalies if a.startswith(f"seq {ev.seq}: ")
+                and "inference" in a], (form, sub.anomalies)
+
+
+def test_inference_written_by_several_writers_agrees_everywhere(
+        tmp_path_factory, monkeypatch):
+    """Wave B. Every gateway holds what a load of the history up to its own
+    position holds, after every operation; each grant, withdrawal,
+    reservation, dispatch, settlement, recovery and whole question decides
+    as a gateway just loaded decides; the second reader agrees with a fresh
+    load; and a record the gateway's parse refuses, closing a history, is
+    refused by both readers (AUD-114)."""
+    # a question asked whole records how long the provider took: the host's
+    # time, and the one field two gateways deciding alike write apart
+    monkeypatch.setattr(I, "_ms", lambda start: 1)
+    totals = _search(tmp_path_factory, _Inference(), _g_history(),
+                     fixed=_g_fixed())
     assert totals["writes"] and totals["behind"] and totals["forged"], \
         totals

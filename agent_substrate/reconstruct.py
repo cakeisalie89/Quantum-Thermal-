@@ -4882,7 +4882,9 @@ def _sub_proposal_inference(ev, env: dict, out) -> None:
 # THE INFERENCE GATEWAY, READ A SECOND TIME (Gate B).
 #
 # Spending authority and model calls, restated rather than imported from
-# agent_substrate.inference. The budget is the root issuer's to grant. A
+# agent_substrate.inference. A budget and a request are read as the
+# gateway's own parse reads them, and an answer names its response by a
+# digest (AUD-114). The budget is the root issuer's to grant. A
 # reservation is the request's WORST case, within every total and the rate
 # window, for a recorded context whose policy is still the newest in force.
 # A dispatch falls inside its lease. Each attempt is settled once, at the
@@ -4915,6 +4917,93 @@ def _inf_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+#: The gateway's parse, restated from agent_substrate.inference (AUD-114):
+#: Budget.from_body and InferenceRequest.from_body. A record the gateway
+#: cannot read refuses every load of its history, so this reader notes it
+#: rather than holding it: a budget of no calls, its models or callers out
+#: of the order the gateway writes them or named twice, a provider that is
+#: no name, a bound it does not have; a request for another response than a
+#: proposal's, naming its prompt by no digest, with no purpose, under a key
+#: that is no name, for no output tokens.
+_INF_BUDGET_FIELDS = frozenset({
+    "schema", "budget_id", "provider", "models", "callers", "limits",
+    "per_request", "prices"})
+#: each bound a budget states, and the least the gateway takes for it
+_INF_LIMITS = {"max_calls": 1, "max_cost_micro": 0, "max_input_tokens": 0,
+               "max_output_tokens": 0, "window_s": 1,
+               "max_calls_per_window": 1}
+_INF_PER_REQUEST = {"max_input_bytes": 1, "max_output_tokens": 1,
+                    "max_output_bytes": 1, "timeout_s": 1, "max_attempts": 1}
+_INF_REQUEST_COUNTS = ("prompt_bytes", "max_output_tokens",
+                       "max_output_bytes", "timeout_s", "max_attempts")
+_INF_NAME_FIRST = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                            "abcdefghijklmnopqrstuvwxyz0123456789")
+_INF_NAME_REST = _INF_NAME_FIRST | frozenset("._@/:-")
+
+
+def _inf_name(v) -> bool:
+    """A name as the gateway reads one: one to 128 characters, the first a
+    letter or digit, the rest those or one of ``._@/:-``."""
+    return (isinstance(v, str) and 0 < len(v) <= 128
+            and v[0] in _INF_NAME_FIRST
+            and all(c in _INF_NAME_REST for c in v[1:]))
+
+
+def _inf_budget_unreadable(body: dict) -> "str | None":
+    """Why the gateway's parse refuses ``body`` -- a budget under its
+    schema -- or None (AUD-114)."""
+    if set(body) != _INF_BUDGET_FIELDS:
+        return (f"fields unknown {sorted(set(body) - _INF_BUDGET_FIELDS)}, "
+                f"missing {sorted(_INF_BUDGET_FIELDS - set(body))}")
+    for part, least in (("limits", _INF_LIMITS),
+                        ("per_request", _INF_PER_REQUEST)):
+        got = body[part]
+        if not isinstance(got, dict) or set(got) != set(least):
+            return f"{part} without exactly its bounds"
+        for k, n in least.items():
+            if not _inf_int(got[k]) or got[k] < n:
+                return f"{part}.{k} is no int >= {n}"
+    for k in ("models", "callers"):
+        names = body[k]
+        if not isinstance(names, list) or not names or not all(
+                _inf_name(v) for v in names):
+            return f"{k} is no non-empty list of names"
+        # strictly ascending: none twice, in the order the gateway writes
+        if any(a >= b for a, b in zip(names, names[1:])):
+            return f"{k} named twice or out of the order the gateway writes"
+    prices = body["prices"]
+    if not isinstance(prices, dict) or set(prices) != set(body["models"]):
+        return "prices for other than exactly its models"
+    for pr in prices.values():
+        if not isinstance(pr, dict) or set(pr) != {"input", "output"} or \
+                not all(_inf_int(v) and v >= 0 for v in pr.values()):
+            return "a price that is not two ints >= 0"
+    for k in ("budget_id", "provider"):
+        if not _inf_name(body[k]):
+            return f"{k} is no name"
+    return None
+
+
+def _inf_request_unreadable(req: dict) -> "str | None":
+    """Why the gateway's parse refuses ``req`` -- a request with exactly a
+    request's fields, under its schema -- or None (AUD-114)."""
+    if req["response_schema"] != "proposal-response/1":
+        return f"a response asked for under {req['response_schema']!r}"
+    for k in ("prompt_sha256", "context_manifest_digest"):
+        if not _is_digest(req[k]):
+            return f"{k} is no digest"
+    if not isinstance(req["purpose"], str) or \
+            not 0 < len(req["purpose"]) <= 200:
+        return "a purpose of other than 1 to 200 characters"
+    for k in ("budget_id", "caller", "model", "idempotency_key"):
+        if not _inf_name(req[k]):
+            return f"{k} is no name"
+    for k in _INF_REQUEST_COUNTS:
+        if not _inf_int(req[k]) or req[k] < 1:
+            return f"{k} is no int >= 1"
+    return None
+
+
 def _inf_cost(prices: dict, model, tin: int, tout: int) -> int:
     pr = prices.get(model) or {}
     total = tin * pr.get("input", 0) + tout * pr.get("output", 0)
@@ -4938,6 +5027,10 @@ def _sub_inference_budget(ev, p: dict, out) -> None:
     if not isinstance(body, dict) or body.get("schema") != \
             "inference-budget/1":
         _note(out, ev, "inference.budget carries no budget")
+        return
+    why = _inf_budget_unreadable(body)
+    if why is not None:
+        _note(out, ev, f"an inference budget the gateway cannot read: {why}")
         return
     try:
         whole = _sci_json_digest(body)
@@ -5030,6 +5123,11 @@ def _sub_inference_reserve(ev, p: dict, out) -> None:
     if not isinstance(req, dict) or set(req) != _INF_REQUEST_FIELDS or \
             req.get("schema") != "inference-request/1":
         _note(out, ev, "an inference reservation carrying no request")
+        return
+    why = _inf_request_unreadable(req)
+    if why is not None:
+        _note(out, ev, "an inference reservation whose request the gateway "
+                       f"cannot read: {why}")
         return
     try:
         rid = "infer-" + _sci_json_digest(req)
@@ -5149,9 +5247,9 @@ def _sub_inference_result(ev, p: dict, out) -> None:
     good_usage = (isinstance(usage, dict)
                   and set(usage) == {"input_tokens", "output_tokens"}
                   and all(_inf_int(v) and v >= 0 for v in usage.values()))
-    if outcome == "OK" and (not good_usage or not isinstance(
-            p.get("response_sha256"), str)):
-        _note(out, ev, "an OK inference without usage or a response")
+    if outcome == "OK" and (not good_usage or not _is_digest(
+            p.get("response_sha256"))):
+        _note(out, ev, "an OK inference without usage or a response digest")
         return
     req = att["request"]
     b = out.inference_budgets[req["budget_id"]]
