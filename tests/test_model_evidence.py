@@ -123,6 +123,49 @@ def test_a_bundle_that_cannot_be_stated_honestly_is_refused(tmp_path, over,
         ME.derive(root)
 
 
+def _runs(tmp_path, bundles: dict) -> Path:
+    root = _copy(tmp_path)
+    runs = root / "docs" / "model_runs"
+    runs.mkdir(parents=True)
+    for name, text in bundles.items():
+        (runs / name).write_text(text)
+    return root
+
+
+@pytest.mark.parametrize("authorization", [
+    "OD-1 was not granted; the agent ran anyway",
+    "OD-10, granted by the owner on 2027-01-01",
+    "OD-1, granted by the owner on 2027-13-45",
+    "not OD-1, granted by the owner on 2027-01-01",
+])
+def test_an_authorization_that_does_not_grant_od1_is_refused(tmp_path,
+                                                             authorization):
+    """AUD-131. Any text naming OD-1 was taken for the owner's
+    authorization, and the run was reported as recorded under it -- a live
+    run nobody authorized, which the tool's own account calls an
+    incident."""
+    root = _runs(tmp_path, {"run-1.json": json.dumps(
+        _bundle(authorization=authorization))})
+    with pytest.raises(ME.Refused, match="OD-1"):
+        ME.derive(root)
+
+
+def test_a_bundle_that_is_not_json_is_refused(tmp_path):
+    """AUD-131. It raised JSONDecodeError out of derive()."""
+    root = _runs(tmp_path, {"run-1.json": "{not json"})
+    with pytest.raises(ME.Refused, match="not JSON"):
+        ME.derive(root)
+
+
+def test_one_run_is_counted_once(tmp_path):
+    """AUD-131. Two bundles naming one run counted it twice: its requests
+    and its cost summed over both."""
+    root = _runs(tmp_path, {"a.json": json.dumps(_bundle()),
+                            "b.json": json.dumps(_bundle())})
+    with pytest.raises(ME.Refused, match="already counted"):
+        ME.derive(root)
+
+
 def test_every_status_used_is_defined():
     doc = ME.derive()
     for e in doc["entries"]:

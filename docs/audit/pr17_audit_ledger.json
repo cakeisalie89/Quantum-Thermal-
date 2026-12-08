@@ -12484,18 +12484,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-131"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 238e1aa (blob c3c8559), all 129 lines: the committed registry, no language model called, no registry reading another, a run bundle counted as recorded and never verified, the refusals of a bundle that cannot be stated, and every status defined; the tests of AUD-131 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 238e1aa",
    "mode": "100644",
-   "new_blob": "c3c855930f7b547eed691bfd69ba8daebea54c64",
-   "note": "not yet examined",
+   "new_blob": "844ae7d3b3d96762bf5413f3f7053be1dfe58ba5",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_model_evidence.py",
-   "reviewed_blob": null,
-   "sha256": "c847bdee2355b0120da2ca9176f5d091d927c6c4724a6c6dd17f4dfedc735bbf",
-   "size": 4912,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "844ae7d3b3d96762bf5413f3f7053be1dfe58ba5",
+   "sha256": "424490c7aa7163206fa9c313f806d8e95f80bd8b393adf9fc80ab6cac835fead",
+   "size": 6561,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14928,17 +14930,19 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-131"
+   ],
    "kind": "tool",
-   "method": "read in full at 961077d (blob a3bb63e), unchanged at 7807fdc, all 185 lines: its account, the statuses, the run bundles' checks, derive, render and main; no finding. A bundle's authorization is read as any text naming OD-1, and a bundle that is not JSON raises instead of being refused: recorded as observations; no bundle exists",
+   "method": "read in full at 961077d (blob a3bb63e), unchanged at 7807fdc, all 185 lines: its account, the statuses, the run bundles' checks, derive, render and main; no finding. A bundle's authorization is read as any text naming OD-1, and a bundle that is not JSON raises instead of being refused: recorded as observations; no bundle exists; at 238e1aa (blob a3bb63e) the run bundles' checks read again: AUD-131 found, what the thirty-seventh pass recorded as observations; the authorization's one form, the refusal of a bundle that is not JSON and of a run counted twice written and reviewed as a diff, and inference_gateway run whole",
    "mode": "100644",
-   "new_blob": "a3bb63e30689e2a332d5dc14e4d613b0df5a358d",
+   "new_blob": "196500336c72d07c6f42b319eab32345f1cbe7bb",
    "note": "",
    "old_blob": null,
    "path": "tools/model_evidence.py",
-   "reviewed_blob": "a3bb63e30689e2a332d5dc14e4d613b0df5a358d",
-   "sha256": "f182a99069c81a9e81f7bdc356f3e267892beb4cd3fe4b2e6617883c8ca4da2a",
-   "size": 8724,
+   "reviewed_blob": "196500336c72d07c6f42b319eab32345f1cbe7bb",
+   "sha256": "4798a5800c23fe6e18811552b59f5c5b830acdecb398363e3715127041064cbc",
+   "size": 9680,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16356,18 +16360,19 @@
    "findings": [
     "AUD-087",
     "AUD-114",
-    "AUD-115"
+    "AUD-115",
+    "AUD-131"
    ],
    "kind": "mutation-spec",
-   "method": "the entries IG1 and IG2 read at bd818f8 (blob 5984433) and found to make the same mutant (AUD-087); the second folded into the first, its rationale kept, written and reviewed as a diff, the spec run whole on this pass's tree; at d1786f7 (blob 2e1e0c7): its note, suites, names, RI1 to RI6 and MX13 to MX15 read; RI7 to RI30 and IG31 to IG33 written, reviewed as a diff; the spec run whole on this pass's tree",
+   "method": "the entries IG1 and IG2 read at bd818f8 (blob 5984433) and found to make the same mutant (AUD-087); the second folded into the first, its rationale kept, written and reviewed as a diff, the spec run whole on this pass's tree; at d1786f7 (blob 2e1e0c7): its note, suites, names, RI1 to RI6 and MX13 to MX15 read; RI7 to RI30 and IG31 to IG33 written, reviewed as a diff; the spec run whole on this pass's tree; at 238e1aa (blob 107632a): its title, note, suites, ME1 and ME2 read; ME1 re-anchored and ME3 to ME6 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "107632af9758093801d205a891b55dc8ab6824f4",
+   "new_blob": "4bfe980a0be1d9d3fa51eb844db30608bbe7034b",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/inference_gateway.json",
-   "reviewed_blob": "107632af9758093801d205a891b55dc8ab6824f4",
-   "sha256": "b3740c6c3c118c6d9623f04eecec194fc4e898499db4ffc71ce5d5c3eab46950",
-   "size": 36822,
+   "reviewed_blob": "4bfe980a0be1d9d3fa51eb844db30608bbe7034b",
+   "sha256": "8e9850fbc26c800ba9d675866015064cf5b88b2a80f175bf4ee6c757b14a3acc",
+   "size": 38365,
    "status": "REVIEWED_IN_PART"
   },
   {

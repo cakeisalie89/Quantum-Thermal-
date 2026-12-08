@@ -4306,6 +4306,37 @@
    "mutations": [
     "tools/mutations/authority_inventory.json: AI10 re-anchored; AI15 to AI21"
    ]
+  },
+  {
+   "id": "AUD-131",
+   "title": "The model evidence registry took any text naming OD-1 for the owner's authorization of a live run, raised on a bundle that is not JSON, and counted one run twice",
+   "severity": "P3",
+   "subsystem": "model evidence registry",
+   "files": [
+    {
+     "path": "tools/model_evidence.py",
+     "lines": "_bundles, _AUTHORIZED"
+    }
+   ],
+   "behavior": "tools/model_evidence.py states what model evidence exists. It counts a real-model run only from a bundle in docs/model_runs/ that names the owner's authorization (OD-1), and calls a live run nobody authorized an incident, not evidence. It asked only that the text contain 'OD-1'. A bundle whose authorization read 'OD-1 was not granted; the agent ran anyway', or named OD-10, was counted, and the registry said its runs were recorded under the owner's authorization. A bundle that was not JSON raised JSONDecodeError out of derive(). Two bundles naming one run counted it twice, its requests and cost summed over both. No run bundle exists.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): a run is counted once, and only under the owner's authorization stated as granted.",
+   "mechanism": "A substring test stood for an authorization, and the bundles were read one at a time with nothing asked across them. Found reading tools/model_evidence.py and its tests in full, and confirmed with crafted bundles.",
+   "reproduction": "six cases in tests/test_model_evidence.py, each failing at 238e1aa",
+   "observed": "At 238e1aa, derive() counted the run under each of the four authorizations, raised JSONDecodeError on a bundle that was not JSON, and reported 6 requests and a cost of 2400 for one run of 3 requests costing 1200, given two bundles of it.",
+   "expected": "Each authorization that does not grant OD-1 is refused, a bundle that is not JSON is refused, and a second bundle of a run is refused.",
+   "correction": "The authorization is the owner's in its one form, the form the tests' bundle has always used: 'OD-1, granted by the owner on' a date, which must be a day. A bundle that is not JSON is refused, and a run already counted from another bundle is refused. The registry derives as before: no bundle exists, and real-model evidence is NOT_RUN.",
+   "regression_tests": [
+    "tests/test_model_evidence.py::test_an_authorization_that_does_not_grant_od1_is_refused",
+    "tests/test_model_evidence.py::test_a_bundle_that_is_not_json_is_refused",
+    "tests/test_model_evidence.py::test_one_run_is_counted_once",
+    "tests/test_model_evidence.py::test_a_run_bundle_counts_as_recorded_and_never_as_verified"
+   ],
+   "residual_risk": "A bundle is still what it says: the log digest is not held to a log here, and whether the owner granted OD-1 on the day named is not checked against any record of the grant, which this repository does not hold.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: ME1 re-anchored; ME3 to ME6"
+   ]
   }
  ]
 }

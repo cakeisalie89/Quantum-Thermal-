@@ -27,6 +27,7 @@ checks what the model said against the world.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import re
 import sys
@@ -57,6 +58,11 @@ STATUSES = {
 _BUNDLE_KEYS = {"schema", "run_id", "authorization", "commit", "log_sha256",
                 "requests", "cost_micro", "provider_claimed", "note"}
 _DIGEST = re.compile(r"\A[0-9a-f]{64}\Z")
+#: The owner's authorization of a live run, in its one form (AUD-131). Any
+#: text that merely named OD-1 was taken for it, "OD-1 was not granted"
+#: among them, and the run was then reported as recorded under it.
+_AUTHORIZED = re.compile(
+    r"\AOD-1, granted by the owner on (\d{4}-\d{2}-\d{2})\Z")
 _COMMIT = re.compile(r"\A[0-9a-f]{40}\Z")
 
 
@@ -67,14 +73,24 @@ class Refused(Exception):
 def _bundles(root: Path) -> list:
     runs = root / RUNS.relative_to(ROOT)
     out = []
+    seen: dict = {}
     for p in sorted(runs.glob("*.json")) if runs.is_dir() else []:
-        b = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            b = json.loads(p.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise Refused(f"{p.name}: a run bundle that is not JSON is not "
+                          f"a record of a run: {exc}") from None
         if not isinstance(b, dict) or set(b) != _BUNDLE_KEYS:
             raise Refused(f"{p.name}: a run bundle has exactly "
                           f"{sorted(_BUNDLE_KEYS)}")
         if b["schema"] != "model-run-bundle/1":
             raise Refused(f"{p.name}: schema {b['schema']!r}")
-        if "OD-1" not in str(b["authorization"]):
+        m = _AUTHORIZED.match(str(b["authorization"]))
+        try:
+            granted = m is not None and _dt.date.fromisoformat(m.group(1))
+        except ValueError:
+            granted = False
+        if not granted:
             raise Refused(f"{p.name}: names no owner authorization (OD-1); "
                           "a live run nobody authorized is not evidence, it "
                           "is an incident")
@@ -85,6 +101,10 @@ def _bundles(root: Path) -> list:
             if isinstance(b[k], bool) or not isinstance(b[k], int) or \
                     b[k] < 0:
                 raise Refused(f"{p.name}: {k} is not a count")
+        if b["run_id"] in seen:
+            raise Refused(f"{p.name}: run {b['run_id']!r} is already counted "
+                          f"from {seen[b['run_id']]}; one run is one record")
+        seen[b["run_id"]] = p.name
         out.append(b)
     return out
 

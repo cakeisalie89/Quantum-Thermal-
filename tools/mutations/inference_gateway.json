@@ -1,6 +1,6 @@
 {
   "title": "Gate B: the inference gateway, its budget, its context binding and its second reading",
-  "note": "Every mutation here would let a model call do something the gateway exists to stop: spend without authority, spend past a budget, answer under stale rules, leak a credential, or turn into a proposal that is not what the model said. The second reader's mutations check that it would notice each of those independently. MR1-MR7: the fold refuses a malformed record in its own words, infer() raises only what it documents, and the worker boundary refuses a reply that is not one (AUD-080 to AUD-082). RI7-RI30: the second reader reads a budget, a request and an answer as the gateway's own parse reads them, rule by rule (AUD-114). IG31-IG33: the gateway reads what a budget holds and a request's attempts from the log as it is, and refuses a budget it does not hold in its own words (AUD-115).",
+  "note": "Every mutation here would let a model call do something the gateway exists to stop: spend without authority, spend past a budget, answer under stale rules, leak a credential, or turn into a proposal that is not what the model said. The second reader's mutations check that it would notice each of those independently. MR1-MR7: the fold refuses a malformed record in its own words, infer() raises only what it documents, and the worker boundary refuses a reply that is not one (AUD-080 to AUD-082). RI7-RI30: the second reader reads a budget, a request and an answer as the gateway's own parse reads them, rule by rule (AUD-114). IG31-IG33: the gateway reads what a budget holds and a request's attempts from the log as it is, and refuses a budget it does not hold in its own words (AUD-115). AUD-131 re-anchored ME1 on the owner's authorization in its one form, its intent kept; ME3 to ME6 attack the run bundles' reading: any text naming OD-1, a date on no day, a bundle that is not JSON, and one run counted twice.",
   "suites": [
     "tests/test_inference_gateway.py",
     "tests/test_inference_second_reader.py",
@@ -276,9 +276,9 @@
     {
       "name": "ME1_an_unauthorized_run_counts",
       "path": "tools/model_evidence.py",
-      "find": "        if \"OD-1\" not in str(b[\"authorization\"]):",
+      "find": "        if not granted:",
       "replace": "        if False:",
-      "rationale": "a live run nobody authorized would be counted as evidence"
+      "rationale": "a live run nobody authorized would be counted as evidence (re-anchored by AUD-131)"
     },
     {
       "name": "ME2_a_recorded_run_reads_as_verified",
@@ -657,6 +657,34 @@
       "find": "        st = self._budgets.get(budget_id)\n        if st is None:\n            raise InferenceError(f\"no budget {budget_id!r}\")",
       "replace": "        st = self._budgets[budget_id]",
       "rationale": "a budget the log never granted would raise KeyError past every caller that handles the gateway's refusals (AUD-115)"
+    },
+    {
+      "name": "ME3_any_text_naming_od1_authorizes",
+      "path": "tools/model_evidence.py",
+      "find": "            granted = m is not None and _dt.date.fromisoformat(m.group(1))",
+      "replace": "            granted = \"OD-1\" in str(b[\"authorization\"])",
+      "rationale": "AUD-131. 'OD-1 was not granted' authorizes the run it records"
+    },
+    {
+      "name": "ME4_an_impossible_date_authorizes",
+      "path": "tools/model_evidence.py",
+      "find": "        except ValueError:\n            granted = False",
+      "replace": "        except ValueError:\n            granted = True",
+      "rationale": "AUD-131. an authorization dated on no day authorizes"
+    },
+    {
+      "name": "ME5_a_bundle_that_is_not_json_raises",
+      "path": "tools/model_evidence.py",
+      "find": "        except (UnicodeDecodeError, ValueError) as exc:",
+      "replace": "        except (UnicodeDecodeError, KeyError) as exc:",
+      "rationale": "AUD-131. a bundle that is not JSON raises out of derive() instead of being refused"
+    },
+    {
+      "name": "ME6_one_run_counts_twice",
+      "path": "tools/model_evidence.py",
+      "find": "        if b[\"run_id\"] in seen:",
+      "replace": "        if False:",
+      "rationale": "AUD-131. two bundles naming one run count its requests and cost twice"
     }
   ]
 }

@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 487756,
-      "sha256": "4c09723f2461fdc3b3c2c0862ac839f8fdde387e2e645bf65197332145007a14"
+      "size_bytes": 491177,
+      "sha256": "6308a46c505061dc8427b5dace3b1b644d662ca77b121f4aa9e3b22529e14b1a"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 70947,
-      "sha256": "34136b3efb27f730ef7a96e1057eac7266f9ed378b1ee2c01c627f655dc86354"
+      "size_bytes": 71452,
+      "sha256": "6ad894b52fd70b299532156914cb6d1c03b76fc99e250dac69c487e120ce07f3"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 461450,
-      "sha256": "15987d38b8f7d7c378bc7c250567cfee2591b8c6e79b1dbe6bbdfab25fb26e53"
+      "size_bytes": 464496,
+      "sha256": "54ed86978f33746703e71fe0e023e5f8da383e2945946d0843994d8b19366a5e"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 625648,
-      "sha256": "63c4d220cfbfb2b61346d911a6d8f0beb7607f8fc77d72a26d67f167e9ce3018"
+      "size_bytes": 626587,
+      "sha256": "0598362e7047692e6ca43c975012aa334b6ce520acdceb44f926401c3936d1fc"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "aafb2c1fc7e60f73f6556958d4cde7b1dba7cf8213560f8f434614db22efb095"
+      "sha256": "2d2f4250afbf8747294df01268363b51a7889e30cdf6cf18cd16d50036f53fe3"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -1999,8 +1999,8 @@
     },
     {
       "filename": "tests/test_model_evidence.py",
-      "size_bytes": 4912,
-      "sha256": "c847bdee2355b0120da2ca9176f5d091d927c6c4724a6c6dd17f4dfedc735bbf"
+      "size_bytes": 6561,
+      "sha256": "424490c7aa7163206fa9c313f806d8e95f80bd8b393adf9fc80ab6cac835fead"
     },
     {
       "filename": "tests/test_multi_agent_research.py",
@@ -2614,8 +2614,8 @@
     },
     {
       "filename": "tools/model_evidence.py",
-      "size_bytes": 8724,
-      "sha256": "f182a99069c81a9e81f7bdc356f3e267892beb4cd3fe4b2e6617883c8ca4da2a"
+      "size_bytes": 9680,
+      "sha256": "4798a5800c23fe6e18811552b59f5c5b830acdecb398363e3715127041064cbc"
     },
     {
       "filename": "tools/multi_agent_research.py",
@@ -3034,8 +3034,8 @@
     },
     {
       "filename": "tools/mutations/inference_gateway.json",
-      "size_bytes": 36822,
-      "sha256": "b3740c6c3c118c6d9623f04eecec194fc4e898499db4ffc71ce5d5c3eab46950"
+      "size_bytes": 38365,
+      "sha256": "8e9850fbc26c800ba9d675866015064cf5b88b2a80f175bf4ee6c757b14a3acc"
     },
     {
       "filename": "tools/mutations/integration_demo_harness.json",

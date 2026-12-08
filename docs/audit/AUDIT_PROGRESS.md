@@ -9330,3 +9330,75 @@ Each of this pass's changes was written and reviewed as a diff.
 - Whether any package outside `agent_substrate` writes authority
   records: the inventory's account is that package, and nothing else is
   measured.
+
+### Stage 5, thirty-ninth pass: a model run counted once, and only under the owner's authorization (AUD-131)
+
+The risk-ordered reading goes on to the registry that states what model
+evidence exists, the third of the repository's status systems. It found
+AUD-131.
+
+Hosted CI at 238e1aa, the thirty-eighth pass's commit, was running when
+these records were written: 17 of its 42 check runs had completed by
+17:03 UTC on 8 December, each passed. At 9193716, the thirty-seventh's,
+34 of 42 had completed by then, each passed. Among them was one run of
+the mutation shard that failed at 7807fdc: `completion_matrix` killed 25
+of 25 there, C19 and C20 by the rebuilt test of AUD-129. Gate I is met
+at 06da721 and 961077d and not at 7807fdc; at 9193716 and 238e1aa it is
+not claimed.
+
+**AUD-131 (P3), fixed.** `tools/model_evidence.py` counts a real-model
+run only from a bundle in `docs/model_runs/` that names the owner's
+authorization, OD-1. Its account calls a live run nobody authorized an
+incident, not evidence. It asked only that the authorization's text
+contain `OD-1`. Crafted bundles showed what passed:
+
+- a bundle whose authorization read "OD-1 was not granted; the agent ran
+  anyway" was counted, and so was one naming OD-10. The registry then
+  said the run was recorded under the owner's authorization;
+- a bundle that was not JSON raised `JSONDecodeError` out of
+  `derive()`, where the tool refuses what it cannot state;
+- two bundles naming one run counted it twice: 6 requests and a cost of
+  2400, for one run of 3 requests costing 1200.
+
+No run bundle exists, and the registry says no language model has been
+called.
+
+The authorization must now be the owner's in its one form, the form the
+tests' bundle has always used: "OD-1, granted by the owner on" a date,
+which must be a day. A bundle that is not JSON is refused, and so is a
+second bundle of a run already counted.
+
+In `tests/test_model_evidence.py`, four authorizations that do not grant
+OD-1, a bundle that is not JSON, and two bundles of one run are each
+required to be refused. All six fail at 238e1aa. The tests' own bundle
+counts as before, at 238e1aa and here.
+
+**Mutations.** The registry's entries live in `inference_gateway`, whose
+suites include `tests/test_model_evidence.py`. ME1 lost its anchor when
+the authorization came to be read in its form, and is re-anchored with
+its intent kept: an unauthorized run counts. Added:
+
+- ME3: any text naming OD-1 authorizes;
+- ME4: an authorization dated on no day authorizes;
+- ME5: a bundle that is not JSON raises;
+- ME6: one run counts twice.
+
+**Mutation runs.** On this pass's code, `inference_gateway`, which holds
+the registry's entries, was run whole: 97 of 97 killed in 15 minutes and
+19 seconds. Each of ME3 to ME6 was killed by a test written for it, and
+ME1 by the test that held it before. No other spec holds an entry on the
+file or runs its tests. None was stopped by the harness's bound, and the
+sources were restored byte-identical after the spec, verified by
+re-hashing.
+
+**Read.** At 238e1aa: `tools/model_evidence.py` and
+`tests/test_model_evidence.py`, in full; of
+`tools/mutations/inference_gateway.json`, its title, note, suites, and
+ME1 and ME2.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- Whether the owner granted OD-1 on the day a bundle names: this
+  repository holds no record of the grant to check it against.
