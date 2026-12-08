@@ -9223,3 +9223,110 @@ Each of this pass's changes was written and reviewed as a diff.
 
 - That Sigstore verifies a real deployment attestation. No deployment
   signing identity exists, and Sigstore was not run here.
+
+### Stage 5, thirty-eighth pass: every way a record is written, seen by the authority inventory (AUD-130)
+
+The risk-ordered reading goes on from the guards of evidence to the
+guard of the authority writes: the inventory that holds every durable
+write in `agent_substrate` to a class, and every decision to the writer
+lock. It found AUD-130.
+
+Hosted CI at 9193716, the thirty-seventh pass's commit, was running when
+these records were written: 17 of its 42 check runs had completed by
+15:29 UTC on 8 December, each passed, and its mutation shards had not
+started. At 7807fdc, the thirty-sixth's, all 44 had completed by 14:58:
+40 passed, and the mutation shard that runs `completion_matrix` failed
+in both runs, with both aggregates (AUD-129, fixed at 9193716). Gate I
+is met at 06da721 and 961077d and not at 7807fdc; at 9193716 it is not
+claimed.
+
+**AUD-130 (P3), fixed.** `tools/authority_inventory.py` walks the
+package's syntax for every write to an event log, so that each write is
+classified, and each DECISION or USE is decided under the writer lock
+(D-2026-147, D-2026-156). It found a write only as one of these:
+
+- a call to a method named `append` with an action keyword;
+- `log.append(**record)`;
+- a deciding helper;
+- a decided append.
+
+A synthetic package showed what it did not see. Each of these writes
+the log, and the walk found none of them:
+
+- a record written through the signing wrapper, `signed_append`, which
+  appends without deciding;
+- a record written through `append_verified`;
+- `append` called as a bare name with a record;
+- a write method taken as an alias, into a partial, or by `getattr`;
+- a raw append inside any function named like the lock's wrapper, which
+  the walk skipped by its name.
+
+So none of them had to be classified, and an undecided decision written
+in one of these ways would have passed. None of these forms is in
+`agent_substrate` today, and the only write the walk skipped there is
+the signing wrapper's own body.
+
+The walk now counts a call to `append`, `append_verified` or the signing
+wrapper as an append, whether by attribute or by bare name. A write
+method referred to without being called, or named by `getattr`, is
+reported as a write the walk cannot follow, with action `?`, to be
+classified like any other. The lock's wrappers are skipped only for
+their decided append, which carries no action; the signing wrapper's
+body is skipped, since its caller's call is the write. The shipped
+inventory measures as before: 61 writes, each classified.
+
+In `tests/test_authority_inventory.py`, each of the eight forms is
+written into a package of its own and required to be found. All eight
+fail at 9193716. A control, the lock's wrapper and the signing wrapper
+written as the package writes them, is required to yield no write to
+classify, at 9193716 and here.
+
+**Mutations.** In `authority_inventory`, whose suite is
+`tests/test_authority_inventory.py`, AI10 lost its anchor when the walk
+came to read `**record` from any appender. It is re-anchored with its
+intent kept: `log.append(**record)` is not seen. Added:
+
+- AI15: the walk knows only `append`;
+- AI16: a write method handed on is not seen;
+- AI17: `getattr` is not seen;
+- AI18: the signing wrapper handed on is not seen;
+- AI19: an append in a function named like the lock's wrapper is
+  skipped;
+- AI20: the signing wrapper is not a write;
+- AI21: a bare name with a record is not seen.
+
+**Mutation runs.** On this pass's code, `authority_inventory` was run
+whole: 21 of 21 killed in 85 seconds. AI15 to AI19 and AI21 were each
+killed by a form written for it. AI20 was killed by the test that the
+shipped inventory agrees with the code, which then finds the signing
+wrapper's own body unclassified; AI10 by the same test, as before. No
+other spec holds an entry on the file or runs its suite. None was
+stopped by the harness's bound, and the sources were restored
+byte-identical after the spec, verified by re-hashing.
+
+**Read.** At 9193716:
+
+- `tools/authority_inventory.py`, `tests/test_authority_inventory.py` and
+  `tools/mutations/authority_inventory.json`, in full;
+- of `agent_substrate/principals.py`, `signed_append` and
+  `_write_registry`; of `agent_substrate/events.py`, the signatures of
+  `append`, `append_decided` and `append_verified`;
+- each module's own `_append_decided`, in `agents.py`, `memory.py`,
+  `policy.py`, `scheduler.py` and `store.py`: each decides through
+  `append_decided`.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- The inventory classifies by its reviewed judgement, which no tool can
+  derive: a write classified FACT or TELEMETRY is not held to the lock,
+  and the class is what the table says it is.
+- `tools/model_evidence.py`'s reading of OD-1, recorded by the
+  thirty-seventh pass, is unchanged.
+
+**What is not established.**
+
+- Whether any package outside `agent_substrate` writes authority
+  records: the inventory's account is that package, and nothing else is
+  measured.

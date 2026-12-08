@@ -123,6 +123,88 @@ class W:
     assert _found(tmp_path) == {("W.both", "ACT_A"): AI.APPEND}
 
 
+# AUD-130: every way a record is written is a write the walk sees. Each form
+# below wrote a record, and the walk found none of them.
+_FORMS = [
+    ("through-the-signing-wrapper", '''
+class W:
+    def f(self, att, signer):
+        signed_append(self.log, att, signer, action=ACT, target="t")
+''', "ACT"),
+    ("append-verified", '''
+class W:
+    def f(self, anchor):
+        self.log.append_verified(anchor, actor="x", action=ACT, target="t")
+''', "ACT"),
+    ("a-bare-name-with-a-record", '''
+class W:
+    def f(self, append):
+        append(**{"actor": "x", "action": ACT, "target": "t"})
+''', "ACT"),
+    ("inside-a-function-named-like-the-lock-wrapper", '''
+class W:
+    def _append_decided(self, decide):
+        self.log.append(actor="x", action=ACT, target="t")
+''', "ACT"),
+    ("an-alias", '''
+class W:
+    def f(self):
+        w = self.log.append
+        w(actor="x", action=ACT, target="t")
+''', "?"),
+    ("getattr", '''
+class W:
+    def f(self):
+        getattr(self.log, "append")(actor="x", action=ACT, target="t")
+''', "?"),
+    ("a-partial", '''
+import functools
+
+
+class W:
+    def f(self):
+        functools.partial(self.log.append, actor="x")(action=ACT,
+                                                      target="t")
+''', "?"),
+    ("the-signing-wrapper-handed-on", '''
+class W:
+    def f(self, att, signer):
+        write = signed_append
+        write(self.log, att, signer, action=ACT, target="t")
+''', "?"),
+]
+
+
+@pytest.mark.parametrize("source, action",
+                         [(s, a) for _, s, a in _FORMS],
+                         ids=[i for i, _, _ in _FORMS])
+def test_every_way_a_record_is_written_is_seen(tmp_path, source, action):
+    """AUD-130. A record written through the signing wrapper or
+    append_verified, by a bare name, or inside a function named like the
+    lock's wrapper, is a write with its action; one written by a write
+    method handed on uncalled, or named by getattr, is a write the walk
+    cannot follow, reported as action '?', to be classified as any other."""
+    (tmp_path / "w.py").write_text(source, encoding="utf-8")
+    found = _found(tmp_path)
+    function = "W._append_decided" if "_append_decided" in source else "W.f"
+    assert found.get((function, action)) == AI.APPEND, found
+
+
+def test_control_the_decided_machinery_is_not_a_write_to_classify(tmp_path):
+    """The lock's wrappers and the signing wrapper carry no action of their
+    own: their bodies are not writes, and only their callers' are."""
+    (tmp_path / "w.py").write_text('''
+class W:
+    def _append_decided(self, decide):
+        return self.log.append_decided(decide)
+
+
+def signed_append(log, attestations, signer, **fields):
+    return log.append(actor=signer.principal, **fields)
+''', encoding="utf-8")
+    assert _found(tmp_path) == {}
+
+
 # ---- the rule ---------------------------------------------------------------
 
 def _doc(pkg, **over):

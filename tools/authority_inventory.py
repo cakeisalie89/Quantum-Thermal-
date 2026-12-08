@@ -12,9 +12,13 @@ some of them. So the set of writers is an artefact, and the mechanical part
 of it is measured:
 
   * an AST walk of ``agent_substrate/*.py`` finds every call that appends to
-    an event log -- ``.append(..., action=...)``, ``append_decided(...)`` and
-    a writer's own ``_append_decided(...)`` -- and attributes each to the
-    function containing it and the action it writes;
+    an event log -- ``.append(..., action=...)``, ``.append_verified(...)``,
+    ``signed_append(...)``, ``append_decided(...)`` and a writer's own
+    ``_append_decided(...)`` -- and attributes each to the function
+    containing it and the action it writes. A write method handed on
+    uncalled (an alias, a partial, a callback) or named by ``getattr`` is a
+    write the walk cannot follow, and is reported as one, with action
+    ``?``, to be classified like any other (AUD-130);
   * every write found must be classified in
     ``docs/security/authority_inventory.json``, and every classified write
     must still exist, so the table cannot describe a past version;
@@ -55,11 +59,20 @@ MUST_DECIDE = frozenset({"DECISION", "USE"})
 DECIDED, APPEND = "DECIDED", "APPEND"
 #: The decided-append machinery itself: a writer's wrapper around
 #: append_decided, which carries no action of its own.
-WRAPPERS = frozenset({"_append_decided", "append_decided", "signed_append",
+WRAPPERS = frozenset({"_append_decided", "append_decided",
                       "_append_reducer_authorized"})
+#: Functions that append on their CALLER's behalf: the caller's call is the
+#: write, with the action it names, and the function's own body is not.
+PASS_THROUGH = frozenset({"signed_append"})
+#: The calls that append: the log's own, and the pass-throughs.
+APPENDERS = frozenset({"append", "append_verified"}) | PASS_THROUGH
 #: Helpers that decide under the lock on their caller's behalf, called with
 #: the action as a keyword: the write is the CALLER's, and it is decided.
 DECIDING_HELPERS = frozenset({"_append_reducer_authorized"})
+#: Every name that writes when it is called. Handed on uncalled, or named
+#: by getattr, it is a write the walk cannot follow to its call (AUD-130).
+WRITE_NAMES = APPENDERS | DECIDING_HELPERS | {"append_decided",
+                                              "_append_decided"}
 
 
 class _Walker(ast.NodeVisitor):
@@ -67,6 +80,7 @@ class _Walker(ast.NodeVisitor):
         self.module = module
         self.stack: list = []
         self.found: list = []
+        self._called: set = set()
 
     def _visit_scope(self, node):
         self.stack.append(node.name)
@@ -84,18 +98,24 @@ class _Walker(ast.NodeVisitor):
 
     def visit_Call(self, node):
         f = node.func
+        self._called.add(id(f))
         name = f.attr if isinstance(f, ast.Attribute) else (
             f.id if isinstance(f, ast.Name) else None)
-        if name == "append" and any(k.arg == "action"
-                                    for k in node.keywords):
+        if name in APPENDERS and any(k.arg == "action"
+                                     for k in node.keywords):
             act = next(k.value for k in node.keywords if k.arg == "action")
             self.found.append((self._owner(), ast.unparse(act), APPEND,
                                node.lineno))
-        elif name == "append" and isinstance(f, ast.Attribute) and any(
-                k.arg is None for k in node.keywords):
+        elif name in APPENDERS and any(k.arg is None for k in node.keywords):
             # log.append(**record): the action is in the record, built here
             # or by a method of the same class.
             self.found.append((self._owner(), None, APPEND, node.lineno))
+        elif name == "getattr" and len(node.args) > 1 and isinstance(
+                node.args[1], ast.Constant) and \
+                node.args[1].value in WRITE_NAMES:
+            # getattr(log, "append"): a write by a name the walk cannot
+            # follow to its call
+            self.found.append((self._owner(), "?", APPEND, node.lineno))
         elif name in DECIDING_HELPERS and any(k.arg == "action"
                                               for k in node.keywords):
             act = next(k.value for k in node.keywords if k.arg == "action")
@@ -104,6 +124,17 @@ class _Walker(ast.NodeVisitor):
         elif name in ("append_decided", "_append_decided"):
             self.found.append((self._owner(), None, DECIDED, node.lineno))
         self.generic_visit(node)
+
+    def visit_Attribute(self, node):
+        # log.append handed on uncalled -- an alias, a partial, a callback:
+        # whatever calls it writes, and the walk cannot follow it there
+        if node.attr in WRITE_NAMES and id(node) not in self._called:
+            self.found.append((self._owner(), "?", APPEND, node.lineno))
+        self.generic_visit(node)
+
+    def visit_Name(self, node):
+        if node.id in PASS_THROUGH and id(node) not in self._called:
+            self.found.append((self._owner(), "?", APPEND, node.lineno))
 
     def _owner(self) -> str:
         return ".".join(self.stack)
@@ -182,7 +213,13 @@ def scan(package: Path = PACKAGE) -> list:
         w.visit(tree)
         for owner, action, mode, _line in w.found:
             writer = _writer(owner)
-            if writer.split(".")[-1] in WRAPPERS:
+            last = writer.split(".")[-1]
+            # The decided-append machinery carries no action of its own, so
+            # its decided append is not a write to classify; an append in a
+            # function merely NAMED like it is (AUD-130). A pass-through
+            # appends on its caller's behalf, and the caller's call is the
+            # write.
+            if last in PASS_THROUGH or (last in WRAPPERS and mode == DECIDED):
                 continue
             if action is None:
                 fn = scopes.get(writer)

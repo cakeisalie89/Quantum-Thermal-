@@ -1,6 +1,6 @@
 {
   "title": "The authority inventory: every durable write measured, classified and decided",
-  "note": "Tranche G, G0. Each mutation deletes one rule of tools/authority_inventory.py or blinds its walk to one way a record is written. tests/test_authority_inventory.py pairs each with a synthetic package that passes.",
+  "note": "Tranche G, G0. Each mutation deletes one rule of tools/authority_inventory.py or blinds its walk to one way a record is written. tests/test_authority_inventory.py pairs each with a synthetic package that passes. AUD-130 re-anchored AI10 on the walk's reading of a record, its intent kept; AI15 to AI21 blind the walk to each way of writing it found unseen: the signing wrapper and append_verified, a write method handed on or named by getattr, a bare name, and an append in a function named like the lock's wrapper.",
   "suites": [
     "tests/test_authority_inventory.py"
   ],
@@ -71,9 +71,9 @@
     {
       "name": "AI10_the_walk_misses_a_record_built_elsewhere",
       "path": "tools/authority_inventory.py",
-      "find": "        elif name == \"append\" and isinstance(f, ast.Attribute) and any(\n                k.arg is None for k in node.keywords):",
+      "find": "        elif name in APPENDERS and any(k.arg is None for k in node.keywords):",
       "replace": "        elif False:",
-      "rationale": "log.append(**record) is not seen, so a write through a helper is never classified"
+      "rationale": "log.append(**record) is not seen, so a write through a helper is never classified (re-anchored by AUD-130)"
     },
     {
       "name": "AI11_the_walk_misses_dict_built_records",
@@ -102,6 +102,55 @@
       "find": "                rows[key] = APPEND if APPEND in (mode, rows.get(key)) \\",
       "replace": "                rows[key] = APPEND if APPEND == mode \\",
       "rationale": "a function that appends one action outside the lock and also decides it is measured as decided"
+    },
+    {
+      "name": "AI15_the_walk_knows_only_append",
+      "path": "tools/authority_inventory.py",
+      "find": "APPENDERS = frozenset({\"append\", \"append_verified\"}) | PASS_THROUGH",
+      "replace": "APPENDERS = frozenset({\"append\"})",
+      "rationale": "AUD-130. a record written through the signing wrapper or append_verified is not seen"
+    },
+    {
+      "name": "AI16_a_write_method_handed_on_is_not_seen",
+      "path": "tools/authority_inventory.py",
+      "find": "        if node.attr in WRITE_NAMES and id(node) not in self._called:",
+      "replace": "        if False:",
+      "rationale": "AUD-130. log.append taken as an alias or into a partial writes unseen"
+    },
+    {
+      "name": "AI17_getattr_is_not_seen",
+      "path": "tools/authority_inventory.py",
+      "find": "        elif name == \"getattr\" and len(node.args) > 1 and isinstance(",
+      "replace": "        elif False and len(node.args) > 1 and isinstance(",
+      "rationale": "AUD-130. getattr(log, 'append') writes unseen"
+    },
+    {
+      "name": "AI18_the_signing_wrapper_handed_on_is_not_seen",
+      "path": "tools/authority_inventory.py",
+      "find": "        if node.id in PASS_THROUGH and id(node) not in self._called:",
+      "replace": "        if False:",
+      "rationale": "AUD-130. signed_append taken as an alias writes unseen"
+    },
+    {
+      "name": "AI19_a_write_in_a_wrapper_named_function_is_skipped",
+      "path": "tools/authority_inventory.py",
+      "find": "            if last in PASS_THROUGH or (last in WRAPPERS and mode == DECIDED):",
+      "replace": "            if last in PASS_THROUGH or last in WRAPPERS:",
+      "rationale": "AUD-130. a raw append in a function named like the lock's wrapper is taken for the machinery"
+    },
+    {
+      "name": "AI20_the_signing_wrapper_is_not_a_write",
+      "path": "tools/authority_inventory.py",
+      "find": "PASS_THROUGH = frozenset({\"signed_append\"})",
+      "replace": "PASS_THROUGH = frozenset()",
+      "rationale": "AUD-130. a write through signed_append is not seen, and its own body is classified in its callers' place"
+    },
+    {
+      "name": "AI21_a_bare_name_with_a_record_is_not_seen",
+      "path": "tools/authority_inventory.py",
+      "find": "        elif name in APPENDERS and any(k.arg is None for k in node.keywords):",
+      "replace": "        elif name in APPENDERS and isinstance(f, ast.Attribute) and any(\n                k.arg is None for k in node.keywords):",
+      "rationale": "AUD-130. append(**record) called by a bare name is not seen"
     }
   ]
 }

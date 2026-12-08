@@ -11087,18 +11087,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-130"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 9193716 (blob 9e819b5), all 235 lines: the shipped pair, the writers converted by D-2026-156, the synthetic package of writers and each rule's negative and control; the tests of AUD-130 added by the audit, written and reviewed as a diff, not independently reviewed, the eight forms failing at 9193716 and the control passing there",
    "mode": "100644",
-   "new_blob": "9e819b5eca1afde2276e4376ade0b2e877f6f917",
-   "note": "not yet examined",
+   "new_blob": "97fde7f212228690a701b1e460aea1ef3a57b01a",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_authority_inventory.py",
-   "reviewed_blob": null,
-   "sha256": "1da624142aa0a6ec260b2e603fec85925ae43b33abeaddff801d060c3560412c",
-   "size": 7440,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "97fde7f212228690a701b1e460aea1ef3a57b01a",
+   "sha256": "baf0175a0f334ca55dca5c7948afb965d2f068306eac07f7be7dc50bcd170074",
+   "size": 10226,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14426,18 +14428,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-130"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 9193716 (blob 8459f74), all 289 lines: its account and the classes it reviews, the wrappers and deciding helpers, the walker, the function scopes, the dict-built actions, the writer of a nested decide, scan, the open findings, problems, summary and main: AUD-130 found; the appenders, the pass-through, the write names handed on or named by getattr and the wrappers' narrowed skip written and reviewed as a diff, and authority_inventory run whole",
    "mode": "100644",
-   "new_blob": "8459f742eabbefd3287da098483017dae6a72e19",
-   "note": "not yet examined",
+   "new_blob": "7528ec6068b950d1da92c2c1b4c7db056867ad45",
+   "note": "",
    "old_blob": null,
    "path": "tools/authority_inventory.py",
-   "reviewed_blob": null,
-   "sha256": "bc9876ec8f8aaf00f8d354ea5c48b78f1fc2f9256f19b7eb7f5fae713a4ec2e7",
-   "size": 11933,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "7528ec6068b950d1da92c2c1b4c7db056867ad45",
+   "sha256": "4ac9757a73242e0a7ad6adc8d2f0846419a79ce7e77322d25630b01f47031514",
+   "size": 14094,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -15615,18 +15619,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-130"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 9193716 (blob 1a945ec), all 107 lines: its title, note, suite, and AI1 to AI14 with their anchors, replacements and rationales; AI10 re-anchored and AI15 to AI21 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "1a945ecabbf73c0ee06fcb781766e8dbd9a75a91",
-   "note": "not yet examined",
+   "new_blob": "3146aec73e78cd3aded39ddd2c348ae7ca734d51",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/authority_inventory.json",
-   "reviewed_blob": null,
-   "sha256": "7fdafef5d35b746198af4ea6f9d6df92bc890873d871467f3838749f3da78b96",
-   "size": 5151,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "3146aec73e78cd3aded39ddd2c348ae7ca734d51",
+   "sha256": "b4e60eeb24406d65a86ed7ccfeb6e0b3f0928f2df5868695d1d828ad64ede814",
+   "size": 7990,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

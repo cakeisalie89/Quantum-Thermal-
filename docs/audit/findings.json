@@ -4276,6 +4276,36 @@
    "mutations": [
     "tools/mutations/completion_matrix.json: C19 and C20, run in a clone of one commit"
    ]
+  },
+  {
+   "id": "AUD-130",
+   "title": "The authority inventory saw a log write only as .append(action=...) or a decided append: a record written any other way went unseen, and unclassified",
+   "severity": "P3",
+   "subsystem": "authority inventory",
+   "files": [
+    {
+     "path": "tools/authority_inventory.py",
+     "lines": "_Walker.visit_Call, visit_Attribute, visit_Name, scan; APPENDERS, PASS_THROUGH, WRITE_NAMES"
+    }
+   ],
+   "behavior": "tools/authority_inventory.py measures every durable write in agent_substrate, so that each is classified, and every DECISION or USE is decided under the writer lock (D-2026-147, D-2026-156). Its walk found a write only as a call to a method named append with an action keyword, a log.append(**record), a deciding helper, or a decided append. A synthetic package showed what it did not see: a record written through the signing wrapper signed_append, which appends without deciding, or through append_verified; by append called as a bare name with a record; by a write method taken as an alias, into a partial, or by getattr; and by a raw append inside any function named like the lock's wrapper, which the walk skipped by its name. Each of these writes the log, and none was found, so none had to be classified, and an undecided decision written so would have passed. None of these forms is in agent_substrate.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): every record written is a write the walk sees, and one it cannot follow is reported, not dropped.",
+   "mechanism": "The walk recognised the calls by name, and the names were those the package used when it was written; the machinery's exemption was by name too. Found reading tools/authority_inventory.py in full, and confirmed by scanning a synthetic package of each form.",
+   "reproduction": "eight forms in tests/test_authority_inventory.py, each failing at 9193716; a control passing there",
+   "observed": "At 9193716, scan() of a package writing a record each of the eight ways found none of them.",
+   "expected": "Each is found: with its action where the call names one, and as action '?' where a write method is handed on or named by getattr, so that it must be classified.",
+   "correction": "The walk counts a call to append, append_verified or the signing wrapper as an append, whether by attribute or bare name. A write method referred to without being called, or named by getattr, is reported as a write the walk cannot follow, with action '?'. The lock's wrappers are skipped only for their decided append, which carries no action; the signing wrapper's body is skipped, since its caller's call is the write. The shipped inventory measures as before: 61 writes.",
+   "regression_tests": [
+    "tests/test_authority_inventory.py::test_every_way_a_record_is_written_is_seen",
+    "tests/test_authority_inventory.py::test_control_the_decided_machinery_is_not_a_write_to_classify",
+    "tests/test_authority_inventory.py::test_the_shipped_inventory_agrees_with_the_code_and_its_rule_holds"
+   ],
+   "residual_risk": "The walk reads agent_substrate's own modules, not subpackages, and other packages are outside its account. A write through the log's private _write_event from outside events.py would not be seen; none exists. A write method stored in a container and called from there is reported only where it is taken uncalled.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/authority_inventory.json: AI10 re-anchored; AI15 to AI21"
+   ]
   }
  ]
 }
