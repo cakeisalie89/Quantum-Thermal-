@@ -9654,3 +9654,98 @@ Each of this pass's changes was written and reviewed as a diff.
 - A directory on the way to a `.py` file makes its name local wherever
   it sits. An import by string (`importlib`) is not read at all, as the
   tool says.
+
+### Stage 5, forty-second pass: a test credited to the files it names (AUD-135)
+
+The risk-ordered reading goes on to the PR inventory, the derived
+document that rates every tracked file and lists the tests, mutation
+specifications and findings that bear on it. It found AUD-135.
+
+Hosted CI at c83e264, the forty-first pass's commit, was running when
+these records were written: 13 of its 42 check runs had completed by
+21:21 UTC on 8 December, and 26 by 22:39, each passed. At e7188c8, the
+fortieth's, all 44 completed and passed, read at 22:16, and every
+workflow run passed on its first attempt. Gate I is met at e7188c8, as
+at 06da721, 961077d, 9193716, 238e1aa and 4a64644, and not at 7807fdc;
+at c83e264 it is not claimed.
+
+**AUD-135 (P3), fixed.** `tools/pr_inventory.py` derives
+`docs/security/pr17_inventory.json`. It credited a test to a file when
+the file's path, dotted module name or bare import appeared anywhere in
+the test's text, as characters, and a longer name counted:
+
+- a test of `agent_substrate.evidence_terms` was listed as a test of
+  `agent_substrate/evidence.py`;
+- one of `agent_substrate.memory_trust` as a test of
+  `agent_substrate/memory.py`;
+- one of `scientific.models` as a test of `scientific/model.py`.
+
+At c83e264 thirty-one credits rested on nothing else, three of them on
+files rated HIGH. No file lost every credit, so the list of HIGH and
+CRITICAL Python files that no test names is unchanged.
+
+A name now counts only where it is whole: not run on into a longer
+name, and not the tail of a longer dotted one. An attribute of the name,
+or a path through it, still counts, and so does an import of the module
+however it is spelt. The inventory is re-derived by its tool: thirty-one
+credits go, and none is added.
+
+In `tests/test_security_findings.py`, four planted tests that name only a
+longer name are each required to earn no credit; all four fail at
+c83e264. Six that do name the file, each way the column reads a name,
+earn it, at c83e264 and here. The planted names are fictional, because
+this file is itself a test the column reads: a real module named in it
+would be credited with it, and an earlier draft of these tests did just
+that, adding seven false credits.
+
+**Mutations.** The tool had no mutation specification, so one is added,
+`tools/mutations/pr_inventory.json`, run by
+`tests/test_security_findings.py`:
+
+- a name running on into a longer one (PI1);
+- a name as the tail of a longer one (PI2);
+- any occurrence of the characters counting, the rule replaced (PI3);
+- an import earning no credit (PI4).
+
+The workflow's shard matrix is generated, so its block in
+`.github/workflows/agent-substrate.yml` is re-emitted by
+`tools/mutation_shards.py --emit` for the specs now on disk, and held
+there by `--check`. The workflow contract then refused the tree, rightly:
+a tool that carries a mutation specification must also be run by the
+workflow against the real tree, or its tests go on passing while its
+verdict is never taken. The check needs the default-branch commit the
+inventory names, which only the full-suite job's history holds, so a
+step there now runs `tools/pr_inventory.py check`. The completion
+matrix's R51, which states how many specifications run in CI, says 150 in
+the same commit, as its test requires of the commit that adds one; the
+first full run of this pass's gates failed on exactly that, and ran again
+once it said so. The audit's ledger lists the new specification among the
+audit's own files.
+
+**Mutation runs.** On this pass's code, `pr_inventory`, the new
+specification and the only one whose suite runs the file's tests, was
+run whole: 4 of 4 killed in 50 seconds. PI2 was killed first by a test
+written for it. PI1, PI3 and PI4 were killed first by the test that
+holds the committed inventory to its derivation: PI1 and PI3 credit
+again what this pass took away, and PI4 drops credits that only an
+import earns. None was stopped by the harness's bound, and the sources
+were restored byte-identical after the spec, verified by re-hashing.
+
+**Read.** At c83e264:
+
+- `tools/pr_inventory.py` and `tests/test_security_findings.py`, in full;
+- every test credit of the committed inventory, re-derived under the
+  whole-name rule and compared, surveyed by script;
+- of `tools/mutation_shards.py`, the plan, the emitted block and the
+  workflow check.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- Naming is still read from text. A test that names a file in a comment
+  or a string is credited with it, as the inventory's label says.
+- A package's `__init__.py` is named by the bare package name, which
+  prose can carry.
+- The risk ratings and trust boundaries are the tool's ordered rules, a
+  judgement this pass did not review.

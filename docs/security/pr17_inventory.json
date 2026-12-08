@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 667,
+   "ADDED": 668,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
    "LOW": 239,
-   "MEDIUM": 374
+   "MEDIUM": 375
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 149,
+   "assurance": 150,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -37,7 +37,7 @@
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 699
+  "files": 700
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -1366,13 +1366,11 @@
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
      "tests/test_checkpoint_recovery.py",
-     "tests/test_claim_check.py",
      "tests/test_completion_matrix.py",
      "tests/test_composed_campaigns.py",
      "tests/test_decided_appends.py",
      "tests/test_decision_proof.py",
      "tests/test_evidence_objects.py",
-     "tests/test_evidence_terms.py",
      "tests/test_gate_b_acceptance.py",
      "tests/test_generic_consistency.py",
      "tests/test_governed_history.py",
@@ -1798,7 +1796,6 @@
      "tests/test_authenticated_history.py",
      "tests/test_completion_matrix.py",
      "tests/test_composed_campaigns.py",
-     "tests/test_evidence_terms.py",
      "tests/test_grounding_bench.py",
      "tests/test_memory_trust.py",
      "tests/test_prov_export.py",
@@ -4466,7 +4463,6 @@
      "tests/test_claude_workflow_prompt.py",
      "tests/test_completion_matrix.py",
      "tests/test_container_workflow_contract.py",
-     "tests/test_decision_proof.py",
      "tests/test_dimensions.py",
      "tests/test_evidence_objects.py",
      "tests/test_external_models.py",
@@ -4480,16 +4476,10 @@
      "tests/test_hostile_composition.py",
      "tests/test_integration_demo.py",
      "tests/test_model_evidence.py",
-     "tests/test_neural_accounting.py",
      "tests/test_neural_boundary.py",
-     "tests/test_neural_config.py",
      "tests/test_neural_data.py",
-     "tests/test_neural_distributed.py",
-     "tests/test_neural_evidence.py",
      "tests/test_neural_features.py",
      "tests/test_neural_meta.py",
-     "tests/test_neural_model.py",
-     "tests/test_neural_moe.py",
      "tests/test_neural_provenance.py",
      "tests/test_neural_reidentification.py",
      "tests/test_neural_training.py",
@@ -4518,8 +4508,7 @@
      "tests/test_supply_chain.py",
      "tests/test_surface_adsorption.py",
      "tests/test_test_isolation.py",
-     "tests/test_typecheck_scope.py",
-     "tests/test_workflow_generic.py"
+     "tests/test_typecheck_scope.py"
     ]
    }
   },
@@ -4992,23 +4981,14 @@
     ],
     "tests": [
      "tests/test_agent_result_rules.py",
-     "tests/test_agent_substrate_isolation.py",
      "tests/test_backend_identity.py",
      "tests/test_dimensions.py",
-     "tests/test_external_models.py",
-     "tests/test_governed_model_reuse.py",
-     "tests/test_harness_integrations.py",
      "tests/test_hdf5_bundle.py",
-     "tests/test_neural_reidentification.py",
      "tests/test_no_enforcing_asserts.py",
-     "tests/test_ranking_equivalence.py",
-     "tests/test_rc_counterfactuals.py",
      "tests/test_scientific_authority_replay.py",
      "tests/test_scientific_integrations.py",
      "tests/test_scientific_interfaces.py",
-     "tests/test_sensitivity_cross_check.py",
-     "tests/test_surface_adsorption.py",
-     "tests/test_typecheck_scope.py"
+     "tests/test_surface_adsorption.py"
     ]
    }
   },
@@ -9838,7 +9818,6 @@
     ],
     "tests": [
      "tests/test_claim_hygiene.py",
-     "tests/test_claims_boundary.py",
      "tests/test_evidence_terms.py",
      "tests/test_grounding_bench.py"
     ]
@@ -9857,18 +9836,8 @@
      "tools/mutations/grounding_bench.json"
     ],
     "tests": [
-     "tests/test_agent_result_rules.py",
-     "tests/test_backend_identity.py",
      "tests/test_dependency_declarations.py",
-     "tests/test_filesystem_confinement.py",
-     "tests/test_governed_model_reuse.py",
-     "tests/test_grounding_bench.py",
-     "tests/test_hdf5_bundle.py",
-     "tests/test_release_reproducibility.py",
-     "tests/test_run_identity_backend.py",
-     "tests/test_scientific_authority_replay.py",
-     "tests/test_scientific_integrations.py",
-     "tests/test_scientific_interfaces.py"
+     "tests/test_grounding_bench.py"
     ]
    }
   },
@@ -11458,6 +11427,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tools/mutations/pr_inventory.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tools/mutations/proposal_crash_recovery.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
@@ -12204,7 +12186,9 @@
    "trust_boundary": "repository tooling",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/pr_inventory.json"
+    ],
     "tests": [
      "tests/test_security_findings.py"
     ]

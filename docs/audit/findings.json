@@ -4437,6 +4437,35 @@
    "mutations": [
     "tools/mutations/dependency_declarations.json: DD9 to DD14"
    ]
+  },
+  {
+   "id": "AUD-135",
+   "title": "The PR inventory credited a test to a file for any occurrence of the file's name in the test, a longer name included, so thirty-one of its test credits named something else",
+   "severity": "P3",
+   "subsystem": "PR inventory",
+   "files": [
+    {
+     "path": "tools/pr_inventory.py",
+     "lines": "coverage"
+    }
+   ],
+   "behavior": "tools/pr_inventory.py derives docs/security/pr17_inventory.json: every tracked file, its risk, and the tests, mutation specifications and findings that bear on it. A test was credited to a file when the file's path, dotted module name or bare import appeared anywhere in the test's text, as characters. A longer name counted: a test of agent_substrate.evidence_terms was listed as a test of agent_substrate/evidence.py, one of agent_substrate.memory_trust as a test of agent_substrate/memory.py, and one of scientific.models as a test of scientific/model.py. At c83e264 thirty-one credits rested on nothing else, three of them on files rated HIGH. No file lost every credit, so the list of HIGH and CRITICAL Python files no test names is unchanged.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): a test is credited to a file it names, not to one whose name its own begins.",
+   "mechanism": "A substring test stood for naming, as the identity inventory's coverage once did (D-2026-28). Found reading tools/pr_inventory.py in full, and measured by re-deriving the inventory under a whole-name rule.",
+   "reproduction": "four cases in tests/test_security_findings.py, each failing at c83e264",
+   "observed": "At c83e264, coverage() credited a planted test to a planted file for each of a longer dotted name, a longer module, a longer bare import, and the tail of a longer dotted name; and the committed inventory held thirty-one such credits.",
+   "expected": "A test is credited only where it names the file itself: the name not run on into a longer one, nor the tail of a longer dotted one.",
+   "correction": "A key counts only where it is a whole name: not followed by an identifier character, and not preceded by one or by a dot. An attribute of the name, or a path through it, still counts, and so does an import of the module however it is spelt. The inventory is re-derived by its tool: thirty-one credits go and none is added. The tool had no mutation specification; tools/mutations/pr_inventory.json is added, the workflow's generated shard block is re-emitted by tools/mutation_shards.py for the specs now on disk, and, as the workflow contract requires of a tool that carries a specification, the full-suite job, whose history holds the default-branch commit the inventory names, runs tools/pr_inventory.py check.",
+   "regression_tests": [
+    "tests/test_security_findings.py::test_a_longer_name_does_not_name_a_file",
+    "tests/test_security_findings.py::test_a_file_a_test_names_is_credited_to_it"
+   ],
+   "residual_risk": "Naming is still read from text: a test that names a file in a comment or a string is credited with it, as the inventory's label says. A package's __init__.py is named by the bare package name, which prose can carry.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/pr_inventory.json: PI1 to PI4"
+   ]
   }
  ]
 }

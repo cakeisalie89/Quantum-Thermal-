@@ -94,15 +94,15 @@
     "AUD-074"
    ],
    "kind": "workflow",
-   "method": "read at 0afa231, every line but the generated shard matrix's spec lists, which tools/mutation_shards.py --check holds to --emit: the triggers, default-deny, the NF-1T requirement, the namespace probe and its sysctl, the lint over git's file list and its count, the type check, every committed verifier and recorded-result check, the agent suites, the identity inventory, the model check, the TLA+ step with its pinned jar, the collection check, the corpus allowlist, the long horizon, the fuzz floors, the governed rules and their auditor, and the tree checks after every step that runs code; the shards' timeout, run and git-checked tree; the aggregate, red unless every shard succeeded; the full suite with history; the dispatch-sensitivity job with its own check that the dispatch changed; the second interpreter with the unpinned packages its comment declares. The fuzz step and the shard weights are this audit's own edits (D-2026-191, D-2026-192), reviewed as diffs, not independently; the identity-inventory step's coverage label, 55 of 55 to 56 of 56 (AUD-044), written and reviewed as a diff; the generated shard matrix regenerated for 141 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-050 adds json_nesting); the generated shard matrix regenerated for 142 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-054 adds unknown_actions); the generated shard matrix regenerated for 143 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-055 adds evidence_objects); the generated shard matrix regenerated for 144 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-056 adds resolution_bound); the generated shard matrix regenerated for 145 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-057 to AUD-059 add egress_perimeter); the generated shard matrix regenerated for 146 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-060 and AUD-061 add agent_directory_records); the generated shard matrix regenerated for 147 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-062 to AUD-067 add second_reader_rules); the generated shard matrix regenerated for 148 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-068 to AUD-071 add scheduler_replay_rules); the generated shard matrix regenerated for 149 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-072 to AUD-074 add task_projection_records); at fe3f9c3 (blob 00af66f) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-197), held there by --check; at 3b5de26373d7e36cbc208e2104ed9525d06aefb2 (blob cb74696) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-198), held there by --check",
+   "method": "read at 0afa231, every line but the generated shard matrix's spec lists, which tools/mutation_shards.py --check holds to --emit: the triggers, default-deny, the NF-1T requirement, the namespace probe and its sysctl, the lint over git's file list and its count, the type check, every committed verifier and recorded-result check, the agent suites, the identity inventory, the model check, the TLA+ step with its pinned jar, the collection check, the corpus allowlist, the long horizon, the fuzz floors, the governed rules and their auditor, and the tree checks after every step that runs code; the shards' timeout, run and git-checked tree; the aggregate, red unless every shard succeeded; the full suite with history; the dispatch-sensitivity job with its own check that the dispatch changed; the second interpreter with the unpinned packages its comment declares. The fuzz step and the shard weights are this audit's own edits (D-2026-191, D-2026-192), reviewed as diffs, not independently; the identity-inventory step's coverage label, 55 of 55 to 56 of 56 (AUD-044), written and reviewed as a diff; the generated shard matrix regenerated for 141 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-050 adds json_nesting); the generated shard matrix regenerated for 142 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-054 adds unknown_actions); the generated shard matrix regenerated for 143 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-055 adds evidence_objects); the generated shard matrix regenerated for 144 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-056 adds resolution_bound); the generated shard matrix regenerated for 145 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-057 to AUD-059 add egress_perimeter); the generated shard matrix regenerated for 146 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-060 and AUD-061 add agent_directory_records); the generated shard matrix regenerated for 147 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-062 to AUD-067 add second_reader_rules); the generated shard matrix regenerated for 148 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-068 to AUD-071 add scheduler_replay_rules); the generated shard matrix regenerated for 149 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-072 to AUD-074 add task_projection_records); at fe3f9c3 (blob 00af66f) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-197), held there by --check; at 3b5de26373d7e36cbc208e2104ed9525d06aefb2 (blob cb74696) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-198), held there by --check; at c83e264 (blob 8ddd6c3) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/pr_inventory.json now among them (AUD-135), held there by --check; and a step added to the full-suite job running tools/pr_inventory.py check, as the workflow contract requires of a tool that carries a mutation specification",
    "mode": "100644",
-   "new_blob": "8ddd6c3bf327fa758f93cf60a8aa82a04e8da553",
+   "new_blob": "f4b08462a921d4cc383bc7b53b367bbe1d69810a",
    "note": "",
    "old_blob": null,
    "path": ".github/workflows/agent-substrate.yml",
-   "reviewed_blob": "8ddd6c3bf327fa758f93cf60a8aa82a04e8da553",
-   "sha256": "3f4ba55bef5ec6f6591d4e089870abf3d217d6b082e344aea4f2d91e392a6e6a",
-   "size": 42721,
+   "reviewed_blob": "f4b08462a921d4cc383bc7b53b367bbe1d69810a",
+   "sha256": "6ad7e1163f082282e748d6d507a44951ba0dfa5a010a39c376da3a107796c1c4",
+   "size": 43114,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -3866,14 +3866,14 @@
     "AUD-088"
    ],
    "kind": "evidence-or-data",
-   "method": "row R51 read at bd818f8 (blob ccc7778); its tests gaining tests/test_mutation_specs.py (AUD-088) written and reviewed as a diff, the matrix held self-consistent by tools/completion_matrix.py",
+   "method": "row R51 read at bd818f8 (blob ccc7778); its tests gaining tests/test_mutation_specs.py (AUD-088) written and reviewed as a diff, the matrix held self-consistent by tools/completion_matrix.py; at c83e264 (blob cd88681) R51's count of committed specs run in CI changed from 149 to 150 in the commit that adds tools/mutations/pr_inventory.json (AUD-135), as its test requires, written and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "cd886811515509c58ba4d5c123ddf7a4d15906ec",
+   "new_blob": "70f9ea61dff0a96c6a507c90e4e2e8498b27425c",
    "note": "",
    "old_blob": null,
    "path": "docs/completion_matrix.json",
-   "reviewed_blob": "cd886811515509c58ba4d5c123ddf7a4d15906ec",
-   "sha256": "9d40c1373ab0e70f0a055c1c73b6ebdd74a9994e8506add073feff764c0857d3",
+   "reviewed_blob": "70f9ea61dff0a96c6a507c90e4e2e8498b27425c",
+   "sha256": "98eab0edd4eb991cbcf398abe8f4eea82f2f72c2347e44d03c6358c20c79cc64",
    "size": 256161,
    "status": "REVIEWED_IN_PART"
   },
@@ -13621,18 +13621,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-135"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at c83e264 (blob 5bdf51d), all 115 lines: the findings register complete, its files and symbols present, a fixed finding's test present, every tracked file classified, the classifier's order, the from-import read, and the inventory current; the tests of AUD-135 added by the audit, written and reviewed as a diff, not independently reviewed, failing at c83e264",
    "mode": "100644",
-   "new_blob": "5bdf51dd0b02a9fd24256795196cb36ca3b7355d",
-   "note": "not yet examined",
+   "new_blob": "594ed59f462ded2d76e263b36fa6ea5cc33cfe26",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_security_findings.py",
-   "reviewed_blob": null,
-   "sha256": "806210784ceb941e6eec4c3e40cc38ce6d3bd9d355f94f48cb0fcba0b7c10df6",
-   "size": 4786,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "594ed59f462ded2d76e263b36fa6ea5cc33cfe26",
+   "sha256": "a280e21dc3fd10a873ae7bbec26af95eb58d8a4624489a4607085f792f625304",
+   "size": 7695,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16712,6 +16714,22 @@
    "change": "ADDED",
    "findings": [],
    "kind": "mutation-spec",
+   "method": "written by the auditor",
+   "mode": "100644",
+   "new_blob": null,
+   "note": "not independently reviewed",
+   "old_blob": null,
+   "path": "tools/mutations/pr_inventory.json",
+   "reviewed_blob": null,
+   "sha256": null,
+   "size": null,
+   "status": "AUDIT_ARTIFACT"
+  },
+  {
+   "binary": false,
+   "change": "ADDED",
+   "findings": [],
+   "kind": "mutation-spec",
    "method": "",
    "mode": "100644",
    "new_blob": "4385d6330136207e8f28381d7fa7077a277de0e0",
@@ -17611,18 +17629,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-135"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at c83e264 (blob c647848), all 369 lines: its account, the ordered rules and the unresolved questions, the tracked files, the classifier, the runtime dependencies, the reference keys, the imported modules, the coverage, the findings by file, derive, the rendering and main: AUD-135 found; the whole-name rule written and reviewed as a diff, and its new specification run whole",
    "mode": "100644",
-   "new_blob": "c647848ebc09a6c0cc6dcfa7d4d239f8b60c05d4",
-   "note": "not yet examined",
+   "new_blob": "e3097b45d43559f87d237bbaa9368e3ef1cfd96f",
+   "note": "",
    "old_blob": null,
    "path": "tools/pr_inventory.py",
-   "reviewed_blob": null,
-   "sha256": "00e557707076be28415f99041f8de1979632017c5fc034f3ba6730564f73749a",
-   "size": 16509,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "e3097b45d43559f87d237bbaa9368e3ef1cfd96f",
+   "sha256": "8c8209dfbd5db773c46847db459dadd6367fc59ce91eb838e07e73e3506c99df",
+   "size": 17104,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

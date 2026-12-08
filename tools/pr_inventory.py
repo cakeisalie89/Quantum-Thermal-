@@ -33,6 +33,7 @@ import argparse
 import ast
 import fnmatch
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -224,6 +225,18 @@ def _reference_keys(path: str) -> tuple:
     return tuple(keys)
 
 
+def _names(text: str, key: str) -> bool:
+    """Whether ``text`` names ``key`` itself. A name may be followed by an
+    attribute or a path separator; it may not run on into a longer name,
+    nor be the tail of a longer dotted one. Every occurrence of the
+    characters used to count, so a test of
+    ``agent_substrate.evidence_terms`` was credited to
+    ``agent_substrate/evidence.py`` and one of ``scientific.models`` to
+    ``scientific/model.py`` (AUD-135)."""
+    return key in text and re.search(
+        r"(?<![\w.])" + re.escape(key) + r"(?!\w)", text) is not None
+
+
 def _imported_modules(text: str) -> set:
     """Every dotted module a test imports, resolved from its syntax tree:
     ``from agent_substrate import store, events`` imports
@@ -260,7 +273,7 @@ def coverage(files: list, root: Path = ROOT) -> dict:
                if f.endswith(".py") else None)
         out[f] = {
             "tests": sorted(t for t, text in tests.items()
-                            if t != f and (any(k in text for k in keys)
+                            if t != f and (any(_names(text, k) for k in keys)
                                            or mod in imports[t])),
             "mutation_specs": sorted(s for s, paths in specs.items()
                                      if f in paths)}

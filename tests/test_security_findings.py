@@ -113,3 +113,68 @@ def test_the_pr_inventory_is_current():
                         "checkout, and HARNESS_HISTORY_REQUIRED=1")
         pytest.skip("default-branch commit not fetched (shallow checkout)")
     assert PI.main(["check"]) == 0
+
+
+# ---------------------------------------------------------------------------
+# AUD-135: the coverage column credited a test to a file for any occurrence
+# of the file's name in the test's text, so a test naming a LONGER name --
+# the evidence terms beside the evidence module, the models package beside
+# the model module, the neural ledger beside the neural tool -- was listed
+# as a test of the shorter one. Thirty-one credits in the committed
+# inventory rested on nothing else, three of them on files rated HIGH.
+#
+# The planted names below are fictional on purpose: this file is itself a
+# test the column reads, and a real module named here would be credited
+# with it.
+# ---------------------------------------------------------------------------
+
+def _credited(tmp_path, path, text):
+    """The tests ``coverage()`` credits to ``path`` in a tree holding only
+    ``path`` and one test whose text is ``text``."""
+    files = [path, "tests/test_planted.py"]
+    for f in files:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / path).write_text("", encoding="utf-8")
+    (tmp_path / "tests/test_planted.py").write_text(text, encoding="utf-8")
+    return PI.coverage(files, tmp_path)[path]["tests"]
+
+
+#: A test that names something else, whose name begins or ends with the
+#: file's.
+_LONGER = {
+    "a longer dotted name": (
+        "planted/evidence.py", "from planted.evidence_terms import P\n"),
+    "a longer module": (
+        "planted/model.py", "from planted.models.rc import RC\n"),
+    "a longer bare import": ("tools/planted.py",
+                             "import planted_ledger\n"),
+    "the tail of a longer dotted name": (
+        "planted/evidence.py", "import vendored.planted.evidence\n"),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_LONGER))
+def test_a_longer_name_does_not_name_a_file(tmp_path, shape):
+    assert _credited(tmp_path, *_LONGER[shape]) == []
+
+
+#: A test that does name the file, each way the column reads a name.
+_NAMED = {
+    "imported by its dotted name": (
+        "planted/evidence.py", "from planted.evidence import Evidence\n"),
+    "imported from its package": (
+        "planted/evidence.py", "from planted import evidence\n"),
+    "an attribute of its dotted name": (
+        "planted/evidence.py", "kind = planted.evidence.Evidence\n"),
+    "named by its path": ("tools/planted.py",
+                          'path = ROOT / "tools/planted.py"\n'),
+    "imported by its bare name": ("tools/planted.py", "import planted\n"),
+    "imported from by its bare name": ("tools/planted.py",
+                                       "from planted import main\n"),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_NAMED))
+def test_a_file_a_test_names_is_credited_to_it(tmp_path, shape):
+    """Control: the column still reads every way a test names a file."""
+    assert _credited(tmp_path, *_NAMED[shape]) == ["tests/test_planted.py"]

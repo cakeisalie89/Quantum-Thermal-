@@ -212,7 +212,9 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                "tests/test_mutation_specs.py",
                # The anchored projections from several writers (Wave B;
                # AUD-095 to AUD-097, AUD-100).
-               "tests/test_agent_writers.py")
+               "tests/test_agent_writers.py",
+               # The PR inventory's credit rule, mutated (AUD-135).
+               "tools/mutations/pr_inventory.json")
 
 #: (glob, kind). First match wins.
 KINDS = (
