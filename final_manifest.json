@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 497741,
-      "sha256": "45c9f4d89d45b5be40c971c2d15adc61b9e7edb415d97e9994151cb91e89e805"
+      "size_bytes": 503389,
+      "sha256": "9c471d49d60e237751b0670cb3b4e7652ed405c7435af8eb0022279dcb02f76a"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 71943,
-      "sha256": "26ac4893527ddc19ced3dc0c1b53516e51c5b5c59588ec6e0347832e9845fbe5"
+      "size_bytes": 72803,
+      "sha256": "14a50cf080cff27c4b2eb45f33ec96d355b98663b4e4f6a6a23c4e9273049ebd"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 469338,
-      "sha256": "1aec51e1879f6c049da5d201fd29b6201e06786c0dff0b073191bdc38aab89e0"
+      "size_bytes": 476668,
+      "sha256": "2e49c4cd4c9744cf0adf8755f2fdfa6de657b5028aa57ddf5e7401dd9faec0d3"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 627743,
-      "sha256": "6c2570a39d2d8fd8831be27b68c01b8facb3086c4b076a677b993b800866d124"
+      "size_bytes": 629329,
+      "sha256": "e12653af2edc652a44f0e4085e6b244ad5b103d016ad66aece64c02c607d5ad3"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,12 +615,12 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "6d5c24312e80e1d7f279d8b83160935090ab7827124f31d286393fe907a9ef30"
+      "sha256": "cae1e5820bb3ae444d5c83624333fb76dea4bcba12654780dae4e6f21183753f"
     },
     {
       "filename": "docs/dependency_inventory.json",
-      "size_bytes": 4831,
-      "sha256": "8a73e1469e25f56731953b3f37412aeb985e35127bcb8c53c24b221d6400fe79"
+      "size_bytes": 4869,
+      "sha256": "6223cbe3c25425f5398131abb7e693de49317ab902c504111d94b5bef5d7a9ae"
     },
     {
       "filename": "docs/equivalence_contracts.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 313638,
-      "sha256": "2dfe359d6f2c035f6df006ceb485d21697f38c1d23c8d2bfbe2cc89a10ecfc4b"
+      "size_bytes": 313684,
+      "sha256": "3f78474af96be1607eb233a6a41712c65b93837c515a336e0cff50f055bb22bd"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "09ee56228668be7c16da5ad241d261496eea1409e2ddbdb5d68c47f6a2990a80"
+      "sha256": "a9a6063c6f9ec84a099519fb68e39ab0c79c3d7a2697d33c2a4cc7648dddcacd"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1809,8 +1809,8 @@
     },
     {
       "filename": "tests/test_dependency_declarations.py",
-      "size_bytes": 7572,
-      "sha256": "2dc8c26edae412bdc7f786d2887b08f9976450ba80f2a306a63df62630db9529"
+      "size_bytes": 12851,
+      "sha256": "6b99522acef3656d981feeee7ceb1afb1b385627dff2890c958b0e4a31f1834d"
     },
     {
       "filename": "tests/test_deployment_evidence.py",
@@ -2494,8 +2494,8 @@
     },
     {
       "filename": "tools/dependency_declarations.py",
-      "size_bytes": 11837,
-      "sha256": "d4b6ecf12a57683d9aab76a792259a65d6e526e9ad470e224bf291c952c64eae"
+      "size_bytes": 14091,
+      "sha256": "f8c619ff2190e6b027a72472735c3abbf4cdcccfff8d5c0e04ad2e7d2196fe0e"
     },
     {
       "filename": "tools/deployment_evidence.py",
@@ -2889,8 +2889,8 @@
     },
     {
       "filename": "tools/mutations/dependency_declarations.json",
-      "size_bytes": 3447,
-      "sha256": "ba6119b412ea7268b69eb4b8536fab464f479ead42d84789581265bea26207cd"
+      "size_bytes": 6605,
+      "sha256": "04eaa87a27c2b1916f84b3d8993a4940b33cf728a2f3c43cc695b38b2b68ab55"
     },
     {
       "filename": "tools/mutations/deployment_evidence.json",

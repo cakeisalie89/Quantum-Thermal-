@@ -14,13 +14,18 @@ THE RULES, stated so the check cannot mean more than it does
   a bare ``uv sync --frozen`` installs.
 * An import executed at module import time -- not inside a ``def`` and not
   under a ``try`` that catches ImportError / Exception -- must resolve to a
-  distribution in MINIMAL.
+  distribution in MINIMAL. A ``try`` whose handler for the failure raises
+  or exits guards nothing: the module still fails to import without the
+  package.
 * Any other import (inside a function, or guarded) is optional by
   construction; its distribution must still be declared somewhere (a group
   or an extra), or be listed in ENVIRONMENTAL with the reason the
   environment, not this project, supplies it.
-* A name that is a tracked ``.py`` stem or directory is local, not a
-  package.
+* A name that is a tracked ``.py`` stem, or a directory on the way to
+  one, is local, not a package. A directory that holds no Python is no
+  module.
+* A file the check cannot read or parse is a problem, not a skip: its
+  imports would otherwise go unchecked.
 
 It does not prove a function-level import is reachable only where its group
 is installed; it proves nothing about imports by string (``importlib``).
@@ -112,23 +117,54 @@ def tracked_py(root: Path = ROOT) -> list:
 
 
 def local_names(paths: list) -> set:
+    """Names an import can mean a file of this tree by: each ``.py`` stem,
+    and each directory on the way to one. Every directory used to count,
+    Python or not, so ``docs/yaml/`` made ``import yaml`` local -- and an
+    import that is local is not checked at all (AUD-134)."""
     names = set()
     for p in paths:
-        parts = p.split("/")
-        names.update(parts[:-1])
         if p.endswith(".py"):
+            parts = p.split("/")
+            names.update(parts[:-1])
             names.add(parts[-1][:-3])
     return names
 
 
+#: Calls that end the import as surely as a ``raise`` does.
+_EXITS = {"sys.exit", "exit", "quit", "os._exit", "os.abort"}
+
+
+def _ends(handler) -> bool:
+    """Whether a handler can end the import anyway: a ``raise``, or a call
+    that exits, anywhere in its own body. A ``def``, ``lambda`` or
+    ``class`` it defines is not its body; a raise there does not run when
+    the handler does."""
+    todo = list(handler.body)
+    while todo:
+        node = todo.pop()
+        if isinstance(node, ast.Raise):
+            return True
+        if isinstance(node, ast.Call) and ast.unparse(node.func) in _EXITS:
+            return True
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                 ast.Lambda, ast.ClassDef)):
+            todo.extend(ast.iter_child_nodes(node))
+    return False
+
+
 def _guarded(handlers) -> bool:
+    """Whether a ``try`` makes the imports in its body optional. The first
+    handler that catches the failure is the one that runs, and it guards
+    only if it lets the failure pass: one that raises or exits leaves the
+    import as required as if no ``try`` were there, and was read as
+    optional (AUD-134)."""
     for h in handlers:
         t = h.type
         if t is None:
-            return True
+            return not _ends(h)
         elts = t.elts if isinstance(t, ast.Tuple) else [t]
         if any(isinstance(e, ast.Name) and e.id in _GUARDS for e in elts):
-            return True
+            return not _ends(h)
     return False
 
 
@@ -183,7 +219,12 @@ def check(root: Path = ROOT, pyproject: dict | None = None,
         try:
             src = (root / rel).read_text(encoding="utf-8")
             hits = scan_source(src, rel)
-        except (OSError, UnicodeDecodeError, SyntaxError):
+        except (OSError, ValueError, SyntaxError) as exc:
+            # A file this cannot read is one whose imports nobody checked;
+            # it was skipped without a word (AUD-134).
+            problems.append(f"{rel}: could not be read as Python "
+                            f"({type(exc).__name__}); its imports are "
+                            "unchecked")
             continue
         for path, line, name, eager in hits:
             if name in std or name in local:
@@ -248,7 +289,10 @@ def build_inventory(root: Path = ROOT, previous: dict | None = None) -> dict:
                 "version": versions.get(n),
                 "dependency_class": cls,
                 "reason": prev.get("reason", notes.get(n, "")),
-                "use": prev.get("use", _use(users.get(n, set()))),
+                # measured on every build: a recorded use is a past
+                # measurement, and carrying it let the inventory say what
+                # the tree no longer does (AUD-133)
+                "use": _use(users.get(n, set())),
                 # null = not assessed; only a recorded judgement is carried
                 "behavior_sensitive": prev.get("behavior_sensitive"),
                 "version_authority": prev.get("version_authority",

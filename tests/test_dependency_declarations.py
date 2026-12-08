@@ -175,3 +175,119 @@ def test_a_lazy_import_of_an_undeclared_real_package_is_refused(
     (tmp_path / "t.py").write_text("def f():\n    import yaml\n")
     problems, _ = dd.check(tmp_path, before, files=["t.py"])
     assert len(problems) == 1 and "declared nowhere" in problems[0]
+
+
+# ---------------------------------------------------------------------------
+# AUD-133: the inventory's use column was carried from the committed file
+# rather than measured, so the check -- which rebuilds the inventory and
+# compares -- rebuilt it from itself. It said pyyaml was used by one test
+# while tools/workflow_contract.py imported it too.
+#
+# AUD-134: three ways an import went unchecked. A guard whose handler
+# raises was read as making the import optional; a file the scan could not
+# read or parse was skipped without a word; and any directory named
+# anywhere in the tree, Python or not, made an import of that name local.
+# None is in the tree today.
+# ---------------------------------------------------------------------------
+
+def test_the_use_column_is_measured_on_every_build():
+    committed = json.loads((ROOT / dd.INVENTORY).read_text())
+    stale = json.loads(json.dumps(committed))
+    for e in stale["direct_dependencies"]:
+        e["use"] = "a use somebody recorded once"
+    fresh = dd.build_inventory(ROOT, None)["direct_dependencies"]
+    again = dd.build_inventory(ROOT, stale)["direct_dependencies"]
+    assert [e["use"] for e in again] == [e["use"] for e in fresh]
+
+
+def test_a_recorded_judgement_is_still_carried():
+    """Control: what somebody decided -- the reason, the behaviour
+    sensitivity, the version authority -- is carried; only the measurement
+    is not."""
+    committed = json.loads((ROOT / dd.INVENTORY).read_text())
+    judged = json.loads(json.dumps(committed))
+    judged["direct_dependencies"][0].update(
+        reason="a reason somebody wrote", behavior_sensitive=True,
+        version_authority="a pin somebody chose")
+    built = dd.build_inventory(ROOT, judged)["direct_dependencies"][0]
+    assert (built["reason"], built["behavior_sensitive"],
+            built["version_authority"]) == (
+        "a reason somebody wrote", True, "a pin somebody chose")
+
+
+@pytest.mark.parametrize("handler", [
+    "    raise\n",
+    "    raise RuntimeError('numpy is required') from None\n",
+    "    raise SystemExit('numpy is required')\n",
+    "    sys.exit('numpy is required')\n",
+    "    print('numpy is required')\n    raise\n",
+    "    if True:\n        raise\n",
+])
+def test_a_guard_that_raises_does_not_make_an_import_optional(handler):
+    """The handler ends the import anyway: where the package is missing,
+    the module fails to import exactly as if the try were not there."""
+    src = "try:\n    import numpy\nexcept ImportError:\n" + handler
+    assert [(n, e) for _, _, n, e in dd.scan_source(src, "x.py")] == [
+        ("numpy", True)]
+
+
+def test_a_bare_except_that_raises_does_not_make_an_import_optional():
+    src = "try:\n    import numpy\nexcept:\n    raise\n"
+    assert [(n, e) for _, _, n, e in dd.scan_source(src, "x.py")] == [
+        ("numpy", True)]
+
+
+@pytest.mark.parametrize("src", [
+    # a raise inside a function the handler defines does not run with it
+    "try:\n    import numpy\nexcept ImportError:\n"
+    "    def need():\n        raise RuntimeError('numpy is required')\n",
+    # the first handler that catches the failure is the one that runs
+    "try:\n    import numpy\nexcept ModuleNotFoundError:\n"
+    "    numpy = None\nexcept ImportError:\n    raise\n",
+])
+def test_a_guard_that_lets_the_failure_pass_still_guards(src):
+    """Control for the rule above: it reads what the handler that runs
+    does, not every raise in sight."""
+    assert [(n, e) for _, _, n, e in dd.scan_source(src, "x.py")] == [
+        ("numpy", False)]
+
+
+def test_a_raising_guard_is_checked_as_an_import_time_import(pyproject,
+                                                             tmp_path):
+    (tmp_path / "t.py").write_text(
+        "try:\n    import snakemake\nexcept ImportError:\n    raise\n")
+    problems, _ = dd.check(tmp_path, pyproject, files=["t.py"])
+    assert len(problems) == 1 and "minimal environment" in problems[0], \
+        problems
+
+
+@pytest.mark.parametrize("name,content", [
+    ("broken.py", b"def broken(:\n    import snakemake\n"),
+    ("latin.py", b"import snakemake  # caf\xe9\n"),
+    ("gone.py", None),
+])
+def test_a_file_the_check_cannot_read_is_a_problem(pyproject, tmp_path,
+                                                   name, content):
+    """A file the scan cannot parse is a file whose imports nobody
+    checked."""
+    if content is not None:
+        (tmp_path / name).write_bytes(content)
+    problems, _ = dd.check(tmp_path, pyproject, files=[name])
+    assert len(problems) == 1 and name in problems[0] \
+        and "could not be read" in problems[0], problems
+
+
+def test_a_directory_with_no_python_does_not_make_a_name_local(pyproject,
+                                                              tmp_path):
+    (tmp_path / "t.py").write_text("import snakemake\n")
+    problems, _ = dd.check(tmp_path, pyproject,
+                           files=["t.py", "docs/snakemake/notes.md"])
+    assert len(problems) == 1 and "minimal environment" in problems[0], \
+        problems
+
+
+def test_only_python_makes_a_name_local():
+    names = dd.local_names(["tools/grounding_bench/run.py",
+                            "docs/yaml/notes.md"])
+    assert {"tools", "grounding_bench", "run"} <= names
+    assert "yaml" not in names and "docs" not in names

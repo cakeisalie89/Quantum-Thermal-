@@ -9859,6 +9859,7 @@
     "tests": [
      "tests/test_agent_result_rules.py",
      "tests/test_backend_identity.py",
+     "tests/test_dependency_declarations.py",
      "tests/test_filesystem_confinement.py",
      "tests/test_governed_model_reuse.py",
      "tests/test_grounding_bench.py",

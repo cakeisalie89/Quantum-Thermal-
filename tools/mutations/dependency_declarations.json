@@ -1,6 +1,6 @@
 {
   "title": "Every direct import is declared in a group that ships it",
-  "note": "D-2026-74. The check reads pyproject.toml rather than the environment, because CI installs every group and so cannot see a package that arrives only transitively. Each mutation weakens one rule, the scope, or the inventory derivation.",
+  "note": "D-2026-74. The check reads pyproject.toml rather than the environment, because CI installs every group and so cannot see a package that arrives only transitively. Each mutation weakens one rule, the scope, or the inventory derivation. AUD-133 and AUD-134: the inventory's use column was carried rather than measured; a guard whose handler raises was read as making its import optional, a file the scan could not read was skipped, and a directory holding no Python made an import of its name local. DD9 to DD15 attack each.",
   "suites": [
     "tests/test_dependency_declarations.py"
   ],
@@ -60,6 +60,55 @@
       "find": "    if not args.write and path.read_text() != fresh:\n",
       "replace": "    if False:\n",
       "rationale": "the verifier stops comparing the committed inventory to its sources"
+    },
+    {
+      "name": "DD9_a_guard_that_raises_still_guards",
+      "path": "tools/dependency_declarations.py",
+      "find": "        if t is None:\n            return not _ends(h)\n",
+      "replace": "        if t is None:\n            return True\n",
+      "rationale": "AUD-134. a bare except that re-raises makes the import optional"
+    },
+    {
+      "name": "DD10_a_guard_that_raises_still_guards_by_name",
+      "path": "tools/dependency_declarations.py",
+      "find": "        if any(isinstance(e, ast.Name) and e.id in _GUARDS for e in elts):\n            return not _ends(h)\n",
+      "replace": "        if any(isinstance(e, ast.Name) and e.id in _GUARDS for e in elts):\n            return True\n",
+      "rationale": "AUD-134. except ImportError: raise reads as an optional import, so a package the module cannot import without need only be declared somewhere"
+    },
+    {
+      "name": "DD11_an_exiting_call_is_no_end",
+      "path": "tools/dependency_declarations.py",
+      "find": "        if isinstance(node, ast.Call) and ast.unparse(node.func) in _EXITS:",
+      "replace": "        if False:",
+      "rationale": "AUD-134. except ImportError: sys.exit(...) reads as optional"
+    },
+    {
+      "name": "DD12_a_raise_in_a_nested_def_ends_the_handler",
+      "path": "tools/dependency_declarations.py",
+      "find": "        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,\n",
+      "replace": "        if not isinstance(node, (ast.Pass, ast.AsyncFunctionDef,\n",
+      "rationale": "AUD-134. a raise in a function the handler only defines is read as the handler raising, and a real guard stops guarding"
+    },
+    {
+      "name": "DD13_a_file_the_check_cannot_read_is_skipped",
+      "path": "tools/dependency_declarations.py",
+      "find": "            problems.append(f\"{rel}: could not be read as Python \"",
+      "replace": "            (f\"{rel}: could not be read as Python \"",
+      "rationale": "AUD-134. a file that does not parse is skipped without a word, and its imports go unchecked"
+    },
+    {
+      "name": "DD14_any_directory_makes_a_name_local",
+      "path": "tools/dependency_declarations.py",
+      "find": "        if p.endswith(\".py\"):\n            parts = p.split(\"/\")\n",
+      "replace": "        if True:\n            parts = p.split(\"/\")\n",
+      "rationale": "AUD-134. a directory that holds no Python makes an import of its name local, so the import is not checked"
+    },
+    {
+      "name": "DD15_the_use_column_is_carried",
+      "path": "tools/dependency_declarations.py",
+      "find": "                \"use\": _use(users.get(n, set())),",
+      "replace": "                \"use\": prev.get(\"use\", _use(users.get(n, set()))),",
+      "rationale": "AUD-133. the inventory's use column is carried from the committed file, and the check rebuilds the inventory from itself"
     }
   ]
 }
