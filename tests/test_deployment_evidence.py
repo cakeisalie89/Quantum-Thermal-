@@ -241,6 +241,99 @@ def test_the_signature_is_checked_against_the_policys_identity(tmp_path):
                     "file": "attestation.json"}
 
 
+# ---- AUD-126: Sigstore judges the bytes that were judged ---------------------
+
+def _runtime(tmp_path, body: str) -> str:
+    """A stand-in for the Sigstore runtime, run as the validator runs it:
+    ``PY -I -m sigstore --trust-config TC verify identity --bundle B ...
+    --offline FILE``. ``body`` sees TC and FILE as paths and exits 0 to say
+    the signature verified; it is the one part of these tests that stands
+    in for Sigstore, and only in what it is handed."""
+    script = tmp_path / "fake_sigstore"
+    script.write_text(f"#!{sys.executable}\n"
+                      "import pathlib, sys\n"
+                      "a = sys.argv[1:]\n"
+                      "TC = pathlib.Path(a[a.index('--trust-config') + 1])\n"
+                      "FILE = pathlib.Path(a[-1])\n" + body)
+    script.chmod(0o755)
+    return str(script)
+
+
+def _validate_with(dep, owner, runtime):
+    return DE.validate(
+        dep / "attestation.json", dep / "attestation.sigstore.json",
+        owner / "policy.json", trust_config=owner / "trust.json",
+        commit=COMMIT, matrix=_matrix(), sigstore_python=runtime, now=NOW)
+
+
+def test_control_sigstore_handed_the_bytes_judged_verifies(tmp_path):
+    """CONTROL: a runtime that verifies exactly the attestation and the
+    root that were judged accepts them, and the evidence is Sigstore's."""
+    dep, owner, trust = _world(tmp_path)
+    att = (dep / "attestation.json").read_bytes()
+    ev = _validate_with(dep, owner, _runtime(
+        tmp_path, f"sys.exit(0 if FILE.read_bytes() == {att!r} and "
+                  f"TC.read_bytes() == {trust!r} else 1)\n"))
+    assert ev.verifier == DE.SIGSTORE and ev.rows == frozenset({"RUN-2"})
+
+
+def test_sigstore_judges_the_attestation_that_was_judged(tmp_path):
+    """AUD-126. validate() judged the attestation it read, then handed
+    Sigstore the file's path, and Sigstore read it again. Whoever controls
+    the deployment's directory swaps a genuinely signed attestation in
+    between -- here one whose check failed: its signature verified, and
+    the evidence returned was the forged attestation's, its check passed."""
+    dep, owner, _ = _world(tmp_path)
+    genuine = json.dumps(_attestation(controls={"RUN-2": {
+        "check": "namespace_isolation", "result": "FAIL"}})).encode()
+    swap = str(dep / "attestation.json")
+    runtime = _runtime(tmp_path,
+                       f"pathlib.Path({swap!r}).write_bytes({genuine!r})\n"
+                       f"sys.exit(0 if FILE.read_bytes() == {genuine!r} "
+                       "else 1)\n")
+    with pytest.raises(DE.Refused, match="signature verification failed"):
+        _validate_with(dep, owner, runtime)
+
+
+def test_sigstore_judges_the_trusted_root_the_policy_pins(tmp_path):
+    """AUD-126. The trusted root was held to the policy's pin by its
+    digest, then handed to Sigstore by its path and read again: a root the
+    owner never pinned, swapped in between, decided the signature."""
+    dep, owner, _ = _world(tmp_path)
+    theirs = b'{"trusted_root": "not the one the owner pinned"}'
+    swap = str(owner / "trust.json")
+    runtime = _runtime(tmp_path,
+                       f"pathlib.Path({swap!r}).write_bytes({theirs!r})\n"
+                       f"sys.exit(0 if TC.read_bytes() == {theirs!r} "
+                       "else 1)\n")
+    with pytest.raises(DE.Refused, match="signature verification failed"):
+        _validate_with(dep, owner, runtime)
+
+
+def test_a_signature_bundle_that_is_a_link_is_refused(tmp_path):
+    """AUD-126. The bundle is read as a release's is (D-2026-144): once,
+    bounded, and not through a link."""
+    dep, owner, _ = _world(tmp_path)
+    elsewhere = tmp_path / "elsewhere.sigstore.json"
+    elsewhere.write_text("{}")
+    (dep / "attestation.sigstore.json").unlink()
+    (dep / "attestation.sigstore.json").symlink_to(elsewhere)
+    with pytest.raises(DE.Refused, match="symbolic link"):
+        _validate(dep, owner)
+
+
+@pytest.mark.parametrize("over", [
+    {"not_after": "2026-10-18T20:00:00+14:00Z"},
+    {"observed_at": "2026-10-18T11:00:00-12:00Z"},
+])
+def test_a_timestamp_with_an_offset_before_its_z_is_refused(tmp_path, over):
+    """AUD-127. The offset was replaced by UTC, not applied. The first is
+    six in the morning UTC, before NOW, and read as valid until eight at
+    night; the second is eleven at night UTC, after NOW, and read as
+    already observed."""
+    _refuses(tmp_path, "offset", attestation=_attestation(**over))
+
+
 def test_a_policy_beside_the_attestation_is_refused(tmp_path):
     dep, owner, _ = _world(tmp_path)
     (dep / "policy.json").write_bytes((owner / "policy.json").read_bytes())

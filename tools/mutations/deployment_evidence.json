@@ -1,6 +1,6 @@
 {
  "title": "Deployment evidence: what may satisfy a DEPLOYMENT_REQUIRED readiness row",
- "note": "D-2026-155. Each mutation deletes one rule of tools/deployment_evidence.py: a refusal of an attestation, of a deployment policy, of where either lies, of the signature or of the verifier label, or the tree check against committed evidence. tests/test_deployment_evidence.py pairs every refusal with an attestation that passes every other check.",
+ "note": "D-2026-155. Each mutation deletes one rule of tools/deployment_evidence.py: a refusal of an attestation, of a deployment policy, of where either lies, of the signature or of the verifier label, or the tree check against committed evidence. tests/test_deployment_evidence.py pairs every refusal with an attestation that passes every other check. AUD-126 re-anchored DE18 on the private copies Sigstore is handed, its intent kept; DE23 to DE25 attack them: the attestation's or the trusted root's own path handed to Sigstore, and a bundle read through a link. DE26 attacks AUD-127: an offset before the Z read as UTC.",
  "suites": [
   "tests/test_deployment_evidence.py"
  ],
@@ -127,9 +127,9 @@
   {
    "name": "DE18_the_signature_is_not_checked",
    "path": "tools/deployment_evidence.py",
-   "find": "        OV.sigstore_check(bundle, attestation, signer, mode=\"offline\",\n                          trust_config=Path(trust_config),\n                          sigstore_python=sigstore_python)\n",
-   "replace": "        pass\n",
-   "rationale": "an unsigned attestation validates as Sigstore-verified"
+   "find": "            OV.sigstore_check(p_bundle, p_att, signer, mode=\"offline\",\n                              trust_config=p_tc,\n                              sigstore_python=sigstore_python)\n",
+   "replace": "            pass\n",
+   "rationale": "an unsigned attestation validates as Sigstore-verified (re-anchored by AUD-126)"
   },
   {
    "name": "DE19_a_test_verifier_is_reported_as_sigstore",
@@ -158,6 +158,34 @@
    "find": "    if p.get(\"label\") != POLICY_LABEL:\n",
    "replace": "    if False:\n",
    "rationale": "a policy that does not say it is a deployment trust root is accepted"
+  },
+  {
+   "name": "DE23_sigstore_reads_the_attestation_again",
+   "path": "tools/deployment_evidence.py",
+   "find": "        p_att = _private(priv, \"attestation\", attestation.name, raw)\n",
+   "replace": "        p_att = attestation\n",
+   "rationale": "AUD-126. Sigstore is handed the attestation's own path and reads it again, so a genuinely signed attestation swapped in after a forged one was judged verifies the forged one's controls"
+  },
+  {
+   "name": "DE24_sigstore_reads_the_trusted_root_again",
+   "path": "tools/deployment_evidence.py",
+   "find": "        p_tc = _private(priv, \"trust\", \"trust_config.json\", tc)\n",
+   "replace": "        p_tc = Path(trust_config)\n",
+   "rationale": "AUD-126. Sigstore is handed the trusted root's own path, so a root swapped in after the pinned one was digested decides the signature"
+  },
+  {
+   "name": "DE25_the_bundle_is_read_through_a_link",
+   "path": "tools/deployment_evidence.py",
+   "find": "    bundle_raw = OV.read_bounded(bundle, OV.MAX_JSON, \"signature bundle\")\n",
+   "replace": "    bundle_raw = Path(bundle).read_bytes()\n",
+   "rationale": "AUD-126. The bundle is read through a link and without a bound, as a release's never is (D-2026-144)"
+  },
+  {
+   "name": "DE26_an_offset_is_read_as_utc",
+   "path": "tools/deployment_evidence.py",
+   "find": "    if t.tzinfo is not None:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-127. An offset before the Z is replaced by UTC, so an expired attestation reads as valid and a future one as observed"
   }
  ]
 }

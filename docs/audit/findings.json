@@ -4158,6 +4158,124 @@
    "mutations": [
     "tools/mutations/ci_authority.json: CA17 re-anchored; CA52 and CA53"
    ]
+  },
+  {
+   "id": "AUD-126",
+   "title": "The deployment evidence validator had Sigstore read the attestation and the trusted root again from their paths, after it had judged what it read",
+   "severity": "P2",
+   "subsystem": "deployment evidence",
+   "files": [
+    {
+     "path": "tools/deployment_evidence.py",
+     "lines": "validate, _private"
+    }
+   ],
+   "behavior": "tools/deployment_evidence.py decides what may satisfy a DEPLOYMENT_REQUIRED readiness row (D-2026-155): an attestation, verified with Sigstore against the owner's deployment policy and the trusted root that policy pins by digest. validate() read the attestation and judged it -- environment, deployment, commit, times and every control -- and held the trusted root's digest to the pin. Then it handed Sigstore the attestation's, the bundle's and the trusted root's own paths, and Sigstore opened each again, following links. Whoever controls the deployment's directory could swap a genuinely signed attestation in after a forged one had passed every check -- an old one, another commit's, one whose checks failed. The signature then verified, and the evidence returned was the forged attestation's. The trusted root was read again the same way, so its pin held only for the first read: swapped in between, a root the owner never pinned decided the signature. The release verifier, in the module this one is built on, judges private copies of the bytes it parsed, and says why (D-2026-144); the deployment validator did not carry that over.",
+   "invariant": "A signature is verified over the bytes that were judged, against the root that was pinned: one read of each (D-2026-144).",
+   "mechanism": "Paths, not bytes, were handed to the verifier, and the second read was the verifier's own. Found reading tools/deployment_evidence.py in full beside tools/offline_verify.py's verify_bundle.",
+   "reproduction": "three tests in tests/test_deployment_evidence.py, two of them through a stand-in Sigstore runtime that swaps a file as it is called, each failing at 7807fdc; a control passing there",
+   "observed": "At 7807fdc, given a runtime that swapped the attestation for a genuinely signed one whose check failed and verified only that one, validate() returned Sigstore evidence for the forged attestation's passing control. Given a runtime that swapped the trusted root for another and verified only against that one, it returned Sigstore evidence too. A bundle that was a link was followed.",
+   "expected": "Sigstore is handed the bytes judged and the root pinned, so a swap after the reads changes nothing; the bundle is read once, bounded, and not through a link.",
+   "correction": "validate() reads the bundle as the release verifier does, bounded and refusing a link. It hands Sigstore, or a test's injected verifier, private copies of the attestation, the bundle and the trusted root, each written from the bytes that were read and judged. Nothing else in the verdict changes. No deployment policy exists, so no production evidence was ever validated here.",
+   "regression_tests": [
+    "tests/test_deployment_evidence.py::test_sigstore_judges_the_attestation_that_was_judged",
+    "tests/test_deployment_evidence.py::test_sigstore_judges_the_trusted_root_the_policy_pins",
+    "tests/test_deployment_evidence.py::test_a_signature_bundle_that_is_a_link_is_refused",
+    "tests/test_deployment_evidence.py::test_control_sigstore_handed_the_bytes_judged_verifies"
+   ],
+   "residual_risk": "The trusted root may lie beside the attestation or inside the checkout, where a release's may not; its pin binds its bytes, and those bytes are now what Sigstore reads. The stand-in runtime of the tests decides by what it is handed, as Sigstore does; that Sigstore itself verifies an attestation was not run here, since no deployment signing identity exists.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/deployment_evidence.json: DE18 re-anchored; DE23 to DE25"
+   ]
+  },
+  {
+   "id": "AUD-127",
+   "title": "A timestamp with an offset before its Z was read with the offset discarded, so an expired attestation read as valid and a future one as observed",
+   "severity": "P3",
+   "subsystem": "deployment evidence",
+   "files": [
+    {
+     "path": "tools/deployment_evidence.py",
+     "lines": "_instant"
+    }
+   ],
+   "behavior": "_instant requires a UTC timestamp ending in Z, parses what comes before the Z, and sets the zone to UTC. Python parses an offset there too, and setting the zone replaced it instead of applying it: 2026-10-18T20:00:00+14:00Z, six in the morning in UTC, read as eight at night. An offset may be up to a minute short of a day, so an attestation's not_after could stand almost a day past its real end, its observed_at almost a day ahead, and the validity bound stretch by both.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): a time in UTC says so once, with its Z.",
+   "mechanism": "datetime.replace(tzinfo=...) relabels a time, where astimezone converts it. Found reading _instant.",
+   "reproduction": "two timestamps in tests/test_deployment_evidence.py, each failing at 7807fdc",
+   "observed": "At 7807fdc, an attestation whose not_after was 2026-10-18T20:00:00+14:00Z validated at noon UTC that day, and so did one whose observed_at was 2026-10-18T11:00:00-12:00Z.",
+   "expected": "Each is refused as a timestamp that carries an offset as well as its Z.",
+   "correction": "_instant refuses a value whose part before the Z carries an offset. A timestamp in the form the account names reads as before.",
+   "regression_tests": [
+    "tests/test_deployment_evidence.py::test_a_timestamp_with_an_offset_before_its_z_is_refused"
+   ],
+   "residual_risk": "Python's ISO parser takes forms beyond the extended format, a date alone among them; each is read in UTC, as its Z says.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/deployment_evidence.json: DE26"
+   ]
+  },
+  {
+   "id": "AUD-128",
+   "title": "The type-check scope's guard read the ways out of the check it named, and let others through: a code disabled for every module, a module's untyped bodies skipped, a file that configures mypy for itself",
+   "severity": "P3",
+   "subsystem": "type-check scope",
+   "files": [
+    {
+     "path": "tools/typecheck_scope.py",
+     "lines": "escapes, check, _GLOBAL_OPTIONS, _INLINE"
+    }
+   ],
+   "behavior": "tools/typecheck_scope.py says there is no third set where code goes to escape the check, and that the three frozen modules' typing diagnostics are disabled by error code, for those modules only. check(), which CI runs as the type check, ran mypy with the active configuration and read nothing in it. tests/test_typecheck_scope.py held the shipped configuration's module sections that disable codes or ignore errors to the frozen list, its global section to no ignored imports or errors, and every '# type: ignore' to a code and a reason. Nothing refused an error code disabled in the global section, which mypy applies to every module; check_untyped_defs turned off in a module's section, which mypy obeys over the command line's --check-untyped-defs; a comment line '# mypy: ignore-errors', which takes its file out of the check; or the unused-ignore warning turned off. A module's codes disabled outside the frozen list, or its errors ignored, were refused by the tests and not by check(). None of these is in the tree.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): no setting, in the configuration or in a file, takes code in the active scope out of the check.",
+   "mechanism": "The guard and its tests listed the escapes they knew -- an ignored module, codes disabled by module, a bare type: ignore -- and mypy reads more. Found reading tools/typecheck_scope.py, its configuration and its tests in full; each form confirmed by running mypy over a small project.",
+   "reproduction": "six cases in tests/test_typecheck_scope.py, each failing at 7807fdc; a control passing there",
+   "observed": "At 7807fdc, check(), with mypy reporting no error, returned 0 for a configuration that disabled a code globally, turned check_untyped_defs off for a module, disabled codes for a module outside the closure, ignored a module's errors, or turned the unused-ignore warning off, and for a file opening with '# mypy: ignore-errors'.",
+   "expected": "check() fails on each, and passes the shipped configuration and tree.",
+   "correction": "escapes() reads the configuration and every file in the active scope. The global section may name the Python version and ask for unused ignores to be reported, and nothing else; a module section may only name third-party packages without type information, or disable error codes for the frozen modules; and no file may configure mypy for itself. check() reports each way out and fails on it. The shipped configuration and tree have none.",
+   "regression_tests": [
+    "tests/test_typecheck_scope.py::test_a_configuration_that_lets_code_out_of_the_check_fails_it",
+    "tests/test_typecheck_scope.py::test_a_file_that_configures_mypy_for_itself_fails_the_check",
+    "tests/test_typecheck_scope.py::test_control_the_shipped_configuration_and_tree_pass"
+   ],
+   "residual_risk": "The rule lists what the configuration may hold, so an option mypy adds later is refused until it is named. A '# type: ignore' with its code and a reason is allowed, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/typecheck_scope.json: TS4 re-anchored; TS6 to TS11"
+   ]
+  },
+  {
+   "id": "AUD-129",
+   "title": "AUD-124's regression test needed the commits the shipped rows cite and skipped without them, so C19 and C20 survived CI's mutation shards, which check out one commit",
+   "severity": "P3",
+   "subsystem": "completion matrix: the audit's own test",
+   "files": [
+    {
+     "path": "tests/test_completion_matrix.py",
+     "lines": "test_a_digest_re_pinned_to_the_working_tree_is_refused, _one_commit_repo, test_a_shipped_row_re_pinned_is_refused"
+    }
+   ],
+   "behavior": "The thirty-sixth pass's test of AUD-124 forged a digest on a shipped row and required validate() to refuse it. validate() can hold a digest to its commit only where the clone holds that commit, and the test skipped where it did not. CI's mutation shards check out one commit, so there it skipped, and nothing killed C19 or C20. The shard that runs completion_matrix failed at 7807fdc, and the aggregate with it. With the whole history, locally, both were killed, and the pass recorded 25 of 25.",
+   "invariant": "A mutation's kill does not depend on where the suite runs: the test that kills it runs wherever the spec runs.",
+   "mechanism": "The test read the repository's own history, which a shallow checkout lacks; the skip that kept it honest in a shallow clone took it out of the shards. Found from the failed hosted check.",
+   "reproduction": "tools/mutations/completion_matrix.json run in a clone of 7807fdc of depth one: C19 and C20 survived, 23 of 25 killed, as in CI",
+   "observed": "At 7807fdc, in CI's mutation shard and in a local clone of depth one, C19 and C20 survived; with the whole history, both were killed.",
+   "expected": "Each is killed in a checkout of one commit.",
+   "correction": "The test builds a repository of one commit of its own, changes the file after it, and points the validator's commit reader at that repository, so it runs in any checkout. The forgery on a shipped row is kept as a second test, which runs where the history is and skips elsewhere.",
+   "regression_tests": [
+    "tests/test_completion_matrix.py::test_a_digest_re_pinned_to_the_working_tree_is_refused",
+    "tests/test_completion_matrix.py::test_a_shipped_row_re_pinned_is_refused"
+   ],
+   "residual_risk": "The tests of the shipped records still need the history and skip without it. They are controls, and no mutation rests on them alone.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/completion_matrix.json: C19 and C20, run in a clone of one commit"
+   ]
   }
  ]
 }

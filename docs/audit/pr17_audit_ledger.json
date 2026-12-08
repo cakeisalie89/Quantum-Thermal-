@@ -11333,18 +11333,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-124"
+    "AUD-124",
+    "AUD-129"
    ],
    "kind": "test",
-   "method": "read in part at 8f0714e: EXPECTED_EVIDENCE_COVERS, its history and the evidence-axis test that holds it. The change for R34, whose hosted evidence predates context.py after AUD-084 and AUD-085, written and reviewed as a diff; at 961077d (blob 8f29812): the row helper and the evidence-axis tests, lines 241 to 260 and 386 to 535, read; the tests of AUD-124 added by the audit, written and reviewed as a diff, not independently reviewed, the refusal failing at 961077d and both controls passing there",
+   "method": "read in part at 8f0714e: EXPECTED_EVIDENCE_COVERS, its history and the evidence-axis test that holds it. The change for R34, whose hosted evidence predates context.py after AUD-084 and AUD-085, written and reviewed as a diff; at 961077d (blob 8f29812): the row helper and the evidence-axis tests, lines 241 to 260 and 386 to 535, read; the tests of AUD-124 added by the audit, written and reviewed as a diff, not independently reviewed, the refusal failing at 961077d and both controls passing there; at 7807fdc (blob 92285bf): the test of AUD-124 rebuilt to make a repository of its own, so that it runs in a checkout of one commit, and the forgery on a shipped row kept as a second test (AUD-129), written and reviewed as a diff, not independently reviewed",
    "mode": "100644",
-   "new_blob": "92285bf5ae2fb8d746bb3970202f2e12692ab560",
+   "new_blob": "337a6399902d3629bdaf48c96f5c5f74e3f597b6",
    "note": "",
    "old_blob": null,
    "path": "tests/test_completion_matrix.py",
-   "reviewed_blob": "92285bf5ae2fb8d746bb3970202f2e12692ab560",
-   "sha256": "2925611c1929bad24b66d75083c3fc20c1d0b6d898658caf39959e7e3e246a2c",
-   "size": 57682,
+   "reviewed_blob": "337a6399902d3629bdaf48c96f5c5f74e3f597b6",
+   "sha256": "d92d16fa5403f02ff17ecb36d2ce9cc47a731951c03721fadaf5b9400bea5b1e",
+   "size": 60075,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -11590,18 +11591,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-126",
+    "AUD-127"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 961077d (blob ce94f22), unchanged at 7807fdc, all 332 lines: the regression as measured and its controls, the world of a deployment and an owner, each refusal of an attestation and of a policy, the signature's identity, where evidence may lie, and the repository's own contract; the tests of AUD-126 and AUD-127 added by the audit, written and reviewed as a diff, not independently reviewed, the refusals failing at 7807fdc and the control passing there",
    "mode": "100644",
-   "new_blob": "ce94f2228c8dd4bd47e47d838313496416d65c7a",
-   "note": "not yet examined",
+   "new_blob": "7a440868dc05e4981b57602cd5f2c66e685797c6",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_deployment_evidence.py",
-   "reviewed_blob": null,
-   "sha256": "6bb042f3a1c5b1cb4b7b6b601f51c2191bdf5ca71d432c2d650bdf6d634dd734",
-   "size": 13553,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "7a440868dc05e4981b57602cd5f2c66e685797c6",
+   "sha256": "c29ba755dd766da15c3d7c8e7a67b5ea0380aea7d7e2fb4a18f12b766f321e6d",
+   "size": 17995,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14074,18 +14078,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-128"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 961077d (blob e6084f2), unchanged at 7807fdc, all 156 lines: the partition, the production layers, the override held to the frozen list and the list to the closure, the configuration file, the ignores, the recorded scope and the summary; the tests of AUD-128 appended by the audit, written and reviewed as a diff, not independently reviewed, failing at 7807fdc and the control passing there",
    "mode": "100644",
-   "new_blob": "e6084f23b6db81f14ea99d739706cd3bd33482f4",
-   "note": "not yet examined",
+   "new_blob": "d1eb78d81be1eb4ccc6d80bf71cbe7f78101d305",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_typecheck_scope.py",
-   "reviewed_blob": null,
-   "sha256": "d162aa2a5ebc95d1ad447fe7b8d85e6b8e1928c7da787d0637d0ae5bc34c6ff4",
-   "size": 6314,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "d1eb78d81be1eb4ccc6d80bf71cbe7f78101d305",
+   "sha256": "e769507e482fa642036b8af80ff48708f991abce8da83de2198ae5df11236334",
+   "size": 9433,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14536,18 +14542,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-126",
+    "AUD-127"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 961077d (blob efa2ee0), unchanged at 7807fdc, all 329 lines: its account, the schemas, the checks a deployment runs, the evidence a validation establishes, _instant, the policy's load, the attestation's check, validate, the repository's own check and main: AUD-126 and AUD-127 found; the private copies, the bundle's bounded read and the refusal of an offset written and reviewed as a diff, and deployment_evidence run whole",
    "mode": "100644",
-   "new_blob": "efa2ee09b464a6eae047c6c9ab01df3aa1c1cde5",
-   "note": "not yet examined",
+   "new_blob": "a4a982e2abc0e1325a2a790754aa38e67505194d",
+   "note": "",
    "old_blob": null,
    "path": "tools/deployment_evidence.py",
-   "reviewed_blob": null,
-   "sha256": "2788c90b25f6fce11f57f1dd789991b19ce82e598d6900ae162c184e7e7b3d3c",
-   "size": 15462,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "a4a982e2abc0e1325a2a790754aa38e67505194d",
+   "sha256": "2646072ada00c51843b638941b46e9d8b758a02452a3a807ade31861d4a59820",
+   "size": 17125,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14917,16 +14926,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 961077d (blob a3bb63e), unchanged at 7807fdc, all 185 lines: its account, the statuses, the run bundles' checks, derive, render and main; no finding. A bundle's authorization is read as any text naming OD-1, and a bundle that is not JSON raises instead of being refused: recorded as observations; no bundle exists",
    "mode": "100644",
    "new_blob": "a3bb63e30689e2a332d5dc14e4d613b0df5a358d",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/model_evidence.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "a3bb63e30689e2a332d5dc14e4d613b0df5a358d",
    "sha256": "f182a99069c81a9e81f7bdc356f3e267892beb4cd3fe4b2e6617883c8ca4da2a",
    "size": 8724,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -15873,18 +15882,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-126",
+    "AUD-127"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 961077d (blob 700b6e7), unchanged at 7807fdc, all 163 lines: its title, note, suite, and DE1 to DE22 with their anchors, replacements and rationales; DE18 re-anchored and DE23 to DE26 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "700b6e732c9de5a27440de483f40556975b36a87",
-   "note": "not yet examined",
+   "new_blob": "d55a57d3d9f17fb217b57d6fdbd4cfb323634a12",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/deployment_evidence.json",
-   "reviewed_blob": null,
-   "sha256": "181579daf8b4516f55ae59017f793a33cf812b0548309a88e3dbbf85492a25ac",
-   "size": 7468,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "d55a57d3d9f17fb217b57d6fdbd4cfb323634a12",
+   "sha256": "fbd6a137d0cce5e9ea1b2b9bea912b77492f7c7ea0fdd82eb9e66fe453e00ce3",
+   "size": 9297,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17354,18 +17366,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-128"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 961077d (blob 5721d65), unchanged at 7807fdc, all 44 lines: its title, note, suite, and TS1 to TS5 with their anchors, replacements and rationales; TS4 re-anchored and TS6 to TS11 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "5721d6556fa5373e558030ab9da3ad4e9c497969",
-   "note": "not yet examined",
+   "new_blob": "e6e9e5db94af3ab4588a4331b0d48e6de2368e4a",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/typecheck_scope.json",
-   "reviewed_blob": null,
-   "sha256": "c255e177d869f06d676be5ddb68c7a3e453de3239d09be6b74037a6d75556156",
-   "size": 1767,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "e6e9e5db94af3ab4588a4331b0d48e6de2368e4a",
+   "sha256": "af2e121ef359ac982c41a0bc9f00832f16aac33772ea81e6669560107b36cb79",
+   "size": 3947,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17767,18 +17781,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-128"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 961077d (blob 4c9ed40), unchanged at 7807fdc, all 174 lines: its account, the scopes and the frozen modules, the partition, the configuration's sections, mypy's run and its summary, check, the document and main: AUD-128 found; escapes() and check()'s verdict on it written and reviewed as a diff, and typecheck_scope run whole",
    "mode": "100644",
-   "new_blob": "4c9ed40259f73671010da074a84b59d16f61edf2",
-   "note": "not yet examined",
+   "new_blob": "387e32a28be012d9bf79e36ed63ee30313a29888",
+   "note": "",
    "old_blob": null,
    "path": "tools/typecheck_scope.py",
-   "reviewed_blob": null,
-   "sha256": "61a6156164fdd230f661c576f8b5aa2656541cfab1efa111628fa2cc500c0cdd",
-   "size": 6662,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "387e32a28be012d9bf79e36ed63ee30313a29888",
+   "sha256": "6fa09d0cf8da13915c23d59905be690bafe8611582548334e62ed803669a763d",
+   "size": 9458,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17869,18 +17885,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-128"
+   ],
    "kind": "configuration-or-data",
-   "method": "",
+   "method": "read in full at 961077d (blob 251fd52), unchanged at 7807fdc, all 25 lines: the global section, the third-party packages without type information, and the frozen modules' disabled codes; no finding in it. What it may hold is now held by tools/typecheck_scope.py (AUD-128)",
    "mode": "100644",
    "new_blob": "251fd521c70d7baf68fa49d22a16155cb1ec0713",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "typecheck_active.ini",
-   "reviewed_blob": null,
+   "reviewed_blob": "251fd521c70d7baf68fa49d22a16155cb1ec0713",
    "sha256": "8bc906ac63b21fbf9530e53ec15a585d77cb7447bb89ec4bc383dbba449b4bb2",
    "size": 1407,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

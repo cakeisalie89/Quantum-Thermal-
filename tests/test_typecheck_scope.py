@@ -154,3 +154,69 @@ def test_check_fails_on_any_error_or_any_failure(monkeypatch, code, out,
     assert TS.check() == want
     # the bodies of unannotated functions are checked too
     assert seen == [("--check-untyped-defs",)]
+
+
+# ---- AUD-128: no setting takes code out of the check ------------------------
+
+SHIPPED_INI = (ROOT / "typecheck_active.ini").read_text()
+MYPY_CLEAN = "Success: no issues found in 3 source files"
+
+
+def _check_with(monkeypatch, tmp_path, config, files=None):
+    """check() over a configuration, and files, of the test's own, with
+    mypy reporting no error: what it returns is the scope's own verdict on
+    them. Without files, the real active scope is read."""
+    ini = tmp_path / "typecheck_active.ini"
+    ini.write_text(config)
+    monkeypatch.setattr(TS, "CONFIG", ini)
+    monkeypatch.setattr(TS, "_mypy", lambda targets, *extra: (0, MYPY_CLEAN))
+    if files is not None:
+        for rel, text in files.items():
+            (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / rel).write_text(text)
+        monkeypatch.setattr(TS, "ROOT", tmp_path)
+        monkeypatch.setattr(TS, "_tracked", lambda: sorted(files))
+    return TS.check()
+
+
+def test_control_the_shipped_configuration_and_tree_pass(monkeypatch,
+                                                         tmp_path):
+    assert _check_with(monkeypatch, tmp_path, SHIPPED_INI) == 0
+    assert _check_with(monkeypatch, tmp_path, SHIPPED_INI,
+                       {"tools/x.py": "x: int = 1\n"}) == 0
+
+
+@pytest.mark.parametrize("config", [
+    # an error code disabled for every module
+    SHIPPED_INI.replace("warn_unused_ignores = True",
+                        "warn_unused_ignores = True\n"
+                        "disable_error_code = assignment"),
+    # one module's untyped bodies skipped, whatever the command line says
+    SHIPPED_INI + "\n[mypy-agent_substrate.events]\n"
+                  "check_untyped_defs = False\n",
+    # error codes disabled for a module the NF-1T closure does not hold
+    SHIPPED_INI + "\n[mypy-agent_substrate.events]\n"
+                  "disable_error_code = assignment\n",
+    # a whole module ignored
+    SHIPPED_INI + "\n[mypy-tools.*]\nignore_errors = True\n",
+    # an ignore that no longer silences anything left in place, unreported
+    SHIPPED_INI.replace("warn_unused_ignores = True",
+                        "warn_unused_ignores = False"),
+], ids=["a-code-off-everywhere", "untyped-bodies-skipped",
+        "codes-off-outside-the-closure", "a-module-ignored",
+        "unused-ignores-unreported"])
+def test_a_configuration_that_lets_code_out_of_the_check_fails_it(
+        monkeypatch, tmp_path, config):
+    """AUD-128. Each of these takes code in the active scope out of the
+    check, or lets an ignore outlive what it silenced, and check() passed
+    each: the override and ignore tests read only the forms they named, and
+    check() read none."""
+    assert _check_with(monkeypatch, tmp_path, config) == 1
+
+
+def test_a_file_that_configures_mypy_for_itself_fails_the_check(
+        monkeypatch, tmp_path):
+    """AUD-128. A comment line ``# mypy: ignore-errors`` takes its file out
+    of the check, and nothing looked for it."""
+    assert _check_with(monkeypatch, tmp_path, SHIPPED_INI, {
+        "tools/x.py": "# mypy: ignore-errors\nx: int = 'no'\n"}) == 1

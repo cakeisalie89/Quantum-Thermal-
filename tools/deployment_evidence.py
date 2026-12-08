@@ -14,7 +14,10 @@ file somebody wrote. What this accepts is narrower:
   the production environment, running one source commit, observed at a time
   and valid until a later one, with a PASS result for each check it covers;
 * a SIGNATURE over the attestation's exact bytes, verified with Sigstore
-  against an exact attester identity and issuer -- never a pattern;
+  against an exact attester identity and issuer -- never a pattern. Sigstore
+  judges private copies of the attestation, the bundle and the trusted root
+  as they were read and judged here, never their paths, which it would read
+  again (AUD-126, as D-2026-144 holds a release);
 * a DEPLOYMENT POLICY (``harness-deployment-policy/1``), provisioned by the
   owner OUTSIDE this repository and outside the attestation's directory,
   that names that identity, the deployments it may attest, the longest an
@@ -43,6 +46,7 @@ import argparse
 import datetime as _dt
 import json
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -99,7 +103,23 @@ def _instant(value, what: str) -> _dt.datetime:
     except ValueError:
         raise Refused(f"{what} is not an ISO 8601 timestamp: {value!r}") \
             from None
+    # An offset before the Z was read and then replaced by UTC, so
+    # "20:00:00+14:00Z", six in the morning in UTC, read as eight at night
+    # (AUD-127): a time in UTC says so once, with its Z.
+    if t.tzinfo is not None:
+        raise Refused(f"{what} carries an offset as well as its Z: "
+                      f"{value!r}")
     return t.replace(tzinfo=_dt.timezone.utc)
+
+
+def _private(priv: str, sub: str, name: str, data: bytes) -> Path:
+    """``data`` written as ``name`` in a directory of its own under
+    ``priv``: what Sigstore is handed instead of a path it would read
+    again."""
+    d = Path(priv) / sub
+    d.mkdir()
+    (d / name).write_bytes(data)
+    return d / name
 
 
 def _inside_checkout(path: Path, root: Path) -> bool:
@@ -238,16 +258,27 @@ def validate(attestation: Path, bundle: Path, policy_path: Path, *,
     rows = check_attestation(
         doc, policy, matrix, commit=commit,
         now=now or _dt.datetime.now(_dt.timezone.utc))
+    bundle_raw = OV.read_bounded(bundle, OV.MAX_JSON, "signature bundle")
     signer = {"signer_identity": policy["attester_identity"],
               "oidc_issuer": policy["oidc_issuer"]}
-    if verify_signature is None:
-        OV.sigstore_check(bundle, attestation, signer, mode="offline",
-                          trust_config=Path(trust_config),
-                          sigstore_python=sigstore_python)
-        verifier = SIGSTORE
-    else:
-        verify_signature(bundle, attestation, signer)
-        verifier = "injected"
+    # SIGSTORE JUDGES PRIVATE COPIES OF THE BYTES JUDGED ABOVE (AUD-126), as
+    # it does a release's (D-2026-144). Handed the attestation's or the
+    # trusted root's own path, it read the file again: whoever controls the
+    # deployment's directory could swap a genuinely signed attestation in
+    # after a forged one passed every check above, and a root the policy
+    # never pinned in after the pinned one was digested.
+    with tempfile.TemporaryDirectory(prefix="deployment-signed-") as priv:
+        p_att = _private(priv, "attestation", attestation.name, raw)
+        p_bundle = _private(priv, "bundle", bundle.name, bundle_raw)
+        p_tc = _private(priv, "trust", "trust_config.json", tc)
+        if verify_signature is None:
+            OV.sigstore_check(p_bundle, p_att, signer, mode="offline",
+                              trust_config=p_tc,
+                              sigstore_python=sigstore_python)
+            verifier = SIGSTORE
+        else:
+            verify_signature(p_bundle, p_att, signer)
+            verifier = "injected"
     return DeploymentEvidence(
         deployment_id=doc["deployment_id"], source_commit=commit,
         rows=rows, not_after=doc["not_after"], verifier=verifier,

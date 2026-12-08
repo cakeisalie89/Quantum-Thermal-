@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 472563,
-      "sha256": "4904033a2d33d6435d364dce898af7e7d5ea8eeec2878541cd1b6c198f8b1f25"
+      "size_bytes": 482759,
+      "sha256": "151ae185a7ad06696cb95a1b53dac826a819433c04485c6707bf1120cbe5f059"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 69096,
-      "sha256": "940ba47f1ee30307b857a23989bbfd43457cd79e84b09c0bc2bc1b2ac09f7cd9"
+      "size_bytes": 70557,
+      "sha256": "968c96914c18be3fa07a354348cd316a5c6060c9d5cbaff6e271a08dd44f3ab3"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 445708,
-      "sha256": "692bde5ed529439d3cb877cc9abeb8d6ef15062bf03cea32a95219746f9dc7c5"
+      "size_bytes": 457898,
+      "sha256": "7610c82bf1e7e656bdc182bb0e08922b6dec50b7a070dd827770fa3c2531791e"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 620971,
-      "sha256": "840d288973dfcb395a371dd08d713ba262774ecb99690e40ba6746fdb7a760ec"
+      "size_bytes": 624445,
+      "sha256": "3778e28b0cc1e91f526cf0ef76da87792b2bbda8e67a6418c9356b8221f0af87"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "919d512b72d86251b6dcd5537d4120970eb74c5b25b4e91b87151990d28828bd"
+      "sha256": "64c95a614a8de126a24631417cdd0fc9f28551b85a26fec2f201f64f2600c526"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -1759,8 +1759,8 @@
     },
     {
       "filename": "tests/test_completion_matrix.py",
-      "size_bytes": 57682,
-      "sha256": "2925611c1929bad24b66d75083c3fc20c1d0b6d898658caf39959e7e3e246a2c"
+      "size_bytes": 60075,
+      "sha256": "d92d16fa5403f02ff17ecb36d2ce9cc47a731951c03721fadaf5b9400bea5b1e"
     },
     {
       "filename": "tests/test_composed_campaigns.py",
@@ -1814,8 +1814,8 @@
     },
     {
       "filename": "tests/test_deployment_evidence.py",
-      "size_bytes": 13553,
-      "sha256": "6bb042f3a1c5b1cb4b7b6b601f51c2191bdf5ca71d432c2d650bdf6d634dd734"
+      "size_bytes": 17995,
+      "sha256": "c29ba755dd766da15c3d7c8e7a67b5ea0380aea7d7e2fb4a18f12b766f321e6d"
     },
     {
       "filename": "tests/test_dimensions.py",
@@ -2389,8 +2389,8 @@
     },
     {
       "filename": "tests/test_typecheck_scope.py",
-      "size_bytes": 6314,
-      "sha256": "d162aa2a5ebc95d1ad447fe7b8d85e6b8e1928c7da787d0637d0ae5bc34c6ff4"
+      "size_bytes": 9433,
+      "sha256": "e769507e482fa642036b8af80ff48708f991abce8da83de2198ae5df11236334"
     },
     {
       "filename": "tests/test_unknown_actions.py",
@@ -2499,8 +2499,8 @@
     },
     {
       "filename": "tools/deployment_evidence.py",
-      "size_bytes": 15462,
-      "sha256": "2788c90b25f6fce11f57f1dd789991b19ce82e598d6900ae162c184e7e7b3d3c"
+      "size_bytes": 17125,
+      "sha256": "2646072ada00c51843b638941b46e9d8b758a02452a3a807ade31861d4a59820"
     },
     {
       "filename": "tools/fenicsx_acceptance.py",
@@ -2894,8 +2894,8 @@
     },
     {
       "filename": "tools/mutations/deployment_evidence.json",
-      "size_bytes": 7468,
-      "sha256": "181579daf8b4516f55ae59017f793a33cf812b0548309a88e3dbbf85492a25ac"
+      "size_bytes": 9297,
+      "sha256": "fbd6a137d0cce5e9ea1b2b9bea912b77492f7c7ea0fdd82eb9e66fe453e00ce3"
     },
     {
       "filename": "tools/mutations/dimensions.json",
@@ -3339,8 +3339,8 @@
     },
     {
       "filename": "tools/mutations/typecheck_scope.json",
-      "size_bytes": 1767,
-      "sha256": "c255e177d869f06d676be5ddb68c7a3e453de3239d09be6b74037a6d75556156"
+      "size_bytes": 3947,
+      "sha256": "af2e121ef359ac982c41a0bc9f00832f16aac33772ea81e6669560107b36cb79"
     },
     {
       "filename": "tools/mutations/unknown_actions.json",
@@ -3464,8 +3464,8 @@
     },
     {
       "filename": "tools/typecheck_scope.py",
-      "size_bytes": 6662,
-      "sha256": "61a6156164fdd230f661c576f8b5aa2656541cfab1efa111628fa2cc500c0cdd"
+      "size_bytes": 9458,
+      "sha256": "6fa09d0cf8da13915c23d59905be690bafe8611582548334e62ed803669a763d"
     },
     {
       "filename": "tools/verified_read_guard.py",

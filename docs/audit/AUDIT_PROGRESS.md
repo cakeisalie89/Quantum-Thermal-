@@ -9019,3 +9019,207 @@ Each of this pass's changes was written and reviewed as a diff.
 
 - That the runs a record cites ran on the commit it names. That needs
   the API: the writers ask it, and the offline validators do not.
+
+### Stage 5, thirty-seventh pass: deployment evidence verified over the bytes judged, its times read as written, no way out of the type check, and a kill that held only with the history (AUD-126 to AUD-129)
+
+The risk-ordered reading goes on from the readiness matrix to the tool
+that decides what may satisfy its deployment rows, where it found
+AUD-126 and AUD-127, and to the guard that holds the type check's scope,
+where it found AUD-128. Hosted CI at the thirty-sixth pass's commit
+found AUD-129, in that pass's own test.
+
+Hosted CI at 06da721, the thirty-fourth pass's commit, completed: all 44
+check runs passed, read at 20:59 UTC on 3 December. So did 961077d's,
+the thirty-fifth's, read at 23:21. Gate I is met at both. At 7807fdc,
+the thirty-sixth pass's commit, the mutation shard that runs
+`completion_matrix` failed in both runs, C19 and C20 surviving, and the
+push run's aggregate failed with it. By 23:28, 39 of its other check
+runs had passed and one shard was still running. That failure is
+AUD-129, below; Gate I is not met there.
+
+**AUD-126 (P2), fixed.** `tools/deployment_evidence.py` decides what may
+satisfy a `DEPLOYMENT_REQUIRED` row of the readiness matrix
+(D-2026-155): an attestation from the deployment, verified with Sigstore
+against the owner's deployment policy and the trusted root that policy
+pins by digest. `validate()`:
+
+- read the attestation and judged it: its environment, deployment,
+  commit and times, and every control;
+- read the trusted root, and held its digest to the pin;
+- then handed Sigstore the attestation's, the bundle's and the trusted
+  root's own paths.
+
+Sigstore opened each file again, and followed links. So whoever
+controls the deployment's directory could swap in a genuinely signed
+attestation after a forged one had passed every check: an old one,
+another commit's, or one whose checks failed. The signature verified,
+and the evidence returned was the forged attestation's. The trusted
+root was read again in the same way, so its pin held only for the first
+read: a root the owner never pinned, swapped in between, decided the
+signature.
+
+The release verifier, in the module this tool is built on, judges
+private copies of the bytes it parsed, and its comment names this
+attack (D-2026-144). The deployment validator did not carry that over.
+No deployment policy exists, so no production evidence was ever
+validated here.
+
+`validate()` now reads the bundle as the release verifier does, bounded
+and refusing a link. It hands Sigstore, or a test's injected verifier,
+private copies of the attestation, the bundle and the trusted root, each
+written from the bytes that were read and judged. Nothing else in the
+verdict changes.
+
+In `tests/test_deployment_evidence.py`, a stand-in for the Sigstore
+runtime is run as the validator runs Sigstore, and decides by what it is
+handed:
+
+- one swaps the attestation, as it is called, for a genuinely signed one
+  whose check failed, and verifies only that one: refused;
+- one swaps the trusted root for another, and verifies only against
+  that one: refused;
+- a control verifies exactly the attestation and the root that were
+  judged: accepted, and the evidence is Sigstore's;
+- a bundle that is a link is refused.
+
+The three refusals fail at 7807fdc, and the control passes there; all
+pass here.
+
+**AUD-127 (P3), fixed.** `_instant` requires a UTC timestamp ending in
+Z. It parsed what comes before the Z and set the zone to UTC. Python
+parses an offset there too, and setting the zone replaced the offset
+instead of applying it. So `2026-10-18T20:00:00+14:00Z`, six in the
+morning in UTC, read as eight at night. An offset may be up to a minute
+short of a day, so an attestation's `not_after` could stand almost a day
+past its real end, and its `observed_at` almost a day ahead.
+
+`_instant` now refuses a value whose part before the Z carries an
+offset. In `tests/test_deployment_evidence.py`, an expired `not_after`
+and a future `observed_at`, each written with an offset, are each
+required to be refused; both fail at 7807fdc.
+
+**AUD-128 (P3), fixed.** `tools/typecheck_scope.py` says there is no
+third set where code goes to escape the type check. It also says the
+three frozen modules' typing diagnostics are disabled by error code, for
+those modules only. `check()`, which CI runs as the type check, ran mypy
+with the active configuration and read nothing in it. The tests held
+the shipped configuration's module sections, its global section and
+every `# type: ignore` to the forms they named. Nothing refused these,
+and each takes code out of the check, as running mypy over a small
+project showed:
+
+- an error code disabled in the global section, which mypy applies to
+  every module;
+- `check_untyped_defs` turned off in a module's section, which mypy
+  obeys over the command line's `--check-untyped-defs`;
+- a comment line `# mypy: ignore-errors`, which takes its file out;
+- the unused-ignore warning turned off, so an ignore outlives what it
+  silenced.
+
+A module's codes disabled outside the frozen list, or its errors
+ignored, were refused by the tests, and not by `check()`. None of these
+is in the tree.
+
+`escapes()` now reads the configuration and every file in the active
+scope. The global section may name the Python version and ask for
+unused ignores to be reported, and nothing else. A module section may
+only name third-party packages without type information, or disable
+error codes for the frozen modules. No file may configure mypy for
+itself. `check()` reports each way out, and fails on it.
+
+In `tests/test_typecheck_scope.py`, `check()` is run over a
+configuration and files of the test's own, with mypy reporting no
+error. Five configurations, and a file that configures mypy for
+itself, are each required to fail it. At 7807fdc `check()` passed all
+six, so each of these tests fails there. A control passes the shipped
+configuration and the real tree, at 7807fdc and here.
+
+**AUD-129 (P3), fixed.** At 7807fdc, the thirty-sixth pass's commit,
+hosted CI's mutation shard that runs `completion_matrix` failed: C19 and
+C20, two of the mutations written for AUD-124, survived, and the
+aggregate failed with the shard. The pass had recorded 25 of 25 killed,
+and locally they were.
+
+The test that kills them forged a digest on a shipped row, and required
+`validate()` to refuse it. `validate()` can hold a digest to its commit
+only where the clone holds that commit, and the test skipped where it
+did not. The mutation shards check out one commit, so there the test
+skipped, and nothing killed C19 or C20. The full-suite job checks out
+the whole history, which is why the suite passed there. Run in a clone
+of 7807fdc of depth one, the spec left the same two alive, 23 of 25.
+
+The test now builds a repository of one commit of its own, changes the
+file after it, and points the validator's commit reader at that
+repository, so it runs in any checkout. Against the code before
+AUD-124, it fails. The forgery on a shipped row is kept as a second
+test, which runs where the history is and skips elsewhere.
+
+**Mutations.** In `deployment_evidence`, whose suite is
+`tests/test_deployment_evidence.py`, DE18 lost its anchor when the
+signature check moved onto the private copies. It is re-anchored with
+its intent kept: the signature is not checked. Added:
+
+- DE23: Sigstore is handed the attestation's own path;
+- DE24: Sigstore is handed the trusted root's own path;
+- DE25: the bundle is read through a link, without a bound;
+- DE26: an offset before the Z is read as UTC.
+
+In `typecheck_scope`, whose suite is `tests/test_typecheck_scope.py`, TS4
+lost its anchor when `check()` came to count the ways out. It is
+re-anchored with its intent kept: errors do not fail the check. Added:
+
+- TS6: the global section is not read;
+- TS7: any module section is allowed;
+- TS8: any module may disable error codes;
+- TS9: a file may configure mypy for itself;
+- TS10: the ways out are reported, and the check passes;
+- TS11: the unused-ignore warning may be turned off.
+
+**Mutation runs.** On this pass's code, `deployment_evidence` was run
+whole: 26 of 26 killed in 65 seconds, each of DE23 to DE26 by a test
+written for it, and DE18 by the test that held it before. So was
+`typecheck_scope`: 11 of 11 in 28 seconds, each of TS6 to TS11 by a test
+written for it, and TS4 by the test that held it before.
+`completion_matrix`, whose suite this pass changed, was run whole twice:
+
+- in a clone of depth one, as CI's shards check out: 25 of 25 in 51
+  seconds, C19 and C20 by the rebuilt test of AUD-124. At 7807fdc the
+  same run had left those two alive;
+- with the whole history: 25 of 25 in 71 seconds.
+
+No other spec holds an entry on these files or runs these suites. None
+was stopped by the harness's bound, and the sources were restored
+byte-identical after each spec, verified by re-hashing.
+
+**Read.** At 961077d, unchanged since:
+
+- `tools/deployment_evidence.py`, `tests/test_deployment_evidence.py`
+  and `tools/mutations/deployment_evidence.json`, in full;
+- of `tools/offline_verify.py`, `read_bounded`, `_json`, `_outside`,
+  `sigstore_check`, and `verify_bundle`'s signature check;
+- `tools/typecheck_scope.py`, `typecheck_active.ini`,
+  `tests/test_typecheck_scope.py` and `tools/mutations/typecheck_scope.json`,
+  in full;
+- `tools/model_evidence.py`, in full.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**Observations, not changed.**
+
+- The trusted root may lie beside the attestation, or inside the
+  checkout, where a release's may not. Its pin binds its bytes, and
+  those bytes are now what Sigstore reads.
+- A deployment row whose matrix entry names no check is not refused by
+  `check_attestation()` itself: a control naming no check matches it.
+  The readiness check refuses such a row, and the verdict asks the
+  readiness check.
+
+- `tools/model_evidence.py` counts a model run from a bundle whose
+  authorization names OD-1 anywhere in its text, so "OD-1 not granted"
+  would pass; and a bundle that is not JSON raises instead of being
+  refused. No run bundle exists.
+
+**What is not established.**
+
+- That Sigstore verifies a real deployment attestation. No deployment
+  signing identity exists, and Sigstore was not run here.

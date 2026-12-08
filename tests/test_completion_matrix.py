@@ -561,12 +561,63 @@ def test_every_recorded_digest_is_its_commits():
                 if "is not its implementation's digest" in p]
 
 
-def test_a_digest_re_pinned_to_the_working_tree_is_refused():
+def _one_commit_repo(root, files):
+    """A repository of one commit holding ``files``: its full id."""
+    import subprocess
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(root),
+           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    for rel, text in files.items():
+        (root / rel).write_text(text)
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "r"]):
+        subprocess.run(["git", *args], cwd=root, env=env, check=True,
+                       capture_output=True)
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, env=env,
+                          check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
+def test_a_digest_re_pinned_to_the_working_tree_is_refused(tmp_path,
+                                                           monkeypatch):
     """AUD-124. The verdict compares a row's recorded digest with the
     working tree, and nothing held the recorded digest to the commit it
-    names. A row whose evidence predates its code, given the working
+    names. A row whose code changed after its run, given the working
     tree's digest beside the same commit and runs, read as covering it --
-    re-pinned -- and at 961077d validate() said nothing."""
+    re-pinned -- and at 961077d validate() said nothing.
+
+    Built in a repository of its own, whose commit the validator is
+    pointed at, so it runs in a checkout of one commit. Its first form
+    used the shipped rows and skipped without their cited commits, and
+    CI's mutation shards check out one commit: C19 and C20 survived there
+    (7807fdc)."""
+    commit = _one_commit_repo(tmp_path, {"impl.py": "RULE = 1\n"})
+    (tmp_path / "impl.py").write_text("RULE = 2\n")
+
+    def rd(q):
+        f = tmp_path / q
+        return f.read_bytes() if f.is_file() else None
+
+    def ls(q):
+        return []
+    reader = getattr(CM, "commit_reader", None)
+    if reader is not None:
+        monkeypatch.setattr(CM, "commit_reader",
+                            lambda c, root=None: reader(c, tmp_path))
+    row = _row(implementation=["impl.py"], hosted_evidence={
+        "runs": ["34015444218"], "commit": commit,
+        "implementation_sha256": CM.implementation_digest(["impl.py"], rd,
+                                                          ls)})
+    assert CM.evidence_state(row, rd, ls) == CM.EV_COVERS
+    found = [p for p in CM.validate({"rows": [row]})
+             if "is not its implementation's digest" in p]
+    assert found and found[0].startswith(row["id"] + ":"), found
+
+
+def test_a_shipped_row_re_pinned_is_refused():
+    """AUD-124, on the shipped rows: one whose evidence predates its code,
+    given the working tree's digest, is refused. It needs the commits the
+    rows cite, so it runs where the history is, as in CI's full-suite job,
+    and skips in a checkout of one commit."""
     import copy
     doc = CM.load()
     _need_cited_commits(doc)

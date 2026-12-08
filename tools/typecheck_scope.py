@@ -14,7 +14,9 @@ Two sets partition every tracked Python file:
 * TESTS -- typed by their assertions; outside mypy by policy.
 
 A tracked Python file in neither is UNSCOPED, and ``partition`` reports it:
-there is no third set where code goes to escape the check.
+there is no third set where code goes to escape the check. Nor is there a
+setting: ``check`` also fails on any option the configuration may not hold,
+and on a file that configures mypy for itself (AUD-128).
 
 Inside ACTIVE, three modules are FROZEN: they are the source closure whose
 digest identifies ``surface.langmuir_capture``, and the NF-1T development
@@ -61,6 +63,18 @@ FROZEN = {
 
 _SUMMARY = re.compile(r"^Found (\d+) errors? in (\d+) files?")
 
+#: WHAT THE CONFIGURATION MAY SAY, AND NOTHING ELSE (AUD-128). The global
+#: section names the Python version and asks for unused ignores to be
+#: reported. A per-module section either names third-party packages that
+#: ship no type information, or disables error codes for the FROZEN
+#: modules. Anything else -- a code disabled for every module, the bodies
+#: of one module's untyped functions skipped, a module ignored -- takes
+#: code out of the check, and the override and the ignore tests looked only
+#: at the forms they named.
+_GLOBAL_OPTIONS = frozenset({"python_version", "warn_unused_ignores"})
+#: A file's own configuration, which mypy reads from a comment line.
+_INLINE = re.compile(r"^\s*#\s*mypy\s*:")
+
 
 def _tracked() -> list[str]:
     out = subprocess.run(["git", "ls-files", "-z", "--", "*.py"], cwd=ROOT,
@@ -102,6 +116,43 @@ def config_frozen(path: Path = CONFIG) -> set[str]:
             if "disable_error_code" in opts or "ignore_errors" in opts}
 
 
+def escapes(config: Path | None = None, files: list[str] | None = None,
+            root: Path | None = None) -> list[str]:
+    """Every way the configuration, or a file in the active scope, takes
+    code out of the check (AUD-128); empty for the shipped tree."""
+    config = CONFIG if config is None else config
+    root = ROOT if root is None else root
+    out = []
+    cp = configparser.ConfigParser()
+    cp.read_string(config.read_text(encoding="utf-8"))
+    for sec in cp.sections():
+        opts = dict(cp[sec])
+        if sec == "mypy":
+            for opt in sorted(set(opts) - _GLOBAL_OPTIONS):
+                out.append(f"[mypy] sets {opt}, for every module")
+            if "warn_unused_ignores" in opts and not cp.getboolean(
+                    sec, "warn_unused_ignores"):
+                out.append("[mypy] stops reporting unused ignores")
+            continue
+        mods = {m.strip() for m in sec[len("mypy-"):].split(",")} \
+            if sec.startswith("mypy-") else set()
+        if mods and set(opts) == {"ignore_missing_imports"} and \
+                cp.getboolean(sec, "ignore_missing_imports"):
+            continue
+        if set(opts) == {"disable_error_code"} and mods and \
+                mods <= set(FROZEN):
+            continue
+        out.append(f"[{sec}] sets {', '.join(sorted(opts))}: only "
+                   "third-party packages without type information, and "
+                   "the frozen modules' error codes, are configured")
+    for rel in partition(_tracked())["active"] if files is None else files:
+        text = (root / rel).read_text(encoding="utf-8")
+        for i, line in enumerate(text.splitlines(), 1):
+            if _INLINE.match(line):
+                out.append(f"{rel}:{i}: configures mypy for itself")
+    return out
+
+
 def _mypy(targets, *extra: str) -> tuple[int, str]:
     r = subprocess.run([sys.executable, "-m", "mypy", "--config-file",
                         str(CONFIG), *extra, *targets],
@@ -123,14 +174,18 @@ def summary(output: str) -> tuple[int, int]:
 def check() -> int:
     # the bodies of unannotated functions too: mypy skips them by default,
     # and a scope whose untyped half is never read is half a scope
+    found = escapes()
     code, out = _mypy(ACTIVE, "--check-untyped-defs")
     errors, files = summary(out)
     print("\n".join(line for line in out.splitlines()
                     if ": error:" in line))
+    for f in found:
+        print(f"OUT OF THE CHECK: {f}")
     print(f"active type-check scope ({', '.join(ACTIVE)}): "
           f"{errors} error(s) in {files} file(s); frozen and overridden: "
-          f"{', '.join(sorted(FROZEN))}")
-    return 1 if errors or code else 0
+          f"{', '.join(sorted(FROZEN))}; {len(found)} way(s) out of the "
+          "check")
+    return 1 if errors or code or found else 0
 
 
 def document() -> dict:
