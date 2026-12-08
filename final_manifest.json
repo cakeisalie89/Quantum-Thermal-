@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 491177,
-      "sha256": "6308a46c505061dc8427b5dace3b1b644d662ca77b121f4aa9e3b22529e14b1a"
+      "size_bytes": 497741,
+      "sha256": "45c9f4d89d45b5be40c971c2d15adc61b9e7edb415d97e9994151cb91e89e805"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 71452,
-      "sha256": "6ad894b52fd70b299532156914cb6d1c03b76fc99e250dac69c487e120ce07f3"
+      "size_bytes": 71943,
+      "sha256": "26ac4893527ddc19ced3dc0c1b53516e51c5b5c59588ec6e0347832e9845fbe5"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 464496,
-      "sha256": "54ed86978f33746703e71fe0e023e5f8da383e2945946d0843994d8b19366a5e"
+      "size_bytes": 469338,
+      "sha256": "1aec51e1879f6c049da5d201fd29b6201e06786c0dff0b073191bdc38aab89e0"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 626587,
-      "sha256": "0598362e7047692e6ca43c975012aa334b6ce520acdceb44f926401c3936d1fc"
+      "size_bytes": 627743,
+      "sha256": "6c2570a39d2d8fd8831be27b68c01b8facb3086c4b076a677b993b800866d124"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "2d2f4250afbf8747294df01268363b51a7889e30cdf6cf18cd16d50036f53fe3"
+      "sha256": "6d5c24312e80e1d7f279d8b83160935090ab7827124f31d286393fe907a9ef30"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 313597,
-      "sha256": "cf1a37eb1ff407993f7e5b5102a4f9fb411b479beed3f9e56b76901c4a0d0c03"
+      "size_bytes": 313638,
+      "sha256": "2dfe359d6f2c035f6df006ceb485d21697f38c1d23c8d2bfbe2cc89a10ecfc4b"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "5cd566c68758926644f9c60776c99b5e2a91bb9c129c86a46749393a1e6b4294"
+      "sha256": "09ee56228668be7c16da5ad241d261496eea1409e2ddbdb5d68c47f6a2990a80"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1944,8 +1944,8 @@
     },
     {
       "filename": "tests/test_identity_inventory.py",
-      "size_bytes": 24043,
-      "sha256": "ceada23c1d5957735d4fa8d94270612722ea13dea589a19b0c1adb5ea924d6f3"
+      "size_bytes": 32678,
+      "sha256": "c6d539c3310dc94f5840ecbdd6e0af78b911f885624b6431f4c1301864f1c366"
     },
     {
       "filename": "tests/test_inference_concurrency.py",
@@ -2584,8 +2584,8 @@
     },
     {
       "filename": "tools/identity_inventory.py",
-      "size_bytes": 15269,
-      "sha256": "ce8206d7607fb9aed7af3fdaeb06a049b4ba55a1a63bc8eac31e8cfbd1578ca1"
+      "size_bytes": 23072,
+      "sha256": "9860a4caa444ab0106b30cb986b60ccfc4a0ed7213463e695047469fe450c52c"
     },
     {
       "filename": "tools/independent_verify.py",
@@ -3029,8 +3029,8 @@
     },
     {
       "filename": "tools/mutations/identity_inventory.json",
-      "size_bytes": 5781,
-      "sha256": "b792eacf079564d223837484c1159bba9b5bcf551fbc75dade96a163e0833b34"
+      "size_bytes": 14201,
+      "sha256": "9ab00c7a0e59986f41b0cea5e315288f46662fb14c1de3255e61e3a481dfdbf1"
     },
     {
       "filename": "tools/mutations/inference_gateway.json",

@@ -552,3 +552,206 @@ def test_the_labels_that_quote_the_coverage_number_still_match_it():
          / "agent_second_reader.json").read_text(encoding="utf-8"))
     assert phrase in spec["title"], (
         f"the mutation spec's title does not say {phrase!r}")
+
+
+# ---------------------------------------------------------------------------
+# AUD-132: the universe, and the measurement, each read as the code is written.
+#
+# durable_actions() read one form: a lone ``ACT_X = "..."`` at module level.
+# An action bound any other way -- annotated, chained, unpacked, in a class
+# or a function, or spelt out as a literal at the write -- was one nobody
+# had to classify, and the checker that says every durable action is
+# classified agreed with a table that had never heard of it. A write whose
+# action could not be read at all -- computed, or named by some other
+# constant -- was not mentioned either.
+#
+# And the measurement counted every set, list or tuple literal in the second
+# reader as a dispatch, and every dict key, wherever it stood: an action
+# named in a tuple of what the reader leaves alone read as reconstructed.
+#
+# Nothing in agent_substrate is written any of these ways today. Each was
+# waiting for the first edit that did.
+# ---------------------------------------------------------------------------
+
+def _planted(tmp_path, monkeypatch, module_source):
+    """``problems()`` for a package of one planted module, an empty second
+    reader and an empty inventory: what it reports, it found in the
+    planted module."""
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "planted.py").write_text(module_source, encoding="utf-8")
+    (pkg / "reconstruct.py").write_text("", encoding="utf-8")
+    inventory = tmp_path / "inventory.json"
+    inventory.write_text(json.dumps({"actions": []}), encoding="utf-8")
+    monkeypatch.setattr(II, "PKG", pkg)
+    monkeypatch.setattr(II, "INVENTORY", inventory)
+    return II.problems()
+
+
+#: Ways a durable action can be written that are not ``ACT_X = "..."`` at
+#: module level. The chained one puts its ACT_ name second, so reading only
+#: the first target of an assignment does not find it.
+_FORMS = {
+    "annotated": 'ACT_X: str = "aud132.form"\n',
+    "chained": '_LEGACY = ACT_X = "aud132.form"\n',
+    "unpacked": 'ACT_W, ACT_X = "aud132.other", "aud132.form"\n',
+    "in a class": 'class Actions:\n    ACT_X = "aud132.form"\n',
+    "in a function": (
+        "def write(log):\n"
+        '    ACT_X = "aud132.form"\n'
+        "    log.append(action=ACT_X)\n"),
+    "spelt out at the write": (
+        "def write(log):\n"
+        '    log.append(action="aud132.form")\n'),
+}
+
+
+@pytest.mark.parametrize("form", sorted(_FORMS))
+def test_a_durable_action_is_found_however_it_is_written(tmp_path,
+                                                         monkeypatch, form):
+    """Each form, planted alone: the checker has to say the action is not
+    classified. Before AUD-132 each read as no action at all."""
+    found = _planted(tmp_path, monkeypatch, _FORMS[form])
+    assert any("not classified" in p and "aud132.form" in p
+               for p in found), found
+
+
+def test_the_form_always_read_is_reported_by_the_same_harness(tmp_path,
+                                                              monkeypatch):
+    """Anti-vacuity for the forms above: the plain form is reported by the
+    same planting, and reported alone."""
+    found = _planted(tmp_path, monkeypatch, 'ACT_X = "aud132.form"\n')
+    assert len(found) == 1 and "aud132.form" in found[0], found
+
+
+#: Log writes whose action cannot be read as a string or an ACT_ constant.
+_UNREADABLE = {
+    "a constant by another name": (
+        '_KIND = "aud132.form"\n'
+        "def write(log):\n"
+        "    log.append(action=_KIND)\n"),
+    "a computed action": (
+        "def write(log, kind):\n"
+        '    log.append(action=f"aud132.{kind}")\n'),
+    "an ACT_ name bound to no string": (
+        'ACT_X = "aud132." + "form"\n'
+        "def write(log):\n"
+        "    log.append(action=ACT_X)\n"),
+    "a write handed on uncalled": (
+        "def write(log):\n"
+        "    w = log.append\n"
+        '    w(action="aud132.form")\n'),
+}
+
+
+@pytest.mark.parametrize("form", sorted(_UNREADABLE))
+def test_a_write_whose_action_cannot_be_read_is_a_problem(tmp_path,
+                                                          monkeypatch, form):
+    """What such a write records is an action nobody has classified, so the
+    checker says so rather than reading it as no action at all."""
+    found = _planted(tmp_path, monkeypatch, _UNREADABLE[form])
+    assert any("neither a string nor an ACT_* constant" in p
+               for p in found), found
+
+
+def test_a_write_through_an_ACT_constant_is_read(tmp_path, monkeypatch):
+    """Anti-vacuity: the refusal above is not one every write draws -- by
+    the constant's name, or as an attribute of what holds it."""
+    found = _planted(tmp_path, monkeypatch, (
+        'ACT_X = "aud132.form"\n'
+        "def write(log):\n"
+        "    log.append(action=ACT_X)\n"
+        "    log.append(action=actions.ACT_X)\n"))
+    assert not any("neither a string" in p for p in found), found
+    assert any("aud132.form" in p for p in found), found
+
+
+def test_an_edited_module_is_read_again(tmp_path, monkeypatch):
+    """The parse is held by what the files hold, not by where they are:
+    rewrite the module and the next read sees the action it now writes."""
+    module = tmp_path / "planted.py"
+    monkeypatch.setattr(II, "PKG", tmp_path)
+    module.write_text('ACT_X = "aud132.before"\n', encoding="utf-8")
+    assert set(durable_actions()) == {"aud132.before"}
+    module.write_text('ACT_X = "aud132.after"\n', encoding="utf-8")
+    assert set(durable_actions()) == {"aud132.after"}
+
+
+#: An action named, and consulted by nothing: each read as dispatched.
+_LISTED = {
+    "a tuple nobody reads": f'_NOT_READ = ("{UNCOVERED}",)\n',
+    "a set iterated for a message": (
+        f'_NOT_READ = frozenset({{"{UNCOVERED}"}})\n'
+        "for a in sorted(_NOT_READ):\n"
+        "    print(a)\n"),
+    "a list whose length is compared": (
+        f'_NOT_READ = ["{UNCOVERED}"]\n'
+        "if len(_NOT_READ) > 1:\n"
+        "    pass\n"),
+    "a tuple handed to a call": f'note(("{UNCOVERED}",))\n',
+    "a tuple indexed by position": (
+        f'_NOT_READ = ("{UNCOVERED}",)\n'
+        "first = _NOT_READ[0]\n"),
+    "a dict nobody looks up": f'_WHY = {{"{UNCOVERED}": "no authority"}}\n',
+    "a dict written to and never read": (
+        f'_WHY = {{"{UNCOVERED}": "no authority"}}\n'
+        '_WHY["other"] = "x"\n'),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_LISTED))
+def test_an_action_merely_listed_is_not_coverage(shape):
+    """A literal nothing consults is a list, not a dispatch."""
+    source = _LISTED[shape]
+    assert reconstruction_coverage(source)[UNCOVERED] == MENTIONED
+    assert UNCOVERED not in reconstructed_actions(source)
+
+
+#: The ways the reader consults a collection, each of which still counts.
+_CONSULTED = {
+    "a vocabulary built by frozenset": (
+        f'OWNED = frozenset({{"{UNCOVERED}"}})\n'
+        "def replay(ev):\n"
+        "    return ev.action in OWNED\n"),
+    "a vocabulary held on an attribute": (
+        "class Reader:\n"
+        "    def __init__(self):\n"
+        f'        self.owned = {{"{UNCOVERED}"}}\n'
+        "    def replay(self, ev):\n"
+        "        return ev.action in self.owned\n"),
+    "a vocabulary extended by a union": (
+        f'OWNED = _BASE | {{"{UNCOVERED}"}}\n'
+        "def replay(ev):\n"
+        "    return ev.action in OWNED\n"),
+    "a union written into the test": (
+        f'_EXTRA = {{"{UNCOVERED}"}}\n'
+        "def replay(ev):\n"
+        "    return ev.action in _BASE | _EXTRA\n"),
+    "an annotated vocabulary": (
+        f'OWNED: frozenset = frozenset({{"{UNCOVERED}"}})\n'
+        "def replay(ev):\n"
+        "    return ev.action in OWNED\n"),
+    "the mine a reducer classifies by": (
+        f'_MINE = frozenset({{"{UNCOVERED}"}})\n'
+        "def replay(ev):\n"
+        "    return actions.classify(ev.action, mine=_MINE)\n"),
+    "a table indexed by the action": (
+        f'HANDLERS = {{"{UNCOVERED}": print}}\n'
+        "def replay(ev):\n"
+        "    return HANDLERS[ev.action](ev)\n"),
+    "a table written where it is looked up": (
+        "def replay(ev):\n"
+        f'    return {{"{UNCOVERED}": 1}}.get(ev.action)\n'),
+    "a dict written into the test": (
+        "def replay(ev):\n"
+        f'    return ev.action in {{"{UNCOVERED}": 1}}\n'),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_CONSULTED))
+def test_an_action_the_reader_consults_is_coverage(shape):
+    """Anti-vacuity for the stricter rule: every shape the reader consults
+    a collection in still counts, so the rule did not buy its precision
+    by going blind."""
+    assert reconstruction_coverage(_CONSULTED[shape])[UNCOVERED] == \
+        DISPATCHED

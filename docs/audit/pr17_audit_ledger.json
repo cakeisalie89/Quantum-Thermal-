@@ -12183,18 +12183,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-132"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 4a64644 (blob 7f81f65), all 554 lines: the inventory against the code, every action classified and none gone, the ACTOR bindings, the measured coverage, the planted readers of D-2026-28, the checker's refusals, the authority classification and the labels that quote the number; the tests of AUD-132 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 4a64644",
    "mode": "100644",
-   "new_blob": "7f81f65690cda6eb2e72bf568404fc1e32459efc",
-   "note": "not yet examined",
+   "new_blob": "442770ef2edde7a43acbfb6d6ccaf55d3f16a2b6",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_identity_inventory.py",
-   "reviewed_blob": null,
-   "sha256": "ceada23c1d5957735d4fa8d94270612722ea13dea589a19b0c1adb5ea924d6f3",
-   "size": 24043,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "442770ef2edde7a43acbfb6d6ccaf55d3f16a2b6",
+   "sha256": "c6d539c3310dc94f5840ecbdd6e0af78b911f885624b6431f4c1301864f1c366",
+   "size": 32678,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14827,18 +14829,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-132"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 4a64644 (blob 4f02c41), all 346 lines: its account, the roles, the durable actions, the dispatch positions, the coverage categories, problems, the test lookup, summary and main: AUD-132 found; every binding form, the literal actions of the writes, the unreadable writes, the parse held by content and the consulting rule written and reviewed as a diff, and identity_inventory run whole",
    "mode": "100644",
-   "new_blob": "4f02c41533880708f9ccd90ab8a3ee185aac460c",
-   "note": "not yet examined",
+   "new_blob": "cf48bee247fadac3d23e4fbe2f0c1a6723be8fe4",
+   "note": "",
    "old_blob": null,
    "path": "tools/identity_inventory.py",
-   "reviewed_blob": null,
-   "sha256": "ce8206d7607fb9aed7af3fdaeb06a049b4ba55a1a63bc8eac31e8cfbd1578ca1",
-   "size": 15269,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "cf48bee247fadac3d23e4fbe2f0c1a6723be8fe4",
+   "sha256": "9860a4caa444ab0106b30cb986b60ccfc4a0ed7213463e695047469fe450c52c",
+   "size": 23072,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16341,18 +16345,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-132"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 4a64644 (blob 0e25682): its title, note, suite and I1 to I13; I3, I4, I12 and I13 re-anchored and I14 to I37 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "0e256823cf662a89cd58d1deed02d22383636511",
-   "note": "not yet examined",
+   "new_blob": "54e0dd0067f98face495d508208b0742b843e94d",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/identity_inventory.json",
-   "reviewed_blob": null,
-   "sha256": "b792eacf079564d223837484c1159bba9b5bcf551fbc75dade96a163e0833b34",
-   "size": 5781,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "54e0dd0067f98face495d508208b0742b843e94d",
+   "sha256": "9ab00c7a0e59986f41b0cea5e315288f46662fb14c1de3255e61e3a481dfdbf1",
+   "size": 14201,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

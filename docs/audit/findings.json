@@ -4337,6 +4337,38 @@
    "mutations": [
     "tools/mutations/inference_gateway.json: ME1 re-anchored; ME3 to ME6"
    ]
+  },
+  {
+   "id": "AUD-132",
+   "title": "The identity inventory found a durable action written in one form only, said nothing of a log write whose action it could not read, and counted any literal in the second reader as a dispatch",
+   "severity": "P3",
+   "subsystem": "identity inventory",
+   "files": [
+    {
+     "path": "tools/identity_inventory.py",
+     "lines": "durable_actions, _dispatch_literals, problems"
+    }
+   ],
+   "behavior": "tools/identity_inventory.py checks that every durable action in agent_substrate is classified in docs/identity_inventory.json, and measures which of them the second reader, reconstruct.py, dispatches on. It found a durable action only as a lone ACT_X = \"...\" at a module's top level. An action bound with an annotation, by a chained or unpacked assignment, in a class or a function, or spelt out as a literal at the log write was no action to it, so nobody had to classify it, and the check that every durable action is classified passed. A log write whose action could not be read -- computed, named by a constant not called ACT_, or written through a reference the authority walk could not follow -- was not mentioned. The measurement counted every set, list or tuple literal in reconstruct.py as a dispatch, and every dict key, wherever it stood: an action named in a tuple of what the reader leaves alone, in a dict nobody looks up, or in a tuple handed to some call read as independently reconstructed. Nothing in agent_substrate is written any of these ways: its 56 durable actions are module-level ACT_ constants, its 61 log writes name them, and the second reader compares each of the 56 against a literal.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): every durable action is classified however it is written, and an action counts as reconstructed only where the reader consults it.",
+   "mechanism": "The universe was enumerated by one form of assignment, and the measurement's dispatch positions were kinds of literal wherever they stood, not places the reader consults. Found reading tools/identity_inventory.py and tests/test_identity_inventory.py in full, and confirmed with planted packages and planted readers.",
+   "reproduction": "seventeen cases in tests/test_identity_inventory.py, each failing at 4a64644",
+   "observed": "At 4a64644, problems() reported nothing for a package whose one action was written in each of six forms (annotated, chained, unpacked, in a class, in a function, spelt out at the write), nor for a log write whose action was computed, a constant by another name, an ACT_ name bound to no string, or a write handed on uncalled; and reconstruction_coverage() read agent.message as DISPATCHED in each of seven readers that only list it.",
+   "expected": "Each such action is reported as not classified, each such write as one whose action cannot be read, and an action only listed reads as MENTIONED.",
+   "correction": "durable_actions() reads every ACT_ name bound to a string anywhere in the package, by every form of assignment, and every action a log write spells as a literal, the writes read through the authority inventory's walk. A write whose action is neither a string nor an ACT_ name bound to one is a problem. A literal counts as a dispatch only where the reader consults it: written into a comparison, bound to a name a comparison consults or handed to actions.classify as its mine, or the key of a dict looked up by key. The package's parse is held by what its files hold, so it is read once for each state and an edited file is read again. On the package as it is nothing changes: 56 durable actions, 56 dispatched, no problem.",
+   "regression_tests": [
+    "tests/test_identity_inventory.py::test_a_durable_action_is_found_however_it_is_written",
+    "tests/test_identity_inventory.py::test_a_write_whose_action_cannot_be_read_is_a_problem",
+    "tests/test_identity_inventory.py::test_an_action_merely_listed_is_not_coverage",
+    "tests/test_identity_inventory.py::test_an_action_the_reader_consults_is_coverage",
+    "tests/test_identity_inventory.py::test_an_edited_module_is_read_again"
+   ],
+   "residual_risk": "A constant is read by its name across the package, so a module that rebinds an ACT_ name another binds to a string, and writes through it something computed, is read as the string. A dispatch made through a helper other than actions.classify, a match statement, or a vocabulary passed as an argument is not counted; that understates coverage, so the inventory's checks fail rather than pass. Whether each classification in docs/identity_inventory.json is right is a judgement this checker does not make.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/identity_inventory.json: I3, I4, I12 and I13 re-anchored; I14 to I37"
+   ]
   }
  ]
 }

@@ -9402,3 +9402,136 @@ Each of this pass's changes was written and reviewed as a diff.
 
 - Whether the owner granted OD-1 on the day a bundle names: this
   repository holds no record of the grant to check it against.
+
+### Stage 5, fortieth pass: every durable action found, and coverage counted where the reader consults it (AUD-132)
+
+The risk-ordered reading goes on to the identity inventory: the check that
+every durable action carries a classification of who it names, and the
+measurement of which actions the second reader dispatches on. It found
+AUD-132.
+
+Hosted CI at 4a64644, the thirty-ninth pass's commit, was running when
+these records were written: 18 of its 42 check runs had completed by
+18:42 UTC on 8 December, each passed. At 238e1aa, the thirty-eighth's, 37
+of 42 had completed by then, each passed. At 9193716, the
+thirty-seventh's, all 44 completed and passed, read at 17:43, both runs
+of the shard that failed at 7807fdc among them. Gate I is met at
+9193716, as at 06da721 and 961077d, and not at 7807fdc; at 238e1aa and
+4a64644 it is not claimed.
+
+**AUD-132 (P3), fixed.** `tools/identity_inventory.py` checks that every
+durable action in `agent_substrate` is classified in
+`docs/identity_inventory.json`, and measures which of them
+`reconstruct.py` dispatches on. Both halves read less than they said:
+
+- a durable action was found only as a lone `ACT_X = "..."` at a
+  module's top level. An action bound with an annotation, by a chained
+  or unpacked assignment, in a class or a function, or spelt out as a
+  literal at the log write was no action to it, and the check that every
+  durable action is classified passed with the action unclassified;
+- a log write whose action could not be read was not mentioned at all:
+  a computed action, a constant not called `ACT_`, or a reference to the
+  write the authority walk could not follow;
+- every set, list or tuple literal in the second reader counted as a
+  dispatch, and every dict key, wherever it stood. An action named in a
+  tuple of what the reader leaves alone, in a dict nobody looks up, or
+  in a tuple handed to some call read as independently reconstructed.
+
+Nothing in `agent_substrate` is written any of these ways: its 56
+durable actions are module-level `ACT_` constants, its 61 log writes
+name them, and the second reader compares each of the 56 against a
+literal.
+
+A durable action is now every `ACT_` name bound to a string anywhere in
+the package, by any form of assignment, and every action a log write
+spells as a literal. The writes are read through the authority
+inventory's own walk, and one whose action is neither a string nor an
+`ACT_` name bound to one is a problem. A literal counts as a dispatch
+only where the reader consults it:
+
+- written into a comparison;
+- bound to a name a comparison consults;
+- handed to `actions.classify` as its `mine`, which is how
+  `_AUTHORITY_ACTIONS` is consulted;
+- the key of a dict looked up by key.
+
+The package's parse is cached by what its files hold, so an edited file
+is read again. Without the cache the stricter reading took the
+inventory's 40 tests from 20.5 seconds to 81; with it they took 5.1, and
+the 69 now there take 5.7.
+
+On the package as it is, nothing moves: 56 durable actions, 56
+dispatched, no problem reported.
+
+In `tests/test_identity_inventory.py`, seventeen cases are each required
+to be found, refused, or read as mentioned:
+
+- six forms of a durable action, each planted alone;
+- four log writes whose action cannot be read;
+- seven readers that only list an action.
+
+All seventeen fail at 4a64644. Four further checks hold at 4a64644 and
+here:
+
+- nine shapes in which the reader does consult a collection still count;
+- the form always read is reported by the same planting;
+- a write through an `ACT_` constant is read;
+- an edited module is read again.
+
+**Mutations.** I3, I4, I12 and I13 lost their anchors when the code they
+attacked was replaced, and are re-anchored with their intent kept. I14
+to I37 are added:
+
+- the binding forms (I14 to I18): an annotated binding, the second
+  target of a chained assignment, an unpacked tuple, an attribute, and
+  constants read at module level only;
+- the writes (I19 to I24): a literal action passed over or left unread,
+  any name read as an `ACT_` constant, a write the walk cannot follow
+  read as read, an unreadable write not reported, and no write ever
+  unreadable;
+- the parse held by where the package is rather than what it holds
+  (I25);
+- the consulting rule (I26 to I37). Mutants that stop a consulted literal
+  counting: `frozenset({...})` or `|` holding nothing, a collection
+  consulted by a bare name only, a union in the test consulting neither
+  side, `classify`'s `mine` ignored, `.get` and indexing not consulting,
+  a compared name not consulted, and a collection written into the test
+  holding nothing. Mutants that make an unconsulted literal count: a
+  lookup by key matching a tuple's elements, a dict written to read as
+  looked up, and every bound collection counted, which is the defect
+  itself.
+
+**Mutation runs.** On this pass's code, `identity_inventory`, which holds
+every entry on the file and is the only spec whose suite runs its tests,
+was run whole: 37 of 37 killed in 3 minutes and 47 seconds. Of I14 to
+I37, twenty-one were killed first by a test written for them, and I32,
+I36 and I37 first by tests that held the measurement before. I3, I4, I12
+and I13 were killed by the tests that held them before. None was stopped
+by the harness's bound, and the sources were restored byte-identical
+after the spec, verified by re-hashing.
+
+**Read.** At 4a64644:
+
+- `tools/identity_inventory.py`, `tests/test_identity_inventory.py` and
+  `tools/mutations/identity_inventory.json`, in full;
+- of `tools/authority_inventory.py`, its walker and `scan` again;
+- of `agent_substrate/actions.py`, `classify` and `require_known`;
+- of `agent_substrate/reconstruct.py`, the comparisons, bound collections
+  and dict literals the measurement reads, surveyed by script, and the
+  comment above `_bound_promotion_refusal` on how the measurement reads
+  it, which stays true.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- Whether each classification in `docs/identity_inventory.json` is
+  right: the checker holds the table to the code, and the judgement in
+  it is not reviewed here.
+- A constant is read by its name across the package. A module that
+  rebinds an `ACT_` name another binds to a string, and writes through it
+  something computed, is read as the string.
+- A dispatch made through a helper other than `actions.classify`, a
+  `match` statement, or a vocabulary passed as an argument is not
+  counted. That understates coverage, so the inventory's checks fail
+  rather than pass.

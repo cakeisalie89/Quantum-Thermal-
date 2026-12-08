@@ -1,6 +1,6 @@
 {
   "title": "The identity inventory: the measurement, and the checker's refusals",
-  "note": "P0-R13 (D-2026-28). The independent-reader coverage number was measured by asking whether an action's name appeared anywhere in reconstruct.py's TEXT. A name in the module docstring that lists what the reader does NOT cover, in an anomaly message, or in a comment saying something is deliberately unhandled all counted as coverage; a handler written with single quotes counted as nothing. The answer it gave happened to be right, which is the state this repository treats as a defect: nothing would have said so when it stopped being. It is read from the parse tree now, and only from positions that decide which branch runs. I1-I6 attack that measurement. I7-I13 attack the checker's own refusals, which were almost entirely unexercised -- for a file whose whole job is to refuse, a branch nobody has seen fire is a branch nobody knows fires.",
+  "note": "P0-R13 (D-2026-28). The independent-reader coverage number was measured by asking whether an action's name appeared anywhere in reconstruct.py's TEXT. A name in the module docstring that lists what the reader does NOT cover, in an anomaly message, or in a comment saying something is deliberately unhandled all counted as coverage; a handler written with single quotes counted as nothing. The answer it gave happened to be right, which is the state this repository treats as a defect: nothing would have said so when it stopped being. It is read from the parse tree now, and only from positions that decide which branch runs. I1-I6 attack that measurement. I7-I13 attack the checker's own refusals, which were almost entirely unexercised -- for a file whose whole job is to refuse, a branch nobody has seen fire is a branch nobody knows fires. AUD-132: the universe was read in one form, a lone ACT_X = \"...\" at module level, so an action bound any other way or spelt out at the write was one nobody had to classify; and every set, list, tuple or dict literal in the reader counted as a dispatch wherever it stood. I3, I4, I12 and I13 are re-anchored on the code that replaced them; I14-I37 attack the binding forms, the reading of each write, the parse cache, and the rule that a literal counts only where the reader consults it.",
   "suites": [
     "tests/test_identity_inventory.py"
   ],
@@ -22,16 +22,16 @@
     {
       "name": "I3_a_membership_vocabulary_is_not_a_dispatch_position",
       "path": "tools/identity_inventory.py",
-      "find": "        elif isinstance(node, (ast.Set, ast.List, ast.Tuple)):",
-      "replace": "        elif False:",
-      "rationale": "the sets the second reader's ``in`` tests are written against stop counting, which is how almost all of its dispatch is spelled"
+      "find": "            if name in members:",
+      "replace": "            if False:",
+      "rationale": "the sets the second reader's ``in`` tests are written against stop counting, which is how almost all of its dispatch is spelled (re-anchored by AUD-132)"
     },
     {
       "name": "I4_a_dispatch_table_key_is_not_a_dispatch_position",
       "path": "tools/identity_inventory.py",
-      "find": "        elif isinstance(node, ast.Dict):",
-      "replace": "        elif False:",
-      "rationale": "a table-driven handler becomes invisible to the measurement"
+      "find": "            elif name in keys:",
+      "replace": "            elif False:",
+      "rationale": "a table-driven handler becomes invisible to the measurement (re-anchored by AUD-132)"
     },
     {
       "name": "I5_a_name_present_but_unhandled_is_reported_as_absent",
@@ -85,16 +85,184 @@
     {
       "name": "I12_no_durable_action_is_discovered_at_all",
       "path": "tools/identity_inventory.py",
-      "find": "            if not (isinstance(node, ast.Assign) and len(node.targets) == 1):",
-      "replace": "            if True:",
-      "rationale": "the universe being classified is empty, and a checker asked to classify nothing agrees with everything"
+      "find": "            for name, value in _bindings(node):",
+      "replace": "            for name, value in []:",
+      "rationale": "the universe being classified is empty, and a checker asked to classify nothing agrees with everything (re-anchored by AUD-132)"
     },
     {
       "name": "I13_every_module_level_string_constant_is_a_durable_action",
       "path": "tools/identity_inventory.py",
-      "find": "                    and target.id.startswith(\"ACT_\")",
-      "replace": "                    and target.id.startswith(\"\")",
-      "rationale": "the action list fills with constants that are not actions, so 'every durable action is classified' becomes a statement about something else"
+      "find": "                if (name.startswith(\"ACT_\")",
+      "replace": "                if (name.startswith(\"\")",
+      "rationale": "the action list fills with constants that are not actions, so 'every durable action is classified' becomes a statement about something else (re-anchored by AUD-132)"
+    },
+    {
+      "name": "I14_an_annotated_binding_binds_nothing",
+      "path": "tools/identity_inventory.py",
+      "find": "    if isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and \\",
+      "replace": "    if False and \\",
+      "rationale": "AUD-132. an action bound with an annotation is no action at all, and nobody has to classify it"
+    },
+    {
+      "name": "I15_only_the_first_target_of_a_chained_assignment_is_read",
+      "path": "tools/identity_inventory.py",
+      "find": "        return [p for t in node.targets for p in _pairs(t, node.value)]",
+      "replace": "        return _pairs(node.targets[0], node.value)",
+      "rationale": "AUD-132. an ACT_ name second in a chained assignment is passed over"
+    },
+    {
+      "name": "I16_an_unpacked_tuple_binds_nothing",
+      "path": "tools/identity_inventory.py",
+      "find": "    if isinstance(target, (ast.Tuple, ast.List)) and isinstance(",
+      "replace": "    if False and isinstance(",
+      "rationale": "AUD-132. actions bound by unpacking a tuple are passed over"
+    },
+    {
+      "name": "I17_an_attribute_binds_nothing",
+      "path": "tools/identity_inventory.py",
+      "find": "        return [(target.attr, value)]",
+      "replace": "        return []",
+      "rationale": "AUD-132. a vocabulary the reader holds on self is read as bound to nothing, so its actions stop counting"
+    },
+    {
+      "name": "I18_constants_are_read_at_module_level_only",
+      "path": "tools/identity_inventory.py",
+      "find": "        for node in ast.walk(ast.parse(f.read_text(encoding=\"utf-8\"))):",
+      "replace": "        for node in ast.parse(f.read_text(encoding=\"utf-8\")).body:",
+      "rationale": "AUD-132. an action bound in a class or a function is passed over, which is the one form the inventory used to read"
+    },
+    {
+      "name": "I19_an_action_spelt_out_at_the_write_is_not_an_action",
+      "path": "tools/identity_inventory.py",
+      "find": "        if literal is not None:",
+      "replace": "        if False:",
+      "rationale": "AUD-132. a write that spells its action as a literal records an action nobody has to classify"
+    },
+    {
+      "name": "I20_a_string_written_at_the_write_cannot_be_read",
+      "path": "tools/identity_inventory.py",
+      "find": "        return node.value, True",
+      "replace": "        return None, False",
+      "rationale": "AUD-132. a literal action is neither found nor read"
+    },
+    {
+      "name": "I21_any_name_reads_as_an_ACT_constant",
+      "path": "tools/identity_inventory.py",
+      "find": "    return None, name in names",
+      "replace": "    return None, name is not None",
+      "rationale": "AUD-132. a write through a constant by another name, or an ACT_ name bound to no string, reads as one the inventory can classify"
+    },
+    {
+      "name": "I22_a_write_the_walk_cannot_follow_reads_as_read",
+      "path": "tools/identity_inventory.py",
+      "find": "        return None, False",
+      "replace": "        return None, True",
+      "rationale": "AUD-132. a write handed on uncalled -- whatever calls it writes an action nobody can name -- passes as read"
+    },
+    {
+      "name": "I23_an_unreadable_write_is_not_a_problem",
+      "path": "tools/identity_inventory.py",
+      "find": "    for row in unreadable_writes():",
+      "replace": "    for row in []:",
+      "rationale": "AUD-132. the checker says nothing about a write whose action it cannot read"
+    },
+    {
+      "name": "I24_no_write_is_ever_unreadable",
+      "path": "tools/identity_inventory.py",
+      "find": "            if not _written(row[\"action\"], names)[1]]",
+      "replace": "            if False]",
+      "rationale": "AUD-132. every write reads as one whose action is known"
+    },
+    {
+      "name": "I25_the_parse_is_held_by_where_the_package_is",
+      "path": "tools/identity_inventory.py",
+      "find": "    key = tuple((f.name, hashlib.sha256(f.read_bytes()).hexdigest())",
+      "replace": "    key = tuple((f.name, \"\")",
+      "rationale": "AUD-132. an edited module answers from its old parse"
+    },
+    {
+      "name": "I26_a_collection_built_by_frozenset_holds_nothing",
+      "path": "tools/identity_inventory.py",
+      "find": "        return set().union(*(_held(a, keys_only) for a in node.args))",
+      "replace": "        return set()",
+      "rationale": "AUD-132. frozenset({...}), the way the reader writes its vocabularies, stops counting"
+    },
+    {
+      "name": "I27_a_union_holds_nothing",
+      "path": "tools/identity_inventory.py",
+      "find": "        return _held(node.left, keys_only) | _held(node.right, keys_only)",
+      "replace": "        return set()",
+      "rationale": "AUD-132. a vocabulary extended with | stops counting"
+    },
+    {
+      "name": "I28_a_lookup_by_key_matches_a_tuple_s_elements",
+      "path": "tools/identity_inventory.py",
+      "find": "        items = [] if keys_only else node.elts",
+      "replace": "        items = node.elts",
+      "rationale": "AUD-132. a tuple indexed by position reads as a table looked up by action"
+    },
+    {
+      "name": "I29_a_collection_is_consulted_only_by_a_bare_name",
+      "path": "tools/identity_inventory.py",
+      "find": "        return {node.attr}",
+      "replace": "        return set()",
+      "rationale": "AUD-132. a vocabulary consulted as self.owned stops counting"
+    },
+    {
+      "name": "I30_a_union_in_the_test_consults_neither_side",
+      "path": "tools/identity_inventory.py",
+      "find": "        return _names(node.left) | _names(node.right)",
+      "replace": "        return set()",
+      "rationale": "AUD-132. action in _BASE | _EXTRA consults neither vocabulary"
+    },
+    {
+      "name": "I31_the_mine_a_reducer_classifies_by_is_not_consulted",
+      "path": "tools/identity_inventory.py",
+      "find": "            if called in _CLASSIFIERS:",
+      "replace": "            if False:",
+      "rationale": "AUD-132. the vocabulary handed to actions.classify, which is how _AUTHORITY_ACTIONS is consulted, stops counting"
+    },
+    {
+      "name": "I32_a_get_lookup_is_not_a_dispatch",
+      "path": "tools/identity_inventory.py",
+      "find": "            if called == \"get\" and isinstance(f, ast.Attribute):",
+      "replace": "            if False:",
+      "rationale": "AUD-132. a table dispatched on with .get stops counting"
+    },
+    {
+      "name": "I33_an_indexed_table_is_not_a_dispatch",
+      "path": "tools/identity_inventory.py",
+      "find": "        elif isinstance(node, ast.Subscript) and \\",
+      "replace": "        elif False and \\",
+      "rationale": "AUD-132. a table dispatched on by indexing stops counting"
+    },
+    {
+      "name": "I34_a_table_written_to_reads_as_looked_up",
+      "path": "tools/identity_inventory.py",
+      "find": "                isinstance(node.ctx, ast.Load):",
+      "replace": "                True:",
+      "rationale": "AUD-132. a dict that is only written to reads as a dispatch table"
+    },
+    {
+      "name": "I35_every_bound_collection_counts_as_consulted",
+      "path": "tools/identity_inventory.py",
+      "find": "            if name in members:",
+      "replace": "            if True:",
+      "rationale": "AUD-132. the defect itself: an action listed in a tuple nobody consults reads as reconstructed"
+    },
+    {
+      "name": "I36_a_compared_name_is_not_consulted",
+      "path": "tools/identity_inventory.py",
+      "find": "                members |= _names(side)",
+      "replace": "                pass",
+      "rationale": "AUD-132. action in OWNED stops consulting OWNED"
+    },
+    {
+      "name": "I37_a_collection_written_into_the_test_holds_nothing",
+      "path": "tools/identity_inventory.py",
+      "find": "                out |= _held(side)",
+      "replace": "                pass",
+      "rationale": "AUD-132. action in (\"a\", \"b\") and action in {...: ...} stop counting"
     }
   ]
 }

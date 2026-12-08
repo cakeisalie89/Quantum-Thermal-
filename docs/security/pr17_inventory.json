@@ -601,6 +601,7 @@
      "tests/test_grounding_bench.py",
      "tests/test_history_time.py",
      "tests/test_hostile_composition.py",
+     "tests/test_identity_inventory.py",
      "tests/test_inference_concurrency.py",
      "tests/test_inference_gateway.py",
      "tests/test_inference_second_reader.py",

@@ -14,8 +14,11 @@ of exactly the kind this repository distrusts everywhere else.
 So the inventory is an artefact, and the mechanical parts of it are checked
 rather than asserted:
 
-  * every ``ACT_*`` constant in ``agent_substrate/`` must appear. A new durable
-    action fails this until somebody classifies its identity fields;
+  * every durable action in ``agent_substrate/`` must appear: each ``ACT_*``
+    name bound to a string, however and wherever it is bound, and each
+    action a log write spells out as a literal. A new durable action fails
+    this until somebody classifies its identity fields, and a log write
+    whose action can be read neither way fails as one nobody can classify;
   * no entry may name an action that does not exist, so the table cannot
     drift into describing a past version of the code;
   * the recorded independent-reader coverage must match what
@@ -54,9 +57,14 @@ the facts around it are measured.
 from __future__ import annotations
 
 import ast
+import functools
+import hashlib
 import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import authority_inventory as AI  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PKG = ROOT / "agent_substrate"
@@ -74,20 +82,116 @@ ROLES = {
 }
 
 
-def durable_actions() -> dict:
-    """``{action string: module}`` for every ACT_* constant in the package."""
-    out = {}
-    for f in sorted(PKG.glob("*.py")):
-        for node in ast.parse(f.read_text(encoding="utf-8")).body:
-            if not (isinstance(node, ast.Assign) and len(node.targets) == 1):
-                continue
-            target = node.targets[0]
-            if (isinstance(target, ast.Name)
-                    and target.id.startswith("ACT_")
-                    and isinstance(node.value, ast.Constant)
-                    and isinstance(node.value.value, str)):
-                out[node.value.value] = f.name
+def _pairs(target, value) -> list:
+    """``(name, value)`` for each name ``target`` binds -- an attribute by
+    its last name, an unpacked tuple element by element."""
+    if isinstance(target, ast.Name):
+        return [(target.id, value)]
+    if isinstance(target, ast.Attribute):
+        return [(target.attr, value)]
+    if isinstance(target, (ast.Tuple, ast.List)) and isinstance(
+            value, (ast.Tuple, ast.List)) and len(target.elts) == len(
+            value.elts):
+        return [p for t, v in zip(target.elts, value.elts)
+                for p in _pairs(t, v)]
+    return []
+
+
+def _bindings(node) -> list:
+    """``(name, value)`` for every name an assignment binds: each target of
+    a chained assignment, an unpacked tuple, an annotated or ``:=`` one."""
+    if isinstance(node, ast.Assign):
+        return [p for t in node.targets for p in _pairs(t, node.value)]
+    if isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and \
+            node.value is not None:
+        return _pairs(node.target, node.value)
+    return []
+
+
+def _constants(package: Path) -> tuple:
+    """``({action: module}, {name})`` for every ``ACT_*`` name bound to a
+    string anywhere in the package -- at module level, in a class, in a
+    function -- however the assignment is written."""
+    actions: dict = {}
+    names: set = set()
+    for f in sorted(package.glob("*.py")):
+        for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            for name, value in _bindings(node):
+                if (name.startswith("ACT_")
+                        and isinstance(value, ast.Constant)
+                        and isinstance(value.value, str)):
+                    actions[value.value] = f.name
+                    names.add(name)
+    return actions, names
+
+
+def _written(action: str, names: set) -> tuple:
+    """A log write's action as the authority walk unparsed it:
+    ``(the string, when the write spells one; whether it can be read)``.
+    It can be read when it is a string, or an ``ACT_*`` name that some
+    binding in the package gives a string."""
+    try:
+        node = ast.parse(action, mode="eval").body
+    except SyntaxError:
+        # "?": a write the walk could not follow to its call
+        return None, False
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value, True
+    name = node.id if isinstance(node, ast.Name) else (
+        node.attr if isinstance(node, ast.Attribute) else None)
+    return None, name in names
+
+
+def _package(package: Path) -> tuple:
+    """``(constants, ACT_* names, log writes)`` for ``package`` as it is.
+
+    Held by what the files hold, not by where they are: a package is parsed
+    once for each state of its files, and an edited file is read again."""
+    key = tuple((f.name, hashlib.sha256(f.read_bytes()).hexdigest())
+                for f in sorted(package.glob("*.py")))
+    return _parsed(str(package), key)
+
+
+@functools.lru_cache(maxsize=8)
+def _parsed(package: str, key: tuple) -> tuple:
+    """Keyed by ``key``, the contents :func:`_package` read; the parse is
+    of the files under ``package`` as they hold that content."""
+    pkg = Path(package)
+    actions, names = _constants(pkg)
+    return actions, frozenset(names), tuple(AI.scan(pkg))
+
+
+def durable_actions(package: Path | None = None) -> dict:
+    """``{action string: module}`` for every durable action in the package:
+    every ``ACT_*`` name bound to a string, and every action a log write
+    spells out as a literal rather than through such a name.
+
+    Only one form used to be read -- a lone ``ACT_X = "..."`` at module
+    level -- and an action written any other way (annotated, chained,
+    unpacked, in a class or a function, or spelt out at the write) was one
+    nobody had to classify (AUD-132). A write whose action cannot be read
+    at all is reported by :func:`unreadable_writes`, not passed over.
+    """
+    pkg = PKG if package is None else package
+    constants, names, writes = _package(pkg)
+    out = dict(constants)
+    for row in writes:
+        literal, _ = _written(row["action"], names)
+        if literal is not None:
+            out.setdefault(literal, row["module"])
     return out
+
+
+def unreadable_writes(package: Path | None = None) -> list:
+    """The log writes whose action this inventory cannot read: neither a
+    string nor an ``ACT_*`` name bound to one -- a computed action, a
+    constant by another name, a write the authority walk could not follow.
+    Whatever such a write records is an action nobody has classified, so
+    it is a problem rather than a silence (AUD-132)."""
+    pkg = PKG if package is None else package
+    _, names, writes = _package(pkg)
+    return [dict(row) for row in writes
+            if not _written(row["action"], names)[1]]
 
 
 #: What this module can say about an action from the second reader's source.
@@ -100,17 +204,65 @@ MENTIONED = "MENTIONED"      # the string is there; nothing branches on it
 ABSENT = "ABSENT"            # not in the source at all
 
 
+#: Builtins that build one collection out of another: ``frozenset({...})``
+#: holds what the literal inside it holds.
+_BUILT = frozenset({"frozenset", "set", "tuple", "list", "dict"})
+
+#: The package's own membership helpers (``agent_substrate/actions.py``):
+#: their ``mine`` is the set of actions a reducer applies.
+_CLASSIFIERS = frozenset({"classify", "require_known"})
+
+
+def _held(node, keys_only: bool = False) -> set:
+    """The strings a collection literal holds: the elements of a set, list
+    or tuple, the keys of a dict -- through ``frozenset({...})`` and the
+    like, and through ``|``. With ``keys_only``, a dict's keys alone,
+    which is all a lookup by key can match."""
+    if isinstance(node, (ast.Set, ast.List, ast.Tuple)):
+        items = [] if keys_only else node.elts
+    elif isinstance(node, ast.Dict):
+        items = [k for k in node.keys if k is not None]
+    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+            and node.func.id in _BUILT:
+        return set().union(*(_held(a, keys_only) for a in node.args))
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return _held(node.left, keys_only) | _held(node.right, keys_only)
+    else:
+        return set()
+    return {e.value for e in items
+            if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+
+
+def _names(node) -> set:
+    """The names an expression consults a collection by: ``OWNED``,
+    ``self.OWNED``, and each side of ``A | B``."""
+    if isinstance(node, ast.Name):
+        return {node.id}
+    if isinstance(node, ast.Attribute):
+        return {node.attr}
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return _names(node.left) | _names(node.right)
+    return set()
+
+
 def _dispatch_literals(source: str) -> set:
     """String constants in a DISPATCH position, from the parsed source.
 
     A dispatch position is one whose value decides which branch runs:
 
       * either side of a comparison -- ``action == "task.create"``, and the
-        containers of an ``in`` test, which is how ``owned`` and
-        ``_AUTHORITY_ACTIONS`` are consulted;
-      * an element of a set, list or tuple literal -- the vocabularies those
-        membership tests are written against;
-      * a key of a dict literal, for a table-driven dispatch.
+        containers of an ``in`` test, which is how ``owned`` is consulted;
+      * an element of a set, list or tuple, or a key of a dict, that such a
+        test consults -- written into the comparison, bound to the name it
+        consults (``OWNED = {...}`` then ``action in OWNED``), or handed to
+        ``actions.classify`` as the ``mine`` it tests membership of, which
+        is how ``_AUTHORITY_ACTIONS`` is consulted;
+      * a key of a dict that is looked up by key -- ``HANDLERS[action]``,
+        ``HANDLERS.get(action)`` -- for a table-driven dispatch.
+
+    A literal nothing consults is a list, not a dispatch. Every literal used
+    to count wherever it stood, so an action named in a tuple of what the
+    reader leaves alone read as reconstructed (AUD-132).
 
     Everything else -- a docstring, a comment, an error message, a name in
     prose -- is not here, which is the entire difference between this and
@@ -120,26 +272,39 @@ def _dispatch_literals(source: str) -> set:
     excluded for free rather than by a rule somebody has to remember.
     """
     out: set = set()
-
-    def literals(node) -> set:
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            return {node.value}
-        if isinstance(node, (ast.Set, ast.List, ast.Tuple)):
-            return {e.value for e in node.elts
-                    if isinstance(e, ast.Constant)
-                    and isinstance(e.value, str)}
-        return set()
-
-    for node in ast.walk(ast.parse(source)):
+    tree = ast.parse(source)
+    members: set = set()    # names a membership test consults
+    keys: set = set()       # names a lookup by key consults
+    for node in ast.walk(tree):
         if isinstance(node, ast.Compare):
-            out |= literals(node.left)
-            for c in node.comparators:
-                out |= literals(c)
-        elif isinstance(node, (ast.Set, ast.List, ast.Tuple)):
-            out |= literals(node)
-        elif isinstance(node, ast.Dict):
-            for k in node.keys:
-                out |= literals(k)
+            for side in (node.left, *node.comparators):
+                if isinstance(side, ast.Constant) and \
+                        isinstance(side.value, str):
+                    out.add(side.value)
+                out |= _held(side)
+                members |= _names(side)
+        elif isinstance(node, ast.Call):
+            f = node.func
+            called = f.attr if isinstance(f, ast.Attribute) else (
+                f.id if isinstance(f, ast.Name) else None)
+            if called in _CLASSIFIERS:
+                for k in node.keywords:
+                    if k.arg == "mine":
+                        out |= _held(k.value)
+                        members |= _names(k.value)
+            if called == "get" and isinstance(f, ast.Attribute):
+                out |= _held(f.value, keys_only=True)
+                keys |= _names(f.value)
+        elif isinstance(node, ast.Subscript) and \
+                isinstance(node.ctx, ast.Load):
+            out |= _held(node.value, keys_only=True)
+            keys |= _names(node.value)
+    for node in ast.walk(tree):
+        for name, value in _bindings(node):
+            if name in members:
+                out |= _held(value)
+            elif name in keys:
+                out |= _held(value, keys_only=True)
     return out
 
 
@@ -225,6 +390,12 @@ def problems() -> list:
         found.append(
             f"{len(unknown)} entr(y/ies) name actions that do not exist: "
             f"{unknown}. The table is describing a past version of the code")
+    for row in unreadable_writes():
+        found.append(
+            f"{row['module']} {row['function']}: a log write records its "
+            f"action as {row['action']!r}, which is neither a string nor an "
+            "ACT_* constant bound to one. Nothing says which action it "
+            "records, so nobody has classified it")
 
     for act, e in sorted(entries.items()):
         if act not in actions:
