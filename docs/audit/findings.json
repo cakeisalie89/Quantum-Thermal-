@@ -4659,6 +4659,74 @@
    "mutations": [
     "tools/mutations/audit_ledger.json: AL1 and AL2"
    ]
+  },
+  {
+   "id": "AUD-142",
+   "title": "tools/neural.py verify held each model manifest to its claim status, and the flagship's also to its configuration digest and parameter accounting: the structure, counts and estimates the status renders from them were never derived again",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "tools/neural.py",
+     "lines": "manifest_moved, _rederived_manifest, cmd_verify"
+    }
+   ],
+   "behavior": "Each model manifest states what its configuration gives: the configuration, the layer and head counts, the parameter counts in total and by component, the expert layout, the active parameters per token, the routing profiles and the precision and memory estimates. The status renders them: the flagship's structure, counts and estimates, the development member's counts and structure. verify built each manifest afresh from its configuration and compared the claim status alone, and for the flagship also the configuration digest and the parameter accounting. A flagship manifest stating one more layer than its configuration has, or a development manifest stating one more trainable parameter than its configuration gives, reached SCIENTIFIC_AI_STATUS.md with the status restated over it, and verify passed. tools/neural.py rederive already refused to re-derive a claim status over a manifest any other field of which a fresh build would change. The committed manifests are each what a fresh build of their configuration gives.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): verify re-derives what can be re-derived, and a document the status renders is held to what the evidence gives.",
+   "mechanism": "A derived document compared with a fresh build of itself in one field, the rest never compared. Found reading scientific_ai/neural/status.py and documents.py against verify, and confirmed by planting a manifest and running verify.",
+   "reproduction": "two cases in tests/test_neural_evidence.py, each failing at 6f9eeed",
+   "observed": "At 6f9eeed, verify returned 0 with no problem for a flagship manifest whose num_layers was moved by one and for a development manifest whose trainable_parameters was moved by one, the status restated in each case so that it rendered the moved field.",
+   "expected": "verify refuses a model manifest any field of which, its claim status aside, is not what a fresh build of its configuration gives.",
+   "correction": "tools/neural.py names the fields a fresh build would change in one function, manifest_moved(), which rederive applies as before and verify now applies to both committed manifests, naming every field that differs. The committed manifests follow; verify holds on them.",
+   "regression_tests": [
+    "tests/test_neural_evidence.py::test_verify_refuses_a_model_manifest_its_configuration_does_not_give[flagship]",
+    "tests/test_neural_evidence.py::test_verify_refuses_a_model_manifest_its_configuration_does_not_give[development]"
+   ],
+   "residual_risk": "The source commit a manifest names is taken from the manifest itself, so verify does not compare it; that a manifest was built at the commit it names is not derivable from the tree.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_evidence.json: NE10 to NE12"
+   ]
+  },
+  {
+   "id": "AUD-143",
+   "title": "The learned-model package's docstring said it imported no scientific model and that its boundary test failed if one was introduced; its dataset source runs one, and the test checked no such thing",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "scientific_ai/__init__.py",
+     "lines": "docstring"
+    },
+    {
+     "path": "scientific_ai/neural/__init__.py",
+     "lines": "docstring"
+    },
+    {
+     "path": "tests/test_neural_boundary.py",
+     "lines": "the tests of AUD-143"
+    }
+   ],
+   "behavior": "scientific_ai/__init__.py said of the package: 'It does not know the agent substrate, and it imports no scientific model: tests/test_neural_boundary.py fails if either is introduced.' The development dataset's source, scientific_ai/neural/source_surface_adsorption.py, imports the governed runner and the catalog, and at run time the catalog loads three scientific models' modules, the Langmuir-capture model the source runs among them. The boundary test refused an import of the agent substrate or of a retired module, and the retired vocabulary; nothing in it read an import of a scientific model, so one added anywhere in the package passed. The sentence was written when the retired programme left the tree, in place of one the test did hold. scientific_ai/neural/__init__.py, saying what is here and what each part may import, named ten of the seventeen parts the package holds.",
+   "invariant": "A record states what was done and no more: a guard a document names is a guard that holds what the document says.",
+   "mechanism": "A boundary restated in prose when its subject changed, its test left as it was. Found reading the package's docstrings against its imports and against the test they name.",
+   "reproduction": "two cases in tests/test_neural_boundary.py, each failing at 6f9eeed",
+   "observed": "At 6f9eeed, the package's docstring said it imported no scientific model, its dataset source imported scientific.model and scientific.catalog, the boundary test held no import of a scientific model, and the docstring of scientific_ai/neural left out family, tokens, documents, source_surface_adsorption, constraints, ood and status.",
+   "expected": "The package says how it reaches a scientific model, and its boundary test holds that; its list of parts is the parts it holds.",
+   "correction": "The docstring says what holds: the package imports neither the agent substrate nor a retired module, and runs one scientific model, in its dataset source, through the governed runner after looking it up in the catalog; no module of it imports a model's own module, and only that source reaches the runner or the catalog. The boundary test now holds that, reading every import statement, every name a from-import takes and every import_module or __import__ call with a constant name, with a control showing it sees each form. The docstring of scientific_ai/neural names every part, and a test holds each package's list to the modules it holds.",
+   "regression_tests": [
+    "tests/test_neural_boundary.py::test_the_package_says_how_it_reaches_a_scientific_model",
+    "tests/test_neural_boundary.py::test_the_package_names_every_module_it_holds[neural]",
+    "tests/test_neural_boundary.py::test_the_substrate_reaches_a_scientific_model_only_through_the_runner",
+    "tests/test_neural_boundary.py::test_the_runner_check_sees_every_form_of_import"
+   ],
+   "residual_risk": "An import whose module name is computed at run time is not read; the catalog itself loads every admitted model's module, by design.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_authority.json: NU32 to NU38"
+   ]
   }
  ]
 }

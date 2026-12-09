@@ -1,6 +1,6 @@
 {
  "title": "Meta validation, claims, checkpoints, lineage and the learned-record authority boundary (NF-1T)",
- "note": "NU1-NU25: a meta validation that allocates, a development run credited to the flagship or a large model, an interrupted run counted as trained, a tampered report accepted, a learned record made authority live or on replay or by the second reader, a broken lineage link accepted, a checkpoint's bytes or tensors unchecked, resume semantics conflated, the learned-prediction semantics dropped (NU20 and NU21, which planted retired content in the substrate, moved to repository_content.json with the audit that refuses it); a trained subject described as unallocated (NU23-NU24); PROMOTED left open to a learned record (NU25). AUD-136: a subject's size was taken from a training manifest's own count when no configuration re-derived it, and a run whose own count was another model's counted as the subject's; NU6 is re-anchored on the subject's own count, and NU26 and NU27 attack the two. AUD-139: the loader held a checkpoint's parameters and buffers to the configuration and its optimizer half to nothing; NU28 to NU31 attack the optimizer half's examination, its tensor set, and each tensor's shape and dtype.",
+ "note": "NU1-NU25: a meta validation that allocates, a development run credited to the flagship or a large model, an interrupted run counted as trained, a tampered report accepted, a learned record made authority live or on replay or by the second reader, a broken lineage link accepted, a checkpoint's bytes or tensors unchecked, resume semantics conflated, the learned-prediction semantics dropped (NU20 and NU21, which planted retired content in the substrate, moved to repository_content.json with the audit that refuses it); a trained subject described as unallocated (NU23-NU24); PROMOTED left open to a learned record (NU25). AUD-136: a subject's size was taken from a training manifest's own count when no configuration re-derived it, and a run whose own count was another model's counted as the subject's; NU6 is re-anchored on the subject's own count, and NU26 and NU27 attack the two. AUD-139: the loader held a checkpoint's parameters and buffers to the configuration and its optimizer half to nothing; NU28 to NU31 attack the optimizer half's examination, its tensor set, and each tensor's shape and dtype. AUD-143: the package's docstring said it imported no scientific model and that the boundary test failed if one was introduced; NU32 to NU36 attack the test that now holds how the package reaches a model, NU37 the docstring, NU38 the list of what the package holds.",
  "suites": [
   "tests/test_neural_meta.py",
   "tests/test_neural_provenance.py",
@@ -209,6 +209,55 @@
    "find": "        if tuple(a.shape) != shape or a.dtype.name != dtype:\n",
    "replace": "        if tuple(a.shape) != shape:\n",
    "rationale": "AUD-139. a moment in float64 loads, cast to float32 unremarked"
+  },
+  {
+   "name": "NU32_a_pure_module_imports_a_model_module",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\nimport scientific.models.surface_adsorption  # noqa: F401\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. a module of the package imports a scientific model's own module, past the governed runner"
+  },
+  {
+   "name": "NU33_the_models_package_taken_by_name",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\nfrom scientific import models  # noqa: F401\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. the models package taken by a from-import of its name, which an import's module alone does not show"
+  },
+  {
+   "name": "NU34_a_model_module_imported_by_a_call",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\n__import__(\"scientific.models.surface_adsorption\")\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. a model's module imported by a call with a constant name"
+  },
+  {
+   "name": "NU35_the_runner_reached_outside_the_dataset_source",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\nfrom scientific.model import run_model  # noqa: F401\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. a module other than the dataset source reaches the governed runner"
+  },
+  {
+   "name": "NU36_the_dataset_source_imports_its_model_module",
+   "path": "scientific_ai/neural/source_surface_adsorption.py",
+   "find": "        from scientific import catalog, reproduction\n",
+   "replace": "        from scientific import catalog, reproduction\n        import scientific.models.surface_adsorption  # noqa: F401\n",
+   "rationale": "AUD-143. the dataset source imports the model's own module beside the catalog that looks it up"
+  },
+  {
+   "name": "NU37_the_package_says_it_imports_no_scientific_model",
+   "path": "scientific_ai/__init__.py",
+   "find": "It does not know the agent substrate, and it imports no module the\nrepository retired. It runs one scientific model, in one place: the\ndevelopment dataset's source (``neural.source_surface_adsorption``) runs\nthe admitted Langmuir-capture model through the governed runner,\n``scientific.model.run_model``, after looking it up in the catalog. No\nmodule here imports a model's own module, and only that source reaches the\nrunner or the catalog. ``tests/test_neural_boundary.py`` fails if any of\nthis changes.\n",
+   "replace": "It does not know the agent substrate, and it imports no scientific model:\n``tests/test_neural_boundary.py`` fails if either is introduced.\n",
+   "rationale": "AUD-143. the package's docstring states again what its dataset source contradicts and its boundary test never checked"
+  },
+  {
+   "name": "NU38_a_part_left_out_of_the_package_list",
+   "path": "scientific_ai/neural/__init__.py",
+   "find": "* ``ood``        -- whether an input is one the model has any business\n",
+   "replace": "  ``ood``        -- whether an input is one the model has any business\n",
+   "rationale": "AUD-143. the package's list of what is here leaves out a module it holds"
   }
  ]
 }

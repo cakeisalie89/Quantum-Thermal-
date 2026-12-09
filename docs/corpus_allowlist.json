@@ -2,7 +2,7 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "e4b880871722635bf0206b3f09be740d1831ba6a25aa8766860ba9e0e83fb8ce",
+  "entries_digest": "858e5555920455c63d50cebde6ef6d641e55062e86451e9ffd1bd2958f89bc31",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "82fd4d6e18e698fd345f2259657498df384405077dd4ec3047e34be2e865c43f"
+      "sha256": "2924cbacc6e70857b4da1ac1e77943b667800e557aeb4aa2a5c40ddf889f9e9f"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "c2c43936652f75cc54c39294260b319a4d639e70a3404061969bc3459b76da1f"
+      "sha256": "15c3d5a3587b2b1ab1e52d373e9a2982cf9ca28147059b9dded53a476dd7b794"
     },
     {
       "path": "docs/formal/README.md",

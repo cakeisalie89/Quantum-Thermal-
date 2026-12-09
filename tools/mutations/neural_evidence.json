@@ -1,6 +1,6 @@
 {
   "title": "The learned-model evidence: what verify derives again",
-  "note": "AUD-138. tools/neural.py verify re-derives the committed learned-model evidence and compares it, the CI step. It never derived again the family table the status's scale ladder renders, nor the development member's meta report the claims read, and held the flagship's meta report to its counts and result alone; the family table's trained flags were written by hand. NE1 to NE6 attack the three comparisons, what the comparison of a meta report leaves out, and the trained flags derived from the evidence. AUD-140: verify held the dataset manifest to its samples' digest alone; NE7 to NE9 attack the comparison of what the manifest states that its samples decide, its leakage report and its split counts.",
+  "note": "AUD-138. tools/neural.py verify re-derives the committed learned-model evidence and compares it, the CI step. It never derived again the family table the status's scale ladder renders, nor the development member's meta report the claims read, and held the flagship's meta report to its counts and result alone; the family table's trained flags were written by hand. NE1 to NE6 attack the three comparisons, what the comparison of a meta report leaves out, and the trained flags derived from the evidence. AUD-140: verify held the dataset manifest to its samples' digest alone; NE7 to NE9 attack the comparison of what the manifest states that its samples decide, its leakage report and its split counts. AUD-142: verify held each model manifest to its claim status; NE10 to NE12 attack its comparison of the rest with a fresh build of the configuration.",
   "suites": [
     "tests/test_neural_evidence.py"
   ],
@@ -67,6 +67,27 @@
       "find": "    moved = sorted(k for k in derived\n",
       "replace": "    moved = sorted(k for k in derived if k != \"splits\"\n",
       "rationale": "AUD-140. split counts the samples do not have pass, and the status renders them"
+    },
+    {
+      "name": "NE10_the_flagship_manifest_is_held_to_its_claims_alone",
+      "path": "tools/neural.py",
+      "find": "    need(not moved, \"the flagship manifest does not follow from its \"\n",
+      "replace": "    need(True or not moved, \"the flagship manifest does not follow from its \"\n",
+      "rationale": "AUD-142. a flagship manifest stating layers its configuration does not have reaches the status, and verify passes"
+    },
+    {
+      "name": "NE11_the_development_manifest_is_held_to_its_claims_alone",
+      "path": "tools/neural.py",
+      "find": "    need(not dmoved, \"the development manifest does not follow from its \"\n",
+      "replace": "    need(True or not dmoved, \"the development manifest does not follow from its \"\n",
+      "rationale": "AUD-142. a development manifest stating a parameter count its configuration does not give reaches the status, and verify passes"
+    },
+    {
+      "name": "NE12_no_field_moves",
+      "path": "tools/neural.py",
+      "find": "                  if k != \"claim_status\" and fresh.get(k) != committed.get(k))\n",
+      "replace": "                  if False)\n",
+      "rationale": "AUD-142. no field of a committed manifest is compared, in verify or in rederive"
     }
   ]
 }

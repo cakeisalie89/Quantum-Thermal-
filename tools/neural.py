@@ -554,6 +554,17 @@ def cmd_claims(args) -> int:
 
 # -- re-derivation and status ----------------------------------------------
 
+def manifest_moved(fresh: dict, committed: dict) -> list:
+    """The fields of a committed model manifest, its claim status aside,
+    that a fresh build of its configuration does not give. ``rederive``
+    refuses to proceed over any, and ``verify`` holds the committed
+    manifests to none: it compared their claim status alone, while the
+    status renders their counts, structure and estimates (AUD-142)."""
+    fresh = json.loads(json.dumps(fresh, sort_keys=True))
+    return sorted(k for k in set(fresh) | set(committed)
+                  if k != "claim_status" and fresh.get(k) != committed.get(k))
+
+
 def _rederived_manifest(key: str, cfg, solve, family_members) -> dict:
     """The committed manifest with its claim status re-derived from the
     committed evidence; refuses if anything ELSE would change, because that
@@ -564,8 +575,7 @@ def _rederived_manifest(key: str, cfg, solve, family_members) -> dict:
         cfg, solve=solve, evidence=_evidence_docs(),
         family_members=family_members, source_commit=man["source_commit"],
         allocation_mode=man["allocation_mode"])
-    moved = sorted(k for k in man if k != "claim_status"
-                   and man[k] != fresh[k])
+    moved = manifest_moved(fresh, man)
     if moved:
         raise SystemExit(f"{key}: re-deriving the claim status would also "
                          f"change {moved} -- that is new evidence, not a "
@@ -685,6 +695,11 @@ def cmd_verify(args) -> int:
     need(fresh["claim_status"] == man["claim_status"],
          "the flagship's claim status (claims, ladder, plain language) no "
          "longer follows from the evidence: tools/neural.py rederive")
+    # The rest of the manifest too, which the status renders (AUD-142).
+    moved = manifest_moved(fresh, man)
+    need(not moved, "the flagship manifest does not follow from its "
+         "configuration (" + ", ".join(moved)
+         + "): tools/neural.py architecture")
     # The family table the status's scale ladder renders, derived again
     # (AUD-138).
     need(read_json(F["family"]) == family_document(ev),
@@ -697,6 +712,10 @@ def cmd_verify(args) -> int:
     need(dfresh["claim_status"] == dman_doc["claim_status"],
          "the development member's claim status no longer follows from the "
          "evidence: tools/neural.py rederive")
+    dmoved = manifest_moved(dfresh, dman_doc)
+    need(not dmoved, "the development manifest does not follow from its "
+         "configuration (" + ", ".join(dmoved)
+         + "): tools/neural.py architecture")
     held = {c for c, v in man["claim_status"]["claims"].items()
             if v["holds"] and v["scope"] == "SUBJECT"}
     need("LARGE_MODEL_TRAINED" not in held

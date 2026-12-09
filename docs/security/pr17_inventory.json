@@ -4615,6 +4615,7 @@
      "tests/test_completion_matrix.py",
      "tests/test_external_models.py",
      "tests/test_generic_consistency.py",
+     "tests/test_neural_boundary.py",
      "tests/test_neural_features.py",
      "tests/test_neural_reidentification.py",
      "tests/test_ranking_equivalence.py",
@@ -4987,6 +4988,7 @@
      "tests/test_backend_identity.py",
      "tests/test_dimensions.py",
      "tests/test_hdf5_bundle.py",
+     "tests/test_neural_boundary.py",
      "tests/test_no_enforcing_asserts.py",
      "tests/test_scientific_authority_replay.py",
      "tests/test_scientific_integrations.py",
@@ -5013,6 +5015,7 @@
      "tests/test_governed_model_reuse.py",
      "tests/test_harness_integrations.py",
      "tests/test_hdf5_bundle.py",
+     "tests/test_neural_boundary.py",
      "tests/test_neural_reidentification.py",
      "tests/test_ranking_equivalence.py",
      "tests/test_rc_counterfactuals.py",
@@ -5068,6 +5071,7 @@
     ],
     "tests": [
      "tests/test_dimensions.py",
+     "tests/test_neural_boundary.py",
      "tests/test_neural_reidentification.py",
      "tests/test_surface_adsorption.py",
      "tests/test_typecheck_scope.py"
@@ -5092,6 +5096,7 @@
      "tests/test_external_models.py",
      "tests/test_harness_integrations.py",
      "tests/test_hdf5_bundle.py",
+     "tests/test_neural_boundary.py",
      "tests/test_ranking_equivalence.py",
      "tests/test_rc_counterfactuals.py",
      "tests/test_sensitivity_cross_check.py"
@@ -5322,7 +5327,9 @@
    "trust_boundary": "learned-model substrate",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_authority.json"
+    ],
     "tests": [
      "tests/test_agent_substrate_isolation.py",
      "tests/test_claim_hygiene.py",
@@ -5352,7 +5359,9 @@
    "trust_boundary": "learned-model substrate",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_authority.json"
+    ],
     "tests": [
      "tests/test_claim_hygiene.py",
      "tests/test_neural_accounting.py",
@@ -5748,6 +5757,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/neural_authority.json",
      "tools/mutations/neural_tokens.json"
     ],
     "tests": [
@@ -5787,7 +5797,9 @@
    "trust_boundary": "learned-model substrate",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_authority.json"
+    ],
     "tests": [
      "tests/test_neural_data.py",
      "tests/test_neural_training.py"

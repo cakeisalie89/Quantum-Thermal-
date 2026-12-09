@@ -17,6 +17,12 @@ package can mark its own output verified, accept a model, or replace a
 governed calculation, and the authority store refuses every edge into
 VERIFIED or PROMOTED for a learned record (``agent_substrate.learned_rules``).
 
-It does not know the agent substrate, and it imports no scientific model:
-``tests/test_neural_boundary.py`` fails if either is introduced.
+It does not know the agent substrate, and it imports no module the
+repository retired. It runs one scientific model, in one place: the
+development dataset's source (``neural.source_surface_adsorption``) runs
+the admitted Langmuir-capture model through the governed runner,
+``scientific.model.run_model``, after looking it up in the catalog. No
+module here imports a model's own module, and only that source reaches the
+runner or the catalog. ``tests/test_neural_boundary.py`` fails if any of
+this changes.
 """

@@ -243,3 +243,33 @@ def test_verify_refuses_a_dataset_manifest_its_samples_do_not_give(
     assert (rc, problems) == (1, [
         f"the dataset manifest does not follow from its samples ({which}): "
         "tools/neural.py dataset"])
+
+
+# ---- AUD-142: the model manifests derived again whole ---------------------
+#
+# verify held each model manifest to its claim status, and the flagship's
+# also to its configuration digest and its accounting; the status renders
+# their structure, counts and estimates. The committed manifests are each
+# what a fresh build of their configuration gives.
+
+@pytest.mark.parametrize("key, field, which", [
+    ("flagship_manifest", "num_layers", "flagship"),
+    ("dev_manifest", "trainable_parameters", "development")],
+    ids=["flagship", "development"])
+def test_verify_refuses_a_model_manifest_its_configuration_does_not_give(
+        key, field, which, monkeypatch, tmp_path, capsys):
+    """A field its configuration does not give -- the flagship's layers, the
+    development member's trainable parameters, each rendered by the
+    status -- with the claim status as it was and the status restated over
+    it: verify passed."""
+    man = _read(key)
+    man[field] = man[field] + 1
+    _plant(monkeypatch, tmp_path, key, man)
+    st = _restate_status(monkeypatch, tmp_path)
+    shown = (st["flagship"]["layers"] if which == "flagship"
+             else st["development"]["trainable_parameters"])
+    assert shown == man[field]
+    rc, problems = _verify(capsys)
+    assert (rc, problems) == (1, [
+        f"the {which} manifest does not follow from its configuration "
+        f"({field}): tools/neural.py architecture"])

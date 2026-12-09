@@ -10,6 +10,7 @@ definition of that vocabulary and this file spells none of it.
 from __future__ import annotations
 
 import ast
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -139,3 +140,95 @@ def test_the_governance_layer_imports_no_numerics():
         for imp in _imports(ROOT / "agent_substrate" / name):
             assert imp.split(".")[0] not in ("scientific", "scientific_ai",
                                              "numpy", "jax"), (name, imp)
+
+
+# ---- AUD-143: the package's account of itself ------------------------------
+#
+# scientific_ai/__init__.py said the package imported no scientific model and
+# that this file failed if one was introduced. Its dataset source runs one,
+# through the governed runner, and this file checked no such thing; and
+# scientific_ai/neural/__init__.py, saying what is here, named ten of its
+# seventeen parts.
+
+MODEL_MODULES = "scientific.models"
+RUNNER = ("scientific.model", "scientific.catalog")
+DATASET_SOURCE = PKG / "neural" / "source_surface_adsorption.py"
+
+
+def _named_to_the_import_system(path: Path) -> list:
+    """Every module a source names to the import system: the module of each
+    import statement, each name a from-import takes from a package, and the
+    constant first argument of an import_module or __import__ call."""
+    out = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            out += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            out.append(node.module or "")
+            out += [f"{node.module}.{a.name}" for a in node.names]
+        elif isinstance(node, ast.Call) and node.args \
+                and isinstance(node.args[0], ast.Constant) \
+                and isinstance(node.args[0].value, str):
+            fn = node.func
+            name = fn.attr if isinstance(fn, ast.Attribute) else \
+                getattr(fn, "id", "")
+            if name in ("import_module", "__import__"):
+                out.append(node.args[0].value)
+    return out
+
+
+def _a_model_module(name: str) -> bool:
+    return name == MODEL_MODULES or name.startswith(MODEL_MODULES + ".")
+
+
+def test_the_substrate_reaches_a_scientific_model_only_through_the_runner():
+    """No module of the package imports a scientific model's own module, and
+    only the development dataset's source reaches the governed runner or the
+    catalog: what the package's docstring says."""
+    assert "scientific.model" in _named_to_the_import_system(DATASET_SOURCE)
+    for path in SOURCES:
+        names = _named_to_the_import_system(path)
+        assert not [n for n in names if _a_model_module(n)], (path, names)
+        if path != DATASET_SOURCE:
+            assert not set(RUNNER) & set(names), (path, names)
+
+
+def test_the_runner_check_sees_every_form_of_import(tmp_path):
+    """CONTROL: an import statement, a from-import of the models package or
+    of one of its modules, and a constant import_module or __import__ call
+    each name a model's module."""
+    probe = tmp_path / "probe.py"
+    for line in ("import scientific.models.surface_adsorption",
+                 "from scientific import models",
+                 "from scientific.models import surface_adsorption",
+                 "importlib.import_module('scientific.models.thermal_rc2')",
+                 "__import__('scientific.models')"):
+        probe.write_text(line + "\n", encoding="utf-8")
+        assert any(_a_model_module(n)
+                   for n in _named_to_the_import_system(probe)), line
+
+
+def test_the_package_says_how_it_reaches_a_scientific_model():
+    """The package's docstring says what the test above holds, and no
+    longer that it imports no scientific model."""
+    doc = " ".join(ast.get_docstring(ast.parse(
+        (PKG / "__init__.py").read_text(encoding="utf-8"))).split())
+    assert "imports no scientific model" not in doc
+    for said in ("neural.source_surface_adsorption",
+                 "scientific.model.run_model",
+                 "No module here imports a model's own module",
+                 "only that source reaches the runner or the catalog"):
+        assert said in doc, said
+
+
+@pytest.mark.parametrize("pkg", [PKG / "neural", PKG / "neural" / "model"],
+                         ids=["neural", "model"])
+def test_the_package_names_every_module_it_holds(pkg):
+    """Each package's docstring lists its parts, a bulleted line naming
+    each: the list is the modules and subpackages the package holds."""
+    doc = ast.get_docstring(ast.parse(
+        (pkg / "__init__.py").read_text(encoding="utf-8")))
+    named = set(re.findall(r"^\* ``(\w+)``", doc, re.M))
+    held = {f.stem for f in pkg.glob("*.py") if f.stem != "__init__"}
+    held |= {d.name for d in pkg.iterdir() if (d / "__init__.py").is_file()}
+    assert named == held, sorted(named ^ held)
