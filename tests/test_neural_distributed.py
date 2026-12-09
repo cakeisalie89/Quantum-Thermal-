@@ -126,3 +126,26 @@ def test_rank_shares_are_disjoint_and_cover_whole_batches():
 def test_every_parameter_category_has_a_sharding_rule():
     from scientific_ai.neural.accounting import CATEGORIES
     assert set(CATEGORIES) <= set(par.SHARDING_RULES)
+
+
+def test_the_expert_parallel_layer_refuses_shared_experts_it_would_drop():
+    """AUD-146: the expert-parallel layer routes, dispatches and combines
+    the routed experts as network.moe does and never adds the shared
+    experts, so a configuration with any computed another function,
+    unremarked. It is refused."""
+    from dataclasses import replace
+
+    from scientific_ai.neural.model import network
+    dev = family.development()
+    cfg = replace(dev, moe=replace(dev.moe_block, num_shared_experts=1,
+                                   shared_hidden=16)).validate()
+    params, _ = network.init(cfg, jax.random.key(0))
+    mesh = jax.sharding.Mesh(np.array(jax.devices()[:1]), ("expert",))
+    h = jax.numpy.zeros((4, cfg.hidden_size), jax.numpy.float32)
+    mask = jax.numpy.ones((4,), bool)
+    with pytest.raises(par.PlanError, match="shared"):
+        par.expert_parallel_moe(params["layers"][0]["moe"], h, mask, cfg,
+                                mesh)
+    out = par.expert_parallel_moe(network.init(dev, jax.random.key(0))[0][
+        "layers"][0]["moe"], h, mask, dev, mesh)
+    assert out.shape == h.shape

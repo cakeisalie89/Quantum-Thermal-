@@ -5434,6 +5434,7 @@
      "tests/test_neural_accounting.py",
      "tests/test_neural_config.py",
      "tests/test_neural_model.py",
+     "tests/test_neural_training.py",
      "tests/test_no_enforcing_asserts.py"
     ]
    }
@@ -5679,6 +5680,7 @@
      "tools/mutations/neural_routing.json"
     ],
     "tests": [
+     "tests/test_neural_distributed.py",
      "tests/test_neural_meta.py",
      "tests/test_neural_model.py",
      "tests/test_neural_moe.py",

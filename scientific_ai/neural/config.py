@@ -33,6 +33,10 @@ decision taken in reduced precision can send a token to a different expert,
 which is a different computation, not a rounding of the same one -- and FP8
 is an ESTIMATION mode only (``estimates``): nothing here has been validated
 against a higher-precision reference in FP8, so no model is built in it.
+The context table has exactly one row per context of the token layout
+(``tokens.CONTEXTS``): the tokenizer writes a role's index in that list,
+and a lookup past the end of an embedding table is clamped to its last
+row, not refused -- a smaller table would embed one role as another.
 """
 from __future__ import annotations
 
@@ -40,6 +44,8 @@ import math
 from dataclasses import dataclass, field
 
 from scientific.identity import digest
+
+from . import tokens
 
 SCHEMA_VERSION = "scientific-moe-config/1"
 FAMILY = "scientific-feature-token-moe"
@@ -298,6 +304,11 @@ class ModelConfig:
         _pos_int("feature_vocab_size", self.feature_vocab_size)
         _pos_int("value_encoder_hidden", self.value_encoder_hidden)
         _pos_int("context_vocab_size", self.context_vocab_size)
+        if self.context_vocab_size != len(tokens.CONTEXTS):
+            raise ConfigError(
+                f"context_vocab_size {self.context_vocab_size} is not the "
+                f"token layout's {len(tokens.CONTEXTS)} contexts "
+                f"({', '.join(tokens.CONTEXTS)})")
         _pos_int("num_readout_tokens", self.num_readout_tokens)
         _nonneg_int("dense_ffn_hidden", self.dense_ffn_hidden)
         _nonneg_int("moe_layer_start", self.moe_layer_start)

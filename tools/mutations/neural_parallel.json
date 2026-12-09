@@ -1,6 +1,6 @@
 {
  "title": "Distributed software readiness on simulated devices (NF-1T)",
- "note": "NP1-NP5: the expert-parallel dispatch regrouped wrongly, a plan whose experts or layers do not divide accepted, a simulated profile allowed to claim hardware, data-parallel ranks given the same samples.",
+ "note": "NP1-NP5: the expert-parallel dispatch regrouped wrongly, a plan whose experts or layers do not divide accepted, a simulated profile allowed to claim hardware, data-parallel ranks given the same samples. AUD-146: the expert-parallel layer left out the shared experts without refusing a configuration that has them; NP6 attacks the refusal.",
  "suites": [
   "tests/test_neural_distributed.py"
  ],
@@ -39,6 +39,13 @@
    "find": "        if cfg.num_layers % s[\"pipeline\"]:\n",
    "replace": "        if False:\n",
    "rationale": "64 layers accepted into 24 pipeline stages"
+  },
+  {
+   "name": "NP6_shared_experts_left_out",
+   "path": "scientific_ai/neural/model/parallel.py",
+   "find": "    if m.num_shared_experts:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-146. a configuration with shared experts runs under expert parallelism without them"
   }
  ]
 }

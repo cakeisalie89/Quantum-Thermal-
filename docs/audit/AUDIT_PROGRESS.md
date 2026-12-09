@@ -10388,3 +10388,123 @@ Each of this pass's changes was written and reviewed as a diff.
 - An import whose module name is computed at run time is not read by the
   boundary test. The catalog itself loads every admitted model's module,
   by design.
+
+
+### Stage 5, fiftieth pass: the context table, the master weights and the expert-parallel layer (AUD-144 to AUD-146)
+
+The risk-ordered reading finishes the learned-model package: the
+configuration and the token layout against the network that reads them,
+the training step against the record it writes, and the expert-parallel
+layer against the layer it stands in for. It found AUD-144, AUD-145 and
+AUD-146, each latent: no member the repository builds or trains reaches
+it.
+
+Hosted CI at 2ab6f84, the forty-ninth pass's commit, was running when
+these records were written: 13 of its 42 check runs had completed by 10:01
+UTC on 9 December, each passed. At 6f9eeed, the forty-eighth's, 38 of 43
+had completed by then, each passed. At 86e6857, the forty-seventh's, all
+44 completed and passed, read at 09:22, and so they did at f03ff0f, the
+forty-sixth's, read at 08:55, every workflow run passing on its first
+attempt at each. Gate I is met at 86e6857 and f03ff0f, as at 06da721,
+961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb,
+8da72a5 and 27e95ec, and not at 7807fdc; at 6f9eeed and 2ab6f84 it is not
+claimed.
+
+**AUD-144 (P3), fixed.** The tokenizer writes each feature's context id as
+its role's index in `tokens.CONTEXTS` (INPUT, CONDITION and two reserved
+rows), and the network embeds it by a gather from a table of
+`context_vocab_size` rows.
+
+- `ModelConfig.validate` asked only that `context_vocab_size` be a
+  positive int.
+- A JAX gather past the end of a table is clamped to its last row, not
+  refused: under JAX 0.11.2, the version `uv.lock` pins, a gather of id 3
+  from a two-row table returned row 1. With a
+  table of one row, the CONDITION role was embedded as INPUT, unremarked.
+- A table of more rows carried parameters nothing reads, which the
+  accounting counts.
+- `tokens.py` said changing its numbers changes every parameter count,
+  because the accounting reads them from there. The accounting reads the
+  configuration's table size, which nothing tied to `CONTEXTS`.
+
+Both members have four rows, the layout's four. The configuration now
+refuses any other size, naming the contexts, and both docstrings say so.
+A test in `tests/test_neural_config.py` gives tables of 1, 2, 3 and 5
+rows; each validated at 2ab6f84.
+
+**AUD-145 (P3), fixed.** `train.py` said "Master weights and moments are
+float32", and the training record, from `TrainConfig.optimizer_dict()`,
+names float32 master weights. `make_step` computes each update in float32
+and writes it back in the parameters' own dtype, keeping no other copy:
+the parameters are the master weights.
+
+A member built in bfloat16, the profile the family plans its larger
+members in, would have trained with bfloat16 weights under a record
+naming float32 master weights. Every run made trains the development
+member, whose parameters are float32, so no record made is wrong.
+
+`make_step` now refuses parameters not in float32, and the docstring says
+the parameters are their own master weights. A test in
+`tests/test_neural_training.py` asks for a bfloat16 member's step; it was
+built at 2ab6f84.
+
+**AUD-146 (P3), fixed.** `network.moe` adds the shared experts' output to
+the routed experts' for every token. `expert_parallel_moe` routed,
+dispatched and combined the routed experts as it does, never added the
+shared ones, and refused no configuration that has them. Under expert
+parallelism such a configuration computed another function, unremarked.
+
+The distributed check compares the two layers on the development member,
+which has no shared expert; the flagship has none either. The layer now
+refuses a configuration with shared experts, and the module's docstring
+says it carries the routed experts only. A test in
+`tests/test_neural_distributed.py` gives it a member with one shared
+expert; it ran at 2ab6f84.
+
+**Mutations.** Each spec carries a measured weight, so the shard plan
+does not move.
+
+- In `neural_accounting`: NA21, a context table of any size; NA22, a
+  larger table taken.
+- In `neural_training`: NX8, parameters of any dtype trained.
+- In `neural_parallel`: NP6, shared experts left out.
+
+**Mutation runs.** On this pass's code, the three specifications were
+each run whole: `neural_accounting` killed 22 of 22 in 1 minute and 4
+seconds, `neural_training` 8 of 8 in 7 minutes and 13 seconds, and
+`neural_parallel` 6 of 6 in 9 minutes and 51 seconds.
+
+- NA21 was killed first by the one-row table, and NA22 by the five-row
+  one.
+- NX8 was killed by the test that a bfloat16 member's step is refused.
+- NP6 was killed by the test that the expert-parallel layer refuses a
+  member with a shared expert.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after each spec, verified by re-hashing.
+
+**Read.** In full, at 6f9eeed, each the same blob at 2ab6f84:
+
+- `scientific_ai/neural/config.py`, `tokens.py`, `model/network.py`,
+  `model/train.py` and `model/parallel.py`, where AUD-144 to AUD-146 were
+  found;
+- `scientific_ai/neural/solver.py` and `estimates.py`, with no defect
+  found in their code. Their docstrings are loose in two places, and no
+  figure depends on either:
+  - the solver gives the total's slope with a shared-expert share the
+    solve does not have, shared width being its own field;
+  - the estimates call the inference state one batch's activations,
+    where it is per-token bytes.
+- the three test files and the three specifications this pass extends.
+
+With them, every module of the learned-model package is read in full.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- The feature table is held to the schema by the pipeline, not by the
+  configuration, which knows no schema.
+- Training a member in bfloat16 needs a master copy this optimizer does
+  not have.
+- Shared experts under expert parallelism are not implemented.

@@ -190,3 +190,14 @@ def test_fp8_is_refused_with_the_reason_it_is_an_estimate_only(field):
     with pytest.raises(ConfigError, match="estimation mode"):
         replace(dev(), precision=PrecisionProfile(
             **{field: "float8_e4m3"})).validate()
+
+
+# AUD-144: the tokenizer writes a role's index in tokens.CONTEXTS, and an
+# embedding lookup past the end of the table is clamped to its last row, not
+# refused. A table of another size would embed one role as another, or carry
+# rows nothing reads; nothing held the configuration to the token layout.
+
+@pytest.mark.parametrize("rows", [1, 2, 3, 5])
+def test_the_context_table_is_the_token_layouts(rows):
+    with pytest.raises(ConfigError, match="context_vocab_size"):
+        replace(dev(), context_vocab_size=rows).validate()

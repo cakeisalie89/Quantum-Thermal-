@@ -9102,18 +9102,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-144"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob ea4f9df, the same at 2ab6f84), all 405 lines: a member's configuration and its refusals -- positive ints, the attention width equal to the hidden size, kv heads dividing the heads, top_k within the experts, a shared width and count together, a dense width only with a dense layer and MoE placement only with a MoE, the heads and their bounds, FP8 and a reduced-precision router -- its dictionary, strict reader and digest; its context table held to nothing but being positive (AUD-144); at 2ab6f84 the context table held to the token layout's contexts by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "ea4f9df6a37aa79022f2450ede72e25613df9232",
-   "note": "not yet examined",
+   "new_blob": "c90d5c532561ba7a4083f2a30e2b5048e4873132",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/config.py",
-   "reviewed_blob": null,
-   "sha256": "1b57428e05456d18706a9130d64c83a8447a13eaead27dff26f4b3afa115065c",
-   "size": 18382,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "c90d5c532561ba7a4083f2a30e2b5048e4873132",
+   "sha256": "4d69b83dd0c7d96c7291b2cacbda099629becef6dcd228b7c4a77cef81f4155f",
+   "size": 18972,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9168,16 +9170,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 722e3db, the same at 2ab6f84), all 242 lines: the memory, FLOP and communication estimates, each labelled an estimate and returned with its assumptions. Two sentences of its docstring are loose -- the inference state is per-token activation bytes, not one batch's, and the activation list omits one hidden-width vector the formula counts -- and no figure depends on either. No defect found in its code",
    "mode": "100644",
    "new_blob": "722e3db208b29546229397048cebca92c98777db",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/estimates.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "722e3db208b29546229397048cebca92c98777db",
    "sha256": "a84f9b1446471e8897091cd8de66d1d8cbfe3531dbca9e301740589bfcae099b",
    "size": 9942,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9312,34 +9314,38 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-144"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob ccfd34c, the same at 2ab6f84), all 510 lines: the parameter paths and their categories, the seeded initialisation and its allocation guard, the embedding, attention masked on its keys, the float32 router, the GShard-order dispatch with every dropped choice counted, the MoE layer and its statistics, the forward pass, the bounded heads and the reconstruction. Its embedding gathers context ids from a table of the configuration's size, which a lookup past the end clamps: AUD-144's exposure, closed now by the configuration. No defect found in it otherwise",
    "mode": "100644",
    "new_blob": "ccfd34c0fe042f3ce7e9852f76990f18d8eff737",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/model/network.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "ccfd34c0fe042f3ce7e9852f76990f18d8eff737",
    "sha256": "fe6137c728427af33ad77986e4aa690e6227d9233d69b77824f77503b8735f6f",
    "size": 20995,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-146"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 56336dd, the same at 2ab6f84), all 208 lines: the execution profiles, the plan and its divisibility checks, the expert owners and sharding rules, the per-rank partition of the data, and the expert-parallel layer, which left out the shared experts without refusing a configuration that has them (AUD-146); at 2ab6f84 the expert-parallel layer made to refuse shared experts by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "56336dd17ee869e44aa7d31363702eef703fd991",
-   "note": "not yet examined",
+   "new_blob": "03f0135c5c760a2fad1ea868d7234d17cf3a8f6e",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/model/parallel.py",
-   "reviewed_blob": null,
-   "sha256": "bdc8696121c3df5b4786440b77f493d515624697439cf0eb9b36d03ead122c30",
-   "size": 9054,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "03f0135c5c760a2fad1ea868d7234d17cf3a8f6e",
+   "sha256": "2174de77d381e15c59be475ebd3183ae30cc4d63635b00e5c83a02ebda9bcb4e",
+   "size": 9421,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9362,18 +9368,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-145"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 3acd8b7, the same at 2ab6f84), all 297 lines: the objective, Adam with bias correction, global-norm clipping, the warm-up and cosine schedule, gradient accumulation and its stated effect on the load-balancing term, the jitted step, the data order and its resume position, and the fail-closed loop; its docstring and the training record named float32 master weights while the step keeps no copy (AUD-145); at 2ab6f84 make_step made to refuse parameters not in float32, and its docstring to say the parameters are their own master weights, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "3acd8b71cced738ed12faecf11dcc73970933a89",
-   "note": "not yet examined",
+   "new_blob": "a5abeab6eed257e06d6ce1c074f30f6c63376e4b",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/model/train.py",
-   "reviewed_blob": null,
-   "sha256": "3407a5fb95dd2c9bbb4e43fdf2fc86ccf56e9cd8ce00bcc92e04d09f7d7a40c1",
-   "size": 12332,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "a5abeab6eed257e06d6ce1c074f30f6c63376e4b",
+   "sha256": "f6a730bd5c095bdf6faf98eec4d3ed61975c5866cda88c50e6e25a5550324649",
+   "size": 13056,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9396,16 +9404,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 1bb6f51, the same at 2ab6f84), all 182 lines: the budget target and its validation, the affine solve over expert width then top_k with every candidate recorded and the choice made by exact count, the range refusal and the solve record's digest check. Its docstring gives the total's slope with a shared-expert share the solve does not have, shared width being its own field; the code's slope and the record's are exact. No defect found in its code",
    "mode": "100644",
    "new_blob": "1bb6f51465cf798ca60bf746f152c8d0085f7b58",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/solver.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "1bb6f51465cf798ca60bf746f152c8d0085f7b58",
    "sha256": "33d1a77f9a87592fc83aecd8d535aff0ea17e97a97c0843bd2a3a5b30c1844d3",
    "size": 8209,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9444,18 +9452,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-144"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob ad9d4f0, the same at 2ab6f84), all 45 lines: the token layout -- the value channels, the log-magnitude scale, validity, the contexts, the base dimensions -- and its sentence that the accounting reads them from here, which held for all but the contexts (AUD-144); at 2ab6f84 its docstring made to say the configuration's context table is held to the contexts, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "ad9d4f0e723ca7d21ae245b0337ca9847e4d34a8",
-   "note": "not yet examined",
+   "new_blob": "892ebbe12545d4cbf3c544b4ed8112c7cdf729cd",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/tokens.py",
-   "reviewed_blob": null,
-   "sha256": "9de7217c28e86e3bd056149bcd647f151c2c7c0171bf9078e790a66dfc1a9fc2",
-   "size": 2113,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "892ebbe12545d4cbf3c544b4ed8112c7cdf729cd",
+   "sha256": "bb11c71f943bd7781da0648a17e6a46a4fdbeba6526255d243f86dce39373ef8",
+   "size": 2218,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -12664,18 +12674,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-144"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob ac07d2a, the same at 2ab6f84), all 192 lines: the configuration's refusals, its round trip and digest, the budget target and the solver's refusal, and the legal dimensions by property; at 2ab6f84 the tests of AUD-144, failing at 2ab6f84, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "ac07d2aab9af0de5ff0e711a524ab90d94db52fe",
-   "note": "not yet examined",
+   "new_blob": "47dc882e2fa2a27dfaa7b1b2ff32a48becad3cc9",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_neural_config.py",
-   "reviewed_blob": null,
-   "sha256": "699d9eb82eee3bb0b5bc9142709bf999f84cd45079d9036bc9db0f51e8e70461",
-   "size": 6783,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "47dc882e2fa2a27dfaa7b1b2ff32a48becad3cc9",
+   "sha256": "e5425b10b491c4dda7c56cf02fc9362eb1082c935f7d1e4af394219382f4fd3a",
+   "size": 7314,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -12696,18 +12708,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-146"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 173e509, the same at 2ab6f84), all 128 lines: the simulated-device report and its checks, that it claims no hardware, the plans' divisibility, the profiles, the rank shares and the sharding rules; at 2ab6f84 the test of AUD-146, failing at 2ab6f84, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "173e50954547070632f5e6dac3c6e9bcc02ba8d9",
-   "note": "not yet examined",
+   "new_blob": "0c4cc5ed2b107a305854c3bd5f3b26a00c53614d",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_neural_distributed.py",
-   "reviewed_blob": null,
-   "sha256": "d8493b8e2980f87cf0b6ee37c3df1d6c6a1c62be452a4a0358cf427ac0a7643c",
-   "size": 5248,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "0c4cc5ed2b107a305854c3bd5f3b26a00c53614d",
+   "sha256": "d907c8b052a5140c4ff68053869ca379ded0592d18bd0700c520a8a4db099fde",
+   "size": 6376,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -12832,18 +12846,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-145"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 73b338f, the same at 2ab6f84), all 264 lines: the development pipeline end to end on a synthetic fixture -- the documents and their chain, bitwise reproducibility and the exact resume, the evaluation, the training record -- the fail-closed step, the resume's checks, the data order, the training configuration's refusals, bias-corrected Adam and accumulation; at 2ab6f84 the test of AUD-145, failing at 2ab6f84, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "73b338ff942beff4d395daf56f1e35c819c2026b",
-   "note": "not yet examined",
+   "new_blob": "3ade1e2341d8e3e2feda8775c45bfc9bfb6f7732",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_neural_training.py",
-   "reviewed_blob": null,
-   "sha256": "3a2254d084648f63fb0d763bd4423cbccd364b93dde3658bf016c7fc5cadf4bd",
-   "size": 11741,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "3ade1e2341d8e3e2feda8775c45bfc9bfb6f7732",
+   "sha256": "e9d62f57b85f185fa60f3637e761de9ae1bb865a39791c2ac1921550b95a1435",
+   "size": 12506,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16595,18 +16611,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-144"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 046079f, the same at 2ab6f84), all 150 lines: its title, note, suites and NA1 to NA20; at 2ab6f84 NA21 and NA22 written by the audit (AUD-144), reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "046079f1b1c23da6209949f4355a974ffee2bdc0",
-   "note": "not yet examined",
+   "new_blob": "3e26dfe4492ba3e9965dc9d1405f43f465a27724",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/neural_accounting.json",
-   "reviewed_blob": null,
-   "sha256": "b270d0d506bc272aad485959f000641b48e612fbfe9fde46c91b10262ab12bae",
-   "size": 6322,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "3e26dfe4492ba3e9965dc9d1405f43f465a27724",
+   "sha256": "0ded6831686afd1322e341250a39ff41db80568cce05effcc3d483dc5d198f39",
+   "size": 7111,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16647,18 +16665,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-146"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob 35d65fa, the same at 2ab6f84), all 44 lines: its title, note, suites and NP1 to NP5; at 2ab6f84 NP6 written by the audit (AUD-146), reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "35d65fa7e7dc897cb05ad5c664fd9cd67e51e75b",
-   "note": "not yet examined",
+   "new_blob": "eda3430dbcdf70e5951af1b0241b15153149fcde",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/neural_parallel.json",
-   "reviewed_blob": null,
-   "sha256": "17fec2fb1cefde6dc318daec4fbf28746258c48bf24a30bb75d240aaeef5e0c8",
-   "size": 1895,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "eda3430dbcdf70e5951af1b0241b15153149fcde",
+   "sha256": "3952cd9563c087f575ed5bc848a473c5e680d2d6e970f4bb30e9857424a09b80",
+   "size": 2319,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16695,18 +16715,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-145"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 6f9eeed (blob ca4815d, the same at 2ab6f84), all 58 lines: its title, note, suites and NX1 to NX7; at 2ab6f84 NX8 written by the audit (AUD-145), reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "ca4815d9569be9263f981620f5d1445b755fecc3",
-   "note": "not yet examined",
+   "new_blob": "c466725f8cce1df76e9af7b3fe2cecf951545c7e",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/neural_training.json",
-   "reviewed_blob": null,
-   "sha256": "5e41c9b97065e3830338d894a675037eaa6a04bdbf63d250248c61ec84e1400d",
-   "size": 2488,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "c466725f8cce1df76e9af7b3fe2cecf951545c7e",
+   "sha256": "05674c683fbcdd9fdaee103b79dc3ab2ee131ce72d32d725d0e76d57ba688f96",
+   "size": 2943,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

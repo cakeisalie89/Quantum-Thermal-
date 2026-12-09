@@ -26,6 +26,8 @@ claimed.
 Capacity under expert parallelism is per SOURCE device (each device's
 tokens get ``capacity`` slots per expert), the usual grouping; with
 ``capacity_factor=None`` nothing drops in either form and the outputs agree.
+Shared experts are not carried by the expert-parallel layer: a
+configuration that has any is refused, not computed without them.
 """
 from __future__ import annotations
 
@@ -171,6 +173,10 @@ def expert_parallel_moe(p, h, token_mask, cfg: ModelConfig, mesh, *,
     e = m.num_experts
     if e % ep:
         raise PlanError(f"{e} experts over {ep} devices")
+    if m.num_shared_experts:
+        raise PlanError(f"{cfg.variant}: {m.num_shared_experts} shared "
+                        "expert(s) -- this layer carries the routed experts "
+                        "only, and would leave them out")
 
     def local(router, gate, up, down, h_loc, mask_loc):
         t, d = h_loc.shape

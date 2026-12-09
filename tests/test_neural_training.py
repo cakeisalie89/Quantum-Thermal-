@@ -262,3 +262,17 @@ def test_accumulated_gradients_equal_the_full_batch_for_a_mean_loss():
                     jax.tree_util.tree_leaves(g4)):
         assert np.allclose(np.asarray(a), np.asarray(c), rtol=1e-4,
                            atol=1e-7)
+
+
+def test_training_refuses_parameters_it_cannot_keep_as_its_record_says():
+    """AUD-145: each update is computed in float32 and written back in the
+    parameters' dtype, with no float32 copy kept, and the training record
+    names float32 master weights. A member built in bfloat16 is refused,
+    not trained in a precision its record would misstate."""
+    from scientific_ai.neural.config import PrecisionProfile
+    cfg = replace(family.development(),
+                  precision=PrecisionProfile("bfloat16", "bfloat16"))
+    tc = train.TrainConfig(steps=5, batch_size=8, warmup_steps=1)
+    with pytest.raises(train.TrainingRefused, match="float32 master"):
+        train.make_step(cfg, tc)
+    assert train.make_step(family.development(), tc) is not None

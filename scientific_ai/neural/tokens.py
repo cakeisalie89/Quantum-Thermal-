@@ -26,8 +26,9 @@ validity MISSING: the model is told the value is absent instead of being
 handed a number nobody measured.
 
 Changing any of these numbers changes every parameter count and every
-checkpoint: they are part of the family, and the accounting reads them from
-here.
+checkpoint: they are part of the family. The accounting reads them from
+here, and a configuration's context table is held to ``CONTEXTS``, one row
+each (``config.ModelConfig.validate``).
 """
 from __future__ import annotations
 

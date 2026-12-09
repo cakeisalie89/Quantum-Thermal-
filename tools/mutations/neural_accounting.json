@@ -1,6 +1,6 @@
 {
  "title": "Exact parameter accounting, configuration validation and the budget solver (NF-1T)",
- "note": "NA1-NA20: the counts a 1T claim rests on -- off by one, shared or tied or buffer parameters mis-counted, all experts counted as active, a routing profile's top_k ignored -- and the configuration and solver refusals that keep an illegal or out-of-range architecture from being named.",
+ "note": "NA1-NA20: the counts a 1T claim rests on -- off by one, shared or tied or buffer parameters mis-counted, all experts counted as active, a routing profile's top_k ignored -- and the configuration and solver refusals that keep an illegal or out-of-range architecture from being named. AUD-144: a configuration's context table was held to nothing but being positive; NA21 and NA22 attack its check against the token layout.",
  "suites": [
   "tests/test_neural_accounting.py",
   "tests/test_neural_config.py"
@@ -145,6 +145,20 @@
    "find": "    train = 3 * fwd\n",
    "replace": "    train = 2 * fwd\n",
    "rationale": "training FLOPs without the second backward matmul"
+  },
+  {
+   "name": "NA21_the_context_table_any_size",
+   "path": "scientific_ai/neural/config.py",
+   "find": "        if self.context_vocab_size != len(tokens.CONTEXTS):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-144. a context table of any size validates, and a role past its end is embedded as another"
+  },
+  {
+   "name": "NA22_a_larger_context_table_taken",
+   "path": "scientific_ai/neural/config.py",
+   "find": "        if self.context_vocab_size != len(tokens.CONTEXTS):\n",
+   "replace": "        if self.context_vocab_size < len(tokens.CONTEXTS):\n",
+   "rationale": "AUD-144. a table with rows no role reads validates"
   }
  ]
 }

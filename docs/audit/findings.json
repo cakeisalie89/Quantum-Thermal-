@@ -4727,6 +4727,97 @@
    "mutations": [
     "tools/mutations/neural_authority.json: NU32 to NU38"
    ]
+  },
+  {
+   "id": "AUD-144",
+   "title": "A configuration's context table was held to nothing but being positive, while the tokenizer writes a role's index in the token layout's contexts and a lookup past the table's end is clamped to its last row",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "scientific_ai/neural/config.py",
+     "lines": "ModelConfig.validate"
+    },
+    {
+     "path": "scientific_ai/neural/tokens.py",
+     "lines": "docstring"
+    }
+   ],
+   "behavior": "The tokenizer writes each feature's context id as its role's index in tokens.CONTEXTS (INPUT 0, CONDITION 1, two reserved rows), and the network embeds it by a gather from a table of context_vocab_size rows. ModelConfig.validate asked only that context_vocab_size be a positive int, and a JAX gather past the end of a table is clamped to its last row, not refused: with a table of one row the CONDITION role was embedded as INPUT, unremarked, and a table of more rows carried parameters nothing reads, which the accounting counts. tokens.py said changing its numbers changes every parameter count because the accounting reads them from there; the accounting reads the configuration's table size, which nothing tied to CONTEXTS. Both members have four rows, the layout's four.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): the configuration refuses what the network cannot build as the tokenizer reads it.",
+   "mechanism": "A table size declared twice, in the token layout and in the configuration, and held equal by nothing; a gather that clamps. Found reading config.py, tokens.py and network.py's embedding against each other, and confirmed by gathering past a table's end.",
+   "reproduction": "tests/test_neural_config.py::test_the_context_table_is_the_token_layouts, failing at 2ab6f84",
+   "observed": "At 2ab6f84, configurations with context tables of 1, 2, 3 and 5 rows each validated. Under JAX 0.11.2, the version uv.lock pins, a gather of id 3 from a two-row table returned row 1.",
+   "expected": "A configuration whose context table is not one row per context of the token layout is refused.",
+   "correction": "ModelConfig.validate refuses a context_vocab_size other than len(tokens.CONTEXTS), naming the contexts, and the docstrings of config.py and tokens.py say so.",
+   "regression_tests": [
+    "tests/test_neural_config.py::test_the_context_table_is_the_token_layouts[1]",
+    "tests/test_neural_config.py::test_the_context_table_is_the_token_layouts[2]",
+    "tests/test_neural_config.py::test_the_context_table_is_the_token_layouts[3]",
+    "tests/test_neural_config.py::test_the_context_table_is_the_token_layouts[5]"
+   ],
+   "residual_risk": "The feature table is held to the schema by the pipeline, not by the configuration, which knows no schema.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_accounting.json: NA21 and NA22"
+   ]
+  },
+  {
+   "id": "AUD-145",
+   "title": "Training kept no float32 master copy of its parameters while its docstring and the training record name float32 master weights",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "scientific_ai/neural/model/train.py",
+     "lines": "docstring, make_step"
+    }
+   ],
+   "behavior": "train.py said 'Master weights and moments are float32', and TrainConfig.optimizer_dict(), which the pipeline writes into the training manifest, names master_dtype float32. make_step computes each update in float32 and writes it back in the parameters' own dtype, keeping no other copy: the parameters are the master weights. A member built in bfloat16, the profile the family plans its larger members in, would train with bfloat16 weights, each update rounded to bfloat16, under a record naming float32 master weights. Every run made trains the development member, whose parameters are float32, so no record made is wrong.",
+   "invariant": "A record states what was done and no more.",
+   "mechanism": "An optimizer description written for the plan, the code written for the float32 member. Found reading train.py against the training manifest it describes.",
+   "reproduction": "tests/test_neural_training.py::test_training_refuses_parameters_it_cannot_keep_as_its_record_says, failing at 2ab6f84",
+   "observed": "At 2ab6f84, make_step built a training step for the development member in bfloat16 without remark.",
+   "expected": "Training refuses parameters it would not keep as its record says.",
+   "correction": "make_step refuses a configuration whose parameters are not float32 (TrainingRefused), and the docstring says the parameters are their own master weights.",
+   "regression_tests": [
+    "tests/test_neural_training.py::test_training_refuses_parameters_it_cannot_keep_as_its_record_says"
+   ],
+   "residual_risk": "Training a member in bfloat16 needs a master copy this optimizer does not have; the estimates of training state already count one.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_training.json: NX8"
+   ]
+  },
+  {
+   "id": "AUD-146",
+   "title": "The expert-parallel layer left out the shared experts without refusing a configuration that has them",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "scientific_ai/neural/model/parallel.py",
+     "lines": "expert_parallel_moe"
+    }
+   ],
+   "behavior": "network.moe adds the shared experts' output to the routed experts' for every token. expert_parallel_moe routes, dispatches and combines the routed experts as it does and never adds the shared ones, and refused no configuration that has them: under expert parallelism such a configuration computed another function, unremarked. The distributed check compares the two layers on the development member, which has no shared expert, as the flagship has none.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): a layer computes the function its configuration names, or refuses.",
+   "mechanism": "A second implementation of one layer that covers the configurations checked, not the configurations accepted. Found reading parallel.py against network.moe.",
+   "reproduction": "tests/test_neural_distributed.py::test_the_expert_parallel_layer_refuses_shared_experts_it_would_drop, failing at 2ab6f84",
+   "observed": "At 2ab6f84, expert_parallel_moe ran a configuration with one shared expert and returned an output without it.",
+   "expected": "The expert-parallel layer refuses a configuration with shared experts.",
+   "correction": "expert_parallel_moe refuses a configuration with shared experts (PlanError), and the module's docstring says the layer carries the routed experts only.",
+   "regression_tests": [
+    "tests/test_neural_distributed.py::test_the_expert_parallel_layer_refuses_shared_experts_it_would_drop"
+   ],
+   "residual_risk": "Shared experts under expert parallelism are not implemented; a member that needs them needs that first.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_parallel.json: NP6"
+   ]
   }
  ]
 }

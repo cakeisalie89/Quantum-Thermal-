@@ -1,6 +1,6 @@
 {
  "title": "Training, resume and the development pipeline (NF-1T)",
- "note": "NX1-NX7: a non-finite step that does not stop the run, a resume from the wrong step, a data order not tied to its epoch, Adam without bias correction, accumulated gradients not averaged, an exact resume with no parent, statistics never put in the checkpoint.",
+ "note": "NX1-NX7: a non-finite step that does not stop the run, a resume from the wrong step, a data order not tied to its epoch, Adam without bias correction, accumulated gradients not averaged, an exact resume with no parent, statistics never put in the checkpoint. AUD-145: training kept no float32 master copy while its record named one; NX8 attacks the refusal of parameters not in float32.",
  "suites": [
   "tests/test_neural_training.py"
  ],
@@ -53,6 +53,13 @@
    "find": "            parent_ckpt=a_digest, completion=\"COMPLETED\", history=rb_hist,\n",
    "replace": "            parent_ckpt=None, completion=\"COMPLETED\", history=rb_hist,\n",
    "rationale": "a resumed run that names no checkpoint"
+  },
+  {
+   "name": "NX8_parameters_of_any_dtype_trained",
+   "path": "scientific_ai/neural/model/train.py",
+   "find": "    if cfg.precision.param_dtype != \"float32\":\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-145. a member built in bfloat16 is trained with no float32 master copy while its record names one"
   }
  ]
 }

@@ -18,7 +18,12 @@ Adam (beta1 0.9, beta2 0.999, eps 1e-8) with bias correction, written out
 here so its arithmetic is in the repository; the global gradient norm is
 clipped to ``clip_norm`` so one extreme batch cannot take one extreme step;
 the learning rate warms up linearly, then decays by a cosine to
-``min_lr_ratio`` of its peak. Master weights and moments are float32.
+``min_lr_ratio`` of its peak. The moments are float32, and the parameters
+are their own master weights: each update is computed in float32 and
+written back in the parameters' dtype, with no separate copy kept. So a
+configuration whose parameters are not float32 is refused
+(:class:`TrainingRefused`), not trained in a precision the training record,
+which names float32 master weights, would misstate.
 
 THE DATA ORDER
 
@@ -51,6 +56,10 @@ LOG_2PI = math.log(2 * math.pi)
 
 class TrainingAborted(RuntimeError):
     pass
+
+
+class TrainingRefused(ValueError):
+    """A configuration this optimizer cannot train as its record says."""
 
 
 @dataclass(frozen=True)
@@ -191,6 +200,11 @@ def make_step(cfg: ModelConfig, tc: TrainConfig):
     metrics)``; with gradient accumulation the batch is split into equal
     micro-batches whose gradients are averaged."""
     jax, jnp = require()
+    if cfg.precision.param_dtype != "float32":
+        raise TrainingRefused(
+            f"{cfg.variant}: parameters in {cfg.precision.param_dtype} -- "
+            "this optimizer keeps no float32 master copy, and the training "
+            "record names float32 master weights")
     n_micro = tc.gradient_accumulation
 
     def step(params, opt, buffers, batch, y):
