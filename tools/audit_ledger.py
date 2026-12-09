@@ -214,7 +214,10 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # AUD-095 to AUD-097, AUD-100).
                "tests/test_agent_writers.py",
                # The PR inventory's credit rule, mutated (AUD-135).
-               "tools/mutations/pr_inventory.json")
+               "tools/mutations/pr_inventory.json",
+               # What tools/neural.py verify derives again, mutated
+               # (AUD-138).
+               "tools/mutations/neural_evidence.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

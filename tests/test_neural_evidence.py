@@ -5,10 +5,10 @@ the governed development dataset, the training, resume and checkpoint
 manifests, the final checkpoint's bytes, the evaluation, the architecture
 manifests and meta validations, the distributed report and the claims.
 Nothing here trusts those files: ``verify`` re-solves the budget, re-traces
-the ~1T configuration abstractly, re-checks every digest link, reloads the
-checkpoint and recomputes the claims in a fresh authority history -- the
-same command the CI runs. The tests below then pin what the evidence must
-never say.
+the ~1T configuration and the development member abstractly, re-derives the
+family table, re-checks every digest link, reloads the checkpoint and
+recomputes the claims in a fresh authority history -- the same command the
+CI runs. The tests below then pin what the evidence must never say.
 """
 from __future__ import annotations
 
@@ -99,3 +99,115 @@ def test_no_learned_record_was_accepted():
 @pytest.mark.parametrize("key", ["evaluation"])
 def test_every_learned_output_is_a_non_authoritative_prediction(key):
     assert _read(key)["semantics"] == list(manifests.PREDICTION_SEMANTICS)
+
+
+# ---- AUD-138: what verify derives again --------------------------------------
+#
+# The status's scale ladder is rendered from the family table, and the
+# claims read each meta report's trace, routing, guard and refusal. verify
+# derived neither the table nor the development member's report again, and
+# held the flagship's report to its counts and result alone; the table's
+# trained flags were written by hand. Each case below plants a document,
+# re-derives what follows from it as the tool's own commands would, and
+# runs verify. The committed documents follow from a fresh derivation:
+# test_the_committed_evidence_re_derives holds them.
+
+def _plant(monkeypatch, tmp_path, key, doc):
+    """``doc`` in place of the committed document ``key``, for this test."""
+    p = tmp_path / Path(neural.F[key]).name
+    p.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n",
+                 encoding="utf-8")
+    monkeypatch.setitem(neural.F, key, p)
+
+
+def _restate_status(monkeypatch, tmp_path):
+    """The status written again from the documents as they now stand, as
+    ``tools/neural.py status`` writes it, so that it follows from them."""
+    from scientific_ai.neural import status
+    st = neural.build_status()
+    _plant(monkeypatch, tmp_path, "status", st)
+    md = tmp_path / "SCIENTIFIC_AI_STATUS.md"
+    md.write_text(status.render(st), encoding="utf-8")
+    monkeypatch.setitem(neural.F, "status_md", md)
+    return st
+
+
+def _verify(capsys):
+    rc = neural.cmd_verify(None)
+    out = capsys.readouterr().out
+    return rc, [line.strip()[len("PROBLEM: "):] for line in out.splitlines()
+                if line.strip().startswith("PROBLEM: ")]
+
+
+def test_verify_refuses_a_family_table_a_fresh_derivation_does_not_give(
+        monkeypatch, tmp_path, capsys):
+    """A rung no run trained, said to be trained in the family table, with
+    the status restated over it: the status's ladder said the rung was
+    trained, and verify passed."""
+    fam = _read("family")
+    assert fam["rungs"][0]["trained"] is False
+    fam["rungs"][0]["trained"] = True
+    _plant(monkeypatch, tmp_path, "family", fam)
+    st = _restate_status(monkeypatch, tmp_path)
+    assert st["scale_ladder"][0]["trained"] is True
+    rc, problems = _verify(capsys)
+    assert (rc, problems) == (1, [
+        "docs/neural/architecture_family.json does not follow from the "
+        "evidence: tools/neural.py architecture"])
+
+
+@pytest.mark.parametrize("meta_key, manifest_key", [
+    ("dev_meta", "dev_manifest"), ("flagship_meta", "flagship_manifest")],
+    ids=["development", "flagship"])
+def test_verify_refuses_a_meta_report_a_fresh_validation_does_not_give(
+        meta_key, manifest_key, monkeypatch, tmp_path, capsys):
+    """A meta report whose forward pass resolved to a shape its
+    configuration does not give, the model manifest's claim status
+    re-derived over it as ``rederive`` does and the status restated: the
+    report still made the architecture meta-validated, and verify passed."""
+    from scientific_ai.neural import family, solver
+    rep = _read(meta_key)
+    assert rep["forward"]["traced"] is True
+    rep["forward"]["mean"] = [rep["forward"]["batch"], 99]
+    _plant(monkeypatch, tmp_path, meta_key, rep)
+    dev = family.development()
+    if manifest_key == "dev_manifest":
+        cfg, solve, members = dev, None, ()
+    else:
+        solve = family.solve_flagship()
+        cfg, members = solver.config_from(solve), (dev.digest(),)
+    man = neural._rederived_manifest(manifest_key, cfg, solve, members)
+    assert man["claim_status"]["claims"]["ARCHITECTURE_META_VALIDATED"][
+        "holds"] is True
+    _plant(monkeypatch, tmp_path, manifest_key, man)
+    _restate_status(monkeypatch, tmp_path)
+    rc, problems = _verify(capsys)
+    which = "development" if meta_key == "dev_meta" else "flagship"
+    assert rc == 1 and len(problems) == 1, problems
+    assert problems[0].startswith(
+        f"the committed {which} meta report differs from a fresh one")
+
+
+def test_the_family_table_says_trained_only_where_a_run_of_it_completed(
+        monkeypatch, tmp_path):
+    """``architecture`` wrote the development member as trained and every
+    rung as not, by hand. Over evidence holding no run of the development
+    member and a completed run of the 50m rung at its own count, the table
+    still said the member was trained and the rung was not."""
+    rung = _read("family")["rungs"][0]
+    run = dict(_read("training"),
+               model_configuration_digest=rung["config_digest"],
+               parameter_count=rung["trainable_parameters"])
+    assert manifests.problems(run) == [] and run["completion_state"] == \
+        "COMPLETED"
+    for key in ("dev_meta", "flagship_meta", "dev_manifest",
+                "flagship_manifest", "family"):
+        monkeypatch.setitem(neural.F, key, tmp_path / Path(neural.F[key]).name)
+    for key in ("training_resume_a", "training_resume_b"):
+        monkeypatch.setitem(neural.F, key, tmp_path / f"absent_{key}.json")
+    _plant(monkeypatch, tmp_path, "training", run)
+    assert neural.cmd_architecture(None) == 0
+    fam = json.loads(neural.F["family"].read_text(encoding="utf-8"))
+    assert fam["development"]["trained"] is False
+    assert [r["trained"] for r in fam["rungs"]] == \
+        [r["rung"] == rung["rung"] for r in fam["rungs"]]

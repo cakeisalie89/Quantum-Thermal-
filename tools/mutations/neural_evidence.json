@@ -1,0 +1,51 @@
+{
+  "title": "The learned-model evidence: what verify derives again",
+  "note": "AUD-138. tools/neural.py verify re-derives the committed learned-model evidence and compares it, the CI step. It never derived again the family table the status's scale ladder renders, nor the development member's meta report the claims read, and held the flagship's meta report to its counts and result alone; the family table's trained flags were written by hand. NE1 to NE6 attack the three comparisons, what the comparison of a meta report leaves out, and the trained flags derived from the evidence.",
+  "suites": [
+    "tests/test_neural_evidence.py"
+  ],
+  "mutations": [
+    {
+      "name": "NE1_the_family_table_is_not_derived_again",
+      "path": "tools/neural.py",
+      "find": "    need(read_json(F[\"family\"]) == family_document(ev),\n",
+      "replace": "    need(True or read_json(F[\"family\"]) == family_document(ev),\n",
+      "rationale": "AUD-138. a family table saying a rung no run trained was trained reaches the status's scale ladder, and verify passes"
+    },
+    {
+      "name": "NE2_the_development_meta_report_is_not_compared",
+      "path": "tools/neural.py",
+      "find": "    need(meta_as_derived(read_json(F[\"dev_meta\"]))\n",
+      "replace": "    need(True or meta_as_derived(read_json(F[\"dev_meta\"]))\n",
+      "rationale": "AUD-138. a development meta report whose trace no fresh validation gives meta-validates the architecture, and verify passes"
+    },
+    {
+      "name": "NE3_the_flagship_meta_report_is_not_compared",
+      "path": "tools/neural.py",
+      "find": "    need(meta_as_derived(read_json(F[\"flagship_meta\"]))\n",
+      "replace": "    need(True or meta_as_derived(read_json(F[\"flagship_meta\"]))\n",
+      "rationale": "AUD-138. a flagship meta report whose trace no fresh validation gives meta-validates the flagship, and verify passes"
+    },
+    {
+      "name": "NE4_the_trace_is_left_out_as_if_the_host_measured_it",
+      "path": "tools/neural.py",
+      "find": "    out.pop(\"framework\", None)\n",
+      "replace": "    out.pop(\"framework\", None)\n    out.pop(\"forward\", None)\n",
+      "rationale": "AUD-138. the forward trace is dropped from the comparison with the framework versions, and a report of shapes the configuration does not give is taken as derived"
+    },
+    {
+      "name": "NE5_the_development_member_is_trained_by_hand",
+      "path": "tools/neural.py",
+      "find": "            \"trained\": trained_here(dev, ev)},\n",
+      "replace": "            \"trained\": True},\n",
+      "rationale": "AUD-138. the family table says the development member was trained over evidence that holds no run of it"
+    },
+    {
+      "name": "NE6_every_rung_is_untrained_by_hand",
+      "path": "tools/neural.py",
+      "find": "            \"trained\": trained_here(cfg, ev)})\n",
+      "replace": "            \"trained\": False})\n",
+      "rationale": "AUD-138. the family table says the 50m rung was not trained over evidence holding a completed run of it at its own count"
+    }
+  ]
+}

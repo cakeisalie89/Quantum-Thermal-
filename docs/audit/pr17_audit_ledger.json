@@ -94,15 +94,15 @@
     "AUD-074"
    ],
    "kind": "workflow",
-   "method": "read at 0afa231, every line but the generated shard matrix's spec lists, which tools/mutation_shards.py --check holds to --emit: the triggers, default-deny, the NF-1T requirement, the namespace probe and its sysctl, the lint over git's file list and its count, the type check, every committed verifier and recorded-result check, the agent suites, the identity inventory, the model check, the TLA+ step with its pinned jar, the collection check, the corpus allowlist, the long horizon, the fuzz floors, the governed rules and their auditor, and the tree checks after every step that runs code; the shards' timeout, run and git-checked tree; the aggregate, red unless every shard succeeded; the full suite with history; the dispatch-sensitivity job with its own check that the dispatch changed; the second interpreter with the unpinned packages its comment declares. The fuzz step and the shard weights are this audit's own edits (D-2026-191, D-2026-192), reviewed as diffs, not independently; the identity-inventory step's coverage label, 55 of 55 to 56 of 56 (AUD-044), written and reviewed as a diff; the generated shard matrix regenerated for 141 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-050 adds json_nesting); the generated shard matrix regenerated for 142 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-054 adds unknown_actions); the generated shard matrix regenerated for 143 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-055 adds evidence_objects); the generated shard matrix regenerated for 144 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-056 adds resolution_bound); the generated shard matrix regenerated for 145 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-057 to AUD-059 add egress_perimeter); the generated shard matrix regenerated for 146 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-060 and AUD-061 add agent_directory_records); the generated shard matrix regenerated for 147 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-062 to AUD-067 add second_reader_rules); the generated shard matrix regenerated for 148 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-068 to AUD-071 add scheduler_replay_rules); the generated shard matrix regenerated for 149 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-072 to AUD-074 add task_projection_records); at fe3f9c3 (blob 00af66f) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-197), held there by --check; at 3b5de26373d7e36cbc208e2104ed9525d06aefb2 (blob cb74696) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-198), held there by --check; at c83e264 (blob 8ddd6c3) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/pr_inventory.json now among them (AUD-135), held there by --check; and a step added to the full-suite job running tools/pr_inventory.py check, as the workflow contract requires of a tool that carries a mutation specification",
+   "method": "read at 0afa231, every line but the generated shard matrix's spec lists, which tools/mutation_shards.py --check holds to --emit: the triggers, default-deny, the NF-1T requirement, the namespace probe and its sysctl, the lint over git's file list and its count, the type check, every committed verifier and recorded-result check, the agent suites, the identity inventory, the model check, the TLA+ step with its pinned jar, the collection check, the corpus allowlist, the long horizon, the fuzz floors, the governed rules and their auditor, and the tree checks after every step that runs code; the shards' timeout, run and git-checked tree; the aggregate, red unless every shard succeeded; the full suite with history; the dispatch-sensitivity job with its own check that the dispatch changed; the second interpreter with the unpinned packages its comment declares. The fuzz step and the shard weights are this audit's own edits (D-2026-191, D-2026-192), reviewed as diffs, not independently; the identity-inventory step's coverage label, 55 of 55 to 56 of 56 (AUD-044), written and reviewed as a diff; the generated shard matrix regenerated for 141 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-050 adds json_nesting); the generated shard matrix regenerated for 142 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-054 adds unknown_actions); the generated shard matrix regenerated for 143 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-055 adds evidence_objects); the generated shard matrix regenerated for 144 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-056 adds resolution_bound); the generated shard matrix regenerated for 145 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-057 to AUD-059 add egress_perimeter); the generated shard matrix regenerated for 146 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-060 and AUD-061 add agent_directory_records); the generated shard matrix regenerated for 147 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-062 to AUD-067 add second_reader_rules); the generated shard matrix regenerated for 148 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-068 to AUD-071 add scheduler_replay_rules); the generated shard matrix regenerated for 149 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-072 to AUD-074 add task_projection_records); at fe3f9c3 (blob 00af66f) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-197), held there by --check; at 3b5de26373d7e36cbc208e2104ed9525d06aefb2 (blob cb74696) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-198), held there by --check; at c83e264 (blob 8ddd6c3) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/pr_inventory.json now among them (AUD-135), held there by --check; and a step added to the full-suite job running tools/pr_inventory.py check, as the workflow contract requires of a tool that carries a mutation specification; at 8da72a5 (blob f4b0846) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/neural_evidence.json now among them (AUD-138), held there by --check",
    "mode": "100644",
-   "new_blob": "f4b08462a921d4cc383bc7b53b367bbe1d69810a",
+   "new_blob": "4b70e8cb6f450e87c6fd021b92885ead70dfefa3",
    "note": "",
    "old_blob": null,
    "path": ".github/workflows/agent-substrate.yml",
-   "reviewed_blob": "f4b08462a921d4cc383bc7b53b367bbe1d69810a",
-   "sha256": "6ad7e1163f082282e748d6d507a44951ba0dfa5a010a39c376da3a107796c1c4",
-   "size": 43114,
+   "reviewed_blob": "4b70e8cb6f450e87c6fd021b92885ead70dfefa3",
+   "sha256": "97ebd97dd527051d992afff9257d7442eac8879245be5df64ebd96ced90e76e5",
+   "size": 43165,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -3866,14 +3866,14 @@
     "AUD-088"
    ],
    "kind": "evidence-or-data",
-   "method": "row R51 read at bd818f8 (blob ccc7778); its tests gaining tests/test_mutation_specs.py (AUD-088) written and reviewed as a diff, the matrix held self-consistent by tools/completion_matrix.py; at c83e264 (blob cd88681) R51's count of committed specs run in CI changed from 149 to 150 in the commit that adds tools/mutations/pr_inventory.json (AUD-135), as its test requires, written and reviewed as a diff",
+   "method": "row R51 read at bd818f8 (blob ccc7778); its tests gaining tests/test_mutation_specs.py (AUD-088) written and reviewed as a diff, the matrix held self-consistent by tools/completion_matrix.py; at c83e264 (blob cd88681) R51's count of committed specs run in CI changed from 149 to 150 in the commit that adds tools/mutations/pr_inventory.json (AUD-135), as its test requires, written and reviewed as a diff; at 8da72a5 (blob 70f9ea6) R51's count of committed specs run in CI changed from 150 to 151 in the commit that adds tools/mutations/neural_evidence.json (AUD-138), as its test requires, written and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "70f9ea61dff0a96c6a507c90e4e2e8498b27425c",
+   "new_blob": "b4e54ecc93bb22e1fe26dec198bea54c1f444641",
    "note": "",
    "old_blob": null,
    "path": "docs/completion_matrix.json",
-   "reviewed_blob": "70f9ea61dff0a96c6a507c90e4e2e8498b27425c",
-   "sha256": "98eab0edd4eb991cbcf398abe8f4eea82f2f72c2347e44d03c6358c20c79cc64",
+   "reviewed_blob": "b4e54ecc93bb22e1fe26dec198bea54c1f444641",
+   "sha256": "22284aedee7e14fe1b78eb61d1876c41329240ff3a5a78c56c343d1e354073ca",
    "size": 256161,
    "status": "REVIEWED_IN_PART"
   },
@@ -4154,18 +4154,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-138"
+   ],
    "kind": "evidence-or-data",
-   "method": "",
+   "method": "checked at 8da72a5 (blob df39a7b): equal, whole, to the family table derived again from the committed evidence: every rung solved and meta-validated afresh, the development member counted, and each said to be trained only where the evidence holds a completed run of it (verify's family check, AUD-138, and the audit's own probe)",
    "mode": "100644",
    "new_blob": "df39a7b4e06adda2569f5d7e2d12c99842051d72",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "docs/neural/architecture_family.json",
-   "reviewed_blob": null,
+   "reviewed_blob": "df39a7b4e06adda2569f5d7e2d12c99842051d72",
    "sha256": "92861e3d71b0d61005bd451f7a5dbb1f35daf699a0572e7aed066344641e8918",
    "size": 7192,
-   "status": "NOT_REVIEWED"
+   "status": "CHECKED_DATA"
   },
   {
    "binary": false,
@@ -4362,18 +4364,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-138"
+   ],
    "kind": "evidence-or-data",
-   "method": "",
+   "method": "checked at 8da72a5 (blob e92a1e4): equal to a fresh meta validation of the development member but for what the host measures (its framework versions, live arrays and bytes, and peak resident growth), which differed only in the growth (verify's comparison, AUD-138)",
    "mode": "100644",
    "new_blob": "e92a1e409f1596cb0b4234012ea9bbc60817510f",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "docs/neural/development_meta_validation.json",
-   "reviewed_blob": null,
+   "reviewed_blob": "e92a1e409f1596cb0b4234012ea9bbc60817510f",
    "sha256": "cd34bae3ebac6a686afe1add5b63f0f9d1812bca129a5ff02be49856e52c3890",
    "size": 2091,
-   "status": "NOT_REVIEWED"
+   "status": "CHECKED_DATA"
   },
   {
    "binary": false,
@@ -4410,18 +4414,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-138"
+   ],
    "kind": "evidence-or-data",
-   "method": "",
+   "method": "checked at 8da72a5 (blob 4bb51dd): equal to a fresh meta validation of the flagship but for what the host measures (its framework versions, live arrays and bytes, and peak resident growth), which differed only in the growth (verify's comparison, AUD-138)",
    "mode": "100644",
    "new_blob": "4bb51ddcda0d73f6f94dfcbb347f3b079225d163",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "docs/neural/flagship_meta_validation.json",
-   "reviewed_blob": null,
+   "reviewed_blob": "4bb51ddcda0d73f6f94dfcbb347f3b079225d163",
    "sha256": "4d209ddd11d1303c43a753779654cdff9e53baf65eb3d760aad4110b3c2ba1b9",
    "size": 2192,
-   "status": "NOT_REVIEWED"
+   "status": "CHECKED_DATA"
   },
   {
    "binary": false,
@@ -9130,16 +9136,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 8da72a5 (blob e8eebe0), all 117 lines: the model manifest, every count from the accounting and its claim status from the claims, and the plain language; read for what verify derives again (AUD-138), no defect found in it",
    "mode": "100644",
    "new_blob": "e8eebe0e87e4e398a50d712b9799614a8de34680",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/documents.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "e8eebe0e87e4e398a50d712b9799614a8de34680",
    "sha256": "4e78e5d1d38da0ab1addd114d51b21e5f8392b17d9f16ec793c5ab908f750018",
    "size": 5895,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9162,16 +9168,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 8da72a5 (blob 37a1f09), all 147 lines: the heads, the development member, the templates, the flagship's structure and target, the ladder's targets and rungs, and the solved ladder; read for what verify derives again (AUD-138), no defect found in it",
    "mode": "100644",
    "new_blob": "37a1f09ae0008ee93f445e7edc644cfde68fe05c",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/family.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "37a1f09ae0008ee93f445e7edc644cfde68fe05c",
    "sha256": "37b0aacd6caab8be617cb467cdbdca4601595460333eaec212556e574f6ee3e2",
    "size": 6780,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9194,16 +9200,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 8da72a5 (blob 83f7066), all 259 lines: the seven schemas and their exact keys, the unavailable value, the structural problems of each kind, and the digest chain; the distributed report is held to its keys alone, AUD-137's residual risk; read for what verify derives again (AUD-138), no defect found in it",
    "mode": "100644",
    "new_blob": "83f7066b642487bab8e4a9a773b02582ee9f3a43",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/manifests.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "83f7066b642487bab8e4a9a773b02582ee9f3a43",
    "sha256": "1130764df3d0e14387dc1eb443444338410849a46fa76fb8cb8c0768db07e5ad",
    "size": 13012,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9274,16 +9280,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 8da72a5 (blob 1e36dab), all 214 lines: the allocation refusal and its opt-in, the abstract construction, the trace, the routing, the allocation guard and the report; read for what verify derives again (AUD-138), no defect found in it",
    "mode": "100644",
    "new_blob": "1e36dab6331266e2dbd3b5f8a8f45d328eedbd14",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/model/meta.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "1e36dab6331266e2dbd3b5f8a8f45d328eedbd14",
    "sha256": "7bdaeab44bfdd4d91a95ed90cbcf7cceeace5050695c645f9abb6dc0a21f26f7",
    "size": 9391,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -12684,18 +12690,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-138"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 8da72a5 (blob 1ac3918), all 101 lines: verify on the committed evidence, every document well formed, generated at a commit, the checkpoint bytes and the dataset file their manifests', the flagship counted, meta-validated and never trained, no learned record accepted, learned outputs non-authoritative; the tests of AUD-138 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 8da72a5",
    "mode": "100644",
-   "new_blob": "1ac3918088ab9f7451398d89a3a8abc49f976b61",
-   "note": "not yet examined",
+   "new_blob": "bced8667372a8a4721f603b82d92b70deac71b75",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_neural_evidence.py",
-   "reviewed_blob": null,
-   "sha256": "dc67f9ad15105b905cda8a46a65bad3798cc2cac2e6c5d1173ad10345d50f0f8",
-   "size": 3738,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "bced8667372a8a4721f603b82d92b70deac71b75",
+   "sha256": "4503316e7771058d6e8a418a360a9621c2d8ce18c53eeb7cdc65b9a328fea425",
+   "size": 9118,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16581,6 +16589,22 @@
    "change": "ADDED",
    "findings": [],
    "kind": "mutation-spec",
+   "method": "written by the auditor",
+   "mode": "100644",
+   "new_blob": null,
+   "note": "not independently reviewed",
+   "old_blob": null,
+   "path": "tools/mutations/neural_evidence.json",
+   "reviewed_blob": null,
+   "sha256": null,
+   "size": null,
+   "status": "AUDIT_ARTIFACT"
+  },
+  {
+   "binary": false,
+   "change": "ADDED",
+   "findings": [],
+   "kind": "mutation-spec",
    "method": "",
    "mode": "100644",
    "new_blob": "35d65fa7e7dc897cb05ad5c664fd9cd67e51e75b",
@@ -17562,18 +17586,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-138"
+   ],
    "kind": "tool",
-   "method": "read in part at 66701fb (blob 041d1c3): the distributed check, cmd_distributed and _distributed_inner, whose report derives its result from its checks, and verify's checks on the status; no defect found in them",
+   "method": "read in full at 8da72a5 (blob 041d1c3), all 733 lines, the parts the forty-fourth pass had not read among them: the paths, the source commit, the dataset, the pipeline, the distributed check, the architecture and its family table, the content audit, the claims from a fresh ledger, the re-derivation, the status and verify: AUD-138 found; the family table derived in one place, its trained flags from the evidence, and verify's comparisons of the family table and both meta reports written and reviewed as a diff, and neural_evidence and claim_hygiene run whole",
    "mode": "100644",
-   "new_blob": "041d1c3ee972346727dfdab44fcfbaac9022c4a0",
+   "new_blob": "89f67673defb4dab439d4b2c836bfcb8e0bf56f8",
    "note": "",
    "old_blob": null,
    "path": "tools/neural.py",
-   "reviewed_blob": "041d1c3ee972346727dfdab44fcfbaac9022c4a0",
-   "sha256": "8cbf421d50bab69f671007ac6dfcd8b874e5d344a923389fa9b1b73cba66d8de",
-   "size": 33528,
-   "status": "REVIEWED_IN_PART"
+   "reviewed_blob": "89f67673defb4dab439d4b2c836bfcb8e0bf56f8",
+   "sha256": "059b4a9fa7a8246f8c11f910f92ebd9b1ba46cb80eb0e7ba019a23849f9dd72a",
+   "size": 36404,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

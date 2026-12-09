@@ -24,8 +24,8 @@
     },
     {
       "filename": ".github/workflows/agent-substrate.yml",
-      "size_bytes": 43114,
-      "sha256": "6ad7e1163f082282e748d6d507a44951ba0dfa5a010a39c376da3a107796c1c4"
+      "size_bytes": 43165,
+      "sha256": "97ebd97dd527051d992afff9257d7442eac8879245be5df64ebd96ced90e76e5"
     },
     {
       "filename": ".github/workflows/claude.yml",
@@ -90,7 +90,7 @@
     {
       "filename": "HARNESS_STATUS.md",
       "size_bytes": 8538,
-      "sha256": "dbbcef84654f5c83e5e3b96c64942edea7e7328c57db8d518779d620bb9e1436"
+      "sha256": "c0fc79db2d61d97ae5810bfd6c580fa642311ad41a971ba7366cc8dc397cd8c7"
     },
     {
       "filename": "HDF5_DATA_MODEL.md",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 517000,
-      "sha256": "b85b1ff2f3e2056e238fdd295b0e989a96a5bd8d95fb639b6c990c571504bbd2"
+      "size_bytes": 521882,
+      "sha256": "49168fa51ddb3793290ef4ac70446d31016d440ff13ada47d8fafaa72dc6ead0"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 74234,
-      "sha256": "c0eef494cc70738d7350fa617a047005541a569ac32982d47fad6a82188f783f"
+      "size_bytes": 74807,
+      "sha256": "618f0911a73fe78b1c4953a9f2ec58928d67764871f9e3b387e17c2a3b0b8155"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 487820,
-      "sha256": "c5fbbf2a8d5a97b1e0027c96e454472fc886950f69a9fbe715d916c3146884d4"
+      "size_bytes": 492145,
+      "sha256": "6db093d4c0620bcf674264d1424e3564345b5c838417f2ceb4f7dd2bce35b450"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 633911,
-      "sha256": "6f6e56cd7d7e62af012b212db5b4617e2a7880bf01d226dddd6a3d40450cdf2c"
+      "size_bytes": 637721,
+      "sha256": "48c5a9c86868f4bc067d39b53ee4a328f6da5a3e9236ee10300686bcab6cbe98"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -610,12 +610,12 @@
     {
       "filename": "docs/completion_matrix.json",
       "size_bytes": 256161,
-      "sha256": "98eab0edd4eb991cbcf398abe8f4eea82f2f72c2347e44d03c6358c20c79cc64"
+      "sha256": "22284aedee7e14fe1b78eb61d1876c41329240ff3a5a78c56c343d1e354073ca"
     },
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "cd2e7f4c01f863425f1e77f418528eee8106f53c0f0e05f1e4ba317039b98a34"
+      "sha256": "9b19397185d3c856d049768724f32a4a5d9bb6ffb536cb76784e01138197e434"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -685,7 +685,7 @@
     {
       "filename": "docs/harness_status.json",
       "size_bytes": 19171,
-      "sha256": "2c908dbcb799cbd039414a3b34fa6c813bc72174eec1557c38f733633436a03d"
+      "sha256": "d8399e687ce638408474f2a60d827ca884b59ae16f83ca9d58504bff72a553b2"
     },
     {
       "filename": "docs/identity_inventory.json",
@@ -805,7 +805,7 @@
     {
       "filename": "docs/repo_content_audit.json",
       "size_bytes": 2935,
-      "sha256": "8d615cf82a93196da2b4d6e3590683cd1b8628712a0640dafebcd755821790f9"
+      "sha256": "04d8313642fafb4fd4ceec107ae81d6996e52e1dfad3a060c26c04f90a9c57b8"
     },
     {
       "filename": "docs/repository_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 312765,
-      "sha256": "a7d68112a82298b9ddff6c91a600079d8570f005cd7f727bd6029b8a8c21fc50"
+      "size_bytes": 313299,
+      "sha256": "983a41a8d605fd61b54d708ada9b5eca2cecaef52432a07739c9bb64913e8784"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "cf03a62d060cde9a4dceae2a8df36f0466bb936ddb6283983857dfa797446975"
+      "sha256": "aa629609e82c2ef817f44e12535fe5376ddccbcaae28189555e5d19bdf4a11e3"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -2049,8 +2049,8 @@
     },
     {
       "filename": "tests/test_neural_evidence.py",
-      "size_bytes": 3738,
-      "sha256": "dc67f9ad15105b905cda8a46a65bad3798cc2cac2e6c5d1173ad10345d50f0f8"
+      "size_bytes": 9118,
+      "sha256": "4503316e7771058d6e8a418a360a9621c2d8ce18c53eeb7cdc65b9a328fea425"
     },
     {
       "filename": "tests/test_neural_features.py",
@@ -2454,8 +2454,8 @@
     },
     {
       "filename": "tools/audit_ledger.py",
-      "size_bytes": 25577,
-      "sha256": "68fb1248224aaea369ea6f76ccf979609df2a909e3b58bac6b42268c5bd7a013"
+      "size_bytes": 25728,
+      "sha256": "04b029e36426df0c15cd29173e953b713510d9404f6fb58b2992abf105bbe37e"
     },
     {
       "filename": "tools/audit_log.py",
@@ -3088,6 +3088,11 @@
       "sha256": "4b8f9104245efc72329014c6c5250465f5ee1b35cdda8e924ebe886fc0eead8f"
     },
     {
+      "filename": "tools/mutations/neural_evidence.json",
+      "size_bytes": 3054,
+      "sha256": "153c779e3e24fd39986f443d1469d461d364498c4e173c4f7ae0b3acd8ee8274"
+    },
+    {
       "filename": "tools/mutations/neural_parallel.json",
       "size_bytes": 1895,
       "sha256": "17fec2fb1cefde6dc318daec4fbf28746258c48bf24a30bb75d240aaeef5e0c8"
@@ -3384,8 +3389,8 @@
     },
     {
       "filename": "tools/neural.py",
-      "size_bytes": 33528,
-      "sha256": "8cbf421d50bab69f671007ac6dfcd8b874e5d344a923389fa9b1b73cba66d8de"
+      "size_bytes": 36404,
+      "sha256": "059b4a9fa7a8246f8c11f910f92ebd9b1ba46cb80eb0e7ba019a23849f9dd72a"
     },
     {
       "filename": "tools/neural_ledger.py",

@@ -4534,6 +4534,37 @@
    "mutations": [
     "tools/mutations/claim_hygiene.json: CH11 re-anchored; CH21 to CH24"
    ]
+  },
+  {
+   "id": "AUD-138",
+   "title": "tools/neural.py verify never derived again the family table the status's scale ladder renders, nor the development member's meta report the claims read, and held the flagship's meta report to its counts and result alone; the family table's trained flags were written by hand",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "tools/neural.py",
+     "lines": "cmd_architecture, cmd_verify"
+    }
+   ],
+   "behavior": "tools/neural.py verify is the CI step that re-derives the committed learned-model evidence and compares it. The status's scale ladder is rendered from docs/neural/architecture_family.json -- each rung's meta validation and whether it was trained -- and verify never derived that table again: a rung no run trained, said to be trained, reached SCIENTIFIC_AI_STATUS.md with the status restated over it, and verify passed. The claims read each meta report's trace, routing, guard and refusal; verify held the flagship's report to its counts and result alone and the development member's not at all, so a report whose forward pass resolved to a shape its configuration does not give still meta-validated the architecture, and verify passed. And `architecture` wrote the family table's trained flags by hand: the development member trained, every rung not, whatever the evidence held. The committed documents follow from a fresh derivation: the family table whole, the meta reports but for what the host measures.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): verify re-derives what can be re-derived, and a document the status or the claims read is held to what the evidence gives.",
+   "mechanism": "A derived document committed and read without being derived again, and a statement written by hand where the evidence decides it. Found reading tools/neural.py, scientific_ai/neural/family.py, documents.py, manifests.py and model/meta.py in full, and confirmed by planting each document and running verify.",
+   "reproduction": "four cases in tests/test_neural_evidence.py, each failing at 8da72a5",
+   "observed": "At 8da72a5, verify returned 0 with no problem for a family table whose 50m rung was said to be trained, the status restated over it so that its ladder said so; and for a development and a flagship meta report whose forward pass resolved to a shape their configuration does not give, each model manifest's claim status re-derived over it and the status restated. And `architecture`, over evidence holding no run of the development member and a completed run of the 50m rung at its own count, wrote the member as trained and the rung as not.",
+   "expected": "verify refuses a family table and a meta report a fresh derivation does not give, and the family table says a configuration was trained only where the evidence holds a completed run of it.",
+   "correction": "tools/neural.py derives the family table in one function, family_document(), which `architecture` writes and verify derives again and compares whole; each row's trained flag is the DEVELOPMENT_MODEL_TRAINED claim in SUBJECT scope its own model manifest carries. verify holds both meta reports to a fresh validation but for what the host measures: the framework versions, the live arrays and bytes and the peak resident growth. verify holds on the committed evidence.",
+   "regression_tests": [
+    "tests/test_neural_evidence.py::test_verify_refuses_a_family_table_a_fresh_derivation_does_not_give",
+    "tests/test_neural_evidence.py::test_verify_refuses_a_meta_report_a_fresh_validation_does_not_give[development]",
+    "tests/test_neural_evidence.py::test_verify_refuses_a_meta_report_a_fresh_validation_does_not_give[flagship]",
+    "tests/test_neural_evidence.py::test_the_family_table_says_trained_only_where_a_run_of_it_completed"
+   ],
+   "residual_risk": "What the host measures is not compared, so a report whose guard numbers were edited passes as long as its verdict stands; the guard's verdict, which the claims read, is compared. Whether the evidence the trained flags are derived from describes runs that happened is not something a digest can say.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_evidence.json: NE1 to NE6"
+   ]
   }
  ]
 }

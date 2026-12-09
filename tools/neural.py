@@ -25,8 +25,9 @@
 
 Nothing here allocates the flagship. ``verify`` never trains and never
 regenerates the dataset: it re-solves the budget, re-validates the flagship
-abstractly, re-checks every digest link, reloads the stored checkpoint, and
-recomputes the claims, the audit and the status ladder.
+and the development member abstractly, re-derives the family table,
+re-checks every digest link, reloads the stored checkpoint, and recomputes
+the claims, the audit and the status ladder.
 """
 from __future__ import annotations
 
@@ -399,21 +400,47 @@ def _evidence_docs() -> list:
     return out
 
 
-def cmd_architecture(args) -> int:
-    from scientific_ai.neural import accounting, documents
+#: What a meta validation measures of the host it ran on rather than of the
+#: configuration: left out wherever a committed report is held to a fresh one.
+META_HOST_FIELDS = ("live_arrays_before", "live_arrays_after",
+                    "live_bytes_before", "live_bytes_after",
+                    "peak_rss_growth_bytes")
+
+
+def meta_as_derived(rep: dict) -> dict:
+    """A meta report as a fresh validation of its configuration gives it on
+    any host: without its framework versions and without what the guard
+    measured of the process. Everything else -- the counts, the trace, the
+    routing, the guard's verdict, the refusal, the result -- is held."""
+    out = json.loads(json.dumps(rep, sort_keys=True))
+    out.pop("framework", None)
+    guard = out.get("allocation_guard")
+    if isinstance(guard, dict):
+        out["allocation_guard"] = {k: v for k, v in guard.items()
+                                   if k not in META_HOST_FIELDS}
+    return out
+
+
+def trained_here(cfg, ev) -> bool:
+    """Whether the evidence holds a completed training run of ``cfg`` itself:
+    DEVELOPMENT_MODEL_TRAINED in SUBJECT scope, as the configuration's own
+    model manifest carries it. The family table said so by hand -- True for
+    the development member, False for every rung -- whatever had run
+    (AUD-138)."""
+    from scientific_ai.neural import documents
+    t = documents.model_manifest(cfg, solve=None, evidence=ev,
+                                 source_commit=None)["claim_status"][
+        "claims"]["DEVELOPMENT_MODEL_TRAINED"]
+    return t["holds"] is True and t["scope"] == "SUBJECT"
+
+
+def family_document(ev) -> dict:
+    """The family table: every rung solved against its budget and validated
+    abstractly, the development member counted, and each said to be trained
+    only where the evidence ``ev`` holds a completed run of it. Written by
+    ``architecture``; ``verify`` derives it again and compares (AUD-138)."""
+    from scientific_ai.neural import accounting
     from scientific_ai.neural.model import meta
-    commit = source_commit()
-    dev = family.development()
-    fsolve = family.solve_flagship()
-    flag = solver.config_from(fsolve)
-    write_json(F["dev_meta"], meta.validate(dev))
-    write_json(F["flagship_meta"], meta.validate(flag))
-    ev = _evidence_docs()
-    write_json(F["dev_manifest"], documents.model_manifest(
-        dev, solve=None, evidence=ev, source_commit=commit))
-    write_json(F["flagship_manifest"], documents.model_manifest(
-        flag, solve=fsolve, evidence=ev, family_members=(dev.digest(),),
-        source_commit=commit))
     rungs = []
     for name, rec in family.solve_ladder():
         cfg = solver.config_from(rec)
@@ -434,9 +461,10 @@ def cmd_architecture(args) -> int:
             "num_experts": cfg.moe_block.num_experts,
             "meta_validation": rep["result"],
             "meta_counts_equal": rep["counts_equal"],
-            "trained": False})
+            "trained": trained_here(cfg, ev)})
+    dev = family.development()
     dpc = accounting.count(dev).to_dict()
-    write_json(F["family"], {
+    return json.loads(json.dumps({
         "schema": "scientific-moe-family/1",
         "family": dev.to_dict()["family"],
         "development": {
@@ -444,11 +472,30 @@ def cmd_architecture(args) -> int:
             "trainable_parameters": dpc["trainable_parameters"],
             "active_parameters_per_token":
                 dpc["estimated_total_active_parameters_per_token"],
-            "trained": True},
+            "trained": trained_here(dev, ev)},
         "rungs": rungs,
         "note": "every rung is the same architecture; each was solved "
                 "against its budget and validated by abstract evaluation; "
-                "only the development member was trained"})
+                "only the development member was trained"},
+        sort_keys=True))
+
+
+def cmd_architecture(args) -> int:
+    from scientific_ai.neural import documents
+    from scientific_ai.neural.model import meta
+    commit = source_commit()
+    dev = family.development()
+    fsolve = family.solve_flagship()
+    flag = solver.config_from(fsolve)
+    write_json(F["dev_meta"], meta.validate(dev))
+    write_json(F["flagship_meta"], meta.validate(flag))
+    ev = _evidence_docs()
+    write_json(F["dev_manifest"], documents.model_manifest(
+        dev, solve=None, evidence=ev, source_commit=commit))
+    write_json(F["flagship_manifest"], documents.model_manifest(
+        flag, solve=fsolve, evidence=ev, family_members=(dev.digest(),),
+        source_commit=commit))
+    write_json(F["family"], family_document(ev))
     print(f"flagship {flag.digest()[:16]}: "
           f"{read_json(F['flagship_manifest'])['claim_status']['status']}")
     return 0
@@ -617,10 +664,18 @@ def cmd_verify(args) -> int:
     rep = meta.validate(flag)
     need(rep["result"] == "PASS", f"flagship meta validation: "
                                   f"{rep['result']}")
-    committed = read_json(F["flagship_meta"])
-    need(committed["abstract_by_category"] == rep["abstract_by_category"]
-         and committed["counts_equal"] and committed["result"] == "PASS",
+    # Held whole but for what the host measures: the claims read the
+    # report's trace, routing, guard and refusal, and verify compared its
+    # counts and result alone, the development member's not at all
+    # (AUD-138).
+    need(meta_as_derived(read_json(F["flagship_meta"]))
+         == meta_as_derived(rep),
          "the committed flagship meta report differs from a fresh one")
+    dev_rep = meta.validate(family.development())
+    need(meta_as_derived(read_json(F["dev_meta"]))
+         == meta_as_derived(dev_rep),
+         "the committed development meta report differs from a fresh one: "
+         "tools/neural.py architecture")
     need(manifests.problems(man) == [], "flagship manifest malformed")
     ev = _evidence_docs()
     fresh = documents.model_manifest(
@@ -630,6 +685,11 @@ def cmd_verify(args) -> int:
     need(fresh["claim_status"] == man["claim_status"],
          "the flagship's claim status (claims, ladder, plain language) no "
          "longer follows from the evidence: tools/neural.py rederive")
+    # The family table the status's scale ladder renders, derived again
+    # (AUD-138).
+    need(read_json(F["family"]) == family_document(ev),
+         "docs/neural/architecture_family.json does not follow from the "
+         "evidence: tools/neural.py architecture")
     dman_doc = read_json(F["dev_manifest"])
     dfresh = documents.model_manifest(
         family.development(), solve=None, evidence=ev,
