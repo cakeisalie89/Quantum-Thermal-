@@ -1,6 +1,6 @@
 {
  "title": "Meta validation, claims, checkpoints, lineage and the learned-record authority boundary (NF-1T)",
- "note": "NU1-NU25: a meta validation that allocates, a development run credited to the flagship or a large model, an interrupted run counted as trained, a tampered report accepted, a learned record made authority live or on replay or by the second reader, a broken lineage link accepted, a checkpoint's bytes or tensors unchecked, resume semantics conflated, the learned-prediction semantics dropped (NU20 and NU21, which planted retired content in the substrate, moved to repository_content.json with the audit that refuses it); a trained subject described as unallocated (NU23-NU24); PROMOTED left open to a learned record (NU25). AUD-136: a subject's size was taken from a training manifest's own count when no configuration re-derived it, and a run whose own count was another model's counted as the subject's; NU6 is re-anchored on the subject's own count, and NU26 and NU27 attack the two.",
+ "note": "NU1-NU25: a meta validation that allocates, a development run credited to the flagship or a large model, an interrupted run counted as trained, a tampered report accepted, a learned record made authority live or on replay or by the second reader, a broken lineage link accepted, a checkpoint's bytes or tensors unchecked, resume semantics conflated, the learned-prediction semantics dropped (NU20 and NU21, which planted retired content in the substrate, moved to repository_content.json with the audit that refuses it); a trained subject described as unallocated (NU23-NU24); PROMOTED left open to a learned record (NU25). AUD-136: a subject's size was taken from a training manifest's own count when no configuration re-derived it, and a run whose own count was another model's counted as the subject's; NU6 is re-anchored on the subject's own count, and NU26 and NU27 attack the two. AUD-139: the loader held a checkpoint's parameters and buffers to the configuration and its optimizer half to nothing; NU28 to NU31 attack the optimizer half's examination, its tensor set, and each tensor's shape and dtype.",
  "suites": [
   "tests/test_neural_meta.py",
   "tests/test_neural_provenance.py",
@@ -181,6 +181,34 @@
    "find": "        trained = [t for t in trained if t[\"parameter_count\"] == exact]\n",
    "replace": "        trained = [t for t in trained if t[\"parameter_count\"] or exact]\n",
    "rationale": "AUD-136. a run counting 431,784 parameters is taken as a run of the flagship, and the flagship is called trained and large"
+  },
+  {
+   "name": "NU28_the_optimizer_half_is_never_examined",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "    if not have:\n        return\n",
+   "replace": "    if True:\n        return\n",
+   "rationale": "AUD-139. a stray tensor under opt/ loads, and a bent optimizer state resumes training"
+  },
+  {
+   "name": "NU29_the_optimizer_tensor_set_is_not_compared",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "    if have != set(expect):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-139. a stray optimizer tensor loads, and a missing moment surfaces as a KeyError rather than a refusal"
+  },
+  {
+   "name": "NU30_an_optimizer_tensor_of_any_shape",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "        if tuple(a.shape) != shape or a.dtype.name != dtype:\n",
+   "replace": "        if a.dtype.name != dtype:\n",
+   "rationale": "AUD-139. a moment of another shape loads as it stands"
+  },
+  {
+   "name": "NU31_an_optimizer_tensor_of_any_dtype",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "        if tuple(a.shape) != shape or a.dtype.name != dtype:\n",
+   "replace": "        if tuple(a.shape) != shape:\n",
+   "rationale": "AUD-139. a moment in float64 loads, cast to float32 unremarked"
   }
  ]
 }

@@ -10020,3 +10020,79 @@ Each of this pass's changes was written and reviewed as a diff.
   claims read, is compared.
 - Whether the evidence the trained flags are derived from describes runs
   that happened is not something a digest can say.
+
+
+### Stage 5, forty-sixth pass: a checkpoint's optimizer half held to the configuration (AUD-139)
+
+The risk-ordered reading goes on from the tool that verifies the
+learned-model evidence to the reader of the checkpoints it reloads,
+`scientific_ai/neural/model/checkpoint.py`, which reads a checkpoint
+strictly because a checkpoint is input. It found AUD-139.
+
+Hosted CI at 27e95ec, the forty-fifth pass's commit, was running when
+these records were written: 5 of its check runs had completed by 03:52
+UTC on 9 December, each passed. At 8da72a5, the forty-fourth's, 28 of 42
+had completed by then, each passed. At 66701fb, the forty-third's, all 44
+completed and passed, read at 03:35, and every workflow run passed on its
+first attempt. Gate I is met at 66701fb, as at 06da721, 961077d, 9193716,
+238e1aa, 4a64644, e7188c8, c83e264 and 0620231, and not at 7807fdc; at
+8da72a5 and 27e95ec it is not claimed.
+
+**AUD-139 (P3), fixed.** `load()` refuses a file whose parameter and
+buffer tensors are not exactly the configuration's: a missing tensor, an
+extra tensor, a different shape or dtype. Tensors under `opt/` were left
+out of that comparison and examined nowhere else:
+
+- a checkpoint carrying a stray tensor under `opt/` loaded;
+- with the optimizer state asked for, as an exact resume asks for it, a
+  moment of another shape loaded as it stood, and one in float64 was cast
+  to float32 unremarked;
+- a missing moment surfaced as a `KeyError`, and a step of the wrong shape
+  as a `TypeError`, not as a refusal.
+
+The pipeline resumes only from a checkpoint it has just written, whose
+bytes it pins by digest, so no committed run met any of this.
+
+`load()` now holds the tensors under `opt/`, where a checkpoint has any,
+to the configuration. They must be exactly a first and a second moment
+per parameter, each its parameter's shape in float32, and a step that is
+a 0-d int64. Anything else is refused with a `CheckpointError` before a
+tree is built. The pipeline's own checkpoints load as before: the
+training tests, which resume from one, pass.
+
+In `tests/test_neural_provenance.py`, beside the loader's own tests, the
+stray tensor and four bent optimizer states are each required to be
+refused; all five fail at 27e95ec. A control holds at 27e95ec and here:
+a whole optimizer state loads, with the state or without it.
+
+**Mutations.** The loader's entries live in `neural_authority`. Added:
+
+- NU28: the optimizer half is never examined;
+- NU29: its tensor set is not compared;
+- NU30: a tensor of any shape is accepted;
+- NU31: a tensor of any dtype is accepted.
+
+**Mutation runs.** On this pass's code, `neural_authority`, which runs
+the loader's tests, was run whole: it killed 29 of 29 in 9 minutes and 18
+seconds. NU28 and NU29 were each killed first by the stray tensor's test,
+NU30 and NU31 by the bent optimizer states'. None was stopped by the
+harness's bound, and the sources were restored byte-identical after the
+spec, verified by re-hashing.
+
+**Read.** At 27e95ec:
+
+- in full: `scientific_ai/neural/model/checkpoint.py` and
+  `tests/test_neural_provenance.py`;
+- in full, no defect found in either: `tools/neural_ledger.py`, read for
+  the forty-fifth pass's question, and
+  `scientific_ai/neural/model/pipeline.py`, read for how a checkpoint is
+  resumed.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- The values in an optimizer state are not checked. A whole state of the
+  right shapes with other numbers in it loads, as a parameter tensor with
+  other numbers does; what binds the bytes is the digest the manifest
+  records.

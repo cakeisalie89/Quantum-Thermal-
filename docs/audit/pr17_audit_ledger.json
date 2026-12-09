@@ -9246,18 +9246,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-139"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 27e95ec (blob 827d8db), all 315 lines: the container format and its strict reader, the dtypes, the encoder, the decoder's header, entries, offsets and tiling, the trees and their names, save, the tensor digest and index, load, and the shards: AUD-139 found; the optimizer half held to the configuration written and reviewed as a diff, and neural_authority run whole",
    "mode": "100644",
-   "new_blob": "827d8db665caec8f030b96e6126b53f973f8ca6e",
-   "note": "not yet examined",
+   "new_blob": "cf6062100faf7ac4702d6367adb2d6eeddf21891",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/model/checkpoint.py",
-   "reviewed_blob": null,
-   "sha256": "81513c7ca9ab01a2c8f823985bad72106866291d539822d0351bd730677f8204",
-   "size": 13257,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "cf6062100faf7ac4702d6367adb2d6eeddf21891",
+   "sha256": "4a7905860b1872b90fbf7f9e3c96c69a6479c8b5b4b656b6bbd94fa322ffe13e",
+   "size": 14706,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -9328,16 +9330,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 27e95ec (blob 557312c), all 382 lines: the dataset manifest, the normalisation buffers, the router summary, the training and checkpoint manifests, the run with its resume experiment and the reproducibility it claims, the reload and the evaluation report; read for how a checkpoint is resumed (AUD-139): only from one it has just written, pinned by digest; no defect found in it",
    "mode": "100644",
    "new_blob": "557312cea4cd9750d0bfd7bdc109158421ea0e86",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/model/pipeline.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "557312cea4cd9750d0bfd7bdc109158421ea0e86",
    "sha256": "a5624da0da1ff8ead4556a509d2b90f186d1c50cc943c3577c6db8dd21ff6fed",
    "size": 18093,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -12774,18 +12776,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-139"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 27e95ec (blob ac66778), all 418 lines: the chain and its broken links, unavailable values, resume semantics, the container's round trip and malformed containers, the loader's refusals, the optimizer state, the shards, the authority history: lineage, broken links, upstream, the refused authority edges, replay and the second reader, the refusal's coverage and rejection; the tests of AUD-139 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 27e95ec",
    "mode": "100644",
-   "new_blob": "ac66778c1898fc13f2c865aa0c972ffd5e6c0990",
-   "note": "not yet examined",
+   "new_blob": "fefe5657e27eb4fe63ee78dbfb7d7a640739e81c",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_neural_provenance.py",
-   "reviewed_blob": null,
-   "sha256": "94b39c3d19e221e262eec3c3475a641a80ff3661e90f36e59254c875ac5010d2",
-   "size": 17636,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "fefe5657e27eb4fe63ee78dbfb7d7a640739e81c",
+   "sha256": "2790bd34fd119fdd8210176e79a950e25cd26b35d69f66c12b575f9b8830e367",
+   "size": 19826,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16570,18 +16574,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-136"
+    "AUD-136",
+    "AUD-139"
    ],
    "kind": "mutation-spec",
-   "method": "read in part at 0620231 (blob d7be639): its title, note, suites and NU4 to NU8; NU6 re-anchored and NU26 and NU27 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
+   "method": "read in part at 0620231 (blob d7be639): its title, note, suites and NU4 to NU8; NU6 re-anchored and NU26 and NU27 written by the audit, reviewed as a diff, and the spec run whole on this pass's code; at 27e95ec (blob 43a63cc) NU28 to NU31 written by the audit (AUD-139), reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "43a63cc8303ae31454a54f37c5d7d9913923c6a6",
+   "new_blob": "896e8601f4120186efed3e7fbcabb652784c7d59",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/neural_authority.json",
-   "reviewed_blob": "43a63cc8303ae31454a54f37c5d7d9913923c6a6",
-   "sha256": "4b8f9104245efc72329014c6c5250465f5ee1b35cdda8e924ebe886fc0eead8f",
-   "size": 9605,
+   "reviewed_blob": "896e8601f4120186efed3e7fbcabb652784c7d59",
+   "sha256": "1cde56806f0bfece492b0973fe6305f1ef0a4d7bc41702763401758f4205992d",
+   "size": 11123,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -17606,16 +17611,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 27e95ec (blob 91f8c46), all 127 lines: every committed document recorded in a fresh authority history, the reviewer's route into review and the refused edge into VERIFIED, and the claims evaluated from what the history holds; read for what tools/neural.py verify compares (AUD-138), which is the whole claims document, its refusal's reason with it; no defect found in it",
    "mode": "100644",
    "new_blob": "91f8c46ab6bdfde587a9bf9f9d22caf7203dc93b",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/neural_ledger.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "91f8c46ab6bdfde587a9bf9f9d22caf7203dc93b",
    "sha256": "6f965273f56ee70aa9c2bca7637a22e2fca96707f9dcb161dd67a77cb644af31",
    "size": 6051,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

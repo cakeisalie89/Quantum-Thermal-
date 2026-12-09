@@ -241,6 +241,59 @@ def test_optimizer_state_is_present_only_when_saved(dev_state):
     assert opt["step"] == 0
 
 
+# AUD-139: the loader held a checkpoint's parameters and buffers to the
+# configuration and its optimizer half to nothing. A stray tensor under
+# opt/ loaded unexamined; with the optimizer state asked for, a moment of
+# another shape or dtype loaded as it stood, and a missing moment or a step
+# of the wrong shape surfaced as a KeyError or a TypeError instead of a
+# refusal. Every case below fails at the commit the pass read at.
+
+def _load(cfg, t, m, **kw):
+    raw = C.encode(t, m)
+    return C.load(cfg, raw, expected_digest=hashlib.sha256(raw).hexdigest(),
+                  **kw)
+
+
+def test_a_stray_optimizer_tensor_is_refused(dev_state):
+    cfg, p, b = dev_state
+    t, m = C.decode(C.save(cfg, p, b))
+    t["opt/stray"] = np.zeros(3, np.float32)
+    with pytest.raises(C.CheckpointError, match="extra"):
+        _load(cfg, t, m)
+
+
+_BENT = {
+    "a moment of another shape":
+        lambda t, n: t.__setitem__(n, np.zeros(t[n].size + 1, np.float32)),
+    "a moment of another dtype":
+        lambda t, n: t.__setitem__(n, t[n].astype(np.float64)),
+    "a moment missing":
+        lambda t, n: t.pop(n.replace("opt/m/", "opt/v/")),
+    "a step of another shape":
+        lambda t, n: t.__setitem__("opt/step", np.zeros(2, np.int64)),
+}
+
+
+@pytest.mark.parametrize("bend", sorted(_BENT))
+def test_an_optimizer_state_not_the_configuration_s_is_refused(dev_state,
+                                                                bend):
+    from scientific_ai.neural.model.train import init_optimizer
+    cfg, p, b = dev_state
+    t, m = C.decode(C.save(cfg, p, b, opt_state=init_optimizer(p)))
+    _BENT[bend](t, sorted(k for k in t if k.startswith("opt/m/"))[0])
+    with pytest.raises(C.CheckpointError):
+        _load(cfg, t, m, with_optimizer=True)
+
+
+def test_a_whole_optimizer_state_loads_with_or_without_it(dev_state):
+    """Control: the loader refuses what is not the configuration's, not an
+    optimizer state."""
+    from scientific_ai.neural.model.train import init_optimizer
+    cfg, p, b = dev_state
+    t, m = C.decode(C.save(cfg, p, b, opt_state=init_optimizer(p)))
+    assert _load(cfg, t, m)[2] is None
+    assert _load(cfg, t, m, with_optimizer=True)[2]["step"] == 0
+
 def test_a_shard_that_is_not_its_recorded_bytes_is_refused(dev_state):
     cfg, p, b = dev_state
     shards, cd = C.save_sharded(cfg, p, b, 3)

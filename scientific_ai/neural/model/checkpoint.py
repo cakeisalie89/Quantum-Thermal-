@@ -24,7 +24,9 @@ A checkpoint's identity is ``sha256(file bytes)``. Its manifest
 digest, the dataset digest, the training run and step, the parent
 checkpoint, the data position and the seeds -- and :func:`load` refuses a
 file whose tensors are not exactly the configuration's: a missing tensor,
-an extra tensor, a different shape or dtype.
+an extra tensor, a different shape or dtype. An optimizer state, where the
+file holds one, is held the same way: whole or not at all, each moment the
+shape of its parameter in float32, the step a 0-d int64.
 
 SHARDS
 
@@ -227,6 +229,33 @@ def tensor_index(raw: bytes) -> list:
     return [[n, _code(a), list(a.shape)] for n, a in sorted(tensors.items())]
 
 
+def _check_optimizer(tensors: dict, want: dict) -> None:
+    """The optimizer half of a checkpoint held to the configuration as its
+    parameters are: present whole or not at all, each moment the shape of
+    its parameter in float32, the step a 0-d int64. A stray or bent tensor
+    under ``opt/`` loaded unexamined, and a missing one surfaced as a
+    KeyError (AUD-139)."""
+    have = {k for k in tensors if k.startswith("opt/")}
+    if not have:
+        return
+    expect = {"opt/step": ((), "int64")}
+    for name, leaf in want.items():
+        if name.startswith("params/"):
+            for moment in ("opt/m/", "opt/v/"):
+                expect[moment + name[len("params/"):]] = (
+                    tuple(leaf.shape), "float32")
+    if have != set(expect):
+        raise CheckpointError(
+            f"optimizer state differs from the configuration's: missing "
+            f"{sorted(set(expect) - have)[:5]}, extra "
+            f"{sorted(have - set(expect))[:5]}")
+    for name, (shape, dtype) in expect.items():
+        a = tensors[name]
+        if tuple(a.shape) != shape or a.dtype.name != dtype:
+            raise CheckpointError(f"{name}: {a.dtype}{list(a.shape)} is not "
+                                  f"{dtype}{list(shape)}")
+
+
 def load(cfg: ModelConfig, raw: bytes, *, expected_digest: str,
          with_optimizer: bool = False):
     """``(params, buffers, opt_state or None, metadata)``, verified."""
@@ -250,6 +279,7 @@ def load(cfg: ModelConfig, raw: bytes, *, expected_digest: str,
                 a.dtype.name != np.dtype(leaf.dtype).name:
             raise CheckpointError(f"{name}: {a.dtype}{list(a.shape)} is not "
                                   f"{leaf.dtype}{list(leaf.shape)}")
+    _check_optimizer(tensors, want)
     from .meta import abstract_init
     p_abs, b_abs = abstract_init(cfg)
     params = _unflatten(cfg, tensors, "params", p_abs)

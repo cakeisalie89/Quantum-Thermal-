@@ -4565,6 +4565,39 @@
    "mutations": [
     "tools/mutations/neural_evidence.json: NE1 to NE6"
    ]
+  },
+  {
+   "id": "AUD-139",
+   "title": "The checkpoint loader held a checkpoint's parameters and buffers to the configuration and its optimizer half to nothing: a stray or bent tensor under opt/ loaded, and a missing one surfaced as a KeyError",
+   "severity": "P3",
+   "subsystem": "learned-model checkpoints",
+   "files": [
+    {
+     "path": "scientific_ai/neural/model/checkpoint.py",
+     "lines": "load, _check_optimizer"
+    }
+   ],
+   "behavior": "scientific_ai/neural/model/checkpoint.py reads checkpoints strictly, because a checkpoint is input: load() refuses a file whose parameter and buffer tensors are not exactly the configuration's -- a missing tensor, an extra tensor, a different shape or dtype. Tensors under opt/ were left out of that comparison and examined nowhere else. A checkpoint carrying a stray tensor under opt/ loaded. With the optimizer state asked for, as an exact resume asks for it, a moment of another shape or dtype loaded as it stood, the dtype cast to float32 unremarked; a missing moment surfaced as a KeyError and a step of the wrong shape as a TypeError, not as a refusal. The pipeline resumes only from a checkpoint it has just written, whose bytes it pins by digest.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): a checkpoint's tensors are exactly the configuration's, its optimizer state's too.",
+   "mechanism": "A strict reader's comparison scoped to part of its input, the rest read without a check. Found reading scientific_ai/neural/model/checkpoint.py and tests/test_neural_provenance.py in full.",
+   "reproduction": "five cases in tests/test_neural_provenance.py, each failing at 27e95ec",
+   "observed": "At 27e95ec, load() returned for a checkpoint with a stray opt/stray tensor; with with_optimizer=True it returned for a moment of another shape and for one in float64, raised KeyError for a missing moment and TypeError for a step of shape [2].",
+   "expected": "load() refuses, with a CheckpointError, an optimizer state that is not whole, or whose moments are not the shapes of their parameters in float32, or whose step is not a 0-d int64; a checkpoint without one loads as before.",
+   "correction": "load() holds the tensors under opt/, where a checkpoint has any, to the configuration: exactly a first and a second moment per parameter, each its parameter's shape in float32, and the step a 0-d int64; anything else is refused before a tree is built. The pipeline's own checkpoints load as before.",
+   "regression_tests": [
+    "tests/test_neural_provenance.py::test_a_stray_optimizer_tensor_is_refused",
+    "tests/test_neural_provenance.py::test_an_optimizer_state_not_the_configuration_s_is_refused[a moment missing]",
+    "tests/test_neural_provenance.py::test_an_optimizer_state_not_the_configuration_s_is_refused[a moment of another dtype]",
+    "tests/test_neural_provenance.py::test_an_optimizer_state_not_the_configuration_s_is_refused[a moment of another shape]",
+    "tests/test_neural_provenance.py::test_an_optimizer_state_not_the_configuration_s_is_refused[a step of another shape]",
+    "tests/test_neural_provenance.py::test_a_whole_optimizer_state_loads_with_or_without_it"
+   ],
+   "residual_risk": "The values in an optimizer state are not checked: a whole state of the right shapes with other numbers in it loads, as a parameter tensor with other numbers does; what binds the bytes is the digest the manifest records.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_authority.json: NU28 to NU31"
+   ]
   }
  ]
 }
