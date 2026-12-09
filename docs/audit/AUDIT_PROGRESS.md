@@ -10096,3 +10096,80 @@ Each of this pass's changes was written and reviewed as a diff.
   right shapes with other numbers in it loads, as a parameter tensor with
   other numbers does; what binds the bytes is the digest the manifest
   records.
+
+
+### Stage 5, forty-seventh pass: the dataset manifest held to what its samples give (AUD-140)
+
+The risk-ordered reading goes on from the checkpoints to the data the
+development model was trained and evaluated on:
+`scientific_ai/neural/datasets.py` and the dataset manifest the pipeline
+writes from it. It found AUD-140.
+
+Hosted CI at f03ff0f, the forty-sixth pass's commit, was running when
+these records were written: 17 of its 42 check runs had completed by
+05:09 UTC on 9 December, each passed. At 27e95ec, the forty-fifth's, 29
+of 42 had completed by then, each passed; at 8da72a5, the forty-fourth's,
+43 of 44, each passed, the last aggregate queued. Gate I is met at
+66701fb, as at 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8,
+c83e264 and 0620231, and not at 7807fdc; at 8da72a5, 27e95ec and f03ff0f
+it is not claimed.
+
+**AUD-140 (P3), fixed.** The dataset manifest states what its samples
+decide:
+
+- the sample count, and the split counts the status renders;
+- the splits' digests and the schemas;
+- the normalisation statistics fitted on the training split, which the
+  training and the evaluation read;
+- the leakage report and the provenance digest.
+
+`verify` loaded the samples and checked that their bytes and their
+content digest were the manifest's. It derived none of the rest again. A
+manifest stating split counts the samples do not have reached
+`SCIENTIFIC_AI_STATUS.md`, with the status restated over it, and `verify`
+passed. So did a leakage report with its OOD-disjointness check dropped.
+
+The committed manifest follows from its samples: every derivable field
+equals a fresh derivation.
+
+Those fields are now derived in one function,
+`pipeline.dataset_derived()`. `dataset_manifest()` builds the manifest
+from it, and `verify` runs it again over the committed samples, naming
+every field that differs. That also runs the sample checks over every
+committed sample: each sample's inputs and targets hash to the digests
+its provenance records. `verify` holds on the committed manifest.
+
+In `tests/test_neural_evidence.py`, a manifest with moved split counts and
+one with a check dropped from its leakage report are each planted, the
+status is restated over them, and `verify` is run. Both cases fail at
+f03ff0f.
+
+**Mutations.** In `neural_evidence`:
+
+- NE7: the manifest is held to its digest alone;
+- NE8: the leakage report is not compared;
+- NE9: the split counts are not compared.
+
+**Mutation runs.** On this pass's code, the specification that runs the
+verifier's tests and the one that mutates the pipeline were each run
+whole. `neural_evidence` killed 9 of 9 in 7 minutes and 6 seconds, and
+`neural_training` 7 of 7 in 5 minutes and 5 seconds. NE7 and NE9 were
+each killed first by the moved split counts, NE8 by the dropped leakage
+check. None was stopped by the harness's bound, and the sources were
+restored byte-identical after each spec, verified by re-hashing. The runs
+were made before the workflow's generated shard block was regenerated
+for the nine entries, which neither suite reads; every source and test
+they cover is byte-identical to this commit's.
+
+**Read.** At f03ff0f, in full: `scientific_ai/neural/datasets.py` and
+`scientific_ai/neural/model/evaluate.py`, in neither of which a defect was
+found. The dataset manifest and the samples were checked against a fresh
+derivation.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- What the manifest states of the samples' generation -- the design, the
+  seeds, the source commit, the rejections -- is not derivable from the
+  samples and is not compared.

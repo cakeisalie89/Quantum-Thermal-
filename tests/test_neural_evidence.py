@@ -211,3 +211,35 @@ def test_the_family_table_says_trained_only_where_a_run_of_it_completed(
     assert fam["development"]["trained"] is False
     assert [r["trained"] for r in fam["rungs"]] == \
         [r["rung"] == rung["rung"] for r in fam["rungs"]]
+
+
+# ---- AUD-140: what the dataset manifest states of its samples ---------------
+#
+# verify held the dataset manifest to its samples' bytes and digest alone:
+# its counts, which the status renders, its splits, its normalisation and
+# its leakage report were derived from the samples when it was written and
+# never again. The committed manifest follows from its samples.
+
+@pytest.mark.parametrize("spoil", ["split counts", "leakage report"])
+def test_verify_refuses_a_dataset_manifest_its_samples_do_not_give(
+        spoil, monkeypatch, tmp_path, capsys):
+    """Split counts the samples do not have -- rendered by the status -- or
+    a leakage report with a check dropped, the status restated over it:
+    verify passed."""
+    man = _read("dataset_manifest")
+    if spoil == "split counts":
+        man["splits"] = dict(man["splits"], train=man["splits"]["train"] - 1,
+                             test=man["splits"]["test"] + 1)
+    else:
+        assert any(c["check"] == "ood_region_disjoint"
+                   for c in man["leakage"]["checks"])
+        man["leakage"]["checks"] = [c for c in man["leakage"]["checks"]
+                                    if c["check"] != "ood_region_disjoint"]
+    _plant(monkeypatch, tmp_path, "dataset_manifest", man)
+    st = _restate_status(monkeypatch, tmp_path)
+    assert st["development"]["dataset"]["splits"] == man["splits"]
+    rc, problems = _verify(capsys)
+    which = "splits" if spoil == "split counts" else "leakage"
+    assert (rc, problems) == (1, [
+        f"the dataset manifest does not follow from its samples ({which}): "
+        "tools/neural.py dataset"])

@@ -4598,6 +4598,39 @@
    "mutations": [
     "tools/mutations/neural_authority.json: NU28 to NU31"
    ]
+  },
+  {
+   "id": "AUD-140",
+   "title": "tools/neural.py verify held the dataset manifest to its samples' bytes and digest alone: its counts, splits, normalisation and leakage report were never derived again from the committed samples",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "tools/neural.py",
+     "lines": "cmd_verify"
+    },
+    {
+     "path": "scientific_ai/neural/model/pipeline.py",
+     "lines": "dataset_derived, dataset_manifest"
+    }
+   ],
+   "behavior": "The dataset manifest states what its samples decide: the sample count and the split counts the status renders, the splits' digests, the schemas, the normalisation statistics fitted on the training split that the training and evaluation read, the leakage report and the provenance digest. verify loaded the samples, checked that their bytes and their content digest were the manifest's, and derived none of the rest again. A manifest stating split counts the samples do not have reached SCIENTIFIC_AI_STATUS.md with the status restated over it, and verify passed; so did a leakage report with a check dropped. The committed manifest follows from its samples.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): verify re-derives what can be re-derived, and a document the status or the training reads is held to what the evidence gives.",
+   "mechanism": "A derived document checked by the digest of its input alone, its derived content never derived again. Found reading scientific_ai/neural/datasets.py and model/pipeline.py in full against verify, and confirmed by planting a manifest and running verify.",
+   "reproduction": "two cases in tests/test_neural_evidence.py, each failing at f03ff0f",
+   "observed": "At f03ff0f, verify returned 0 with no problem for a dataset manifest whose train and test counts were moved by one, the status restated so that it rendered them, and for one whose leakage report had lost its OOD-disjointness check.",
+   "expected": "verify refuses a dataset manifest whose counts, splits, schemas, normalisation, leakage report or provenance digest are not what its samples give.",
+   "correction": "scientific_ai/neural/model/pipeline.py derives those fields in one function, dataset_derived(), from which dataset_manifest() builds the manifest and which verify runs again over the committed samples, naming every field that differs. The committed manifest follows; verify holds on it.",
+   "regression_tests": [
+    "tests/test_neural_evidence.py::test_verify_refuses_a_dataset_manifest_its_samples_do_not_give[split counts]",
+    "tests/test_neural_evidence.py::test_verify_refuses_a_dataset_manifest_its_samples_do_not_give[leakage report]"
+   ],
+   "residual_risk": "What the manifest states of the samples' generation -- the design, the seeds, the source commit, the rejections -- is not derivable from the samples and is not compared.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_evidence.json: NE7 to NE9"
+   ]
   }
  ]
 }

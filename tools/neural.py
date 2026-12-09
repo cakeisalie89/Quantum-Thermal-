@@ -706,6 +706,19 @@ def cmd_verify(args) -> int:
          "the flagship claims a training or validation it does not have")
 
     dman, samples, norm = load_dataset()
+    # What the dataset manifest states that its samples decide -- the
+    # counts the status renders, the splits, the schemas, the normalisation
+    # the training read and the leakage report -- derived again from the
+    # committed samples: it was held to their digest alone (AUD-140).
+    from scientific_ai.neural.model import pipeline as _pipeline
+    derived, _ = _pipeline.dataset_derived(SRC.SCHEMA, samples,
+                                           ood_rule=SRC.in_ood_region)
+    stated = dict(dman, provenance_digest=dman["generation_method"].get(
+        "provenance_digest"))
+    moved = sorted(k for k in derived
+                   if stated.get(k) != json.loads(json.dumps(derived[k])))
+    need(not moved, "the dataset manifest does not follow from its samples ("
+         + ", ".join(moved) + "): tools/neural.py dataset")
     tman = read_json(F["training"])
     cman = read_json(F["checkpoint"])
     eva = read_json(F["evaluation"])

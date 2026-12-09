@@ -57,13 +57,35 @@ def hardware_identity() -> dict:
                     "vendor, family, model); no host name"}
 
 
-def dataset_manifest(schema, samples, rejected, *, dataset_id: str,
-                     generation: dict, storage: dict, ood_rule) -> tuple:
-    """``(manifest, normalization)`` for governed samples."""
+def dataset_derived(schema, samples, *, ood_rule) -> tuple:
+    """``(fields, normalization)``: what a dataset manifest states that its
+    samples decide -- the count, the schemas, the splits and their digests,
+    the normalisation fitted on the training split, the leakage report and
+    the provenance digest. The manifest is built from these, and
+    ``tools/neural.py verify`` derives them again from the committed samples:
+    it held the manifest to the samples' digest alone (AUD-140)."""
     datasets.check_samples(schema, samples)
     norm = datasets.fit_normalization(schema, samples)
     leak = datasets.leakage_report(schema, samples, norm, ood_rule=ood_rule)
     members = datasets.split_members(samples)
+    return {
+        "sample_count": len(samples),
+        "feature_schema": schema.feature_schema_dict(),
+        "feature_schema_digest": schema.feature_digest(),
+        "target_schema": schema.target_schema_dict(),
+        "target_schema_digest": schema.target_digest(),
+        "splits": {k: len(v) for k, v in members.items()},
+        "split_digests": datasets.split_digests(samples),
+        "normalization_statistics": norm.to_dict(),
+        "leakage": leak,
+        "provenance_digest": datasets.provenance_digest(samples),
+    }, norm
+
+
+def dataset_manifest(schema, samples, rejected, *, dataset_id: str,
+                     generation: dict, storage: dict, ood_rule) -> tuple:
+    """``(manifest, normalization)`` for governed samples."""
+    derived, norm = dataset_derived(schema, samples, ood_rule=ood_rule)
     sources = sorted({
         f"{s.provenance['generator_version']['model_id']}@"
         f"{s.provenance['generator_version']['model_version']}#"
@@ -74,22 +96,22 @@ def dataset_manifest(schema, samples, rejected, *, dataset_id: str,
         "schema_version": "scientific-dataset/1",
         "dataset_id": dataset_id,
         "dataset_digest": datasets.dataset_digest(schema, samples),
-        "sample_count": len(samples),
-        "feature_schema": schema.feature_schema_dict(),
-        "feature_schema_digest": schema.feature_digest(),
-        "target_schema": schema.target_schema_dict(),
-        "target_schema_digest": schema.target_digest(),
+        "sample_count": derived["sample_count"],
+        "feature_schema": derived["feature_schema"],
+        "feature_schema_digest": derived["feature_schema_digest"],
+        "target_schema": derived["target_schema"],
+        "target_schema_digest": derived["target_schema_digest"],
         "source_identifiers": sources,
-        "splits": {k: len(v) for k, v in members.items()},
-        "split_digests": datasets.split_digests(samples),
-        "normalization_statistics": norm.to_dict(),
+        "splits": derived["splits"],
+        "split_digests": derived["split_digests"],
+        "normalization_statistics": derived["normalization_statistics"],
         "rejected_sample_count": len(rejected),
         "rejections": rejected[:50],
         "exclusion_rules": list(generation.get("exclusion_rules", ())),
         "generation_method": {**generation,
                               "provenance_digest":
-                                  datasets.provenance_digest(samples)},
-        "leakage": leak,
+                                  derived["provenance_digest"]},
+        "leakage": derived["leakage"],
         "storage": storage,
     }
     return doc, norm

@@ -1,6 +1,6 @@
 {
   "title": "The learned-model evidence: what verify derives again",
-  "note": "AUD-138. tools/neural.py verify re-derives the committed learned-model evidence and compares it, the CI step. It never derived again the family table the status's scale ladder renders, nor the development member's meta report the claims read, and held the flagship's meta report to its counts and result alone; the family table's trained flags were written by hand. NE1 to NE6 attack the three comparisons, what the comparison of a meta report leaves out, and the trained flags derived from the evidence.",
+  "note": "AUD-138. tools/neural.py verify re-derives the committed learned-model evidence and compares it, the CI step. It never derived again the family table the status's scale ladder renders, nor the development member's meta report the claims read, and held the flagship's meta report to its counts and result alone; the family table's trained flags were written by hand. NE1 to NE6 attack the three comparisons, what the comparison of a meta report leaves out, and the trained flags derived from the evidence. AUD-140: verify held the dataset manifest to its samples' digest alone; NE7 to NE9 attack the comparison of what the manifest states that its samples decide, its leakage report and its split counts.",
   "suites": [
     "tests/test_neural_evidence.py"
   ],
@@ -46,6 +46,27 @@
       "find": "            \"trained\": trained_here(cfg, ev)})\n",
       "replace": "            \"trained\": False})\n",
       "rationale": "AUD-138. the family table says the 50m rung was not trained over evidence holding a completed run of it at its own count"
+    },
+    {
+      "name": "NE7_the_dataset_manifest_is_held_to_its_digest_alone",
+      "path": "tools/neural.py",
+      "find": "    need(not moved, \"the dataset manifest does not follow from its samples (\"\n",
+      "replace": "    need(True or not moved, \"the dataset manifest does not follow from its samples (\"\n",
+      "rationale": "AUD-140. a dataset manifest stating split counts its samples do not have reaches the status, and verify passes"
+    },
+    {
+      "name": "NE8_the_leakage_report_is_not_compared",
+      "path": "tools/neural.py",
+      "find": "    moved = sorted(k for k in derived\n",
+      "replace": "    moved = sorted(k for k in derived if k != \"leakage\"\n",
+      "rationale": "AUD-140. a leakage report with a check dropped passes as the dataset's"
+    },
+    {
+      "name": "NE9_the_split_counts_are_not_compared",
+      "path": "tools/neural.py",
+      "find": "    moved = sorted(k for k in derived\n",
+      "replace": "    moved = sorted(k for k in derived if k != \"splits\"\n",
+      "rationale": "AUD-140. split counts the samples do not have pass, and the status renders them"
     }
   ]
 }
