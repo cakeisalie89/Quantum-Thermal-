@@ -4466,6 +4466,38 @@
    "mutations": [
     "tools/mutations/pr_inventory.json: PI1 to PI4"
    ]
+  },
+  {
+   "id": "AUD-136",
+   "title": "The learned-model claims took a subject's size from a training manifest's own count, so a manifest that said two billion made 'a large model was trained' hold, and a run of other parameters counted as the subject's",
+   "severity": "P3",
+   "subsystem": "learned-model claims",
+   "files": [
+    {
+     "path": "scientific_ai/neural/claims.py",
+     "lines": "evaluate"
+    }
+   ],
+   "behavior": "scientific_ai/neural/claims.py states what may be said about a learned model from evidence bound by digest to it. LARGE_MODEL_TRAINED -- a completed training run of a subject of at least a billion parameters -- took the subject's size from the training manifest's own parameter_count whenever no model manifest re-derived the subject's configuration. A training manifest bound to an unknown configuration and saying two billion passed every check on it and made the claim hold, with the reason 'a completed training run of this 2000000000-parameter configuration'. And with the configuration at hand, a run whose own count was another number still counted as a run of the subject: a manifest of 431,784 parameters, bound to the flagship's digest, made the flagship trained, and large. No such manifest exists; the development run's count is its configuration's.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): a claim about a learned model holds only on evidence about that model, its size counted from its own configuration.",
+   "mechanism": "A field the evidence states about itself stood in for a fact the claim is about. Found reading scientific_ai/neural/claims.py and tests/test_neural_meta.py in full, and confirmed with a planted training manifest.",
+   "reproduction": "two cases in tests/test_neural_meta.py, each failing at 0620231",
+   "observed": "At 0620231, evaluate() held LARGE_MODEL_TRAINED for a subject no configuration re-derived, on a training manifest saying 2,000,000,000 parameters; and held DEVELOPMENT_MODEL_TRAINED and LARGE_MODEL_TRAINED for the flagship, its configuration known, on a run of 431,784.",
+   "expected": "A subject's size is counted from a configuration that re-derives it, and a run whose own count is not the subject's is not a run of the subject.",
+   "correction": "evaluate() counts the subject's trainable parameters from its configuration when a model manifest re-derives it, and keeps only the runs whose own count is that number. LARGE_MODEL_TRAINED holds only on that count; with no configuration it does not hold, and its reason says nothing says how large the subject is. The committed claims are unchanged: the development run's 431,784 is its configuration's count, and nothing trained the flagship.",
+   "regression_tests": [
+    "tests/test_neural_meta.py::test_a_training_manifest_does_not_say_how_large_its_subject_is",
+    "tests/test_neural_meta.py::test_a_run_counting_other_parameters_did_not_train_the_subject",
+    "tests/test_neural_meta.py::test_a_run_of_another_configuration_does_not_train_the_subject",
+    "tests/test_neural_meta.py::test_a_completed_run_of_a_counted_large_configuration_is_large",
+    "tests/test_neural_meta.py::test_a_counted_development_configuration_is_not_a_large_model"
+   ],
+   "residual_risk": "With no configuration, DEVELOPMENT_MODEL_TRAINED still holds on a training manifest's digest binding alone, as the claim table states; and a family member's run is not held to the member's count, which evaluate() does not have. Whether a manifest describes a run that happened is not something any digest can say.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_authority.json: NU6 re-anchored; NU26 and NU27"
+   ]
   }
  ]
 }

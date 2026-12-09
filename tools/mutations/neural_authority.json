@@ -1,6 +1,6 @@
 {
  "title": "Meta validation, claims, checkpoints, lineage and the learned-record authority boundary (NF-1T)",
- "note": "NU1-NU25: a meta validation that allocates, a development run credited to the flagship or a large model, an interrupted run counted as trained, a tampered report accepted, a learned record made authority live or on replay or by the second reader, a broken lineage link accepted, a checkpoint's bytes or tensors unchecked, resume semantics conflated, the learned-prediction semantics dropped (NU20 and NU21, which planted retired content in the substrate, moved to repository_content.json with the audit that refuses it); a trained subject described as unallocated (NU23-NU24); PROMOTED left open to a learned record (NU25).",
+ "note": "NU1-NU25: a meta validation that allocates, a development run credited to the flagship or a large model, an interrupted run counted as trained, a tampered report accepted, a learned record made authority live or on replay or by the second reader, a broken lineage link accepted, a checkpoint's bytes or tensors unchecked, resume semantics conflated, the learned-prediction semantics dropped (NU20 and NU21, which planted retired content in the substrate, moved to repository_content.json with the audit that refuses it); a trained subject described as unallocated (NU23-NU24); PROMOTED left open to a learned record (NU25). AUD-136: a subject's size was taken from a training manifest's own count when no configuration re-derived it, and a run whose own count was another model's counted as the subject's; NU6 is re-anchored on the subject's own count, and NU26 and NU27 attack the two.",
  "suites": [
   "tests/test_neural_meta.py",
   "tests/test_neural_provenance.py",
@@ -45,9 +45,9 @@
   {
    "name": "NU6_large_threshold_ignored",
    "path": "scientific_ai/neural/claims.py",
-   "find": "        if isinstance(params, int) and params >= LARGE_MODEL_THRESHOLD:\n",
-   "replace": "        if isinstance(params, int):\n",
-   "rationale": "a 0.4M-parameter run called a large model"
+   "find": "        if size is not None and size >= LARGE_MODEL_THRESHOLD:\n",
+   "replace": "        if size is not None:\n",
+   "rationale": "a 0.4M-parameter run called a large model (re-anchored by AUD-136)"
   },
   {
    "name": "NU7_member_evidence_promoted",
@@ -167,6 +167,20 @@
    "find": "REFUSED_STATES = (\"VERIFIED\", \"PROMOTED\")\n",
    "replace": "REFUSED_STATES = (\"VERIFIED\",)\n",
    "rationale": "a learned output can be promoted without passing through VERIFIED's refusal"
+  },
+  {
+   "name": "NU26_a_training_manifest_says_how_large_its_subject_is",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "        size = exact\n",
+   "replace": "        size = trained[0][\"parameter_count\"] if exact is None else exact\n",
+   "rationale": "AUD-136. a training manifest that says two billion makes a large model trained, of a configuration nobody counted"
+  },
+  {
+   "name": "NU27_a_run_of_other_parameters_trains_the_subject",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "        trained = [t for t in trained if t[\"parameter_count\"] == exact]\n",
+   "replace": "        trained = [t for t in trained if t[\"parameter_count\"] or exact]\n",
+   "rationale": "AUD-136. a run counting 431,784 parameters is taken as a run of the flagship, and the flagship is called trained and large"
   }
  ]
 }

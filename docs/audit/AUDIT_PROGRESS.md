@@ -9749,3 +9749,89 @@ Each of this pass's changes was written and reviewed as a diff.
   prose can carry.
 - The risk ratings and trust boundaries are the tool's ordered rules, a
   judgement this pass did not review.
+
+### Stage 5, forty-third pass: a large model claimed only on its own counted size (AUD-136)
+
+The risk-ordered reading has now reviewed every file the PR inventory
+rates CRITICAL or HIGH, in full or in part. It goes on to the module that
+states what may be said about a learned model, and so stands between the
+repository and a claim that a large model was trained. It found AUD-136.
+
+Hosted CI at 0620231, the forty-second pass's commit, was running when
+these records were written: 18 of its 42 check runs had completed by
+00:06 UTC on 9 December, each passed. At c83e264, the forty-first's, 43
+of 44 had completed by then, each passed, the last aggregate queued.
+Gate I is met at e7188c8, as at 06da721, 961077d, 9193716, 238e1aa and
+4a64644, and not at 7807fdc; at c83e264 and 0620231 it is not claimed.
+
+**AUD-136 (P3), fixed.** `scientific_ai/neural/claims.py` holds each
+claim about a learned model only on evidence bound by digest to it.
+`LARGE_MODEL_TRAINED` is a completed training run of a subject of at
+least a billion parameters. It took the subject's size from the training
+manifest's own `parameter_count` whenever no model manifest re-derived
+the subject's configuration:
+
+- a training manifest bound to an unknown configuration and saying two
+  billion passed every check on it and made the claim hold, with the
+  reason "a completed training run of this 2000000000-parameter
+  configuration";
+- with the configuration at hand, a run whose own count was another
+  number still counted as a run of the subject. A manifest of 431,784
+  parameters, bound to the flagship's digest, made the flagship trained,
+  and large.
+
+No such manifest exists. The development run's count is its
+configuration's, and nothing trained the flagship.
+
+The subject's trainable parameters are now counted from its
+configuration when a model manifest re-derives it, and only the runs
+whose own count is that number are kept. The claim holds only on that
+count. With no configuration it does not hold, and its reason says that
+nothing says how large the subject is. The committed claims are
+unchanged, and `tools/neural.py verify` holds on them.
+
+In `tests/test_neural_meta.py`, the planted two-billion manifest and the
+flagship's 431,784-parameter run are each required to make no such
+claim; both fail at 0620231. Two controls hold at 0620231 and here:
+the flagship, counted from its configuration and run at its own count,
+is a large model trained; and the development model, counted the same
+way, is trained and is not large.
+
+**Mutations.** The claims' entries live in `neural_authority`. NU6, the
+threshold ignored, lost its anchor when the size came to be counted, and
+is re-anchored with its intent kept. Added:
+
+- NU26: a training manifest says how large its subject is;
+- NU27: a run of other parameters trains the subject.
+
+NU4, a run of any configuration training the subject, survived the first
+run of the spec on this pass's code. With the configuration at hand, a
+run's own count is now held to the subject's as well, so the flagship
+tests that used to kill NU4 no longer told it apart. A test with no
+configuration at hand, where a run of another digest trains nothing,
+now kills it. The test holds at 0620231 and here.
+
+**Mutation runs.** On this pass's code, the two specifications that
+mutate the claims were each run whole. `neural_authority`, which runs
+their tests, killed 25 of 25 in 7 minutes and 8 seconds, and
+`claim_hygiene` 10 of 10 in 29 seconds. NU26 and NU27 were each killed
+first by a test written for it, NU6 by the development control, and NU4
+by the test added when it survived. None was stopped by the harness's
+bound, and the sources were restored byte-identical after each spec,
+verified by re-hashing.
+
+**Read.** At 0620231: `scientific_ai/neural/claims.py` and
+`tests/test_neural_meta.py`, in full; of
+`tools/mutations/neural_authority.json`, its title, note, suites and NU4
+to NU8.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- With no configuration, `DEVELOPMENT_MODEL_TRAINED` still holds on a
+  training manifest's digest binding alone, as the claim table states.
+- A family member's run is not held to the member's count, which the
+  evaluation does not have.
+- Whether a manifest describes a run that happened is not something a
+  digest can say.

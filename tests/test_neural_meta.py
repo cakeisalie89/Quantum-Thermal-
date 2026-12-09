@@ -301,3 +301,71 @@ def test_network_init_has_its_own_guard_independent_of_materialize(
     assert p["layers"]
     # an abstract trace is never refused: nothing is allocated under it
     jax.eval_shape(lambda k: network.init(c, k), jax.random.key(0))
+
+
+# ---------------------------------------------------------------------------
+# AUD-136: LARGE_MODEL_TRAINED held on the training manifest's own count.
+#
+# With no configuration that re-derives the subject, the claims took the
+# subject's size from the training manifest's parameter_count: a manifest
+# that said two billion made "a large model was trained" hold, with a reason
+# naming a configuration nobody had counted. And with the configuration at
+# hand, a run whose own count was some other number still counted as a run
+# of the subject -- of the flagship, if the subject was the flagship.
+# ---------------------------------------------------------------------------
+
+def _run(subject: str, params: int) -> dict:
+    t = _training(subject)
+    t["parameter_count"] = params
+    assert manifests.problems(t) == []
+    return t
+
+
+def test_a_training_manifest_does_not_say_how_large_its_subject_is():
+    subject = "f" * 64
+    c = claims.evaluate(subject, [_run(subject, 2_000_000_000)])
+    assert c["DEVELOPMENT_MODEL_TRAINED"]["holds"]
+    assert not c["LARGE_MODEL_TRAINED"]["holds"]
+    assert "nothing says how large" in c["LARGE_MODEL_TRAINED"]["reason"]
+
+
+def test_a_run_counting_other_parameters_did_not_train_the_subject(flag,
+                                                                  report):
+    c = claims.evaluate(flag.digest(), [manifest(flag, [report]), report,
+                                        _run(flag.digest(), 431_784)])
+    assert not c["DEVELOPMENT_MODEL_TRAINED"]["holds"]
+    assert not c["LARGE_MODEL_TRAINED"]["holds"]
+
+
+def test_a_run_of_another_configuration_does_not_train_the_subject():
+    """With no configuration at hand, only the digest binding says which
+    model a run trained: a run of another digest trains nothing here. (With
+    the configuration at hand the run's own count is held to it as well,
+    which is why the flagship tests above no longer tell this apart.)"""
+    subject = "f" * 64
+    c = claims.evaluate(subject, [_run("e" * 64, 431_784)])
+    assert not c["DEVELOPMENT_MODEL_TRAINED"]["holds"]
+    assert not c["LARGE_MODEL_TRAINED"]["holds"]
+
+
+def test_a_completed_run_of_a_counted_large_configuration_is_large(flag,
+                                                                   report):
+    """Control: the claim is still reachable, on the subject's own count."""
+    c = claims.evaluate(flag.digest(), [manifest(flag, [report]), report,
+                                        _run(flag.digest(),
+                                             FLAGSHIP_TRAINABLE)])
+    assert c["DEVELOPMENT_MODEL_TRAINED"]["holds"]
+    assert c["LARGE_MODEL_TRAINED"]["holds"]
+
+
+def test_a_counted_development_configuration_is_not_a_large_model():
+    """Control: counted from its configuration, the development model is
+    trained and is not large."""
+    dev = family.development()
+    rep = meta.validate(dev)
+    m = documents.model_manifest(dev, solve=None, evidence=[rep],
+                                 source_commit="0" * 40)
+    c = claims.evaluate(dev.digest(), [m, rep, _run(dev.digest(),
+                                                    431_784)])
+    assert c["DEVELOPMENT_MODEL_TRAINED"]["holds"]
+    assert not c["LARGE_MODEL_TRAINED"]["holds"]

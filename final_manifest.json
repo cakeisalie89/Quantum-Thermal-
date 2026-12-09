@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 508153,
-      "sha256": "f5f787e6ec95a1d7344a35ebb2873e339c7e1eb44bcf05da53534cf48e94efe1"
+      "size_bytes": 512491,
+      "sha256": "954818d12cebab750c69456d5d4ee1f126c4ba0db6bb89b659c9fb0ff042bed3"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 73214,
-      "sha256": "078e216298212f3d9de3245b704c17dba5cd3386c38cf64ea34b0c4d2ceaeffe"
+      "size_bytes": 73731,
+      "sha256": "fd02a297efc8fe61394f77a2815b689eb79a30d2ac2f243b4acf3a1503c82353"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 479977,
-      "sha256": "64d7c0f79e78d9f7260eb1b55a42428bf4747aef2f5ba9e57e0fc01e7b0b5629"
+      "size_bytes": 483720,
+      "sha256": "7e4cb92b7e899658f5faf21e5a1bfad7677dbde750b4adf59c5be57642ac9804"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 631149,
-      "sha256": "1a87aa5446ca6fa35c0430f995385955b21adce1e055f1278307bdc5231fa136"
+      "size_bytes": 632490,
+      "sha256": "cdc4e74c9015bf30106fc102c2187a9218ac1b1d5a681acacc1fc39c7c6e4bb5"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "a7f855d5bf94aef09fc79b267cbab2a3bb882cb063c8149fd0a139f3433a1b92"
+      "sha256": "771e30858d3d91383e23c8b777c9a82dec7c244316adbede92f988b8307e8de3"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -1239,8 +1239,8 @@
     },
     {
       "filename": "scientific_ai/neural/claims.py",
-      "size_bytes": 16514,
-      "sha256": "55eb0d8e7782741d8227329ae585b2c8fe12efa20ee2fe2d20c6240821a1cbaa"
+      "size_bytes": 17292,
+      "sha256": "6540d6b3507a9b7e042ccf1c9f4b2d11002ed030919496eed257787ef33cdce5"
     },
     {
       "filename": "scientific_ai/neural/config.py",
@@ -2059,8 +2059,8 @@
     },
     {
       "filename": "tests/test_neural_meta.py",
-      "size_bytes": 12757,
-      "sha256": "be41861e06db07d4dcd1c176adc9c3f19f2fd70d70cc22e23267673185e8d66c"
+      "size_bytes": 15995,
+      "sha256": "2b1c10738ddbc7b1ca0c8974acb3349a2c25fa106e9abeaadcfadfa7ebeeebda"
     },
     {
       "filename": "tests/test_neural_model.py",
@@ -3084,8 +3084,8 @@
     },
     {
       "filename": "tools/mutations/neural_authority.json",
-      "size_bytes": 8505,
-      "sha256": "bbcdc3a3e03841850cd4252de565b1f8bd4aeb08e33be77d41ce7f98150662b0"
+      "size_bytes": 9605,
+      "sha256": "4b8f9104245efc72329014c6c5250465f5ee1b35cdda8e924ebe886fc0eead8f"
     },
     {
       "filename": "tools/mutations/neural_parallel.json",

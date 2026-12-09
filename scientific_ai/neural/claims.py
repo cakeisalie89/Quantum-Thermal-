@@ -234,20 +234,34 @@ def evaluate(subject: str, evidence, *, family_members=()) -> dict:
                               "allocation; a real allocation was refused"}
 
     trained = _trained(docs, subject)
+    exact = None
+    if cfg is not None:
+        exact = accounting.count(cfg).trainable_parameters
+        # A run of the subject trained the subject's parameters: one whose
+        # own count is another number describes some other model, and was
+        # taken as a run of this one (AUD-136).
+        trained = [t for t in trained if t["parameter_count"] == exact]
     if trained:
         out["DEVELOPMENT_MODEL_TRAINED"] = {
             "holds": True, "scope": "SUBJECT",
             "evidence": [digest(t) for t in trained],
             "reason": "a completed training run of this configuration"}
-        params = trained[0]["parameter_count"]
-        if cfg is not None:
-            params = accounting.count(cfg).trainable_parameters
-        if isinstance(params, int) and params >= LARGE_MODEL_THRESHOLD:
+        # How large the subject is, is counted from a configuration that
+        # re-derives it. A training manifest's statement of its own size is
+        # not evidence of the subject's, and was taken as such whenever no
+        # configuration was at hand (AUD-136).
+        size = exact
+        if size is not None and size >= LARGE_MODEL_THRESHOLD:
             out["LARGE_MODEL_TRAINED"] = {
                 "holds": True, "scope": "SUBJECT",
                 "evidence": [digest(t) for t in trained],
                 "reason": f"a completed training run of this "
-                          f"{params}-parameter configuration"}
+                          f"{size}-parameter configuration"}
+        elif size is None:
+            out["LARGE_MODEL_TRAINED"]["reason"] = (
+                "no configuration re-derives the subject, so nothing says "
+                "how large it is; a training manifest's own count is not "
+                "evidence of that")
     else:
         for member in family_members:
             if member == subject:

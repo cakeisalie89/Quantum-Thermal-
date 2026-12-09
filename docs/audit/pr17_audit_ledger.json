@@ -9061,18 +9061,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-136"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 0620231 (blob 03717ac), all 365 lines: the claim table and the status ladder, the claims, the threshold, the simulated profiles, the statuses and edges decided outside, the manifest identity, the evidence by schema, the configuration, the counts, the meta report, the trained and reloaded runs, evaluate, the derived status: AUD-136 found; the subject's own count and the runs held to it written and reviewed as a diff, and neural_authority run whole",
    "mode": "100644",
-   "new_blob": "03717ac647296db9379375cb9c8b51da0b42b0ad",
-   "note": "not yet examined",
+   "new_blob": "0ed5b367338744f112250da284f2913d990d4a98",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/claims.py",
-   "reviewed_blob": null,
-   "sha256": "55eb0d8e7782741d8227329ae585b2c8fe12efa20ee2fe2d20c6240821a1cbaa",
-   "size": 16514,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "0ed5b367338744f112250da284f2913d990d4a98",
+   "sha256": "6540d6b3507a9b7e042ccf1c9f4b2d11002ed030919496eed257787ef33cdce5",
+   "size": 17292,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -12709,18 +12711,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-136"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 0620231 (blob 62b3241), all 303 lines: the flagship resolved without allocating, its counts, routing and heads, the refused allocations, every rung meta-validated, the flagship manifest's claims, the family member's run, an interrupted run, tampered reports, lying counts, the status edges, the manifest identity, the plain language, the committed manifests, the learned semantics and the network's own guard; the tests of AUD-136 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 0620231",
    "mode": "100644",
-   "new_blob": "62b32413324826a15a13b36cd107f94e4e2eb57f",
-   "note": "not yet examined",
+   "new_blob": "005f303b8e015e78f6c9d04f0f543086917933cf",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_neural_meta.py",
-   "reviewed_blob": null,
-   "sha256": "be41861e06db07d4dcd1c176adc9c3f19f2fd70d70cc22e23267673185e8d66c",
-   "size": 12757,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "005f303b8e015e78f6c9d04f0f543086917933cf",
+   "sha256": "2b1c10738ddbc7b1ca0c8974acb3349a2c25fa106e9abeaadcfadfa7ebeeebda",
+   "size": 15995,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16550,18 +16554,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-136"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in part at 0620231 (blob d7be639): its title, note, suites and NU4 to NU8; NU6 re-anchored and NU26 and NU27 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "d7be639efcf1e36efa03f4ba24934ca574a26772",
-   "note": "not yet examined",
+   "new_blob": "43a63cc8303ae31454a54f37c5d7d9913923c6a6",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/neural_authority.json",
-   "reviewed_blob": null,
-   "sha256": "bbcdc3a3e03841850cd4252de565b1f8bd4aeb08e33be77d41ce7f98150662b0",
-   "size": 8505,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "43a63cc8303ae31454a54f37c5d7d9913923c6a6",
+   "sha256": "4b8f9104245efc72329014c6c5250465f5ee1b35cdda8e924ebe886fc0eead8f",
+   "size": 9605,
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,
