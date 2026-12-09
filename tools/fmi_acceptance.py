@@ -16,10 +16,11 @@ in its own runtime. The campaign, every item measured:
 * **FMI-P2 step semantics** -- a step from the wrong time, a non-positive
   step, a parameter set after initialisation, a non-finite input and a
   wrong instantiation token must each be refused by the FMU.
-* **FMI-P3 step size** -- T1(t_end) at communication steps 480, 240, 120 and
+* **FMI-P3 step size** -- T1(t_end) at communication steps 240, 120 and
   60 s (one RK4 substep each) against the closed form: the observed order
   on the finest pair must be within 5 % of RK4's a-priori order 4 (>= 3.8),
-  computed from the errors.
+  computed from the errors. Each step divides t_end: the runner takes a
+  whole number of steps, and 480 s, once among them, stopped at 3840 s.
 * **FMI-P4 claim boundary** -- the FMU's annotation says SIMULATION_RESULT
   and NON_AUTHORITATIVE, and its ResultBundle carries it; tampered copies
   without the annotation, claiming a measured kind, or claiming authority,
@@ -58,7 +59,8 @@ from scientific.models.thermal_rc2 import (  # noqa: E402
 )
 
 SCHEMA = "fmi-acceptance/1"
-P3_STEPS = (480.0, 240.0, 120.0, 60.0)
+#: Each divides T_END (AUD-152).
+P3_STEPS = (240.0, 120.0, 60.0)
 P3_ORDER_MIN = 3.8
 T_END = 3600.0
 

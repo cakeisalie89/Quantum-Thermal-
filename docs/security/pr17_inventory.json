@@ -4218,6 +4218,7 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
+     "tests/test_external_models.py",
      "tests/test_typecheck_scope.py"
     ]
    }
@@ -4245,7 +4246,9 @@
    "verification": {
     "findings": [],
     "mutation_specs": [],
-    "tests": []
+    "tests": [
+     "tests/test_external_models.py"
+    ]
    }
   },
   {
@@ -4841,6 +4844,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/external_models.json",
      "tools/mutations/harness_integrations.json"
     ],
     "tests": [
@@ -9698,8 +9702,12 @@
    "trust_boundary": "repository tooling",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/external_models.json"
+    ],
+    "tests": [
+     "tests/test_external_models.py"
+    ]
    }
   },
   {

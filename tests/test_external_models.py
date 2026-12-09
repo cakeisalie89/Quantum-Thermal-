@@ -1,7 +1,8 @@
 """External models, held to their rules without their runtimes: the FMU
-bundle's own invariants, the catalog's admission of an external model, and
-the governed FMU tool's refusal of bytes nobody cited and its run of the
-bytes it checked."""
+bundle's own invariants and the time it answers at, the catalog's admission
+of an external model, the FMI boundary's reading of an archive and of its
+description, and the governed FMU tool's refusal of bytes nobody cited and
+its run of the bytes it checked."""
 from __future__ import annotations
 
 import sys
@@ -187,3 +188,196 @@ def test_the_governed_fmu_tool_runs_the_bytes_it_checked(tmp_path,
     with pytest.raises(Ran):
         GF.main(["_governed_fmu.py", json.dumps(inputs)])
     assert given["bytes"] == cited
+
+
+# ---- the FMI boundary, read without a compiler (AUD-150, AUD-151) --------
+
+FB = fmu_rc2.FB
+_BINARY = f"binaries/{FB.PLATFORM}/thermal_rc2.so"
+
+
+def _fmu(md=None, deflated=False) -> bytes:
+    """An archive the boundary admits: the repository's own model
+    description and a stand-in for the binary, which nothing here runs."""
+    import io
+    import zipfile
+    xml = (ROOT / "integrations/fmi/thermal_rc2/modelDescription.xml"
+           ).read_bytes()
+    buf = io.BytesIO()
+    method = zipfile.ZIP_DEFLATED if deflated else zipfile.ZIP_STORED
+    with zipfile.ZipFile(buf, "w", method) as z:
+        z.writestr("modelDescription.xml", md(xml) if md else xml)
+        z.writestr(_BINARY, b"\x7fELF" * 64)
+    return buf.getvalue()
+
+
+def _describe(tmp_path, raw: bytes):
+    path = tmp_path / "x.fmu"
+    path.write_bytes(raw)
+    return FB.describe(path)
+
+
+def test_the_boundary_admits_the_archive_these_tests_change(tmp_path):
+    d = _describe(tmp_path, _fmu())
+    assert d.claim["authority"] == "NON_AUTHORITATIVE"
+    assert FB.contract_differences(d, fmu_rc2.FMI_VARIABLES) == []
+
+
+def _utf16(xml: bytes, byte_order_mark: bool = True) -> bytes:
+    text = xml.decode("utf-8").replace('encoding="UTF-8"',
+                                       'encoding="UTF-16"', 1)
+    return text.encode("utf-16" if byte_order_mark else "utf-16-le")
+
+
+_ROOT_TAG = b"<fmiModelDescription"
+_ENTITY = b'<!DOCTYPE fmiModelDescription [<!ENTITY e "x">]>\n'
+_LATE_DOCTYPE = (b" " * 5000 + b'<!DOCTYPE fmiModelDescription [<!ATTLIST '
+                 b'fmiModelDescription author CDATA "the DTD">]>\n')
+
+
+@pytest.mark.parametrize("md, why", [
+    (lambda d: _utf16(d), "requires UTF-8"),
+    (lambda d: _utf16(d, byte_order_mark=False), "requires UTF-8"),
+    (lambda d: _utf16(d.replace(_ROOT_TAG, _ENTITY + _ROOT_TAG, 1)),
+     "requires UTF-8"),
+    (lambda d: d.replace(_ROOT_TAG, _LATE_DOCTYPE + _ROOT_TAG, 1),
+     "DOCTYPE"),
+], ids=["utf16", "utf16_without_a_byte_order_mark",
+        "utf16_declaring_an_entity", "a_doctype_past_4096_bytes"])
+def test_the_boundary_refuses_what_its_checks_cannot_read(tmp_path, md, why):
+    """AUD-150: the DOCTYPE and entity refusals and the UTF-8 rule read the
+    bytes as UTF-8, and the DOCTYPE refusal read only the first 4096 of
+    them. A UTF-16 description crossed all three -- the parser read its
+    entities and expanded them -- and a UTF-8 one with its DOCTYPE further
+    in had the DTD's default attributes applied. Each was admitted."""
+    with pytest.raises(FB.FmuRefused, match=why):
+        _describe(tmp_path, _fmu(md))
+
+
+def _header(raw: bytes, name: str, central: bool) -> int:
+    """Where the central-directory or local header naming NAME starts."""
+    import struct
+    sig, fixed, at = ((b"PK\x01\x02", 46, 28) if central
+                      else (b"PK\x03\x04", 30, 26))
+    i = 0
+    while True:
+        i = raw.index(sig, i)
+        n = struct.unpack_from("<H", raw, i + at)[0]
+        if raw[i + fixed:i + fixed + n] == name.encode():
+            return i
+        i += 4
+
+
+def _damaged(how: str) -> bytes:
+    import struct
+    raw = bytearray(_fmu(deflated=how == "deflate"))
+    md = "modelDescription.xml"
+    if how in ("crc", "deflate"):
+        i = _header(bytes(raw), _BINARY, central=False)
+        n, m = struct.unpack_from("<HH", raw, i + 26)
+        if how == "crc":                  # a stored byte changed
+            raw[i + 30 + n + m] ^= 0xFF
+        else:                             # a reserved deflate block type
+            raw[i + 30 + n + m] = 0xFF
+    elif how == "magic":                  # a local header's signature
+        raw[_header(bytes(raw), md, central=False) + 3] = 0
+    elif how == "encrypted":              # flag bit 0, and no password
+        raw[_header(bytes(raw), md, central=True) + 8] |= 0x01
+    elif how == "method":                 # compression method 99
+        struct.pack_into("<H", raw,
+                         _header(bytes(raw), md, central=True) + 10, 99)
+    elif how == "name":                   # flagged UTF-8, and not UTF-8
+        i = _header(bytes(raw), _BINARY, central=True)
+        raw[i + 9] |= 0x08
+        raw[i + 46] = 0xFF
+    return bytes(raw)
+
+
+@pytest.mark.parametrize("how", ["crc", "deflate", "magic", "encrypted",
+                                 "method", "name"])
+def test_a_damaged_archive_is_refused_not_raised(tmp_path, how):
+    """AUD-151: describe says it raises FmuRefused on anything outside the
+    boundary. Only an archive whose directory zipfile could not open was
+    refused; a member that could not be read raised zipfile's, zlib's or
+    the interpreter's own error, and so did a name the directory could not
+    decode."""
+    with pytest.raises(FB.FmuRefused,
+                       match="cannot be read|not a zip archive"):
+        _describe(tmp_path, _damaged(how))
+
+
+def test_no_damage_to_an_archive_escapes_the_boundary(tmp_path):
+    """AUD-151, swept: 400 archives, stored and deflated, each with one to
+    three bytes changed at seeded places. Each is admitted or refused;
+    no other exception leaves describe."""
+    import random
+    rng = random.Random(151)
+    bases = [_fmu(), _fmu(deflated=True)]
+    seen = {"admitted": 0, "refused": 0}
+    for _ in range(400):
+        raw = bytearray(rng.choice(bases))
+        for _ in range(rng.randint(1, 3)):
+            raw[rng.randrange(len(raw))] = rng.randrange(256)
+        try:
+            _describe(tmp_path, bytes(raw))
+            seen["admitted"] += 1
+        except FB.FmuRefused:
+            seen["refused"] += 1
+    assert seen["refused"] > seen["admitted"], seen
+
+
+# ---- the time an FMU bundle answers at (AUD-152) -------------------------
+
+def _bundle(tmp_path, monkeypatch, t_end: float, step: float):
+    import hashlib
+    path = tmp_path / "x.fmu"
+    path.write_bytes(_fmu())
+    record = {"fmu_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+              "compiler": "test", "flags": [], "platform": FB.PLATFORM}
+
+    def runner(request, *, exe=None):
+        # what integrations/fmi/fmpy_runner.py does: a whole number of
+        # steps of h, and the time it reached
+        h = request["step"]
+        n = int(round(request["t_end"] / h))
+        return {"t_end": n * h, "runtime": {"fmpy": "test", "python": "test"},
+                "outputs": {k: 300.0 for k in fmu_rc2.OUTPUTS}}
+
+    monkeypatch.setattr(fmu_rc2, "run_runner", runner)
+    return fmu_rc2.fmu_bundle(path, {"t_end_s": t_end}, step_s=step,
+                              build_record=record)
+
+
+@pytest.mark.parametrize("t_end, step", [(3600.0, 7.0), (90.0, 20.0)])
+def test_an_fmu_bundle_answers_only_at_the_time_it_states(
+        tmp_path, monkeypatch, t_end, step):
+    """AUD-152: the runner takes round(t_end / h) steps. At a step of 7 s
+    for 3600 s the two runs ended at 3598 s and 3601.5 s, and the bundle
+    stated both as at 3600 s, its Richardson estimate taken across 3.5 s;
+    at 20 s for 90 s the coarse run ended at 80 s, the fine one at 90 s."""
+    with pytest.raises(ValueError, match="must divide") as refused:
+        _bundle(tmp_path, monkeypatch, t_end, step)
+    assert type(refused.value).__name__ == "RunRefused"
+
+
+def test_an_fmu_bundle_is_made_when_the_step_divides_the_time(
+        tmp_path, monkeypatch):
+    b = _bundle(tmp_path, monkeypatch, 3600.0, 60.0)
+    assert b.parameters["t_end_s"] == 3600.0
+
+
+def test_the_acceptance_campaign_runs_only_steps_that_end_at_its_time():
+    """AUD-152, in tools/fmi_acceptance.py: its step-size campaign ran
+    at 480 s for 3600 s, which the runner takes as round(7.5) = 8 steps, to
+    3840 s; that error and the first observed order were stated as at
+    3600 s. The verdict reads the finest pair."""
+    import importlib.util
+    import math
+    spec = importlib.util.spec_from_file_location(
+        "fmi_acceptance_under_test", ROOT / "tools" / "fmi_acceptance.py")
+    fa = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fa)
+    for h in fa.P3_STEPS:
+        n = int(round(fa.T_END / h))       # the runner's step count
+        assert math.isclose(n * h, fa.T_END, rel_tol=1e-12, abs_tol=0.0), h
+    assert fa.P3_STEPS[-2:] == (120.0, 60.0)

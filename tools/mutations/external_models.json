@@ -1,6 +1,6 @@
 {
- "title": "External models: the FMU bundle's invariants and the catalog's admission of an external model",
- "note": "FX1-FX5: the FMU's energy balance at its own resolutions, its claim boundary, finiteness, and the catalog's archive-identity and authority rules. AUD-149: the governed FMU tool ran the workspace path read again after checking its bytes; EM_GF1 attacks the private copy it runs now, and EM_GF2 the check of the cited digest that copy rests on.",
+ "title": "External models: the FMU bundle's invariants and the time it answers at, the FMI boundary's reading of an archive, and the catalog's admission of an external model",
+ "note": "FX1-FX5: the FMU's energy balance at its own resolutions, its claim boundary, finiteness, and the catalog's archive-identity and authority rules. AUD-149: the governed FMU tool ran the workspace path read again after checking its bytes; EM_GF1 attacks the private copy it runs now, and EM_GF2 the check of the cited digest that copy rests on. AUD-150: the boundary's XML refusals read the bytes as UTF-8, and the DOCTYPE refusal only the first 4096 of them; EM_XML1 and EM_XML2 put each back. AUD-151: a member or directory that could not be read raised the reader's error, not a refusal; EM_ZIP1 to EM_ZIP4 put each read and each narrowed catch back. AUD-152: an FMU bundle stated runs that ended away from t_end_s as at t_end_s; EM_FT1 and EM_FT2 remove the check and narrow it to the fine run, and EM_FA1 puts the acceptance campaign's 480-s step back. None of these needs a runtime or a compiler.",
  "suites": [
   "tests/test_external_models.py"
  ],
@@ -67,6 +67,69 @@
    "find": "    if hashlib.sha256(raw).hexdigest() != sha:\n",
    "replace": "    if False:\n",
    "rationale": "AUD-149: the governed FMU tool runs bytes nobody cited, the check its private copy rests on gone"
+  },
+  {
+   "name": "EM_XML1_a_nul_byte_reaches_the_parser",
+   "path": "scientific/fmi_boundary.py",
+   "find": "    if b\"\\x00\" in raw:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-150: a UTF-16 description reaches the parser, its DOCTYPE and entities unseen by checks that read the bytes as UTF-8"
+  },
+  {
+   "name": "EM_XML2_the_doctype_is_sought_in_the_head_only",
+   "path": "scientific/fmi_boundary.py",
+   "find": "    up = raw.upper()\n",
+   "replace": "    up = raw[:4096].upper()\n",
+   "rationale": "AUD-150: a DOCTYPE past the first 4096 bytes reaches the parser"
+  },
+  {
+   "name": "EM_ZIP1_the_description_read_raw",
+   "path": "scientific/fmi_boundary.py",
+   "find": "        root = _parse_xml(_read(zf, \"modelDescription.xml\"))\n",
+   "replace": "        root = _parse_xml(zf.read(\"modelDescription.xml\"))\n",
+   "rationale": "AUD-151: a description that cannot be read raises the reader's error"
+  },
+  {
+   "name": "EM_ZIP2_the_binary_read_raw",
+   "path": "scientific/fmi_boundary.py",
+   "find": "        binary_sha = hashlib.sha256(_read(zf, binary)).hexdigest()\n",
+   "replace": "        binary_sha = hashlib.sha256(zf.read(binary)).hexdigest()\n",
+   "rationale": "AUD-151: a binary that cannot be read raises the reader's error"
+  },
+  {
+   "name": "EM_ZIP3_a_member_fault_is_zipfile_s_alone",
+   "path": "scientific/fmi_boundary.py",
+   "find": "    except _ARCHIVE_FAULTS as exc:\n        raise FmuRefused(f\"archive member {name!r} cannot be read: \"\n",
+   "replace": "    except zipfile.BadZipFile as exc:\n        raise FmuRefused(f\"archive member {name!r} cannot be read: \"\n",
+   "rationale": "AUD-151: a broken stream, an encrypted member or an unknown compression method raises its own error"
+  },
+  {
+   "name": "EM_ZIP4_a_directory_fault_is_zipfile_s_alone",
+   "path": "scientific/fmi_boundary.py",
+   "find": "    except _ARCHIVE_FAULTS as exc:\n        raise FmuRefused(f\"not a zip archive: {exc}\") from None\n",
+   "replace": "    except zipfile.BadZipFile as exc:\n        raise FmuRefused(f\"not a zip archive: {exc}\") from None\n",
+   "rationale": "AUD-151: a directory naming a member it cannot decode raises its own error"
+  },
+  {
+   "name": "EM_FT1_the_end_time_unchecked",
+   "path": "scientific/checks/fmu_rc2.py",
+   "find": "        if not math.isclose(run[\"t_end\"], p[\"t_end_s\"], rel_tol=1e-12,\n                            abs_tol=0.0):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-152: a run that ended away from t_end_s is stated as at t_end_s"
+  },
+  {
+   "name": "EM_FT2_the_fine_run_alone_checked",
+   "path": "scientific/checks/fmu_rc2.py",
+   "find": "    for h, run in zip((step_s, step_s / 2.0), runs):\n",
+   "replace": "    for h, run in zip((step_s / 2.0,), runs[1:]):\n",
+   "rationale": "AUD-152: a coarse run that ended away from t_end_s goes into the Richardson estimate"
+  },
+  {
+   "name": "EM_FA1_the_acceptance_campaign_steps_past_its_time",
+   "path": "tools/fmi_acceptance.py",
+   "find": "P3_STEPS = (240.0, 120.0, 60.0)\n",
+   "replace": "P3_STEPS = (480.0, 240.0, 120.0, 60.0)\n",
+   "rationale": "AUD-152: the step-size campaign's coarsest run stops at 3840 s and is stated as at 3600 s"
   }
  ]
 }

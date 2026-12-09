@@ -6,10 +6,14 @@ that crossing the FMI boundary changes nothing about what a result IS:
 
 * **The archive** is read without extracting it blindly: every member name
   must be relative, free of ``..``, not a link, and the total uncompressed
-  size bounded; ``modelDescription.xml`` must be present.
-* **The XML** is refused if it declares a DOCTYPE or an entity (no external
-  or expanding entities reach the parser), and must be FMI 3.0 with a
-  Co-Simulation interface.
+  size bounded; ``modelDescription.xml`` must be present. A member that
+  cannot be read -- damaged, encrypted, or compressed in a way the reader
+  does not know -- is refused like anything else outside the boundary.
+* **The XML** must be UTF-8: a NUL byte, which every UTF-16 or UTF-32
+  document holds and no XML document may, is refused. It is refused if it
+  declares a DOCTYPE or an entity anywhere in it (no external or expanding
+  entities reach the parser), and must be FMI 3.0 with a Co-Simulation
+  interface.
 * **Units** are read through ``declaredType`` or the variable itself; every
   Float64 and Float32 parameter, input and output must have one. A unit is
   admitted by what it MEANS, not by its name: the description's own
@@ -39,9 +43,11 @@ from __future__ import annotations
 
 import hashlib
 import io
+import lzma
 import re
 import stat
 import zipfile
+import zlib
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,6 +74,13 @@ SI_DEFINITIONS = {
 _FLOATS = ("Float64", "Float32")
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 PLATFORM = "x86_64-linux"
+#: What reading a damaged archive raises, each made a refusal here
+#: (AUD-151): zipfile's own error, a broken deflate or LZMA stream, an
+#: encrypted member or a compression method the reader does not know, and
+#: the short reads, bad seeks and undecodable names of a damaged directory.
+_ARCHIVE_FAULTS = (zipfile.BadZipFile, zlib.error, lzma.LZMAError,
+                   RuntimeError, NotImplementedError, EOFError, OSError,
+                   ValueError)
 
 
 class FmuRefused(ValueError):
@@ -127,14 +140,32 @@ def _safe_members(zf: zipfile.ZipFile) -> dict:
     return names
 
 
+def _read(zf: zipfile.ZipFile, name: str) -> bytes:
+    """A member's bytes, or a refusal: never the reader's own error."""
+    try:
+        return zf.read(name)
+    except _ARCHIVE_FAULTS as exc:
+        raise FmuRefused(f"archive member {name!r} cannot be read: "
+                         f"{type(exc).__name__}: {exc}") from None
+
+
 #: The encoding declaration, when there is one (FMI 3.0: UTF-8 only).
 _DECLARED_ENCODING = re.compile(
     rb"\A(?:\xef\xbb\xbf)?<\?xml[^>]*?\bencoding\s*=\s*[\"']([^\"']*)[\"']")
 
 
 def _parse_xml(raw: bytes) -> ET.Element:
-    head = raw[:4096].upper()
-    if b"<!DOCTYPE" in head or b"<!ENTITY" in raw.upper():
+    # The checks below read the bytes as UTF-8. In UTF-16 or UTF-32 every
+    # ASCII character carries a NUL byte, which no XML document may hold:
+    # such a description reached the parser with its DOCTYPE and entities
+    # unseen (AUD-150).
+    if b"\x00" in raw:
+        raise FmuRefused("the model description holds a NUL byte, so it is "
+                         "not UTF-8; FMI 3.0 requires UTF-8")
+    # The whole description, not its first 4096 bytes: a DOCTYPE may follow
+    # any amount of whitespace and comment (AUD-150).
+    up = raw.upper()
+    if b"<!DOCTYPE" in up or b"<!ENTITY" in up:
         raise FmuRefused("the model description declares a DOCTYPE or an "
                          "entity; refused before parsing")
     # FMI 3.0 model descriptions are UTF-8. Anything else is refused here,
@@ -164,11 +195,11 @@ def describe(path: Path | str) -> FmuDescription:
     raw = Path(path).read_bytes()
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile as exc:
+    except _ARCHIVE_FAULTS as exc:
         raise FmuRefused(f"not a zip archive: {exc}") from None
     with zf:
         names = _safe_members(zf)
-        root = _parse_xml(zf.read("modelDescription.xml"))
+        root = _parse_xml(_read(zf, "modelDescription.xml"))
         if root.tag != "fmiModelDescription":
             raise FmuRefused(f"root element {root.tag!r}")
         version = root.get("fmiVersion", "")
@@ -181,7 +212,7 @@ def describe(path: Path | str) -> FmuDescription:
         binary = f"binaries/{PLATFORM}/{ident}.so"
         if binary not in names:
             raise FmuRefused(f"no binary {binary}")
-        binary_sha = hashlib.sha256(zf.read(binary)).hexdigest()
+        binary_sha = hashlib.sha256(_read(zf, binary)).hexdigest()
     definitions = _unit_definitions(root)
     units = tuple(sorted(definitions))
     td = root.find("TypeDefinitions")

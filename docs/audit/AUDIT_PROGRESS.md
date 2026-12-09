@@ -10666,3 +10666,155 @@ Each of this pass's changes was written and reviewed as a diff.
   own user can open. A process of that user can still reach it there, as
   it can reach the runtime the task names.
 - AUD-147 and AUD-148 stand until the owner re-identifies the generator.
+
+### Stage 5, fifty-second pass: the FMI boundary and the time an FMU answers at (AUD-150 to AUD-152)
+
+The risk-ordered reading follows the FMU on from the governed tool the
+fifty-first pass fixed, to what reads it: the FMI boundary, the runner that
+executes it, the check's producer side and the acceptance campaign. It
+found AUD-150 to AUD-152, each fixed.
+
+Hosted CI at 396a907, the fifty-first pass's commit, was running when
+these records were written: 19 of its 42 check runs had completed by 17:24
+UTC on 9 December, each passed. At b5d32f6, the fiftieth's, all 44
+completed and passed, read at 17:11, every workflow run passing on its
+first attempt; at 2ab6f84, the forty-ninth's, likewise, read at 12:10.
+Gate I is met at both, as at 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d,
+9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and
+27e95ec, and not at 7807fdc; at 396a907 it is not claimed.
+
+**AUD-150 (P2), fixed.** The boundary says the model description "is
+refused if it declares a DOCTYPE or an entity (no external or expanding
+entities reach the parser)", and that FMI 3.0 descriptions are UTF-8,
+anything else refused. Its checks searched the bytes: the first 4096 for
+`<!DOCTYPE`, all of them for `<!ENTITY`, and the start for an ASCII
+encoding declaration.
+
+- In UTF-16 every character is two bytes, so none of the three saw
+  anything. The parser reads UTF-16 by its byte-order mark or its first
+  bytes, read the DOCTYPE, and expanded the entities it declared.
+- A UTF-8 DOCTYPE after 4096 bytes of whitespace was parsed too, and its
+  attribute-list defaults applied. fmpy's reader, lxml, does not apply
+  them, so the two readers of one description disagree.
+- The whole boundary admitted each such archive, all 15 variables read.
+  The parser, expat (2.6.1 here), loads no external entity and bounds
+  expansion: what reached it were declarations it was said never to see.
+
+The boundary now refuses a description holding a NUL byte, which every
+UTF-16 or UTF-32 document holds and no XML document may, so the bytes it
+searches are UTF-8, and it searches all of them. A test in
+`tests/test_external_models.py` builds four such descriptions into
+archives the boundary otherwise admits; each was admitted at 396a907.
+
+**AUD-151 (P3), fixed.** `describe` says it raises `FmuRefused` on
+anything outside the boundary. It caught `zipfile.BadZipFile` from
+opening the archive, and nothing else.
+
+- Reading a member raised zipfile's error for a bad CRC or header, zlib's
+  for a broken deflate stream, `NotImplementedError` for an unknown
+  compression method, `RuntimeError` for an encrypted member and
+  `ValueError` for a bad seek. Opening raised `UnicodeDecodeError` for a
+  name flagged UTF-8 that is not.
+- Of 20,000 archives built from the repository's description and a
+  stand-in binary, each with one to three bytes changed at random, 18,961
+  left `describe` with one of these.
+- Each failed closed, but the governed FMU tool and the acceptance
+  campaign stop on such an error instead of recording a refusal.
+- The hosted fuzz campaign changes the description, not the archive
+  around it.
+
+Every member is now read through one helper that makes those errors a
+refusal naming the member, and opening the archive refuses them too. Of
+the same 20,000 archives, every one was then admitted or refused, and the
+same 274 admitted. Tests give six damaged archives, each raising its own
+error at 396a907, and a seeded sweep of 400.
+
+**AUD-152 (P3), fixed.** The FMI runner takes round(t_end / h) steps of h
+and reports the time it reached. `fmu_bundle` runs it at `step_s` and
+`step_s / 2` and never read that time. A step that does not divide
+`t_end_s` gave outputs at another time, stated as at `t_end_s`, with a
+Richardson estimate taken between two times.
+
+- At 7 s for 3600 s the runs end at 3598 s and 3601.5 s. At 20 s for 90 s
+  the coarse run ends at 80 s and the fine one at 90 s.
+- Nothing bounds `step_s`: the governed FMU tool takes any float.
+- The acceptance campaign's step-size study ran at 480 s for 3600 s: 7.5
+  steps, which the runner takes as 8, to 3840 s. That error and the first
+  observed order were stated as at 3600 s. The verdict reads the finest
+  pair, 120 s and 60 s, which divide 3600 s.
+- Every bundle the demonstration and the campaign make is at a step of
+  60 s, which divides their times. No record made is wrong.
+
+`fmu_bundle` now refuses a run that did not end at `t_end_s`
+(`RunRefused`), and the campaign's steps are 240, 120 and 60 s, the
+verdict's pair unchanged. The tests give `fmu_bundle` the runner's own
+arithmetic in place of the runtime, which is absent here, and hold the
+campaign's steps to dividing its time; each failed at 396a907, and a
+control at a step that divides the time passed there.
+
+**Mutations.** In `external_models`:
+
+- EM_XML1 and EM_XML2 let a NUL byte through and seek the DOCTYPE in the
+  first 4096 bytes again;
+- EM_ZIP1 and EM_ZIP2 read the description and the binary directly, and
+  EM_ZIP3 and EM_ZIP4 narrow each catch to zipfile's own error;
+- EM_FT1 removes the end-time check, EM_FT2 narrows it to the fine run,
+  and EM_FA1 puts the 480-s step back.
+
+FB3 in `harness_integrations`, whose line AUD-150's correction rewrote, is
+re-anchored on the check that line became. Both specs carry measured
+weights, so the shard plan does not move.
+
+**Mutation runs.** On this pass's code, `external_models` was run whole
+and killed 18 of 18 in 64 seconds, from 17:26:41 to 17:27:45 UTC, and
+`harness_integrations` killed 36 of 36 in 462 seconds, from 17:27:45 to
+17:35:27.
+
+- EM_XML1 was killed by the test that a UTF-16 description is refused,
+  and EM_XML2 by the test that a DOCTYPE past the first 4096 bytes is
+  refused.
+- EM_ZIP1 to EM_ZIP4 were killed by the tests that a damaged archive is
+  refused, not raised: a damaged magic number, CRC, deflate stream and
+  member name.
+- EM_FT1 and EM_FT2 were killed by the test that a bundle answers only at
+  the time it states, and EM_FA1 by the test that the acceptance campaign
+  runs only steps that end at its time.
+- FB3, re-anchored to the DOCTYPE refusal's new line, was killed by the
+  test that the boundary refuses a description holding a DOCTYPE.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after each spec, verified by re-hashing.
+
+**Read.** In full at b5d32f6, each the same blob at 396a907:
+
+- `scientific/fmi_boundary.py`, where AUD-150 and AUD-151 were found;
+- `integrations/fmi/fmpy_runner.py`, the runner. Its check that a
+  corrupted serialization is refused changes the first byte alone,
+  the magic; the next pass takes that up with the FMU's source;
+- `scientific/checks/fmu_rc2.py`, again, where AUD-152 was found;
+- `tools/fmi_acceptance.py`, AUD-152's second site;
+- `tools/mutations/harness_integrations.json`;
+- the FMU's model description, checked as data.
+
+Two leads were closed without a finding:
+
+- The boundary does not refuse two variables of one name, and its
+  contract reads the first. fmpy's reader, with its validation on,
+  refuses such a description as "not unique". That was read in the source
+  of fmpy 0.3.32, the version the runtime lock pins, from a wheel whose
+  hash matches the lock's.
+- The FMU check divides by the two sides' resolutions. At a `t_end_s` of
+  0 the energies are 0, and the closed form still states a resolution
+  above zero, so the check passes rather than dividing by zero.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- Neither half of AUD-152's fix, the bundle's end-time check and the
+  campaign's steps, has run against the real FMI runtime here, which is
+  absent. The hosted integration jobs run it: the acceptance campaign
+  with its new steps, and the end-to-end demonstration through the
+  governed FMU tool.
+- The errors the boundary refuses are the ones reading an archive was
+  seen to raise; another would escape as before.

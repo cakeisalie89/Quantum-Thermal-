@@ -5278,18 +5278,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-152"
+   ],
    "kind": "source:integrations",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob b4416f5, the same at 396a907), all 186 lines: the second reader and the only executor of the binary, in its own runtime: the requests (validate, describe, simulate, state, refusals), the variable map by name, initialisation, a whole number of steps of h -- round(t_end / h) -- and the time reached returned (AUD-152's source), the state save and restore, and the request's digest on its answer. Its check that a corrupted serialization is refused changes the first byte alone, the magic; the next pass takes that up with the FMU's own source. No other defect found in it",
    "mode": "100644",
    "new_blob": "b4416f5647cf256d27abd91cc046783c79a59b28",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "integrations/fmi/fmpy_runner.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "b4416f5647cf256d27abd91cc046783c79a59b28",
    "sha256": "64d1bf6a47e76a66b53a807ab48ca772f2ab7caa0dbfc010b35bc281652a60e8",
    "size": 6547,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -5312,16 +5314,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "configuration-or-data",
-   "method": "",
+   "method": "checked at b5d32f6 (blob c5379c6, the same at 396a907), all 80 lines: FMI 3.0, UTF-8, no DOCTYPE; the six units, each with the BaseUnit the harness holds for its name; fifteen variables with distinct names and value references, each float parameter, input and output in a defined unit; the claim-boundary annotation SIMULATION_RESULT and NON_AUTHORITATIVE; the boundary admits it with no contract difference, which a test of this pass asserts",
    "mode": "100644",
    "new_blob": "c5379c6023cfbebba2f86c3d56d94529585c99b4",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "integrations/fmi/thermal_rc2/modelDescription.xml",
-   "reviewed_blob": null,
+   "reviewed_blob": "c5379c6023cfbebba2f86c3d56d94529585c99b4",
    "sha256": "7cc7239eedf4180bc1214a7d05ccc2a4afa0a2bc92395daa11186a033f339c55",
    "size": 5081,
-   "status": "NOT_REVIEWED"
+   "status": "CHECKED_DATA"
   },
   {
    "binary": false,
@@ -8510,18 +8512,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-025"
+    "AUD-025",
+    "AUD-152"
    ],
    "kind": "source:scientific",
-   "method": "every line read at 7a18167: the runner call, fmu_bundle (boundary, build digest, two steps, Richardson estimate, non-finite outputs FAILED), _invariants and run_check against the closed form; AUD-025's agreement (the closed form's own value, resolution, class and basis) written and reviewed as a diff, with EM_AG1 and EM_AG2 killed",
+   "method": "every line read at 7a18167: the runner call, fmu_bundle (boundary, build digest, two steps, Richardson estimate, non-finite outputs FAILED), _invariants and run_check against the closed form; AUD-025's agreement (the closed form's own value, resolution, class and basis) written and reviewed as a diff, with EM_AG1 and EM_AG2 killed; at 396a907 (blob 3986f1f) read again in full: fmu_bundle never read the time each run reached, so a step that does not divide t_end_s gave outputs at another time stated as at t_end_s (AUD-152); RunRefused and the check of both runs' end written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "3986f1ffac52342e9ca9f0db7e5e329f5aa2c27c",
+   "new_blob": "e1c8aa596ad11beecb986c92c9f97e652c265c7b",
    "note": "a NaN coarse value makes the resolution NaN, which Quantity refuses (closed); the FMU does not run on this host, so its own stated error is not held here",
    "old_blob": null,
    "path": "scientific/checks/fmu_rc2.py",
-   "reviewed_blob": "3986f1ffac52342e9ca9f0db7e5e329f5aa2c27c",
-   "sha256": "4b27501f8c071e2f2f99ce5b9a199cd5f1d1e309871a43ded73c0a0eba571d8d",
-   "size": 13273,
+   "reviewed_blob": "e1c8aa596ad11beecb986c92c9f97e652c265c7b",
+   "sha256": "811bcd430b93bbd58d71f698cfccb7fb068fd28652eea5084d67b5db446c0050",
+   "size": 13973,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -8661,18 +8664,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-150",
+    "AUD-151"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob d751b25, the same at 396a907), all 306 lines: the boundary's account of itself; the member rules (relative, no '..', no link, no repeat, a bound on the total size, the description present); the XML refusals, which read the bytes as UTF-8 and the DOCTYPE only in the first 4096 of them (AUD-150); describe, whose catch covered opening the archive and not reading its members (AUD-151), the version, the Co-Simulation interface and the binary hashed; the unit definitions and their admission by meaning (D-2026-128); the claim boundary; the variable contract. Two variables of one name are not refused and the contract reads the first; fmpy's reader, with its validation on, refuses such a description, so nothing runs; at 396a907 the XML refusals made to refuse a NUL byte and to search the whole description, and every archive read made a refusal on failure, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "d751b25410311f7ada39eeff168593d7513cebe4",
-   "note": "not yet examined",
+   "new_blob": "dcb3e280f37acb5894ad02af2a8ab3e69c19ee2c",
+   "note": "",
    "old_blob": null,
    "path": "scientific/fmi_boundary.py",
-   "reviewed_blob": null,
-   "sha256": "f8a28ae9ef0d552ef27265b202cee1a6cd6de3d666a6d70d8b96f4c34afae700",
-   "size": 13234,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "dcb3e280f37acb5894ad02af2a8ab3e69c19ee2c",
+   "sha256": "d6b050ac5dfed86abd835f4aec5c83fd0f906fbf27f9751e09bc00e1aff111f3",
+   "size": 14860,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -11833,18 +11839,21 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-149"
+    "AUD-149",
+    "AUD-150",
+    "AUD-151",
+    "AUD-152"
    ],
    "kind": "test",
-   "method": "read in full at b5d32f6 (blob 53254f1), all 142 lines: the FMU bundle's invariants -- finiteness, the energy balance at its declared resolutions, the claim boundary -- the catalog's admission of an external model, the governed FMU tool's refusal of bytes nobody cited, and the FMU check's agreement stated from the closed form (AUD-025); at b5d32f6 the test of AUD-149, failing at b5d32f6, and a docstring line naming it, written by the audit and reviewed as a diff",
+   "method": "read in full at b5d32f6 (blob 53254f1), all 142 lines: the FMU bundle's invariants -- finiteness, the energy balance at its declared resolutions, the claim boundary -- the catalog's admission of an external model, the governed FMU tool's refusal of bytes nobody cited, and the FMU check's agreement stated from the closed form (AUD-025); at b5d32f6 the test of AUD-149, failing at b5d32f6, and a docstring line naming it, written by the audit and reviewed as a diff; at 396a907 (blob a0eae18) the tests of AUD-150 to AUD-152 -- archives built from the repository's description and a stand-in binary, the four descriptions, the six damaged archives and the seeded sweep, the bundle's end time and the acceptance campaign's steps -- 14 cases each failing at 396a907, two controls passing there, and the docstring naming them, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "a0eae180c6b0f485814b944bb7a0b174531fc164",
+   "new_blob": "400a39af90c272359cb0a06f7efcf2405e963b95",
    "note": "",
    "old_blob": null,
    "path": "tests/test_external_models.py",
-   "reviewed_blob": "a0eae180c6b0f485814b944bb7a0b174531fc164",
-   "sha256": "1da8280c0a7fff9c4de3d6a345c4b10001c82d0e855f668c03f7ac578d35eabd",
-   "size": 7916,
+   "reviewed_blob": "400a39af90c272359cb0a06f7efcf2405e963b95",
+   "sha256": "4bcd59890201db6c36359d3f1d0212038b48484cfebf1899fa3dd8692265dfcc",
+   "size": 16181,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -14684,18 +14693,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-152"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 85308d1, the same at 396a907), all 248 lines: the campaign: the build, the two readers' agreement, the state restore, the step refusals, the step-size study, the bundle and its check, the units, the tamper cases and the fault FMU, and the verdict. Its step-size study ran at 480 s for 3600 s, which the runner takes as 8 steps, to 3840 s (AUD-152); the verdict reads the finest pair; at 396a907 the steps made 240, 120 and 60 s, each dividing 3600 s, and the docstring to say why, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "85308d174eb8cfec613128394a5672cd90b5041f",
-   "note": "not yet examined",
+   "new_blob": "7842dd34607d0af20de0c3c17cb6066f038e6bf6",
+   "note": "",
    "old_blob": null,
    "path": "tools/fmi_acceptance.py",
-   "reviewed_blob": null,
-   "sha256": "7eadd14db6b36c00398dfe0d71b3a1f7854409db063a96d05a5904a89d0d494f",
-   "size": 12324,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "7842dd34607d0af20de0c3c17cb6066f038e6bf6",
+   "sha256": "13b8941838428bd06791657fbdb7bd2585974b175bfd311d46c3b9619f8f192c",
+   "size": 12461,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16132,18 +16143,21 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-149"
+    "AUD-149",
+    "AUD-150",
+    "AUD-151",
+    "AUD-152"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b5d32f6 (blob 4b210be), all 58 lines: its title, note, suites, FX1 to FX5 and EM_AG1 and EM_AG2; at b5d32f6 EM_GF1 and EM_GF2 written by the audit (AUD-149), reviewed as a diff, and the spec run whole on this pass's code",
+   "method": "read in full at b5d32f6 (blob 4b210be), all 58 lines: its title, note, suites, FX1 to FX5 and EM_AG1 and EM_AG2; at b5d32f6 EM_GF1 and EM_GF2 written by the audit (AUD-149), reviewed as a diff, and the spec run whole on this pass's code; at 396a907 (blob 9075a05) EM_XML1 and EM_XML2, EM_ZIP1 to EM_ZIP4, EM_FT1, EM_FT2 and EM_FA1 written by the audit (AUD-150 to AUD-152), the title and note extended, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "9075a05eafc02fd831ed0b4a7004f2be1f15e5da",
+   "new_blob": "5a34321f0708697c2b562bb015a6347c11d6d37d",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/external_models.json",
-   "reviewed_blob": "9075a05eafc02fd831ed0b4a7004f2be1f15e5da",
-   "sha256": "98752b54078cf235af4e3699d8876a04ce8dc245038d4b7ec86c2dc5d8b504c3",
-   "size": 3762,
+   "reviewed_blob": "5a34321f0708697c2b562bb015a6347c11d6d37d",
+   "sha256": "e653dbabb7b4bf0345b03e59f811c7387812c0b2e96fcb7dfc944d974c9da89e",
+   "size": 7607,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16381,18 +16395,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-150"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob ef38ac4, the same at 396a907), all 261 lines: its title, note, suite and FB1 to FB17, SS1 to SS3, ST1, FE1 to FE10, BU1 and HI_AG1 to HI_AG4; the FMI-boundary entries are killed by tests that need a C compiler; at 396a907 FB3 re-anchored on the whole-description check AUD-150's correction wrote in its line's place, and its note extended, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "ef38ac41a2c926f78bfcd8fd0965b3a3c933116c",
-   "note": "not yet examined",
+   "new_blob": "c15a2c8cffc7b6eb0c6325097181f9ff204d892c",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/harness_integrations.json",
-   "reviewed_blob": null,
-   "sha256": "ee2a41494c511f0fbd1685106c4659292e0e8a5d0731509d77f593348b65e8f7",
-   "size": 12490,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "c15a2c8cffc7b6eb0c6325097181f9ff204d892c",
+   "sha256": "d1f13f5d18eae909aa3deb51f26f4e872f49340c5da91aba47070a72ac8918ad",
+   "size": 12585,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

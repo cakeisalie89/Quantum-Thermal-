@@ -73,6 +73,10 @@ class FmiUnavailable(RuntimeError):
     pass
 
 
+class RunRefused(ValueError):
+    """An FMU run that did not answer at the time its bundle states."""
+
+
 def check_digest() -> str:
     return implementation_digest(IMPLEMENTATION_MODULES)
 
@@ -120,7 +124,10 @@ def fmu_bundle(fmu: Path | str, params: dict, *, step_s: float,
                build_record: dict, exe: str | None = None) -> ResultBundle:
     """Run the FMU at ``step_s`` and ``step_s / 2`` (one RK4 substep per
     communication step) and return its ResultBundle. Refuses an FMU that
-    fails the boundary or whose bytes are not the ones the build recorded."""
+    fails the boundary or whose bytes are not the ones the build recorded,
+    and a run that did not end at ``t_end_s``: the runner takes a whole
+    number of steps, so a step that does not divide ``t_end_s`` ends at
+    another time, and the two runs of the pair at two times (AUD-152)."""
     desc = FB.describe(fmu)
     if desc.archive_sha256 != build_record.get("fmu_sha256"):
         raise FB.FmuRefused("the FMU's sha256 is not the one its build "
@@ -135,6 +142,13 @@ def fmu_bundle(fmu: Path | str, params: dict, *, step_s: float,
         runs.append(run_runner({"kind": "simulate", "fmu": str(fmu),
                                 "start": start, "n_sub": 1, "step": h,
                                 "t_end": p["t_end_s"]}, exe=exe))
+    for h, run in zip((step_s, step_s / 2.0), runs):
+        if not math.isclose(run["t_end"], p["t_end_s"], rel_tol=1e-12,
+                            abs_tol=0.0):
+            raise RunRefused(
+                f"at a step of {h:g} s the FMU ran to t = {run['t_end']:g} "
+                f"s, not to t_end_s = {p['t_end_s']:g} s; the step must "
+                "divide t_end_s")
     coarse, fine = runs[0]["outputs"], runs[1]["outputs"]
     outputs = []
     for name in OUTPUTS:

@@ -1,6 +1,6 @@
 {
  "title": "FEniCSx and FMI integration surfaces that run without their runtimes",
- "note": "Every mutation here is killed by a test that needs neither FEniCSx nor fmpy (the boundary reader, the series check, the slab model, the environment lock policy, the header check; the FMU build needs only a C compiler), so the agent-substrate shards can run it. The runtime-dependent halves run in the harness-integrations workflow, where the runtime is REQUIRED. FB9-FB16 attack the unit definitions read for D-2026-128: the boundary admitted a unit by its name, so a K with a Celsius offset, a W with the dimension of energy, or a K with no definition at all crossed as the harness's own. FB17 attacks the encoding check added for D-2026-129, which the hosted fuzz campaign found: an unknown codec in the XML declaration raised LookupError out of the boundary.",
+ "note": "Every mutation here is killed by a test that needs neither FEniCSx nor fmpy (the boundary reader, the series check, the slab model, the environment lock policy, the header check; the FMU build needs only a C compiler), so the agent-substrate shards can run it. The runtime-dependent halves run in the harness-integrations workflow, where the runtime is REQUIRED. FB9-FB16 attack the unit definitions read for D-2026-128: the boundary admitted a unit by its name, so a K with a Celsius offset, a W with the dimension of energy, or a K with no definition at all crossed as the harness's own. FB17 attacks the encoding check added for D-2026-129, which the hosted fuzz campaign found: an unknown codec in the XML declaration raised LookupError out of the boundary. FB3 is anchored, since AUD-150, on the check of the whole description the first 4096 bytes' check became.",
  "suites": [
   "tests/test_harness_integrations.py"
  ],
@@ -22,7 +22,7 @@
   {
    "name": "FB3_a_doctype_is_parsed",
    "path": "scientific/fmi_boundary.py",
-   "find": "    if b\"<!DOCTYPE\" in head or b\"<!ENTITY\" in raw.upper():\n",
+   "find": "    if b\"<!DOCTYPE\" in up or b\"<!ENTITY\" in up:\n",
    "replace": "    if False:\n",
    "rationale": "an entity-expanding model description reaches the XML parser"
   },

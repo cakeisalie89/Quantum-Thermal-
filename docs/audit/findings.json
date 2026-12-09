@@ -4896,6 +4896,96 @@
    "mutations": [
     "tools/mutations/external_models.json: EM_GF1 and EM_GF2"
    ]
+  },
+  {
+   "id": "AUD-150",
+   "title": "The FMI boundary read its XML refusals from the bytes as UTF-8, and its DOCTYPE refusal from the first 4096 of them, so a UTF-16 description or a DOCTYPE further in reached the parser",
+   "severity": "P2",
+   "subsystem": "external models (the FMI boundary)",
+   "files": [
+    {
+     "path": "scientific/fmi_boundary.py",
+     "lines": "module docstring, _parse_xml"
+    }
+   ],
+   "behavior": "The module says the XML 'is refused if it declares a DOCTYPE or an entity (no external or expanding entities reach the parser)', and _parse_xml that FMI 3.0 model descriptions are UTF-8 and anything else is refused there. It searched the first 4096 bytes for '<!DOCTYPE' and all of them for '<!ENTITY', and read a declared encoding only from ASCII bytes at the start. In UTF-16 every character is two bytes, so no search and no declaration check saw anything, and the parser, which reads UTF-16 by its byte-order mark or its first bytes, read the DOCTYPE and expanded the entities it declared. A UTF-8 DOCTYPE after 4096 bytes of whitespace was parsed too, and its attribute-list defaults applied: values the elements do not carry, which fmpy's reader, lxml, does not apply, so the two readers of one description disagree. The whole boundary admitted each such archive. The parser, expat (2.6.1 here), loads no external entity and bounds expansion; what reached it were the declarations it was said never to see.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76).",
+   "mechanism": "A byte search standing in for a reading of the document, sound only when the bytes are UTF-8 and the search covers them all. Found reading fmi_boundary.py in full, and confirmed with descriptions built in memory.",
+   "reproduction": "tests/test_external_models.py::test_the_boundary_refuses_what_its_checks_cannot_read, failing at 396a907 in all four cases",
+   "observed": "At 396a907, a UTF-16 description, with or without a byte-order mark and with an entity declared, and a UTF-8 one with its DOCTYPE after 5000 bytes, were each admitted with all 15 variables read.",
+   "expected": "Each is refused before parsing.",
+   "correction": "The boundary refuses a description holding a NUL byte, which every UTF-16 or UTF-32 document holds and no XML document may, so the bytes it searches are UTF-8, and it searches the whole description for a DOCTYPE or an entity. The module docstring says both.",
+   "regression_tests": [
+    "tests/test_external_models.py::test_the_boundary_refuses_what_its_checks_cannot_read"
+   ],
+   "residual_risk": "A '<!DOCTYPE' inside a comment is refused too, as '<!ENTITY' already was.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/external_models.json: EM_XML1 and EM_XML2"
+   ]
+  },
+  {
+   "id": "AUD-151",
+   "title": "The FMI boundary refused an archive zipfile could not open, and raised the reader's own error for one whose members it could not read",
+   "severity": "P3",
+   "subsystem": "external models (the FMI boundary)",
+   "files": [
+    {
+     "path": "scientific/fmi_boundary.py",
+     "lines": "describe, _read"
+    }
+   ],
+   "behavior": "describe says it raises FmuRefused 'on anything outside' the boundary. It caught zipfile.BadZipFile from opening the archive, and nothing else. Reading a member raised zipfile's error for a bad CRC or header, zlib's for a broken deflate stream, NotImplementedError for an unknown compression method, RuntimeError for an encrypted member and ValueError for a bad seek; opening raised UnicodeDecodeError for a name flagged UTF-8 that is not. Of 20,000 archives built from the repository's own description and a stand-in binary, each with one to three bytes changed at random, 18,961 left describe with one of these. Each failed closed, since nothing was admitted, but its caller got an exception it does not handle: the governed FMU tool and the acceptance campaign stop on it instead of recording a refusal. The hosted fuzz campaign changes the description, not the archive around it.",
+   "invariant": "Every refusal of an FMU by the boundary is an FmuRefused, so a caller that catches FmuRefused catches every refusal (as AUD-007 holds for the store).",
+   "mechanism": "A catch written for the archive's directory and not for its members. Found reading fmi_boundary.py in full, and confirmed by changing bytes of archives built here.",
+   "reproduction": "tests/test_external_models.py::test_a_damaged_archive_is_refused_not_raised (six archives) and test_no_damage_to_an_archive_escapes_the_boundary, failing at 396a907",
+   "observed": "At 396a907, the six damaged archives raised BadZipFile, zlib.error, NotImplementedError, RuntimeError and UnicodeDecodeError, and the seeded sweep's first escaped as BadZipFile.",
+   "expected": "FmuRefused, naming the member or the archive.",
+   "correction": "Every member is read through one helper that makes zipfile's, zlib's, LZMA's and the interpreter's errors from reading an archive a refusal naming the member, and opening the archive refuses the same errors.",
+   "regression_tests": [
+    "tests/test_external_models.py::test_a_damaged_archive_is_refused_not_raised",
+    "tests/test_external_models.py::test_no_damage_to_an_archive_escapes_the_boundary"
+   ],
+   "residual_risk": "The errors refused are the ones reading an archive is seen to raise here; another would escape as before, and the sweep runs 400 damaged archives on every run.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/external_models.json: EM_ZIP1 to EM_ZIP4"
+   ]
+  },
+  {
+   "id": "AUD-152",
+   "title": "An FMU bundle stated outputs at t_end_s from runs that ended a whole number of steps away from it",
+   "severity": "P3",
+   "subsystem": "external models (the FMU check's producer side)",
+   "files": [
+    {
+     "path": "scientific/checks/fmu_rc2.py",
+     "lines": "fmu_bundle"
+    },
+    {
+     "path": "tools/fmi_acceptance.py",
+     "lines": "P3_STEPS, module docstring"
+    }
+   ],
+   "behavior": "The FMI runner takes round(t_end / h) steps of h and reports the time it reached. fmu_bundle runs it at step_s and step_s / 2, never read that time, and wrote both runs' outputs into a bundle whose parameters state t_end_s, with a Richardson estimate taken between them. A step that does not divide t_end_s ends elsewhere: at 7 s for 3600 s the runs end at 3598 s and 3601.5 s; at 20 s for 90 s the coarse run ends at 80 s and the fine one at 90 s. The independent check then compares the closed form at t_end_s with outputs at another time. Nothing bounds step_s: the governed FMU tool takes any float. The FMI acceptance campaign has the same gap: its step-size study ran at 480 s for 3600 s, 7.5 steps, which the runner takes as 8, to 3840 s, and stated that error and the first observed order as at 3600 s. Its verdict reads the finest pair, 120 s and 60 s, which divide 3600 s, and every bundle the demonstration and the campaign make is at a step of 60 s, which divides their times.",
+   "invariant": "A record states what was done and no more.",
+   "mechanism": "A time the runner reports and no caller reads. Found reading the runner against fmu_bundle and the acceptance campaign.",
+   "reproduction": "tests/test_external_models.py::test_an_fmu_bundle_answers_only_at_the_time_it_states (both cases) and test_the_acceptance_campaign_runs_only_steps_that_end_at_its_time, failing at 396a907",
+   "observed": "At 396a907, fmu_bundle made a bundle at both steps, the runner's own arithmetic standing in for the runtime, and the campaign's steps included 480 s.",
+   "expected": "A bundle is refused unless both runs ended at t_end_s, and the campaign runs only steps that divide its time.",
+   "correction": "fmu_bundle refuses a run that did not end at t_end_s (RunRefused, a ValueError), and its docstring says why; the campaign's steps are 240, 120 and 60 s, the verdict's pair unchanged.",
+   "regression_tests": [
+    "tests/test_external_models.py::test_an_fmu_bundle_answers_only_at_the_time_it_states",
+    "tests/test_external_models.py::test_the_acceptance_campaign_runs_only_steps_that_end_at_its_time"
+   ],
+   "residual_risk": "Exercised here with the runner's arithmetic in place of the FMI runtime, which is absent; the hosted integration jobs run the real one, at steps that divide their times.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/external_models.json: EM_FT1, EM_FT2 and EM_FA1"
+   ]
   }
  ]
 }
