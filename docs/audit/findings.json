@@ -4498,6 +4498,42 @@
    "mutations": [
     "tools/mutations/neural_authority.json: NU6 re-anchored; NU26 and NU27"
    ]
+  },
+  {
+   "id": "AUD-137",
+   "title": "The learned-model status called distributed hardware VALIDATED, and simulated software paths validated, on the report's own PASS, where the claims require every check to have passed",
+   "severity": "P3",
+   "subsystem": "learned-model status",
+   "files": [
+    {
+     "path": "scientific_ai/neural/status.py",
+     "lines": "_distributed"
+    },
+    {
+     "path": "scientific_ai/neural/claims.py",
+     "lines": "distributed_passed, evaluate"
+    }
+   ],
+   "behavior": "scientific_ai/neural/status.py derives the learned-model status that SCIENTIFIC_AI_STATUS.md renders. Its distributed section said hardware VALIDATED whenever the execution profile was not simulated, hardware_executed was true and the report's own result was PASS; on a simulated profile it said the profile's name and PATHS VALIDATED on that PASS alone. The claims hold DISTRIBUTED_SOFTWARE_READY and DISTRIBUTED_HARDWARE_VALIDATED only where every check passed. Nothing ties a report's result to its checks: the report's schema check reads only its keys. A report saying PASS over a failed check, or over no check at all, was called validated hardware by the status while the claims refused it. The committed report is simulated, and every check in it passed; the writer in tools/neural.py derives its result from its checks.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): what the status says was validated is what the claims hold, read from the same evidence by the same rule.",
+   "mechanism": "A field the evidence states about itself stood in for the checks it summarises, in one of two readers of the same report. Found reading scientific_ai/neural/status.py and tests/test_claim_hygiene.py in full against scientific_ai/neural/claims.py, and confirmed with the committed report given a hardware profile and a failed check.",
+   "reproduction": "four cases in tests/test_claim_hygiene.py, each failing at 66701fb",
+   "observed": "At 66701fb, status.build() gave hardware VALIDATED for the committed report on a MULTI_GPU_NODE profile with hardware_executed true and a failed check, and for the same report with no checks; and gave software 'SIMULATED_MULTI_DEVICE PATHS VALIDATED' for the simulated report with a failed check, and with none. The claims held neither DISTRIBUTED_SOFTWARE_READY nor DISTRIBUTED_HARDWARE_VALIDATED for any of the four.",
+   "expected": "The status validates distributed execution exactly where the claims do: a PASS over checks that did not all pass validates nothing, in software or in hardware.",
+   "correction": "scientific_ai/neural/claims.py states the rule once, distributed_passed(): the result is PASS, the checks are a non-empty list, and every check passed. The claims and the status both read it. Where it does not hold, the status says NOT_VALIDATED for software and for hardware; where it holds, the status reads as before. The committed status and its rendering are unchanged, and tools/neural.py verify holds on them.",
+   "regression_tests": [
+    "tests/test_claim_hygiene.py::test_a_pass_over_checks_that_did_not_pass_validates_nothing[hardware-a failed check]",
+    "tests/test_claim_hygiene.py::test_a_pass_over_checks_that_did_not_pass_validates_nothing[hardware-no checks]",
+    "tests/test_claim_hygiene.py::test_a_pass_over_checks_that_did_not_pass_validates_nothing[simulated-a failed check]",
+    "tests/test_claim_hygiene.py::test_a_pass_over_checks_that_did_not_pass_validates_nothing[simulated-no checks]",
+    "tests/test_claim_hygiene.py::test_a_hardware_run_whose_every_check_passed_validates_hardware"
+   ],
+   "residual_risk": "The report's schema check still reads only its keys: a report whose result disagrees with its checks is not refused as a document, only credited with nothing. Whether a report's checks describe a run that happened, on the devices it names, is not something the status or the claims can say.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/claim_hygiene.json: CH11 re-anchored; CH21 to CH24"
+   ]
   }
  ]
 }

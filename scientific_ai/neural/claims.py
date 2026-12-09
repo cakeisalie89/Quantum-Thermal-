@@ -185,6 +185,17 @@ def _reload_ok(docs, subject: str) -> list:
     return out
 
 
+def distributed_passed(rep) -> bool:
+    """Whether a distributed report passed: its result is PASS and every
+    one of its checks passed. The result alone is the report's word about
+    itself; the status read it so, and called hardware validated under a
+    PASS whose checks had not all passed (AUD-137)."""
+    checks = rep["checks"]
+    return (rep["result"] == "PASS" and isinstance(checks, list)
+            and bool(checks)
+            and all(c.get("passed") is True for c in checks))
+
+
 def evaluate(subject: str, evidence, *, family_members=()) -> dict:
     """Which claims hold for ``subject`` (a configuration digest).
 
@@ -297,9 +308,7 @@ def evaluate(subject: str, evidence, *, family_members=()) -> dict:
 
     for rep in docs.get(manifests.DISTRIBUTED_REPORT, ()):
         prof = rep["execution_profile"]
-        ok = rep["result"] == "PASS" and isinstance(rep["checks"], list) \
-            and rep["checks"] and all(c.get("passed") is True
-                                      for c in rep["checks"])
+        ok = distributed_passed(rep)
         if not ok or not isinstance(prof, dict):
             continue
         hardware = prof.get("kind") not in SIMULATED_PROFILES \

@@ -152,6 +152,10 @@ def _distributed(report: dict) -> dict:
     prof = report["execution_profile"]
     hardware = prof.get("kind") not in C.SIMULATED_PROFILES and \
         prof.get("hardware_executed") is True
+    # Validated only as the claims validate it, by the one rule both read:
+    # a PASS over checks that did not all pass validated nothing, and the
+    # status called it validated all the same (AUD-137).
+    ok = C.distributed_passed(report)
     return {
         "execution_profile": prof.get("kind"),
         "hardware_executed": prof.get("hardware_executed") is True,
@@ -160,10 +164,9 @@ def _distributed(report: dict) -> dict:
                     "executed": c.get("executed", True)}
                    for c in report["checks"]],
         "software": (f"{prof.get('kind')} PATHS VALIDATED"
-                     if report["result"] == "PASS" and not hardware
-                     else report["result"]),
-        "hardware": "VALIDATED" if hardware and report["result"] == "PASS"
-        else "NOT_VALIDATED",
+                     if ok and not hardware
+                     else ("PASS" if ok else "NOT_VALIDATED")),
+        "hardware": "VALIDATED" if hardware and ok else "NOT_VALIDATED",
         "plan_only": _parallel_plan_only(report),
     }
 

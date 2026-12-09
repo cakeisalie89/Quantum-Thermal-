@@ -9062,18 +9062,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-136"
+    "AUD-136",
+    "AUD-137"
    ],
    "kind": "source:scientific_ai",
-   "method": "read in full at 0620231 (blob 03717ac), all 365 lines: the claim table and the status ladder, the claims, the threshold, the simulated profiles, the statuses and edges decided outside, the manifest identity, the evidence by schema, the configuration, the counts, the meta report, the trained and reloaded runs, evaluate, the derived status: AUD-136 found; the subject's own count and the runs held to it written and reviewed as a diff, and neural_authority run whole",
+   "method": "read in full again at 66701fb (blob 0ed5b36), all 379 lines, its entry bound to a blob this pass changes: the claim table, the status ladder, the manifest identity, the evidence by schema, the configuration, the counts, the meta report, the trained and reloaded runs, evaluate with AUD-136's count, the distributed claims and the derived status; distributed_passed, the one rule the claims and the status read (AUD-137), written and reviewed as a diff, and neural_authority and claim_hygiene run whole",
    "mode": "100644",
-   "new_blob": "0ed5b367338744f112250da284f2913d990d4a98",
+   "new_blob": "5d48f2151bc63efae30483ab9f5beffb73cb7ad2",
    "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/claims.py",
-   "reviewed_blob": "0ed5b367338744f112250da284f2913d990d4a98",
-   "sha256": "6540d6b3507a9b7e042ccf1c9f4b2d11002ed030919496eed257787ef33cdce5",
-   "size": 17292,
+   "reviewed_blob": "5d48f2151bc63efae30483ab9f5beffb73cb7ad2",
+   "sha256": "09516751194b75b2a9556974f62c4a515ea292dfd8abc22f9e226bdfd5dc1ff6",
+   "size": 17627,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -9399,18 +9400,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-137"
+   ],
    "kind": "source:scientific_ai",
-   "method": "",
+   "method": "read in full at 66701fb (blob b8bca84), all 384 lines: the held claims, the plan-only axes, the flagship and development sections, the distributed section, the reproduction, build, the device description and the rendering: AUD-137 found; the distributed section reading the claims' rule written and reviewed as a diff, and claim_hygiene run whole",
    "mode": "100644",
-   "new_blob": "b8bca84cb90f8076482975da318df9424da64fdb",
-   "note": "not yet examined",
+   "new_blob": "a49b19f8535e7432c3c3fc0a5606a1ec930eed13",
+   "note": "",
    "old_blob": null,
    "path": "scientific_ai/neural/status.py",
-   "reviewed_blob": null,
-   "sha256": "b3ffec794f583303371a18d3422587ee51ab045e5d13d7ec3f51285ba63b38c7",
-   "size": 17961,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "a49b19f8535e7432c3c3fc0a5606a1ec930eed13",
+   "sha256": "a261f50f36e30255d2cbbf89dda3053bee648f767c6786a708000ece8cf0a734",
+   "size": 18168,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -11288,18 +11291,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-137"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 66701fb (blob e83d811), all 217 lines: the status's sources and vocabulary, a foreign document, the completion matrix's disclaimer, simulated runs read as software-path validation, plan-only axes, decision stability, the stored witness, the builder's derived sections and the committed status recomputed; the tests of AUD-137 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 66701fb",
    "mode": "100644",
-   "new_blob": "e83d811d0e056c1f0b385ad1a667da0f9b600c7b",
-   "note": "not yet examined",
+   "new_blob": "305cf4ac983468d3314e6b984ff1185a9583a1cc",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_claim_hygiene.py",
-   "reviewed_blob": null,
-   "sha256": "e36256774e69a786252c9ac86899d6f4955af938d36d6e901f80726639c028e6",
-   "size": 9447,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "305cf4ac983468d3314e6b984ff1185a9583a1cc",
+   "sha256": "b48a380614a1b0349a775fc1d69c8c05379ef61a37eb0cdcb6ac397c0373e5f0",
+   "size": 11561,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -15746,18 +15751,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-137"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 66701fb (blob 082a62a): its title, note, suites and all ten entries, CH1 to CH20; CH11 re-anchored and CH21 to CH24 written by the audit, reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "082a62a8da31d7bd7e0ee514cd092552a3e8431c",
-   "note": "not yet examined",
+   "new_blob": "87248b1ea3f379eb4e9488e32c72eaaec65e11be",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/claim_hygiene.json",
-   "reviewed_blob": null,
-   "sha256": "b276c303ae76ecb907e7ecd79310d2b1b8ee8e6dbee29ca7c6677f2e3ddfb044",
-   "size": 4380,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "87248b1ea3f379eb4e9488e32c72eaaec65e11be",
+   "sha256": "6d2b8b630d153cbea633396bbef19a9bd31c07c535deea1989a03e7697efcb08",
+   "size": 6187,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17557,16 +17564,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in part at 66701fb (blob 041d1c3): the distributed check, cmd_distributed and _distributed_inner, whose report derives its result from its checks, and verify's checks on the status; no defect found in them",
    "mode": "100644",
    "new_blob": "041d1c3ee972346727dfdab44fcfbaac9022c4a0",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/neural.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "041d1c3ee972346727dfdab44fcfbaac9022c4a0",
    "sha256": "8cbf421d50bab69f671007ac6dfcd8b874e5d344a923389fa9b1b73cba66d8de",
    "size": 33528,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,

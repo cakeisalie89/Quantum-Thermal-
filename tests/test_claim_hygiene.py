@@ -146,6 +146,53 @@ def test_the_status_never_reports_hardware_validation():
                          .replace("NOT_VALIDATED", ""))
 
 
+# AUD-137: the status called distributed hardware VALIDATED, and simulated
+# software paths validated, on the report's own result: a PASS whose checks
+# had not all passed, or that had no checks, read as validated while the
+# claims refused it. The committed report is simulated, and every check in
+# it passed.
+
+def _a_failed_check(rep):
+    rep["checks"][0]["passed"] = False
+
+
+def _no_checks(rep):
+    rep["checks"] = []
+
+
+@pytest.mark.parametrize("spoil", [_a_failed_check, _no_checks],
+                         ids=["a failed check", "no checks"])
+@pytest.mark.parametrize("kind, executed", [
+    ("MULTI_GPU_NODE", True), ("SIMULATED_MULTI_DEVICE", False)],
+    ids=["hardware", "simulated"])
+def test_a_pass_over_checks_that_did_not_pass_validates_nothing(
+        kind, executed, spoil):
+    rep = copy.deepcopy(_read("docs/neural/distributed_readiness.json"))
+    rep["execution_profile"] = dict(rep["execution_profile"], kind=kind,
+                                    hardware_executed=executed)
+    spoil(rep)
+    assert rep["result"] == "PASS"
+    t = claims.evaluate("0" * 64, [rep])
+    assert not t["DISTRIBUTED_SOFTWARE_READY"]["holds"]
+    assert not t["DISTRIBUTED_HARDWARE_VALIDATED"]["holds"]
+    di = status.build(**_status_inputs(distributed=rep))["distributed"]
+    assert di["hardware"] == "NOT_VALIDATED"
+    assert di["software"] == "NOT_VALIDATED"
+
+
+def test_a_hardware_run_whose_every_check_passed_validates_hardware():
+    """Control: the rule refuses what the checks refuse, not hardware
+    validation itself."""
+    rep = copy.deepcopy(_read("docs/neural/distributed_readiness.json"))
+    rep["execution_profile"] = dict(rep["execution_profile"],
+                                    kind="MULTI_GPU_NODE",
+                                    hardware_executed=True)
+    assert rep["checks"] and all(c["passed"] is True for c in rep["checks"])
+    t = claims.evaluate("0" * 64, [rep])
+    assert t["DISTRIBUTED_HARDWARE_VALIDATED"]["holds"]
+    di = status.build(**_status_inputs(distributed=rep))["distributed"]
+    assert (di["hardware"], di["software"]) == ("VALIDATED", "PASS")
+
 # ---- D. decision stability is not byte identity ---------------------------
 
 def _current_texts():

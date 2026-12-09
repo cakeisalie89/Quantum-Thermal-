@@ -9835,3 +9835,93 @@ Each of this pass's changes was written and reviewed as a diff.
   evaluation does not have.
 - Whether a manifest describes a run that happened is not something a
   digest can say.
+
+
+### Stage 5, forty-fourth pass: distributed validation read only as the claims read it (AUD-137)
+
+The risk-ordered reading goes on from the claims about a learned model to
+the status derived beside them, which `SCIENTIFIC_AI_STATUS.md` renders
+and which says whether distributed execution was validated, in software
+or on hardware. It found AUD-137.
+
+Hosted CI at 66701fb, the forty-third pass's commit, was running when
+these records were written: 10 of its 42 check runs had completed by
+01:21 UTC on 9 December, each passed. At 0620231, the forty-second's, 32
+of 42 had completed by then, each passed; its new full-suite step, the PR
+inventory check, had passed in both full-suite jobs. At c83e264, the
+forty-first's, all 44 completed and passed, read at 00:25, and every
+workflow run passed on its first attempt. Gate I is met at c83e264, as at
+06da721, 961077d, 9193716, 238e1aa, 4a64644 and e7188c8, and not at
+7807fdc; at 0620231 and 66701fb it is not claimed.
+
+**AUD-137 (P3), fixed.** `scientific_ai/neural/status.py` and
+`scientific_ai/neural/claims.py` both read the distributed report, and
+read it differently. The claims hold `DISTRIBUTED_SOFTWARE_READY` and
+`DISTRIBUTED_HARDWARE_VALIDATED` only where the result is PASS and every
+check passed. The status read the result alone:
+
+- on a profile that is not simulated, with `hardware_executed` true, it
+  said hardware VALIDATED;
+- on a simulated profile it said, for the committed profile,
+  `SIMULATED_MULTI_DEVICE PATHS VALIDATED`.
+
+Nothing ties a report's result to its checks: the report's schema check
+reads only its keys. The committed report given a hardware profile and a
+failed check, or no checks at all, was called validated hardware by the
+status while the claims refused it. Given a simulated profile, the status
+called its software paths validated.
+
+The committed report is simulated, and every check in it passed. The
+writer in `tools/neural.py` derives the result from the checks, so no
+committed status ever said this.
+
+The rule is now stated once, as `distributed_passed()` in the claims
+module: the result is PASS, the checks are a non-empty list, and every
+check passed. The claims and the status both read it. Where it does not
+hold, the status says NOT_VALIDATED for software and for hardware. Where
+it holds, the status reads as before. The committed status and its
+rendering are unchanged, and `tools/neural.py verify` holds on them.
+
+In `tests/test_claim_hygiene.py`, the report spoiled each way on each
+profile validates nothing, in the claims and in the status; all four
+cases fail at 66701fb. A control holds at 66701fb and here: the same
+report on a hardware profile, every check passed, validates hardware.
+
+**Mutations.** The status's and the distributed claims' entries live in
+`claim_hygiene`. CH11, hardware validated without the hardware condition,
+lost its anchor when the line came to read the rule, and is re-anchored
+with its intent kept. Added:
+
+- CH21: the status reads the result alone;
+- CH22: the status's software verdict echoes the result;
+- CH23: the rule ignores a failed check;
+- CH24: the rule takes no checks for every check passed.
+
+**Mutation runs.** On this pass's code, the two specifications that
+mutate the status and the claims were each run whole. `claim_hygiene`,
+which runs the status's tests, killed 14 of 14 in 35 seconds, and
+`neural_authority` 25 of 25 in 7 minutes and 36 seconds. CH21, CH22 and
+CH23 were each killed first by the failed-check case on a hardware
+profile, CH24 by the no-check case, and CH11, re-anchored, by the
+existing test of a simulated run. None was stopped by the harness's
+bound, and the sources were restored byte-identical after each spec,
+verified by re-hashing.
+
+**Read.** At 66701fb:
+
+- in full: `scientific_ai/neural/status.py`,
+  `tests/test_claim_hygiene.py` and `tools/mutations/claim_hygiene.json`;
+- in full again: `scientific_ai/neural/claims.py`, whose entry was bound to
+  a blob this pass changes;
+- in part, of `tools/neural.py`: the distributed check, `cmd_distributed`
+  and `_distributed_inner`, and verify's checks on the status.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- The report's schema check still reads only its keys. A report whose
+  result disagrees with its checks is not refused as a document; it is
+  only credited with nothing.
+- Whether a report's checks describe a run that happened, on the devices
+  it names, is not something the status or the claims can say.

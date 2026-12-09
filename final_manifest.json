@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 512491,
-      "sha256": "954818d12cebab750c69456d5d4ee1f126c4ba0db6bb89b659c9fb0ff042bed3"
+      "size_bytes": 517000,
+      "sha256": "b85b1ff2f3e2056e238fdd295b0e989a96a5bd8d95fb639b6c990c571504bbd2"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 73731,
-      "sha256": "fd02a297efc8fe61394f77a2815b689eb79a30d2ac2f243b4acf3a1503c82353"
+      "size_bytes": 74234,
+      "sha256": "c0eef494cc70738d7350fa617a047005541a569ac32982d47fad6a82188f783f"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 483720,
-      "sha256": "7e4cb92b7e899658f5faf21e5a1bfad7677dbde750b4adf59c5be57642ac9804"
+      "size_bytes": 487820,
+      "sha256": "c5fbbf2a8d5a97b1e0027c96e454472fc886950f69a9fbe715d916c3146884d4"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 632490,
-      "sha256": "cdc4e74c9015bf30106fc102c2187a9218ac1b1d5a681acacc1fc39c7c6e4bb5"
+      "size_bytes": 633911,
+      "sha256": "6f6e56cd7d7e62af012b212db5b4617e2a7880bf01d226dddd6a3d40450cdf2c"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "771e30858d3d91383e23c8b777c9a82dec7c244316adbede92f988b8307e8de3"
+      "sha256": "cd2e7f4c01f863425f1e77f418528eee8106f53c0f0e05f1e4ba317039b98a34"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "17ccc776ee395106f41adc56101e4decf96a6c9355cef4878aa93b43cb21b09b"
+      "sha256": "cf03a62d060cde9a4dceae2a8df36f0466bb936ddb6283983857dfa797446975"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1239,8 +1239,8 @@
     },
     {
       "filename": "scientific_ai/neural/claims.py",
-      "size_bytes": 17292,
-      "sha256": "6540d6b3507a9b7e042ccf1c9f4b2d11002ed030919496eed257787ef33cdce5"
+      "size_bytes": 17627,
+      "sha256": "09516751194b75b2a9556974f62c4a515ea292dfd8abc22f9e226bdfd5dc1ff6"
     },
     {
       "filename": "scientific_ai/neural/config.py",
@@ -1344,8 +1344,8 @@
     },
     {
       "filename": "scientific_ai/neural/status.py",
-      "size_bytes": 17961,
-      "sha256": "b3ffec794f583303371a18d3422587ee51ab045e5d13d7ec3f51285ba63b38c7"
+      "size_bytes": 18168,
+      "sha256": "a261f50f36e30255d2cbbf89dda3053bee648f767c6786a708000ece8cf0a734"
     },
     {
       "filename": "scientific_ai/neural/tokens.py",
@@ -1744,8 +1744,8 @@
     },
     {
       "filename": "tests/test_claim_hygiene.py",
-      "size_bytes": 9447,
-      "sha256": "e36256774e69a786252c9ac86899d6f4955af938d36d6e901f80726639c028e6"
+      "size_bytes": 11561,
+      "sha256": "b48a380614a1b0349a775fc1d69c8c05379ef61a37eb0cdcb6ac397c0373e5f0"
     },
     {
       "filename": "tests/test_claims_boundary.py",
@@ -2844,8 +2844,8 @@
     },
     {
       "filename": "tools/mutations/claim_hygiene.json",
-      "size_bytes": 4380,
-      "sha256": "b276c303ae76ecb907e7ecd79310d2b1b8ee8e6dbee29ca7c6677f2e3ddfb044"
+      "size_bytes": 6187,
+      "sha256": "6d2b8b630d153cbea633396bbef19a9bd31c07c535deea1989a03e7697efcb08"
     },
     {
       "filename": "tools/mutations/claims_boundary.json",

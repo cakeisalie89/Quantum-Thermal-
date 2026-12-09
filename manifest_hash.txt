@@ -1,4 +1,4 @@
-sha256: 5f9b53545941eabd1752a873c577e533a9a3ff629bd4fc9973d35268d479e281
+sha256: b9267d7a410cc9d20ed9c37525c216919906163dbedcd67324234eb0d8a21468
 file:   final_manifest.json
-size:   124594 bytes
+size:   124595 bytes
 policy: detached (manifest does not contain its own hash)
