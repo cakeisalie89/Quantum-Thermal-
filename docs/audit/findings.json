@@ -4818,6 +4818,84 @@
    "mutations": [
     "tools/mutations/neural_parallel.json: NP6"
    ]
+  },
+  {
+   "id": "AUD-147",
+   "title": "A result bundle may name two artefacts alike, and the one entry point that holds artefact references to their bytes holds only the last of them",
+   "severity": "P3",
+   "subsystem": "scientific models",
+   "files": [
+    {
+     "path": "scientific/result.py",
+     "lines": "ResultBundle.__post_init__"
+    },
+    {
+     "path": "scientific/model.py",
+     "lines": "run_model_with_artifacts"
+    }
+   ],
+   "behavior": "run_model_with_artifacts says it returns the bundle with 'every artefact reference in the bundle matched by bytes of that digest and size, and nothing extra'. It reads the references into a mapping by name, so of two references with one name only the last is matched with bytes. ResultBundle refuses repeated output names and repeated invariant ids, and accepts repeated artefact names. No admitted model emits two artefacts of one name: slab_transient emits one, the other two none. Both files are in scientific/models/surface_adsorption.py and the seven modules of its source closure -- backend_probe, identity, model, observation, quantity, result and run_identity -- whose digest the NF-1T re-identification record holds as the development dataset's generator.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76).",
+   "mechanism": "A uniqueness rule applied to two of a bundle's three named collections, and a check that reads the third through a mapping. Found reading result.py and model.py in full.",
+   "reproduction": "At b5d32f6, the slab-transient model's run_with_artifacts wrapped in memory to put before its one reference a second with the same name, 'temperature_field', naming 17 bytes nobody gave: run_model_with_artifacts returns the bundle, and that reference matches no bytes given.",
+   "observed": "Both references returned; the first held to nothing.",
+   "expected": "A bundle with a repeated artefact name is refused, as one with a repeated output name is.",
+   "correction": "Not applied here. Applying it moves the development dataset's generator digest: regenerate the dataset from the new closure, show its digest unmoved, retrain and reproduce the checkpoint, and write a new NF-1T record, as for AUD-035. That is the owner's decision. The change: ResultBundle.__post_init__ refuses repeated artefact names.",
+   "regression_tests": [],
+   "residual_risk": "Until it is applied, a model that names two artefacts alike has one of them held to no bytes; none does.",
+   "verification": "REPRODUCED",
+   "resolution": "OWNER"
+  },
+  {
+   "id": "AUD-148",
+   "title": "The surface-adsorption model clamps each step to the capacity before its invariants read the trajectory, so the upper half of 'bounded' cannot fail, and a capture law that overshoots passes all five",
+   "severity": "P3",
+   "subsystem": "scientific models",
+   "files": [
+    {
+     "path": "scientific/models/surface_adsorption.py",
+     "lines": "langmuir_capture, SurfaceAdsorptionModel.run"
+    }
+   ],
+   "behavior": "langmuir_capture ends with min(N, capacity): 'the exact solution is bounded by construction; rounding is not'. The clamp is applied to every step, whatever the overshoot, and run computes 'bounded' (0 <= N <= N_cap after every window) from the clamped trajectory. The module's docstring calls each invariant 'a real check'; the upper half of this one cannot fail. The right step never needs the clamp: from N at most the capacity, the capacity less a non-negative product cannot round above the capacity, so the clamp changes no right step's value and hides only a wrong one. With a sign error that makes the step overshoot the capacity, a run past saturation reports the capacity as its final inventory, and every invariant holds: 'bounded' by the clamp, 'composition' because the closed form is the same faulty step, 'within_incidence' because the fluence admitted exceeds what was captured. The development dataset labels each sample INVARIANTS_HOLD from these invariants. The independent check, an RK4 integration of the rate law that does not share the step, fails such a run. The file is in scientific/models/surface_adsorption.py and the seven modules of its source closure -- backend_probe, identity, model, observation, quantity, result and run_identity -- whose digest the NF-1T re-identification record holds as the development dataset's generator.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76): an invariant is computed from the value it judges, not from one already made to satisfy it.",
+   "mechanism": "A rounding guard against a rounding that cannot happen, written as an unconditional clamp and placed before the check it would otherwise feed. Found reading surface_adsorption.py in full, and confirmed by running the model with the step replaced in memory, and the step without its clamp on four million random states, none above the capacity.",
+   "reproduction": "At b5d32f6, run through scientific.model.run_model with langmuir_capture replaced in memory by the same step with (N - capacity) for (capacity - N), and inputs p = 1e-4 Pa, T = 300 K, m = 28 u, s = 0.5, N_cap = 1e18 m^-2, initial coverage 0.1, four windows of 0.25 s (s x fluence = 1.44 N_cap): final coverage 1.0000 against the law's 0.7862, and all five invariants hold. The independent RK4 check fails that run and passes the right step's.",
+   "observed": "Every invariant held on a final coverage of 1.0000 where the law gives 0.7862.",
+   "expected": "A step that overshoots the capacity fails 'bounded'.",
+   "correction": "Not applied here. Applying it moves the development dataset's generator digest: regenerate the dataset from the new closure, show its digest unmoved, retrain and reproduce the checkpoint, and write a new NF-1T record, as for AUD-035. That is the owner's decision. The change: drop the clamp, which no right step engages, so that 'bounded' sees any overshoot; no value the right step gives changes.",
+   "regression_tests": [],
+   "residual_risk": "Until it is applied, the model's own invariants do not catch a step that overshoots the capacity past saturation; the independent check does.",
+   "verification": "REPRODUCED",
+   "resolution": "OWNER"
+  },
+  {
+   "id": "AUD-149",
+   "title": "The governed FMU tool checked the cited archive's bytes, then handed the FMI boundary and the runtime the workspace path to read again",
+   "severity": "P3",
+   "subsystem": "scientific models",
+   "files": [
+    {
+     "path": "scientific/_governed_fmu.py",
+     "lines": "main"
+    }
+   ],
+   "behavior": "The tool's docstring: 'the bytes on disk must hash to what the caller cites, or nothing runs -- the result is about THAT archive, not whatever sits at the path now'. It hashed the cited archive's bytes and discarded them, then gave fmu_bundle the workspace path: the FMI boundary read the file again, checking it only against the build record, and the runtime loaded it twice more, once per step size. An archive put at the path after the boundary's read ran under a bundle naming the cited digest, and the authority side records the bundle without comparing its implementation digest with the digest cited. The window was open to any writer of the governed workspace while a run was in progress.",
+   "invariant": "A record states what was done and no more: the result is about the bytes that were checked.",
+   "mechanism": "A check on the bytes and a use of the path. Found reading the governed entry points, against _governed_check, which parses the bytes it hashed.",
+   "reproduction": "tests/test_external_models.py::test_the_governed_fmu_tool_runs_the_bytes_it_checked, failing at b5d32f6",
+   "observed": "At b5d32f6, a writer that swapped the archive the moment the check was done had its bytes handed to the runtime.",
+   "expected": "What the runtime loads is the bytes that were cited.",
+   "correction": "The tool reads the archive once, checks it, and runs a private copy of those bytes, which no other writer reaches; the docstring says so.",
+   "regression_tests": [
+    "tests/test_external_models.py::test_the_governed_fmu_tool_runs_the_bytes_it_checked"
+   ],
+   "residual_risk": "Confined, the copy is in the run's private scratch directory. Unconfined, it is in a temporary directory only the run's own user can open, and a process of that user can still reach it there, as it can reach the runtime the task names.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/external_models.json: EM_GF1 and EM_GF2"
+   ]
   }
  ]
 }

@@ -1,6 +1,6 @@
 {
  "title": "External models: the FMU bundle's invariants and the catalog's admission of an external model",
- "note": "FX1-FX5: the FMU's energy balance at its own resolutions, its claim boundary, finiteness, and the catalog's archive-identity and authority rules.",
+ "note": "FX1-FX5: the FMU's energy balance at its own resolutions, its claim boundary, finiteness, and the catalog's archive-identity and authority rules. AUD-149: the governed FMU tool ran the workspace path read again after checking its bytes; EM_GF1 attacks the private copy it runs now, and EM_GF2 the check of the cited digest that copy rests on.",
  "suites": [
   "tests/test_external_models.py"
  ],
@@ -53,6 +53,20 @@
    "find": "        agree.append(agreement(o, r.value, resolution(r),\n",
    "replace": "        agree.append(agreement(o, r.value, resolution(q),\n",
    "rationale": "AUD-025: the closed form is credited with the FMU's error instead of its own"
+  },
+  {
+   "name": "EM_GF1_the_workspace_path_run_after_the_check",
+   "path": "scientific/_governed_fmu.py",
+   "find": "        bundle = fmu_bundle(fmu, inputs[\"parameters\"],\n",
+   "replace": "        bundle = fmu_bundle(WS.assert_in_workspace(inputs[\"fmu_path\"], what=\"reads\"), inputs[\"parameters\"],\n",
+   "rationale": "AUD-149: the FMU runtime is given the workspace path, read again after its bytes were checked"
+  },
+  {
+   "name": "EM_GF2_the_cited_digest_unchecked",
+   "path": "scientific/_governed_fmu.py",
+   "find": "    if hashlib.sha256(raw).hexdigest() != sha:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-149: the governed FMU tool runs bytes nobody cited, the check its private copy rests on gone"
   }
  ]
 }

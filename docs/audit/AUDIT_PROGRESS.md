@@ -10508,3 +10508,161 @@ Each of this pass's changes was written and reviewed as a diff.
 - Training a member in bfloat16 needs a master copy this optimizer does
   not have.
 - Shared experts under expert parallelism are not implemented.
+
+### Stage 5, fifty-first pass: the scientific package's closure and its governed entry points (AUD-147 to AUD-149)
+
+The risk-ordered reading turns to the `scientific` package. It read the
+eight modules of the surface-adsorption model's source closure, which the
+NF-1T re-identification record holds as the development dataset's
+generator, then the catalog and the registry, and the four entry points
+the governed executor runs. It found AUD-147 and AUD-148 in the closure,
+where only the owner's re-identification may change the code, and AUD-149
+in the governed FMU tool, which is fixed.
+
+Hosted CI at b5d32f6, the fiftieth pass's commit, was running when these
+records were written: 13 of its 42 check runs had completed by 11:43 UTC
+on 9 December, each passed. At 2ab6f84, the forty-ninth's, 38 of 43 had
+completed by then, each passed, the rest running. At 6f9eeed, the
+forty-eighth's, all 44 completed and passed, read at 11:18, every workflow
+run passing on its first attempt. Gate I is met at 6f9eeed, as at 86e6857,
+f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264,
+0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc; at 2ab6f84 and
+b5d32f6 it is not claimed.
+
+**AUD-147 (P3), the owner's.** `ResultBundle` refuses repeated output
+names and repeated invariant ids, and accepts repeated artefact names.
+`run_model_with_artifacts` says it returns "every artefact reference in
+the bundle matched by bytes of that digest and size, and nothing extra".
+It reads the references into a mapping by name, so of two references with
+one name only the last is held to bytes.
+
+- No admitted model emits two artefacts of one name: the slab model emits
+  one, the other two none. No record made is wrong.
+- At b5d32f6, the slab model's run was wrapped in memory to put before its
+  one reference a second with the same name, `temperature_field`, naming
+  17 bytes nobody gave. `run_model_with_artifacts` returned the bundle.
+- The change is for `ResultBundle` to refuse a repeated artefact name, as
+  it refuses a repeated output name. Both files are in the closure, so the
+  change moves the generator's digest.
+
+**AUD-148 (P3), the owner's.** `langmuir_capture` ends with
+`min(N, capacity)`, under the comment "the exact solution is bounded by
+construction; rounding is not". The clamp applies to every window,
+whatever the overshoot, and `run` computes `bounded` (0 <= N <= N_cap
+after every window) from the clamped trajectory. The upper half of that
+invariant cannot fail, while the module's docstring calls each invariant
+"a real check".
+
+The right step never needs the clamp. From N at most the capacity, the
+capacity less a non-negative product cannot round above the capacity. Of
+four million random steps across the model's range, none did. The clamp
+changes no right step's value, and hides only a wrong one.
+
+- At b5d32f6, the model was run through `run_model` with its step's sign
+  changed in memory, (N - capacity) for (capacity - N), past saturation:
+  p = 1e-4 Pa, T = 300 K, m = 28 u, s = 0.5, N_cap = 1e18 m^-2, initial
+  coverage 0.1, four windows of 0.25 s, so s x fluence = 1.44 N_cap.
+- The final coverage was 1.0000 against the law's 0.7862, and all five
+  invariants held:
+  - `bounded`, by the clamp;
+  - `composition`, because the closed form is the same faulty step;
+  - `within_incidence`, because the inventory rose 0.9 N_cap, less than
+    s x fluence.
+- The development dataset keeps only samples whose invariants hold, and
+  labels them INVARIANTS_HOLD.
+- The independent check, an RK4 integration of the rate law that does not
+  share the step, failed that run and passed the right step's.
+- The change is to drop the clamp, so that `bounded` sees any overshoot.
+  No value the right step gives changes, but the generator's digest moves.
+
+AUD-147 and AUD-148 join AUD-035: one re-identification can carry all
+three. It means regenerating the dataset from the new closure, showing its
+digest unmoved, retraining and reproducing the checkpoint, and writing a
+new NF-1T record. That is the owner's decision, and section 7 of the
+report states it.
+
+**AUD-149 (P3), fixed.** The governed FMU tool's docstring says the bytes
+on disk must hash to what the caller cites, "the result is about THAT
+archive, not whatever sits at the path now". The tool hashed the cited
+archive's bytes and discarded them. It then gave `fmu_bundle` the
+workspace path:
+
+- the FMI boundary read the file again, checking it only against the build
+  record;
+- the runtime loaded it twice more, once per step size.
+
+An archive put at the path after the boundary's read ran under a bundle
+naming the cited digest. The authority side records the bundle without
+comparing its implementation digest with the digest cited. The window was
+open to any writer of the governed workspace while a run was in progress.
+
+The tool now reads the archive once, checks it, and runs a private copy of
+those bytes, and its docstring says so.
+
+- Confined, the copy lies in the run's private scratch directory, its
+  `TMPDIR`, which the confinement lets it read and write.
+- The bundle records no path, so the copy changes nothing it records.
+
+A test in `tests/test_external_models.py` swaps the archive the moment the
+check is done, and asks what the runtime was given to load. At b5d32f6
+it was the swapped bytes.
+
+**Mutations.** In `external_models`:
+
+- EM_GF1 hands the runtime the workspace path, read again after the check;
+- EM_GF2 removes the check of the cited digest, which the private copy
+  rests on.
+
+The spec carries a measured weight, so the shard plan does not move.
+
+**Mutation runs.** On this pass's code, `external_models` was run whole
+and killed 9 of 9 in 42 seconds, from 11:38:14 to 11:38:56 UTC.
+
+- EM_GF1 was killed by the test that the runtime is given the bytes that
+  were checked.
+- EM_GF2 was killed by the test that the tool refuses bytes nobody cited.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the spec, verified by re-hashing.
+
+**Read.** In full, each the same blob at b5d32f6:
+
+- At 2ab6f84: `scientific/model.py`, `identity.py`, `result.py`,
+  `quantity.py` and `observation.py`, all in the closure. AUD-147 is in
+  the first and third, and AUD-035's sites are in the first and fourth.
+- At b5d32f6:
+  - `scientific/run_identity.py`, `backend_probe.py` and
+    `models/surface_adsorption.py`, the rest of the closure, with AUD-148
+    in the last;
+  - `catalog.py` and `registry.py`;
+  - the four governed entry points, `_governed_run.py`,
+    `_governed_identity.py`, `_governed_check.py` and `_governed_fmu.py`,
+    with AUD-149 in the last;
+  - `tests/test_external_models.py` and the `external_models`
+    specification.
+
+No defect was found in the rest. Three notes, none a finding:
+
+- The canonical form lets JSON coerce a non-string key, as
+  `agent_substrate.canonical` does, so `{1: x}` and `{"1": x}` share a
+  digest. They are the same JSON document.
+- `observation.py`'s docstring lets a SIMULATION_RESULT come from a
+  SYNTHETIC_OBSERVATION, which its table refuses. The code is the
+  stricter.
+- `run_identity.py` leaves out of both digests a native file whose RECORD
+  line carries no hash; a wheel install hashes every file.
+  `backend_probe.py` calls the optional libraries optional "unless the
+  BLAS in use names them", and nothing asks the BLAS. A BLAS missing a
+  linked library fails to load and is recorded UNRESOLVED.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- The fix has not run against the real FMI runtime here, which is absent,
+  so the integration tests that need it skip. The hosted end-to-end job
+  runs the governed FMU proposal with that runtime.
+- Unconfined, the private copy is in a temporary directory only the run's
+  own user can open. A process of that user can still reach it there, as
+  it can reach the runtime the task names.
+- AUD-147 and AUD-148 stand until the owner re-identifies the generator.

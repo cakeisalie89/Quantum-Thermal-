@@ -8376,96 +8376,98 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob e719862), all 58 lines: the governed check's entry point: the bundle read once, hashed against the digest cited and parsed from those bytes, the admitted check run, and its result written. No defect found",
    "mode": "100644",
    "new_blob": "e719862caf8da4c2d7a003c40c701346449cc4d9",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/_governed_check.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "e719862caf8da4c2d7a003c40c701346449cc4d9",
    "sha256": "f96da8bf0198af4ae4e7de1e7d2ce81ac824ed5a622dae3dbb82aa294c607e7f",
    "size": 2276,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-149"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 9a95f49), all 66 lines: the governed FMU run's entry point: the FMU and its build record each hashed against the digest cited, then the FMU's workspace path handed to the FMI boundary and the runtime to read again (AUD-149); at b5d32f6 the tool made to run a private copy of the bytes it checked, and its docstring to say so, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "9a95f4977e652faf135d3be294267dce7f05eef9",
-   "note": "not yet examined",
+   "new_blob": "2ddcb84425e786a1b7c7a7df7940b935f9b5a3e9",
+   "note": "",
    "old_blob": null,
    "path": "scientific/_governed_fmu.py",
-   "reviewed_blob": null,
-   "sha256": "e11735333e81a35aa613338214c26c3a40a4cf63747789683ae88e005977b914",
-   "size": 2614,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "2ddcb84425e786a1b7c7a7df7940b935f9b5a3e9",
+   "sha256": "840efb90b9b2d10b00f4f5d9d2afe92407edfc83a24582c627721ab64ddc44e7",
+   "size": 3084,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob e0aef64), all 44 lines: the governed run identity's entry point: the model looked up, its parameters validated, and the identity written. No defect found",
    "mode": "100644",
    "new_blob": "e0aef64616d64982e797276f0caf32c25953d409",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/_governed_identity.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "e0aef64616d64982e797276f0caf32c25953d409",
    "sha256": "8d609ecad8c129832fd03e80758a23674a5e65dc377e61565026225e8756bdb6",
    "size": 1593,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 255d51c), all 50 lines: the governed run's entry point: the model looked up in the catalog, run with its artefacts, and the bundle and each artefact written into the governed workspace. No defect found",
    "mode": "100644",
    "new_blob": "255d51c19d6f4188f8091255df6cbe6a7656960e",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/_governed_run.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "255d51c19d6f4188f8091255df6cbe6a7656960e",
    "sha256": "622531b588ea03bc4c714f95ad996b9eba89c422f9eeb27be8ba2280c3926038",
    "size": 1898,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob d2a944b), all 381 lines: the installed-file hash, the loader's and the handle's paths, the mapped files, the dynamic loader, the BLAS questions and the bundled BLAS, numpy's dispatch, and the runtime record, each failing closed to UNRESOLVED. Its comment calls the optional libraries optional unless the BLAS in use names them, and nothing asks the BLAS: a BLAS missing a linked library fails to load and is UNRESOLVED, and a bundled one is in its RECORD. In the source closure the NF-1T re-identification record holds as the development dataset's generator. No defect found",
    "mode": "100644",
    "new_blob": "d2a944b14bb50c9a022dd785daee57cd69a63be5",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/backend_probe.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "d2a944b14bb50c9a022dd785daee57cd69a63be5",
    "sha256": "47bbf5dee6967f5a2ca8842ef4885f76a4bf3f63a5fbdf6d497a42774fe40d15",
    "size": 16122,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 124309a), all 74 lines: the closed set of admitted models, the admitted external model and its problems -- the archive's identity and the claim's authority -- and the admitted independent checks, each imported by name. No defect found",
    "mode": "100644",
    "new_blob": "124309acc20b310f61ec17f559865b4eaae6dc6c",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/catalog.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "124309acc20b310f61ec17f559865b4eaae6dc6c",
    "sha256": "ba1c75aabdeaa11da21f50dd6869fc4a07eb787335e575e977cc76990745fe2d",
    "size": 3052,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8695,16 +8697,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at 2ab6f84 (blob 29cd89b, the same at b5d32f6), all 190 lines: the canonical bytes and digests, the digest checks, and the source closure: each module located, its imports read from its syntax tree, the closure walked and digested, and a model's implementation digest taken from it. Its canonical form lets JSON coerce a non-string key, as agent_substrate.canonical does, so {1: x} and {'1': x} share a digest: the same JSON document. In the source closure the NF-1T re-identification record holds as the development dataset's generator. No defect found",
    "mode": "100644",
    "new_blob": "29cd89b7d89d535d0a0604615d5882892a2a2c81",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/identity.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "29cd89b7d89d535d0a0604615d5882892a2a2c81",
    "sha256": "0c1e5c030e40cf5a03246d1667b06beb4c09efcdd41ca4ec8e007c04c97a9f3b",
    "size": 6797,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8773,18 +8775,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-035",
+    "AUD-147"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at 2ab6f84 (blob a327c96, the same at b5d32f6), all 237 lines: the model error; a parameter and its coercion, where float() raises on an integer no float holds (AUD-035's site); the parameter schema and its record; the invariant, check and applicability specifications; the ScientificModel protocol and its base; the run identity; run_model, which holds a bundle to the model's id and version, the running code's implementation digest, the validated parameters and the declared invariants both ways; and run_model_with_artifacts, which holds artefact references to their bytes by name, so that of two references with one name only the last is held (AUD-147). In the source closure the NF-1T re-identification record holds as the development dataset's generator: both findings are the owner's",
    "mode": "100644",
    "new_blob": "a327c96a5f5b5beb618de3705b4136f5208d48ee",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/model.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "a327c96a5f5b5beb618de3705b4136f5208d48ee",
    "sha256": "7f7549797a4b642d8d0a3eb5ad58fdcc1781eb848f002e6ec17f23f23a79db91",
    "size": 9610,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8821,18 +8826,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-148"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 2caaa4b), all 273 lines: the number density, the impingement flux, the Langmuir capture step, and the model's parameters, five invariants and run. The step clamps every window to the capacity before the invariants read the trajectory, so the upper half of `bounded` cannot fail, and a step that overshoots past saturation holds all five (AUD-148). The file is the development dataset's generator, which the NF-1T re-identification record holds: AUD-148 is the owner's",
    "mode": "100644",
    "new_blob": "2caaa4b2dfb5115df3619801c691007b60a7c5b3",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/models/surface_adsorption.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "2caaa4b2dfb5115df3619801c691007b60a7c5b3",
    "sha256": "31624004bdd895f471a1bbe00ead1b0ba6aa838ce61f7719781103f83ae6c5d3",
    "size": 13280,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8855,32 +8862,34 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at 2ab6f84 (blob c6fd921, the same at b5d32f6), all 207 lines: the observation kinds and the lineage rule: a raw observation derived from nothing, a processed one only from measurements, a simulation never becoming a measurement, a calibrated parameter citing a measured input and its calibration; a time with its UTC offset, a non-negative sequence, the record, digest and exact reader. Its docstring lets a SIMULATION_RESULT come from a SYNTHETIC_OBSERVATION, which its table refuses: the code is the stricter. In the source closure the NF-1T re-identification record holds as the development dataset's generator. No defect found",
    "mode": "100644",
    "new_blob": "c6fd921dde3174abbad54f46a3b76e517aca2a5c",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/observation.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "c6fd921dde3174abbad54f46a3b76e517aca2a5c",
    "sha256": "c963ed2669f6d868365e73436208ff22d5d984c7ac900b6b6ced57bce52a63ac",
    "size": 9594,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-035"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at 2ab6f84 (blob fa33a72, the same at b5d32f6), all 187 lines: the resolution, uncertainty and zero-state classes and the quantity: a number that is finite, where math.isfinite raises on an integer no float holds (AUD-035's site), a unit, a resolution with its class and basis or none, reporting digits from 1 to 17, and no numerical floor on an exact value; its zero state, formatting, record and reader, and indistinguishability. In the source closure the NF-1T re-identification record holds as the development dataset's generator. No defect found beyond AUD-035",
    "mode": "100644",
    "new_blob": "fa33a722a328a81b0a23b03ce7c90400f83499b5",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/quantity.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "fa33a722a328a81b0a23b03ce7c90400f83499b5",
    "sha256": "8e7a4947daf46431fe52d8aa6bf18428853dac13d96893c0dfec1df39e18fc52",
    "size": 8307,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8903,16 +8912,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob b2ec23d), all 71 lines: the model registry: registration refusing a model without the protocol, an id or a version, or an identity, and a second implementation under one name; lookup refusing a model whose code changed since it was registered; each model's digest. No defect found",
    "mode": "100644",
    "new_blob": "b2ec23ddbec7ce813cd46aeaa754639c4ab484a3",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/registry.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "b2ec23ddbec7ce813cd46aeaa754639c4ab484a3",
    "sha256": "071b582321f97e9fa70b1d1e3dc021150cd3b3494b994b9698a9d140294ab708",
    "size": 3009,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8933,34 +8942,37 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-040",
+    "AUD-147"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at 2ab6f84 (blob 0c770ce, the same at b5d32f6), all 304 lines: the bundle error, an output and its status, an invariant result, an artefact reference, the inline-data check, and the result bundle: its kind fixed to SIMULATION_RESULT, its digests required, its parameter digest recomputed, its collections typed, its output names and invariant ids unique and its artefact names not (AUD-147), and its record, digest and reader. It is the boundary AUD-040 names. In the source closure the NF-1T re-identification record holds as the development dataset's generator: AUD-147 is the owner's",
    "mode": "100644",
    "new_blob": "0c770ce276c85927650d431ae31e24ca1fe06a20",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/result.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "0c770ce276c85927650d431ae31e24ca1fe06a20",
    "sha256": "6ac64546c2dbed695c630897f7a1dd8f4eca094a5d860eb6d03338013ff32044",
    "size": 12638,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob bd6efb3), all 285 lines: the CPU record, installed files hashed against their RECORD and each native distribution's record, the environment record and its digest, the backend status, and the run identity with its differences and the reuse rule. A native file whose RECORD line carries no hash is left out of both digests and the status; a wheel install hashes every file. In the source closure the NF-1T re-identification record holds as the development dataset's generator. No defect found",
    "mode": "100644",
    "new_blob": "bd6efb370d480f2f4bc3543988590aabea633253",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/run_identity.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "bd6efb370d480f2f4bc3543988590aabea633253",
    "sha256": "c17a82b46e341868e7b95fbe6387da196ab11dc5296f581111cf459302c75486",
    "size": 12373,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -11820,18 +11832,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-149"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 53254f1), all 142 lines: the FMU bundle's invariants -- finiteness, the energy balance at its declared resolutions, the claim boundary -- the catalog's admission of an external model, the governed FMU tool's refusal of bytes nobody cited, and the FMU check's agreement stated from the closed form (AUD-025); at b5d32f6 the test of AUD-149, failing at b5d32f6, and a docstring line naming it, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "53254f1d4c8eea037ea69a39fa1f00642681c202",
-   "note": "not yet examined",
+   "new_blob": "a0eae180c6b0f485814b944bb7a0b174531fc164",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_external_models.py",
-   "reviewed_blob": null,
-   "sha256": "c320df95784c6b5916b98b9134a025051cefe7b6ac8f1057ad75f96be607f89f",
-   "size": 6014,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "a0eae180c6b0f485814b944bb7a0b174531fc164",
+   "sha256": "1da8280c0a7fff9c4de3d6a345c4b10001c82d0e855f668c03f7ac578d35eabd",
+   "size": 7916,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16117,18 +16131,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-149"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 4b210be), all 58 lines: its title, note, suites, FX1 to FX5 and EM_AG1 and EM_AG2; at b5d32f6 EM_GF1 and EM_GF2 written by the audit (AUD-149), reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "4b210bee82b52458377657fdaaf46733a4724410",
-   "note": "not yet examined",
+   "new_blob": "9075a05eafc02fd831ed0b4a7004f2be1f15e5da",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/external_models.json",
-   "reviewed_blob": null,
-   "sha256": "7e9fab0cd1b5828f6a1935c8f0bf51afdd50a8121d79f8121b7801ea7fbeb3e4",
-   "size": 2826,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "9075a05eafc02fd831ed0b4a7004f2be1f15e5da",
+   "sha256": "98752b54078cf235af4e3699d8876a04ce8dc245038d4b7ec86c2dc5d8b504c3",
+   "size": 3762,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

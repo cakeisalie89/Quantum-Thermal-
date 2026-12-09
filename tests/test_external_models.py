@@ -1,6 +1,7 @@
 """External models, held to their rules without their runtimes: the FMU
 bundle's own invariants, the catalog's admission of an external model, and
-the governed FMU tool's refusal of bytes nobody cited."""
+the governed FMU tool's refusal of bytes nobody cited and its run of the
+bytes it checked."""
 from __future__ import annotations
 
 import sys
@@ -140,3 +141,49 @@ def test_the_fmu_check_states_the_closed_form_as_its_agreement():
                 q.resolution_basis) == (rq.value, rq.unit, rq.resolution,
                                         rq.resolution_class,
                                         rq.resolution_basis), name
+
+
+def test_the_governed_fmu_tool_runs_the_bytes_it_checked(tmp_path,
+                                                         monkeypatch):
+    """AUD-149: the tool hashed the cited archive, then handed the FMI
+    boundary and the runtime the workspace path to read again. A file put
+    there after the check ran under the cited digest. Here a writer swaps
+    the archive the moment the check is done; what the runtime is given to
+    load must still be the bytes that were cited."""
+    import hashlib
+    import json
+    import types
+
+    import scientific
+    from scientific import _governed_fmu as GF
+    cited, other = b"the cited archive", b"another archive"
+    fmu = tmp_path / "model.fmu"
+    fmu.write_bytes(cited)
+    rec = tmp_path / "build.json"
+    rec.write_bytes(json.dumps(
+        {"fmu_sha256": hashlib.sha256(cited).hexdigest()}).encode())
+    fake = types.SimpleNamespace(
+        assert_in_workspace=lambda path, what="": Path(path))
+    monkeypatch.setitem(sys.modules, "scientific.workspace", fake)
+    monkeypatch.setattr(scientific, "workspace", fake, raising=False)
+    given = {}
+
+    class Ran(Exception):
+        pass
+
+    def runtime(path, *args, **kwargs):
+        fmu.write_bytes(other)              # the writer, after the check
+        given["bytes"] = Path(path).read_bytes()
+        raise Ran
+
+    monkeypatch.setattr(fmu_rc2, "fmu_bundle", runtime)
+    inputs = {"fmu_path": str(fmu),
+              "fmu_sha256": hashlib.sha256(cited).hexdigest(),
+              "build_record_path": str(rec),
+              "build_record_sha256": hashlib.sha256(
+                  rec.read_bytes()).hexdigest(),
+              "parameters": {}, "step_s": 1.0, "runtime_python": "python",
+              "out_dir": "out"}
+    with pytest.raises(Ran):
+        GF.main(["_governed_fmu.py", json.dumps(inputs)])
+    assert given["bytes"] == cited

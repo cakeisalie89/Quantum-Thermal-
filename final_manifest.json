@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 545476,
-      "sha256": "0eb0b2eb2faa383876c03ffdd6618d1f4ce343aa406db3db6508265ad1138588"
+      "size_bytes": 553465,
+      "sha256": "376eaee6eadf0b3c84057c9633479a67cac04718865c7275342e870832955725"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 78211,
-      "sha256": "d6432e7236e56acfaaa17c2f6cea0a7c55d424bfa50ebda40d600c2c32229c0a"
+      "size_bytes": 79994,
+      "sha256": "af8045d6b362878500fdb287ab072ef6c470bd3297f7667460c66650eac4c711"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 515825,
-      "sha256": "b33b4568c9e9a38e7e3139ae3e1aeb2c7982f41c7bccf4221d6ce9b4cbbacd36"
+      "size_bytes": 524369,
+      "sha256": "30b880d2b10a77d3f3079e69d2120c5d3ba8f5d8d2f589628e2c657a7a996a53"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 656872,
-      "sha256": "9af8f7c80a5144b30e9d48ab6751472fb17ac70f74dc0fa5a097bba6667b400b"
+      "size_bytes": 664570,
+      "sha256": "0aec4551359e93be815af54b763bf57b82a4232f9f19674f239085da40853cfa"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "c1b6e0d17aa66f3eb73fdc1b5aea2aadf159d94c7d7cb37c2d397869d4abc9a1"
+      "sha256": "9b2b6f92a9b145c7e72b9207c5a52b0002d4a2a8b34bead8c1953940ab7f8f41"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 314176,
-      "sha256": "f00c4c5bc8d72f86330a1ed8ecce48392cf5c7789148d8d8106bf9b6c05deaba"
+      "size_bytes": 314263,
+      "sha256": "18c15a6e4cad0e785daa9b67b16e96418980b74b145ed625b3f755150245d10a"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1029,8 +1029,8 @@
     },
     {
       "filename": "scientific/_governed_fmu.py",
-      "size_bytes": 2614,
-      "sha256": "e11735333e81a35aa613338214c26c3a40a4cf63747789683ae88e005977b914"
+      "size_bytes": 3084,
+      "sha256": "840efb90b9b2d10b00f4f5d9d2afe92407edfc83a24582c627721ab64ddc44e7"
     },
     {
       "filename": "scientific/_governed_identity.py",
@@ -1849,8 +1849,8 @@
     },
     {
       "filename": "tests/test_external_models.py",
-      "size_bytes": 6014,
-      "sha256": "c320df95784c6b5916b98b9134a025051cefe7b6ac8f1057ad75f96be607f89f"
+      "size_bytes": 7916,
+      "sha256": "1da8280c0a7fff9c4de3d6a345c4b10001c82d0e855f668c03f7ac578d35eabd"
     },
     {
       "filename": "tests/test_filesystem_confinement.py",
@@ -2939,8 +2939,8 @@
     },
     {
       "filename": "tools/mutations/external_models.json",
-      "size_bytes": 2826,
-      "sha256": "7e9fab0cd1b5828f6a1935c8f0bf51afdd50a8121d79f8121b7801ea7fbeb3e4"
+      "size_bytes": 3762,
+      "sha256": "98752b54078cf235af4e3699d8876a04ce8dc245038d4b7ec86c2dc5d8b504c3"
     },
     {
       "filename": "tools/mutations/filesystem_confinement.json",

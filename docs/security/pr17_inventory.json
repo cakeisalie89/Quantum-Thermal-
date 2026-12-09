@@ -4539,7 +4539,9 @@
    "trust_boundary": "model execution, identity, results",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/external_models.json"
+    ],
     "tests": [
      "tests/test_external_models.py"
     ]
@@ -5314,7 +5316,8 @@
      "tests/test_agent_authority_boundaries.py",
      "tests/test_agent_governed_breadth.py",
      "tests/test_agent_retrieval.py",
-     "tests/test_agent_substrate_isolation.py"
+     "tests/test_agent_substrate_isolation.py",
+     "tests/test_external_models.py"
     ]
    }
   },
