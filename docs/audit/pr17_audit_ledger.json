@@ -17,7 +17,7 @@
    "check": "tools/harness_status.py verify",
    "generator": "tools/harness_status.py derive"
   },
-  "docs/neural/evidence/current_status.json": {
+  "docs/neural/current_status.json": {
    "check": "tools/neural.py verify",
    "generator": "tools/neural.py status"
   },
@@ -94,15 +94,15 @@
     "AUD-074"
    ],
    "kind": "workflow",
-   "method": "read at 0afa231, every line but the generated shard matrix's spec lists, which tools/mutation_shards.py --check holds to --emit: the triggers, default-deny, the NF-1T requirement, the namespace probe and its sysctl, the lint over git's file list and its count, the type check, every committed verifier and recorded-result check, the agent suites, the identity inventory, the model check, the TLA+ step with its pinned jar, the collection check, the corpus allowlist, the long horizon, the fuzz floors, the governed rules and their auditor, and the tree checks after every step that runs code; the shards' timeout, run and git-checked tree; the aggregate, red unless every shard succeeded; the full suite with history; the dispatch-sensitivity job with its own check that the dispatch changed; the second interpreter with the unpinned packages its comment declares. The fuzz step and the shard weights are this audit's own edits (D-2026-191, D-2026-192), reviewed as diffs, not independently; the identity-inventory step's coverage label, 55 of 55 to 56 of 56 (AUD-044), written and reviewed as a diff; the generated shard matrix regenerated for 141 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-050 adds json_nesting); the generated shard matrix regenerated for 142 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-054 adds unknown_actions); the generated shard matrix regenerated for 143 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-055 adds evidence_objects); the generated shard matrix regenerated for 144 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-056 adds resolution_bound); the generated shard matrix regenerated for 145 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-057 to AUD-059 add egress_perimeter); the generated shard matrix regenerated for 146 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-060 and AUD-061 add agent_directory_records); the generated shard matrix regenerated for 147 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-062 to AUD-067 add second_reader_rules); the generated shard matrix regenerated for 148 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-068 to AUD-071 add scheduler_replay_rules); the generated shard matrix regenerated for 149 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-072 to AUD-074 add task_projection_records); at fe3f9c3 (blob 00af66f) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-197), held there by --check; at 3b5de26373d7e36cbc208e2104ed9525d06aefb2 (blob cb74696) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-198), held there by --check; at c83e264 (blob 8ddd6c3) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/pr_inventory.json now among them (AUD-135), held there by --check; and a step added to the full-suite job running tools/pr_inventory.py check, as the workflow contract requires of a tool that carries a mutation specification; at 8da72a5 (blob f4b0846) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/neural_evidence.json now among them (AUD-138), held there by --check; at f03ff0f (blob 4b70e8c) the generated shard block replaced by the one tools/mutation_shards.py --emit makes once tools/mutations/neural_evidence.json holds nine entries (AUD-140), held there by --check",
+   "method": "read at 0afa231, every line but the generated shard matrix's spec lists, which tools/mutation_shards.py --check holds to --emit: the triggers, default-deny, the NF-1T requirement, the namespace probe and its sysctl, the lint over git's file list and its count, the type check, every committed verifier and recorded-result check, the agent suites, the identity inventory, the model check, the TLA+ step with its pinned jar, the collection check, the corpus allowlist, the long horizon, the fuzz floors, the governed rules and their auditor, and the tree checks after every step that runs code; the shards' timeout, run and git-checked tree; the aggregate, red unless every shard succeeded; the full suite with history; the dispatch-sensitivity job with its own check that the dispatch changed; the second interpreter with the unpinned packages its comment declares. The fuzz step and the shard weights are this audit's own edits (D-2026-191, D-2026-192), reviewed as diffs, not independently; the identity-inventory step's coverage label, 55 of 55 to 56 of 56 (AUD-044), written and reviewed as a diff; the generated shard matrix regenerated for 141 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-050 adds json_nesting); the generated shard matrix regenerated for 142 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-054 adds unknown_actions); the generated shard matrix regenerated for 143 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-055 adds evidence_objects); the generated shard matrix regenerated for 144 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-056 adds resolution_bound); the generated shard matrix regenerated for 145 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-057 to AUD-059 add egress_perimeter); the generated shard matrix regenerated for 146 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-060 and AUD-061 add agent_directory_records); the generated shard matrix regenerated for 147 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-062 to AUD-067 add second_reader_rules); the generated shard matrix regenerated for 148 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-068 to AUD-071 add scheduler_replay_rules); the generated shard matrix regenerated for 149 specs by tools/mutation_shards.py --emit, which its --check holds it to (AUD-072 to AUD-074 add task_projection_records); at fe3f9c3 (blob 00af66f) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-197), held there by --check; at 3b5de26373d7e36cbc208e2104ed9525d06aefb2 (blob cb74696) the generated shard block replaced by the one tools/mutation_shards.py --emit makes from the re-measured weights (D-2026-198), held there by --check; at c83e264 (blob 8ddd6c3) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/pr_inventory.json now among them (AUD-135), held there by --check; and a step added to the full-suite job running tools/pr_inventory.py check, as the workflow contract requires of a tool that carries a mutation specification; at 8da72a5 (blob f4b0846) the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/neural_evidence.json now among them (AUD-138), held there by --check; at f03ff0f (blob 4b70e8c) the generated shard block replaced by the one tools/mutation_shards.py --emit makes once tools/mutations/neural_evidence.json holds nine entries (AUD-140), held there by --check; at 86e6857 (blob c604ef9) a step added to the full-suite job running tools/audit_ledger.py check, as the workflow contract requires of a tool that carries a mutation specification, and the generated shard block replaced by the one tools/mutation_shards.py --emit makes for the specs on disk, tools/mutations/audit_ledger.json now among them (AUD-141)",
    "mode": "100644",
-   "new_blob": "c604ef940d25e72937022c2d20a77065cb406bba",
+   "new_blob": "5732e6a21daf74d8630625a00ef6acb375142f34",
    "note": "",
    "old_blob": null,
    "path": ".github/workflows/agent-substrate.yml",
-   "reviewed_blob": "c604ef940d25e72937022c2d20a77065cb406bba",
-   "sha256": "8360bf3653521e6e63af245cd46c3c5e1da987519fe484d2b7f0f987d6940328",
-   "size": 43165,
+   "reviewed_blob": "5732e6a21daf74d8630625a00ef6acb375142f34",
+   "sha256": "be8497ca5d9596a38bba25819d02a6fff7e274d755784847309ca0e3c3bc0d5b",
+   "size": 43537,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -1004,18 +1004,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-141"
+   ],
    "kind": "documentation",
-   "method": "",
+   "method": "rendered by tools/neural.py status from the status it writes, whose verify renders it again and compares it byte for byte; verify PASS on this pass's tree and at 86e6857; the generator, tools/neural.py, and the status builder, scientific_ai/neural/status.py, each reviewed in full on its own entry (AUD-141: the ledger had named the JSON at a path no commit holds)",
    "mode": "100644",
    "new_blob": null,
-   "note": "derived by tools/neural.py status; not yet reproduced with tools/neural.py verify",
+   "note": "",
    "old_blob": null,
    "path": "SCIENTIFIC_AI_STATUS.md",
    "reviewed_blob": null,
    "sha256": null,
    "size": null,
-   "status": "NOT_REVIEWED"
+   "status": "CHECKED_GENERATED"
   },
   {
    "binary": false,
@@ -3866,14 +3868,14 @@
     "AUD-088"
    ],
    "kind": "evidence-or-data",
-   "method": "row R51 read at bd818f8 (blob ccc7778); its tests gaining tests/test_mutation_specs.py (AUD-088) written and reviewed as a diff, the matrix held self-consistent by tools/completion_matrix.py; at c83e264 (blob cd88681) R51's count of committed specs run in CI changed from 149 to 150 in the commit that adds tools/mutations/pr_inventory.json (AUD-135), as its test requires, written and reviewed as a diff; at 8da72a5 (blob 70f9ea6) R51's count of committed specs run in CI changed from 150 to 151 in the commit that adds tools/mutations/neural_evidence.json (AUD-138), as its test requires, written and reviewed as a diff",
+   "method": "row R51 read at bd818f8 (blob ccc7778); its tests gaining tests/test_mutation_specs.py (AUD-088) written and reviewed as a diff, the matrix held self-consistent by tools/completion_matrix.py; at c83e264 (blob cd88681) R51's count of committed specs run in CI changed from 149 to 150 in the commit that adds tools/mutations/pr_inventory.json (AUD-135), as its test requires, written and reviewed as a diff; at 8da72a5 (blob 70f9ea6) R51's count of committed specs run in CI changed from 150 to 151 in the commit that adds tools/mutations/neural_evidence.json (AUD-138), as its test requires, written and reviewed as a diff; at 86e6857 (blob b4e54ec) R51's count of committed specs run in CI changed from 151 to 152 in the commit that adds tools/mutations/audit_ledger.json (AUD-141), as its test requires, written and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "b4e54ecc93bb22e1fe26dec198bea54c1f444641",
+   "new_blob": "0fe8a6ac5ff71aaee38716f775abda3061a3b6ed",
    "note": "",
    "old_blob": null,
    "path": "docs/completion_matrix.json",
-   "reviewed_blob": "b4e54ecc93bb22e1fe26dec198bea54c1f444641",
-   "sha256": "22284aedee7e14fe1b78eb61d1876c41329240ff3a5a78c56c343d1e354073ca",
+   "reviewed_blob": "0fe8a6ac5ff71aaee38716f775abda3061a3b6ed",
+   "sha256": "459798d24c9336b440176a677aa10142f93f939d00ed98d7d1e96dd7dc98265d",
    "size": 256161,
    "status": "REVIEWED_IN_PART"
   },
@@ -4188,18 +4190,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-141"
+   ],
    "kind": "evidence-or-data",
-   "method": "",
+   "method": "written by tools/neural.py status from the committed evidence, whose verify derives it again and compares it whole; verify PASS on this pass's tree and at 86e6857; the generator, tools/neural.py, and the status builder, scientific_ai/neural/status.py, each reviewed in full on its own entry (AUD-141: the ledger had named the JSON at a path no commit holds)",
    "mode": "100644",
-   "new_blob": "36671b1069e6aba5fc27adc7e29d12b1a1263a20",
-   "note": "not yet examined",
+   "new_blob": null,
+   "note": "",
    "old_blob": null,
    "path": "docs/neural/current_status.json",
    "reviewed_blob": null,
-   "sha256": "a8916cc24d9b1d05fd8a9222a29e8c27321230e84d6063c7039f4df13526ae68",
-   "size": 9499,
-   "status": "NOT_REVIEWED"
+   "sha256": null,
+   "size": null,
+   "status": "CHECKED_GENERATED"
   },
   {
    "binary": true,
@@ -15641,6 +15645,22 @@
    "sha256": "489da175ab4ca4bac02f123c0bba51a463f86544ad0b613a2122ef896d320356",
    "size": 6393,
    "status": "NOT_REVIEWED"
+  },
+  {
+   "binary": false,
+   "change": "ADDED",
+   "findings": [],
+   "kind": "mutation-spec",
+   "method": "written by the auditor",
+   "mode": "100644",
+   "new_blob": null,
+   "note": "not independently reviewed",
+   "old_blob": null,
+   "path": "tools/mutations/audit_ledger.json",
+   "reviewed_blob": null,
+   "sha256": null,
+   "size": null,
+   "status": "AUDIT_ARTIFACT"
   },
   {
    "binary": false,

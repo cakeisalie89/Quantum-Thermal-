@@ -485,6 +485,7 @@ jobs:
               tools/mutations/agent_cross_process.json
               tools/mutations/agent_policy.json
               tools/mutations/agent_recovery.json
+              tools/mutations/audit_ledger.json
               tools/mutations/backend_probe.json
               tools/mutations/dimensions.json
               tools/mutations/evidence_terms.json
@@ -661,6 +662,11 @@ jobs:
           fi
       - name: sync environment
         run: uv sync --frozen --all-groups --extra neural
+      - name: the audit ledger is the one git derives
+        # docs/audit/pr17_audit_ledger.json binds each disposition to the
+        # blob it reviewed, against the merge base only this job's full
+        # history holds; a regenerated file binds nothing (AUD-141).
+        run: uv run python tools/audit_ledger.py check
       - name: the PR inventory is the one the tree derives
         # docs/security/pr17_inventory.json names the default-branch commit
         # it was derived against, which only this job's full history holds;

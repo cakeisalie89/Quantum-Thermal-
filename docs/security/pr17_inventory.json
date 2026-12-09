@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 669,
+   "ADDED": 670,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
    "LOW": 239,
-   "MEDIUM": 376
+   "MEDIUM": 377
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 151,
+   "assurance": 152,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -37,7 +37,7 @@
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 701
+  "files": 702
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -3499,6 +3499,7 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
+     "tests/test_audit_ledger.py",
      "tests/test_claim_hygiene.py",
      "tests/test_model_evidence.py"
     ]
@@ -9476,7 +9477,9 @@
    "trust_boundary": "repository tooling",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/audit_ledger.json"
+    ],
     "tests": [
      "tests/test_audit_ledger.py",
      "tests/test_ro_crate_conformance.py"
@@ -10567,6 +10570,19 @@
   {
    "change": "ADDED",
    "path": "tools/mutations/assurance_graph.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/audit_ledger.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "assurance",
@@ -12113,6 +12129,7 @@
     ],
     "tests": [
      "tests/test_agent_substrate_isolation.py",
+     "tests/test_audit_ledger.py",
      "tests/test_claim_hygiene.py",
      "tests/test_completion_matrix.py",
      "tests/test_container_workflow_contract.py",

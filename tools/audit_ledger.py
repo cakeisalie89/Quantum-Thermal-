@@ -98,8 +98,12 @@ DERIVED = {
                                "tests/test_typecheck_scope.py"),
     "docs/scientific_model_evidence.json": (
         "tools/model_evidence.py derive", "tools/model_evidence.py verify"),
-    "docs/neural/evidence/current_status.json": ("tools/neural.py status",
-                                                 "tools/neural.py verify"),
+    # Where tools/neural.py status writes it: this entry named
+    # docs/neural/evidence/current_status.json, which no commit has held,
+    # and the status's JSON was taken for a file a disposition binds
+    # (AUD-141).
+    "docs/neural/current_status.json": ("tools/neural.py status",
+                                        "tools/neural.py verify"),
     "SCIENTIFIC_AI_STATUS.md": ("tools/neural.py status",
                                 "tools/neural.py verify"),
 }
@@ -217,7 +221,9 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                "tools/mutations/pr_inventory.json",
                # What tools/neural.py verify derives again, mutated
                # (AUD-138).
-               "tools/mutations/neural_evidence.json")
+               "tools/mutations/neural_evidence.json",
+               # What the ledger takes as regenerated, mutated (AUD-141).
+               "tools/mutations/audit_ledger.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

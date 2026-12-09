@@ -111,6 +111,17 @@ def test_a_regenerated_file_cannot_take_a_status_bound_to_content(register):
     assert any("cannot bind" in p for p in A.problems(_doc(e), [fact]))
 
 
+def test_every_file_taken_as_regenerated_is_one_the_tree_tracks():
+    """AUD-141. DERIVED named docs/neural/evidence/current_status.json,
+    which no commit has held, where tools/neural.py status writes
+    docs/neural/current_status.json: the status's JSON was taken for a file
+    a disposition could bind, and the entry named nothing."""
+    tracked = set(subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files"], capture_output=True,
+        text=True, check=True).stdout.splitlines())
+    assert sorted(set(A.DERIVED) - tracked) == []
+
+
 def test_a_bound_status_says_how(register):
     doc = _doc(_entry("tools/x.py", method=""))
     assert any("says nothing of how" in p
