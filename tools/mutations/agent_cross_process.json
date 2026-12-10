@@ -1,0 +1,163 @@
+{
+  "title": "Read-decide-write across processes",
+  "note": "Every mutation here restores a defect that four to six real processes found and that no single-threaded test could see. The writer lock makes one APPEND atomic; it never made read-decide-write atomic, and every reducer in this package does exactly that. X1-X3 attack the decision happening under the lock and against a re-read projection -- remove any of them and two processes each move the same job out of the same state, leaving a perfect hash chain nobody can replay. X4 attacks the dry run, which is what stops a writer producing a record its own reducer will reject. X5 attacks the order in which verify() samples the witness against the log: sampled in the same order as the write, another process's ordinary append reads as TRUNCATED. X6 attacks the retry budget, which was consulted only where a worker REPORTED a failure -- so a worker that simply died requeued the job forever. X7 attacks reconcile's tolerance of a world that moved under its scan. X13-X23 attack AUD-116, a read that overlaps another process's append: a reader that takes no lock can see a record's first bytes and not yet its last, and a partial final line it reads again holding the writer lock shared is the record or a crash's residue -- not reading it again, from the whole log or from an anchor, refuses a live log; waiting for a lock the reader's own thread holds, or without bound, or keeping the lock after, stalls the writers; a read that makes the lock file writes where it only reads.",
+  "suites": [
+    "tests/test_agent_cross_process.py"
+  ],
+  "mutations": [
+    {
+      "name": "X1_the_decision_happens_outside_the_lock",
+      "path": "agent_substrate/events.py",
+      "find": "        with self.exclusive():\n            report = self._checked_head()\n            kwargs = decide(report.head_seq)",
+      "replace": "        report = self._checked_head()\n        kwargs = decide(report.head_seq)\n        with self.exclusive():\n            report = self._checked_head()",
+      "rationale": "the decision is made before the lock is taken, so two processes decide against the same state and both write; the chain stays perfect and the log stops being replayable"
+    },
+    {
+      "name": "X2_the_projection_is_not_re_read_before_deciding",
+      "path": "agent_substrate/scheduler.py",
+      "find": "        def under_lock(head_seq):\n            # The chain was verified by append_decided immediately above.\n            self._fold_new()\n            return decide()",
+      "replace": "        def under_lock(head_seq):\n            return decide()",
+      "rationale": "the lock is held and the decision is still made against a projection loaded before another process wrote -- exclusion without a re-read protects nothing"
+    },
+    {
+      "name": "X3_the_store_decides_from_a_stale_projection",
+      "path": "agent_substrate/store.py",
+      "find": "        def under_lock(head_seq):\n            # The chain was verified by append_decided immediately above.\n            self._fold_new()\n            return build()",
+      "replace": "        def under_lock(head_seq):\n            return build()",
+      "rationale": "two verifiers each take the same record under review, and the second record moves it from a state the replay has already left"
+    },
+    {
+      "name": "X4_a_record_the_reducer_will_reject_is_written_anyway",
+      "path": "agent_substrate/scheduler.py",
+      "find": "            self._dry_run(actor=actor, action=ACT_JOB_TRANSITION,\n                          target=job_id, payload=payload, wall_time=now)",
+      "replace": "            pass",
+      "rationale": "check_edge asks whether the state machine permits the edge; the reducer asks more -- whether a requeue is reclaiming a lease that is still live -- and a record that satisfies the first and not the second is durable and unreplayable"
+    },
+    {
+      "name": "X5_the_witness_is_sampled_after_the_log",
+      "path": "agent_substrate/events.py",
+      "find": "        if witness is None:\n            return\n        if witness.seq > head_seq:",
+      "replace": "        witness = self.head()\n        if witness is None:\n            return\n        if witness.seq > head_seq:",
+      "rationale": "the witness is sampled HERE, after the log has been read, which is the order the writer uses -- so another process's ordinary append lands between the two samples and reads as TRUNCATED, damage, for a log that was merely being written"
+    },
+    {
+      "name": "X6_a_lapsed_lease_does_not_spend_the_retry_budget",
+      "path": "agent_substrate/scheduler.py",
+      "find": "            if job.attempts >= job.max_attempts:\n                # THE RETRY BUDGET HAS TO COUNT LAPSES TOO.",
+      "replace": "            if False:\n                # THE RETRY BUDGET HAS TO COUNT LAPSES TOO.",
+      "rationale": "a worker that dies reports nothing, so the budget is never consulted and the job is handed to a new worker forever -- the budget bounded nothing in the failure mode it exists for"
+    },
+    {
+      "name": "X7_reconcile_cannot_survive_the_world_moving_under_it",
+      "path": "agent_substrate/scheduler.py",
+      "find": "            try:\n                return self.transition(**kw)\n            except (JobTransitionError, SchedulerError):\n                return None",
+      "replace": "            return self.transition(**kw)",
+      "rationale": "reconcile scans and then writes; another process dispatching in between makes the whole convergence pass raise instead of skipping one job and continuing"
+    },
+    {
+      "name": "X8_two_processes_may_create_the_same_record_id",
+      "path": "agent_substrate/store.py",
+      "find": "            if record_id in self._records:\n                raise StoreError(f\"record {record_id!r} already exists\")\n            for dep in depends_on:",
+      "replace": "            if False:\n                raise StoreError(f\"record {record_id!r} already exists\")\n            for dep in depends_on:",
+      "rationale": "a record id is a claim to a name; two creates make one of the two proposers the recorded author of a record they did not write, and the replay refuses the second"
+    },
+    {
+      "name": "X10_reconcile_writes_a_decision_it_made_against_older_facts",
+      "path": "agent_substrate/scheduler.py",
+      "find": "            return move(expected_revision=job.revision, **kw)",
+      "replace": "            return move(**kw)",
+      "rationale": "restores the hosted failure exactly: the give-up vs requeue choice is made from the scan and written later, so a job dispatched in between is requeued with its budget already spent and the next hand-out exceeds it"
+    },
+    {
+      "name": "X11_dispatch_hands_out_an_attempt_the_budget_does_not_have",
+      "path": "agent_substrate/scheduler.py",
+      "find": "        if job.attempts >= job.max_attempts:\n            raise JobTransitionError(\n                f\"refusing to dispatch {job_id!r}: {job.attempts} attempt(s) \"",
+      "replace": "        if False:\n            raise JobTransitionError(\n                f\"refusing to dispatch {job_id!r}: {job.attempts} attempt(s) \"",
+      "rationale": "the budget at the edge that spends it. Without it the invariant is emergent from two return-edge checks, and anything that reaches READY with the count spent gets one more attempt"
+    },
+    {
+      "name": "X12_replay_accepts_a_history_that_outspends_its_budget",
+      "path": "agent_substrate/scheduler.py",
+      "find": "        if want > job.max_attempts:\n            raise JobTransitionError(",
+      "replace": "        if False:\n            raise JobTransitionError(",
+      "rationale": "the reducer bounded the count's arithmetic and not its size, so a forged hand-out record replayed clean. The write path only stops callers who were not attacking"
+    },
+    {
+      "name": "X13_a_partial_final_line_is_never_read_again",
+      "path": "agent_substrate/events.py",
+      "find": "        out = self._read_verified_once(expected_head, use_witness)\n        if out[0].torn_tail_only():",
+      "replace": "        out = self._read_verified_once(expected_head, use_witness)\n        if False:",
+      "rationale": "AUD-116. The whole-log read answers with its first look: another process's append, half written when it looked, is a torn tail, and every reader that takes no lock refuses a log that was only being written to"
+    },
+    {
+      "name": "X14_the_read_made_again_is_not_the_answer",
+      "path": "agent_substrate/events.py",
+      "find": "                if settled:\n                    out = self._read_verified_once(expected_head, use_witness)",
+      "replace": "                if settled:\n                    pass",
+      "rationale": "AUD-116. The read waits for the other writer and then answers with what it saw before waiting, so the record completed since is never read and the log is still refused"
+    },
+    {
+      "name": "X15_the_anchored_tail_is_never_read_again",
+      "path": "agent_substrate/events.py",
+      "find": "            if settled:\n                return self._verified_tail_once(anchor, use_witness)",
+      "replace": "            if False:\n                return self._verified_tail_once(anchor, use_witness)",
+      "rationale": "AUD-116, from an anchor: a projection's catch-up that overlaps another process's append refuses the log, and the governed runner's head read, which has no whole-log read to fall back on, raises"
+    },
+    {
+      "name": "X16_the_anchored_reader_calls_a_partial_final_line_damage",
+      "path": "agent_substrate/events.py",
+      "find": "                raise TruncatedTail(\n                    \"the final record after the anchor has no newline; the \"",
+      "replace": "                raise MalformedEvent(\n                    \"the final record after the anchor has no newline; the \"",
+      "rationale": "AUD-116. The anchored reader names a partial final line as it names any malformed record, so nothing reads it again under the writer lock"
+    },
+    {
+      "name": "X17_a_read_waits_for_the_lock_its_own_thread_holds",
+      "path": "agent_substrate/events.py",
+      "find": "            if _WRITER_LOCKS.get((st.st_dev, st.st_ino)) \\\n                    != threading.get_ident():",
+      "replace": "            if True:",
+      "rationale": "AUD-116. A read made under its own thread's writer lock -- the head check before every append, a decide() that folds -- waits for that lock until the writer's bound before refusing a crash's residue: every append onto one stalls for the whole bound"
+    },
+    {
+      "name": "X18_the_writer_lock_is_not_recorded",
+      "path": "agent_substrate/events.py",
+      "find": "            _WRITER_LOCKS[held] = threading.get_ident()\n",
+      "replace": "            _ = threading.get_ident()\n",
+      "rationale": "AUD-116. No thread is known to hold the writer lock, so a read under it waits for the lock its own thread holds"
+    },
+    {
+      "name": "X19_a_read_makes_the_lock_file",
+      "path": "agent_substrate/events.py",
+      "find": "            fd = os.open(str(self.lock_path), os.O_RDONLY)",
+      "replace": "            fd = os.open(str(self.lock_path), os.O_RDONLY | os.O_CREAT, 0o600)",
+      "rationale": "AUD-116. A read of a log nothing has appended to makes its lock file: reading a copied log writes beside it, and one where it cannot be written fails where it used to read"
+    },
+    {
+      "name": "X20_a_read_waits_for_the_writer_without_bound",
+      "path": "agent_substrate/events.py",
+      "find": "                        if time.monotonic() > until:\n                            break",
+      "replace": "                        if False:\n                            break",
+      "rationale": "AUD-116. A read waits for a writer that holds the lock for as long as it holds it: a writer that never lets go hangs every reader that meets its partial line, where the writer's own wait is bounded"
+    },
+    {
+      "name": "X21_the_record_of_a_writer_lock_outlives_it",
+      "path": "agent_substrate/events.py",
+      "find": "                _WRITER_LOCKS.pop(held, None)",
+      "replace": "                pass",
+      "rationale": "AUD-116. A thread that has appended is held to hold the lock still, so its later reads never wait for another process's append and refuse the log again"
+    },
+    {
+      "name": "X22_the_read_made_again_keeps_the_lock",
+      "path": "agent_substrate/events.py",
+      "find": "        finally:\n            if fd is not None:\n                os.close(fd)",
+      "replace": "        finally:\n            if fd is not None:\n                pass",
+      "rationale": "AUD-116. The shared hold a read waited for is never released, and every append after it waits until its bound and is refused"
+    },
+    {
+      "name": "X23_the_read_made_again_does_not_wait_for_the_writer",
+      "path": "agent_substrate/events.py",
+      "find": "                        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)\n                        held = True",
+      "replace": "                        held = True",
+      "rationale": "AUD-116. The read is made again at once, without the lock: the other writer is still writing, and the same partial line is refused"
+    }
+  ]
+}
