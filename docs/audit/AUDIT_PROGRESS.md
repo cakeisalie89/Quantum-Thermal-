@@ -11145,3 +11145,127 @@ Each of this pass's changes was written and reviewed as a diff.
   would pass the build's check.
 - micromamba itself was not run with a dot-segment URL here; what it
   would request is libcurl's default, shown with curl.
+
+### Stage 5, fifty-fifth pass: the verification helpers (AUD-161 and AUD-162)
+
+The risk-ordered reading turns from the external runtimes to two tools a
+verification is run through: `tools/verify.sh`, which reports a command's
+exit, and `tools/generated_mutations.py`, which writes mutations the
+ordinary harness runs, with the tests that hold each. It found AUD-161 and
+AUD-162, each fixed, each latent: no workflow step ran either tool on the
+tree.
+
+Hosted CI at 2bfcbe6, the fifty-fourth pass's commit, was running when
+these records were written: 24 of its 42 check runs had completed by 04:12
+UTC on 10 December, and 27 by 04:25, each passed. At cd85346, the
+fifty-third's, all 44 completed and passed, read at 04:12, every workflow
+run passing on its first attempt. Gate I is met there, as at 02c7966,
+396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d,
+9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and
+27e95ec, and not at 7807fdc; at 2bfcbe6 it is not claimed.
+
+**AUD-161 (P3), fixed.** `tools/verify.sh` says it runs a verification
+command and reports its real exit code. It was written after a pipeline
+hid a failing suite and a red tree reached origin.
+
+- Given no command, `"$@"` expands to nothing and the redirection runs
+  alone.
+- The helper printed `--- exit 0 ::  ---`, the line it prints for a
+  verification that passed, and exited 0. A caller whose command variable
+  is empty or unset reads a pass.
+- No workflow or test ran the helper.
+
+It now refuses an empty argument list with a usage error and exit 2,
+before it opens its log. A test in `tests/test_workflow_exit_checks.py`
+holds it, with a control that the helper still reports a command's own
+status;
+at 2bfcbe6 it failed: the helper exited 0 and printed `--- exit 0 ::  ---`.
+The control passed there.
+
+**AUD-162 (P3), fixed.** `tools/generated_mutations.py` says each
+candidate is emitted as the find/replace a hand-written specification
+uses, under the ordinary rules: the anchor must match exactly once.
+
+- It held a line unique by counting it with its newline, and emitted it
+  without one.
+- A line inside a longer one, such as `    return n < 1` inside
+  `    return n < 10`, or the same text indented deeper, passed the check
+  and went out as an anchor the harness counts twice. The generated run
+  then stops on ANCHOR DRIFT.
+- Over the repository's 393 tracked Python files it would write 164 such
+  anchors, in 79 of them; two are among the 204 for
+  `agent_substrate/store.py`.
+- No workflow step ran the generator. Its tests, which CI runs, ran it
+  over three subjects that held no such line.
+
+The anchor and its replacement now carry the newline they are counted
+with, so the anchor counted is the one emitted. Before it writes or runs a
+set, the tool counts every anchor as the harness does, and exits 1 on one
+that does not match once. The full-suite job runs it over the store, as
+the workflow contract requires of a tool a specification mutates.
+
+Four tests in `tests/test_generated_mutations.py` hold it:
+
+- a module with a line inside a longer one, and a line written twice;
+- the harness's static rules over the store's whole set, the store added
+  to the subjects;
+- the store's set as the tool writes it;
+- a set with the anchors' newlines stripped, which the tool refuses.
+
+At 2bfcbe6 each failed. Two of the store's anchors, G_const_1502 and
+G_bool_1374, matched twice, as did the two-function module's
+`    return n < 1`, and the tool wrote the store's set with both and
+exited 0.
+
+**Mutations.** A new specification, `verification_helpers`, covers both
+tools, with the two test files as its suites:
+
+- VH1 puts back the helper's exit 0 for no command;
+- GM1 emits the anchor without the newline it was counted with, GM2 a
+  replacement that joins its line to the next, and GM3 offers a line
+  written twice;
+- GM4 writes a set the harness would refuse.
+
+The audit's paths name the specification. The shard block is re-emitted
+for the 153 specifications on disk, and R51 counts 153.
+
+**Mutation runs.** On this pass's code, `verification_helpers` was run
+whole and killed 5 of 5 in 192 seconds, from 04:20:38 to 04:23:50 UTC on
+10 December.
+
+- VH1 was killed by the test that the helper, given no command, verified
+  nothing.
+- GM1, GM2 and GM3 were killed first by the harness's static rules over
+  the generator's candidates for `agent_substrate/capability.py`. Applied
+  one at a time with only the tests of AUD-162 run, each was also killed
+  by the test of a line inside a longer one and by the store's case of
+  those rules.
+- GM4 was killed by the test that the tool refuses a set the harness
+  would refuse.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the spec, verified by re-hashing.
+
+**Read.** In full, each the same blob at cd85346 and 2bfcbe6:
+
+- `tools/verify.sh`, where AUD-161 was found;
+- `tools/generated_mutations.py`, where AUD-162 was found;
+- `tests/test_generated_mutations.py`, which this pass extends;
+- `tests/test_workflow_exit_checks.py`, which this pass extends, read in
+  full again. Its differential against 1c5df5c skips, rather than passes,
+  in a clone without that commit. Its test that the contract runs the
+  exit rule checks the call's text in `problems()`'s source, which a
+  commented-out call would also satisfy. Noted, not changed.
+
+The workflow's step and shard block, R51's count and the audit's paths
+were written and reviewed as diffs.
+
+**What is not established.**
+
+- The generator's step has not run in hosted CI; it first runs at this
+  pass's commit.
+- A line written twice is skipped, not anchored with more context, so the
+  generator never mutates it.
+- A command that does nothing, such as `true`, still reports exit 0
+  through the helper: it reports what ran, not whether it was a
+  verification.

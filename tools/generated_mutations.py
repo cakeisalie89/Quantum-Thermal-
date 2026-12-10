@@ -91,11 +91,16 @@ def candidates(path: Path) -> list:
         mutated = line.replace(old_text, new_text, 1)
         if mutated == line:
             return
-        # The anchor is the whole LINE, so a replacement is unambiguous even
-        # when the same operator appears elsewhere in the file. A line that
-        # is not unique is skipped: the harness would refuse it anyway, and
-        # refusing here keeps the generated set clean.
-        if src.count(line + "\n") != 1:
+        # The anchor is the whole LINE WITH ITS NEWLINE, so a replacement is
+        # unambiguous even when the same operator appears elsewhere in the
+        # file, and the anchor counted here is the one emitted, counted as
+        # the harness counts it. Counted with its newline and emitted
+        # without, a line inside a longer one ("n < 1" in "n < 10", or the
+        # same text indented deeper) passed here and the harness refused it
+        # (AUD-162). A line that is not unique is skipped: the harness would
+        # refuse it anyway, and refusing here keeps the generated set clean.
+        find, replace = line + "\n", mutated + "\n"
+        if src.count(find) != 1:
             return
         key = (node.lineno, kind, old_text, new_text)
         if key in seen:
@@ -111,14 +116,14 @@ def candidates(path: Path) -> list:
         # of a lambda body and it may not -- so every candidate is compiled
         # against the whole module before it is offered.
         try:
-            ast.parse(src.replace(line + "\n", mutated + "\n", 1))
+            ast.parse(src.replace(find, replace, 1))
         except SyntaxError:
             return
         out.append({
             "name": f"G_{kind}_{node.lineno}_{len(out):03d}",
             "path": str(path.relative_to(ROOT)),
-            "find": line,
-            "replace": mutated,
+            "find": find,
+            "replace": replace,
             "rationale": f"line {node.lineno}: {why}",
         })
 
@@ -201,6 +206,17 @@ def main() -> int:
         # that silently failed, an operator table that stopped matching.
         print(f"  only {len(found)} candidate(s), below the "
               f"{MIN_CANDIDATES} floor: this is not a sample of that module")
+        return 1
+
+    # The whole set is counted as the harness will count it before anything
+    # is written or run: an anchor that does not match its module exactly
+    # once is refused here rather than reported as ANCHOR DRIFT after the
+    # fact. CI runs this over a module where it once did (AUD-162).
+    source = path.read_text(encoding="utf-8")
+    drift = [m["name"] for m in found if source.count(m["find"]) != 1]
+    if drift:
+        print(f"  {len(drift)} anchor(s) the harness would refuse, each "
+              f"matching other than once: {', '.join(drift[:5])}")
         return 1
 
     chosen = found

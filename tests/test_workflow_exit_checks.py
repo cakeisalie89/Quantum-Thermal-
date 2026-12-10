@@ -17,6 +17,7 @@ the cases it must leave alone.
 from __future__ import annotations
 
 import copy
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -153,3 +154,30 @@ def test_the_offline_verifier_script_is_checked_for_what_it_is():
 def test_the_contract_runs_the_rule():
     import inspect
     assert "vacuous_exit_captures()" in inspect.getsource(WC.problems)
+
+
+# ---- tools/verify.sh (AUD-161) -------------------------------------------------
+
+VERIFY_SH = ROOT / "tools" / "verify.sh"
+
+
+def _verify(tmp_path, *argv) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", str(VERIFY_SH), *argv],
+                          capture_output=True, text=True,
+                          env=dict(os.environ,
+                                   HARNESS_VERIFY_LOG=str(tmp_path / "log")))
+
+
+def test_control_the_verify_helper_exits_with_the_command_s_status(tmp_path):
+    assert _verify(tmp_path, "true").returncode == 0
+    r = _verify(tmp_path, "false")
+    assert r.returncode == 1 and "--- exit 1 :: false ---" in r.stdout
+
+
+def test_the_verify_helper_given_no_command_verified_nothing(tmp_path):
+    """AUD-161. Given no command, tools/verify.sh ran nothing and printed
+    ``--- exit 0 ::  ---``, the line it prints for a verification that
+    passed, and exited 0."""
+    r = _verify(tmp_path)
+    assert r.returncode == 2
+    assert "no command" in r.stderr and "exit 0" not in r.stdout

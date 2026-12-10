@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 670,
+   "ADDED": 671,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
    "LOW": 239,
-   "MEDIUM": 377
+   "MEDIUM": 378
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 152,
+   "assurance": 153,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -37,7 +37,7 @@
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 702
+  "files": 703
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -2580,6 +2580,7 @@
      "tests/test_evidence_objects.py",
      "tests/test_formal_conformance.py",
      "tests/test_freshness.py",
+     "tests/test_generated_mutations.py",
      "tests/test_generic_consistency.py",
      "tests/test_governed_history.py",
      "tests/test_governed_model.py",
@@ -9783,7 +9784,9 @@
    "trust_boundary": "repository tooling",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/verification_helpers.json"
+    ],
     "tests": [
      "tests/test_agent_delegation.py",
      "tests/test_generated_mutations.py"
@@ -12068,6 +12071,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tools/mutations/verification_helpers.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tools/mutations/verified_read_guard.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
@@ -12528,8 +12544,12 @@
    "trust_boundary": "repository tooling",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/verification_helpers.json"
+    ],
+    "tests": [
+     "tests/test_workflow_exit_checks.py"
+    ]
    }
   },
   {

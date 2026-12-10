@@ -24,8 +24,8 @@
     },
     {
       "filename": ".github/workflows/agent-substrate.yml",
-      "size_bytes": 43537,
-      "sha256": "055bc3df303d20835832f11549e382a3e7fd902c699f5ae25a0c540744351bf9"
+      "size_bytes": 44178,
+      "sha256": "9765e1d23ede1d65749926f5fc58cc03c74747a980ab7d3b3264725afa7743b8"
     },
     {
       "filename": ".github/workflows/claude.yml",
@@ -90,7 +90,7 @@
     {
       "filename": "HARNESS_STATUS.md",
       "size_bytes": 8749,
-      "sha256": "8fd32611078b9f370d24a25d98f233b47299ec1b10e640c4ff39bee33ab160ae"
+      "sha256": "fda0afb176643b2e98db199a0587a00782a5b96946e6259515a7890fd7dff25d"
     },
     {
       "filename": "HDF5_DATA_MODEL.md",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 578024,
-      "sha256": "40d600e6e933754b96c20bb4dc04163a44d1fcd239019e2413c36714ffd1d310"
+      "size_bytes": 583878,
+      "sha256": "4fb64e2d29f5c78d18d31a204fee508e82e4ff11d20d48a1548a5c662ff8af0e"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 83539,
-      "sha256": "ff5aade1766f1dfa3acc43d3c2c09179208b2aedcaf493850be95643d2e1ad0b"
+      "size_bytes": 84185,
+      "sha256": "d0f809336346f4033ab5b305f76b734372b2ba033b1cdde2c5d8d06f6e614191"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 551939,
-      "sha256": "931b44eea548c97d6a5628671facb0ac62c2ca233695ba51f16a1f2bdd7cd310"
+      "size_bytes": 557336,
+      "sha256": "3751a460aebc58143901bc89f6a05592ec6d08fc94eeea55b300afbd58878fd7"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 681288,
-      "sha256": "ad5ba528015e72e91452ba4a4a8c541843638f6b00530c9c99477f972a502134"
+      "size_bytes": 684321,
+      "sha256": "5e8afbf81924705412a4c18a1304197062c8388128bb242af78fda804cd1d9e0"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -610,12 +610,12 @@
     {
       "filename": "docs/completion_matrix.json",
       "size_bytes": 256161,
-      "sha256": "459798d24c9336b440176a677aa10142f93f939d00ed98d7d1e96dd7dc98265d"
+      "sha256": "c743ef25693c37f892237b6bb22997fe74bddceb941bb6890e7d5190e0b1e870"
     },
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "7a56b9974b3b03005973101f5ec3a14a2411dcb350ffafc49496ab71b4dcc977"
+      "sha256": "4cd086c72913bc5807913ac17b623bf29a209d0e1dbf3d57bb374cfc684a5ef0"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -685,7 +685,7 @@
     {
       "filename": "docs/harness_status.json",
       "size_bytes": 19735,
-      "sha256": "a0d98e1d427554afced46173db7eda0bd151a758342ba6d4750f04d17f561fc3"
+      "sha256": "08a160270a5bd756723bcad4306a45c8c346ca2205411a22b998d9f39d7115b9"
     },
     {
       "filename": "docs/identity_inventory.json",
@@ -805,7 +805,7 @@
     {
       "filename": "docs/repo_content_audit.json",
       "size_bytes": 2935,
-      "sha256": "41d359f60eb688830ca16c80ae8f48f13b50a5f25c999a5e6966bc0416443af7"
+      "sha256": "2dc7d050877a59a7b9133859571bb45f0484a62d96d3984f5d76dffb750ef8e5"
     },
     {
       "filename": "docs/repository_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 314756,
-      "sha256": "237cb042eae83b0efa4c30073c6a8332366ef2267662fa56a3007a3abe772537"
+      "size_bytes": 315257,
+      "sha256": "241cdd4641d78bb24efde8175ec2a791a5177fd7a7a08f4e6deebb544ff68268"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "94cbf201da1b76dadc3050f831c706f74d6d88e78fdbf4dc6716891e1275ba27"
+      "sha256": "7e69880e8306490d47a2659661d2529aacf3c4c275aa09ac783a402bf3dda37f"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1874,8 +1874,8 @@
     },
     {
       "filename": "tests/test_generated_mutations.py",
-      "size_bytes": 6707,
-      "sha256": "636ab2b7eb66f0870fed46a95eea1edbb60353021b8975c119e12b248d5e12af"
+      "size_bytes": 9672,
+      "sha256": "16074b5fd713682db49ffbc672ff89b9dd29c366794a1690330835980563e197"
     },
     {
       "filename": "tests/test_generic_consistency.py",
@@ -2424,8 +2424,8 @@
     },
     {
       "filename": "tests/test_workflow_exit_checks.py",
-      "size_bytes": 6435,
-      "sha256": "a419b6b5d52848da5a8837d8b5250feede76e285a089bd7082002e8f00819a44"
+      "size_bytes": 7484,
+      "sha256": "6205862912d995c87ee9c0fd24a94de2f6105aef47259c7c3dedd7af9834bd2e"
     },
     {
       "filename": "tests/test_workflow_generic.py",
@@ -2454,8 +2454,8 @@
     },
     {
       "filename": "tools/audit_ledger.py",
-      "size_bytes": 26059,
-      "sha256": "c3c529c2897b52d9a6b4b9433358863384f34e724acfe711c37e81e4ac9b0d57"
+      "size_bytes": 26214,
+      "sha256": "1d90eaf545a8012795f433f9947a4624f6ba2b37ff3acf853be87d317eed441d"
     },
     {
       "filename": "tools/audit_log.py",
@@ -2534,8 +2534,8 @@
     },
     {
       "filename": "tools/generated_mutations.py",
-      "size_bytes": 10722,
-      "sha256": "6f2a79e66adbbdbdddf8d31005df3e3842eb5102ac3aa55d67ba6906107773ce"
+      "size_bytes": 11653,
+      "sha256": "a87902fd76f9f7161db83c2535a9aba32a896d68f420120d0e59dfdd44b9681c"
     },
     {
       "filename": "tools/generic_consistency.py",
@@ -3363,6 +3363,11 @@
       "sha256": "3a2782c1bcc1c7d7f3358b1597f7a47388f6a125986946b0d9f16d6dfd8217c5"
     },
     {
+      "filename": "tools/mutations/verification_helpers.json",
+      "size_bytes": 2404,
+      "sha256": "31b5380b5ca99388c754553ebe876999f89347019d3e01b73c1b5a61c2ebe231"
+    },
+    {
       "filename": "tools/mutations/verified_read_guard.json",
       "size_bytes": 8657,
       "sha256": "ed2f4ca8530e8130296194e83649f025bc5f1c9cf1aeeeeeb84cc6cc5dfa5ddc"
@@ -3489,8 +3494,8 @@
     },
     {
       "filename": "tools/verify.sh",
-      "size_bytes": 935,
-      "sha256": "a03f7cc8bac07a17688987c886977fbf891556ac94e0dafb8fc654ba59065d86"
+      "size_bytes": 1228,
+      "sha256": "b74429922c96a1cc519df863510759c350bc370c3d848dbb1bddfe314b2944b3"
     },
     {
       "filename": "tools/verify_assurance.py",

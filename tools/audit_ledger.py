@@ -223,7 +223,10 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # (AUD-138).
                "tools/mutations/neural_evidence.json",
                # What the ledger takes as regenerated, mutated (AUD-141).
-               "tools/mutations/audit_ledger.json")
+               "tools/mutations/audit_ledger.json",
+               # The verification helpers' fixes, mutated (AUD-161,
+               # AUD-162).
+               "tools/mutations/verification_helpers.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

@@ -14,6 +14,14 @@
 # Never pipe a verifier into anything.
 set -uo pipefail
 
+# A verifier given nothing to run has verified nothing: no command is a
+# usage error, never the exit 0 of a verification that passed (AUD-161).
+if [ "$#" -eq 0 ]; then
+  echo "usage: tools/verify.sh COMMAND [ARG...]: no command was given," \
+       "so nothing was verified" >&2
+  exit 2
+fi
+
 log="${HARNESS_VERIFY_LOG:-$(mktemp)}"
 lines="${HARNESS_VERIFY_TAIL:-25}"
 

@@ -34,9 +34,11 @@ if str(ROOT) not in sys.path:
 TOOL = ROOT / "tools" / "generated_mutations.py"
 
 #: Modules the generator is exercised against. Chosen for shape rather than
-#: importance: one dense in comparisons and guards, one dense in constants.
+#: importance: one dense in comparisons and guards, one dense in constants;
+#: and the store, where it gave two anchors the harness counts twice, each
+#: line sitting inside a longer one (AUD-162).
 SUBJECTS = ("agent_substrate/capability.py", "agent_substrate/scheduler.py",
-            "agent_substrate/policy.py")
+            "agent_substrate/policy.py", "agent_substrate/store.py")
 
 
 def _tool():
@@ -82,6 +84,65 @@ def test_every_generated_mutation_obeys_the_harness_s_rules(gen, subject):
             problems.append(f"{m['name']}: does not parse ({exc.msg}); it "
                             "would be 'killed' by the import failing")
     assert not problems, problems[:8]
+
+
+def test_a_line_inside_a_longer_one_is_anchored_to_itself(gen, tmp_path,
+                                                         monkeypatch):
+    """AUD-162. The generator held a line unique by counting it with its
+    newline and emitted it without, so ``    return n < 1`` -- inside
+    ``    return n < 10`` -- went out as an anchor the harness counts twice,
+    and the run stopped on ANCHOR DRIFT. Each anchor here matches once, its
+    replacement changes that one line and joins none, and a line written
+    twice is not offered."""
+    monkeypatch.setattr(gen, "ROOT", tmp_path)
+    mod = tmp_path / "pair.py"
+    mod.write_text("def f(n):\n    return n < 1\n\n\n"
+                   "def g(n):\n    return n < 10\n\n\n"
+                   "def h(n):\n    return n > 2\n\n\n"
+                   "def k(n):\n    return n > 2\n", encoding="utf-8")
+    src = mod.read_text(encoding="utf-8")
+    found = gen.candidates(mod)
+    assert {m["find"].strip() for m in found} == {"return n < 1",
+                                                  "return n < 10"}
+    for m in found:
+        assert src.count(m["find"]) == 1, m
+        mutated = src.replace(m["find"], m["replace"], 1)
+        assert mutated != src and mutated.count("\n") == src.count("\n"), m
+        ast.parse(mutated)
+
+
+def _emit(gen, monkeypatch, out):
+    monkeypatch.setattr(sys, "argv", ["generated_mutations.py",
+                                      "agent_substrate/store.py",
+                                      "--emit", str(out)])
+    return gen.main()
+
+
+def test_the_tool_writes_only_anchors_the_harness_accepts(gen, tmp_path,
+                                                          monkeypatch):
+    """AUD-162, as CI runs it: the store's whole set, written, each anchor
+    matching the store once."""
+    out = tmp_path / "store.json"
+    assert _emit(gen, monkeypatch, out) == 0
+    spec = json.loads(out.read_text(encoding="utf-8"))
+    src = (ROOT / "agent_substrate/store.py").read_text(encoding="utf-8")
+    assert len(spec["mutations"]) >= gen.MIN_CANDIDATES
+    assert [m["name"] for m in spec["mutations"]
+            if src.count(m["find"]) != 1] == []
+
+
+def test_the_tool_refuses_a_set_the_harness_would_refuse(gen, tmp_path,
+                                                         monkeypatch):
+    """AUD-162. The set is counted as the harness counts it before anything
+    is written: given the store's anchors without their newlines, two of
+    which match twice, the tool writes nothing and exits 1."""
+    real = gen.candidates
+    monkeypatch.setattr(gen, "candidates", lambda path: [
+        dict(m, find=m["find"].rstrip("\n"),
+             replace=m["replace"].rstrip("\n")) for m in real(path)])
+    out = tmp_path / "store.json"
+    assert _emit(gen, monkeypatch, out) == 1
+    assert not out.exists()
 
 
 def test_every_generated_mutation_names_the_module_it_mutates(gen):

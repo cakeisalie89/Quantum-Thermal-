@@ -5225,6 +5225,65 @@
    "mutations": [
     "tools/mutations/harness_integrations.json: FE1, re-anchored, and FE11"
    ]
+  },
+  {
+   "id": "AUD-161",
+   "title": "tools/verify.sh, given no command, ran nothing and reported exit 0, the line it prints for a verification that passed",
+   "severity": "P3",
+   "subsystem": "verification tooling (the verify helper)",
+   "files": [
+    {
+     "path": "tools/verify.sh",
+     "lines": "the command it runs and its report"
+    }
+   ],
+   "behavior": "tools/verify.sh says it runs a verification command and reports its real exit code; it was written after a pipeline hid a failing suite and a red tree reached origin. Given no command, \"$@\" expands to nothing, the redirection runs alone, and the helper printed '--- exit 0 ::  ---', the line it prints for a verification that passed, and exited 0: a caller whose command variable is empty or unset reads a pass. No workflow or test ran the helper.",
+   "invariant": "A check that ran over nothing has checked nothing: an empty sample is a failure, not a clean sheet, as the mutation generator's floor and the workflow contract's refusals of an empty set hold.",
+   "mechanism": "An argument list never checked for being empty. Found reading tools/verify.sh in full.",
+   "reproduction": "tests/test_workflow_exit_checks.py::test_the_verify_helper_given_no_command_verified_nothing, failing at 2bfcbe6",
+   "observed": "At 2bfcbe6, bash tools/verify.sh printed '--- exit 0 ::  ---' and exited 0.",
+   "expected": "Given no command, the helper prints a usage error and exits 2; given one, it reports that command's status as before.",
+   "correction": "The helper refuses an empty argument list with a usage error and exit 2 before it opens its log.",
+   "regression_tests": [
+    "tests/test_workflow_exit_checks.py::test_the_verify_helper_given_no_command_verified_nothing"
+   ],
+   "residual_risk": "A command that does nothing, such as true, still reports exit 0: the helper reports what ran, not whether it was a verification.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/verification_helpers.json: VH1"
+   ]
+  },
+  {
+   "id": "AUD-162",
+   "title": "The mutation generator counted an anchor with its line's newline and emitted it without, so on 79 of the repository's 393 Python files it wrote anchors the harness counts twice",
+   "severity": "P3",
+   "subsystem": "verification tooling (the mutation generator)",
+   "files": [
+    {
+     "path": "tools/generated_mutations.py",
+     "lines": "candidates, main"
+    }
+   ],
+   "behavior": "tools/generated_mutations.py says each candidate is emitted as the find/replace a hand-written specification uses, under the ordinary rules: the anchor must match exactly once. It held a line unique by counting it with its newline, and emitted it without one. A line that sits inside a longer one -- '    return n < 1' inside '    return n < 10', or the same text indented deeper -- passed the check and went out as an anchor the harness counts twice, and the generated run stops on ANCHOR DRIFT. Over the repository's 393 tracked Python files, 164 such anchors in 79, among them two of the 204 for agent_substrate/store.py, and others in context.py, memory.py, netauth.py, reconstruct.py and witness.py. No workflow step ran the generator; its tests, which CI runs, ran it over three subjects that held no such line.",
+   "invariant": "A rule is checked on the value it governs: the anchor counted is the anchor emitted.",
+   "mechanism": "A uniqueness check computed on one string and an output built from another. Found reading generated_mutations.py in full, and measured over every tracked Python file.",
+   "reproduction": "test_a_line_inside_a_longer_one_is_anchored_to_itself, test_every_generated_mutation_obeys_the_harness_s_rules, test_the_tool_writes_only_anchors_the_harness_accepts and test_the_tool_refuses_a_set_the_harness_would_refuse in tests/test_generated_mutations.py, failing at 2bfcbe6",
+   "observed": "At 2bfcbe6, the generator gave two of the store's candidates, G_const_1502 and G_bool_1374, anchors that match twice, and a two-function module's '    return n < 1' one that matches twice; the tool wrote the store's set with both and exited 0.",
+   "expected": "Every emitted anchor matches its module exactly once, as the harness counts it, and the tool writes no set the harness would refuse.",
+   "correction": "The anchor and its replacement carry the newline they are counted with, the anchor counted being the one emitted. The tool counts the whole set as the harness does before writing or running it, and exits 1 on an anchor that does not match once. The full-suite job runs it over the store, as the workflow contract requires of a tool a specification mutates.",
+   "regression_tests": [
+    "tests/test_generated_mutations.py::test_a_line_inside_a_longer_one_is_anchored_to_itself",
+    "tests/test_generated_mutations.py::test_every_generated_mutation_obeys_the_harness_s_rules",
+    "tests/test_generated_mutations.py::test_the_tool_writes_only_anchors_the_harness_accepts",
+    "tests/test_generated_mutations.py::test_the_tool_refuses_a_set_the_harness_would_refuse"
+   ],
+   "residual_risk": "The count is of text, as the harness's is: a line written twice is skipped rather than anchored with more context, so it is never mutated.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/verification_helpers.json: GM1 to GM4"
+   ]
   }
  ]
 }

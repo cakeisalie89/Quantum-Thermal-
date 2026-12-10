@@ -156,7 +156,7 @@
    "contentSize": "256161",
    "description": "the completion matrix",
    "name": "completion_matrix.json",
-   "sha256": "459798d24c9336b440176a677aa10142f93f939d00ed98d7d1e96dd7dc98265d"
+   "sha256": "c743ef25693c37f892237b6bb22997fe74bddceb941bb6890e7d5190e0b1e870"
   },
   {
    "@id": "docs/equivalence_contracts.json",
@@ -180,7 +180,7 @@
    "contentSize": "19735",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "a0d98e1d427554afced46173db7eda0bd151a758342ba6d4750f04d17f561fc3"
+   "sha256": "08a160270a5bd756723bcad4306a45c8c346ca2205411a22b998d9f39d7115b9"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -204,7 +204,7 @@
    "contentSize": "2935",
    "description": "the repository content audit of the current tree",
    "name": "repo_content_audit.json",
-   "sha256": "41d359f60eb688830ca16c80ae8f48f13b50a5f25c999a5e6966bc0416443af7"
+   "sha256": "2dc7d050877a59a7b9133859571bb45f0484a62d96d3984f5d76dffb750ef8e5"
   },
   {
    "@id": "docs/repository_inventory.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "124958",
+   "contentSize": "125144",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"
