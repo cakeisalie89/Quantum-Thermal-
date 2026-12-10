@@ -4986,6 +4986,152 @@
    "mutations": [
     "tools/mutations/external_models.json: EM_FT1, EM_FT2 and EM_FA1"
    ]
+  },
+  {
+   "id": "AUD-153",
+   "title": "Unit conversion raised OverflowError, not its own refusal, for a value or a result no float holds, and the claim check given it stopped on the error",
+   "severity": "P3",
+   "subsystem": "scientific units (the dimensions layer)",
+   "files": [
+    {
+     "path": "scientific/dimensions.py",
+     "lines": "convert"
+    }
+   ],
+   "behavior": "convert says it refuses an unsound conversion, with DimensionError, a ValueError. It made the value a Fraction and returned float() of the scaled Fraction: a result beyond the float range raised OverflowError, and so did an infinite value; a NaN raised Fraction's ValueError. claim_check.judge reads a ValueError from its converter as a conversion that cannot be done soundly and returns UNVERIFIABLE. Given this converter, as tools/claim_bench.py gives it, the claim 'E of m is 1e308 GJ' against an observation in J raised OverflowError out of judge, where '1 GJ' was judged. The governed claim check passes no converter, so only the benchmark, and any caller that passes this one, met it.",
+   "invariant": "Every refusal of a conversion is a DimensionError, so a caller that catches it catches every refusal (as AUD-007 holds for the store).",
+   "mechanism": "An exact computation returned through float(), whose overflow is not a ValueError. Found reading dimensions.py in full against the converter contract claim_check.judge states.",
+   "reproduction": "tests/test_dimensions.py::test_a_value_no_float_holds_is_refused_by_its_own_error (four cases) and tests/test_claim_check.py::test_the_claim_check_gets_from_convert_the_refusal_it_handles, failing at 02c7966",
+   "observed": "At 02c7966, 1e308 GJ to J and 1e300 J to nJ raised OverflowError, and judge given this converter raised it on the 1e308-GJ claim.",
+   "expected": "DimensionError, and UNVERIFIABLE from judge.",
+   "correction": "convert refuses a value Fraction cannot hold and a result no float holds with DimensionError, and its docstring says so.",
+   "regression_tests": [
+    "tests/test_dimensions.py::test_a_value_no_float_holds_is_refused_by_its_own_error",
+    "tests/test_claim_check.py::test_the_claim_check_gets_from_convert_the_refusal_it_handles"
+   ],
+   "residual_risk": "A conversion that underflows is returned as zero, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/dimensions.json: DM12 and DM13"
+   ]
+  },
+  {
+   "id": "AUD-154",
+   "title": "The dimensional-statement check raised on the first unit a statement could not use, instead of reporting it",
+   "severity": "P3",
+   "subsystem": "scientific units (the equations' dimensional statements)",
+   "files": [
+    {
+     "path": "scientific/dimensional_statements.py",
+     "lines": "problems"
+    }
+   ],
+   "behavior": "problems says it returns every statement whose product does not have the dimension it must, and every declared unit that does not parse. A statement naming a unit that does not parse, or one on an affine scale, raised DimensionError out of residual, so problems raised and reported nothing: with the slab model's conductivity declared 'W/m/K', or its initial temperature 'degC', the check stopped instead of naming the unit and the statements it stops. Every admitted model's units parse, so no check made was wrong.",
+   "invariant": "A check reports what it finds rather than raising (as AUD-040 holds for the independent checks).",
+   "mechanism": "A report written for each declaration, and a per-statement computation that raises on the same units. Found reading dimensional_statements.py in full.",
+   "reproduction": "tests/test_dimensions.py::test_a_unit_that_stops_a_statement_is_reported_not_raised, failing at 02c7966 in both cases",
+   "observed": "At 02c7966, problems raised DimensionError for both declarations.",
+   "expected": "A list naming each statement that cannot be checked, and why.",
+   "correction": "Each statement that cannot be checked is reported as such, with the reason, and the report goes on; the docstring says so.",
+   "regression_tests": [
+    "tests/test_dimensions.py::test_a_unit_that_stops_a_statement_is_reported_not_raised"
+   ],
+   "residual_risk": "A statement that cannot be checked is reported, never counted as holding.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/dimensions.json: DM14"
+   ]
+  },
+  {
+   "id": "AUD-155",
+   "title": "The scientific package said importing any of its modules loads nothing outside the standard library; its VTK exporter loads NumPy, and nothing held the sentence",
+   "severity": "P3",
+   "subsystem": "scientific package (its account of itself)",
+   "files": [
+    {
+     "path": "scientific/__init__.py",
+     "lines": "docstring"
+    }
+   ],
+   "behavior": "scientific/__init__.py: 'Importing any module here loads nothing outside the standard library.' Of the package's 41 modules, each imported in a fresh interpreter, integrations.vtk_export loads NumPy at import; the rest load nothing more. No test held the sentence.",
+   "invariant": "A record states what was done and no more.",
+   "mechanism": "A package-wide sentence, written before the integrations subpackage, that no test held. Found by importing each module of the package in a fresh interpreter.",
+   "reproduction": "tests/test_scientific_integrations.py::test_the_package_names_the_one_module_that_loads_more, failing at 02c7966",
+   "observed": "At 02c7966, the docstring named no module that loads more, and vtk_export loaded NumPy.",
+   "expected": "The docstring names the module that loads more, and a test holds it.",
+   "correction": "The docstring names integrations.vtk_export and NumPy, and the test imports every module in a fresh interpreter and fails if any other loads more.",
+   "regression_tests": [
+    "tests/test_scientific_integrations.py::test_the_package_names_the_one_module_that_loads_more"
+   ],
+   "residual_risk": "The test reads what an import loads, not what a call loads: several modules here import more inside a function, as the sentence allows.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_integrations.json: SX14"
+   ]
+  },
+  {
+   "id": "AUD-156",
+   "title": "The VTK and USD exporters wrote a unit into their documents as given: a coordinate unit holding '--' made the VTK document not XML, and a probe unit holding a quote added a prim",
+   "severity": "P3",
+   "subsystem": "scientific integrations (the representation exporters)",
+   "files": [
+    {
+     "path": "scientific/integrations/vtk_export.py",
+     "lines": "RectilinearField.problems, module docstring"
+    },
+    {
+     "path": "scientific/integrations/usd_export.py",
+     "lines": "Scene.problems, module docstring"
+    }
+   ],
+   "behavior": "Each exporter checks what it writes: array and probe names are plain identifiers, and the provenance comment has '--' replaced. The VTK coordinate unit went into a comment, and a probe's unit into a quoted string, as given. problems admitted the coordinate unit 'm--s', and the document was not XML: the module's own round trip raised ParseError rather than reporting a problem; 'm --> <x/> <!--' put an element before the root, and a non-ASCII unit broke the ASCII the module promises. A probe unit holding a quote and a newline added a Sphere prim the scene does not declare, seen in the document's text; pxr, which would parse it, is not installed here. Every caller here passes the units a model wrote, so no document made is wrong.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76).",
+   "mechanism": "The names checked and the unit taken on trust. Found reading both exporters in full.",
+   "reproduction": "tests/test_scientific_integrations.py::test_a_coordinate_unit_is_a_unit_before_it_is_written (three cases) and ::test_a_probe_unit_is_a_unit_before_it_is_written, failing at 02c7966",
+   "observed": "At 02c7966, each document was written.",
+   "expected": "Each is refused.",
+   "correction": "Both exporters refuse a unit written into the document unless scientific.dimensions reads it, which admits no quote, comment marker or non-ASCII character; both docstrings say so.",
+   "regression_tests": [
+    "tests/test_scientific_integrations.py::test_a_coordinate_unit_is_a_unit_before_it_is_written",
+    "tests/test_scientific_integrations.py::test_a_probe_unit_is_a_unit_before_it_is_written"
+   ],
+   "residual_risk": "Units that do not reach a document, the VTK cell arrays', are recorded in the report as given.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_integrations.json: SX11 and SX12"
+   ]
+  },
+  {
+   "id": "AUD-157",
+   "title": "The OpenMDAO exploration said it refused a response the model does not report before anything runs, and did not",
+   "severity": "P3",
+   "subsystem": "scientific integrations (the design of experiments)",
+   "files": [
+    {
+     "path": "scientific/integrations/openmdao_doe.py",
+     "lines": "run_doe, module docstring"
+    }
+   ],
+   "behavior": "The module lists what is refused 'before anything runs', among it 'a response that is not a numeric output of the model', and run_doe says it raises DOERefused before running anything inadmissible. _admit checked only that some response was named. An unknown response ran the model and failed inside OpenMDAO's compute as a KeyError; without OpenMDAO, run_doe returned UNAVAILABLE and refused nothing. A model declares its parameters, not its outputs, so nothing could check a response without running the model.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76).",
+   "mechanism": "A refusal listed and never written. Found reading openmdao_doe.py in full against its tests.",
+   "reproduction": "tests/test_scientific_integrations.py::test_a_response_the_model_does_not_report_is_refused_before_the_plan, failing at 02c7966",
+   "observed": "At 02c7966, without OpenMDAO, run_doe returned UNAVAILABLE for a response named 'T_at_nowhere'.",
+   "expected": "DOERefused before the plan runs.",
+   "correction": "run_doe runs the model once at the base point and refuses a response it does not report, before the plan runs; the docstrings say 'before the plan runs', and why.",
+   "regression_tests": [
+    "tests/test_scientific_integrations.py::test_a_response_the_model_does_not_report_is_refused_before_the_plan"
+   ],
+   "residual_risk": "The model runs once more, at the base point. A response the model fails to compute is refused at the case that fails, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_integrations.json: SX13"
+   ]
   }
  ]
 }

@@ -1124,7 +1124,13 @@ def test_the_fuzz_staleness_guard_leaves_an_honest_claim_alone():
 #: its builder never writes (AUD-084 and AUD-085, agent_substrate/context.py,
 #: cited by R34), which predates it until the evidence commit after hosted
 #: CI.
-EXPECTED_EVIDENCE_COVERS = 4
+#: 4 -> 3 when the VTK and USD exporters came to refuse a unit the
+#: dimensions layer does not read, and the OpenMDAO exploration a
+#: response the model does not report before it runs (AUD-156 and
+#: AUD-157, scientific/integrations/vtk_export.py, usd_export.py and
+#: openmdao_doe.py, cited by R72), which predates them until the
+#: evidence commit after hosted CI.
+EXPECTED_EVIDENCE_COVERS = 3
 
 
 def test_the_shipped_matrix_reports_its_evidence_axis_honestly():

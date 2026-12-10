@@ -6,13 +6,16 @@ vary over a range the caller states. Every case is a SIMULATION_RESULT of
 the model under its own assumptions; the report is NOT_A_RECOMMENDATION and
 has no authority. Choosing a design from it is a person's decision.
 
-WHAT IS REFUSED, before anything runs:
+WHAT IS REFUSED, before the plan runs:
 
 * a design variable the model does not declare, or one that is not numeric;
 * a range that leaves the parameter's declared bounds -- the model's
   applicability ends there, and a DOE outside it would explore an
   extrapolation as if it were the model;
-* a response that is not a numeric output of the model.
+* a response that is not an output of the model, read from one run of it
+  at the base point: a model declares its parameters, not its outputs
+  (AUD-157). A response the model fails to compute is refused at the case
+  that fails.
 
 THE CHECK. OpenMDAO sits between the sample plan and the model: it turns
 inputs into its own arrays, calls the component, and hands outputs back. Any
@@ -128,9 +131,13 @@ def cross_check(model, seen: list, responses: tuple, names: list) -> tuple:
 def run_doe(model, base: dict, design: dict, responses: tuple, *,
             n_samples: int = 8, seed: int = 20261013) -> dict:
     """Run the plan through OpenMDAO, cross-check every case directly, and
-    return the report. Raises :class:`DOERefused` before running anything
-    inadmissible."""
+    return the report. Raises :class:`DOERefused` before the plan runs on
+    anything inadmissible."""
     spec = _admit(model, design, tuple(responses))
+    reported = {o.name for o in model.run(dict(base)).outputs}
+    unknown = sorted(set(responses) - reported)
+    if unknown:
+        raise DOERefused(f"{unknown} are not outputs of {model.model_id}")
     plan = latin_hypercube(spec, n_samples, seed)
     if not available():
         return {"schema": SCHEMA, "availability": "UNAVAILABLE",

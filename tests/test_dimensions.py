@@ -10,7 +10,9 @@ What is held:
   knowing a temperature from a difference;
 * every statement each model's equations make holds for the units the model
   declares -- and a unit declared wrong breaks the statement it enters;
-* an unknown symbol is refused, never guessed at.
+* an unknown symbol is refused, never guessed at;
+* what cannot be held -- a value no float holds, a statement a unit stops --
+  is refused or reported, never raised as another error.
 """
 from __future__ import annotations
 
@@ -172,3 +174,30 @@ def test_what_a_pass_does_not_claim_is_said():
     doc = S.__doc__ or ""
     assert "UNCHECKED" in doc and "can be wrong" in doc
     assert "SymPy" in (D.__doc__ or "") and "UNCHECKED" in (D.__doc__ or "")
+
+
+# ------------------------------------------- what cannot be held is refused
+
+@pytest.mark.parametrize("value, frm, to", [
+    (1e308, "GJ", "J"), (1e300, "J", "nJ"), (float("inf"), "K", "mK"),
+    (float("nan"), "K", "mK"),
+])
+def test_a_value_no_float_holds_is_refused_by_its_own_error(value, frm, to):
+    """AUD-153: a result beyond the float range raised OverflowError, and so
+    did an infinite value; a NaN raised Fraction's ValueError. None was the
+    refusal a caller of convert handles."""
+    with pytest.raises(D.DimensionError):
+        D.convert(value, frm, to)
+
+
+@pytest.mark.parametrize("name, unit, why", [
+    ("k_W_m_K", "W/m/K", "one '/' at most"),
+    ("T0_K", "degC", "affine"),
+])
+def test_a_unit_that_stops_a_statement_is_reported_not_raised(name, unit,
+                                                              why):
+    """AUD-154: problems says it reports every declared unit that does not
+    parse; the first such unit a statement named, or an affine one, raised
+    out of it, and nothing was reported."""
+    found = S.problems(_declared(MODELS[0], name, unit))
+    assert any("cannot be checked" in f and why in f for f in found), found

@@ -148,6 +148,18 @@ def test_a_conversion_that_cannot_be_made_soundly_decides_nothing(w, text,
     assert not r.established
 
 
+def test_the_claim_check_gets_from_convert_the_refusal_it_handles():
+    """AUD-153: judge reads a ValueError from its converter as a conversion
+    that cannot be done soundly. Given scientific.dimensions.convert, as
+    tools/claim_bench.py gives it, a claim of 1e308 GJ against an
+    observation in J raised OverflowError out of judge."""
+    obs = [{"observation_id": "o-1", "model_id": "m",
+            "values": {"E": {"value": 1.0, "unit": "J", "resolution": 0.5}}}]
+    claim = C.read_claim("E of m is 1e308 GJ")
+    verdict, why, _ = C.judge(claim, obs, convert=B.units)
+    assert verdict is V.UNVERIFIABLE and "beyond the range" in why
+
+
 def test_the_substrate_holds_no_unit_semantics_of_its_own():
     """Units are the scientific layer's; the substrate reaches it only
     through the workspace guard, and is handed a converter."""

@@ -1,6 +1,6 @@
 {
  "title": "The generic integrations: VTK, OpenUSD and OpenMDAO over the scientific layer",
- "note": "SX1-SX10 remove, one at a time, what keeps a representation or an exploration honest: the VTK cell order and its round-trip tolerance, the field's consistency checks, the USD scene's unit and domain checks, the DOE's admission of only declared, numeric, in-bounds parameters, its byte-for-byte cross-check of every case against a direct run, and its refusal of a response the model failed to compute.",
+ "note": "SX1-SX10 remove, one at a time, what keeps a representation or an exploration honest: the VTK cell order and its round-trip tolerance, the field's consistency checks, the USD scene's unit and domain checks, the DOE's admission of only declared, numeric, in-bounds parameters, its byte-for-byte cross-check of every case against a direct run, and its refusal of a response the model failed to compute. AUD-155 to AUD-157: SX11 and SX12 write any text given as a unit into the document, SX13 lets an unknown response through, and SX14 names the wrong module in the package's account of what it loads.",
  "suites": [
   "tests/test_scientific_integrations.py"
  ],
@@ -74,6 +74,34 @@
    "find": "        if o.quantity is None:\n            raise DOERefused(f\"{r} is {o.status.value}: {o.reason}\")\n",
    "replace": "        if o.quantity is None:\n            continue\n",
    "rationale": "a response the model failed to compute is skipped, and the exploration reports a design space it never evaluated"
+  },
+  {
+   "name": "SX11_a_coordinate_unit_is_written_unread",
+   "path": "scientific/integrations/vtk_export.py",
+   "find": "            parse(self.coordinate_unit)\n",
+   "replace": "            pass\n",
+   "rationale": "AUD-156: any text given as the coordinate unit is written into the document's comment"
+  },
+  {
+   "name": "SX12_a_probe_unit_is_written_unread",
+   "path": "scientific/integrations/usd_export.py",
+   "find": "                parse(p.unit)\n",
+   "replace": "                pass\n",
+   "rationale": "AUD-156: any text given as a probe's unit is written into the stage"
+  },
+  {
+   "name": "SX13_an_unknown_response_is_explored",
+   "path": "scientific/integrations/openmdao_doe.py",
+   "find": "    if unknown:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-157: a response the model does not report reaches the plan"
+  },
+  {
+   "name": "SX14_the_package_does_not_name_the_module_that_loads_numpy",
+   "path": "scientific/__init__.py",
+   "find": "``integrations.vtk_export``, which loads NumPy;\n",
+   "replace": "``integrations``, which loads NumPy;\n",
+   "rationale": "AUD-155: the package's account of what it loads names the wrong module"
   }
  ]
 }

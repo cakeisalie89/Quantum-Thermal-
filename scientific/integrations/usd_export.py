@@ -11,7 +11,10 @@ prims centred where the model reported a value, each carrying that value and
 its unit as custom attributes.
 
 UNITS. The stage declares ``metersPerUnit``; every coordinate is the SI
-value divided by it, written with ``%.9g``. The factor is in the report.
+value divided by it, written with ``%.9g``. The factor is in the report. A
+probe's unit, written into the stage as a string, is one
+:mod:`scientific.dimensions` reads, so no other text reaches the stage
+(AUD-156).
 
 DETERMINISTIC. Probes sorted by name, fixed formatting, no timestamps.
 
@@ -24,6 +27,8 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+
+from ..dimensions import parse
 
 LABEL = "REPRESENTATION_ONLY NOT_EVIDENCE"
 FMT = "%.9g"
@@ -65,6 +70,11 @@ class Scene:
         for p in self.probes:
             if not p.name.isidentifier():
                 out.append(f"probe name {p.name!r} is not an identifier")
+            try:
+                parse(p.unit)
+            except ValueError as exc:
+                out.append(f"probe {p.name}: unit {p.unit!r} is not a unit: "
+                           f"{exc}")
             if len(p.position_m) == 3 and len(self.lower_m) == 3 and not all(
                     lo <= c <= u for c, lo, u in
                     zip(p.position_m, self.lower_m, self.upper_m)):

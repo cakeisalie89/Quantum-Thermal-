@@ -1,6 +1,6 @@
 {
  "title": "Dimensions, kinds and the equations' statements: refused when unsound, exact when not",
- "note": "Assurance H (D-2026-177). Each mutation converts across a dimension, a kind or the Celsius scale it must not, loses a prefix, a power, a denominator or an offset, guesses at an unknown symbol, or lets a unit declared wrong pass the statement it enters. tests/test_dimensions.py holds each against the three models' declared units.",
+ "note": "Assurance H (D-2026-177). Each mutation converts across a dimension, a kind or the Celsius scale it must not, loses a prefix, a power, a denominator or an offset, guesses at an unknown symbol, or lets a unit declared wrong pass the statement it enters. tests/test_dimensions.py holds each against the three models' declared units. AUD-153 and AUD-154: DM12 and DM13 let a value no float holds leave convert as another error, and DM14 lets a statement problems cannot check raise out of it.",
  "suites": [
   "tests/test_dimensions.py"
  ],
@@ -81,6 +81,27 @@
    "find": "    return sorted(k for k, v in KINDS.items()\n                  if k != kind and parse(v.unit).dims == d)",
    "replace": "    return []",
    "rationale": "H: what a dimension check cannot tell apart is not said"
+  },
+  {
+   "name": "DM12_a_result_beyond_a_float_raises_overflow",
+   "path": "scientific/dimensions.py",
+   "find": "        return float(x)\n    except OverflowError:\n",
+   "replace": "        return float(x)\n    except ZeroDivisionError:\n",
+   "rationale": "AUD-153: a result beyond the float range leaves convert as OverflowError, which a caller expecting a refusal does not catch"
+  },
+  {
+   "name": "DM13_a_value_no_fraction_holds_raises_its_own_error",
+   "path": "scientific/dimensions.py",
+   "find": "    except (OverflowError, ValueError):\n        raise DimensionError(f\"{value!r} is not a finite number\") from None\n",
+   "replace": "    except ZeroDivisionError:\n        raise DimensionError(f\"{value!r} is not a finite number\") from None\n",
+   "rationale": "AUD-153: an infinite or NaN value leaves convert as OverflowError or ValueError"
+  },
+  {
+   "name": "DM14_a_statement_it_cannot_check_stops_the_report",
+   "path": "scientific/dimensional_statements.py",
+   "find": "        except ValueError as exc:\n            out.append(f\"{model.model_id}: '{title}' cannot be checked: \"\n",
+   "replace": "        except KeyError as exc:\n            out.append(f\"{model.model_id}: '{title}' cannot be checked: \"\n",
+   "rationale": "AUD-154: a unit that does not parse, or an affine one, raises out of problems and nothing is reported"
   }
  ]
 }

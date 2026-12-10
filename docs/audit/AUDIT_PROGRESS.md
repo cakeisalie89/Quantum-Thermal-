@@ -10818,3 +10818,167 @@ Each of this pass's changes was written and reviewed as a diff.
   governed FMU tool.
 - The errors the boundary refuses are the ones reading an archive was
   seen to raise; another would escape as before.
+
+### Stage 5, fifty-third pass: units, statements, the package's account and its integrations (AUD-153 to AUD-157)
+
+The risk-ordered reading finishes the `scientific` package's own modules:
+the result comparisons, the reproduction verdict, the dimensions layer and
+the statements it checks, the agent-facing contracts, ranking and
+sensitivity, the two remaining models, and the three integrations. It
+found AUD-153 to AUD-157, each fixed, each latent: no record made is
+wrong.
+
+Hosted CI at 02c7966, the fifty-second pass's commit: all 44 check runs
+completed and passed, read at 22:43 UTC on 9 December, every workflow run
+passing on its first attempt. At 396a907, the fifty-first's, likewise,
+read at 22:43; at b5d32f6, the fiftieth's, read at 17:11; at 2ab6f84, the
+forty-ninth's, read at 12:10. Gate I is met at all four, as at 6f9eeed,
+86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8,
+c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc.
+
+**AUD-153 (P3), fixed.** `convert` says it refuses an unsound conversion
+with `DimensionError`, a `ValueError`. It made the value a `Fraction` and
+returned `float()` of the scaled result.
+
+- A result beyond the float range raised `OverflowError`, and so did an
+  infinite value; a NaN raised `Fraction`'s own `ValueError`.
+- `claim_check.judge` reads a `ValueError` from its converter as a
+  conversion that cannot be done soundly, and returns UNVERIFIABLE.
+- Given this converter, as `tools/claim_bench.py` gives it, the claim "E
+  of m is 1e308 GJ" against an observation in J raised `OverflowError` out
+  of `judge`, where "1 GJ" was judged.
+- The governed claim check passes no converter, so only the benchmark met
+  it.
+
+`convert` now refuses both with `DimensionError`. Tests in
+`tests/test_dimensions.py` give four such values, and one in
+`tests/test_claim_check.py` the claim; each failed at 02c7966. The
+claim's test lives there because the import guard keeps the substrate
+out of the scientific tests: the first gate run of this pass, with it in
+`tests/test_dimensions.py`, failed on
+`test_nothing_outside_the_package_imports_the_substrate`, and the test
+was moved, not the guard widened.
+
+**AUD-154 (P3), fixed.** `problems` says it returns every statement whose
+product has the wrong dimension, and every declared unit that does not
+parse. A statement naming a unit that does not parse, or one on an
+affine scale, raised `DimensionError` out of it, and nothing was
+reported. Every admitted model's units parse. `problems` now reports a
+statement it cannot check, and why; a test declares the slab model's
+conductivity "W/m/K" and its initial temperature "degC", and each raised
+at 02c7966.
+
+**AUD-155 (P3), fixed.** `scientific/__init__.py` said importing any
+module of the package loads nothing outside the standard library.
+Imported one by one in fresh interpreters, 40 of its 41 modules load
+nothing more; `integrations.vtk_export` loads NumPy. No test held the
+sentence. The sentence now names that module, and a test in
+`tests/test_scientific_integrations.py` imports every module and fails
+if any other loads more; at 02c7966 the docstring named none.
+
+**AUD-156 (P3), fixed.** Each exporter checks what it writes: names are
+plain identifiers, and the VTK provenance comment has "--" replaced. The
+units went in as given:
+
+- the VTK coordinate unit into a comment. `problems` admitted "m--s", and
+  the document was not XML: the module's own round trip raised
+  `ParseError` rather than reporting it. "m --> <x/> <!--" put an element
+  before the root, and a non-ASCII unit broke the ASCII the module
+  promises;
+- a USD probe's unit into a quoted string. One holding a quote and a
+  newline added a Sphere prim the scene does not declare, seen in the
+  document's text; pxr, which would parse it, is not installed here.
+
+Every caller here passes the units a model wrote. Both exporters now
+refuse a unit written into the document unless `scientific.dimensions`
+reads it, which admits no quote, comment marker or non-ASCII character.
+Tests give the four units; each document was written at 02c7966.
+
+**AUD-157 (P3), fixed.** The OpenMDAO exploration lists what is refused
+"before anything runs", among it a response that is not an output of the
+model, and `run_doe` says it raises `DOERefused` before running anything
+inadmissible. Only an empty list of responses was refused.
+
+- An unknown response ran the model and failed inside OpenMDAO's compute
+  as a `KeyError`.
+- Without OpenMDAO, `run_doe` returned UNAVAILABLE and refused nothing.
+- A model declares its parameters, not its outputs, so nothing could check
+  a response without running the model.
+
+`run_doe` now runs the model once at the base point and refuses a
+response it does not report, before the plan runs; the docstrings say
+so. A test names one, and at 02c7966 the report said UNAVAILABLE.
+
+**Mutations.**
+
+- In `dimensions`: DM12 and DM13 let a value no float holds leave
+  `convert` as another error, and DM14 lets a statement `problems` cannot
+  check raise out of it.
+- In `scientific_integrations`: SX11 and SX12 write any text given as a
+  unit, SX13 lets an unknown response through, and SX14 names the wrong
+  module in the package's account of what it loads.
+
+Both specs carry measured weights, so the shard plan does not move.
+
+**Mutation runs.** On this pass's code, `dimensions` was run whole and
+killed 14 of 14 in 39 seconds, from 00:11:01 to 00:11:40 UTC on 10
+December, and `scientific_integrations` killed 14 of 14 in 84 seconds,
+from 00:11:40 to 00:13:04.
+
+- DM12 was killed by the test that a value no float holds is refused by
+  `convert`'s own error, at 1e308 GJ in J, and DM13 by its infinite case;
+  DM14 by the test that a unit a statement cannot use is reported, not
+  raised.
+- SX11 was killed by the test that a coordinate unit is read as a unit
+  before it is written, SX12 by the probe unit's, SX13 by the test that a
+  response the model does not report is refused before the plan, and SX14
+  by the test that the package names the one module that loads more.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after each spec, verified by re-hashing.
+
+**Read.** In full at b5d32f6, each the same blob at 02c7966:
+
+- `scientific/dimensions.py` and `dimensional_statements.py`, where
+  AUD-153 and AUD-154 were found;
+- `scientific/__init__.py`, `integrations/vtk_export.py`,
+  `integrations/usd_export.py` and `integrations/openmdao_doe.py`, where
+  AUD-155 to AUD-157 were found;
+- `scientific/equivalence.py`, `reproduction.py`, `contracts.py`,
+  `ranking.py` and `sensitivity.py`, `models/thermal_rc2.py` and
+  `models/slab_transient.py`, the two package `__init__` files that remain,
+  `tests/test_dimensions.py`, `tests/test_scientific_integrations.py`, and
+  the two specifications this pass extends.
+
+`tests/test_claim_check.py` was read in full at 02c7966, where it takes
+AUD-153's claim test; no defect was found in it.
+
+No defect was found in the rest. One note: the slab model refuses an odd
+cell or step count with a bare `ValueError`, where the protocol's error
+is `ModelError`, a subclass; no caller tells them apart.
+
+With this pass every module of the `scientific` package is read in full
+but the two the audit wrote, `checks/rc2_rk4.py` and `uncertainty.py`,
+which nobody has read independently.
+
+**Hosted evidence.** R72, the generic integrations' row, cites the
+three modules AUD-156 and AUD-157 change, and its hosted evidence, at
+40440ce, now predates them. The completion matrix's count of rows whose
+evidence covers their implementation falls from 4 to 3, and
+`tests/test_completion_matrix.py` says why where the count is pinned,
+as each earlier fall was recorded. The derived harness status counts
+R72 and the four stack elements it carries -- OpenMDAO, OpenUSD,
+ParaView/VTK and SALib -- unsatisfied, 63 in all, where it counted 58,
+until hosted evidence over this code is attached.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- The USD case is shown in the document's text; pxr, which would parse
+  it, is not installed here.
+- The import test reads what an import loads, not what a call loads:
+  several modules here import more inside a function, as the sentence
+  allows.
+- The OpenMDAO case ran without OpenMDAO, which is not installed here; the
+  hosted full leg runs it.

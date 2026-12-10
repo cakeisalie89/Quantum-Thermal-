@@ -177,10 +177,10 @@
   {
    "@id": "docs/harness_status.json",
    "@type": "File",
-   "contentSize": "19171",
+   "contentSize": "19735",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "0321bd6801aa3cf16ac9e597f9aa0d5a04c0ca7b72703be6da4d1b960860ef23"
+   "sha256": "a0d98e1d427554afced46173db7eda0bd151a758342ba6d4750f04d17f561fc3"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "124956",
+   "contentSize": "124957",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"

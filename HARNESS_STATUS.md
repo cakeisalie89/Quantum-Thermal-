@@ -14,23 +14,23 @@ Derived by `tools/harness_status.py` from `stack.json`, the completion matrix (e
 | fmi | ADOPTED | R63 (COMPLETE, PREDATES) | NO |
 | generic-scientific-layer | ADOPTED | R61 (COMPLETE, PREDATES) | NO |
 | hdf5 | ADOPTED | R61 (COMPLETE, PREDATES) | NO |
-| openmdao | ADOPTED | R72 (COMPLETE, COVERS) | yes |
-| openusd | ADOPTED | R72 (COMPLETE, COVERS) | yes |
-| paraview-vtk | ADOPTED | R72 (COMPLETE, COVERS) | yes |
+| openmdao | ADOPTED | R72 (COMPLETE, PREDATES) | NO |
+| openusd | ADOPTED | R72 (COMPLETE, PREDATES) | NO |
+| paraview-vtk | ADOPTED | R72 (COMPLETE, PREDATES) | NO |
 | proposal-ingress | ADOPTED | R66 (COMPLETE, PREDATES) | NO |
 | pytest-hypothesis | ADOPTED | R50 (COMPLETE, PREDATES), R51 (COMPLETE, PREDATES) | NO |
 | python-scientific-core | ADOPTED | R56 (COMPLETE, COVERS) | yes |
 | rag-read-only | ADOPTED | R35 (COMPLETE, PREDATES) | NO |
 | ro-crate | ADOPTED | R65 (COMPLETE, PREDATES) | NO |
 | ruff-mypy-pydantic | ADOPTED | R70 (COMPLETE, PREDATES) | NO |
-| salib | ADOPTED | R72 (COMPLETE, COVERS) | yes |
+| salib | ADOPTED | R72 (COMPLETE, PREDATES) | NO |
 | slsa-sigstore | ADOPTED | R65 (COMPLETE, PREDATES) | NO |
 | snakemake | ADOPTED | R55 (COMPLETE, PREDATES), R69 (COMPLETE, COVERS) | NO |
 | uv | ADOPTED | R56 (COMPLETE, COVERS) | yes |
 
 ## Completion matrix
 
-49 rows. By classification: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT 49. By hosted evidence: COVERS_CURRENT_IMPLEMENTATION 4, PREDATES_CURRENT_IMPLEMENTATION 45.
+49 rows. By classification: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT 49. By hosted evidence: COVERS_CURRENT_IMPLEMENTATION 3, PREDATES_CURRENT_IMPLEMENTATION 46.
 
 ## Audits
 
@@ -45,7 +45,7 @@ Derived by `tools/harness_status.py` from `stack.json`, the completion matrix (e
 * flagship_not_allocated_or_trained: holds
 * flagship_architecture_as_declared: holds
 
-## Unsatisfied (58)
+## Unsatisfied (63)
 
 * stack authority-substrate: ADOPTED
 * stack containers: ADOPTED
@@ -53,11 +53,15 @@ Derived by `tools/harness_status.py` from `stack.json`, the completion matrix (e
 * stack fmi: ADOPTED
 * stack generic-scientific-layer: ADOPTED
 * stack hdf5: ADOPTED
+* stack openmdao: ADOPTED
+* stack openusd: ADOPTED
+* stack paraview-vtk: ADOPTED
 * stack proposal-ingress: ADOPTED
 * stack pytest-hypothesis: ADOPTED
 * stack rag-read-only: ADOPTED
 * stack ro-crate: ADOPTED
 * stack ruff-mypy-pydantic: ADOPTED
+* stack salib: ADOPTED
 * stack slsa-sigstore: ADOPTED
 * stack snakemake: ADOPTED
 * row R21: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
@@ -105,6 +109,7 @@ Derived by `tools/harness_status.py` from `stack.json`, the completion matrix (e
 * row R66: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 * row R70: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 * row R71: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
+* row R72: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 
 ## Outside this software-completion claim
 

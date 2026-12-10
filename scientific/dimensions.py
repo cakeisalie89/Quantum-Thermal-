@@ -213,6 +213,16 @@ def same_dimension_other_kinds(kind: str) -> list:
                   if k != kind and parse(v.unit).dims == d)
 
 
+def _float(x: Fraction, value, frm: str, to: str) -> float:
+    """``x`` as a float, or a refusal: ``float()`` of a Fraction beyond the
+    float range raises OverflowError, which is no ValueError (AUD-153)."""
+    try:
+        return float(x)
+    except OverflowError:
+        raise DimensionError(f"{value!r} {frm} is beyond the range of a "
+                             f"float in {to}") from None
+
+
 def convert(value: float, frm: str, to: str, *, kind: str | None = None,
             to_kind: str | None = None) -> float:
     """``value`` in ``frm`` expressed in ``to``, exactly scaled.
@@ -220,7 +230,13 @@ def convert(value: float, frm: str, to: str, *, kind: str | None = None,
     Refused when the dimensions differ, when the two sides are declared as
     different kinds (heat capacity is not entropy, whatever their units),
     and when an affine unit (degC) is involved and ``kind`` does not say
-    whether the value is a temperature or a temperature difference."""
+    whether the value is a temperature or a temperature difference. Refused
+    too, with the same error, when the value is not finite or the result is
+    beyond the range of a float (AUD-153)."""
+    try:
+        v = Fraction(value)
+    except (OverflowError, ValueError):
+        raise DimensionError(f"{value!r} is not a finite number") from None
     a, b = parse(frm), parse(to)
     if a.dims != b.dims:
         raise DimensionError(f"{frm!r} and {to!r} differ in dimension")
@@ -239,9 +255,9 @@ def convert(value: float, frm: str, to: str, *, kind: str | None = None,
                 "temperature or a temperature difference; nothing says "
                 "which")
         if KINDS[kind].absolute:
-            si = (Fraction(value) + a.offset) * a.scale
-            return float(si / b.scale - b.offset)
-    return float(Fraction(value) * a.scale / b.scale)
+            si = (v + a.offset) * a.scale
+            return _float(si / b.scale - b.offset, value, frm, to)
+    return _float(v * a.scale / b.scale, value, frm, to)
 
 
 def residual(product: dict, units: dict) -> dict:

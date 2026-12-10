@@ -81,7 +81,10 @@ def units_of(model) -> dict:
 
 def problems(model) -> list:
     """Every statement of ``model`` whose product does not have the
-    dimension it must, and every declared unit that does not parse."""
+    dimension it must, every statement that cannot be checked -- a unit in
+    it that does not parse, or one on an affine scale -- and every declared
+    unit that does not parse. A unit that stops one statement does not stop
+    the report (AUD-154)."""
     out = []
     units = units_of(model)
     for name, unit in sorted(units.items()):
@@ -96,7 +99,12 @@ def problems(model) -> list:
             out.append(f"{model.model_id}: '{title}' names {missing}, which "
                        "the model does not declare")
             continue
-        got = residual(product, units)
+        try:
+            got = residual(product, units)
+        except ValueError as exc:
+            out.append(f"{model.model_id}: '{title}' cannot be checked: "
+                       f"{exc}")
+            continue
         want = {b: e for b, e in zip(
             ("kg", "m", "s", "A", "K", "mol", "cd"), parse(expect).dims) if e}
         if got != want:

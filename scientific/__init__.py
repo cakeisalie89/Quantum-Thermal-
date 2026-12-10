@@ -27,5 +27,8 @@ it, never by where it runs or who asked. Proposing, executing under
 governance, and deciding authority stay in ``agent_substrate``. A model's
 ``run`` writes no authority event and cannot certify its own output.
 
-Importing any module here loads nothing outside the standard library.
+Importing any module here loads nothing outside the standard library but
+``integrations.vtk_export``, which loads NumPy;
+``tests/test_scientific_integrations.py`` fails if another one does
+(AUD-155).
 """

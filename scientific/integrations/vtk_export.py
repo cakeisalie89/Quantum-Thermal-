@@ -20,6 +20,9 @@ with its own round-trip test rather than an inline ravel.
 
 BYTES. ASCII with ``%.9e``, six values a line, sorted array names, no
 timestamps, no host paths, LF endings: the same field gives the same bytes.
+The coordinate unit, written into a comment, is one
+:mod:`scientific.dimensions` reads, so no other text reaches the XML
+(AUD-156).
 The declared precision -- nine significant digits after the point -- is
 what the round trip is held to (:data:`ROUND_TRIP_RTOL`).
 
@@ -34,6 +37,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
 import numpy as np
+
+from ..dimensions import parse
 
 FLOAT_FMT = "%.9e"
 VALUES_PER_LINE = 6
@@ -88,6 +93,11 @@ class RectilinearField:
                 out.append(f"cell array {name!r} has a non-finite value")
             if name not in self.units:
                 out.append(f"cell array {name!r} declares no unit")
+        try:
+            parse(self.coordinate_unit)
+        except ValueError as exc:
+            out.append(f"coordinate unit {self.coordinate_unit!r} is not a "
+                       f"unit: {exc}")
         return out
 
 

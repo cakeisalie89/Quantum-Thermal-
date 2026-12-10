@@ -242,3 +242,80 @@ def test_a_failed_response_is_refused_rather_than_explored():
     with pytest.raises(D.DOERefused, match="T_at_0 is FAILED: integration "
                                            "did not converge"):
         D._outputs(_Failing(), dict(PARAMS), ("T_at_0",))
+
+
+def test_a_response_the_model_does_not_report_is_refused_before_the_plan():
+    """AUD-157: the module said a response that is not an output of the
+    model is refused before anything runs. Only an empty list was: an
+    unknown name ran the model and failed inside OpenMDAO as a KeyError,
+    and without OpenMDAO the report said UNAVAILABLE and refused nothing."""
+    with pytest.raises(D.DOERefused, match="not outputs of"):
+        D.run_doe(SlabTransientModel(), PARAMS, DESIGN,
+                  ("T_at_0", "T_at_nowhere"))
+
+
+# ---- what reaches a document (AUD-156) -----------------------------------
+@pytest.mark.parametrize("unit", ["m--s", "m --> <x/> <!--", "\u00b5m"])
+def test_a_coordinate_unit_is_a_unit_before_it_is_written(unit):
+    """AUD-156: the coordinate unit went into an XML comment as given. One
+    holding '--' made a document that is not XML, which the round trip then
+    raised on; a non-ASCII one broke the ASCII the module promises."""
+    f = V.RectilinearField(x_faces=(0.0, 1.0),
+                           cells={"u": np.zeros((1, 1, 1))},
+                           units={"u": "1"}, coordinate_unit=unit)
+    with pytest.raises(V.VTKExportRefused, match="coordinate unit"):
+        V.vtr_document(f)
+
+
+def test_a_probe_unit_is_a_unit_before_it_is_written():
+    """AUD-156: a probe's unit went into a quoted string as given; one
+    holding a quote and a newline added a prim the scene does not
+    declare."""
+    unit = ('K"\n    }\n    def Sphere "added"\n    {\n        custom '
+            'string harness:unit = "K')
+    s = U.Scene("s", (0, 0, 0), (1, 1, 1),
+                (U.Probe("p", (0.5, 0.5, 0.5), 1.0, unit),))
+    with pytest.raises(U.USDExportRefused, match="not a unit"):
+        U.usda_document(s)
+
+
+# ---- what the package says it loads (AUD-155) ----------------------------
+_CHILD = """
+import importlib, sys
+sys.path.insert(0, sys.argv[1])
+before = set(sys.modules)
+importlib.import_module(sys.argv[2])
+own = {"scientific", "agent_substrate", "scientific_ai", "tools"}
+std = set(sys.stdlib_module_names) | {"__main__"}
+print(" ".join(sorted({m.split(".")[0] for m in set(sys.modules) - before}
+                      - std - own)))
+"""
+
+
+def test_the_package_names_the_one_module_that_loads_more():
+    """AUD-155: scientific/__init__.py said importing any module of the
+    package loads nothing outside the standard library; integrations.
+    vtk_export loads NumPy, and no test held the sentence. Each module is
+    imported in a fresh interpreter: the one that loads more is the one the
+    package names."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import scientific
+    root = Path(__file__).resolve().parent.parent
+    loads = {}
+    for path in sorted((root / "scientific").rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        name = ".".join(path.relative_to(root).with_suffix("").parts)
+        name = name.removesuffix(".__init__")
+        r = subprocess.run([sys.executable, "-I", "-c", _CHILD, str(root),
+                            name], capture_output=True, text=True,
+                           timeout=120)
+        assert r.returncode == 0, (name, r.stderr[-400:])
+        if r.stdout.split():
+            loads[name.removeprefix("scientific.")] = r.stdout.split()
+    assert set(loads) == {"integrations.vtk_export"}, loads
+    assert "``integrations.vtk_export``, which loads NumPy" in " ".join(
+        (scientific.__doc__ or "").split())

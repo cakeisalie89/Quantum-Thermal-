@@ -635,6 +635,7 @@
      "tests/test_scheduler_replay_rules.py",
      "tests/test_scientific_authority_replay.py",
      "tests/test_scientific_identity.py",
+     "tests/test_scientific_integrations.py",
      "tests/test_scientific_invalidation.py",
      "tests/test_second_reader_audit_actions.py",
      "tests/test_second_reader_rules.py",
@@ -4449,7 +4450,9 @@
    "trust_boundary": "model execution, identity, results",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/scientific_integrations.json"
+    ],
     "tests": [
      "tests/governed_case.py",
      "tests/test_agent_authority_boundaries.py",
@@ -4813,6 +4816,7 @@
      "tools/mutations/dimensions.json"
     ],
     "tests": [
+     "tests/test_claim_check.py",
      "tests/test_dimensions.py"
     ]
    }
@@ -4970,6 +4974,7 @@
      "tools/mutations/scientific_integrations.json"
     ],
     "tests": [
+     "tests/test_completion_matrix.py",
      "tests/test_scientific_integrations.py",
      "tests/test_typecheck_scope.py"
     ]
@@ -5353,6 +5358,7 @@
      "tests/test_neural_provenance.py",
      "tests/test_neural_training.py",
      "tests/test_no_enforcing_asserts.py",
+     "tests/test_scientific_integrations.py",
      "tests/test_typecheck_scope.py"
     ]
    }

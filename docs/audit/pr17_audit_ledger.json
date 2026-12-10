@@ -8360,18 +8360,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-155"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 81823ec, the same at 02c7966), all 31 lines: the package's account of itself, whose last sentence said importing any of its modules loads nothing outside the standard library; integrations.vtk_export loads NumPy (AUD-155); at 02c7966 the sentence made to name that module, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "81823ecd77604e83e2156f03af18ad8099fab583",
-   "note": "not yet examined",
+   "new_blob": "006acdb5b6445641f5f7b9d3295e1fa4109c5e49",
+   "note": "",
    "old_blob": null,
    "path": "scientific/__init__.py",
-   "reviewed_blob": null,
-   "sha256": "cc74b8d3f7cea087bb7cad472ecd059a1e08d84d782fa18fc6bc2046bbfd511d",
-   "size": 1628,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "006acdb5b6445641f5f7b9d3295e1fa4109c5e49",
+   "sha256": "559d3ba94bd8e6aa22c00e484dc01a0ff24c775218143efde2bb2d59ad8f25e0",
+   "size": 1758,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8602,64 +8604,68 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 283c5d7, the same at 02c7966), all 74 lines: the contract a research agent is shown, derived from the catalog: applicability, parameters, invariants, the check and its stated independence, and how many dimensional statements the model has. No defect found",
    "mode": "100644",
    "new_blob": "283c5d796f8760f87d22ce9064a6e97760cd9821",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/contracts.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "283c5d796f8760f87d22ce9064a6e97760cd9821",
    "sha256": "380244b0a8d8d0dd1032139f4cf903f03aac84f7c3c0860904f980803a90e053",
    "size": 3292,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-154"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob fb2226c, the same at 02c7966), all 114 lines: the statements each model's equations make, their products and expected dimensions, and problems, which raised on the first unit a statement could not use instead of reporting it (AUD-154); at 02c7966 problems made to report a statement it cannot check, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "fb2226c7cc2c7dea303932538a8748eda3b5b1a8",
-   "note": "not yet examined",
+   "new_blob": "9cf52eb5de72d4dc5c00c6616068d543b94cfb77",
+   "note": "",
    "old_blob": null,
    "path": "scientific/dimensional_statements.py",
-   "reviewed_blob": null,
-   "sha256": "2d4d05a6a5cc43c4c182519cfedcc2e21870428926763b600dca62d03ffc3fd2",
-   "size": 4986,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "9cf52eb5de72d4dc5c00c6616068d543b94cfb77",
+   "sha256": "7d88bbf4428aaba094016e8f7f3a962978d1c154b0ffe3cfb4e9c9a76050a1be",
+   "size": 5350,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-153"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 26373fe, the same at 02c7966), all 257 lines: units as SI exponents with an exact scale and an affine offset, the symbol and prefix tables, the grammar, the kinds that share a dimension, conversion refused across dimensions, kinds and the Celsius scale, and the statements' residual. Conversion returned float() of an exact Fraction, which raised OverflowError beyond the float range, and Fraction's own errors for an infinite or NaN value (AUD-153); at 02c7966 convert made to refuse both with DimensionError, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "26373fe5e7bb19b1af0e91a58eec90a6fb499de4",
-   "note": "not yet examined",
+   "new_blob": "1c3abb5aac75215009366932e63b9a7b0b9fd4a6",
+   "note": "",
    "old_blob": null,
    "path": "scientific/dimensions.py",
-   "reviewed_blob": null,
-   "sha256": "35863322e9e3db3af7359db1352396e6b964fb599576487485d00e26d11bdbf6",
-   "size": 10193,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "1c3abb5aac75215009366932e63b9a7b0b9fd4a6",
+   "sha256": "683765fe0bf976caf7f0275468ff9476393fc50aae6dfbf465e49f700b9f92e6",
+   "size": 10882,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 466aeee, the same at 02c7966), all 262 lines: the contract loader, which refuses any number in a contract; each quantity's verdict at the sum of the two declared resolutions, exact values only both exact, units only identical; the invariants held on both sides; a pair with no invariant NOT_ESTABLISHED; decision stability reported apart. No defect found",
    "mode": "100644",
    "new_blob": "466aeee31910fb8b507707219715e07def79ac9d",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/equivalence.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "466aeee31910fb8b507707219715e07def79ac9d",
    "sha256": "edea942a97552c23ddb420e8abb7eb955154ba7f79141dd3a838c9d570e55f0a",
    "size": 11524,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8719,64 +8725,71 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob fcc7f39, the same at 02c7966), all 22 lines: the account of the three integrations, each a representation or an exploration. No defect found",
    "mode": "100644",
    "new_blob": "fcc7f39abd973e0b2420a03568a6e486fb5b0a55",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/integrations/__init__.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "fcc7f39abd973e0b2420a03568a6e486fb5b0a55",
    "sha256": "d1c59359631eaec412835f2df6a8c2a345051167afc60a7ec637098e8c2109ac",
    "size": 1123,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-157"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob c574437, the same at 02c7966), all 201 lines: the admission of the design, the seeded Latin hypercube, the component, the case-by-case cross-check by float.hex and the report; an unknown response was not refused before anything ran, as the module says (AUD-157); at 02c7966 a response the model does not report made a refusal before the plan runs, from one run at the base point, and the docstrings to say so, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "c5744374f705030499c62e688ae6d3dcca9c3216",
-   "note": "not yet examined",
+   "new_blob": "2853f45c464382f0bc491466071da34e81e451d3",
+   "note": "",
    "old_blob": null,
    "path": "scientific/integrations/openmdao_doe.py",
-   "reviewed_blob": null,
-   "sha256": "2864399aad832baec1699f017178f73eb8613f5972afaf1c843ba954fc1d75c1",
-   "size": 7997,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "2853f45c464382f0bc491466071da34e81e451d3",
+   "sha256": "38d54b8b3749cef3a76da0101e7198f929207548521d3ab24e4ada06f97c5dd8",
+   "size": 8383,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-156"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 0b9bd7d, the same at 02c7966), all 186 lines: the scene, its checks, the stage text, pxr's validation where installed, the slab scene and the report; a probe's unit went into a quoted string as given (AUD-156); at 02c7966 the probe unit made to be one scientific.dimensions reads, and the docstring to say so, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "0b9bd7d4b775b02e16f35cea5cc4526aa45decdd",
-   "note": "not yet examined",
+   "new_blob": "742c20e76f669b6002e3f4f4794c11e962c6aa41",
+   "note": "",
    "old_blob": null,
    "path": "scientific/integrations/usd_export.py",
-   "reviewed_blob": null,
-   "sha256": "0fc842ee335a1a22df06337a1c4f4ef895746f84015ec0f0c5ed0865e02bbc11",
-   "size": 7429,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "742c20e76f669b6002e3f4f4794c11e962c6aa41",
+   "sha256": "6834ac35168732833354ae0dfdcc0757f733254494ab15c39c19b4a7e1811aeb",
+   "size": 7802,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-155",
+    "AUD-156"
+   ],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 23139e1, the same at 02c7966), all 241 lines: the field, its checks, the cell order, the document, the reader and the round trip, the slab artefact's grid and the report; the coordinate unit went into a comment as given (AUD-156); NumPy loaded at import (AUD-155's module); at 02c7966 the coordinate unit made to be one scientific.dimensions reads, and the docstring to say so, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "23139e11d149f6f3f43dfa64d0852a562bb13467",
-   "note": "not yet examined",
+   "new_blob": "b57042d1d920be51dce44a943a1e5ced5b5adba0",
+   "note": "",
    "old_blob": null,
    "path": "scientific/integrations/vtk_export.py",
-   "reviewed_blob": null,
-   "sha256": "0376aef958038bcc811ca093757aa68374ad0c9ce346efea6876bd8a927d5500",
-   "size": 10409,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "b57042d1d920be51dce44a943a1e5ced5b5adba0",
+   "sha256": "685a5634cd3e23a16a6afcbe740a5da07cb8b4d3d49e5e9457a04194ab5b5edf",
+   "size": 10776,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8802,32 +8815,32 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob fbcaa9a, the same at 02c7966), all 1 lines: its docstring. No defect found",
    "mode": "100644",
    "new_blob": "fbcaa9ac453c5aeb0da344af24de118150e87c45",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/models/__init__.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "fbcaa9ac453c5aeb0da344af24de118150e87c45",
    "sha256": "c2f969adef9927d4820cc4b48c2a0aa627b2d037f8b2b963ae8ba8c4793a6459",
    "size": 73,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob a01d3f9, the same at 02c7966), all 356 lines: cell-centred finite volume with Crank-Nicolson and the Thomas algorithm, the exactly conservative convective face, the samples on faces of both grids (D-2026-131), the Richardson estimate, the invariants and the field artefact. Its validate refuses an odd count with a bare ValueError, where the protocol's is ModelError; no caller tells them apart. No defect found",
    "mode": "100644",
    "new_blob": "a01d3f905229919c015353ca53eefd7731372626",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/models/slab_transient.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "a01d3f905229919c015353ca53eefd7731372626",
    "sha256": "b39a6a98a1d37b27fcef1bc84b26fbc2e3b31c3a707608a5c2ab953a60ee3771",
    "size": 17207,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8852,16 +8865,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob ab99f28, the same at 02c7966), all 279 lines: the two-node network solved by its eigen-decomposition with no difference of near-equals (AUD-024), the heat out as the closed-form integral, the resolution relative to the scale of the terms, the invariants, the two checks and the parameters. No defect found",
    "mode": "100644",
    "new_blob": "ab99f283e82a054f95e4750c1700e58519aa471e",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/models/thermal_rc2.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "ab99f283e82a054f95e4750c1700e58519aa471e",
    "sha256": "e1ba8e6cd716135d19a99c8f4a1c0220f80c74bfdef00848f3501c0294c1ef82",
    "size": 14172,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8902,16 +8915,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob dbe1ac9, the same at 02c7966), all 271 lines: resolution tiers as the components of overlapping intervals, a top-k that takes whole tiers and reports the one that straddles, and two rankings compared only where each resolves, with tau-b over the tiers. No defect found",
    "mode": "100644",
    "new_blob": "dbe1ac9187fea6f45c79fac3d440ef3e9ee4a20e",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/ranking.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "dbe1ac9187fea6f45c79fac3d440ef3e9ee4a20e",
    "sha256": "7c9ce529447f496af51902bc1d24e017ce2c3a4222fdaf190a84909ae1c006a5",
    "size": 10278,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8934,16 +8947,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 98373f4, the same at 02c7966), all 431 lines: the backend identity and why it is unresolved, the witness profile built, extended and validated with every digest recomputed, its applicability to a tree, and the verdict under each policy: an unresolved backend refused, a witness required under the strict policy, the cross-environment comparator only for a resolved non-witness backend with an applicable profile. No defect found",
    "mode": "100644",
    "new_blob": "98373f4456dc02919bf188cf8109e800a3c61097",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/reproduction.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "98373f4456dc02919bf188cf8109e800a3c61097",
    "sha256": "537fed48e32d92b3a689425d59c5874ebbe8845ecf4c015b907f57dad40727af",
    "size": 19489,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -8985,16 +8998,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "source:scientific",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 141b71d, the same at 02c7966), all 213 lines: the response, one-at-a-time differences resolved to the two outputs' resolutions, SALib's total-order indices resolved to their bootstrap half-widths, both ranked by tier and compared, nothing chosen between them. No defect found",
    "mode": "100644",
    "new_blob": "141b71dcaa769c27a06cc1ca225f23a9adcb0233",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "scientific/sensitivity.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "141b71dcaa769c27a06cc1ca225f23a9adcb0233",
    "sha256": "2203a9077d0d0f44cdc6ae896704ba23a8900635125eaff3d88a7d5d1abeb9a4",
    "size": 9421,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -11329,18 +11342,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-153"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 02c7966 (blob 93c6baf), all 370 lines: the grammar against phrases written in the test, the deterministic route against research.evaluate, each verdict for its reason, units through a converter (D-2026-177), the three questions kept apart -- citation, admission, semantics -- an assessed answer that grants nothing, that checking writes nothing, and the benchmark reproduced. No defect found; at 02c7966 AUD-153's claim test, which the import guard keeps out of the scientific tests, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "93c6bafa9d91de1aa3c1dc9b7efecc46a5c5cbe4",
-   "note": "not yet examined",
+   "new_blob": "8dbd6caa384014ef60ab20f35f92697fde696424",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_claim_check.py",
-   "reviewed_blob": null,
-   "sha256": "b78d7bb140b9ebf04cd229de1cdbcad5ad4d91676fd138bad65b6445f2650fa3",
-   "size": 16656,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "8dbd6caa384014ef60ab20f35f92697fde696424",
+   "sha256": "cda3af791420d2e9c6f25b03d03a6c27b4526ac151550d60b063bb75cc28fe85",
+   "size": 17306,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -11399,18 +11414,20 @@
    "change": "ADDED",
    "findings": [
     "AUD-124",
-    "AUD-129"
+    "AUD-129",
+    "AUD-156",
+    "AUD-157"
    ],
    "kind": "test",
-   "method": "read in part at 8f0714e: EXPECTED_EVIDENCE_COVERS, its history and the evidence-axis test that holds it. The change for R34, whose hosted evidence predates context.py after AUD-084 and AUD-085, written and reviewed as a diff; at 961077d (blob 8f29812): the row helper and the evidence-axis tests, lines 241 to 260 and 386 to 535, read; the tests of AUD-124 added by the audit, written and reviewed as a diff, not independently reviewed, the refusal failing at 961077d and both controls passing there; at 7807fdc (blob 92285bf): the test of AUD-124 rebuilt to make a repository of its own, so that it runs in a checkout of one commit, and the forgery on a shipped row kept as a second test (AUD-129), written and reviewed as a diff, not independently reviewed",
+   "method": "read in part at 8f0714e: EXPECTED_EVIDENCE_COVERS, its history and the evidence-axis test that holds it. The change for R34, whose hosted evidence predates context.py after AUD-084 and AUD-085, written and reviewed as a diff; at 961077d (blob 8f29812): the row helper and the evidence-axis tests, lines 241 to 260 and 386 to 535, read; the tests of AUD-124 added by the audit, written and reviewed as a diff, not independently reviewed, the refusal failing at 961077d and both controls passing there; at 7807fdc (blob 92285bf): the test of AUD-124 rebuilt to make a repository of its own, so that it runs in a checkout of one commit, and the forgery on a shipped row kept as a second test (AUD-129), written and reviewed as a diff, not independently reviewed; at 02c7966 (blob 337a639) the change for R72, whose hosted evidence predates vtk_export.py, usd_export.py and openmdao_doe.py after AUD-156 and AUD-157, written and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "337a6399902d3629bdaf48c96f5c5f74e3f597b6",
+   "new_blob": "402133348b8dd5b1f6c09cf65fe9c00973fb6909",
    "note": "",
    "old_blob": null,
    "path": "tests/test_completion_matrix.py",
-   "reviewed_blob": "337a6399902d3629bdaf48c96f5c5f74e3f597b6",
-   "sha256": "d92d16fa5403f02ff17ecb36d2ce9cc47a731951c03721fadaf5b9400bea5b1e",
-   "size": 60075,
+   "reviewed_blob": "402133348b8dd5b1f6c09cf65fe9c00973fb6909",
+   "sha256": "06b7fef1a79fb7b9a1a3289a33b876c7cf8e5921f3ada1e2d6b586b25304958d",
+   "size": 60444,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -11710,18 +11727,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-153",
+    "AUD-154"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob c273e69, the same at 02c7966), all 174 lines: the units' meanings, the FMI table's agreement, refusals, prefixes, exact and kind-aware conversion with its round trip, the models' statements and a unit declared wrong breaking them; at 02c7966 the tests of AUD-153 and AUD-154, each failing at 02c7966, and the docstring naming them, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "c273e69e0084b9257e7befc8bc192419589f0d80",
-   "note": "not yet examined",
+   "new_blob": "823aaf196248acc8539628645b457885c9dda50d",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_dimensions.py",
-   "reviewed_blob": null,
-   "sha256": "a917095ed6fcc29aeda2f0765dbab4615d13963e1579b5401aaeaed7baa58c9b",
-   "size": 6890,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "823aaf196248acc8539628645b457885c9dda50d",
+   "sha256": "04c0f51b443864a1a06c4a780307ee5d7c1570dd43e09481a37237fab86d4663",
+   "size": 8201,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -13617,18 +13637,22 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-155",
+    "AUD-156",
+    "AUD-157"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob a5cf7ee, the same at 02c7966), all 244 lines: the VTK round trip, order and refusals, the USD scene and pxr's reading where installed, and the DOE's cases, plan, refusals and byte-for-byte cross-check; at 02c7966 the tests of AUD-155 to AUD-157, each failing at 02c7966, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "a5cf7eefb04ee7f0e0497738a25b3f690efef3fb",
-   "note": "not yet examined",
+   "new_blob": "0576daca2b4f1f198027da24956150b4ee240e88",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_scientific_integrations.py",
-   "reviewed_blob": null,
-   "sha256": "fd92eda1a69a38f72322863ea14d4da6d49cb1f4551bdb64fab8c92a4c1635b1",
-   "size": 9624,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "0576daca2b4f1f198027da24956150b4ee240e88",
+   "sha256": "69564de7da3bf8125d06c69ac88c3081f51f07aff52e1a117c51b35e8efa5bc6",
+   "size": 13112,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16030,18 +16054,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-153",
+    "AUD-154"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob fcb05e2, the same at 02c7966), all 86 lines: its title, note, suite and DM1 to DM11; at 02c7966 DM12 to DM14 written by the audit (AUD-153, AUD-154), reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "fcb05e2a7e8432c17909d080d40ca89266d05dc1",
-   "note": "not yet examined",
+   "new_blob": "2e0e6eaa6276c4723f8dc6387f30adf0dfe5f8f6",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/dimensions.json",
-   "reviewed_blob": null,
-   "sha256": "d0d87068453ed81c8b0473d2e82922ec9508e17b2a5c9d80ea975267e3c9f8c9",
-   "size": 3700,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "2e0e6eaa6276c4723f8dc6387f30adf0dfe5f8f6",
+   "sha256": "af30af91b21abe73c53e3bd68a84956463eda53c5fc635fb2be259474a9a7152",
+   "size": 5223,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17202,18 +17229,22 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-155",
+    "AUD-156",
+    "AUD-157"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at b5d32f6 (blob 4f78c3d, the same at 02c7966), all 79 lines: its title, note, suite and SX1 to SX10; at 02c7966 SX11 to SX14 written by the audit (AUD-155 to AUD-157), reviewed as a diff, and the spec run whole on this pass's code",
    "mode": "100644",
-   "new_blob": "4f78c3ddc653a95f4ce0c43768b07a19ebb0940f",
-   "note": "not yet examined",
+   "new_blob": "68e9f85f0832799308a7e2de080e903262745a37",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/scientific_integrations.json",
-   "reviewed_blob": null,
-   "sha256": "5bb07f716d6cfe31108f99377314ba27e3cb56f8d1946e7daa67d132b5e21f79",
-   "size": 4185,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "68e9f85f0832799308a7e2de080e903262745a37",
+   "sha256": "f9c9a1629a13f7e8d548d9c665fde9a891d0ba306a5b221b24e38908e27377dc",
+   "size": 5566,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
