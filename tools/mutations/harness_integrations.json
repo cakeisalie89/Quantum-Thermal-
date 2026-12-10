@@ -1,6 +1,6 @@
 {
  "title": "FEniCSx and FMI integration surfaces that run without their runtimes",
- "note": "Every mutation here is killed by a test that needs neither FEniCSx nor fmpy (the boundary reader, the series check, the slab model, the environment lock policy, the header check; the FMU build needs only a C compiler), so the agent-substrate shards can run it. The runtime-dependent halves run in the harness-integrations workflow, where the runtime is REQUIRED. FB9-FB16 attack the unit definitions read for D-2026-128: the boundary admitted a unit by its name, so a K with a Celsius offset, a W with the dimension of energy, or a K with no definition at all crossed as the harness's own. FB17 attacks the encoding check added for D-2026-129, which the hosted fuzz campaign found: an unknown codec in the XML declaration raised LookupError out of the boundary. FB3 is anchored, since AUD-150, on the check of the whole description the first 4096 bytes' check became.",
+ "note": "Every mutation here is killed by a test that needs neither FEniCSx nor fmpy (the boundary reader, the series check, the slab model, the environment lock policy, the header check; the FMU build needs only a C compiler), so the agent-substrate shards can run it. The runtime-dependent halves run in the harness-integrations workflow, where the runtime is REQUIRED. FB9-FB16 attack the unit definitions read for D-2026-128: the boundary admitted a unit by its name, so a K with a Celsius offset, a W with the dimension of energy, or a K with no definition at all crossed as the harness's own. FB17 attacks the encoding check added for D-2026-129, which the hosted fuzz campaign found: an unknown codec in the XML declaration raised LookupError out of the boundary. FB3 is anchored, since AUD-150, on the check of the whole description the first 4096 bytes' check became. AUD-158: the FMU restored a serialized state with a byte changed, or one it could not be in; HI_FS1 to HI_FS4 put back the unchecked and the unwritten CRC-32, the unchecked parameters and an unchecked input, and are killed by tests that call the built binary through ctypes. AUD-159: the build filed any compiler's output as x86_64-linux; HI_BP1 and HI_BP2 put that back, and are killed with a stand-in compiler. AUD-160: the lock admitted any URL that starts with the channel, so a dot-segment led out of it; FE1 is anchored, since, on the full-form check, and FE11 puts the prefix check back.",
  "suites": [
   "tests/test_harness_integrations.py"
  ],
@@ -92,7 +92,7 @@
   {
    "name": "FE1_any_channel_is_admitted",
    "path": "tools/fenicsx_env.py",
-   "find": "        if not url.startswith(CHANNEL):\n",
+   "find": "        if not PACKAGE_URL.fullmatch(url):\n",
    "replace": "        if False:\n",
    "rationale": "a package from outside conda-forge over https enters the FEniCSx environment"
   },
@@ -256,6 +256,55 @@
    "find": "            o, t_fem, GCI_SAFETY * e_fem + 64 * _EPS * abs(t_fem),\n",
    "replace": "            o, q.value, GCI_SAFETY * e_fem + 64 * _EPS * abs(t_fem),\n",
    "rationale": "AUD-025: the FEM check states the producer's value as its own"
+  },
+  {
+   "name": "HI_FS1_a_state_is_restored_unchecked_against_its_crc",
+   "path": "integrations/fmi/thermal_rc2/thermal_rc2.c",
+   "find": "    if (get_u32(&tail) != crc32_of(serializedState, SERIAL_BODY)) {\n",
+   "replace": "    if (0 && get_u32(&tail) != crc32_of(serializedState, SERIAL_BODY)) {\n",
+   "rationale": "AUD-158: a serialized state with a byte changed is restored"
+  },
+  {
+   "name": "HI_FS2_the_crc_is_not_written",
+   "path": "integrations/fmi/thermal_rc2/thermal_rc2.c",
+   "find": "    put_u32(&p, crc32_of(serializedState, SERIAL_BODY));\n",
+   "replace": "    put_u32(&p, 0u);\n",
+   "rationale": "AUD-158: the FMU cannot restore the state it serialized"
+  },
+  {
+   "name": "HI_FS3_a_parameter_past_initialisation_is_not_checked",
+   "path": "integrations/fmi/thermal_rc2/thermal_rc2.c",
+   "find": "    if ((tmp.phase == ST_STEP || tmp.phase == ST_TERMINATED) &&\n",
+   "replace": "    if (0 &&\n",
+   "rationale": "AUD-158: a stepping state with a negative capacity or a zero conductance is restored and run"
+  },
+  {
+   "name": "HI_FS4_an_infinite_input_is_restored",
+   "path": "integrations/fmi/thermal_rc2/thermal_rc2.c",
+   "find": "        !isfinite(tmp.m.T2_0) || !isfinite(tmp.m.Q) || !isfinite(tmp.m.Tamb) ||\n",
+   "replace": "        !isfinite(tmp.m.T2_0) ||\n",
+   "rationale": "AUD-158: a state with an infinite heat input is restored"
+  },
+  {
+   "name": "HI_BP1_the_build_files_any_binary_as_x86_64_linux",
+   "path": "tools/fmi_build.py",
+   "find": "    if binary_platform(binary) != PLATFORM:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-159: another platform's binary is filed and recorded as x86_64-linux"
+  },
+  {
+   "name": "HI_BP2_any_elf_machine_passes_as_x86_64",
+   "path": "tools/fmi_build.py",
+   "find": "    if (binary[4], binary[5], e_type, e_machine) == (2, 1, 3, 62):\n",
+   "replace": "    if (binary[4], binary[5], e_type) == (2, 1, 3):\n",
+   "rationale": "AUD-159: an aarch64 shared object passes as an x86-64 one"
+  },
+  {
+   "name": "FE11_the_channel_is_a_prefix_again",
+   "path": "tools/fenicsx_env.py",
+   "find": "        if not PACKAGE_URL.fullmatch(url):\n",
+   "replace": "        if not url.startswith(CHANNEL):\n",
+   "rationale": "AUD-160: a lock line that starts with the channel and leaves it by a dot-segment is admitted"
   }
  ]
 }

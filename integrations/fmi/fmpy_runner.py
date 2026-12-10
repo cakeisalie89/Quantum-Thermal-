@@ -18,7 +18,9 @@ Requests:
                    the outputs.
 * ``state``     -- FMI-P1: step to t_split, save the state in memory and as
                    serialized bytes, step on to t_end; restore each and
-                   replay; return all three trajectories' end values.
+                   replay; return all three trajectories' end values, and
+                   which of the serializations with one byte changed the
+                   FMU restored (it must restore none).
 * ``refusals``  -- FMI-P2 and instantiation: a step from the wrong time, a
                    non-positive step, a parameter set after initialisation,
                    a non-finite input and a wrong instantiation token must
@@ -124,21 +126,26 @@ def state(req):
     s.setFMUState(restored)
     _run(s, vr, t_split, t_end, h)
     from_bytes = _read(s, vr)
-    # a corrupted serialization must be refused, never restored
-    bad = bytearray(blob)
-    bad[0] ^= 0xFF
-    try:
-        s.deserializeFMUState(bytes(bad))
-        corrupt_refused = False
-    except Exception:
-        corrupt_refused = True
+    # a corrupted serialization must be refused, never restored: each byte
+    # changed in turn, not the first alone, which is the magic (AUD-158)
+    restored = []
+    for k in range(len(blob)):
+        bad = bytearray(blob)
+        bad[k] ^= 0xFF
+        try:
+            kept = s.deserializeFMUState(bytes(bad))
+        except Exception:
+            continue
+        s.freeFMUState(kept)
+        restored.append(k)
     s.terminate()
     s.freeInstance()
     return {"direct": direct, "from_memory": from_memory,
             "from_bytes": from_bytes,
             "serialized_bytes": len(blob),
             "serialized_sha256": hashlib.sha256(blob).hexdigest(),
-            "corrupt_serialization_refused": corrupt_refused}
+            "corruptions_restored": restored,
+            "corrupt_serialization_refused": not restored}
 
 
 def refusals(req):

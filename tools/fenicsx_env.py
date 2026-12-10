@@ -13,7 +13,10 @@ What this tool establishes, step by step, and refuses otherwise:
 
 * ``check-lock``  -- the lock and ``environment.sha256.json`` name the same
   packages, every one from conda-forge over https, every md5 agreeing; so
-  the sha256 record is a record of THIS lock.
+  the sha256 record is a record of THIS lock. A package is named as one
+  file in a conda-forge platform directory and in no other form: a
+  dot-segment or an escape in the path could lead a client out of the
+  channel (AUD-160).
 * ``create``      -- micromamba is downloaded from conda-forge and its
   tarball's sha256 compared with the pinned value BEFORE it is unpacked;
   the environment is created from the lock (micromamba checks each md5);
@@ -34,6 +37,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -44,6 +48,14 @@ ROOT = Path(__file__).resolve().parent.parent
 LOCK = ROOT / "integrations" / "fenicsx" / "environment.lock"
 SHA_RECORD = ROOT / "integrations" / "fenicsx" / "environment.sha256.json"
 CHANNEL = "https://conda.anaconda.org/conda-forge/"
+#: The one form a lock line's URL may take: the channel, a platform
+#: directory, one package file. "conda-forge/../other/..." starts with the
+#: channel and leaves it once a client normalises the path, as libcurl
+#: does by default; an escaped dot ("%2e") is left to the server. Neither
+#: fits this.
+PACKAGE_URL = re.compile(
+    re.escape(CHANNEL) + r"[a-z0-9]+(?:-[a-z0-9]+)*/"
+    r"[A-Za-z0-9_][A-Za-z0-9_.+-]*\.(?:conda|tar\.bz2)")
 MICROMAMBA = {
     "url": CHANNEL + "linux-64/micromamba-2.9.0-0.tar.bz2",
     "sha256": "8761c382127e6363bd9e0a2451aa3ef9"
@@ -69,8 +81,9 @@ def lock_entries(text: str) -> dict:
         url, sep, md5 = line.partition("#")
         if not explicit or not sep:
             raise EnvError(f"not an explicit, hashed lock line: {line!r}")
-        if not url.startswith(CHANNEL):
-            raise EnvError(f"{url}: only conda-forge over https is admitted")
+        if not PACKAGE_URL.fullmatch(url):
+            raise EnvError(f"{url}: only conda-forge over https is admitted, "
+                           "as one package file in a platform directory")
         if len(md5) != 32 or any(c not in "0123456789abcdef" for c in md5):
             raise EnvError(f"{url}: md5 {md5!r} is not 32 hex digits")
         if url in out:

@@ -5132,6 +5132,99 @@
    "mutations": [
     "tools/mutations/scientific_integrations.json: SX13"
    ]
+  },
+  {
+   "id": "AUD-158",
+   "title": "The FMU restored a serialized state with its bytes changed, and one it could never be in, where the acceptance campaign says a corrupted serialization is refused",
+   "severity": "P3",
+   "subsystem": "external models (the FMU)",
+   "files": [
+    {
+     "path": "integrations/fmi/thermal_rc2/thermal_rc2.c",
+     "lines": "fmi3SerializeFMUState, fmi3DeserializeFMUState"
+    },
+    {
+     "path": "integrations/fmi/fmpy_runner.py",
+     "lines": "state"
+    },
+    {
+     "path": "tools/fmi_acceptance.py",
+     "lines": "module docstring, P1_state"
+    }
+   ],
+   "behavior": "tools/fmi_acceptance.py says of FMI-P1 that 'a corrupted serialization must be refused', fmpy_runner.py that it 'must be refused, never restored', and the completion matrix's FMI row that it is. The FMU's deserializer checked the size, the magic, the version, the phase, the substep count and that five of the thirteen values were finite; the serialization carried no checksum. The runner changed the first byte alone, the magic, and the campaign recorded the answer as corrupt_serialization_refused. Called through ctypes, the built binary restored 108 of the 120 states with one byte XORed with 0x01, and 106 for 0x80 and for 0xFF; with 0x01, 79 ran on to other outputs. A state whose capacity C1 was set to -500 was restored and ran on to T1 = -390070 K: the parameters, which the FMU checks when it leaves initialisation and lets nobody change after, were never checked on the way back in.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76); a record states what was done and no more.",
+   "mechanism": "A refusal tested on the one byte that a magic number guards, and no integrity check over the rest. Found reading thermal_rc2.c in full against the runner's check, and confirmed by calling the built binary through ctypes.",
+   "reproduction": "tests/test_harness_integrations.py::test_an_fmu_state_changed_in_any_byte_is_refused and test_an_fmu_state_the_fmu_could_not_be_in_is_refused, failing at cd85346",
+   "observed": "At cd85346, the binary restored 320 of the 360 states with one byte changed (108, 106 and 106 for XOR 0x01, 0x80 and 0xFF), and each of the four states it could not be in.",
+   "expected": "Every state with a byte changed is refused, and a state with a value the FMU could not hold is refused even when its checksum is right.",
+   "correction": "The serialization (version 2) ends with a CRC-32 of its bytes, as zlib computes it, checked before anything is read: a change confined to four consecutive bytes is always refused, a wider one missed with probability about 2^-32. All thirteen values must be finite, and a state past initialisation must pass the parameter check the FMU applies when it leaves initialisation. The runner changes every byte in turn and reports which the FMU restored, and the campaign records that list.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_an_fmu_state_changed_in_any_byte_is_refused",
+    "tests/test_harness_integrations.py::test_an_fmu_state_the_fmu_could_not_be_in_is_refused"
+   ],
+   "residual_risk": "The checksum finds corruption, not forgery: a state rewritten with its CRC recomputed is restored if the FMU could be in it. The runner's every-byte check runs only where the FMI runtime does, in the hosted integration jobs.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/harness_integrations.json: HI_FS1 to HI_FS4"
+   ]
+  },
+  {
+   "id": "AUD-159",
+   "title": "The FMU build filed whatever the host's compiler made under binaries/x86_64-linux and recorded that platform",
+   "severity": "P3",
+   "subsystem": "external models (the FMU build)",
+   "files": [
+    {
+     "path": "tools/fmi_build.py",
+     "lines": "module docstring, build, binary_platform"
+    }
+   ],
+   "behavior": "tools/fmi_build.py packs the compiler's output as binaries/x86_64-linux/thermal_rc2.so and returns a build record with platform x86_64-linux, a constant. It never read the binary: on an aarch64 or macOS host the archive would file an aarch64 ELF or a Mach-O as an x86-64 one, against FMI 3.0's platform tuples, and the record, which fmu_bundle copies into a result's provenance, would state a platform the bytes are not for. The boundary reads x86_64-linux only, and checks the member's presence, not its bytes. Every build here and on the hosted runners is on x86-64 Linux, so no record made is wrong.",
+   "invariant": "A record states what was done and no more.",
+   "mechanism": "A platform written as a constant where the bytes decide it. Found reading fmi_build.py in full.",
+   "reproduction": "tests/test_harness_integrations.py::test_a_binary_for_another_platform_is_not_packed_as_x86_64_linux, failing at cd85346 in both cases",
+   "observed": "At cd85346, the build packed the stand-in compiler's aarch64 ELF and its Mach-O as binaries/x86_64-linux/thermal_rc2.so and recorded platform x86_64-linux for each.",
+   "expected": "The build refuses a binary that is not an x86-64 ELF shared object, and packs nothing.",
+   "correction": "binary_platform reads the ELF header -- class, data, type and machine -- and build refuses anything but a 64-bit little-endian x86-64 shared object before it packs; the docstring says why.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_a_binary_for_another_platform_is_not_packed_as_x86_64_linux"
+   ],
+   "residual_risk": "An x86-64 ELF built for another operating system with the same header would pass; the boundary and fmpy are where it would then fail.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/harness_integrations.json: HI_BP1 and HI_BP2"
+   ]
+  },
+  {
+   "id": "AUD-160",
+   "title": "The FEniCSx lock admitted a package URL that leaves conda-forge by a dot-segment, where only conda-forge over https is admitted",
+   "severity": "P3",
+   "subsystem": "external models (the FEniCSx environment)",
+   "files": [
+    {
+     "path": "tools/fenicsx_env.py",
+     "lines": "module docstring, PACKAGE_URL, lock_entries"
+    }
+   ],
+   "behavior": "tools/fenicsx_env.py says each lock line names a package 'from conda-forge over https', and check-lock prints 'each from conda-forge'. lock_entries admitted any URL that starts with https://conda.anaconda.org/conda-forge/, so 'conda-forge/../bioconda/linux-64/x.conda' and 'conda-forge/%2e%2e/bioconda/...' were admitted. curl (8.5.0 here) sent the first as a request for /bioconda/linux-64/x.conda: libcurl removes dot-segments by default, and micromamba downloads through libcurl. The second is left to the server to read. A package from another channel would still have to match the md5 in the lock and the sha256 in the record, both committed, so the rule that fails is the channel the lock says it is limited to. The committed lock's 128 URLs are each one package file under conda-forge/linux-64 or noarch.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76).",
+   "mechanism": "A prefix test standing in for a URL's meaning, which a client computes after normalising the path. Found reading fenicsx_env.py in full, and the request shown against a local server.",
+   "reproduction": "tests/test_harness_integrations.py::test_a_lock_line_outside_the_policy_is_refused, failing at cd85346 in the two new cases",
+   "observed": "At cd85346, both lines were admitted.",
+   "expected": "A lock line is refused unless its URL is one package file in a conda-forge platform directory.",
+   "correction": "PACKAGE_URL is the one form a lock line's URL may take: the channel, a platform directory, one package file ending .conda or .tar.bz2. lock_entries refuses any other, and the module docstring says why.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_a_lock_line_outside_the_policy_is_refused"
+   ],
+   "residual_risk": "The form names the channel, not who controls it: a package conda-forge itself serves is admitted on its hashes, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/harness_integrations.json: FE1, re-anchored, and FE11"
+   ]
   }
  ]
 }

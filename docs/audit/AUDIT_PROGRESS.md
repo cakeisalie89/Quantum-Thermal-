@@ -10982,3 +10982,166 @@ Each of this pass's changes was written and reviewed as a diff.
   allows.
 - The OpenMDAO case ran without OpenMDAO, which is not installed here; the
   hosted full leg runs it.
+
+### Stage 5, fifty-fourth pass: the FMU's state and build, and the FEniCSx lock (AUD-158 to AUD-160)
+
+The risk-ordered reading follows the FMU from the boundary the
+fifty-second pass fixed to what it is made of -- its C source, the build
+that compiles and packs it, and the tests that hold both -- and then the
+other external runtime, the FEniCSx environment: its builder, its
+runner and its acceptance campaign. It found AUD-158 to AUD-160, each
+fixed, each latent: no record made is wrong.
+
+Hosted CI at cd85346, the fifty-third pass's commit, was running when
+these records were written: 19 of its 42 check runs had completed by 01:58
+UTC on 10 December, each passed. At 02c7966, the fifty-second's, all 44
+completed and passed, read at 22:43 on 9 December, every workflow run
+passing on its first attempt; at 396a907, the fifty-first's, likewise,
+read at 22:43. Gate I is met at both, as at b5d32f6, 2ab6f84, 6f9eeed,
+86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8,
+c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc; at
+cd85346 it is not claimed.
+
+**AUD-158 (P3), fixed.** `tools/fmi_acceptance.py` says of FMI-P1 that
+"a corrupted serialization must be refused", the runner that it "must be
+refused, never restored", and the completion matrix's FMI row that it is.
+
+- The FMU's deserializer checked the size, the magic, the version, the
+  phase, the substep count, and that five of its thirteen values were
+  finite. The serialization carried no checksum.
+- The runner changed the first byte alone, which the magic guards, and the
+  campaign recorded the answer as `corrupt_serialization_refused`.
+- Called through ctypes, the built binary restored 108 of the 120 states
+  with one byte XORed with 0x01, and 106 for 0x80 and for 0xFF. With 0x01,
+  79 of them ran on to other outputs.
+- A state with its capacity C1 set to -500 was restored and ran on to
+  T1 = -390070 K. The FMU checks its parameters when it leaves
+  initialisation and lets nobody change them after, but never on the way
+  back in.
+
+The serialization, now version 2, ends with a CRC-32 of its bytes, as
+zlib computes it, checked before anything is read. A change confined to
+four consecutive bytes is always refused: of 89,778 bursts of up to 32
+bits, the trailer's included, checked against zlib's CRC-32 here, none
+went undetected. All thirteen values must be
+finite, and a state past initialisation must pass the parameter check the
+FMU applies when it leaves initialisation. The runner now changes every
+byte in turn and reports which the FMU restored.
+
+The tests in `tests/test_harness_integrations.py` call the built binary
+through ctypes, since the FMI runtime is absent here: every byte changed
+three ways, and four states the FMU could not be in, sealed with a right
+checksum.
+At cd85346 the binary restored 320 of the 360 changed states -- 108,
+106 and 106 for the three changes -- and each of the four it could not
+be in.
+A control, a state given back as bytes running on
+to the outputs reached directly, passed there.
+
+**AUD-159 (P3), fixed.** `tools/fmi_build.py` packs the compiler's output
+as `binaries/x86_64-linux/thermal_rc2.so` and records the platform
+x86_64-linux, a constant.
+
+- It never read the binary. On an aarch64 or macOS host the archive would
+  file an aarch64 ELF or a Mach-O as an x86-64 one, against FMI 3.0's
+  platform tuples.
+- The record, which `fmu_bundle` copies into a result's provenance, would
+  state a platform the bytes are not for.
+- The boundary reads x86_64-linux only and checks that the member is
+  there, not what it is.
+- Every build here and on the hosted runners is on x86-64 Linux, so no
+  record made is wrong.
+
+`binary_platform` now reads the ELF header (class, data, type and
+machine), and the build refuses anything but a 64-bit little-endian x86-64
+shared object before it packs. A test gives the build a stand-in compiler
+that makes an aarch64 ELF, and one that makes a Mach-O;
+at cd85346 the build packed each as an x86_64-linux binary and recorded
+that platform.
+
+**AUD-160 (P3), fixed.** `tools/fenicsx_env.py` says each lock line names
+a package "from conda-forge over https", and `check-lock` prints "each
+from conda-forge". `lock_entries` admitted any URL that starts with the
+channel's.
+
+- `conda-forge/../bioconda/linux-64/x.conda` and
+  `conda-forge/%2e%2e/bioconda/...` were admitted.
+- curl (8.5.0 here) sent the first, to a local server, as a request for
+  `/bioconda/linux-64/x.conda`: libcurl removes dot-segments by default,
+  and micromamba downloads through it. The second is left to the server.
+- A package from another channel would still have to match the md5 in
+  the lock and the sha256 in the record, both committed. What fails is
+  the channel rule the lock states.
+- The committed lock's 128 URLs are each one package file under
+  `conda-forge/linux-64` or `noarch`.
+
+`PACKAGE_URL` is now the one form a lock line's URL may take: the
+channel, a platform directory, one package file ending `.conda` or
+`.tar.bz2`.
+Two cases in the lock test give the two URLs; at cd85346 each was
+admitted.
+
+**Mutations.** In `harness_integrations`:
+
+- HI_FS1 restores a state without checking its CRC, and HI_FS2 writes no
+  CRC;
+- HI_FS3 restores a stepping state without the parameter check, and
+  HI_FS4 one with an infinite input;
+- HI_BP1 packs any binary as x86_64-linux, and HI_BP2 takes any ELF
+  machine for x86-64;
+- FE11 puts the channel-prefix test back, and FE1, which admits any
+  channel, is re-anchored on the line AUD-160's correction rewrote.
+
+HI_FS1 to HI_FS4 change the C source, which the tests compile; each
+compiles with the build's flags, warnings as errors. The spec carries a
+measured weight, so the shard plan does not move.
+
+**Mutation runs.** On this pass's code, `harness_integrations` was run
+whole and killed 43 of 43 in 615 seconds, from 01:47:26 to 01:57:41 UTC on
+10 December.
+
+- HI_FS1 was killed by the test that a state changed in any byte is
+  refused, and HI_FS2 by the control, a state given back as bytes running
+  on: with no CRC written, the FMU restores none.
+- HI_FS3 was killed by the state with a negative capacity, and HI_FS4 by
+  the one with an infinite heat input.
+- HI_BP1 and HI_BP2 were killed by the stand-in compiler's aarch64 ELF.
+- FE11 was killed by the lock line with a dot-segment, and FE1,
+  re-anchored, by the line from another host.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the spec, verified by re-hashing.
+
+**Read.** In full at 396a907, each the same blob at cd85346:
+
+- `integrations/fmi/thermal_rc2/thermal_rc2.c`, where AUD-158 was found;
+- `tools/fmi_build.py`, where AUD-159 was found;
+- `tests/test_harness_integrations.py`, which this pass extends;
+- `tools/fenicsx_env.py`, where AUD-160 was found;
+- `integrations/fenicsx/runner.py`, with no defect: its energy terms are
+  the Crank-Nicolson balance exactly, step by step;
+- `tools/fenicsx_acceptance.py`. Its docstring lists "every mesh digest"
+  under provenance; the transient study's interval meshes, fixed by the
+  cell counts the report states, carry none. Noted, not changed;
+- the FEniCSx lock and its sha256 record, checked as data: each URL in
+  the new form, the two files naming the same packages with the same
+  md5s.
+
+`integrations/fmi/fmpy_runner.py`, `tools/fmi_acceptance.py` and
+`tools/mutations/harness_integrations.json`, read in full by the
+fifty-second pass, are changed here and were reviewed as diffs. The
+vendored FMI headers match the hashes `SOURCE.json` records; they were
+not compared with the upstream release and are not marked read.
+
+Each of this pass's changes was written and reviewed as a diff.
+
+**What is not established.**
+
+- The runner's every-byte check has not run here: it runs where the FMI
+  runtime does, in the hosted integration jobs.
+- The checksum finds corruption, not forgery. A state rewritten with its
+  CRC recomputed is restored if the FMU could be in it.
+- An x86-64 ELF built for another operating system, with the same header,
+  would pass the build's check.
+- micromamba itself was not run with a dot-segment URL here; what it
+  would request is libcurl's default, shown with curl.

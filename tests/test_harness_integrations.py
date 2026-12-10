@@ -15,8 +15,10 @@ import json
 import math
 import os
 import shutil
+import struct
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -444,6 +446,12 @@ def test_the_committed_lock_and_its_sha256_record_agree():
 
 @pytest.mark.parametrize("line, why", [
     ("https://example.org/linux-64/x-1-0.conda#" + "0" * 32, "conda-forge"),
+    # AUD-160: each starts with the channel; curl sends the first to
+    # /bioconda/linux-64/x-1-0.conda, and the second is the server's to read
+    ("https://conda.anaconda.org/conda-forge/../bioconda/linux-64/"
+     "x-1-0.conda#" + "0" * 32, "conda-forge"),
+    ("https://conda.anaconda.org/conda-forge/%2e%2e/bioconda/linux-64/"
+     "x-1-0.conda#" + "0" * 32, "conda-forge"),
     ("https://conda.anaconda.org/conda-forge/linux-64/x-1-0.conda",
      "explicit, hashed"),
     ("https://conda.anaconda.org/conda-forge/linux-64/x-1-0.conda#xyz",
@@ -545,6 +553,32 @@ def test_a_modified_vendored_header_stops_the_build(tmp_path, monkeypatch):
     monkeypatch.setattr(FBUILD, "HEADERS", hdr)
     with pytest.raises(FBUILD.BuildError, match="fmi3Functions.h"):
         FBUILD.check_headers()
+
+
+@pytest.mark.parametrize("made", [
+    b"\x7fELF\x02\x01\x01" + bytes(9) + b"\x03\x00\xb7\x00" + bytes(44),
+    b"\xcf\xfa\xed\xfe" + bytes(60),
+], ids=["an_aarch64_elf", "a_mach_o"])
+def test_a_binary_for_another_platform_is_not_packed_as_x86_64_linux(
+        tmp_path, monkeypatch, made):
+    """AUD-159: the build filed whatever the host's compiler made under
+    binaries/x86_64-linux and recorded that platform, so on another host
+    the archive and its record would say what the bytes are not. A
+    stand-in compiler makes another platform's binary; the real one makes
+    an x86-64 ELF, which the test above packs."""
+    made_file = tmp_path / "made.bin"
+    made_file.write_bytes(made)
+    cc = tmp_path / "bin" / "cc"
+    cc.parent.mkdir()
+    cc.write_text('#!/bin/sh\n'
+                  'if [ "$1" = --version ]; then echo stand-in; exit 0; fi\n'
+                  'while [ $# -gt 0 ] && [ "$1" != -o ]; do shift; done\n'
+                  f'cat "{made_file}" > "$2"\n')
+    cc.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{cc.parent}{os.pathsep}{os.environ['PATH']}")
+    with pytest.raises(FBUILD.BuildError, match="no x86-64 ELF"):
+        FBUILD.build(tmp_path / "fmu")
+    assert not (tmp_path / "fmu" / "thermal_rc2.fmu").exists()
 
 
 @needs_cc
@@ -695,6 +729,159 @@ def test_the_fmu_state_restores_exactly_and_refuses_bad_steps(fmu_build):
     assert st["corrupt_serialization_refused"]
     ref = F.run_runner({"kind": "refusals", "fmu": rec["fmu"]}, exe=exe)
     assert all(ref["refused"].values()), ref["refused"]
+
+
+# ---- the FMU's serialized state, called through ctypes (AUD-158) ---------
+# fmpy runs the FMU in a runtime of its own, absent here; these tests call
+# the built binary's FMI 3.0 functions directly, so what the FMU itself
+# restores is held without it.
+
+_FMI_OUTPUTS = (0, 9, 10, 11, 12)  # time, T1, T2, E_in, E_out
+
+
+class _Binary:
+    """One instance of the built thermal_rc2 binary under the model's
+    defaults, stepped at 60 s from t = 0."""
+
+    def __init__(self, so: Path, token: bytes):
+        import ctypes as C
+        self.C = C
+        lib = self.lib = C.CDLL(str(so))
+        B, D, U32, SZ, P = (C.c_bool, C.c_double, C.c_uint32, C.c_size_t,
+                            C.c_void_p)
+        U8 = C.POINTER(C.c_uint8)
+        for name, res, args in (
+                ("fmi3InstantiateCoSimulation", P,
+                 [C.c_char_p, C.c_char_p, C.c_char_p, B, B, B, B,
+                  C.POINTER(U32), SZ, P, P, P]),
+                ("fmi3EnterInitializationMode", C.c_int, [P, B, D, D, B, D]),
+                ("fmi3ExitInitializationMode", C.c_int, [P]),
+                ("fmi3DoStep", C.c_int, [P, D, D, B, C.POINTER(B),
+                                          C.POINTER(B), C.POINTER(B),
+                                          C.POINTER(D)]),
+                ("fmi3GetFloat64", C.c_int,
+                 [P, C.POINTER(U32), SZ, C.POINTER(D), SZ]),
+                ("fmi3GetFMUState", C.c_int, [P, C.POINTER(P)]),
+                ("fmi3SetFMUState", C.c_int, [P, P]),
+                ("fmi3FreeFMUState", C.c_int, [P, C.POINTER(P)]),
+                ("fmi3SerializedFMUStateSize", C.c_int,
+                 [P, P, C.POINTER(SZ)]),
+                ("fmi3SerializeFMUState", C.c_int, [P, P, U8, SZ]),
+                ("fmi3DeserializeFMUState", C.c_int,
+                 [P, U8, SZ, C.POINTER(P)]),
+                ("fmi3FreeInstance", None, [P])):
+            fn = getattr(lib, name)
+            fn.restype, fn.argtypes = res, args
+        self.i = lib.fmi3InstantiateCoSimulation(
+            b"test", token, None, False, False, False, False, None, 0, None,
+            None, None)
+        assert self.i
+        assert lib.fmi3EnterInitializationMode(self.i, False, 0.0, 0.0,
+                                               False, 0.0) == 0
+        assert lib.fmi3ExitInitializationMode(self.i) == 0
+
+    def outputs(self) -> list:
+        C, n = self.C, len(_FMI_OUTPUTS)
+        vr, v = (C.c_uint32 * n)(*_FMI_OUTPUTS), (C.c_double * n)()
+        assert self.lib.fmi3GetFloat64(self.i, vr, n, v, n) == 0
+        return list(v)
+
+    def step(self, n: int, h: float = 60.0) -> None:
+        C = self.C
+        for _ in range(n):
+            flags, last = [C.c_bool() for _ in range(3)], C.c_double()
+            assert self.lib.fmi3DoStep(
+                self.i, self.outputs()[0], h, False,
+                *(C.byref(f) for f in flags), C.byref(last)) == 0
+
+    def serialize(self) -> bytes:
+        C, lib = self.C, self.lib
+        state, size = C.c_void_p(), C.c_size_t()
+        assert lib.fmi3GetFMUState(self.i, C.byref(state)) == 0
+        assert lib.fmi3SerializedFMUStateSize(self.i, state,
+                                              C.byref(size)) == 0
+        buf = (C.c_uint8 * size.value)()
+        assert lib.fmi3SerializeFMUState(self.i, state, buf,
+                                         size.value) == 0
+        lib.fmi3FreeFMUState(self.i, C.byref(state))
+        return bytes(buf)
+
+    def restore(self, blob: bytes) -> bool:
+        """Deserialize the bytes and set the state; False if the FMU
+        refused them."""
+        C, lib = self.C, self.lib
+        state = C.c_void_p()
+        buf = (C.c_uint8 * len(blob)).from_buffer_copy(blob)
+        if lib.fmi3DeserializeFMUState(self.i, buf, len(blob),
+                                       C.byref(state)) != 0:
+            return False
+        assert lib.fmi3SetFMUState(self.i, state) == 0
+        lib.fmi3FreeFMUState(self.i, C.byref(state))
+        return True
+
+
+@pytest.fixture
+def fmu_binary(fmu_build):
+    rec, _, out = fmu_build
+    so = out / "thermal_rc2_called.so"
+    if not so.exists():
+        with zipfile.ZipFile(rec["fmu"]) as zf:
+            so.write_bytes(
+                zf.read(f"binaries/{FBUILD.PLATFORM}/thermal_rc2.so"))
+    b = _Binary(so, FB.describe(rec["fmu"]).instantiation_token.encode())
+    yield b
+    b.lib.fmi3FreeInstance(b.i)
+
+
+@needs_cc
+def test_a_restored_fmu_state_runs_on_as_the_state_it_was(fmu_binary):
+    """The control: a state saved at 1800 s and given back as bytes runs on
+    to the outputs the instance reached directly."""
+    fmu_binary.step(30)
+    blob = fmu_binary.serialize()
+    fmu_binary.step(30)
+    direct = fmu_binary.outputs()
+    assert fmu_binary.restore(blob)
+    fmu_binary.step(30)
+    assert fmu_binary.outputs() == direct
+
+
+@needs_cc
+def test_an_fmu_state_changed_in_any_byte_is_refused(fmu_binary):
+    """AUD-158: the FMU checked a serialized state's magic, version, phase
+    and substep count and five of its thirteen values. Of the 120 states
+    with one byte changed, 108 were restored, 79 running on to other
+    outputs; the runner's corruption, the first byte, was among the 12
+    refused. The state now ends with a CRC-32 of its bytes."""
+    fmu_binary.step(30)
+    blob = fmu_binary.serialize()
+    restored = [(k, flip) for flip in (0x01, 0x80, 0xFF)
+                for k in range(len(blob))
+                if fmu_binary.restore(blob[:k] + bytes([blob[k] ^ flip])
+                                      + blob[k + 1:])]
+    assert restored == []
+    assert fmu_binary.restore(blob)
+
+
+@needs_cc
+@pytest.mark.parametrize("offset, value", [
+    (16, -500.0), (32, 0.0), (48, math.nan), (64, math.inf)],
+    ids=["a_negative_C1", "a_zero_G12", "a_nan_T1_0", "an_infinite_Q"])
+def test_an_fmu_state_the_fmu_could_not_be_in_is_refused(fmu_binary, offset,
+                                                         value):
+    """AUD-158: past initialisation the parameters have passed the FMU's own
+    check and cannot change, and its inputs are finite. A state with a
+    negative capacity was restored and ran on to T1 = -390070 K. Sealed
+    with its checksum, such a state is still refused."""
+    fmu_binary.step(30)
+    body = bytearray(fmu_binary.serialize()[:-4])
+
+    def sealed(b: bytearray) -> bytes:
+        return bytes(b) + struct.pack("<I", zlib.crc32(b))
+
+    assert fmu_binary.restore(sealed(body))
+    body[offset:offset + 8] = struct.pack("<d", value)
+    assert not fmu_binary.restore(sealed(body))
 
 
 @needs_cc

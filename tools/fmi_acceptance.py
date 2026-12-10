@@ -12,7 +12,8 @@ in its own runtime. The campaign, every item measured:
   serialized bytes; continuing directly, from the restored memory state and
   from the deserialized bytes must give the SAME outputs at t_end (the same
   binary on the same input is deterministic, so equality is the claim, and
-  it is measured, not assumed); a corrupted serialization must be refused.
+  it is measured, not assumed); the serialization with any one of its
+  bytes changed must be refused, each byte in turn.
 * **FMI-P2 step semantics** -- a step from the wrong time, a non-positive
   step, a parameter set after initialisation, a non-finite input and a
   wrong instantiation token must each be refused by the FMU.
@@ -164,6 +165,7 @@ def campaign(work: Path, exe: str) -> dict:
         "from_bytes": st["from_bytes"],
         "serialized_bytes": st["serialized_bytes"],
         "corrupt_serialization_refused": st["corrupt_serialization_refused"],
+        "corruptions_restored": st["corruptions_restored"],
         "accepted": st["direct"] == st["from_memory"] == st["from_bytes"]
         and st["corrupt_serialization_refused"]}
     ref = F.run_runner({"kind": "refusals", "fmu": str(fmu)}, exe=exe)

@@ -26,6 +26,10 @@
  * fmi3SerializeFMUState) is the full dynamic state plus the communication
  * time; restoring it reproduces the trajectory exactly, because RK4 with a
  * fixed substep is a deterministic function of (state, inputs, step).
+ * Serialized state ends with a CRC-32 of its bytes, and a state is restored
+ * only if that checks and it is one the FMU could be in (AUD-158): a change
+ * confined to four consecutive bytes is always refused, a wider one missed
+ * with probability about 2^-32. The checksum finds corruption, not forgery.
  */
 #include <math.h>
 #include <stdarg.h>
@@ -87,9 +91,10 @@ typedef struct {
 } SavedState;
 
 #define SERIAL_MAGIC 0x52433246u  /* "RC2F" */
-#define SERIAL_VERSION 1u
-/* magic, version, phase, n_sub, then 13 doubles */
-#define SERIAL_SIZE (4 * sizeof(uint32_t) + 13 * sizeof(double))
+#define SERIAL_VERSION 2u
+/* magic, version, phase, n_sub, then 13 doubles, then the CRC-32 of them */
+#define SERIAL_BODY (4 * sizeof(uint32_t) + 13 * sizeof(double))
+#define SERIAL_SIZE (SERIAL_BODY + sizeof(uint32_t))
 
 static void logf_(Instance *c, fmi3Status st, const char *cat,
                   const char *fmt, ...) {
@@ -104,8 +109,20 @@ static void logf_(Instance *c, fmi3Status st, const char *cat,
 
 static int finite_positive(double x) { return isfinite(x) && x > 0.0; }
 
-static fmi3Status check_parameters(Instance *c) {
-    Model *m = &c->m;
+/* CRC-32 as zlib computes it (reflected, polynomial 0xEDB88320) */
+static uint32_t crc32_of(const fmi3Byte *p, size_t n) {
+    uint32_t crc = 0xFFFFFFFFu;
+    size_t i;
+    int k;
+    for (i = 0; i < n; i++) {
+        crc ^= p[i];
+        for (k = 0; k < 8; k++)
+            crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+static fmi3Status check_parameters(Instance *c, const Model *m) {
     if (!finite_positive(m->C1) || !finite_positive(m->C2) ||
         !finite_positive(m->G12) || !finite_positive(m->G2a)) {
         logf_(c, fmi3Error, "logStatusError",
@@ -268,7 +285,7 @@ fmi3Status fmi3EnterInitializationMode(fmi3Instance instance,
 fmi3Status fmi3ExitInitializationMode(fmi3Instance instance) {
     Instance *c = (Instance *)instance;
     if (c->phase != ST_INIT) return fmi3Error;
-    if (check_parameters(c) != fmi3OK || check_inputs(c) != fmi3OK)
+    if (check_parameters(c, &c->m) != fmi3OK || check_inputs(c) != fmi3OK)
         return fmi3Error;
     c->m.T1 = c->m.T1_0;
     c->m.T2 = c->m.T2_0;
@@ -518,6 +535,7 @@ fmi3Status fmi3SerializeFMUState(fmi3Instance instance,
     put_f64(&p, m->Q); put_f64(&p, m->Tamb); put_f64(&p, m->t);
     put_f64(&p, m->T1); put_f64(&p, m->T2); put_f64(&p, m->E_in);
     put_f64(&p, m->E_out);
+    put_u32(&p, crc32_of(serializedState, SERIAL_BODY));
     return fmi3OK;
 }
 
@@ -526,12 +544,19 @@ fmi3Status fmi3DeserializeFMUState(fmi3Instance instance,
                                    size_t size, fmi3FMUState *FMUState) {
     Instance *c = (Instance *)instance;
     const fmi3Byte *p = serializedState;
+    const fmi3Byte *tail;
     SavedState tmp, *s;
     uint32_t phase, n_sub;
     if (size != SERIAL_SIZE || !serializedState) return fmi3Error;
+    tail = serializedState + SERIAL_BODY;
+    if (get_u32(&tail) != crc32_of(serializedState, SERIAL_BODY)) {
+        logf_(c, fmi3Error, "logStatusError",
+              "serialized state does not match its CRC-32");
+        return fmi3Error;
+    }
     if (get_u32(&p) != SERIAL_MAGIC || get_u32(&p) != SERIAL_VERSION) {
         logf_(c, fmi3Error, "logStatusError",
-              "serialized state is not a thermal_rc2 v1 state");
+              "serialized state is not a thermal_rc2 v2 state");
         return fmi3Error;
     }
     phase = get_u32(&p);
@@ -546,12 +571,19 @@ fmi3Status fmi3DeserializeFMUState(fmi3Instance instance,
     tmp.m.Tamb = get_f64(&p); tmp.m.t = get_f64(&p); tmp.m.T1 = get_f64(&p);
     tmp.m.T2 = get_f64(&p); tmp.m.E_in = get_f64(&p);
     tmp.m.E_out = get_f64(&p);
-    if (!isfinite(tmp.m.t) || !isfinite(tmp.m.T1) || !isfinite(tmp.m.T2) ||
+    if (!isfinite(tmp.m.C1) || !isfinite(tmp.m.C2) || !isfinite(tmp.m.G12) ||
+        !isfinite(tmp.m.G2a) || !isfinite(tmp.m.T1_0) ||
+        !isfinite(tmp.m.T2_0) || !isfinite(tmp.m.Q) || !isfinite(tmp.m.Tamb) ||
+        !isfinite(tmp.m.t) || !isfinite(tmp.m.T1) || !isfinite(tmp.m.T2) ||
         !isfinite(tmp.m.E_in) || !isfinite(tmp.m.E_out)) {
         logf_(c, fmi3Error, "logStatusError",
               "serialized state holds a non-finite value");
         return fmi3Error;
     }
+    /* past initialisation the parameters were checked and cannot change */
+    if ((tmp.phase == ST_STEP || tmp.phase == ST_TERMINATED) &&
+        check_parameters(c, &tmp.m) != fmi3OK)
+        return fmi3Error;
     s = (SavedState *)malloc(sizeof(SavedState));
     if (!s) return fmi3Error;
     *s = tmp;

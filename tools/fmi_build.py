@@ -8,7 +8,11 @@ first). The archive is written deterministically: members in a fixed order,
 a fixed timestamp, fixed permissions, so the same binary always packs to the
 same bytes. The BINARY is whatever this host's C compiler makes of the
 source: its bytes are recorded, with the compiler's identity and flags, and
-are not claimed to be reproducible across compilers.
+are not claimed to be reproducible across compilers. It must be an x86-64
+ELF shared object: the archive files it under ``binaries/x86_64-linux``,
+the one platform the boundary reads, and the record states that platform,
+so another compiler's output is refused, not filed as what it is not
+(AUD-159).
 
 ``--fault`` builds a deliberately WRONG variant (the conductance G12 used in
 the dynamics is 10 % off what the description declares): a negative control
@@ -23,6 +27,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -44,6 +49,18 @@ class BuildError(RuntimeError):
 
 def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
+
+
+def binary_platform(binary: bytes) -> str | None:
+    """``x86_64-linux`` for a 64-bit little-endian x86-64 ELF shared object,
+    which is what a Linux x86-64 compiler makes with ``-shared``; None for
+    anything else. Read from the ELF header: class, data, type, machine."""
+    if len(binary) < 20 or binary[:4] != b"\x7fELF":
+        return None
+    e_type, e_machine = struct.unpack_from("<HH", binary, 16)
+    if (binary[4], binary[5], e_type, e_machine) == (2, 1, 3, 62):
+        return PLATFORM
+    return None
 
 
 def check_headers() -> dict:
@@ -70,6 +87,10 @@ def build(out_dir: Path, *, fault: bool = False) -> dict:
         subprocess.run([cc, *flags, f"-I{HEADERS}", "-o", str(so),
                         str(SRC / "thermal_rc2.c"), "-lm"], check=True)
         binary = so.read_bytes()
+    if binary_platform(binary) != PLATFORM:
+        raise BuildError(f"{version!r} made no x86-64 ELF shared object, and "
+                         f"the archive would file it, and the record state "
+                         f"it, as {PLATFORM}")
     md = (SRC / "modelDescription.xml").read_bytes()
     members = [("modelDescription.xml", md),
                (f"binaries/{PLATFORM}/thermal_rc2.so", binary),

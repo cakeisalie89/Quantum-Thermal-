@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 569820,
-      "sha256": "141b5f7e45857699a78b4602d9ca7b7727a1023483eb5edda54fa3d8226fdc8e"
+      "size_bytes": 578024,
+      "sha256": "40d600e6e933754b96c20bb4dc04163a44d1fcd239019e2413c36714ffd1d310"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 82540,
-      "sha256": "c3f050cef1619d874689ffb7d7cbf978f6908ac6437dffd6354e0a441ab77217"
+      "size_bytes": 83539,
+      "sha256": "ff5aade1766f1dfa3acc43d3c2c09179208b2aedcaf493850be95643d2e1ad0b"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 543710,
-      "sha256": "1883784d779702546d5f81b1ef740de7d47713645860d6e953443f3c6d8de700"
+      "size_bytes": 551939,
+      "sha256": "931b44eea548c97d6a5628671facb0ac62c2ca233695ba51f16a1f2bdd7cd310"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 676889,
-      "sha256": "d8898791f996fc81fdaddbb8aa61d2ad75818a80c1ca6937579103d18306da29"
+      "size_bytes": 681288,
+      "sha256": "ad5ba528015e72e91452ba4a4a8c541843638f6b00530c9c99477f972a502134"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "ce7ad0429cff77d6d98c08bfd817538ff81de209d09128ab170bf5eb3f02ecaa"
+      "sha256": "7a56b9974b3b03005973101f5ec3a14a2411dcb350ffafc49496ab71b4dcc977"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 314702,
-      "sha256": "ba9e483959628e9f300ecd310752cb29e387f00c11c554c810c445df9610d75d"
+      "size_bytes": 314756,
+      "sha256": "237cb042eae83b0efa4c30073c6a8332366ef2267662fa56a3007a3abe772537"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -944,8 +944,8 @@
     },
     {
       "filename": "integrations/fmi/fmpy_runner.py",
-      "size_bytes": 6547,
-      "sha256": "64d1bf6a47e76a66b53a807ab48ca772f2ab7caa0dbfc010b35bc281652a60e8"
+      "size_bytes": 6897,
+      "sha256": "98f23a471f1115355dfa7b7c40314c4d99c2bb53e381ace9bfa5a58a9a9d0284"
     },
     {
       "filename": "integrations/fmi/runtime.lock",
@@ -959,8 +959,8 @@
     },
     {
       "filename": "integrations/fmi/thermal_rc2/thermal_rc2.c",
-      "size_bytes": 28492,
-      "sha256": "457379ee9965147abec280c7f9027192d98274be230c70f8b5d3356822b2e2e5"
+      "size_bytes": 30007,
+      "sha256": "ff431b31599f39cf0bdddb92275616ff7b6fe6c8070f5a44139319f974801518"
     },
     {
       "filename": "integrations/fmi/third_party/fmi3/LICENSE.txt",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "5295242f1d85aa60ac80e645a783cc71a3965de45c07d531e708348ade719086"
+      "sha256": "94cbf201da1b76dadc3050f831c706f74d6d88e78fdbf4dc6716891e1275ba27"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1919,8 +1919,8 @@
     },
     {
       "filename": "tests/test_harness_integrations.py",
-      "size_bytes": 32766,
-      "sha256": "48cd1570e68ef69d8ec64f00abac61f75373410689bde0b9f5ab86df7a6d9500"
+      "size_bytes": 40940,
+      "sha256": "f4fb2fbebd34058da0e81010bb5fc99a00f66868772d5fd11c308968e17ecb8e"
     },
     {
       "filename": "tests/test_harness_status.py",
@@ -2509,18 +2509,18 @@
     },
     {
       "filename": "tools/fenicsx_env.py",
-      "size_bytes": 9314,
-      "sha256": "c09242c1e86fa9acb76a448a6b8d1242163c187b7b618838730ff94950e7f0dd"
+      "size_bytes": 10025,
+      "sha256": "09c62a33dca031df076a8c6b24ac9531e01c8b7ff22b8d211a617672c77b972e"
     },
     {
       "filename": "tools/fmi_acceptance.py",
-      "size_bytes": 12461,
-      "sha256": "13b8941838428bd06791657fbdb7bd2585974b175bfd311d46c3b9619f8f192c"
+      "size_bytes": 12568,
+      "sha256": "e7bb59bc5047843c3180ac4f8ba0b8143020b84b61491db3004a0cfa5e0acb64"
     },
     {
       "filename": "tools/fmi_build.py",
-      "size_bytes": 4284,
-      "sha256": "d8dd90814820f17300fbff1895aae80a584e46fd1919f6601146a0f638646635"
+      "size_bytes": 5315,
+      "sha256": "f447349af0740af85382c85468a15d723c450a3b25f2ea29ea6eff410bf210c3"
     },
     {
       "filename": "tools/formal_check.py",
@@ -3014,8 +3014,8 @@
     },
     {
       "filename": "tools/mutations/harness_integrations.json",
-      "size_bytes": 12585,
-      "sha256": "d1f13f5d18eae909aa3deb51f26f4e872f49340c5da91aba47070a72ac8918ad"
+      "size_bytes": 15502,
+      "sha256": "094c373b845541e249122c64d555ebd856062c42ce16c47217a52a48daead9a5"
     },
     {
       "filename": "tools/mutations/harness_status.json",
