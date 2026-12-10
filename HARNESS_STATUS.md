@@ -25,12 +25,12 @@ Derived by `tools/harness_status.py` from `stack.json`, the completion matrix (e
 | ruff-mypy-pydantic | ADOPTED | R70 (COMPLETE, PREDATES) | NO |
 | salib | ADOPTED | R72 (COMPLETE, PREDATES) | NO |
 | slsa-sigstore | ADOPTED | R65 (COMPLETE, PREDATES) | NO |
-| snakemake | ADOPTED | R55 (COMPLETE, PREDATES), R69 (COMPLETE, COVERS) | NO |
+| snakemake | ADOPTED | R55 (COMPLETE, PREDATES), R69 (COMPLETE, PREDATES) | NO |
 | uv | ADOPTED | R56 (COMPLETE, COVERS) | yes |
 
 ## Completion matrix
 
-49 rows. By classification: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT 49. By hosted evidence: COVERS_CURRENT_IMPLEMENTATION 3, PREDATES_CURRENT_IMPLEMENTATION 46.
+49 rows. By classification: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT 49. By hosted evidence: COVERS_CURRENT_IMPLEMENTATION 2, PREDATES_CURRENT_IMPLEMENTATION 47.
 
 ## Audits
 
@@ -45,7 +45,7 @@ Derived by `tools/harness_status.py` from `stack.json`, the completion matrix (e
 * flagship_not_allocated_or_trained: holds
 * flagship_architecture_as_declared: holds
 
-## Unsatisfied (63)
+## Unsatisfied (64)
 
 * stack authority-substrate: ADOPTED
 * stack containers: ADOPTED
@@ -107,6 +107,7 @@ Derived by `tools/harness_status.py` from `stack.json`, the completion matrix (e
 * row R64: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 * row R65: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 * row R66: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
+* row R69: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 * row R70: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 * row R71: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps
 * row R72: COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT / PREDATES_CURRENT_IMPLEMENTATION / 0 gaps

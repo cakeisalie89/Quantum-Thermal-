@@ -19,11 +19,14 @@ specifications are written by hand, and tests/test_formal_conformance.py is
 what connects them to the code (trace replay, and the authority edge table
 compared edge for edge). See docs/formal/README.md.
 
-EACH PROPERTY IS SHOWN ABLE TO FAIL
+EACH BROKEN VARIANT IS SHOWN TO FAIL; NOT EVERY PROPERTY HAS ONE
 
 Every specification has a ``Bug`` constant selecting deliberately broken
 variants, and each variant must be refuted by the property it targets. An
-invariant no variant can violate is not shown to say anything.
+invariant no variant can violate is not shown to say anything, and some
+checked here have none: ``unrefuted`` derives them from ``MODELS`` and every
+command prints them. TLC checks them; nothing here shows a model in which
+they fail (AUD-163).
 
 WHAT IS RECORDED
 
@@ -69,9 +72,11 @@ TEMPORAL = "TEMPORAL"
 
 #: Each model: its constants (TLA+ expressions, bound through a generated
 #: MC module), what TLC checks, what each broken variant must violate, which
-#: variables a trace keeps, and how many simulated behaviours to record.
+#: of its properties are liveness (a liveness violation is recorded as
+#: TEMPORAL, not by name), which variables a trace keeps, and how many
+#: simulated behaviours to record.
 MODELS: tuple[dict[str, Any], ...] = (
-    {"spec": "AuthorityPromotion",
+    {"spec": "AuthorityPromotion", "liveness": (),
      "constants": {"Actors": '{"a1", "a2", "a3"}'},
      "invariants": ("TypeOK", "SeparationOfDuties",
                     "PromotedOnlyFromVerified",
@@ -84,7 +89,7 @@ MODELS: tuple[dict[str, Any], ...] = (
                   "withdrawn_policy": "PromotedUnderAPolicyInForce"},
      "observe": ("state", "proposer", "policy"),
      "simulate": (25, 10)},
-    {"spec": "LogAppend",
+    {"spec": "LogAppend", "liveness": ("EveryIntentRecorded",),
      "constants": {"Procs": '{"p1", "p2"}', "PerProc": "2", "MaxCrash": "1"},
      "invariants": ("ChainIntact", "NothingAfterATornLine", "NoDuplicate",
                     "Exclusive"),
@@ -95,7 +100,7 @@ MODELS: tuple[dict[str, Any], ...] = (
                   "no_idempotent_decide": "NoDuplicate",
                   "no_repair": TEMPORAL},
      "observe": (), "simulate": None},
-    {"spec": "InferenceBudget",
+    {"spec": "InferenceBudget", "liveness": ("EverySettled",),
      "constants": {"Reqs": '{"r1", "r2"}', "MaxAttempts": "2",
                    "Reserve_": "2", "Usage": "1", "Cap": "3", "MaxTime": "5"},
      "invariants": ("NeverOverspent", "AtMostOneOpen", "AtMostOneOK",
@@ -110,7 +115,7 @@ MODELS: tuple[dict[str, Any], ...] = (
                   "no_recovery": TEMPORAL},
      "observe": ("held", "now"),
      "simulate": (25, 25)},
-    {"spec": "CrashRetry",
+    {"spec": "CrashRetry", "liveness": ("ReachesAnOutcome",),
      "constants": {"Workers": '{"w1", "w2"}', "MaxAdversity": "2"},
      "invariants": ("OneTaskPerKey", "RecordedOnce",
                     "RecordedByTheLeaseHolder", "ExternalEffectsAtMostOnce"),
@@ -121,7 +126,7 @@ MODELS: tuple[dict[str, Any], ...] = (
                   "rerun_external": "ExternalEffectsAtMostOnce",
                   "no_recover": TEMPORAL},
      "observe": (), "simulate": None},
-    {"spec": "Invalidation",
+    {"spec": "Invalidation", "liveness": ("EventuallyConsistent",),
      "constants": {
          "Records": '{"r1", "r2", "r3", "r4", "r5"}',
          # r2 rests on r1, r3 on r2, r4 on r3; r5 on nothing. r3 is
@@ -141,7 +146,7 @@ MODELS: tuple[dict[str, Any], ...] = (
                   "overeager": "JustifiedStaleness"},
      "observe": ("origin", "st", "pending"),
      "simulate": (25, 14)},
-    {"spec": "ContextFreshness",
+    {"spec": "ContextFreshness", "liveness": (),
      "constants": {"MaxVersion": "3"},
      "invariants": ("DecidedOnlyWhenFresh",),
      "properties": (),
@@ -151,7 +156,7 @@ MODELS: tuple[dict[str, Any], ...] = (
                   "ignore_withdrawal": "DecidedOnlyWhenFresh"},
      "observe": ("version", "withdrawn", "contexts"),
      "simulate": (25, 10)},
-    {"spec": "WitnessQuorum",
+    {"spec": "WitnessQuorum", "liveness": (),
      "constants": {"Witnesses": '{"w1", "w2", "w3", "w4"}', "F": "1",
                    "Quorum": "3", "SmallQuorum": "2",
                    "Values": '{"a", "b"}', "MaxLen": "3"},
@@ -164,6 +169,24 @@ MODELS: tuple[dict[str, Any], ...] = (
      "observe": ("faulty", "witnessed"),
      "simulate": None},
 )
+
+
+def unrefuted() -> dict:
+    """Per specification, the properties it checks that no broken variant
+    targets: checked by TLC, and not shown able to fail. A liveness
+    violation is recorded as TEMPORAL, so a TEMPORAL variant stands for the
+    specification's liveness properties."""
+    out = {}
+    for model in MODELS:
+        hit = {v for v in model["variants"].values()
+               if v not in (PASS, TEMPORAL)}
+        if TEMPORAL in model["variants"].values():
+            hit |= set(model["liveness"])
+        left = [p for p in model["invariants"] + model["properties"]
+                if p not in hit]
+        if left:
+            out[model["spec"]] = left
+    return out
 
 
 class FormalError(Exception):
@@ -565,12 +588,15 @@ def main(argv=None) -> int:
                                  "docs/formal/results.json")
                 if _dump_compact(traces) != TRACES.read_text():
                     found.append("TLC's simulated traces differ from "
-                                 "docs/formal/traces.json")
+                                 "docs/formal/traces.jsonl")
     except FormalError as exc:
         print(f"formal_check: {exc}", file=sys.stderr)
         return 2
     for p in found:
         print(f"PROBLEM: {p}")
+    print("checked, and not shown able to fail (no broken variant targets "
+          "them): " + "; ".join(f"{s}: {', '.join(ps)}"
+                                for s, ps in unrefuted().items()))
     if not found:
         print(f"formal_check: {len(MODELS)} specifications, "
               f"{sum(len(m['variants']) for m in MODELS)} models, "

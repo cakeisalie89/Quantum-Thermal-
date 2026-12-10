@@ -112,6 +112,31 @@ def test_every_broken_variant_is_caught_and_every_model_explored():
                    if v != "none")
 
 
+def test_the_properties_no_variant_targets_are_named_and_not_claimed():
+    """AUD-163. formal_check's account said each property is shown able to
+    fail. Nine of the twenty-eight it checks have no broken variant that
+    targets them: derived from MODELS, printed, and named in the README's
+    "Not claimed", each one."""
+    left = F.unrefuted()
+    assert left == {
+        "AuthorityPromotion": ["TypeOK", "PromotedOnlyFromVerified",
+                               "TerminalIsFinal"],
+        "LogAppend": ["Exclusive"],
+        "InferenceBudget": ["AtMostOneOpen", "AtMostOneOK",
+                            "HeldIsTheLedger"],
+        "CrashRetry": ["RecordedOnce"],
+        "WitnessQuorum": ["TypeOK"]}
+    assert sum(len(m["invariants"] + m["properties"]) for m in F.MODELS) == 28
+    for m in F.MODELS:
+        assert set(m["liveness"]) <= set(m["properties"]), m["spec"]
+    readme = (ROOT / "docs" / "formal" / "README.md").read_text(
+        encoding="utf-8")
+    not_claimed = readme[readme.index("## Not claimed"):]
+    for name in {p for ps in left.values() for p in ps}:
+        assert f"`{name}`" in not_claimed, name
+    assert "EACH PROPERTY IS SHOWN ABLE TO FAIL" not in F.__doc__
+
+
 @pytest.mark.parametrize("text, want", [
     ('<<"a", 1, TRUE>>', ["a", 1, True]),
     ('{"b", "a"}', {"$set": ["a", "b"]}),

@@ -177,10 +177,10 @@
   {
    "@id": "docs/harness_status.json",
    "@type": "File",
-   "contentSize": "19735",
+   "contentSize": "19909",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "08a160270a5bd756723bcad4306a45c8c346ca2205411a22b998d9f39d7115b9"
+   "sha256": "a4741d04593763f51789f7387e2f508eff6f5fd9c986afaaefbb1c4f8b2e54bd"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -273,10 +273,10 @@
     "File",
     "SoftwareSourceCode"
    ],
-   "contentSize": "27490",
+   "contentSize": "30127",
    "description": "the end-to-end demonstration, proposal to decision, with its negative twin",
    "name": "harness_demo.py",
-   "sha256": "3f2f49a01374ff79dcff47677dfebc329de1e440dc9b8a99f7e508d059b3d1aa"
+   "sha256": "66dd58209906a8d780ee2261a182a1211b0f2889ef5fea49aac84bcc3e5b7605"
   },
   {
    "@id": "uv.lock",

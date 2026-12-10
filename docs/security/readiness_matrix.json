@@ -491,7 +491,7 @@
   {
    "id": "DEMO-1",
    "capability": "end-to-end demonstration: proposal, policy and capability, model run, independent check, HDF5 and provenance, authority decision, reconstruction, a release candidate built and verified, hostile inputs refused",
-   "status": "HOSTED_TESTED",
+   "status": "IMPLEMENTED",
    "tests": [
     "tests/test_harness_demo.py"
    ],
@@ -499,13 +499,13 @@
     "tools/mutations/harness_demo.json"
    ],
    "ledger": "D-2026-150",
-   "note": "the live signing provider is UNTESTED in the demonstration (the hosted supply-chain job carries it)",
+   "note": "the live signing provider is UNTESTED in the demonstration (the hosted supply-chain job carries it). Returned to IMPLEMENTED by the PR #17 audit's fifty-sixth pass (AUD-164): tools/harness_demo.py changed, so the hosted runs at 40440ce no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
    "implementation": [
     "tools/harness_demo.py",
     "tools/supply_chain.py",
     "tools/offline_verify.py"
    ],
-   "hosted": {
+   "hosted_before": {
     "commit": "40440ced49c5e47d201c0fd039fe5774c2f4443f",
     "runs": [
      "39092564444",

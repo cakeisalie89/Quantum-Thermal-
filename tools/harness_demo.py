@@ -235,15 +235,23 @@ def reconstruction(log_path: Path, ev_dir: Path) -> dict:
             "events_replayed": sub.events_replayed}
 
 
+def _crate_files(base: Path) -> list:
+    return sorted(p for p in base.rglob("*") if p.is_file()
+                  and p.suffix in (".h5", ".fmu", ".json")
+                  and p.name != "ro-crate-metadata.json")
+
+
 def crate(base: Path, report: dict) -> dict:
-    """An RO-Crate 1.1 of the demonstration's files: packaging only."""
-    files = sorted(p for p in base.rglob("*") if p.is_file()
-                   and p.suffix in (".h5", ".fmu", ".json")
-                   and p.name != "ro-crate-metadata.json")
+    """An RO-Crate 1.1 of the demonstration's files: packaging only. Its
+    context is the repository crate's, which defines the ``sha256`` each file
+    carries (D-2026-122), and the crate is checked as written, read back from
+    disk (AUD-164)."""
+    import ro_crate_tools as RT
+    files = _crate_files(base)
     parts = [{"@id": str(p.relative_to(base)), "@type": "File",
               "name": p.name, "sha256": _sha_file(p),
               "contentSize": str(p.stat().st_size)} for p in files]
-    meta = {"@context": "https://w3id.org/ro/crate/1.1/context",
+    meta = {"@context": RT.CONTEXT,
             "@graph": [
                 {"@id": "ro-crate-metadata.json", "@type": "CreativeWork",
                  "about": {"@id": "./"},
@@ -273,10 +281,61 @@ def crate(base: Path, report: dict) -> dict:
     out = base / "ro-crate-metadata.json"
     out.write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n",
                    encoding="utf-8")
-    problems = [p["@id"] for p in parts
-                if _sha_file(base / p["@id"]) != p["sha256"]]
+    problems = crate_problems(base, json.loads(out.read_text(
+        encoding="utf-8")))
     return {"path": str(out.relative_to(ROOT)), "files": len(parts),
             "problems": problems, "sha256": _sha_file(out)}
+
+
+def crate_problems(base: Path, doc) -> list:
+    """What is wrong with a crate of the demonstration as written: a key no
+    context defines, which RO-Crate 1.1's compacted form does not allow; a
+    descriptor not about the root or not conforming to RO-Crate 1.1; a file
+    it lists that is not the file on disk; a file of the demonstration it
+    leaves out. The check this replaces compared each file's digest with the
+    digest computed a moment before, and could not fail (AUD-164)."""
+    import ro_crate_tools as RT
+    if not isinstance(doc, dict) or not isinstance(doc.get("@graph"), list):
+        return ["the crate is not a JSON-LD document with a @graph"]
+    ctx = doc.get("@context")
+    ctx = ctx if isinstance(ctx, list) else [ctx]
+    local = {k for c in ctx if isinstance(c, dict) for k in c}
+    undefined: set = set()
+
+    def keys(o) -> None:
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if not k.startswith("@") and k not in RT.CONTEXT_TERMS \
+                        and k not in local:
+                    undefined.add(k)
+                keys(v)
+        elif isinstance(o, list):
+            for x in o:
+                keys(x)
+    keys(doc["@graph"])
+    problems = []
+    if undefined:
+        problems.append(f"keys no context defines: {sorted(undefined)}")
+    by = {e.get("@id"): e for e in doc["@graph"] if isinstance(e, dict)}
+    desc = by.get("ro-crate-metadata.json") or {}
+    if (desc.get("about") or {}).get("@id") != "./" \
+            or (desc.get("conformsTo") or {}).get("@id") != RT.SPEC:
+        problems.append("the metadata descriptor is not about the root, "
+                        "conforming to RO-Crate 1.1")
+    listed = sorted(str(p.get("@id")) for p in
+                    (by.get("./") or {}).get("hasPart", [])
+                    if isinstance(p, dict))
+    held = sorted(str(p.relative_to(base)) for p in _crate_files(base))
+    if listed != held:
+        problems.append(f"the crate lists {listed}; the demonstration "
+                        f"holds {held}")
+    for rid in listed:
+        ent, f = by.get(rid) or {}, base / rid
+        if not f.is_file() or ent.get("sha256") != _sha_file(f) \
+                or ent.get("contentSize") != str(f.stat().st_size):
+            problems.append(f"{rid}: the crate does not state the file on "
+                            "disk")
+    return problems
 
 
 def release_leg(base: Path) -> dict:

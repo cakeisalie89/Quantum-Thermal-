@@ -1130,7 +1130,11 @@ def test_the_fuzz_staleness_guard_leaves_an_honest_claim_alone():
 #: AUD-157, scientific/integrations/vtk_export.py, usd_export.py and
 #: openmdao_doe.py, cited by R72), which predates them until the
 #: evidence commit after hosted CI.
-EXPECTED_EVIDENCE_COVERS = 3
+#: 3 -> 2 when the demonstration's crate came to use a context that
+#: defines the digest term it keys each file by, and to be checked as
+#: written (AUD-164, tools/harness_demo.py, cited by R69), which
+#: predates it until the evidence commit after hosted CI.
+EXPECTED_EVIDENCE_COVERS = 2
 
 
 def test_the_shipped_matrix_reports_its_evidence_axis_honestly():

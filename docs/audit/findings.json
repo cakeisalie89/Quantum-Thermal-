@@ -5284,6 +5284,67 @@
    "mutations": [
     "tools/mutations/verification_helpers.json: GM1 to GM4"
    ]
+  },
+  {
+   "id": "AUD-163",
+   "title": "tools/formal_check.py said each property it checks is shown able to fail; nine of the twenty-eight have no broken variant that targets them",
+   "severity": "P3",
+   "subsystem": "formal models (the TLA+ checker)",
+   "files": [
+    {
+     "path": "tools/formal_check.py",
+     "lines": "module docstring, MODELS, unrefuted, main"
+    },
+    {
+     "path": "docs/formal/README.md",
+     "lines": "Not claimed"
+    }
+   ],
+   "behavior": "The checker's account is headed 'EACH PROPERTY IS SHOWN ABLE TO FAIL', and says an invariant no variant can violate is not shown to say anything. Its seven models check twenty-eight invariants and properties with thirty-three runs, and no broken variant targets nine of them: TypeOK in AuthorityPromotion and WitnessQuorum, PromotedOnlyFromVerified and TerminalIsFinal, Exclusive, AtMostOneOpen, AtMostOneOK and HeldIsTheLedger, and RecordedOnce. Nothing in the tool or its tests counted them. The formal README claims only that every broken variant fails on the property it targets, which holds.",
+   "invariant": "A record states what was done and no more.",
+   "mechanism": "A heading that generalises from the variants to the properties, with nothing that derives the difference. Found reading formal_check.py in full against its MODELS.",
+   "reproduction": "tests/test_formal_conformance.py::test_the_properties_no_variant_targets_are_named_and_not_claimed, failing at 56c2c97",
+   "observed": "At 56c2c97, the heading was in the tool's account, and nine of the twenty-eight properties had no variant targeting them, counted from MODELS with the liveness properties the README's table names.",
+   "expected": "The account says which properties no variant targets, as checked and not shown able to fail, and a test holds the list to MODELS.",
+   "correction": "Each model names its liveness properties, since a liveness violation is recorded as TEMPORAL rather than by name; unrefuted derives the properties no variant targets, every command prints them, the account's heading says not every property has a variant, and the README names the nine under what it does not claim. The verify message names docs/formal/traces.jsonl, the file it compares, where it named traces.json.",
+   "regression_tests": [
+    "tests/test_formal_conformance.py::test_the_properties_no_variant_targets_are_named_and_not_claimed"
+   ],
+   "residual_risk": "The nine are still not shown able to fail: a variant for each needs TLC, which was not run here.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/formal.json: FC11 to FC13"
+   ]
+  },
+  {
+   "id": "AUD-164",
+   "title": "The demonstration's RO-Crate keyed each file's digest by a term its context does not define, and its check compared each digest with the one it had just computed",
+   "severity": "P3",
+   "subsystem": "the end-to-end demonstration (its RO-Crate)",
+   "files": [
+    {
+     "path": "tools/harness_demo.py",
+     "lines": "crate, crate_problems"
+    }
+   ],
+   "behavior": "tools/harness_demo.py packages the demonstration's files as an RO-Crate whose descriptor says it conforms to RO-Crate 1.1, and keys each file's digest as sha256 under the bare 1.1 context, which does not define the term. The repository's own crate had the same defect, which the community validator refused on hosted CI, and it was fixed there by a local context (D-2026-122). The crate's check re-hashed each file and compared the digest with the one computed a moment before for the same file, so it could not fail, and the demonstration's judge gated on it.",
+   "invariant": "A check that cannot fail checks nothing; a record states what was done and no more.",
+   "mechanism": "A self-comparison standing in for a check of the written crate, and a context copied without the term its entities use. Found reading harness_demo.py in full, and confirmed by building a crate with its own function.",
+   "reproduction": "test_the_demonstration_crate_uses_only_terms_a_context_defines and test_the_demonstration_crate_check_sees_what_is_wrong in tests/test_harness_demo.py, failing at 56c2c97",
+   "observed": "At 56c2c97, a crate built by the demonstration's own function used sha256, which no context it carried defines, and its check reported no problem.",
+   "expected": "The crate uses only terms its context defines, and is checked as written: a key no context defines, a file that is not the one it states, or a file it leaves out is reported, and the judge refuses the demonstration.",
+   "correction": "The crate uses the repository crate's context, which defines sha256; crate_problems reads the written crate back from disk and checks its terms, its descriptor, the files it lists against the demonstration's, and each file's digest and size.",
+   "regression_tests": [
+    "tests/test_harness_demo.py::test_the_demonstration_crate_uses_only_terms_a_context_defines",
+    "tests/test_harness_demo.py::test_the_demonstration_crate_check_sees_what_is_wrong"
+   ],
+   "residual_risk": "The check is this repository's, not the RO-Crate community validator, which runs only on the repository's own crate on a hosted runner.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/harness_demo.json: HD12 to HD15"
+   ]
   }
  ]
 }

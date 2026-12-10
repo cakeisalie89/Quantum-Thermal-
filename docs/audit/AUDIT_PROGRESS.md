@@ -11269,3 +11269,147 @@ were written and reviewed as diffs.
 - A command that does nothing, such as `true`, still reports exit 0
   through the helper: it reports what ran, not whether it was a
   verification.
+
+### Stage 5, fifty-sixth pass: the formal checker's account and the demonstration's crate (AUD-163 and AUD-164)
+
+The risk-ordered reading takes eight of the tools the pull request adds:
+the stack registry's model, the corpus allowlist's generator, the
+performance baseline, the repository scope, the bounded model check, the
+claim benchmark, the TLA+ checker and the end-to-end demonstration. It
+found AUD-163 and AUD-164, each fixed, each latent: no result recorded is
+wrong.
+
+Hosted CI at 56c2c97, the fifty-fifth pass's commit, was running when
+these records were written: 13 of its 42 check runs had completed by 05:42
+UTC on 10 December, each passed. At 2bfcbe6, the fifty-fourth's, 42 of 43
+had completed by 05:42, each passed, one mutation shard of the pull
+request's run still running. At cd85346, the fifty-third's, all 44
+completed and passed, read at 04:12, every workflow run passing on its
+first attempt. Gate I is met there, as at 02c7966, 396a907, b5d32f6,
+2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa,
+4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not
+at 7807fdc; at 2bfcbe6 and 56c2c97 it is not claimed.
+
+**AUD-163 (P3), fixed.** `tools/formal_check.py`'s account was headed
+"EACH PROPERTY IS SHOWN ABLE TO FAIL", and says an invariant no variant
+can violate is not shown to say anything.
+
+- Its seven models check twenty-eight invariants and properties, with
+  thirty-three runs of TLC.
+- No broken variant targets nine of them: `TypeOK` in protocols 1 and 7,
+  `PromotedOnlyFromVerified` and `TerminalIsFinal` (1), `Exclusive` (2),
+  `AtMostOneOpen`, `AtMostOneOK` and `HeldIsTheLedger` (3), and
+  `RecordedOnce` (4).
+- Nothing in the tool or its tests counted them. The formal README claims
+  only that every broken variant fails on the property it targets, which
+  holds.
+
+Each model now names its liveness properties, since a liveness violation
+is recorded as TEMPORAL rather than by name. `unrefuted` derives the
+properties no variant targets, and every command prints them. The heading
+says not every property has a variant, and the README names the nine
+under what it does not claim. A test in `tests/test_formal_conformance.py`
+holds the list to `MODELS` and to the README;
+at 56c2c97 it failed, the tool naming no such list. There the heading
+was in its account, and nine of the twenty-eight properties had no
+variant targeting them.
+The `verify` message now names `docs/formal/traces.jsonl`, the file it
+compares, where it named `traces.json`.
+
+**AUD-164 (P3), fixed.** `tools/harness_demo.py` packages the
+demonstration's files as an RO-Crate whose descriptor says it conforms to
+RO-Crate 1.1.
+
+- It keyed each file's digest as `sha256` under the bare 1.1 context,
+  which does not define the term. The repository's own crate had the same
+  defect, which the community validator refused on hosted CI; it was
+  fixed there with a local context (D-2026-122).
+- Its check re-hashed each file and compared the digest with the one
+  computed a moment before, so it could not fail. The demonstration's
+  judge gated on it.
+- Nothing the demonstration writes is committed: it writes under
+  `verification/`, which git ignores.
+
+The crate now uses the repository crate's context. `crate_problems` reads
+the written crate back from disk and checks its terms, its descriptor, the
+files it lists against the demonstration's, and each file's digest and
+size. Two tests in `tests/test_harness_demo.py` hold it: a crate built by
+the demonstration's own function uses only terms its context defines, and
+the check refuses a crate under the bare context, a file changed since
+the crate stated it, and a file left out.
+At 56c2c97 both failed: the crate used `sha256`, which no context it
+carried defines, and the tool had no check that read it back.
+
+R69, which cites `tools/harness_demo.py`, now has hosted evidence that
+predates its implementation. `tests/test_completion_matrix.py` pins the
+rows whose evidence covers their implementation at 2, where it was 3,
+until the evidence commit after hosted CI. The derived harness status
+counts 64 unsatisfied, where it counted 63: R69 is the one added.
+
+Readiness row DEMO-1 was HOSTED_TESTED on runs at 40440ce whose
+implementation includes `tools/harness_demo.py`. It returns to
+IMPLEMENTED, its evidence kept as `hosted_before`, as CI-4 did (29aedfb),
+and the readiness matrix counts 3 HOSTED_TESTED and 7 IMPLEMENTED, where
+it counted 4 and 6. The pass's first gate run, on an earlier tree,
+failed on this: the readiness check refused DEMO-1, HOSTED_TESTED on
+evidence that predated its implementation. The pass's pre-check had not
+run that check; it does now.
+
+**Mutations.** In `formal`, FC11 takes a TEMPORAL variant to target no
+property, FC12 leaves a property unnamed in the README, and FC13 puts the
+old heading back. In `harness_demo`, HD12 puts the bare context back, and
+HD13 to HD15 blind the check, read back from disk, to an undefined key, a
+changed file and a file left out. The README's count of `formal`'s
+mutations goes from ten to thirteen. Both specifications carry measured
+weights, so the shard plan does not move.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`formal` was run whole and killed 13 of 13 in 53 seconds, from 06:09:20 to
+06:10:13 UTC on 10 December, and `harness_demo` killed 15 of 15 in 159
+seconds, from 06:10:13 to 06:12:52. Both ran on the staged tree with its
+derived files regenerated. At the code tree, before regeneration, the
+corpus allowlist and the repository's RO-Crate no longer matched the
+README and the demonstration, and the demonstration's suite was red.
+
+- FC11, FC12 and FC13 were each killed by the test that the properties no
+  variant targets are named and not claimed. FC12 changes the README,
+  where the harness runs no null control: it assumes no comment syntax
+  there.
+- HD12 was killed first by the demonstration's end-to-end test: under the
+  bare context its own crate fails the new check, and the judge refuses
+  it.
+- HD13, HD14 and HD15 were killed by the test that the crate check sees
+  what is wrong.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after each spec, verified by re-hashing.
+
+**Read.** In full at 2bfcbe6, each the same blob at 56c2c97:
+
+- `tools/stack_registry.py`. Its text fields need one character, so a
+  `verification` of a single space passes the model and the test that
+  each verification names a target, and an unsettled element whose open
+  item is an empty string passes the model. The guard does not refuse
+  every form of the rule it states; this is taken up in the next pass;
+- `tools/corpus_allowlist.py`, with no defect;
+- `tools/performance_baseline.py`. Its account says the exit status is
+  non-zero on drift. Under `--telemetry`, which CI runs, drift is printed
+  and does not gate, as the telemetry's own `gating` field says. Noted,
+  not changed;
+- `tools/repo_scope.py`, `tools/model_check.py` and `tools/claim_bench.py`,
+  with no defect;
+- `tools/formal_check.py`, where AUD-163 was found;
+- `tools/harness_demo.py`, where AUD-164 was found;
+- `docs/formal/README.md`, which this pass extends.
+
+The tests, the specifications' entries and the pinned count were written
+and reviewed as diffs.
+
+**What is not established.**
+
+- The nine properties are still not shown able to fail: a variant for
+  each needs TLC, which was not run here.
+- The demonstration's crate is checked by this repository's rules, not by
+  the RO-Crate community validator.
+- The full demonstration, with the FEniCSx and FMI runtimes, did not run
+  here; its crate is built by the same function.

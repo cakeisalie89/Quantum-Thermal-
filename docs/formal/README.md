@@ -64,9 +64,11 @@ pinned one.
   tied to named tests of the implementation, and the conformance test fails
   if one stops existing.
 
-`tools/mutations/formal.json` shows the tie holds. It has ten mutations: eight
-make the implementation drift from a model, and two weaken the record checker.
-The conformance tests alone kill all ten.
+`tools/mutations/formal.json` shows the tie holds. It has thirteen
+mutations: eight make the implementation drift from a model, two weaken
+the record checker, and three take back the account of the properties no
+broken variant targets (AUD-163). The conformance tests alone kill all
+thirteen.
 
 ## What the models found, and what they state
 
@@ -121,6 +123,12 @@ fixed gateway.
   actors, more crashes, other timings.
 - Liveness without the fairness each specification states (for example,
   strong fairness of the operator's lock acquisition in protocol 2).
+- That every property listed above can fail in its model. No broken variant
+  targets `TypeOK` (protocols 1 and 7), `PromotedOnlyFromVerified` or
+  `TerminalIsFinal` (1), `Exclusive` (2), `AtMostOneOpen`, `AtMostOneOK` or
+  `HeldIsTheLedger` (3), or `RecordedOnce` (4). TLC checks them; nothing here
+  shows a model in which they fail, and `formal_check.py` prints them
+  (AUD-163).
 - Protection against an adversary who can write to the log file directly. The
   authenticated-history profile and the witnesses are about that.
 - For protocol 7: signatures and hashes (a cosignature is its witness's alone,

@@ -1,6 +1,6 @@
 {
   "title": "Assurance B: the TLA+ models and the code agree",
-  "note": "Each mutation makes the implementation drift from a TLA+ model in docs/formal. The suite is tests/test_formal_conformance.py ALONE: a kill shows the conformance tests -- edge comparison, trace replay, counterexample replay, plan comparison -- notice the drift on their own. A model check proves the model; this is what ties it to the code.",
+  "note": "Each mutation makes the implementation drift from a TLA+ model in docs/formal. The suite is tests/test_formal_conformance.py ALONE: a kill shows the conformance tests -- edge comparison, trace replay, counterexample replay, plan comparison -- notice the drift on their own. A model check proves the model; this is what ties it to the code. AUD-163: formal_check said each property is shown able to fail, and nine of the twenty-eight it checks have no broken variant that targets them; FC11 to FC13 take back the derivation of those nine, the README's naming of them, and the account's correction.",
   "suites": [
     "tests/test_formal_conformance.py"
   ],
@@ -74,6 +74,27 @@
       "find": "            if got != expected or r[\"expected\"] != expected:",
       "replace": "            if False:",
       "rationale": "a broken variant TLC did not refute -- a property shown unable to fail -- would go unreported"
+    },
+    {
+      "name": "FC11_a_liveness_variant_stands_for_no_property",
+      "path": "tools/formal_check.py",
+      "find": "            hit |= set(model[\"liveness\"])\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-163. a TEMPORAL variant is taken to target nothing, so the liveness properties it refutes are listed as not shown able to fail"
+    },
+    {
+      "name": "FC12_the_readme_leaves_a_property_unnamed",
+      "path": "docs/formal/README.md",
+      "find": "  `HeldIsTheLedger` (3), or `RecordedOnce` (4). TLC checks them; nothing here\n",
+      "replace": "  `HeldIsTheLedger` (3), or recorded once (4). TLC checks them; nothing here\n",
+      "rationale": "AUD-163. a property no variant targets goes unnamed in what the README does not claim"
+    },
+    {
+      "name": "FC13_the_account_claims_every_property_again",
+      "path": "tools/formal_check.py",
+      "find": "EACH BROKEN VARIANT IS SHOWN TO FAIL; NOT EVERY PROPERTY HAS ONE\n",
+      "replace": "EACH PROPERTY IS SHOWN ABLE TO FAIL\n",
+      "rationale": "AUD-163. the tool's account says again that each property is shown able to fail"
     }
   ]
 }

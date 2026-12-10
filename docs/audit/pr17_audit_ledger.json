@@ -4030,18 +4030,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-163"
+   ],
    "kind": "formal-model",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob 2c9504b, the same at 56c2c97), all 138 lines: the seven protocols, what a TLC result means and does not, how the models are tied to the code, what they found, and what is not claimed; at 56c2c97 the properties no variant targets named under what is not claimed, and the count of formal.json's mutations, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "2c9504b63c58ce2aba85dcb49d087cce2d3f2280",
-   "note": "not yet examined",
+   "new_blob": "e5dca4c7841f29ecc43b56eb1ac8d41d05b333a4",
+   "note": "",
    "old_blob": null,
    "path": "docs/formal/README.md",
-   "reviewed_blob": null,
-   "sha256": "81f3b44a4debd45d83c71d0b0b038afc52593f0e86600a9d824a621ce46629f5",
-   "size": 10165,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "e5dca4c7841f29ecc43b56eb1ac8d41d05b333a4",
+   "sha256": "d050bf40ebbf787d79f4146dc19380871213d8212523a6c2ecbd5cb147a88213",
+   "size": 10641,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -4752,17 +4754,19 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-164"
+   ],
    "kind": "evidence-or-data",
-   "method": "read: problems() and the HOSTED_TESTED binding to the implementation digest, which refused rows the audit's changes left predating their hosted evidence; rows returned to IMPLEMENTED by the audit: SUB-1 to SUB-4 (a48ae7b), CI-4 (after ebd14a0) and RUN-1 (Stage 5: tests/test_agent_execution.py changed), each written and reviewed as a diff",
+   "method": "read: problems() and the HOSTED_TESTED binding to the implementation digest, which refused rows the audit's changes left predating their hosted evidence; rows returned to IMPLEMENTED by the audit: SUB-1 to SUB-4 (a48ae7b), CI-4 (after ebd14a0) and RUN-1 (Stage 5: tests/test_agent_execution.py changed), each written and reviewed as a diff; at 56c2c97 DEMO-1 returned to IMPLEMENTED, its hosted evidence at 40440ce kept as hosted_before, since AUD-164 changes tools/harness_demo.py, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "276ac83678f04cd0d1aa37fe5bf24260d6e906a5",
+   "new_blob": "9124910ce342f0137f05d6eafad609ba162a1e7a",
    "note": "",
    "old_blob": null,
    "path": "docs/security/readiness_matrix.json",
-   "reviewed_blob": "276ac83678f04cd0d1aa37fe5bf24260d6e906a5",
-   "sha256": "3bec3a924de7f4cc0df93000a25840ac4cd13203084c70e3f39fe7f48e21767a",
-   "size": 25538,
+   "reviewed_blob": "9124910ce342f0137f05d6eafad609ba162a1e7a",
+   "sha256": "d71fc099c0a658cfda9a14d202a8ae6d88606831085c4729c14d67540942e73e",
+   "size": 25794,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -11421,18 +11425,19 @@
     "AUD-124",
     "AUD-129",
     "AUD-156",
-    "AUD-157"
+    "AUD-157",
+    "AUD-164"
    ],
    "kind": "test",
-   "method": "read in part at 8f0714e: EXPECTED_EVIDENCE_COVERS, its history and the evidence-axis test that holds it. The change for R34, whose hosted evidence predates context.py after AUD-084 and AUD-085, written and reviewed as a diff; at 961077d (blob 8f29812): the row helper and the evidence-axis tests, lines 241 to 260 and 386 to 535, read; the tests of AUD-124 added by the audit, written and reviewed as a diff, not independently reviewed, the refusal failing at 961077d and both controls passing there; at 7807fdc (blob 92285bf): the test of AUD-124 rebuilt to make a repository of its own, so that it runs in a checkout of one commit, and the forgery on a shipped row kept as a second test (AUD-129), written and reviewed as a diff, not independently reviewed; at 02c7966 (blob 337a639) the change for R72, whose hosted evidence predates vtk_export.py, usd_export.py and openmdao_doe.py after AUD-156 and AUD-157, written and reviewed as a diff",
+   "method": "read in part at 8f0714e: EXPECTED_EVIDENCE_COVERS, its history and the evidence-axis test that holds it. The change for R34, whose hosted evidence predates context.py after AUD-084 and AUD-085, written and reviewed as a diff; at 961077d (blob 8f29812): the row helper and the evidence-axis tests, lines 241 to 260 and 386 to 535, read; the tests of AUD-124 added by the audit, written and reviewed as a diff, not independently reviewed, the refusal failing at 961077d and both controls passing there; at 7807fdc (blob 92285bf): the test of AUD-124 rebuilt to make a repository of its own, so that it runs in a checkout of one commit, and the forgery on a shipped row kept as a second test (AUD-129), written and reviewed as a diff, not independently reviewed; at 02c7966 (blob 337a639) the change for R72, whose hosted evidence predates vtk_export.py, usd_export.py and openmdao_doe.py after AUD-156 and AUD-157, written and reviewed as a diff; at 56c2c97 the pinned count of rows whose evidence covers their implementation, 3 to 2 for R69 (AUD-164), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "402133348b8dd5b1f6c09cf65fe9c00973fb6909",
+   "new_blob": "f29d22ab0cf7131682ba71c2ae2b969fcdfe7ee2",
    "note": "",
    "old_blob": null,
    "path": "tests/test_completion_matrix.py",
-   "reviewed_blob": "402133348b8dd5b1f6c09cf65fe9c00973fb6909",
-   "sha256": "06b7fef1a79fb7b9a1a3289a33b876c7cf8e5921f3ada1e2d6b586b25304958d",
-   "size": 60444,
+   "reviewed_blob": "f29d22ab0cf7131682ba71c2ae2b969fcdfe7ee2",
+   "sha256": "eb3bf47406833b149d80fac33b95c347dd563660a6b2ca95c2ebc6050b3b2e7e",
+   "size": 60705,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -11933,18 +11938,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-115"
+    "AUD-115",
+    "AUD-163"
    ],
    "kind": "test",
-   "method": "at d1786f7 (blob 3f51140): BudgetReplay's mapping of the model's actions, its held(), and test_budget_behaviours_of_the_model_are_the_gateway_s read, for budget_usage()'s callers (AUD-115); not read: the rest",
+   "method": "at d1786f7 (blob 3f51140): BudgetReplay's mapping of the model's actions, its held(), and test_budget_behaviours_of_the_model_are_the_gateway_s read, for budget_usage()'s callers (AUD-115); not read: the rest; at 56c2c97 the test of AUD-163, holding unrefuted to MODELS and the README, written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "3f51140fd77d7b707378ddd5ccb956936228fb6d",
+   "new_blob": "09f6a8d649a6638f0b2ad33985192946f2b0e5b9",
    "note": "",
    "old_blob": null,
    "path": "tests/test_formal_conformance.py",
-   "reviewed_blob": "3f51140fd77d7b707378ddd5ccb956936228fb6d",
-   "sha256": "c8a94f9d2047ce1a46e07f6f80f165bf8eacf5b87f965f861163ce40ce35f8ff",
-   "size": 21601,
+   "reviewed_blob": "09f6a8d649a6638f0b2ad33985192946f2b0e5b9",
+   "sha256": "2d5f6be3e3792f571a905a071a916d364425a668b8f3cc8f370c5fab6c345be1",
+   "size": 22807,
    "status": "REVIEWED_IN_PART"
   },
   {
@@ -12148,18 +12154,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-164"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in part at 56c2c97: the module docstring, the generic demonstration's fixture and its end-to-end test; the crate tests of AUD-164 written by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "feaf8516b5e4ff311eb6c5bd0d661aabf4019d02",
-   "note": "not yet examined",
+   "new_blob": "27e67d6c83a266dd9106a1f65b53bae932796bcc",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_harness_demo.py",
-   "reviewed_blob": null,
-   "sha256": "e8f47b551bb40f166207585a735b53297bbe7ad88328315c21c09e7abade59c9",
-   "size": 11179,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "27e67d6c83a266dd9106a1f65b53bae932796bcc",
+   "sha256": "6bd63efdb2a166de31ef9da1dc58059afc15491a75ea1a1494c6fe483a4b6853",
+   "size": 13670,
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,
@@ -14577,16 +14585,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob c318177, the same at 56c2c97), all 378 lines: the world of admitted observations written through the ledger's gates, the structured claims labelled by construction, the prose labelled by the checker's author and said not to be human labels, the lexical stand-in, the three checkers and the scores; with --write and --check together it checks what it has just written (a nit). No defect found",
    "mode": "100644",
    "new_blob": "c318177fdf258714912a4fa8e6509df0a3412e72",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/claim_bench.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "c318177fdf258714912a4fa8e6509df0a3412e72",
    "sha256": "5f17a045842d84e6c22b0d11fb2690ec3c930db3772d7f72ee761c54b380e5d6",
    "size": 17234,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14645,16 +14653,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob 46b9333, the same at 56c2c97), all 74 lines: the generator that refuses an empty allowlist and the check that exits 1 on drift, over rag_index's membership functions. No defect found",
    "mode": "100644",
    "new_blob": "46b9333c83458d2ea3074d63420d9287a360b4f0",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/corpus_allowlist.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "46b9333c83458d2ea3074d63420d9287a360b4f0",
    "sha256": "065116c7c7a839f20c0184ee5269eeb9c6addb1d73802a4499aec29f03f55d93",
    "size": 2629,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14768,18 +14776,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-163"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob 865e5c9, the same at 56c2c97), all 582 lines: the seven models and their variants, the TLA+ value parser, the counterexample and simulation readers, the pinned jar, the generated MC module, the runs, the record and its problems, and the commands; its account was headed 'EACH PROPERTY IS SHOWN ABLE TO FAIL' while nine of the twenty-eight properties have no variant that targets them (AUD-163), and verify's message named traces.json for traces.jsonl; at 56c2c97 each model's liveness properties, unrefuted, the heading, the list every command prints and the message's file name, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "865e5c9ec4c55eb91385086bac667e4c80a7c76c",
-   "note": "not yet examined",
+   "new_blob": "924356c482cb07a148f4a01d3292740715dd3bdb",
+   "note": "",
    "old_blob": null,
    "path": "tools/formal_check.py",
-   "reviewed_blob": null,
-   "sha256": "86bafd02562bc1e4a29835eab46fdcf41ce993b4450e0933e4f0cc729fbd0bee",
-   "size": 23740,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "924356c482cb07a148f4a01d3292740715dd3bdb",
+   "sha256": "1ce1ee967e8a58ec4f873f92704f7f9d2cef3123a77c446d2ff522bab2c63143",
+   "size": 25135,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -14934,18 +14944,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-164"
+   ],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob cb48e5e, the same at 56c2c97), all 562 lines: the demonstration's legs: the slab through the governed model path, the FMU and its negative twin, the release candidate, the hostile inputs, the restart, the reconstruction, the crate and the judge; the crate keyed each digest by a term its context does not define and its check compared each digest with the one just computed (AUD-164); at 56c2c97 the crate's context and crate_problems, which reads the written crate back, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "cb48e5e41a33344aa18f000ec9cddab4f9c13bcf",
-   "note": "not yet examined",
+   "new_blob": "aa002d805f91d83b3e0758b2d31ef3b1e1d8975b",
+   "note": "",
    "old_blob": null,
    "path": "tools/harness_demo.py",
-   "reviewed_blob": null,
-   "sha256": "3f2f49a01374ff79dcff47677dfebc329de1e440dc9b8a99f7e508d059b3d1aa",
-   "size": 27490,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "aa002d805f91d83b3e0758b2d31ef3b1e1d8975b",
+   "sha256": "66dd58209906a8d780ee2261a182a1211b0f2889ef5fea49aac84bcc3e5b7605",
+   "size": 30127,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -15057,16 +15069,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob 18cbc7f, the same at 56c2c97), all 354 lines: the permitted-transition graphs derived by calling the real authority check and scheduler edge check over a bounded space, the path search that refuses a truncated answer, the invariants over paths, and the refusal of a graph smaller than the declared tables. No defect found",
    "mode": "100644",
    "new_blob": "18cbc7f14dfe1bafe8e52648f8235971c09a305a",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/model_check.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "18cbc7f14dfe1bafe8e52648f8235971c09a305a",
    "sha256": "3db2493461b46102c93ebcad7c290ea573ad34c56dcd1e7d527f4036f91d28e8",
    "size": 14766,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -16225,18 +16237,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-163"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in part at 56c2c97: the note, the suite and the entries' names; FC11 to FC13 written by the audit (AUD-163), reviewed as a diff, and the spec run whole on this pass's tree",
    "mode": "100644",
-   "new_blob": "e6a42ce282f93a62c47907448db450e79382677e",
-   "note": "not yet examined",
+   "new_blob": "0a9373283956090a8a373b40e5938ee342feae50",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/formal.json",
-   "reviewed_blob": null,
-   "sha256": "471b3e80e49b8760821c77aa94c718b72608e2c0666eb6c6aec5197703566af7",
-   "size": 4630,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "0a9373283956090a8a373b40e5938ee342feae50",
+   "sha256": "8e0627fe2c9b2b552ec6f3445671832b5b3cd2165b061fb9c390aeeb74f12a69",
+   "size": 6028,
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,
@@ -16425,18 +16439,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-164"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in part at 56c2c97: the note, the suite and the entries' names and anchors; HD12 to HD15 written by the audit (AUD-164), reviewed as a diff, and the spec run whole on this pass's tree",
    "mode": "100644",
-   "new_blob": "d127afba8ebc7155ac560b7503c6f78aa345320f",
-   "note": "not yet examined",
+   "new_blob": "8f305c7082dc31892abbdbb0fe468e2f2168f21d",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/harness_demo.json",
-   "reviewed_blob": null,
-   "sha256": "72122de18a541052aa481597732e51df8933290b69c816f449eb0f66e0e1f6d0",
-   "size": 4019,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "8f305c7082dc31892abbdbb0fe468e2f2168f21d",
+   "sha256": "2291dc5242a562ed496490e373f3a515985136eae883c45927b928f55173cffc",
+   "size": 5507,
+   "status": "REVIEWED_IN_PART"
   },
   {
    "binary": false,
@@ -17823,16 +17839,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob 870665b, the same at 56c2c97), all 259 lines: the history's schema, the run of the performance suite and its refusal of a run that recorded nothing, the median, the ceilings (inclusive for deterministic work), drift against the median, the host, the telemetry and its gating, and the recording; its account says the exit status is non-zero on drift, and under --telemetry, which CI runs, drift is printed and does not gate, as the telemetry's gating field says: noted, not changed",
    "mode": "100644",
    "new_blob": "870665bb9d0c82a27f2d3053d3a9f1c80d7c6b43",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/performance_baseline.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "870665bb9d0c82a27f2d3053d3a9f1c80d7c6b43",
    "sha256": "901b27dab48ed3399b13addc0a357f6a42d44355e386f93f5d82527197495c45",
    "size": 10557,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17924,16 +17940,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob aa86920, the same at 56c2c97), all 233 lines: the two scopes, the refusal of a scope git cannot enumerate rather than an empty set, the committed inventory's reading, the plausibility floor, and the content search over the same file set. No defect found",
    "mode": "100644",
    "new_blob": "aa86920eb703eebb9647d0d598ad653f0713c908",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/repo_scope.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "aa86920eb703eebb9647d0d598ad653f0713c908",
    "sha256": "c0da58ebfef537c454eec32d497af2f152536732c28540f6a90c17137a146422",
    "size": 10482,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17991,16 +18007,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 2bfcbe6 (blob abfc6f4, the same at 56c2c97), all 132 lines: the strict models, the settled rungs, the unsettled element's open items, the registry's label, unique ids and anchors, statuses the document defines, retired and live apart, and the loader; its text fields need one character, so a verification of a single space, and an unsettled element whose open item is an empty string, pass: the guard does not refuse every form of the rule it states, taken up in the next pass",
    "mode": "100644",
    "new_blob": "abfc6f4e81b4c3c8599ed0d9954f6674815f3e01",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/stack_registry.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "abfc6f4e81b4c3c8599ed0d9954f6674815f3e01",
    "sha256": "44bff19f75a1ef639dd60b110d52cd0102e547ab31c76314bee29f8c96d6e414",
    "size": 5141,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,

@@ -89,8 +89,8 @@
     },
     {
       "filename": "HARNESS_STATUS.md",
-      "size_bytes": 8749,
-      "sha256": "fda0afb176643b2e98db199a0587a00782a5b96946e6259515a7890fd7dff25d"
+      "size_bytes": 8854,
+      "sha256": "0af9be44d924bc0bef5f23833a4cd24db63c9ae6daf3882e89d031da47181de4"
     },
     {
       "filename": "HDF5_DATA_MODEL.md",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 583878,
-      "sha256": "4fb64e2d29f5c78d18d31a204fee508e82e4ff11d20d48a1548a5c662ff8af0e"
+      "size_bytes": 591541,
+      "sha256": "636c1685e3abecc82a04422f515fde5f56e79c9b67201ea371b0edd1389a2a9f"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 84185,
-      "sha256": "d0f809336346f4033ab5b305f76b734372b2ba033b1cdde2c5d8d06f6e614191"
+      "size_bytes": 84988,
+      "sha256": "da84a5ed071d05d7de0a3ce5ac12f8e4eb2c858a4958ace0647303e586b8fd8b"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 557336,
-      "sha256": "3751a460aebc58143901bc89f6a05592ec6d08fc94eeea55b300afbd58878fd7"
+      "size_bytes": 562667,
+      "sha256": "c1980a2df53aaceb94d08e4c81c795204501152b4e05a08ff10c46a4107673c2"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 684321,
-      "sha256": "5e8afbf81924705412a4c18a1304197062c8388128bb242af78fda804cd1d9e0"
+      "size_bytes": 689594,
+      "sha256": "5f779c690f453712d1de155741d9620d17b6e4942e7d939ddaab9677149a6c3d"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "4cd086c72913bc5807913ac17b623bf29a209d0e1dbf3d57bb374cfc684a5ef0"
+      "sha256": "2bd0427ecb611ef946ccdab8c16f080cf662c03ec774dd6d4c9f0899902747b3"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -659,8 +659,8 @@
     },
     {
       "filename": "docs/formal/README.md",
-      "size_bytes": 10165,
-      "sha256": "81f3b44a4debd45d83c71d0b0b038afc52593f0e86600a9d824a621ce46629f5"
+      "size_bytes": 10641,
+      "sha256": "d050bf40ebbf787d79f4146dc19380871213d8212523a6c2ecbd5cb147a88213"
     },
     {
       "filename": "docs/formal/WitnessQuorum.tla",
@@ -684,8 +684,8 @@
     },
     {
       "filename": "docs/harness_status.json",
-      "size_bytes": 19735,
-      "sha256": "08a160270a5bd756723bcad4306a45c8c346ca2205411a22b998d9f39d7115b9"
+      "size_bytes": 19909,
+      "sha256": "a4741d04593763f51789f7387e2f508eff6f5fd9c986afaaefbb1c4f8b2e54bd"
     },
     {
       "filename": "docs/identity_inventory.json",
@@ -874,13 +874,13 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 315257,
-      "sha256": "241cdd4641d78bb24efde8175ec2a791a5177fd7a7a08f4e6deebb544ff68268"
+      "size_bytes": 315373,
+      "sha256": "6db5c14c5320283e372aa4748b76652902faf2e22f16d9974b8b2d71cc44b828"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
-      "size_bytes": 25538,
-      "sha256": "3bec3a924de7f4cc0df93000a25840ac4cd13203084c70e3f39fe7f48e21767a"
+      "size_bytes": 25794,
+      "sha256": "d71fc099c0a658cfda9a14d202a8ae6d88606831085c4729c14d67540942e73e"
     },
     {
       "filename": "docs/security/reproducibility_contract.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "7e69880e8306490d47a2659661d2529aacf3c4c275aa09ac783a402bf3dda37f"
+      "sha256": "f2d1298f389e43534a3d10054234e7261e0ad2cbad6478eea904fe9385307cb7"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1759,8 +1759,8 @@
     },
     {
       "filename": "tests/test_completion_matrix.py",
-      "size_bytes": 60444,
-      "sha256": "06b7fef1a79fb7b9a1a3289a33b876c7cf8e5921f3ada1e2d6b586b25304958d"
+      "size_bytes": 60705,
+      "sha256": "eb3bf47406833b149d80fac33b95c347dd563660a6b2ca95c2ebc6050b3b2e7e"
     },
     {
       "filename": "tests/test_composed_campaigns.py",
@@ -1859,8 +1859,8 @@
     },
     {
       "filename": "tests/test_formal_conformance.py",
-      "size_bytes": 21601,
-      "sha256": "c8a94f9d2047ce1a46e07f6f80f165bf8eacf5b87f965f861163ce40ce35f8ff"
+      "size_bytes": 22807,
+      "sha256": "2d5f6be3e3792f571a905a071a916d364425a668b8f3cc8f370c5fab6c345be1"
     },
     {
       "filename": "tests/test_freshness.py",
@@ -1914,8 +1914,8 @@
     },
     {
       "filename": "tests/test_harness_demo.py",
-      "size_bytes": 11179,
-      "sha256": "e8f47b551bb40f166207585a735b53297bbe7ad88328315c21c09e7abade59c9"
+      "size_bytes": 13670,
+      "sha256": "6bd63efdb2a166de31ef9da1dc58059afc15491a75ea1a1494c6fe483a4b6853"
     },
     {
       "filename": "tests/test_harness_integrations.py",
@@ -2524,8 +2524,8 @@
     },
     {
       "filename": "tools/formal_check.py",
-      "size_bytes": 23740,
-      "sha256": "86bafd02562bc1e4a29835eab46fdcf41ce993b4450e0933e4f0cc729fbd0bee"
+      "size_bytes": 25135,
+      "sha256": "1ce1ee967e8a58ec4f873f92704f7f9d2cef3123a77c446d2ff522bab2c63143"
     },
     {
       "filename": "tools/fuzz_substrate.py",
@@ -2574,8 +2574,8 @@
     },
     {
       "filename": "tools/harness_demo.py",
-      "size_bytes": 27490,
-      "sha256": "3f2f49a01374ff79dcff47677dfebc329de1e440dc9b8a99f7e508d059b3d1aa"
+      "size_bytes": 30127,
+      "sha256": "66dd58209906a8d780ee2261a182a1211b0f2889ef5fea49aac84bcc3e5b7605"
     },
     {
       "filename": "tools/harness_status.py",
@@ -2949,8 +2949,8 @@
     },
     {
       "filename": "tools/mutations/formal.json",
-      "size_bytes": 4630,
-      "sha256": "471b3e80e49b8760821c77aa94c718b72608e2c0666eb6c6aec5197703566af7"
+      "size_bytes": 6028,
+      "sha256": "8e0627fe2c9b2b552ec6f3445671832b5b3cd2165b061fb9c390aeeb74f12a69"
     },
     {
       "filename": "tools/mutations/freshness.json",
@@ -3009,8 +3009,8 @@
     },
     {
       "filename": "tools/mutations/harness_demo.json",
-      "size_bytes": 4019,
-      "sha256": "72122de18a541052aa481597732e51df8933290b69c816f449eb0f66e0e1f6d0"
+      "size_bytes": 5507,
+      "sha256": "2291dc5242a562ed496490e373f3a515985136eae883c45927b928f55173cffc"
     },
     {
       "filename": "tools/mutations/harness_integrations.json",

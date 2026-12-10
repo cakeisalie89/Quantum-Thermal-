@@ -138,6 +138,63 @@ def _full():
             "decision_under_a_withdrawn_policy": {"refused": True}}}
 
 
+def _crate(tmp_path, monkeypatch):
+    monkeypatch.setattr(HD, "ROOT", tmp_path)
+    base = tmp_path / "demo"
+    (base / "fmu_good").mkdir(parents=True)
+    (base / "slab_bundle.h5").write_bytes(b"h5 bytes")
+    (base / "fmu_good" / "build_record.json").write_text("{}")
+    rep = HD.crate(base, {"legs": {"slab": {"decision": {
+        "state": "REJECTED"}}}})
+    doc = json.loads((base / "ro-crate-metadata.json").read_text())
+    return base, rep, doc
+
+
+def test_the_demonstration_crate_uses_only_terms_a_context_defines(
+        tmp_path, monkeypatch):
+    """AUD-164. The crate said it conforms to RO-Crate 1.1 and keyed each
+    file's digest as sha256 under the bare 1.1 context, which does not
+    define it: the defect D-2026-122 fixed in the repository's crate."""
+    monkeypatch.syspath_prepend(str(ROOT))
+    import ro_crate_tools as RT
+    _, rep, doc = _crate(tmp_path, monkeypatch)
+    ctx = doc["@context"] if isinstance(doc["@context"], list) \
+        else [doc["@context"]]
+    local = {k for c in ctx if isinstance(c, dict) for k in c}
+    used: set = set()
+
+    def keys(o):
+        if isinstance(o, dict):
+            used.update(k for k in o if not k.startswith("@"))
+            for v in o.values():
+                keys(v)
+        elif isinstance(o, list):
+            for x in o:
+                keys(x)
+    keys(doc["@graph"])
+    assert "sha256" in used
+    assert used - RT.CONTEXT_TERMS - local == set()
+    assert rep["problems"] == [] and rep["files"] == 2
+
+
+def test_the_demonstration_crate_check_sees_what_is_wrong(tmp_path,
+                                                          monkeypatch):
+    """AUD-164. The check compared each file's digest with the digest it had
+    just computed, and could not fail. Read back from disk, a crate with a
+    key no context defines, one stating a file that has since changed, and
+    one leaving a file out are each refused."""
+    base, _, doc = _crate(tmp_path, monkeypatch)
+    assert HD.crate_problems(base, doc) == []
+    bare = dict(doc, **{"@context": "https://w3id.org/ro/crate/1.1/context"})
+    assert any("sha256" in p for p in HD.crate_problems(base, bare))
+    (base / "slab_bundle.h5").write_bytes(b"H5 BYTES")    # same size
+    assert any(p.startswith("slab_bundle.h5")
+               for p in HD.crate_problems(base, doc))
+    (base / "slab_bundle.h5").write_bytes(b"h5 bytes")
+    (base / "late.json").write_text("{}")
+    assert any("late.json" in p for p in HD.crate_problems(base, doc))
+
+
 def test_the_judge_accepts_a_complete_demonstration():
     assert HD.judge(_full(), "py", "py") == (True, [])
 

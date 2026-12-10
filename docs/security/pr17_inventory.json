@@ -374,6 +374,7 @@
      "tests/test_agent_retrieval.py",
      "tests/test_assurance_package.py",
      "tests/test_completion_matrix.py",
+     "tests/test_formal_conformance.py",
      "tests/test_stack_registry.py",
      "tests/test_supply_chain.py"
     ]
@@ -3358,7 +3359,9 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/formal.json"
+    ],
     "tests": []
    }
   },
@@ -4438,6 +4441,7 @@
     "tests": [
      "tests/test_completion_matrix.py",
      "tests/test_container_workflow_contract.py",
+     "tests/test_harness_demo.py",
      "tests/test_manifest_policy.py",
      "tests/test_ro_crate_conformance.py",
      "tests/test_typecheck_scope.py"
