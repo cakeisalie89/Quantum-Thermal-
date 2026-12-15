@@ -226,7 +226,9 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                "tools/mutations/audit_ledger.json",
                # The verification helpers' fixes, mutated (AUD-161,
                # AUD-162).
-               "tools/mutations/verification_helpers.json")
+               "tools/mutations/verification_helpers.json",
+               # The stack registry's strict model, mutated (AUD-165).
+               "tools/mutations/stack_registry.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

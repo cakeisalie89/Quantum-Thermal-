@@ -15,7 +15,10 @@ careless edit would otherwise break silently:
   is not an adoption record;
 * an element that is not settled (STAGED, DEFERRED) lists what is
   outstanding: "not adopted, nothing outstanding" is a contradiction;
-* a RETIRED element says why and when, and is not also a live element.
+* a RETIRED element says why and when, and is not also a live element;
+* a field that must name something names it: a value of whitespace alone
+  is refused as an empty one is, in every text field, open item and
+  invariant (AUD-165).
 
 The code remains the authority; ``STACK.md`` and ``stack.json`` mirror it.
 """
@@ -23,7 +26,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -36,6 +39,11 @@ LABEL = "SOFTWARE_STACK_REGISTRY: what is in use and how it is checked; " \
 AdoptionStatus = Literal["ADOPTED", "STAGED", "DEFERRED", "RESOLVED"]
 #: Settled rungs need not list open items; anything else must.
 SETTLED = frozenset({"ADOPTED", "RESOLVED"})
+#: A text field must name something. One character was enough, so a
+#: verification of a single space passed this model and the test that each
+#: verification names a target, and an open item of "" stood for something
+#: outstanding (AUD-165).
+Text = Annotated[str, Field(min_length=1, pattern=r"\S")]
 
 
 class _Strict(BaseModel):
@@ -45,16 +53,16 @@ class _Strict(BaseModel):
 class StackElement(_Strict):
     """One element: what it is, what governs it, and how it is checked."""
 
-    id: str = Field(min_length=1)
-    name: str = Field(min_length=1)
-    doc_key: str = Field(min_length=1)
+    id: Text
+    name: Text
+    doc_key: Text
     status: AdoptionStatus
-    authority: str = Field(min_length=1)
-    owner_module: str = Field(min_length=1)
+    authority: Text
+    owner_module: Text
     optional_dependency: str | None = None
-    boundary: str = Field(min_length=1)
-    verification: str = Field(min_length=1)
-    open_items: list[str]
+    boundary: Text
+    verification: Text
+    open_items: list[Text]
 
     @model_validator(mode="after")
     def _unsettled_elements_must_say_what_is_outstanding(
@@ -71,9 +79,9 @@ class RetiredElement(_Strict):
     """An element that left the stack, and why. Kept so the registry's
     history is legible without the element being live."""
 
-    id: str = Field(min_length=1)
-    retired_at: str = Field(min_length=7)
-    why: str = Field(min_length=1)
+    id: Text
+    retired_at: Annotated[str, Field(min_length=7, pattern=r"\S")]
+    why: Text
 
 
 class StackRegistry(_Strict):
@@ -82,9 +90,9 @@ class StackRegistry(_Strict):
     schema_version: Literal["2.0.0"]
     label: str
     authority_effect: Literal["NONE"]
-    owner: str = Field(min_length=1)
+    owner: Text
     adoption_levels: dict[str, str]
-    invariants: list[str] = Field(min_length=1)
+    invariants: list[Text] = Field(min_length=1)
     elements: list[StackElement] = Field(min_length=1)
     retired: list[RetiredElement] = Field(default_factory=list)
 

@@ -11413,3 +11413,76 @@ and reviewed as diffs.
   the RO-Crate community validator.
 - The full demonstration, with the FEniCSx and FMI runtimes, did not run
   here; its crate is built by the same function.
+
+### Stage 5, fifty-seventh pass: the stack registry's model, and the grounding benchmark (AUD-165)
+
+The risk-ordered reading takes up what the fifty-sixth pass left to it,
+the stack registry's model, and reads the grounding benchmark's package
+and the repository's root `conftest.py`. It found AUD-165, fixed and
+latent: the committed registry names something in every field.
+
+Hosted CI at 3ee59a9, the fifty-sixth pass's commit, was running when
+these records were written: 16 of its 42 check runs had completed by 07:35
+UTC on 10 December, each passed. At 56c2c97, the fifty-fifth's, 42 of 43
+had completed by 07:35, each passed, the pull request's run still running.
+At 2bfcbe6, the fifty-fourth's, all 44 completed and passed, read at 06:22,
+every workflow run passing on its first attempt, as at cd85346, read at
+04:12. Gate I is met at both, as at 02c7966, 396a907, b5d32f6, 2ab6f84,
+6f9eeed, 86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644,
+e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not at
+7807fdc; at 56c2c97 and 3ee59a9 it is not claimed.
+
+**AUD-165 (P3), fixed.** `tools/stack_registry.py` says every element
+names an authority, a boundary and a verification, since a row with no
+way to check it is not an adoption record, and that an element not
+settled lists what is outstanding.
+
+- Its text fields needed one character. A verification of a single space
+  passed the model, and the test that each verification names a target
+  passed it too: the command strips to nothing.
+- An unsettled element whose open item is blank, a retired element whose
+  reason is blank, and an invariant of whitespace passed the model.
+
+Every text field, open item and invariant now needs a character that is
+not whitespace, through a `Text` type, and `retired_at` keeps its length
+and gains the same rule. The values the committed registry holds are
+unchanged. Six cases in `tests/test_stack_registry.py` hold it;
+at 3ee59a9 each failed: the model accepted every one of them.
+
+**Mutations.** A new specification, `stack_registry`, with the registry's
+tests as its suite: SR1 lets whitespace name a field, SR2 an open item,
+and SR3 a retired element's reason. The audit's paths name the
+specification. The shard block is re-emitted for the 154 specifications
+on disk, and R51 counts 154. The module has no command line, so the
+workflow contract asks no step to run it.
+
+**Mutation runs.** On this pass's code, `stack_registry` was run whole and
+killed 3 of 3 in 15 seconds, from 07:34:52 to 07:35:07 UTC on 10 December:
+SR1 by the verification of a space, SR2 by the open item of a space, and
+SR3 by the reason of two spaces. None was stopped by the harness's bound,
+and the sources were restored byte-identical after the spec, verified by
+re-hashing.
+
+**Read.** In full at 56c2c97, each the same blob at 3ee59a9:
+
+- the grounding benchmark's package: `tools/grounding_bench/__init__.py`,
+  `claims.py`, `agents.py`, `world.py` and `run.py`, with no defect.
+  - The claim contract finds a refused subject as a whole token of
+    letters, digits and `_.:-`, so an id followed by a full stop or a colon
+    would be missed. The replay's refusal lines quote an id or follow it
+    with a space, and a refusal that names only a seq is mapped to its
+    target. Noted, not changed.
+  - `world.generate` says a world given its faults has exactly those, and
+    skips one that has no candidate record without saying so. Noted, not
+    changed.
+- `conftest.py`, with no defect.
+
+`tests/test_stack_registry.py` was read in part: its refusal cases, the
+settled-only test, and the checks on owners and verification targets.
+This pass extends it.
+
+**What is not established.**
+
+- A field can still hold text that names nothing, such as a word with no
+  target; the test that each verification names a target is there for
+  that.

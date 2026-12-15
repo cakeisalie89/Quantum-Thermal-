@@ -54,6 +54,14 @@ def test_registry_validates_against_its_strict_model():
     lambda d: d["retired"].append({"id": d["elements"][0]["id"],
                                    "retired_at": "0000000",
                                    "why": "both at once"}),
+    # AUD-165: a value of whitespace alone names nothing, as an empty one
+    lambda d: d["elements"][0].update(verification=" "),
+    lambda d: d["elements"][0].update(authority="\t"),
+    lambda d: d["elements"][0].update(boundary=" \n "),
+    lambda d: next(e for e in d["elements"] if e["id"] == "fmi").update(
+        status="STAGED", open_items=[" "]),
+    lambda d: d["retired"][0].update(why="  "),
+    lambda d: d["invariants"].append(" "),
 ])
 def test_registry_rejects_edits_that_would_weaken_it(edit):
     from pydantic import ValidationError

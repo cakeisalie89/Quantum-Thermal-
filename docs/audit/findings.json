@@ -5345,6 +5345,34 @@
    "mutations": [
     "tools/mutations/harness_demo.json: HD12 to HD15"
    ]
+  },
+  {
+   "id": "AUD-165",
+   "title": "The stack registry's strict model admitted a verification, an authority or a boundary of whitespace alone, and an open item that names nothing",
+   "severity": "P3",
+   "subsystem": "the stack registry (stack.json's model)",
+   "files": [
+    {
+     "path": "tools/stack_registry.py",
+     "lines": "module docstring, Text, StackElement, RetiredElement, StackRegistry"
+    }
+   ],
+   "behavior": "tools/stack_registry.py says every element names an authority, a boundary and a verification, since a row with no way to check it is not an adoption record, and that an element not settled lists what is outstanding. Its text fields needed one character, so a verification of a single space passed the model, and the test that each verification names a target passed it too, the command stripping to nothing. An unsettled element whose open item is an empty or blank string, and a retired element whose reason is blank, passed the model. The committed stack.json names something in every field.",
+   "invariant": "A guard refuses every form of the rule it states (D-2026-76).",
+   "mechanism": "A length standing in for content. Found reading stack_registry.py in full against its docstring.",
+   "reproduction": "tests/test_stack_registry.py::test_registry_rejects_edits_that_would_weaken_it, six cases, failing at 3ee59a9",
+   "observed": "At 3ee59a9, the model accepted a verification of a space, an authority of a tab, a boundary of spaces and a newline, a STAGED element whose one open item is a space, a retired element whose reason is two spaces, and an invariant of a space.",
+   "expected": "Every text field, open item and invariant holds a character that is not whitespace, or the registry is refused.",
+   "correction": "A Text type, a string with a character that is not whitespace, for every text field, open item and invariant; retired_at keeps its length and gains the same rule. The values the committed registry holds are unchanged.",
+   "regression_tests": [
+    "tests/test_stack_registry.py::test_registry_rejects_edits_that_would_weaken_it"
+   ],
+   "residual_risk": "A field can still hold text that names nothing, such as a word with no target; the test that each verification names a target exists for that.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/stack_registry.json: SR1 to SR3"
+   ]
   }
  ]
 }
