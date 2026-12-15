@@ -5539,6 +5539,76 @@
    "mutations": [
     "tools/mutations/multi_agent_research.json: MA2 to MA4"
    ]
+  },
+  {
+   "id": "AUD-171",
+   "title": "The repository inventory's derivation test failed closed only under a required flag no workflow sets, so without history it skipped where CI meant it to fail",
+   "severity": "P3",
+   "subsystem": "the forensic repository inventory and the workflow contract",
+   "files": [
+    {
+     "path": "tests/test_repo_inventory.py",
+     "lines": "_need_baseline, test_the_derivation_reproduces_the_committed_bytes, test_every_rule_classifies_something"
+    },
+    {
+     "path": "tools/workflow_contract.py",
+     "lines": "unset_required_flags, problems, main"
+    },
+    {
+     "path": "TESTING.md",
+     "lines": "required runtimes"
+    }
+   ],
+   "behavior": "The derivation test, the only check that sees a baseline file dropped from docs/repository_inventory.json or a dependency edited in it, said the hosted job that needs history sets its variable, so there the baseline's absence FAILS. It read HARNESS_INVENTORY_DERIVATION_REQUIRED, which no workflow sets. The full-suite job fetches history and sets HARNESS_HISTORY_REQUIRED, which TESTING.md documents and three other tests read. With history the test runs: that job fetches it, and the baseline is an ancestor of the branch. Without it the derivation would skip and CI stay green, and check --applied, the step CI runs, cannot see either change.",
+   "invariant": "A required flag is one CI sets: a skip that looks like a guard guards nothing.",
+   "mechanism": "Two names for one requirement, and only one of them set. Found reading the inventory's tests in full against the workflows and TESTING.md.",
+   "reproduction": "tests/test_repo_contract.py::test_a_required_flag_no_workflow_sets_is_named, failing at 7dcbb92",
+   "observed": "At 7dcbb92, in a clone holding one commit, with HARNESS_HISTORY_REQUIRED=1, the inventory's tests gave 16 passed and 2 skipped, the derivation and the test that every rule classifies something skipping; of the seven required flags the tests read, six are set by a workflow and that one by none.",
+   "expected": "Where CI requires history the derivation fails without it, and the contract refuses a required flag a test reads that no workflow sets.",
+   "correction": "The inventory's two baseline tests read HARNESS_HISTORY_REQUIRED, through one helper tested both ways; in the same clone they now give 2 failed and 17 passed, those two failing. tools/workflow_contract.py gains unset_required_flags(), which problems() consults: every HARNESS_..._REQUIRED flag a test reads must be assigned by a committed workflow, outside a comment and not read with a default. TESTING.md says so.",
+   "regression_tests": [
+    "tests/test_repo_contract.py::test_a_required_flag_no_workflow_sets_is_named",
+    "tests/test_repo_contract.py::test_the_required_flag_check_is_actually_consulted",
+    "tests/test_repo_inventory.py::test_without_the_baseline_required_history_fails"
+   ],
+   "residual_risk": "A flag set in a job that does not run the test that reads it still counts as set; the contract checks the workflows as a whole.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/repo_contract.json: F1 to F4"
+   ]
+  },
+  {
+   "id": "AUD-172",
+   "title": "TESTING.md said the suite is run in both file orders and both must pass; no workflow runs the reverse order",
+   "severity": "P3",
+   "subsystem": "the test execution contract",
+   "files": [
+    {
+     "path": "TESTING.md",
+     "lines": "order independence"
+    },
+    {
+     "path": "tests/test_repo_contract.py",
+     "lines": "test_the_order_section_says_which_run_ci_makes"
+    }
+   ],
+   "behavior": "The test execution contract said the suite is run both forward and in reverse file order, and that both must collect and pass the same number of tests, a difference meaning a test leaks state into another. CI runs it forward, in the full-suite job, and collects every module alone. No workflow runs the reverse order, so that must held only where someone ran it by hand, and the document did not say so.",
+   "invariant": "A document says which of its checks CI makes.",
+   "mechanism": "A procedure stated in the passive, read as one CI performs. Found reading TESTING.md in full against the workflows.",
+   "reproduction": "tests/test_repo_contract.py::test_the_order_section_says_which_run_ci_makes, failing at 7dcbb92",
+   "observed": "At 7dcbb92, the workflow contract's own reader finds the forward command in a workflow and not the reverse one. Run by hand there, in one process in reverse file order, from 18:11:12 to 19:06:05 UTC on 15 December, the suite passed with the forward run's counts: 8,518 passed and 20 skipped.",
+   "expected": "The document says which run CI makes and which is made by hand, or CI makes both.",
+   "correction": "TESTING.md says CI runs the suite forward and collects every module alone, and that the reverse run is made by hand. A test holds each command of its order section to a workflow or to those words, and the forward run to CI's.",
+   "regression_tests": [
+    "tests/test_repo_contract.py::test_the_order_section_says_which_run_ci_makes"
+   ],
+   "residual_risk": "Order dependence is caught only when someone runs the reverse order. Adding it to CI would cost a second full-suite run on every push, which is the owner's call.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/repo_contract.json: F5"
+   ]
   }
  ]
 }

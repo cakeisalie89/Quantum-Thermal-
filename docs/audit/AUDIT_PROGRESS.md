@@ -11728,3 +11728,110 @@ since the record was made, at f5bd676.
 
 - The agents are scripts sharing one fixture model. Nothing here says
   how a team of models behaves, or that any two agents are independent.
+
+### Stage 5, sixtieth pass: the repository inventory, and the runs the test contract names (AUD-171, AUD-172)
+
+The risk-ordered reading takes up the forensic repository inventory,
+`tools/repo_inventory.py`, read in full with its tests, and `TESTING.md`,
+which this pass changes. It found AUD-171, a required flag no workflow
+sets, and AUD-172, a run of the suite the test contract states and no
+workflow makes. It also read three security documents and the repository
+contract's mutation specification, with no defect.
+
+Hosted CI at 7dcbb92, the fifty-ninth pass's commit, was running when
+these records were written: 28 of its 42 check runs had completed by
+19:16 UTC on 15 December, each passed. At 2d979a6, the fifty-eighth's,
+all 44 completed and passed, the last at 18:48, read at 19:17, every
+workflow run passing on its first attempt, as at 6222367, the
+fifty-seventh's, read at 18:10. Gate I is met at both, as at 3ee59a9,
+56c2c97, 2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed,
+86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8,
+c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc; at
+7dcbb92 it is not claimed.
+
+**AUD-171 (P3), fixed.** `check --applied`, the step CI runs, cannot see
+a baseline file dropped from `docs/repository_inventory.json` or a
+dependency edited in it. Only the derivation, which rebuilds the document
+from the baseline commit, can.
+
+- That test said the hosted job that needs history sets its variable, so
+  there the baseline's absence FAILS. It read
+  `HARNESS_INVENTORY_DERIVATION_REQUIRED`, which no workflow sets. The
+  full-suite job fetches history and sets `HARNESS_HISTORY_REQUIRED`,
+  which `TESTING.md` documents and three other tests read.
+- With history the test runs: that job fetches it, and the baseline is an
+  ancestor of the branch. Without it the derivation would skip, and CI
+  stay green.
+
+At 7dcbb92, in a clone holding one commit, with
+`HARNESS_HISTORY_REQUIRED=1`, the inventory's tests gave 16 passed and 2
+skipped: the derivation, and the test that every rule classifies
+something. With the fix, the same clone gives 2 failed and 17 passed. Of
+the seven required flags the tests read, six are set by a workflow and
+that one by none.
+
+The inventory's two baseline tests now read `HARNESS_HISTORY_REQUIRED`,
+through one helper tested both ways. `tools/workflow_contract.py` gains
+`unset_required_flags()`, which `problems()` consults. Every
+`HARNESS_..._REQUIRED` flag a test reads must be assigned by a committed
+workflow, outside a comment and not read with a default; `TESTING.md` says
+so. The contract's tests name a planted flag, and do not count a comment
+or a read with a default as setting it. They refuse the empty set and
+drive the aggregate. At 7dcbb92 they failed: the function did not exist.
+Given it there, the contract named that one flag.
+
+**AUD-172 (P3), fixed.** `TESTING.md`'s test execution contract said the suite is run both
+forward and in reverse file order, and that both must collect and pass
+the same number of tests: a difference means a test leaks state into
+another. CI runs the suite forward, in the full-suite job, and collects
+every module alone. No workflow runs the reverse order, and the document
+did not say so. At 7dcbb92 the workflow contract's own reader finds the
+forward command in a workflow and not the reverse one. The audit ran the
+reverse order there by hand, in one process, from 18:11:12 to 19:06:05
+UTC on 15 December. The suite passed with the forward run's counts, 8,518
+passed and 20 skipped, and the tree was untouched. `TESTING.md` now says
+CI runs the suite forward and collects every module alone, and that the
+reverse run is made by hand. A test holds each command of its order
+section to a workflow or to those words, and the forward run to CI's. At
+7dcbb92 it failed: the section did not say so.
+
+**Mutations.** The repository contract's specification gains F1 to F5.
+F1 unwires the check from `problems()`. F2 counts a read with a default
+as setting the flag, F3 counts a comment as setting it, and F4 names no
+flag at all. F5 has `TESTING.md` say the reverse run is made; it changes
+the document, where the harness runs no null control.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`repo_contract` was run whole and killed 23 of 23 in 164 seconds, from
+19:19:58 to 19:22:42 UTC on 15 December. F1 was killed by the test that
+the required-flag check is actually consulted. F2 to F4 were killed by
+the test that a required flag no workflow sets is named, and F5 by the
+test that the order section says which run CI makes. W1 to W12, K1 to K3
+and V1 to V3 were killed as before. None was stopped by the harness's
+bound, and the sources were restored byte-identical after the spec,
+verified by re-hashing.
+
+**Read.** Each was read in full, and each is the same blob at 7dcbb92:
+
+- `tools/repo_inventory.py` and `tests/test_repo_inventory.py`, at
+  6222367. `baseline_listing` reads `git ls-tree` without `-z`, so a
+  quoted path would not match, and a missing object would stop
+  `baseline_blobs`. Neither occurs at the baseline. Noted, not changed.
+- `TESTING.md`, at 2d979a6, each claim against the workflows.
+- `tools/mutations/repo_contract.json`, at 7dcbb92. Each of its 18
+  anchors matches once after this pass's insertion.
+- `SIGNING_BOOTSTRAP.md`, `SUPPLY_CHAIN_THREAT_MODEL.md` and
+  `docs/security/standards_matrix.md`, at 2d979a6, with no defect. The
+  signing job alone holds `id-token` in `supply-chain.yml`, and the CI
+  policy is labelled CI_VALIDATION_ONLY. The numeric pins are in
+  `pyproject.toml`. The commits are signed: the API says verified. A
+  second runner image checks reproducibility, and the API lists no
+  release and no tag.
+
+**What is not established.**
+
+- Order dependence is caught only when someone runs the reverse order.
+  Adding it to CI would cost a second full-suite run on every push, which
+  is the owner's call.
+- A flag set in a job that does not run the test reading it still counts
+  as set: the contract checks the workflows as a whole.

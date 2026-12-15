@@ -22,9 +22,11 @@ suite whose green depends on collection order is caught (D-2026-63).
 
 ## Order independence
 
-The suite is run both forward and in reverse file order, and both must
-collect and pass the same number of tests. A difference means a test is
-leaking state into another.
+The suite must collect and pass the same tests in forward and in reverse
+file order: a difference means a test is leaking state into another. CI
+runs it forward, in the full-suite job, and `tools/test_isolation.py`
+collects every module alone. The reverse run is made by hand: no workflow
+runs it (AUD-172).
 
 ```sh
 uv run python -m pytest tests/ -q
@@ -48,7 +50,8 @@ that synced the wrong environment cannot go green by skipping:
 `HARNESS_VIZ_REQUIRED=1` (SALib, OpenMDAO, usd-core),
 `HARNESS_INTEGRATIONS_REQUIRED=fenicsx|fmi`, and `HARNESS_HISTORY_REQUIRED=1`
 (the full-suite job, which fetches history) for the tests that check a
-record against the commit it names.
+record against the commit it names. `tools/workflow_contract.py` refuses a
+required flag that a test reads and no workflow sets (AUD-171).
 
 ## Mutation testing
 

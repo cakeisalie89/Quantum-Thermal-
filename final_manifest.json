@@ -154,8 +154,8 @@
     },
     {
       "filename": "TESTING.md",
-      "size_bytes": 3094,
-      "sha256": "63f450aa9bba96e3b1f88fa9a16598646b76c2e518125d9038947676b3a2679c"
+      "size_bytes": 3334,
+      "sha256": "3123ae7f19be0286c2fa7d890793d13b57f3613739cd7e3362c657fd682a7862"
     },
     {
       "filename": "agent_substrate/__init__.py",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 608870,
-      "sha256": "edf567c89ba2f732a4b8ae1f560c5de1b8c7d19cf525d9f6da262d1aa306e963"
+      "size_bytes": 614954,
+      "sha256": "7690ac77a322aa9e2766eda2403662fa1be491420c0babaf9d53367936c48430"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 87293,
-      "sha256": "ae17af1fc6c63a6add514ebc544a0def3ca79a29dbcc959180898acf49440dfe"
+      "size_bytes": 87980,
+      "sha256": "32a5aa0c8ac3d1d2bf75b09e7653fe3c03268daea56b021067d5af34028e6c94"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 578723,
-      "sha256": "8e073006fbc25f954d2c6c3f3db3d12b46c5fb6f2ab2c10064a9504498c6a969"
+      "size_bytes": 584172,
+      "sha256": "4c412ff7022fb2f6c08aaa07925857bbb2c47ef1bbfe4d85959b14a259ea4cfd"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 698138,
-      "sha256": "5cf5a434a0ffc15fe4a6a53d5d688ed45a35a84a786d5669cabed277fc3f3d74"
+      "size_bytes": 701659,
+      "sha256": "08ff68de140bd0015c3cb8781e15160fd4a8068bba7eebad20098a190f47442b"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "33d741ee4b399400eac052e412684e7ac7ab2e5c8bdfbe95a1a80630ae22e791"
+      "sha256": "6fad5482c922efc6fbb5710908d5b28280d81aea75fd07465ac8f95a7d6635e1"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 316181,
-      "sha256": "83fc92dbf36a208af574ae2a3675e47cb50d50c9fa6f7f20d109b8fe6f54fb90"
+      "size_bytes": 316268,
+      "sha256": "aaeb1724fee98cc800f1bc410bec3b8872d25019ea69ba6eb9d7edf2defa9ebb"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "fa8a2be7e110b6e364ce6d8a4ffb422b41e4fddefeee9e29aadc348dd65c13a8"
+      "sha256": "a238a5078c2a0806bbd4195ebe68f6b208c8ba71b09ec3e2efe1f2c94a7def08"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -2184,13 +2184,13 @@
     },
     {
       "filename": "tests/test_repo_contract.py",
-      "size_bytes": 17934,
-      "sha256": "cf06b5e01e780365314f7d5066dc776b53e52284d9e34cce25f2fe79fc199a05"
+      "size_bytes": 21096,
+      "sha256": "cfd311791a9ae7631407ba9335a47039847325fcda46a5c5aee492386b3b36ed"
     },
     {
       "filename": "tests/test_repo_inventory.py",
-      "size_bytes": 7906,
-      "sha256": "49d82c1c1c81ab2ca97c072927b0e04fd1ab23201b2f1ec66229558ae1e2c682"
+      "size_bytes": 8718,
+      "sha256": "837d05c2d68b32d9a86e04d587702af07ffba8babbb2ff9b071cc118768306eb"
     },
     {
       "filename": "tests/test_reproduce_guide.py",
@@ -3189,8 +3189,8 @@
     },
     {
       "filename": "tools/mutations/repo_contract.json",
-      "size_bytes": 8758,
-      "sha256": "e333d6ae0a58566dfa09bbcc545d1a2940829d1a9ce7cd773252fc5cfa1837df"
+      "size_bytes": 10703,
+      "sha256": "dda71b0225e550429ce5fe6773e2f0752ad8fd7f0e722bab5040def3dbda99b9"
     },
     {
       "filename": "tools/mutations/repository_content.json",
@@ -3519,8 +3519,8 @@
     },
     {
       "filename": "tools/workflow_contract.py",
-      "size_bytes": 50039,
-      "sha256": "adf6a8e24995d7b2661c5f5f9972dd60afee467ddc71f5eda3e43cdfe8f7d9f0"
+      "size_bytes": 51749,
+      "sha256": "b1d17fd63115a1463e43f9a83fe515f6f196cb1db552046c62c930bcb039c261"
     },
     {
       "filename": "typecheck_active.ini",

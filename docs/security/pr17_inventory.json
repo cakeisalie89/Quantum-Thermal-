@@ -504,8 +504,12 @@
    "trust_boundary": "documentation and configuration",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/repo_contract.json"
+    ],
+    "tests": [
+     "tests/test_repo_contract.py"
+    ]
    }
   },
   {

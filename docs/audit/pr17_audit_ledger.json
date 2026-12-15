@@ -1029,16 +1029,16 @@
    "change": "MODIFIED",
    "findings": [],
    "kind": "documentation",
-   "method": "",
+   "method": "read in full at 2d979a6 (blob b80f18e, the same at 7dcbb92), all 49 lines: what is signed, where the trust comes from, the release status and what was retired: the signing job alone holds id-token in supply-chain.yml, the CI policy is labelled CI_VALIDATION_ONLY, and the API lists no release and no tag. No defect found",
    "mode": "100644",
    "new_blob": "b80f18e0770151fe23283dbafcf50466aac3fc15",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": "67acedd730a0d72340f64373eee507d14031b5c8",
    "path": "SIGNING_BOOTSTRAP.md",
-   "reviewed_blob": null,
+   "reviewed_blob": "b80f18e0770151fe23283dbafcf50466aac3fc15",
    "sha256": "afbf4f7831b595bdc288755433bda84220ea6abc36bd337457ec60bbf5edf7ac",
    "size": 2430,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -1077,16 +1077,16 @@
    "change": "MODIFIED",
    "findings": [],
    "kind": "documentation",
-   "method": "",
+   "method": "read in full at 2d979a6 (blob b0e8689, the same at 7dcbb92), all 35 lines: the assets and each threat's mitigation: the numeric pins are in pyproject.toml, the tamper command has its mutation specification, and no SLSA level is claimed. No defect found",
    "mode": "100644",
    "new_blob": "b0e86894e92b62fa6b7d1f1638fbbc90cb9f0e1a",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": "900680cf03f78c59bed2e5e048932d35db1e2501",
    "path": "SUPPLY_CHAIN_THREAT_MODEL.md",
-   "reviewed_blob": null,
+   "reviewed_blob": "b0e86894e92b62fa6b7d1f1638fbbc90cb9f0e1a",
    "sha256": "ecbabf4a465d54d8211b40531f00c8e14256e2586a0b91097cf5dc69f4222291",
    "size": 2043,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -1107,18 +1107,21 @@
   {
    "binary": false,
    "change": "MODIFIED",
-   "findings": [],
+   "findings": [
+    "AUD-171",
+    "AUD-172"
+   ],
    "kind": "documentation",
-   "method": "",
+   "method": "read in full at 2d979a6 (blob 4f1bb68, the same at 7dcbb92), all 69 lines: the suite's command, what green means, collection, order independence, tracked files, required runtimes, mutation testing and long-running evidence, each against the workflows. Its order section said the suite is run in both orders and both must pass; no workflow runs the reverse (AUD-172); at 7dcbb92 the contract's refusal of an unset required flag (AUD-171) and the order section saying which run CI makes (AUD-172), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "4f1bb68eb8726834ef3376b1e7e6cc51e66adf3c",
-   "note": "not yet examined",
+   "new_blob": "2cc36f1ff9a7c93f811d0015b51dbfae5fac06b9",
+   "note": "",
    "old_blob": "7d163818bafdc958d64b1ad079cc856e7989a0ae",
    "path": "TESTING.md",
-   "reviewed_blob": null,
-   "sha256": "63f450aa9bba96e3b1f88fa9a16598646b76c2e518125d9038947676b3a2679c",
-   "size": 3094,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "2cc36f1ff9a7c93f811d0015b51dbfae5fac06b9",
+   "sha256": "3123ae7f19be0286c2fa7d890793d13b57f3613739cd7e3362c657fd682a7862",
+   "size": 3334,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -4805,16 +4808,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "documentation",
-   "method": "",
+   "method": "read in full at 2d979a6 (blob 209dc64, the same at 7dcbb92), all 86 lines: SLSA, SSDF and FedRAMP rows, each status against what the repository holds: the commits are signed (the API says verified), a second runner image checks reproducibility, and no level, compliance or certification is claimed. No defect found",
    "mode": "100644",
    "new_blob": "209dc648345014846269cec59318d16c3a1a831d",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "docs/security/standards_matrix.md",
-   "reviewed_blob": null,
+   "reviewed_blob": "209dc648345014846269cec59318d16c3a1a831d",
    "sha256": "682c8dbc508ce5c56930ad0173e66b2d461df8e1d84adf790426a45d1f659ee4",
    "size": 7364,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -13377,35 +13380,38 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-120"
+    "AUD-120",
+    "AUD-171"
    ],
    "kind": "test",
-   "method": "read in full at 06999ab (blob 063e49a), all 367 lines: the repository scope's tests, the workflow contract's jobs, commands, specs, pins and knob, a continued command, and the verifiers run against the tree; the tests of AUD-120 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 06999ab",
+   "method": "read in full at 06999ab (blob 063e49a), all 367 lines: the repository scope's tests, the workflow contract's jobs, commands, specs, pins and knob, a continued command, and the verifiers run against the tree; the tests of AUD-120 added by the audit, written and reviewed as a diff, not independently reviewed, failing at 06999ab; at 7dcbb92 the required-flag tests: the real tree, a planted flag, a comment and a read with a default, the empty set, and the aggregate (AUD-171), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "9af87aa2bd511b9e193340169cb74a0301d774f0",
+   "new_blob": "fc9f58987b346a8480588747bed20b166eba7cbe",
    "note": "",
    "old_blob": null,
    "path": "tests/test_repo_contract.py",
-   "reviewed_blob": "9af87aa2bd511b9e193340169cb74a0301d774f0",
-   "sha256": "cf06b5e01e780365314f7d5066dc776b53e52284d9e34cce25f2fe79fc199a05",
-   "size": 17934,
+   "reviewed_blob": "fc9f58987b346a8480588747bed20b166eba7cbe",
+   "sha256": "cfd311791a9ae7631407ba9335a47039847325fcda46a5c5aee492386b3b36ed",
+   "size": 21096,
    "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-171"
+   ],
    "kind": "test",
-   "method": "",
+   "method": "read in full at 6222367 (blob 86a0e8e, the same at 7dcbb92), all 189 lines: the committed inventory against the tree, each record once, the derivation from the baseline, every rule classifying something, the measured dependencies, the cuts, each tampering refused, a removed file returning, and --applied. The derivation failed closed only under a flag no workflow sets (AUD-171); at 7dcbb92 _need_baseline, reading HARNESS_HISTORY_REQUIRED, and its test both ways (AUD-171), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "86a0e8edd1bcb221a8fb2423aad0309a55d054a5",
-   "note": "not yet examined",
+   "new_blob": "2c05c2e8b7d686b043f5f1f99bbf4c034525c28e",
+   "note": "",
    "old_blob": null,
    "path": "tests/test_repo_inventory.py",
-   "reviewed_blob": null,
-   "sha256": "49d82c1c1c81ab2ca97c072927b0e04fd1ab23201b2f1ec66229558ae1e2c682",
-   "size": 7906,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "2c05c2e8b7d686b043f5f1f99bbf4c034525c28e",
+   "sha256": "837d05c2d68b32d9a86e04d587702af07ffba8babbb2ff9b071cc118768306eb",
+   "size": 8718,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17096,18 +17102,20 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-171"
+   ],
    "kind": "mutation-spec",
-   "method": "",
+   "method": "read in full at 7dcbb92 (blob f73773c, the same at 7dcbb92), all 137 lines: W1 to W12 against the repository scope and the contract's checks, K1 to K3 against the knob, V1 to V3 against the unwired-verifier check; each anchor matches once after this pass's insertion; at 7dcbb92 F1 to F4 (AUD-171), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "f73773cffbb1f7051688b674ac666eec02ebecac",
-   "note": "not yet examined",
+   "new_blob": "965dbae6e395f281fe7ecbe09a4818535a4ccbb4",
+   "note": "",
    "old_blob": null,
    "path": "tools/mutations/repo_contract.json",
-   "reviewed_blob": null,
-   "sha256": "e333d6ae0a58566dfa09bbcc545d1a2940829d1a9ce7cd773252fc5cfa1837df",
-   "size": 8758,
-   "status": "NOT_REVIEWED"
+   "reviewed_blob": "965dbae6e395f281fe7ecbe09a4818535a4ccbb4",
+   "sha256": "dda71b0225e550429ce5fe6773e2f0752ad8fd7f0e722bab5040def3dbda99b9",
+   "size": 10703,
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -17991,16 +17999,16 @@
    "change": "ADDED",
    "findings": [],
    "kind": "tool",
-   "method": "",
+   "method": "read in full at 6222367 (blob a7092ea, the same at 7dcbb92), all 919 lines: the classes and their rules (explicit paths, then patterns), the destinations, the dependencies measured from the baseline's bytes (imports, references, their reverses), the final disposition as a fact about the tree, the dependency cuts, and check against the committed document. check cannot see a baseline file dropped from the document or a dependency edited in it; only the derivation can (AUD-171). baseline_listing reads ls-tree without -z, so a quoted path would not match, and a missing object would stop baseline_blobs; neither occurs at the baseline: noted, not changed",
    "mode": "100644",
    "new_blob": "a7092ea4b56995e23d83eeb0a5080c5208df9d8a",
-   "note": "not yet examined",
+   "note": "",
    "old_blob": null,
    "path": "tools/repo_inventory.py",
-   "reviewed_blob": null,
+   "reviewed_blob": "a7092ea4b56995e23d83eeb0a5080c5208df9d8a",
    "sha256": "0483397f05291823fa07c9596db1e1526bac5c604a72fa0649a7a376f3639595",
    "size": 45664,
-   "status": "NOT_REVIEWED"
+   "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
@@ -18211,18 +18219,19 @@
    "findings": [
     "AUD-119",
     "AUD-120",
-    "AUD-125"
+    "AUD-125",
+    "AUD-171"
    ],
    "kind": "tool",
-   "method": "read in full at 06999ab (blob e5d1d03), all 671 lines: its account, the required jobs and commands, _run_commands, the group, command, spec, pin, knob and verifier checks, the authority rules and their constants, _load_workflows, _triggers, ai_authority_problems, the exit-capture rule, problems and main: AUD-119 and AUD-120 found; the expression parser, the rules over it, idle_steps and missing_commands' reading written and reviewed as a diff, and ci_authority run whole; at 961077d (blob 511adc4) the exit rule read again -- _ERREXIT_SHELLS, _outside_heredocs and vacuous_exit_captures: AUD-125 found, recorded by the thirty-fifth pass as an observation; _stops_on_failure and the line-by-line reading written and reviewed as a diff, and ci_authority run whole",
+   "method": "read in full at 06999ab (blob e5d1d03), all 671 lines: its account, the required jobs and commands, _run_commands, the group, command, spec, pin, knob and verifier checks, the authority rules and their constants, _load_workflows, _triggers, ai_authority_problems, the exit-capture rule, problems and main: AUD-119 and AUD-120 found; the expression parser, the rules over it, idle_steps and missing_commands' reading written and reviewed as a diff, and ci_authority run whole; at 961077d (blob 511adc4) the exit rule read again -- _ERREXIT_SHELLS, _outside_heredocs and vacuous_exit_captures: AUD-125 found, recorded by the thirty-fifth pass as an observation; _stops_on_failure and the line-by-line reading written and reviewed as a diff, and ci_authority run whole; at 7dcbb92 unset_required_flags() and its place in problems() and the verdict's account (AUD-171), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "4ef76eba31fe2dbe7abfa7acb60931890efcf0a2",
+   "new_blob": "d048d8e1dd3595f7bfb022499c90c9fce23b1393",
    "note": "",
    "old_blob": null,
    "path": "tools/workflow_contract.py",
-   "reviewed_blob": "4ef76eba31fe2dbe7abfa7acb60931890efcf0a2",
-   "sha256": "adf6a8e24995d7b2661c5f5f9972dd60afee467ddc71f5eda3e43cdfe8f7d9f0",
-   "size": 50039,
+   "reviewed_blob": "d048d8e1dd3595f7bfb022499c90c9fce23b1393",
+   "sha256": "b1d17fd63115a1463e43f9a83fe515f6f196cb1db552046c62c930bcb039c261",
+   "size": 51749,
    "status": "REVIEWED_IN_FULL"
   },
   {

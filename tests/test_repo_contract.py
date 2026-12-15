@@ -456,3 +456,73 @@ def test_the_contract_asks_whether_a_verdict_can_count(monkeypatch):
         lambda d: _verify_step(d).update({"continue-on-error": True}))
     monkeypatch.setattr(WC, "_load_workflows", lambda ref=None: broken)
     assert any("a verdict that cannot count" in p for p in WC.problems())
+
+
+# ---- AUD-171: a required flag a test reads is one a workflow sets ----------
+
+#: A flag no workflow sets, spelled so this file's own text never reads it.
+_PLANTED = "HARNESS_" + "PLANTED" + "_REQUIRED"
+
+
+def _planted_tests(tmp_path):
+    (tmp_path / "test_planted.py").write_text(
+        f'import os\nREQUIRED = os.environ.get("{_PLANTED}")\n',
+        encoding="utf-8")
+    return tmp_path
+
+
+def test_every_required_flag_a_test_reads_is_set_by_a_workflow():
+    """The positive control, on the real tests and workflows."""
+    assert WC.unset_required_flags() == ()
+
+
+def test_a_required_flag_no_workflow_sets_is_named(tmp_path):
+    """AUD-171. A flag a test reads and no workflow assigns is named; one
+    that a comment mentions, or a command reads with a default, is not
+    set."""
+    tests = _planted_tests(tmp_path)
+    assert WC.unset_required_flags("jobs: {}\n", tests) == (
+        f"{_PLANTED} is read by a test and set by no workflow",)
+    for unset in (f"        # the job would set {_PLANTED}=1\n",
+                  f'        run: test "${{{_PLANTED}:-0}}" = 1\n'):
+        assert WC.unset_required_flags(unset, tests), unset
+    for assigned in (f'          {_PLANTED}: "1"\n',
+                     f'          echo "{_PLANTED}=1" >> "$GITHUB_ENV"\n'):
+        assert WC.unset_required_flags(assigned, tests) == (), assigned
+
+
+def test_an_empty_flag_set_is_refused(tmp_path):
+    """"Every flag a test reads is set" is trivially true of none."""
+    problems = WC.unset_required_flags("jobs: {}\n", tmp_path)
+    assert problems and "empty set" in problems[0]
+
+
+def test_the_required_flag_check_is_actually_consulted(monkeypatch):
+    """K1's lesson: drive the aggregate. With the agent-substrate workflow
+    reduced to nothing, the flags only it sets are unset, and problems()
+    must say so."""
+    monkeypatch.setattr(WC, "_text", lambda: "jobs: {}\n")
+    found = WC.problems()
+    assert any("required flag is never set" in p for p in found), (
+        f"unset_required_flags() is not reached from problems(): {found}")
+
+
+# ---- AUD-172: TESTING.md says which run of the suite CI makes ---------------
+
+def test_the_order_section_says_which_run_ci_makes():
+    """AUD-172. TESTING.md said the suite is run forward and in reverse,
+    and no workflow ran the reverse order. Each command of its order
+    section is one a workflow runs, or the section says it is made by
+    hand; and the forward run is CI's."""
+    text = (ROOT / "TESTING.md").read_text(encoding="utf-8")
+    section = text.split("## Order independence", 1)[1].split("\n## ", 1)[0]
+    block = section.split("```sh", 1)[1].split("```", 1)[0]
+    commands = [" ".join(c.split()) for c in block.strip().splitlines()]
+    assert len(commands) == 2, commands
+    ran = {" ".join(c.split()) for c in WC._run_commands(WC._everywhere())}
+    unrun = [c for c in commands if c not in ran]
+    assert unrun == [commands[1]], (
+        f"the forward run is CI's and the reverse run is not: {unrun}")
+    assert "made by hand" in " ".join(section.split()), (
+        "the order section names a run no workflow makes and does not say "
+        f"it is made by hand: {unrun}")

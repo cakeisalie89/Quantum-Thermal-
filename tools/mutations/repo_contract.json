@@ -1,6 +1,6 @@
 {
  "title": "Repository scope and the workflow contract",
- "note": "Two guards that protect other guards. repo_scope answers 'what files are in this repository' -- a question three separate red pushes got wrong by asking git grep, which sees tracked files only, so a file one commit from existing was invisible. workflow_contract answers 'does CI still run what the matrix says it runs' -- a claim that lives in YAML, which no local test would otherwise notice changing. Both are the enforcement for rows whose property is otherwise structural: R57 is enforced by an ABSENCE, and R58 by a file nothing executes locally. K1-K3 attack the knob check (D-2026-67): the check itself, the difference between setting a variable and raising it, and the continuation-joining without which no check can see both halves of a command split over a backslash. V1-V3 attack the unwired-verifier check (D-2026-68): the wiring into problems(), the difference between running a tool and passing it to the harness, and the set it reasons over.",
+ "note": "Two guards that protect other guards. repo_scope answers 'what files are in this repository' -- a question three separate red pushes got wrong by asking git grep, which sees tracked files only, so a file one commit from existing was invisible. workflow_contract answers 'does CI still run what the matrix says it runs' -- a claim that lives in YAML, which no local test would otherwise notice changing. Both are the enforcement for rows whose property is otherwise structural: R57 is enforced by an ABSENCE, and R58 by a file nothing executes locally. K1-K3 attack the knob check (D-2026-67): the check itself, the difference between setting a variable and raising it, and the continuation-joining without which no check can see both halves of a command split over a backslash. V1-V3 attack the unwired-verifier check (D-2026-68): the wiring into problems(), the difference between running a tool and passing it to the harness, and the set it reasons over. AUD-171 (pass BH): a required flag a test reads must be one a workflow sets. F1 unwires the check from problems(), F2 counts a read with a default as setting the flag, F3 counts a comment as setting it, and F4 names no flag at all. AUD-172: F5 has TESTING.md say the reverse run is made, where no workflow makes it.",
  "suites": [
   "tests/test_repo_contract.py",
   "tests/test_agent_substrate_isolation.py",
@@ -132,6 +132,41 @@
    "find": "    for path in sorted(runnable - set(VERIFIER_EXEMPT)):",
    "replace": "    for path in sorted(runnable - set(VERIFIER_EXEMPT) - runnable):",
    "rationale": "every verifier becomes exempt at once, so the check reports nothing over a set it has emptied itself -- the vacuity the null control refuses one level up"
+  },
+  {
+   "name": "F1_the_required_flag_check_is_never_consulted",
+   "path": "tools/workflow_contract.py",
+   "find": "    out += [f\"required flag is never set -- {x}\"\n            for x in unset_required_flags(everywhere)]\n",
+   "replace": "    out += []\n",
+   "rationale": "AUD-171. the check exists and the contract's verdict never asks it"
+  },
+  {
+   "name": "F2_a_read_with_a_default_sets_the_flag",
+   "path": "tools/workflow_contract.py",
+   "find": "        r\"(?<![\\w{$])(HARNESS_[A-Z0-9_]+_REQUIRED)\\s*[:=](?!-)\",\n",
+   "replace": "        r\"(HARNESS_[A-Z0-9_]+_REQUIRED)\\s*[:=]\",\n",
+   "rationale": "AUD-171. a command reading the flag with a default counts as a workflow setting it"
+  },
+  {
+   "name": "F3_a_comment_sets_the_flag",
+   "path": "tools/workflow_contract.py",
+   "find": "             if not ln.lstrip().startswith(\"#\")]\n",
+   "replace": "             if True]\n",
+   "rationale": "AUD-171. a comment that names the flag counts as setting it"
+  },
+  {
+   "name": "F4_no_flag_is_ever_unset",
+   "path": "tools/workflow_contract.py",
+   "find": "    return tuple(f\"{flag} is read by a test and set by no workflow\"\n                 for flag in sorted(read - assigned))\n",
+   "replace": "    return ()\n",
+   "rationale": "AUD-171. a flag no workflow sets is never named"
+  },
+  {
+   "name": "F5_the_reverse_run_is_said_to_be_made",
+   "path": "TESTING.md",
+   "find": "The reverse run is made by hand: no workflow\n",
+   "replace": "The reverse run is made as well: no workflow\n",
+   "rationale": "AUD-172. the test document says the reverse run is made where no workflow makes it"
   }
  ]
 }

@@ -40,6 +40,19 @@ def _baseline_available() -> bool:
     return r.returncode == 0
 
 
+def _need_baseline() -> None:
+    """Skip without the baseline commit, unless history is required: the
+    full-suite job fetches it and sets HARNESS_HISTORY_REQUIRED=1, and there
+    its absence FAILS (AUD-171). The flag this used to read was set by no
+    workflow, so the failure it promised happened nowhere."""
+    if _baseline_available():
+        return
+    if os.environ.get("HARNESS_HISTORY_REQUIRED") == "1":
+        pytest.fail("the baseline commit is not in this clone, and "
+                    "HARNESS_HISTORY_REQUIRED=1: the job must fetch history")
+    pytest.skip("baseline commit not in this (shallow) clone")
+
+
 def test_the_committed_inventory_describes_this_tree(doc, tree):
     assert RI.problems(doc, tree) == []
 
@@ -56,12 +69,9 @@ def test_every_baseline_file_is_classified_once(doc):
 def test_the_derivation_reproduces_the_committed_bytes():
     """``derive`` from the baseline commit's objects yields the committed
     document byte for byte. Needs full history; where the history is
-    required (the hosted job sets the variable) its absence FAILS."""
-    if not _baseline_available():
-        if os.environ.get("HARNESS_INVENTORY_DERIVATION_REQUIRED") == "1":
-            pytest.fail("the baseline commit is not in this clone; the job "
-                        "that requires the derivation must fetch history")
-        pytest.skip("baseline commit not in this (shallow) clone")
+    required (the full-suite job sets HARNESS_HISTORY_REQUIRED=1) its
+    absence FAILS."""
+    _need_baseline()
     assert RI.render(RI.derive()) == (ROOT / RI.OUT).read_text(
         encoding="utf-8")
 
@@ -69,8 +79,7 @@ def test_the_derivation_reproduces_the_committed_bytes():
 def test_every_rule_classifies_something():
     """A rule no baseline file matches is dead text, and dead rules are how a
     classification drifts from the files it claims to describe."""
-    if not _baseline_available():
-        pytest.skip("baseline commit not in this (shallow) clone")
+    _need_baseline()
     listing = RI.baseline_listing()
     for path in RI.EXPLICIT:
         assert path in listing, f"EXPLICIT names {path}, not a baseline file"
@@ -187,3 +196,16 @@ def test_applied_names_a_disposition_still_waiting(doc, tree, tmp_path):
     # the control: without --applied a consistent PENDING is not a finding
     assert not any(p.startswith(want)
                    for p in RI.problems(bad, tree2, tmp_path))
+
+
+def test_without_the_baseline_required_history_fails(monkeypatch):
+    """AUD-171. Where the job requires history its absence fails the
+    derivation's tests; elsewhere they skip."""
+    monkeypatch.setattr(sys.modules[__name__], "_baseline_available",
+                        lambda: False)
+    monkeypatch.setenv("HARNESS_HISTORY_REQUIRED", "1")
+    with pytest.raises(pytest.fail.Exception):
+        _need_baseline()
+    monkeypatch.delenv("HARNESS_HISTORY_REQUIRED")
+    with pytest.raises(pytest.skip.Exception):
+        _need_baseline()

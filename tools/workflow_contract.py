@@ -291,6 +291,37 @@ def unturned_knobs(text: str | None = None) -> tuple:
     return ()
 
 
+def unset_required_flags(text: str | None = None,
+                         tests: Path | None = None) -> tuple:
+    """A required flag nobody sets is a skip that looks like a guard.
+
+    A test that skips without a runtime, a namespace or history reads a
+    HARNESS_..._REQUIRED flag and fails instead where CI sets it, so a job
+    that synced the wrong environment, or fetched too little history, cannot
+    go green by skipping (TESTING.md). The repository inventory's derivation
+    test read a flag no workflow set, and its "absence FAILS" held nowhere
+    (AUD-171). The flags are re-derived from the tests' own source; a flag
+    counts as set only where a workflow assigns it, outside a comment, and
+    not where a command reads it with a default.
+    """
+    root = tests if tests is not None else ROOT / "tests"
+    read = set()
+    for src in sorted(root.glob("*.py")):
+        read |= set(re.findall(r"\bHARNESS_[A-Z0-9_]+_REQUIRED\b",
+                               src.read_text(encoding="utf-8")))
+    if not read:
+        return ("no test reads a required flag; this check would pass over "
+                "an empty set",)
+    body = text if text is not None else _everywhere()
+    lines = [ln for ln in body.splitlines()
+             if not ln.lstrip().startswith("#")]
+    assigned = set(re.findall(
+        r"(?<![\w{$])(HARNESS_[A-Z0-9_]+_REQUIRED)\s*[:=](?!-)",
+        "\n".join(lines)))
+    return tuple(f"{flag} is read by a test and set by no workflow"
+                 for flag in sorted(read - assigned))
+
+
 #: Verifiers that are NOT expected to appear as a standalone workflow command,
 #: each with the reason. Anything else carrying a mutation specification has to
 #: be run against the real tree somewhere.
@@ -1112,6 +1143,8 @@ def problems() -> tuple:
         for wf in sorted(WORKFLOWS.glob("*.yml")) if wf != AGENT_WF])
     out += [f"verifier is never run -- {x}"
             for x in unwired_verifiers(everywhere)]
+    out += [f"required flag is never set -- {x}"
+            for x in unset_required_flags(everywhere)]
     out += [f"mutation shards -- {x}" for x in MS.check_workflow(body)]
     out += [f"AI/CI authority -- {x}" for x in ai_authority_problems()]
     out += [f"vacuous exit check -- {x}" for x in vacuous_exit_captures()]
@@ -1141,7 +1174,8 @@ def main(argv=None) -> int:
               f"{len(REQUIRED_COMMANDS)} commands, {specs} mutation specs "
               "all wired in, every action pinned, the long-horizon knob "
               "turned above its default, every verifier with a matrix also "
-              "run against the real tree, every job holding no more "
+              "run against the real tree, every required flag a test "
+              "reads set by a workflow, every job holding no more "
               "than its stated authority, and no job or step whose verdict "
               "cannot count")
         return 0
