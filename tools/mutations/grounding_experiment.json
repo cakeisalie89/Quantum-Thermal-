@@ -1,6 +1,6 @@
 {
  "title": "Gate D: the preregistered grounding experiment's conditions are what the protocol says",
- "note": "D-2026-182. Each breaks a condition's definition or the registration: a gate that passes everything, a state answer from a conflict or a withdrawn record, a gate checking another condition's answer (Tranche G's confound reopened), a run under unregistered parameters. tests/test_grounding_experiment.py holds each.",
+ "note": "D-2026-182. Each breaks a condition's definition or the registration: a gate that passes everything, a state answer from a conflict or a withdrawn record, a gate checking another condition's answer (Tranche G's confound reopened), a run under unregistered parameters. tests/test_grounding_experiment.py holds each. AUD-166 to AUD-168 (pass BF): GD6 stops the answerer taking a state that shows nothing admitted, and GD7 makes the protocol's note state another rate for it; GD8 makes the note state another count of the false rejections the evidence decided; GD9 to GD12 take from the check CI runs its comparison of the first seed, its digest, its refusal of results the protocol records that are absent, and its registration.",
  "suites": [
   "tests/test_grounding_experiment.py"
  ],
@@ -39,6 +39,55 @@
    "find": "        if registered_digest() != params_digest(CONFIRMATORY):",
    "replace": "        if False:",
    "rationale": "D: a confirmatory run starts under parameters the protocol never registered"
+  },
+  {
+   "name": "GD6_the_answerer_never_takes_a_state_with_nothing_admitted",
+   "path": "tools/grounding_experiment.py",
+   "find": "            pick = standing or (state if rng.random() > 0.7 else [])\n",
+   "replace": "            pick = standing or (state if rng.random() > 1.0 else [])\n",
+   "rationale": "AUD-166. the answerer no longer does what the protocol's note says it does; the registered run would not reproduce"
+  },
+  {
+   "name": "GD7_the_note_states_another_rate",
+   "path": "docs/research/GATE_D_PROTOCOL.md",
+   "find": "takes them anyway with probability `0.3`",
+   "replace": "takes them anyway with probability `0.5`",
+   "rationale": "AUD-166. the protocol states a rate the answerer does not have"
+  },
+  {
+   "name": "GD8_the_note_states_another_count",
+   "path": "docs/research/GATE_D_PROTOCOL.md",
+   "find": "In the results, 3 of D5's\n42 false rejections are such",
+   "replace": "In the results, 2 of D5's\n42 false rejections are such",
+   "rationale": "AUD-167. the protocol states a count of decided false rejections the results do not hold"
+  },
+  {
+   "name": "GD9_the_check_ignores_the_first_seed",
+   "path": "tools/grounding_experiment.py",
+   "find": "            got[\"analysis\"][\"per_seed\"][str(seed)] != per_seed(\n",
+   "replace": "            False and per_seed(\n",
+   "rationale": "AUD-168. --check passes per-seed results that do not reproduce"
+  },
+  {
+   "name": "GD10_the_check_ignores_the_digest",
+   "path": "tools/grounding_experiment.py",
+   "find": "    if got.get(\"params_digest\") != params_digest(CONFIRMATORY) or \\\n",
+   "replace": "    if False or \\\n",
+   "rationale": "AUD-168. --check passes results recorded under another digest"
+  },
+  {
+   "name": "GD11_recorded_results_may_be_absent",
+   "path": "tools/grounding_experiment.py",
+   "find": "        if results_recorded():\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-168. --check passes when the results the protocol records are gone"
+  },
+  {
+   "name": "GD12_the_check_passes_unregistered_parameters",
+   "path": "tools/grounding_experiment.py",
+   "find": "    re-run of their first seed gives exactly what they record.\"\"\"\n    if registered_digest() != params_digest(CONFIRMATORY):\n",
+   "replace": "    re-run of their first seed gives exactly what they record.\"\"\"\n    if False:\n",
+   "rationale": "AUD-168. --check passes parameters the protocol never registered"
   }
  ]
 }

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "c5cccd716752498e344d43e93b3f208a208921bc6b079ac533994009dbc3dce4",
+  "entries_digest": "b2f26a37915f12a3b985ddc5daec7886d6f7aee13e294c4ef9a062854cb39604",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "0f61d6d872cb0da58b0e83a33ff2acb0e95a58a7dd176c270ff85693a9cb2954"
+      "sha256": "377549d25944ac4ddf1a7fe527c45b92a7771c98b43bfe13ddfca1c06ffd5aef"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "25fda42cb78fe79773efdbe0d66708f51f1020eaee254ec9de40acb8e074bb15"
+      "sha256": "df3d4d5de07d93cfc918dd49c2d5423a8cd3396f8a3cae99c221a9aaed77ad6b"
     },
     {
       "path": "docs/formal/README.md",
@@ -118,7 +118,7 @@
     },
     {
       "path": "docs/research/GATE_D_PROTOCOL.md",
-      "sha256": "b5edc124100fb0e3c91d6d4b1e16ac20ef93c454787f896b42ad806cdb001c4c"
+      "sha256": "a231462a20fecf2c9c72be5246ebe1075a7e412bcac6f6966f374acf3b9b995d"
     },
     {
       "path": "docs/research/GROUNDING_BENCHMARK.md",

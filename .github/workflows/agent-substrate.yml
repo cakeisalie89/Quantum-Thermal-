@@ -166,9 +166,10 @@ jobs:
         run: uv run python tools/research_horizon.py --decisions 100
       - name: the preregistered grounding experiment is still the registered one (D-2026-182)
         # The protocol registers the confirmatory parameters' digest; once
-        # the confirmatory results are committed, their first seed must
-        # re-run to exactly what they record. The answerer is a fixture and
-        # the real-model rows stay NOT_RUN (OD-1, OD-6).
+        # it records the confirmatory results, they must be present
+        # (AUD-168) and their first seed must re-run to exactly what they
+        # record. The answerer is a fixture and the real-model rows stay
+        # NOT_RUN (OD-1, OD-6).
         run: uv run python tools/grounding_experiment.py --check
       - name: the slab's error budget re-derives as recorded, each contribution's basis said
         # Part VI, item 20: the discretization measured against the closed-form

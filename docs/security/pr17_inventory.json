@@ -3825,7 +3825,9 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/grounding_experiment.json"
+    ],
     "tests": []
    }
   },

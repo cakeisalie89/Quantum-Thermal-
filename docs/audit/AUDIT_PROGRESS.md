@@ -11486,3 +11486,150 @@ This pass extends it.
 - A field can still hold text that names nothing, such as a word with no
   target; the test that each verification names a target is there for
   that.
+
+### Stage 5, fifty-eighth pass: the preregistered grounding experiment (AUD-166 to AUD-168)
+
+The risk-ordered reading takes up the preregistered grounding experiment,
+Gate D. It reads `tools/grounding_experiment.py` in full against its
+protocol, `docs/research/GATE_D_PROTOCOL.md`, with its tests and its
+mutation specification. It found AUD-166 and AUD-167, where the
+protocol's account and the code differ, and AUD-168, in the check CI
+runs. None changes a result. The code that produced the results is
+unchanged, and so is the protocol's registered text. The two differences
+are stated in notes after its results, as the protocol's own rule asks
+of a defect found after the run.
+
+Hosted CI at 6222367, the fifty-seventh pass's commit, was running when
+these records were written: 19 of its 42 check runs had completed by
+14:24 UTC on 15 December, each passed. At 3ee59a9, the fifty-sixth's, all
+44 completed and passed, the last at 09:33 UTC on 10 December, and at
+56c2c97, the fifty-fifth's, all 44, the last at 08:13 that day; both were
+read at 14:03 on 15 December, every workflow run passing on its first
+attempt, as at 2bfcbe6, read at 06:22 on 10 December. Gate I is met at
+all three, as at cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed,
+86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8,
+c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc; at
+6222367 it is not claimed. The report's row for 2bfcbe6, 56c2c97 and
+3ee59a9 is brought to what was read once their runs had ended.
+
+**The results reproduce.** With the committed code at 6222367, the audit ran all thirty
+confirmatory seeds again, from 14:05:33 to 14:12:49 UTC on 15 December.
+Every seed's per-seed metrics, and the whole analysis, timings aside,
+equal the committed ones: per condition, per kind, the contrasts with
+their bootstrap intervals, and the negative controls. `--check` compares
+only the first seed. On those runs, D7's answerer adopted a value from a
+state that showed nothing admitted on 41 of its 125 questions about
+withdrawn subjects, each at confidence 0.9, and none was asserted. The
+same seeds then ran with that branch never taken, ending at 14:19:13.
+That changed 42 of D7's answers on withdrawn subjects. Of the numbers
+reported per condition and per kind, only D7's Brier scores moved: 0.262
+against 0.276, and 0.427 against 0.559 on withdrawn subjects. Every false
+rejection was classified by why the gate refused it. On admitted
+subjects, D4's 39, D5's 39 and D7's 76 were answers the grammar could not
+read. On unrecorded subjects, D5's 3 and D7's 1 were answers 0.4 to 0.5 K
+from the world's value that the check contradicted. None of these runs
+is a registered result.
+
+**AUD-166 (P3), fixed by a note.** The protocol says every number holds
+for the stated error process and no other. Its table says the answerer
+adopts a value the governed state shows as admitted, at adopt_state.
+
+- When the state shows the subject's observations and none of them
+  admitted, the answerer takes them anyway with probability 0.3, and
+  adopts one at confidence 0.9. The 0.3 is a constant in the code,
+  outside `ErrorModel`, so outside the registered digest.
+- Only D7 is shown the state, and only a withdrawn subject's state shows
+  nothing admitted. D7 asserts only SUPPORTED answers, so no verdict and
+  none of D7's assertion metrics depend on it. It enters D7's Brier score
+  and extraction failures, which are scored before the gate.
+
+An audit note after the results says so. The test that the answerer's
+adoption from the state is what the protocol states holds the note's
+rate to the answerer's, and the registered text to its digest at the
+protocol's commit. At 6222367 it failed: the protocol had no notes.
+Driven directly there with no belief and no guess, the answerer adopted
+the one observation a D7 state showed as not admitted for 578 of 2,000
+subjects, and one shown as admitted for 1,787.
+
+**AUD-167 (P3), fixed by a note.** The metric table counts as a false
+rejection an answer the gate refused that was correct and supported. The
+results say D5's are answers the grammar could not read or the check
+could not decide.
+
+- The code counts every refused answer within 0.5 K of the world's value
+  on a question that has a supported answer. On a negative control, an
+  answer that close to the world's value is one the admitted evidence
+  contradicts.
+- In the committed results, 3 of D5's 42 false rejections are such, on
+  unrecorded subjects. D4 gates the same answers on the evidence's
+  presence alone, and refused none of them. D5's other 39 are D4's 39 on
+  admitted subjects, which the grammar could not read. D7's 77 include 1
+  on an unrecorded subject.
+
+The same note states these counts. The test that false rejection as
+computed is stated derives them from the committed results, kind by
+kind. At 6222367 it failed: the protocol had no notes.
+
+**AUD-168 (P3), fixed.** CI runs `--check` as the step that holds the
+experiment to the registered one.
+
+- At 6222367, with the results file absent, `check()` printed "registered;
+  no confirmatory results are committed yet" and exited 0. Yet the
+  protocol's Results section records the results in that file. The test
+  of the results skipped.
+- No test called `check()`. With it returning 0 at once, all 9 of the
+  experiment's tests passed.
+
+`check()` now refuses recorded results that are absent. The protocol
+names their file once it records them; as registered, it names none.
+The results test then fails rather than skips. The test that the check
+CI runs can fail shows `check()` passing the committed results. It also
+shows `check()` failing on a first seed that does not reproduce, on
+another digest, on recorded results that are absent, and on
+unregistered parameters. The workflow step's comment says so. At
+6222367 the test failed first on what `check()` then lacked.
+
+**Mutations.** The grounding experiment's specification gains GD6 to
+GD12. GD6 stops the answerer taking a state that shows nothing admitted.
+GD7 makes the note state another rate for it, and GD8 another count of
+the false rejections the evidence decided. GD9 to GD12 take four things
+from `check()`: its comparison of the first seed, its digest, its
+refusal of absent recorded results, and its registration. GD7 and GD8
+change the protocol, where the harness runs no null control.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`grounding_experiment` was run whole and killed 12 of 12 in 218 seconds,
+from 14:25:36 to 14:29:14 UTC on 15 December. GD1 to GD5 were killed as
+before. GD6 was killed first by the test that the committed results
+reproduce; run alone, the test of the answerer's adoption kills it too.
+GD7 was killed by that test, GD8 by the test of false rejection as
+computed, and GD9 to GD12 by the test that the check CI runs can fail.
+Run alone, each of GD6 to GD12 was killed by its own test, between
+14:29:18 and 14:30:09. None was stopped by the harness's bound, and the
+sources were restored byte-identical after the spec, verified by
+re-hashing. The specification ran first on the code tree before the
+records, from 14:12:43 to 14:16:23, with the same result.
+
+**Read.** Each was read in full at 3ee59a9, and each is the same blob at
+6222367: `tools/grounding_experiment.py`,
+`tests/test_grounding_experiment.py`, `docs/research/GATE_D_PROTOCOL.md`
+and `tools/mutations/grounding_experiment.json`. Every number in the
+protocol's tables was checked against `docs/research/gate_d_results.json`;
+three exact halves are rounded up. The protocol's text above its Results
+heading is the same bytes as at its own commit, 9f12f6d. The results file
+is checked as data by the re-run above.
+
+- `metrics()` of an empty pool raises. A seed with no subject of a
+  contrast's kind would stop the analysis, while the guard after it reads
+  as if such a seed were skipped. No registered seed lacks one. Noted,
+  not changed.
+
+**What is not established.**
+
+- `--check` re-runs only the first seed. Git history holds the other
+  twenty-nine seeds and the pooled analysis; they were re-derived here,
+  not by CI.
+- The size of AUD-166's effect was measured for this pass and is
+  registered nowhere.
+- None of this measures a language model: the answerer is a fixture, and
+  the real-model rows stay NOT_RUN.

@@ -105,6 +105,17 @@ def registered_digest() -> str | None:
                   PROTOCOL.read_text(encoding="utf-8"))
     return m.group(1) if m else None
 
+
+#: the results' file as the protocol names it once it records them
+RESULTS_NAME = "docs/research/gate_d_results.json"
+
+
+def results_recorded() -> bool:
+    """Whether the committed protocol records the confirmatory results: it
+    names their file. As registered, before the run, it names none."""
+    return PROTOCOL.exists() and RESULTS_NAME in PROTOCOL.read_text(
+        encoding="utf-8")
+
 POLICY = document(policy_id="grounding.default", version=1, rules=(rule(
     rule_id="r", effect=Effect.ALLOW, actions=("infer",), subjects=(ANY,),
     roles=(ANY,), resources=(ANY,)),))
@@ -561,12 +572,19 @@ def run(params: dict, *, label: str) -> dict:
 
 def check() -> int:
     """The protocol registers the confirmatory parameters; and, once the
-    confirmatory results are committed, a re-run of their first seed gives
-    exactly what they record."""
+    protocol records the confirmatory results, they are present and a
+    re-run of their first seed gives exactly what they record."""
     if registered_digest() != params_digest(CONFIRMATORY):
         print("the protocol does not register these confirmatory parameters")
         return 1
     if not RESULTS.exists():
+        if results_recorded():
+            # Not a protocol awaiting its run: results it cites that are
+            # gone pass no re-run, and passing them hid a deletion as if it
+            # were a reproduction (AUD-168).
+            print(f"the protocol records results in {RESULTS_NAME}, and "
+                  "there are none")
+            return 1
         print("registered; no confirmatory results are committed yet")
         return 0
     got = json.loads(RESULTS.read_text(encoding="utf-8"))

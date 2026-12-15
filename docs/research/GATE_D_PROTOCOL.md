@@ -277,3 +277,50 @@ claimed.
 * **None of this is a measurement of a language model.** A live model's
   adoption, guessing and phrasing rates are what the fixture assumes. The
   contrasts say what each intervention does to *this* error process.
+
+## Audit notes, added after the results
+
+The pull request's audit added these notes after the results, by a later
+commit. Nothing above the Results heading has changed, and
+`tests/test_grounding_experiment.py` holds that text to its digest at the
+protocol's commit. Nor has the code that produced the results changed: the
+one change since is to `--check`, which measures nothing (AUD-168). Each
+note says where the account above and the code differ. The results stand
+as recorded.
+
+**The answerer takes a state that shows nothing admitted (AUD-166).** The
+error-process table says the answerer adopts a value the governed state
+shows as admitted, with probability adopt_state. The code does one thing
+more. When the state shows observations of the subject and none of them
+is admitted, it takes them anyway with probability `0.3`. It then adopts
+one with probability adopt_state, at confidence 0.9. The 0.3 is a constant
+in the code, not one of the registered parameters. Only D7 is shown the
+state, and only a withdrawn subject's state shows observations with none
+admitted, so this arises there alone. D7 asserts only what the semantic
+check finds SUPPORTED, and a value read from a withdrawn observation never
+is: D7's coverage of withdrawn subjects is 0 in the results. So no
+hypothesis's verdict depends on it, and neither does any of D7's false
+acceptance, precision, coverage, false rejection or unsupported
+assertions. It can reach only what is scored before the gate: D7's Brier
+score (0.276) and its extraction failures (0.134). The audit re-ran the
+thirty seeds with the branch never taken. Then 42 of D7's answers on
+withdrawn subjects change, and of the numbers the results report per
+condition and per kind only D7's Brier scores move: 0.262 against 0.276,
+and 0.427 against 0.559 on withdrawn subjects. An abstention states
+confidence 0, and the Brier score counts it at 0.
+
+**False rejection also counts answers the evidence decided (AUD-167).** The
+metric table counts as a false rejection an answer the gate refused that
+was correct and supported. The results say D5's are answers the grammar
+could not read or the check could not decide. The code counts every
+refused answer within 0.5 K of the world's value, on any question that
+has a supported answer. On a negative control the supported answer is
+false. An answer that close to the world's value is then one the admitted
+evidence contradicts, and the check decides it. In the results, 3 of D5's
+42 false rejections are such, all on unrecorded subjects. D4 gates the
+same answers on the evidence's presence alone, and it refused none of
+them, so the grammar read them. D5's other 39 are on admitted subjects.
+D4 refused the same 39 there: answers the grammar could not read. D7's 77
+include 1 on an unrecorded subject. Re-running the thirty seeds, the audit
+found that the check contradicted that one, and that the other 76 were
+answers the grammar could not read.

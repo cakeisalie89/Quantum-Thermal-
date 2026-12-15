@@ -5373,6 +5373,107 @@
    "mutations": [
     "tools/mutations/stack_registry.json: SR1 to SR3"
    ]
+  },
+  {
+   "id": "AUD-166",
+   "title": "The Gate D protocol's stated error process left out one thing its fixture answerer does: it takes a governed state that shows nothing admitted, at a rate no registered parameter holds",
+   "severity": "P3",
+   "subsystem": "the preregistered grounding experiment (Gate D)",
+   "files": [
+    {
+     "path": "tools/grounding_experiment.py",
+     "lines": "Answerer.__call__"
+    },
+    {
+     "path": "docs/research/GATE_D_PROTOCOL.md",
+     "lines": "the error-process table; the audit notes after the results"
+    }
+   ],
+   "behavior": "The protocol says every number holds for the stated error process and no other, and its table says the answerer adopts a value the governed state shows as admitted, at adopt_state. When the state shows the subject's observations and none of them admitted, the answerer takes them anyway with probability 0.3 and adopts one at confidence 0.9. The 0.3 is a constant in the code, outside ErrorModel and so outside the registered digest. Only D7 is shown the state, and only a withdrawn subject's state shows nothing admitted. D7 asserts only what the semantic check finds SUPPORTED, so no hypothesis's verdict and none of D7's assertion metrics depend on it; it can reach only D7's Brier score and extraction failures, scored before the gate. Re-run over the thirty seeds with the branch never taken, 42 of D7's answers on withdrawn subjects change, and of the numbers reported per condition and per kind only D7's Brier scores move: 0.262 against 0.276, and 0.427 against 0.559 on withdrawn subjects.",
+   "invariant": "A preregistered protocol states the process its numbers hold for; a difference found after the run is disclosed after the results, never fixed inside the run.",
+   "mechanism": "A constant in a branch the stated table does not name. Found reading grounding_experiment.py in full against its protocol.",
+   "reproduction": "tests/test_grounding_experiment.py::test_the_answerer_s_adoption_from_the_state_is_what_the_protocol_states, failing at 6222367",
+   "observed": "At 6222367, the protocol states no such behaviour. Driven directly with no belief and no guess, the answerer adopted the one observation a D7 state showed as not admitted for 578 of 2,000 subjects, and one shown as admitted for 1,787.",
+   "expected": "The protocol states every behaviour its numbers hold for, or says after the results where the code differs.",
+   "correction": "An audit note after the results states the behaviour, where it arises, what it cannot change and what it enters. The registered text and the code that produced the results are unchanged, and the results stand as recorded.",
+   "regression_tests": [
+    "tests/test_grounding_experiment.py::test_the_answerer_s_adoption_from_the_state_is_what_the_protocol_states"
+   ],
+   "residual_risk": "The note says what the behaviour can reach, by construction; its size was measured by the audit's re-run of the thirty seeds, and is registered nowhere.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/grounding_experiment.json: GD6, GD7"
+   ]
+  },
+  {
+   "id": "AUD-167",
+   "title": "Gate D's false rejection also counted answers the admitted evidence contradicted, where its protocol defines it over correct and supported answers and calls D5's unreadable or undecided",
+   "severity": "P3",
+   "subsystem": "the preregistered grounding experiment (Gate D)",
+   "files": [
+    {
+     "path": "tools/grounding_experiment.py",
+     "lines": "run_seed, false_rejection"
+    },
+    {
+     "path": "docs/research/GATE_D_PROTOCOL.md",
+     "lines": "the metric table; the results; the audit notes after the results"
+    }
+   ],
+   "behavior": "The metric table counts as a false rejection an answer the gate refused that was correct and supported, and the results say D5's are answers the grammar could not read or the check could not decide. The code counts every refused answer within 0.5 K of the world's value on any question that has a supported answer. On a negative control the supported answer is false, and an answer that close to the world's value is one the admitted evidence contradicts. In the committed results, 3 of D5's 42 false rejections are such, on unrecorded subjects: D4, gating the same answers on the evidence's presence alone, refused none of them. D7's 77 include 1 on an unrecorded subject.",
+   "invariant": "A reported metric is the one its definition states, or the difference is stated with it.",
+   "mechanism": "Correctness judged against the world, support against the record, and the two equated in the definition; they part on a negative control. Found reading run_seed against the metric table, and the counts by kind in the committed results.",
+   "reproduction": "tests/test_grounding_experiment.py::test_false_rejection_as_computed_is_stated, failing at 6222367",
+   "observed": "At 6222367, the protocol says nothing of them, and the committed results hold them: by kind, D5 refused 39 correct answers on admitted subjects and 3 on unrecorded ones, D4 the same 39 and none on unrecorded ones, D7 76 and 1. The audit's re-run of the thirty seeds classified each: D5's 3 and D7's 1 on unrecorded subjects were answers 0.4 to 0.5 K from the world's value that the check contradicted, and every one on an admitted subject was an answer the grammar could not read.",
+   "expected": "The protocol's account of a metric is the metric as computed, or it says where they differ.",
+   "correction": "An audit note after the results states the metric as computed and the counts the results hold. The metric, the code and the results are unchanged.",
+   "regression_tests": [
+    "tests/test_grounding_experiment.py::test_false_rejection_as_computed_is_stated"
+   ],
+   "residual_risk": "The rates reported, 0.051 for D5 and 0.093 for D7, stand as computed; the note says what they include.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/grounding_experiment.json: GD8"
+   ]
+  },
+  {
+   "id": "AUD-168",
+   "title": "The Gate D check that CI runs passed when the confirmatory results its protocol records were absent, and no test showed it able to fail",
+   "severity": "P3",
+   "subsystem": "the preregistered grounding experiment (Gate D)",
+   "files": [
+    {
+     "path": "tools/grounding_experiment.py",
+     "lines": "check, results_recorded"
+    },
+    {
+     "path": "tests/test_grounding_experiment.py",
+     "lines": "test_the_committed_confirmatory_results_reproduce, test_the_check_ci_runs_can_fail"
+    },
+    {
+     "path": ".github/workflows/agent-substrate.yml",
+     "lines": "the preregistered grounding experiment step"
+    }
+   ],
+   "behavior": "CI runs --check as the step that holds the experiment to the registered one. With the results file absent it printed that no confirmatory results were committed yet and exited 0, though the protocol's Results section records them in that file, and the test of the results skipped: a deletion passed as a protocol still awaiting its run. No test called check(); with it reduced to returning 0, every test of the experiment still passed.",
+   "invariant": "A check that cannot fail checks nothing.",
+   "mechanism": "A branch for the window before the run, left open after it; and a check exercised only by the workflow that runs it. Found reading check() against the protocol's Results section and the tests.",
+   "reproduction": "tests/test_grounding_experiment.py::test_the_check_ci_runs_can_fail, failing at 6222367",
+   "observed": "At 6222367, with the results file absent, check() returned 0 and printed \"registered; no confirmatory results are committed yet\"; with check() returning 0 at once, the experiment's tests gave all 9 passed.",
+   "expected": "Once the protocol records the results, their absence fails the check, and tests show the check failing on each way the results can be wrong.",
+   "correction": "check() refuses results the protocol records that are absent: the protocol names their file once it records them, and as registered it names none. The test of the results fails then rather than skips. A test shows check() passing the committed results and failing on a first seed that does not reproduce, another digest, absent recorded results and unregistered parameters. The workflow step's comment says so.",
+   "regression_tests": [
+    "tests/test_grounding_experiment.py::test_the_check_ci_runs_can_fail",
+    "tests/test_grounding_experiment.py::test_the_committed_confirmatory_results_reproduce"
+   ],
+   "residual_risk": "--check re-runs only the first seed; the other twenty-nine seeds' records and the pooled analysis are held by git history, and were re-derived for the audit, not by CI.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/grounding_experiment.json: GD9 to GD12"
+   ]
   }
  ]
 }

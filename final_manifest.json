@@ -24,8 +24,8 @@
     },
     {
       "filename": ".github/workflows/agent-substrate.yml",
-      "size_bytes": 44228,
-      "sha256": "5473e4da6de7e394aca83cf18ce7ebc97d83a8ccc1915b26f0d56bb82e5ecbb0"
+      "size_bytes": 44270,
+      "sha256": "8842c252fd443086aa804b5e7c8fabe7b112f6ab9572a24816146c9df3a4919e"
     },
     {
       "filename": ".github/workflows/claude.yml",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 595382,
-      "sha256": "0f61d6d872cb0da58b0e83a33ff2acb0e95a58a7dd176c270ff85693a9cb2954"
+      "size_bytes": 603701,
+      "sha256": "377549d25944ac4ddf1a7fe527c45b92a7771c98b43bfe13ddfca1c06ffd5aef"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 85444,
-      "sha256": "25fda42cb78fe79773efdbe0d66708f51f1020eaee254ec9de40acb8e074bb15"
+      "size_bytes": 86484,
+      "sha256": "df3d4d5de07d93cfc918dd49c2d5423a8cd3396f8a3cae99c221a9aaed77ad6b"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 565076,
-      "sha256": "4e86915e96a850417d847fc614a45cdf1cca2ac2b10541a8affd5661c51279ea"
+      "size_bytes": 573981,
+      "sha256": "76a3bec8d4389afbacbdfe96c704ab038543ec011a1ba500da4ee19971206b95"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 692506,
-      "sha256": "ec6c89c40d669f7b4fc1575a1ae209d2861c00e34cb0e9a698b8cd383ccdf2f4"
+      "size_bytes": 695404,
+      "sha256": "f997b4341ea26d03f0c451a0f26cd82a0ff0659fc043cf25063f378ade7cd360"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "6b06e8918b294fbd2a40c86d90cf37bd18a6819bfc251fe4cec0345279e69370"
+      "sha256": "a3d8b39742c00673c384370b282a6d8fef522b3e6b977b3d3113658aeedfb3a7"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -819,8 +819,8 @@
     },
     {
       "filename": "docs/research/GATE_D_PROTOCOL.md",
-      "size_bytes": 15311,
-      "sha256": "b5edc124100fb0e3c91d6d4b1e16ac20ef93c454787f896b42ad806cdb001c4c"
+      "size_bytes": 18249,
+      "sha256": "a231462a20fecf2c9c72be5246ebe1075a7e412bcac6f6966f374acf3b9b995d"
     },
     {
       "filename": "docs/research/GROUNDING_BENCHMARK.md",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 315719,
-      "sha256": "fae50332ea1e73a31af5b1db0fe95f67c3c83c18e9702509ba027e99f0d87fd1"
+      "size_bytes": 315773,
+      "sha256": "6934a0195a3a355bbb8cdfd29a39f1e073d0fa555f49ea11a49c92ff915650a2"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "ba95cd22a43129f1725376e816f96ddb17ae6bc827b46db127ef94454ff530ee"
+      "sha256": "9ee4e43364aa13d3c62090e91db2f0eda78c29d1121dbaf1fe91ca8663ceefec"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1909,8 +1909,8 @@
     },
     {
       "filename": "tests/test_grounding_experiment.py",
-      "size_bytes": 4237,
-      "sha256": "c6561d9f94517a130d5419dd715df7a8a98493f2c5790e7231a06c6432521118"
+      "size_bytes": 11196,
+      "sha256": "d3a43bc80dc51fea8a3a0ccd9d58bea014f26ee77acd287dd272f9e3f2e41588"
     },
     {
       "filename": "tests/test_harness_demo.py",
@@ -2569,8 +2569,8 @@
     },
     {
       "filename": "tools/grounding_experiment.py",
-      "size_bytes": 28445,
-      "sha256": "7e3caf36c56ea08a6e48109fe9786b9e529dc65c98e729392b5711800cad0c18"
+      "size_bytes": 29224,
+      "sha256": "c27e7634758e937f89ef5bb9bb5b19611843670d1985330b6133a10b97481425"
     },
     {
       "filename": "tools/harness_demo.py",
@@ -3004,8 +3004,8 @@
     },
     {
       "filename": "tools/mutations/grounding_experiment.json",
-      "size_bytes": 2025,
-      "sha256": "f247ec593b04b8215b484f2f283bed97b51c1013422329a5fee07551e032c820"
+      "size_bytes": 4866,
+      "sha256": "5fdbec01a99dfe790af029223ac1001281e7acf34f11a55585279e8dd4f86610"
     },
     {
       "filename": "tools/mutations/harness_demo.json",
