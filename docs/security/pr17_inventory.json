@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 672,
+   "ADDED": 673,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
    "LOW": 239,
-   "MEDIUM": 379
+   "MEDIUM": 380
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 154,
+   "assurance": 155,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -37,7 +37,7 @@
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 704
+  "files": 705
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -765,6 +765,7 @@
      "tools/mutations/agent_incremental.json",
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/agent_toctou.json",
+     "tools/mutations/multi_agent_research.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/unknown_actions.json"
     ],
@@ -10106,7 +10107,9 @@
    "trust_boundary": "repository tooling",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/multi_agent_research.json"
+    ],
     "tests": [
      "tests/test_agent_substrate_isolation.py",
      "tests/test_multi_agent_research.py"
@@ -11307,6 +11310,19 @@
   {
    "change": "ADDED",
    "path": "tools/mutations/model_check.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/multi_agent_research.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "assurance",

@@ -11633,3 +11633,98 @@ is checked as data by the re-run above.
   registered nowhere.
 - None of this measures a language model: the answerer is a fixture, and
   the real-model rows stay NOT_RUN.
+
+### Stage 5, fifty-ninth pass: the multi-agent coordination world (AUD-169, AUD-170)
+
+The risk-ordered reading takes up Gate E's coordination world,
+`tools/multi_agent_research.py`, read in full with its tests. It found
+AUD-169, where the tool's evidence of duplicate suppression could not
+fail, and AUD-170, a quorum rule that counted models rather than
+opinions. Both are latent: the directory does suppress a resend, and
+every agent in the world uses one model.
+
+Hosted CI at 2d979a6, the fifty-eighth pass's commit, was running when
+these records were written: 18 of its 42 check runs had completed by
+16:14 UTC on 15 December, each passed. At 6222367, the fifty-seventh's,
+42 of 43 had completed by 15:56, each passed, the pull request's run
+still running at 16:14. At 3ee59a9 and 56c2c97 all 44 completed and
+passed, read at 14:03, every workflow run passing on its first attempt,
+as at 2bfcbe6. Gate I is met at those three, as at cd85346, 02c7966,
+396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d,
+9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5
+and 27e95ec, and not at 7807fdc; at 6222367 and 2d979a6 it is not
+claimed.
+
+**AUD-169 (P3), fixed.** The tool says a resent assignment is the same
+message. It recorded that as the id the directory returned for the
+resend, compared with the id it had sent.
+
+- The directory's `send()` returns its stored message for a resent id
+  whether or not it records the resend again. The comparison held either
+  way, and the test asserted only it.
+- No workflow ran the tool.
+
+At 2d979a6, with the directory made to record a resend again, the log
+held 2 records of the resent assignment and 11 messages for 10 ids
+sent. The tool's field still read true, and all 9 of its tests passed.
+Each of the pass's three tests failed there: the resend counted in the
+log, the quorum's cases, and the verdict driven both ways. At 2d979a6,
+`independent_quorum` gave True at quorum 2 for one claim whose instance
+used two models, and for two claims whose instances shared a model.
+
+The tool now counts the log: the records of the resent message, the
+times it was sent, every message recorded and the distinct ids sent. Its
+verdict is a function, `problems()`, which `main()` returns on. It now
+also refuses anything executed for the cancelled agent. A test drives
+the verdict both ways. The workflow runs the tool, as the contract asks
+of a verifier a specification mutates. The committed results were
+recorded again by the patched tool.
+
+**AUD-170 (P3), fixed.** `independent_quorum` says a quorum's claims of
+one value must come from as many distinct lineages, and that instances
+sharing a model are one opinion. It collected, per value, the union of
+the models behind the claims. One claim from an instance that used two
+models was a quorum of two by itself, and two instances sharing one of
+their models counted as independent. It now asks for that many claims
+whose lineages share no model, pairwise. An instance of unknown lineage
+shares the one unknown lineage, as before. The world's recorded verdict
+is unchanged: every agent there uses one model.
+
+**Mutations.** A new specification, `multi_agent_research`, with the
+tool's tests as its suite. MA1 has the directory record a resend again.
+MA2 to MA4 restore the union, count each unknown instance as its own
+lineage, and call two lineages that share a model disjoint. MA5 drops
+the resend from the verdict CI runs. The audit's paths name the
+specification. The shard block is re-emitted for the 155 specifications
+on disk, and R51 counts 155.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`multi_agent_research` was run whole and killed 5 of 5 in 488 seconds,
+from 16:15:42 to 16:23:50 UTC on 15 December. MA1 was killed by the test
+that a resent assignment is one message. MA2 to MA4 were killed by the
+test that a claim is one opinion whatever lineages it drew on, and MA5
+by the test that the verdict CI runs can fail. None was stopped by the
+harness's bound, and the sources were restored byte-identical after the
+spec, verified by re-hashing.
+
+**Read.** Each was read in full at 3ee59a9, and each is the same blob at
+2d979a6: `tools/multi_agent_research.py` and
+`tests/test_multi_agent_research.py`. The committed results,
+`docs/assurance/multi_agent_results.json`, were read against the tool
+and recorded again. Every field is as before, apart from the timings,
+the new counts and one refusal's log position. That refusal named seq
+458 in the old record and names 460 now. The unpatched tool at 2d979a6
+gives 460 too: the substrate has written two more events before it
+since the record was made, at f5bd676.
+
+- The adversary's claim as a reviewer counts any exception as a
+  refusal. The test pins the message the directory's roles give. Noted,
+  not changed.
+- Lineage is the model each call requested, read from the log. The
+  fixture provider claims none, so the model that answered is not
+  compared. Noted, not changed.
+
+**What is not established.**
+
+- The agents are scripts sharing one fixture model. Nothing here says
+  how a team of models behaves, or that any two agents are independent.

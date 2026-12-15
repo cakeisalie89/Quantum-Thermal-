@@ -23,7 +23,9 @@ WHAT IS EXERCISED, each through the mechanism that already enforces it:
   decision, at registration). A controller of any other agent asks
   nothing, and the ledger refuses its hypothesis. A budget is spendable
   only by its caller.
-- **Duplicate suppression.** A resent assignment is the same message.
+- **Duplicate suppression.** A resent assignment is the same message,
+  recorded once: counted in the log, since the directory returns its
+  stored message for a resent id whether or not it records it again.
 - **Cancellation.** The coordinator's cancel message, with the
   researcher's budget withdrawn by the scheduler: nothing is dispatched or
   executed for it afterwards.
@@ -35,7 +37,8 @@ WHAT IS EXERCISED, each through the mechanism that already enforces it:
   Agreement is not verification.
 - **Lineage.** Every agent's inference is attributed to the model it
   used. Agents sharing one lineage are not independent, and a quorum of
-  them counts as one opinion.
+  them counts as one opinion; a quorum is independent only when that many
+  claims rest on lineages that share no model.
 - **A matched-budget comparison.** The same objectives, one agent against
   two, on the same total budget.
 
@@ -139,6 +142,7 @@ class Team:
                 agent_id=agent, instance_id=agent, kind=PrincipalKind.AGENT,
                 roles=roles), by="system")
         self.directory = g.gov.agents
+        self.sent: list = []             # every message id sent, resends too
         CapabilityLedger(self.log).load().anoint(actor="scheduler")
         PolicyStore(self.log).load().publish(E.POLICY, actor="owner")
         gw = self.gateway()
@@ -186,6 +190,7 @@ class Team:
     def assign(self, agent: str, oid: str, plan: dict, *, kind="assign"):
         self.scripts[agent].plans[oid] = plan
         self.directory.load()
+        self.sent.append(f"{kind}/{oid}/{agent}")
         return self.directory.send(
             message_id=f"{kind}/{oid}/{agent}", sender_instance=COORD,
             recipient_agent=agent, task_id=oid, subject=kind,
@@ -238,12 +243,23 @@ def lineage(events) -> dict:
 
 def independent_quorum(claims, lineages: dict, quorum: int) -> bool:
     """Whether ``quorum`` claims of one value come from that many distinct
-    LINEAGES. Instances sharing a model are one opinion, however many."""
+    LINEAGES. Instances sharing a model are one opinion, however many; so
+    are an instance that used several models and any instance sharing one
+    of them, and instances of unknown lineage, which share the one unknown
+    lineage. A claim is one opinion whatever it drew on (AUD-170)."""
     by_value: dict = {}
     for c in claims:
-        for m in lineages.get(c.by_instance, ["unknown"]):
-            by_value.setdefault(c.value_digest, set()).add(m)
-    return any(len(ms) >= quorum for ms in by_value.values())
+        models = frozenset(lineages.get(c.by_instance) or ["unknown"])
+        by_value.setdefault(c.value_digest, []).append(models)
+    return any(_disjoint(sets, quorum) for sets in by_value.values())
+
+
+def _disjoint(sets: list, k: int) -> bool:
+    """Whether ``k`` of ``sets`` share no member, pairwise."""
+    if k <= 0:
+        return True
+    return any(_disjoint([t for t in sets[i + 1:] if not s & t], k - 1)
+               for i, s in enumerate(sets))
 
 
 # -------------------------------------------------------------- the run
@@ -402,11 +418,16 @@ def coordinated() -> dict:
                 value_digest=digest({"holds": "shared.b"}),
                 by_instance=ADV, role=AgentRole.REVIEWER), Exception)
         out["adversary"] = adv
+        # Counted in the log (AUD-169): the directory returns its stored
+        # message for a resent id, so comparing ids held either way.
+        sent = [e.payload["message"]["message_id"] for e in team.events()
+                if e.action == "agent.message"]
         out["duplicate_suppression"] = {
-            "resent_is_the_same_message": resent.message_id ==
-            "assign/own-0/researcher-a",
-            "messages_recorded": sum(e.action == "agent.message"
-                                     for e in team.events())}
+            "resent": resent.message_id,
+            "resent_times": team.sent.count(resent.message_id),
+            "records_of_the_resent_message": sent.count(resent.message_id),
+            "messages_recorded": len(sent),
+            "distinct_messages_sent": len(set(team.sent))}
         out["second_reader_anomalies"] = len(
             reconstruct_subsystems(team.log).anomalies)
         out["seconds"] = round(time.monotonic() - t0, 1)
@@ -467,6 +488,25 @@ def matched(objectives: int = 6) -> dict:
     return out
 
 
+def problems(c: dict) -> list:
+    """What the coordinated world shows that the tool says it must not: an
+    adversary attempt not refused, a resend recorded again (AUD-169),
+    anything dispatched or executed for the cancelled agent, the second
+    reader in disagreement. The verdict main() returns, and CI runs."""
+    out = [f"not refused: {k}" for k, v in sorted(c["adversary"].items())
+           if not v]
+    d = c["duplicate_suppression"]
+    if d["records_of_the_resent_message"] != 1 or \
+            d["messages_recorded"] != d["distinct_messages_sent"]:
+        out.append("a resend was recorded again")
+    x = c["cancellation"]
+    if x["dispatched_after"] or x["executed_after"]:
+        out.append("something ran for the cancelled agent")
+    if c["second_reader_anomalies"]:
+        out.append("the second reader disagrees")
+    return out
+
+
 def run() -> dict:
     return {"schema": SCHEMA,
             "agents": "SCRIPTED; every agent shares one fixture model, so "
@@ -483,10 +523,10 @@ def main(argv=None) -> int:
     if args.write:
         RESULTS.write_text(text, encoding="utf-8")
     print(text)
-    c = out["coordinated"]
-    return 0 if (all(v for v in c["adversary"].values())
-                 and c["cancellation"]["dispatched_after"] == 0
-                 and c["second_reader_anomalies"] == 0) else 1
+    bad = problems(out["coordinated"])
+    for p in bad:
+        print(f"PROBLEM: {p}")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

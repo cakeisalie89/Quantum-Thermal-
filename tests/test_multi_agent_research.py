@@ -52,7 +52,12 @@ def test_every_adversary_attempt_is_refused_by_its_mechanism(team):
 
 
 def test_a_resent_assignment_is_one_message(team):
-    assert team["duplicate_suppression"]["resent_is_the_same_message"]
+    """AUD-169: counted in the log. The directory hands back its stored
+    message for a resent id, so the id it returns says nothing."""
+    d = team["duplicate_suppression"]
+    assert d["resent_times"] == 2
+    assert d["records_of_the_resent_message"] == 1
+    assert d["messages_recorded"] == d["distinct_messages_sent"]
 
 
 def test_nothing_runs_for_a_cancelled_agent(team):
@@ -97,6 +102,27 @@ def test_lineage_and_quorum_count_models_not_instances():
     assert M.independent_quorum(claims, {"a": ["m1"], "b": ["m2"]}, 2)
 
 
+def test_a_claim_is_one_opinion_whatever_lineages_it_drew_on():
+    """AUD-170: one claim is one opinion, and a claim resting on a model
+    another shares is not independent of it."""
+    from types import SimpleNamespace as N
+
+    def claims(*by):
+        return [N(value_digest="v", by_instance=b) for b in by]
+
+    assert not M.independent_quorum(claims("a"), {"a": ["m1", "m2"]}, 2)
+    two = {"a": ["m1"], "b": ["m1", "m2"]}
+    assert not M.independent_quorum(claims("a", "b"), two, 2)
+    three = {**two, "c": ["m2"]}
+    assert M.independent_quorum(claims("a", "b", "c"), three, 2)
+    assert not M.independent_quorum(claims("a", "b", "c"), three, 3)
+    assert not M.independent_quorum(claims("x", "y"), {}, 2)
+    assert not M.independent_quorum(claims("a", "a"), {"a": ["m1"]}, 2)
+    other = [N(value_digest="w", by_instance="c")]
+    assert not M.independent_quorum(claims("a") + other,
+                                     {"a": ["m1"], "c": ["m2"]}, 2)
+
+
 def test_two_agents_conclude_what_one_does_on_the_same_budget():
     m = M.matched()
     one, two = m["one_agent"], m["two_agents"]
@@ -105,3 +131,27 @@ def test_two_agents_conclude_what_one_does_on_the_same_budget():
     assert one["governed_operations"] == two["governed_operations"]
     assert sum(one["budget_calls"].values()) == \
         sum(two["budget_calls"].values())
+
+
+def test_the_verdict_ci_runs_can_fail(team):
+    """main() returns on problems(), and CI runs main() (AUD-169). The
+    coordinated world passes it, and each thing it must not show fails it:
+    an attempt not refused, a resend recorded again, a dispatch or an
+    execution for the cancelled agent, a second reader in disagreement."""
+    import copy
+    assert M.problems(team) == []
+    d = team["duplicate_suppression"]
+    for path, value in (
+            (("adversary", "claims as a reviewer"), None),
+            (("duplicate_suppression", "records_of_the_resent_message"), 2),
+            (("duplicate_suppression", "messages_recorded"),
+             d["messages_recorded"] + 1),
+            (("cancellation", "dispatched_after"), 1),
+            (("cancellation", "executed_after"), 1),
+            (("second_reader_anomalies",), 1)):
+        bad = copy.deepcopy(team)
+        node = bad
+        for k in path[:-1]:
+            node = node[k]
+        node[path[-1]] = value
+        assert M.problems(bad), path

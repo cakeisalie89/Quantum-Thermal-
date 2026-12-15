@@ -3,7 +3,7 @@
  "coordinated": {
   "adversary": {
    "claims as a reviewer": "IdentityError: instance 'adversary' holds ['PROPOSER'] and may not act as REVIEWER",
-   "records a hypothesis on another's objective": "ResearchError: seq 458: 'adv.on-a' is proposed by 'adversary', who is not assigned to 'a-open'",
+   "records a hypothesis on another's objective": "ResearchError: seq 460: 'adv.on-a' is proposed by 'adversary', who is not assigned to 'a-open'",
    "spends another agent's budget": "CALLER_NOT_ALLOWED: 'adversary' may not spend budget 'budget-researcher-a'",
    "steps an objective it is not assigned": "ResearchError: 'adversary' is not assigned to 'a-open'"
   },
@@ -61,11 +61,14 @@
    "objective": "CONCLUDED"
   },
   "duplicate_suppression": {
+   "distinct_messages_sent": 10,
    "messages_recorded": 10,
-   "resent_is_the_same_message": true
+   "records_of_the_resent_message": 1,
+   "resent": "assign/own-0/researcher-a",
+   "resent_times": 2
   },
   "second_reader_anomalies": 0,
-  "seconds": 30.8
+  "seconds": 27.6
  },
  "matched_budget": {
   "one_agent": {
@@ -80,7 +83,7 @@
    "governed_operations": 12,
    "inference_calls": 18,
    "messages": 6,
-   "seconds": 33.4
+   "seconds": 30.3
   },
   "two_agents": {
    "agents": [
@@ -96,7 +99,7 @@
    "governed_operations": 12,
    "inference_calls": 18,
    "messages": 6,
-   "seconds": 32.9
+   "seconds": 28.3
   }
  },
  "schema": "multi-agent-research/1"

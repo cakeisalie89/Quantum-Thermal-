@@ -5474,6 +5474,71 @@
    "mutations": [
     "tools/mutations/grounding_experiment.json: GD9 to GD12"
    ]
+  },
+  {
+   "id": "AUD-169",
+   "title": "Gate E's measurement of duplicate suppression compared the id the directory returned with the id it was sent, which holds whether or not a resend is recorded again",
+   "severity": "P3",
+   "subsystem": "the multi-agent coordination world (Gate E)",
+   "files": [
+    {
+     "path": "tools/multi_agent_research.py",
+     "lines": "Team.assign, coordinated, problems, main"
+    },
+    {
+     "path": "tests/test_multi_agent_research.py",
+     "lines": "test_a_resent_assignment_is_one_message, test_the_verdict_ci_runs_can_fail"
+    },
+    {
+     "path": ".github/workflows/agent-substrate.yml",
+     "lines": "the multi-agent world step"
+    }
+   ],
+   "behavior": "The tool says a resent assignment is the same message, and recorded duplicate suppression as the id the directory returned for the resend, compared with the id it was sent with. The directory returns its stored message for a resent id whether or not it records it again, so the comparison held either way, and the test asserted only it. No workflow ran the tool.",
+   "invariant": "A check that cannot fail checks nothing.",
+   "mechanism": "A value compared with itself through a lookup by the same key. Found reading the tool and its tests in full against the directory's send().",
+   "reproduction": "tests/test_multi_agent_research.py::test_a_resent_assignment_is_one_message, failing at 2d979a6",
+   "observed": "At 2d979a6, with the directory made to record a resend again, the tool's tests gave all 9 passed, and the log held 2 records of the resent message.",
+   "expected": "Duplicate suppression is measured where it would show: the log's records of the resent message, one, and every message recorded against the distinct ids sent.",
+   "correction": "The tool counts the log: the records of the resent message, the times it was sent, every message record and the distinct ids sent. Its verdict is a function, problems(), which main() returns on and a test drives both ways; it also refuses anything executed for the cancelled agent. The workflow runs the tool, as the contract asks of a mutated verifier, and the committed results are recorded again.",
+   "regression_tests": [
+    "tests/test_multi_agent_research.py::test_a_resent_assignment_is_one_message",
+    "tests/test_multi_agent_research.py::test_the_verdict_ci_runs_can_fail"
+   ],
+   "residual_risk": "The agents are scripts sharing one fixture model; nothing here says how a team of models behaves.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/multi_agent_research.json: MA1, MA5"
+   ]
+  },
+  {
+   "id": "AUD-170",
+   "title": "Gate E's independent quorum unioned the models behind a value's claims, so one claim drawing on two models was a quorum of two",
+   "severity": "P3",
+   "subsystem": "the multi-agent coordination world (Gate E)",
+   "files": [
+    {
+     "path": "tools/multi_agent_research.py",
+     "lines": "independent_quorum, _disjoint"
+    }
+   ],
+   "behavior": "independent_quorum says quorum claims of one value must come from that many distinct lineages, and that instances sharing a model are one opinion. It collected, per value, the union of the models behind its claims: one claim from an instance that used two models made a quorum of two by itself, and two instances sharing one of their models counted as independent. In the world the tool builds, every agent uses one model, so its recorded verdict is unchanged.",
+   "invariant": "A quorum counts independent opinions, not the models behind them.",
+   "mechanism": "A union over models where the count is over claims. Found reading the tool in full.",
+   "reproduction": "tests/test_multi_agent_research.py::test_a_claim_is_one_opinion_whatever_lineages_it_drew_on, failing at 2d979a6",
+   "observed": "At 2d979a6, independent_quorum returned True for one claim whose instance used two models, and for two claims whose instances shared a model, each at quorum 2.",
+   "expected": "Quorum claims whose lineages share no model, pairwise; an instance of unknown lineage shares the one unknown lineage.",
+   "correction": "independent_quorum asks for QUORUM claims of one value whose lineages are pairwise disjoint, found by a search over the claims; the unknown lineage is shared as before.",
+   "regression_tests": [
+    "tests/test_multi_agent_research.py::test_a_claim_is_one_opinion_whatever_lineages_it_drew_on"
+   ],
+   "residual_risk": "Lineage is the model each call requested, read from the log; the fixture provider claims none, so the model that answered is not compared.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/multi_agent_research.json: MA2 to MA4"
+   ]
   }
  ]
 }
