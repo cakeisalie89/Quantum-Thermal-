@@ -1,6 +1,6 @@
 {
  "title": "The repository content audit and the forensic inventory: retired content refused, dispositions applied",
- "note": "RC1-RC9 remove, one at a time, each rule of tools/repo_content_audit.py -- the retired roots, the removed paths, the retired output names, the area classification, the allowance's scope, the stale-allowance report, the protocol identifiers as exact strings, an import matched by its retired package, not only by an inventoried module -- and each is killed by the audit's own reintroduction controls. RI1-RI3 remove the forensic inventory's applied, disposition and classification checks. RC10-RC11 plant retired content into the learned-model substrate -- an import of a retired module, inside a function body so nothing fails at import time, and a machine-mode name -- and the substrate's boundary tests refuse each. This file spells retired names on purpose; tools/repo_content_audit.py allows it by name. RC12-RC13: an import inside a function, and a module named to the built-in __import__, are still dependencies.",
+ "note": "RC1-RC9 remove, one at a time, each rule of tools/repo_content_audit.py -- the retired roots, the removed paths, the retired output names, the area classification, the allowance's scope, the stale-allowance report, the protocol identifiers as exact strings, an import matched by its retired package, not only by an inventoried module -- and each is killed by the audit's own reintroduction controls. RI1-RI3 remove the forensic inventory's applied, disposition and classification checks. RC10-RC11 plant retired content into the learned-model substrate -- an import of a retired module, inside a function body so nothing fails at import time, and a machine-mode name -- and the substrate's boundary tests refuse each. This file spells retired names on purpose; tools/repo_content_audit.py allows it by name. RC12-RC13: an import inside a function, and a module named to the built-in __import__, are still dependencies. RC14-RC18 (AUD-174): the Snakefile's imports unread, as they were; a from-import read without its module; a dynamic import unread by the tokens; an import statement read past its semicolon; a relative import read as a module name -- each killed by the Snakefile plants or by the token reader's agreement with the ast reader on every tracked Python file.",
  "suites": [
   "tests/test_repo_content_audit.py",
   "tests/test_repo_inventory.py",
@@ -118,6 +118,41 @@
    "find": "              in (\"import_module\", \"__import__\") and n.args",
    "replace": "              in (\"import_module\",) and n.args",
    "rationale": "__import__ with a constant name loads a retired module without an import statement"
+  },
+  {
+   "name": "RC14_the_snakefile_s_imports_are_unread",
+   "path": "tools/repo_content_audit.py",
+   "find": "                              else _snakefile_imports_of(text)):\n",
+   "replace": "                              else set()):\n",
+   "rationale": "the audit as it was: the Snakefile named and none of its imports read, so a retired module imported there is found by nothing"
+  },
+  {
+   "name": "RC15_a_from_import_is_read_without_its_module",
+   "path": "tools/repo_content_audit.py",
+   "find": "            module = \"\".join(path) if (\n                path and j >= 0 and toks[j].string == \"from\") else None\n",
+   "replace": "            module = None\n",
+   "rationale": "from x import y read as an import of y: the retired module x is not seen, and every from-import differs from what the ast reads"
+  },
+  {
+   "name": "RC16_a_dynamic_import_is_unread_by_the_tokens",
+   "path": "tools/repo_content_audit.py",
+   "find": "        elif (tok.string in (\"import_module\", \"__import__\")\n",
+   "replace": "        elif (tok.string in (\"<none>\",)\n",
+   "rationale": "a module named for dynamic import in the Snakefile is not seen; the ast reads the tests' __import__ calls"
+  },
+  {
+   "name": "RC17_an_import_is_read_past_its_semicolon",
+   "path": "tools/repo_content_audit.py",
+   "find": "                   and toks[k].string != \";\"):\n",
+   "replace": "                   and toks[k].string != \"<no end>\"):\n",
+   "rationale": "the statement after a semicolon is read as part of the import's name, and the retired module before it is not matched"
+  },
+  {
+   "name": "RC18_a_relative_import_is_read_as_a_module",
+   "path": "tools/repo_content_audit.py",
+   "find": "                continue                      # relative: not a module name\n",
+   "replace": "                pass\n",
+   "rationale": "from . import x read as a module named '.': the ast reads no relative import, and the readers differ on every package that uses one"
   }
  ]
 }

@@ -269,19 +269,19 @@ def test_the_audit_is_part_of_the_production_path():
     """A provenance gap must fail the build, not be discovered later.
 
     An auditor that only runs when someone remembers to run it audits nothing
-    in the cases that matter. The governed rule asserts completeness and
+    in the cases that matter. The governed rule requires completeness and
     embeds the chain in its report, so the provenance travels with the
     artifact rather than living only in a log somebody has to find.
     """
     rule = (ROOT / "Snakefile").read_text(encoding="utf-8") \
         .split("rule governed_tasks:", 1)[1].split("\nrule ", 1)[0]
     assert "AuditIndex" in rule
-    assert "assert explanation.complete" in rule
+    assert "require(explanation.complete" in rule
     assert "explanation.to_record()" in rule
     # The policy join and the record audit are on the path too. A decision
     # that names a digest nobody published is an assertion that a policy
     # allowed the run, which is what an unauthorized run would also produce.
-    assert "assert decision.complete" in rule
+    assert "require(decision.complete" in rule
     assert "index.denials()" in rule
     assert "index.audit_records()" in rule
 

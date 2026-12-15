@@ -25,7 +25,7 @@
     {
       "filename": ".github/workflows/agent-substrate.yml",
       "size_bytes": 44892,
-      "sha256": "b3ca6b929e1608b64bb24e1f397ac02974c0945bc165cbba913c11e42f5a7554"
+      "sha256": "56b48ccd544a2784fc00b6026d9bdec39a5950b40512c66878574be4ab901f8c"
     },
     {
       "filename": ".github/workflows/claude.yml",
@@ -149,8 +149,8 @@
     },
     {
       "filename": "Snakefile",
-      "size_bytes": 39769,
-      "sha256": "4580490d25fc512f2ce4d43297c1f6ddd15994107934dbcfb6ce0e6fe5bcb9dd"
+      "size_bytes": 40790,
+      "sha256": "980f2bf5f168e4bb102712e5efb798b3b9b8cbd9e7af4cf28649cf532b9e633d"
     },
     {
       "filename": "TESTING.md",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 614954,
-      "sha256": "7690ac77a322aa9e2766eda2403662fa1be491420c0babaf9d53367936c48430"
+      "size_bytes": 623195,
+      "sha256": "fed13f809d36065f00abcc98284be59d1701d7bd8a3c15e9fd93c537a8b1e9cb"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 87980,
-      "sha256": "32a5aa0c8ac3d1d2bf75b09e7653fe3c03268daea56b021067d5af34028e6c94"
+      "size_bytes": 88666,
+      "sha256": "1b63b70af2b35a79b1ee477c44b6459b54bd158a998a347844f2615a04b4d632"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 584172,
-      "sha256": "4c412ff7022fb2f6c08aaa07925857bbb2c47ef1bbfe4d85959b14a259ea4cfd"
+      "size_bytes": 591608,
+      "sha256": "47c81e9c9e2a59b8f9817a5140a6b1b0da4ece3bdde5bc07af2a9a198492cb72"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 701659,
-      "sha256": "08ff68de140bd0015c3cb8781e15160fd4a8068bba7eebad20098a190f47442b"
+      "size_bytes": 705759,
+      "sha256": "10ca2109234ea1e6602be6d291fc9044b5cd92de653ad33d73f4d70b0eb05589"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "6fad5482c922efc6fbb5710908d5b28280d81aea75fd07465ac8f95a7d6635e1"
+      "sha256": "a5a098b34e5b7b0106cbe433d446835a7aa6f5e1bf3bbf8ecbb943eac1de6496"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 316268,
-      "sha256": "aaeb1724fee98cc800f1bc410bec3b8872d25019ea69ba6eb9d7edf2defa9ebb"
+      "size_bytes": 316401,
+      "sha256": "eb94ae31b81c4576b0abddfca50834fc9be722541f4f0bc8d00b1419ef14165b"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "a238a5078c2a0806bbd4195ebe68f6b208c8ba71b09ec3e2efe1f2c94a7def08"
+      "sha256": "04534d60fcbc3174f6532dcfca3b0e8124099eaced2f846d338e23d9d84bb78a"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1469,8 +1469,8 @@
     },
     {
       "filename": "tests/test_agent_audit.py",
-      "size_bytes": 47339,
-      "sha256": "8733abd61994618a7d03d82a4b151214bbb678a74b8573f89cfce70ded54d42f"
+      "size_bytes": 47342,
+      "sha256": "200b01cc6f2538125c15c928b8c95f02c7a22a8727bfba4f3ba44b575132d55f"
     },
     {
       "filename": "tests/test_agent_audit_cli.py",
@@ -1524,8 +1524,8 @@
     },
     {
       "filename": "tests/test_agent_differential.py",
-      "size_bytes": 65190,
-      "sha256": "0756f7a656dcb3b7026fb2924697d319022ab5f6b6eaba3a85cd22d3536b2074"
+      "size_bytes": 65192,
+      "sha256": "a3200670cd52046e25849a86f0f6afd022726f94f436b8bb4c3e1a63648d03c4"
     },
     {
       "filename": "tests/test_agent_directory_records.py",
@@ -1559,8 +1559,8 @@
     },
     {
       "filename": "tests/test_agent_governed_tasks.py",
-      "size_bytes": 83766,
-      "sha256": "1091848fb9fa021a81d44f7571a392a00dc2626803e2f0d56e44f4625bea9966"
+      "size_bytes": 83768,
+      "sha256": "aa8f6619a1e0734297c52b7a524a7e7d544cb63705fe03d3249f30c572f9bc48"
     },
     {
       "filename": "tests/test_agent_hostile_campaign.py",
@@ -2089,8 +2089,8 @@
     },
     {
       "filename": "tests/test_no_enforcing_asserts.py",
-      "size_bytes": 5033,
-      "sha256": "7a053984407308871a88a2006a7ce7255c39d2b2c41a002b5b6b1e9269dcb3e6"
+      "size_bytes": 7328,
+      "sha256": "23feb514b8b1a24827c12fdb2d744284064bf37ea741e8284287020914a78b75"
     },
     {
       "filename": "tests/test_noninterference.py",
@@ -2179,8 +2179,8 @@
     },
     {
       "filename": "tests/test_repo_content_audit.py",
-      "size_bytes": 6659,
-      "sha256": "57a1bc9ea0a4c6380ab1e19e5936d4e2f6e62d017f3cd2239190f1ff5bc8ee5b"
+      "size_bytes": 10274,
+      "sha256": "c7f9cee2f903ce50028e030d351214f4f1a96f121314c7d91cf6a1ab9db47d7f"
     },
     {
       "filename": "tests/test_repo_contract.py",
@@ -2919,8 +2919,8 @@
     },
     {
       "filename": "tools/mutations/enforcement_asserts.json",
-      "size_bytes": 1956,
-      "sha256": "4010e6a331406041b824e2713620017633d6fd770469d6920c371a3bf20b2423"
+      "size_bytes": 3352,
+      "sha256": "ec5c48d0305496dd4e4b4276f2eea1086b1c3b5af91ced72c77e963afa318f18"
     },
     {
       "filename": "tools/mutations/evidence_objects.json",
@@ -3194,8 +3194,8 @@
     },
     {
       "filename": "tools/mutations/repository_content.json",
-      "size_bytes": 6730,
-      "sha256": "147f20fe7601f6eacd5fc516392195bd58a311acee5aa7e3d0c22e45aa229171"
+      "size_bytes": 9060,
+      "sha256": "160dd2d5a650dec1a4f93aabe02898efc9b9fae4c09616d0aa4b450fcf246da6"
     },
     {
       "filename": "tools/mutations/reproduction_policy.json",
@@ -3449,8 +3449,8 @@
     },
     {
       "filename": "tools/repo_content_audit.py",
-      "size_bytes": 15559,
-      "sha256": "79e78ba2d58f187f7d4e1b82aa524c94aa8d95a208a4db668ebd713129a80cf7"
+      "size_bytes": 19544,
+      "sha256": "7a69b9ea3120ddd00575261e41d70d9f1d73cfcb1554966e3d0cc37927bc49bb"
     },
     {
       "filename": "tools/repo_inventory.py",

@@ -5,7 +5,8 @@ tested by putting it back.
 the committed tree to ZERO findings, then reintroduce, one at a time, each
 kind of retired content -- a file under a retired root, a removed path, a
 retired output under a new name's directory, an import of the old
-namespace, a dynamic import of a retired module, a reader of the gate table,
+namespace, a dynamic import of a retired module, a retired import in the
+Snakefile, a reader of the gate table,
 the apparatus vocabulary in a document, an unclassified file, an abused
 allowance, a protocol identifier the audit does not know -- into a copy of
 the tree, and require the audit to find exactly that.
@@ -171,3 +172,87 @@ def test_the_check_mode_refuses_a_stale_report(tmp_path, monkeypatch):
     monkeypatch.setattr(A, "audit", lambda: {"files": 0, "findings": [],
                                              "ok": True})
     assert A.main(["--check"]) == 1
+
+
+# ---- AUD-174: the Snakefile's imports are read ----------------------------
+
+def _quiet_retired_module() -> str:
+    """A retired module whose name no vocabulary term matches, so that only
+    the import reader can find it; taken from the inventory, not spelled
+    here."""
+    _, modules = A.retired_from_inventory(ROOT)
+    return next(m for m in sorted(modules)
+                if "." not in m and not A._term_hits(m))
+
+
+_SNAKEFILE_PLANTS = {
+    "top level": "import {m}\n",
+    "a helper": "def _probe():\n    from {m} import main\n    return main\n",
+    "a rule": ('rule probe:\n    output: "verification/probe.txt"\n'
+               '    run:\n        import {m}.sub as s\n'),
+    "a one-line header": "try: import {m}\nexcept ImportError: pass\n",
+    "after a semicolon": "x = 1; import {m}; y = 2\n",
+    "a section, dynamically": (
+        'rule probe:\n    params: a=1, m=__import__("{m}")\n'
+        '    output: "verification/probe.txt"\n    shell: "true"\n'),
+}
+
+
+@pytest.fixture
+def snakefile_root(tmp_path):
+    """The Snakefile and the inventory its retired modules come from: all
+    the audit of the Snakefile alone reads. Not a copy of the tree, which
+    every mutant of this file's spec would pay for six times over."""
+    root = tmp_path / "repo"
+    for rel in ("Snakefile", A.INVENTORY):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, root / rel)
+    return root
+
+
+def _snakefile_findings(root):
+    return [(f["category"], f["path"])
+            for f in A.audit(root, files=["Snakefile"])["findings"]
+            if f["path"] == "Snakefile"]
+
+
+@pytest.mark.parametrize("where", sorted(_SNAKEFILE_PLANTS))
+def test_a_retired_import_in_the_snakefile_is_found(snakefile_root, where):
+    """AUD-174. The Snakefile's code is Python in Snakemake's syntax, which
+    the ast refuses whole, and the audit named the Snakefile and read none
+    of its imports: a retired module imported there was found by nothing.
+    Planted at the top level, in a helper, in a rule, after a one-line
+    header or a semicolon, or named for dynamic import in a section, it is
+    found."""
+    m = _quiet_retired_module()
+    sf = snakefile_root / "Snakefile"
+    assert _snakefile_findings(snakefile_root) == []
+    sf.write_text(sf.read_text(encoding="utf-8") + "\n"
+                  + _SNAKEFILE_PLANTS[where].format(m=m), encoding="utf-8")
+    assert ("RETIRED_IMPORT", "Snakefile") in _snakefile_findings(
+        snakefile_root), where
+
+
+def test_the_snakefile_s_own_imports_are_read():
+    """AUD-174, the reader's control: the Snakefile's real imports, at its
+    top level and in its rules, are what the check above reads."""
+    found = A._token_imports((ROOT / "Snakefile").read_text(encoding="utf-8"))
+    assert {"hashlib", "json", "pathlib", "pathlib.Path"} <= found, found
+    assert any(m.startswith("agent_substrate.") for m in found), sorted(found)
+
+
+def test_the_token_reader_reads_what_the_ast_reads():
+    """The Snakefile's reader is held to the reader of every Python file: on
+    each tracked *.py, the imports read from the tokens are exactly the
+    imports the ast reads."""
+    differ, read = {}, 0
+    for rel in A.tracked(ROOT):
+        if not rel.endswith(".py"):
+            continue
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        by_ast, by_tokens = A._imports_of(text), A._token_imports(text)
+        read += bool(by_ast)
+        if by_ast != by_tokens:
+            differ[rel] = sorted(by_ast ^ by_tokens)
+    assert not differ, differ
+    assert read > 100, read

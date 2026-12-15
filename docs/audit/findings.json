@@ -5609,6 +5609,85 @@
    "mutations": [
     "tools/mutations/repo_contract.json: F5"
    ]
+  },
+  {
+   "id": "AUD-173",
+   "title": "The governed workflow enforced its checks with seventy asserts, so under python -O or PYTHONOPTIMIZE a run that failed them reported success",
+   "severity": "P2",
+   "subsystem": "the governed workflow (Snakefile) and the rule against enforcing with assert",
+   "files": [
+    {
+     "path": "Snakefile",
+     "lines": "require, and every rule's checks"
+    },
+    {
+     "path": "tests/test_no_enforcing_asserts.py",
+     "lines": "_snakefile_asserts, test_the_snakefile_enforces_with_no_assert, test_the_snakefile_scan_finds_an_assert, test_the_workflow_s_refusal_survives_optimisation"
+    },
+    {
+     "path": "tests/test_agent_governed_tasks.py",
+     "lines": "test_the_governed_rule_fails_the_build_on_an_unverified_run"
+    },
+    {
+     "path": "tests/test_agent_audit.py",
+     "lines": "test_the_audit_is_part_of_the_production_path"
+    },
+    {
+     "path": "tests/test_agent_differential.py",
+     "lines": "test_the_differential_is_part_of_the_production_path"
+    }
+   ],
+   "behavior": "Each rule of the Snakefile is its own check, and the Snakefile is the workflow CI runs and the README's default invocation. It made every check with assert, seventy of them: from the tree check, that each tracked file still matches the manifest, to the governed rules' VERIFIED state, policy join, provenance and second-reader agreement. python -O, or PYTHONOPTIMIZE in the environment, deletes an assert when Snakemake compiles the file. Under it the tree check passed a changed file. The governed rules would write reports saying the readers agree, with no divergence, no denial and no egress grant: constants that only the deleted checks stood behind. The repository's rule against enforcing with assert (D-2026-73) scans *.py files only, and the Snakefile is Python in Snakemake's syntax.",
+   "invariant": "No production code enforces anything with assert, the workflow included.",
+   "mechanism": "A rule scoped by file extension, and a production file with none. Found reading the Snakefile in full.",
+   "reproduction": "tests/test_no_enforcing_asserts.py::test_the_snakefile_enforces_with_no_assert, failing at f63b41e",
+   "observed": "At f63b41e, with README.md changed, PYTHONOPTIMIZE=1 snakemake --cores 1, allowed to run the tree check only and given its seven inputs as placeholders, ran the tree check and the default target, 2 of 2 steps, and exited 0, the check's own report counting one mismatch, README.md. Without the variable the same run exited 1 with an AssertionError. Both ran between 20:57:41 and 20:58:01 UTC on 15 December. The Snakefile's tokens hold 70 assert statements.",
+   "expected": "A rule that finds its check failed refuses under every interpreter setting.",
+   "correction": "The Snakefile defines require(test, why), which raises RuntimeError, and each of the seventy asserts is that call. The rewrite was made by tokens: the test is unchanged, and the message is kept or, where there was none, is the test's own text. The rule against enforcing with assert reads the Snakefile by its tokens, and require() is run with and without -O in a fresh interpreter. Three tests that pinned the governed rule's checks by their assert text now pin require(). With the fix, and the manifest regenerated for the new Snakefile alone, the same run exits 1 with the RuntimeError under PYTHONOPTIMIZE=1 and without it, and on an unchanged tree exits 0 under both.",
+   "regression_tests": [
+    "tests/test_no_enforcing_asserts.py::test_the_snakefile_enforces_with_no_assert",
+    "tests/test_no_enforcing_asserts.py::test_the_workflow_s_refusal_survives_optimisation"
+   ],
+   "residual_risk": "The tests hold the Snakefile's text and require() itself; that Snakemake turns the raise into a failed rule under -O is shown by the run above, not by a test. The interpreter check in agent-substrate.yml still asserts, inline, in an environment CI sets.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/enforcement_asserts.json: EA4 to EA6"
+   ]
+  },
+  {
+   "id": "AUD-174",
+   "title": "The content audit named the Snakefile in its import check and read none of its imports, so a retired module imported at its top level or in a helper was found by nothing",
+   "severity": "P3",
+   "subsystem": "the repository content audit",
+   "files": [
+    {
+     "path": "tools/repo_content_audit.py",
+     "lines": "_imports_in, _token_imports, _snakefile_imports_of, audit"
+    },
+    {
+     "path": "tests/test_repo_content_audit.py",
+     "lines": "snakefile_root, _snakefile_findings, test_a_retired_import_in_the_snakefile_is_found, test_the_snakefile_s_own_imports_are_read, test_the_token_reader_reads_what_the_ast_reads"
+    }
+   ],
+   "behavior": "AUTHORITIES.md gives the content audit as the authority that no tracked file carries the retired programme's paths, imports, gate dependencies or vocabulary. Its import check named the Snakefile and handed it an empty set, as it had since 36b4fd1: the ast refuses Snakemake's syntax, and nothing else read the file. 99 of the 251 retired module names match no term of the vocabulary. A retired module imported at the Snakefile's top level, or in one of its helpers, was found by nothing. One in a rule's block is found by tests/test_workflow_generic.py, which scans rule blocks by name. That scan is a test, not the audit CI runs as the acceptance condition.",
+   "invariant": "A file the audit names is read.",
+   "mechanism": "A branch that names a file and hands it nothing. Found reading the checks that read the Snakefile.",
+   "reproduction": "tests/test_repo_content_audit.py::test_a_retired_import_in_the_snakefile_is_found, failing at f63b41e",
+   "observed": "At f63b41e, the audit of the Snakefile with one retired module imported -- at its top level, in a helper, in a rule, after a one-line header, after a semicolon, or named for dynamic import in a section -- reports nothing for the Snakefile in any of the six. The module is taken from the inventory: one of the 99 of the 251 retired names that no term of the vocabulary matches.",
+   "expected": "Each is a RETIRED_IMPORT of the Snakefile.",
+   "correction": "The audit reads the Snakefile's imports from its tokens. The keyword import begins a statement or follows from and a module path, and a dynamic import is a call of import_module or __import__ on a string, so the tokens give what the ast gives, wherever the statement stands. A test holds the reader to the ast reader on every tracked Python file, and another to the Snakefile's own imports.",
+   "regression_tests": [
+    "tests/test_repo_content_audit.py::test_a_retired_import_in_the_snakefile_is_found",
+    "tests/test_repo_content_audit.py::test_the_snakefile_s_own_imports_are_read",
+    "tests/test_repo_content_audit.py::test_the_token_reader_reads_what_the_ast_reads"
+   ],
+   "residual_risk": "A Snakefile that does not tokenize is read as importing nothing, as a .py file that does not parse is; Snakemake would refuse to run either. A file with a NUL byte in its first 8 KiB is read as binary and not scanned at all: a .py file or the Snakefile cannot hold one and run, but a document could. Python inline in a shell script or a workflow is read for the vocabulary only, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/repository_content.json: RC14 to RC18"
+   ]
   }
  ]
 }

@@ -8,7 +8,9 @@ is NOW, and answers it by reading every tracked file:
 * RETIRED_PATH -- a file under a retired root, or at a path the inventory
   says was removed, or with the name of a retired output anywhere;
 * RETIRED_IMPORT -- Python that imports, or names for dynamic import, a
-  module the inventory retired (the old namespace included);
+  module the inventory retired (the old namespace included); the
+  Snakefile's code is Python in Snakemake's syntax, and is read by its
+  tokens (AUD-174);
 * GATE_DEPENDENCY -- anything that reads, computes or reports the retired
   gate table, its PASS count or a gate-effect label;
 * HARDWARE_TERM -- the retired programme's vocabulary (its name, its
@@ -38,10 +40,12 @@ import argparse
 import ast
 import fnmatch
 import functools
+import io
 import json
 import re
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -215,6 +219,10 @@ def _imports(source: str) -> set:
         tree = ast.parse(source)
     except SyntaxError:
         return set()
+    return _imports_in(tree)
+
+
+def _imports_in(tree: ast.AST) -> set:
     found: set[str] = set()
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
@@ -231,6 +239,88 @@ def _imports(source: str) -> set:
     return found
 
 
+_DOTS = frozenset({".", "..."})
+
+
+def _token_imports(source: str) -> set:
+    """What :func:`_imports` reads, read from the tokens instead (AUD-174).
+
+    A Snakefile is not Python the ast parses -- its rule and section headers
+    are Snakemake's grammar -- and the audit read none of its imports. Its
+    code is Python, and an import is lexical: the keyword ``import`` begins
+    a statement or follows ``from`` and a module path, and a dynamic import
+    is a call of ``import_module`` or ``__import__`` on a string. So the
+    tokens give what the ast gives, wherever the statement stands: the top
+    level, a helper, a ``run:`` block, after a one-line header or a ``;``.
+    ``tests/test_repo_content_audit.py`` holds this reader to
+    :func:`_imports` on every tracked Python file."""
+    try:
+        toks = [t for t in tokenize.generate_tokens(
+                    io.StringIO(source).readline)
+                if t.type not in (tokenize.NL, tokenize.COMMENT,
+                                  tokenize.INDENT, tokenize.DEDENT)]
+    except (tokenize.TokenError, SyntaxError):
+        return set()
+    found: set[str] = set()
+    for i, tok in enumerate(toks):
+        if tok.type != tokenize.NAME:
+            continue
+        if tok.string == "import":
+            # a from-import's module: the path back to ``from``
+            j = i - 1
+            path: list[str] = []
+            while j >= 0 and (toks[j].string in _DOTS or (
+                    toks[j].type == tokenize.NAME
+                    and toks[j].string != "from")):
+                path.insert(0, toks[j].string)
+                j -= 1
+            module = "".join(path) if (
+                path and j >= 0 and toks[j].string == "from") else None
+            if module is not None and module.startswith("."):
+                continue                      # relative: not a module name
+            # the names, to the statement's end
+            k = i + 1
+            names: list[list[str]] = []
+            cur: list[str] = []
+            stop = (tokenize.NEWLINE, tokenize.ENDMARKER)
+            while (k < len(toks) and toks[k].type not in stop
+                   and toks[k].string != ";"):
+                s = toks[k].string
+                if s == ",":
+                    names.append(cur)
+                    cur = []
+                elif s not in ("(", ")"):
+                    cur.append(s)
+                k += 1
+            names.append(cur)
+            for parts in names:
+                name = "".join(parts[:parts.index("as")] if "as" in parts
+                               else parts)
+                if not name:
+                    continue
+                if module is None:
+                    found.add(name)
+                else:
+                    found.add(module)
+                    found.add(f"{module}.{name}")
+        elif (tok.string in ("import_module", "__import__")
+              and i + 2 < len(toks) and toks[i + 1].string == "("
+              and toks[i + 2].type == tokenize.STRING):
+            k, parts = i + 2, []
+            while k < len(toks) and toks[k].type == tokenize.STRING:
+                parts.append(toks[k].string)
+                k += 1
+            if k < len(toks) and toks[k].string not in (",", ")"):
+                continue              # an expression, not a constant name
+            try:
+                value = ast.literal_eval(" ".join(parts))
+            except (ValueError, SyntaxError):
+                continue
+            if isinstance(value, str):
+                found.add(value)
+    return found
+
+
 # What a text imports, and which of the vocabulary it shows, are functions
 # of the text alone, so each is read once per distinct text in a process
 # (D-2026-199). The audit reads a whole tree, and its tests read some thirty
@@ -243,6 +333,13 @@ def _imports(source: str) -> set:
 def _imports_of(source: str) -> frozenset:
     """:func:`_imports` of ``source``, read once per distinct source."""
     return frozenset(_imports(source))
+
+
+@functools.lru_cache(maxsize=None)
+def _snakefile_imports_of(source: str) -> frozenset:
+    """:func:`_token_imports` of a Snakefile, read once per distinct
+    source."""
+    return frozenset(_token_imports(source))
 
 
 @functools.lru_cache(maxsize=None)
@@ -294,7 +391,7 @@ def audit(root: Path = ROOT, files: list | None = None) -> dict:
         text = raw.decode("utf-8", "replace")
         if path.endswith(".py") or path == "Snakefile":
             for mod in sorted(_imports_of(text) if path.endswith(".py")
-                              else set()):
+                              else _snakefile_imports_of(text)):
                 parts = mod.split(".")
                 hit = next((".".join(parts[:i])
                             for i in range(len(parts), 0, -1)

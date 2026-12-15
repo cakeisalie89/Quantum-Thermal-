@@ -11835,3 +11835,159 @@ verified by re-hashing.
   is the owner's call.
 - A flag set in a job that does not run the test reading it still counts
   as set: the contract checks the workflows as a whole.
+
+### Stage 5, sixty-first pass: the governed workflow under python -O, and the Snakefile's imports (AUD-173, AUD-174)
+
+The risk-ordered reading takes up the `Snakefile`, the governed workflow
+CI runs, read in full with the tests that read it, and the content audit,
+`tools/repo_content_audit.py`, now read in full. It found AUD-173, seventy
+checks that `python -O` deletes, and AUD-174, a file the content audit
+names and does not read.
+
+Hosted CI at 7dcbb92, the fifty-ninth pass's commit, completed after that
+pass's records were written: all 44 check runs passed, the last at 20:16,
+read at 20:17 on 15 December, every workflow run passing on its first
+attempt. Gate I is met there, as at 2d979a6, 6222367, 3ee59a9, 56c2c97,
+2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857,
+f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264,
+0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc. At f63b41e, the
+sixtieth's, 18 of its 42 check runs had completed by 21:05, each passed,
+the rest running when these records were written; there Gate I is not
+claimed.
+
+**AUD-173 (P2), fixed.** Each rule of the `Snakefile` is its own check,
+and the `Snakefile` is the workflow CI runs and the README's default
+invocation.
+
+- It made every check with `assert`, seventy of them: from the tree
+  check, that each tracked file still matches the manifest, to the
+  governed rules' VERIFIED state, policy join, provenance and agreement
+  between the two readers.
+- `python -O`, or `PYTHONOPTIMIZE` in the environment, deletes an assert
+  when Snakemake compiles the file. The governed rules would then write
+  reports saying the readers agree, with no divergence, no denial and no
+  egress grant: constants that only the deleted checks stood behind.
+- The repository's rule against enforcing with `assert` (D-2026-73) scans
+  `*.py` files only, and the `Snakefile` is Python in Snakemake's syntax.
+
+At f63b41e the audit ran the default target's tree check on a worktree
+with `README.md` changed, the check's seven inputs in place as
+placeholders. Under `PYTHONOPTIMIZE=1`, Snakemake ran the tree check and
+the default target, 2 of 2 steps, and exited 0, while the check's own
+report counted one mismatch, `README.md`. Without the variable the same
+run exited 1 with an `AssertionError`. With the fix, and the manifest
+regenerated for the new `Snakefile` alone, the run exits 1 with the
+`RuntimeError` under the variable and without it, and on an unchanged
+tree exits 0 under both. The runs were made between 20:57:41 and 20:58:01
+UTC on 15 December.
+
+The `Snakefile` now defines `require(test, why)`, which raises
+`RuntimeError`, and each of the seventy asserts is that call. The rewrite
+was made by tokens: each test is unchanged, and each message is kept or,
+where there was none, is the test's own text. The rule against enforcing
+with `assert` now reads the `Snakefile` by its tokens, and `require()` is
+run with and without `-O` in a fresh interpreter. Three tests pinned the
+governed rule's checks by their `assert` text; they now pin `require()`.
+
+**AUD-174 (P3), fixed.** `AUTHORITIES.md` gives the content audit as the
+authority that no tracked file carries the retired programme's paths,
+imports, gate dependencies or vocabulary.
+
+- Its import check named the `Snakefile` and handed it an empty set, as
+  it had since 36b4fd1: the ast refuses Snakemake's syntax, and nothing
+  else read the file.
+- 99 of the 251 retired module names match no term of the vocabulary. A
+  retired module imported at the `Snakefile`'s top level, or in one of its
+  helpers, was found by nothing.
+- One in a rule's block is found by `tests/test_workflow_generic.py`,
+  which scans rule blocks by name. That scan is a test, not the audit CI
+  runs as the acceptance condition.
+
+At f63b41e the audit of the `Snakefile`, with one retired module
+imported, reports nothing for the `Snakefile` wherever the import stands:
+at its top level, in a helper, in a rule, after a one-line header, after
+a semicolon, or named for dynamic import in a section. The module is taken
+from the inventory, one of the 99 retired names that no term of the
+vocabulary matches.
+
+The audit now reads the `Snakefile`'s imports from its tokens. The keyword
+`import` begins a statement or follows `from` and a module path, and a
+dynamic import is a call of `import_module` or `__import__` on a string.
+So the tokens give what the ast gives, wherever the statement stands. A
+test holds the reader to the ast reader on every tracked Python file, and
+another to the `Snakefile`'s own imports.
+
+**Before the fixes.** At f63b41e, with this pass's test files on that
+commit's code, 13 of the 14 new or changed tests failed, from 20:57:37 to
+20:57:41 UTC on 15 December:
+
+- the two that hold the `Snakefile` to no assert and `require()` to a
+  raise under `-O`;
+- the six plants, each finding nothing for the `Snakefile`;
+- the `Snakefile`'s own imports and the two readers' agreement, whose
+  token reader did not exist;
+- the three pins of the governed rule's text.
+
+The one that passed is the control of the `Snakefile` scan, which holds
+the scan itself and needs no fix.
+
+**Mutations.** The enforcement specification gains EA4 to EA6:
+
+- EA4 makes one of the `Snakefile`'s refusals an assert again.
+- EA5 has `require()` raise only while asserts run.
+- EA6 has the `Snakefile` scan count nothing.
+
+The content specification gains RC14 to RC18:
+
+- RC14 leaves the `Snakefile`'s imports unread, as they were.
+- RC15 reads a from-import without its module.
+- RC16 leaves a dynamic import unread by the tokens.
+- RC17 reads an import past its semicolon.
+- RC18 reads a relative import as a module name.
+
+The shard plan is re-emitted. A specification not yet measured is weighed
+by its mutation count at the median rate of those measured. The two
+specifications grew, which moves that median, and the plan with it.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`enforcement_asserts` was run whole and killed 6 of 6 in 46 seconds, from
+21:07:16 to 21:08:02 UTC on 15 December. EA4 was killed by the test that
+the `Snakefile` enforces with no assert, EA5 by the test that the
+workflow's refusal survives optimisation, and EA6 by the scan's control.
+EA1 to EA3 were killed too. `repository_content` was run whole and killed
+21 of 21 in 728 seconds, from 21:08:02 to 21:20:10. RC14 to RC17 were
+killed by the `Snakefile` plants, and RC18 by the test that the two
+readers read the same imports. RC1 to RC13 and RI1 to RI3 were killed
+too. None was stopped by the harness's bound, and the sources were
+restored byte-identical after each specification, verified by
+re-hashing.
+
+**Read.** Each was read in full at f63b41e:
+
+- The `Snakefile`, all 797 lines, each rule's check against what its
+  report says. The tree check's report notes that every rule wrote only
+  under `verification/`, which is not a check the rule makes. The
+  declared outputs are held there by `tests/test_workflow_generic.py`, and
+  in CI the tree is held by `git status` after the job's steps. Noted, not
+  changed.
+- `tools/repo_content_audit.py`, all 365 lines. The vocabulary, the
+  allowances, the areas, `tracked`, `area`, `render` and `main` were read
+  for the first time. A file with a NUL byte in its first 8 KiB is read as
+  binary and not scanned at all. A `.py` file or the `Snakefile` cannot
+  hold one and run, but a document could. Noted, not changed.
+- `tests/test_no_enforcing_asserts.py`, all 130 lines, and
+  `tools/mutations/enforcement_asserts.json`, all 30. Each anchor of the
+  two specifications matches once after this pass's insertions.
+- `tests/test_workflow_generic.py`, all 193 lines, unchanged. Its scan for
+  retired names reads rule blocks only: the `Snakefile`'s top level and
+  helpers were the content audit's to read.
+
+**What is not established.**
+
+- That Snakemake turns the raise into a failed rule under `-O` is shown by
+  the run above, not by a test.
+- The interpreter check in `agent-substrate.yml` still asserts, inline,
+  in an environment CI sets.
+- Python inline in a shell script or a workflow is read by the content
+  audit for the vocabulary only, as before. Its import check covers
+  Python files and the `Snakefile`.

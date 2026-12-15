@@ -1,6 +1,6 @@
 {
  "title": "Enforcement that python -O cannot delete",
- "note": "D-2026-73. EA1 turns one real enforcement -- I4, the proposer may not verify its own record -- into an assert: the -O probe must see it allowed, and the repository-wide scan must see the assert. EA2 narrows the scan to a list of directories, the scope that once missed a root module. EA3 lets the scan count a file's asserts and pass regardless.",
+ "note": "D-2026-73. EA1 turns one real enforcement -- I4, the proposer may not verify its own record -- into an assert: the -O probe must see it allowed, and the repository-wide scan must see the assert. EA2 narrows the scan to a list of directories, the scope that once missed a root module. EA3 lets the scan count a file's asserts and pass regardless. EA4-EA6 (AUD-173): one of the Snakefile's refusals is an assert again, and the Snakefile scan must see it; require() raises only while asserts run, and the -O probe of the workflow's refusal must see it allowed; the Snakefile scan counts nothing, and its control must see that.",
  "suites": [
   "tests/test_no_enforcing_asserts.py"
  ],
@@ -25,6 +25,27 @@
    "find": "    assert found == {}, (\n",
    "replace": "    assert isinstance(found, dict), (\n",
    "rationale": "the scan finds the asserts and the rule never refuses them"
+  },
+  {
+   "name": "EA4_a_workflow_refusal_is_an_assert_again",
+   "path": "Snakefile",
+   "find": "        require(first == again, 'first == again')\n",
+   "replace": "        assert first == again\n",
+   "rationale": "the viz_vtk rule's byte-identity check holds only while asserts run: under python -O a re-export that differs is reported deterministic, and the Snakefile scan must see the assert"
+  },
+  {
+   "name": "EA5_the_workflow_refuses_only_while_asserts_run",
+   "path": "Snakefile",
+   "find": "    if not ok:\n        raise RuntimeError(why)\n",
+   "replace": "    if not ok and __debug__:\n        raise RuntimeError(why)\n",
+   "rationale": "require() is an assert by another name: under python -O every rule's refusal is gone, and the -O probe of the workflow's refusal must see it allowed"
+  },
+  {
+   "name": "EA6_the_snakefile_scan_counts_nothing",
+   "path": "tests/test_no_enforcing_asserts.py",
+   "find": "            n += 1\n",
+   "replace": "            n += 0\n",
+   "rationale": "a scan that counts no assert passes any Snakefile; its control, a run block with two asserts, must see that"
   }
  ]
 }

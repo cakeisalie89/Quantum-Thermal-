@@ -137,10 +137,10 @@
     "File",
     "SoftwareSourceCode"
    ],
-   "contentSize": "39769",
+   "contentSize": "40790",
    "description": "the governed scientific workflow (Snakemake); its default target runs the harness end to end",
    "name": "Snakefile",
-   "sha256": "4580490d25fc512f2ce4d43297c1f6ddd15994107934dbcfb6ce0e6fe5bcb9dd"
+   "sha256": "980f2bf5f168e4bb102712e5efb798b3b9b8cbd9e7af4cf28649cf532b9e633d"
   },
   {
    "@id": "authorities.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "125510",
+   "contentSize": "125511",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"

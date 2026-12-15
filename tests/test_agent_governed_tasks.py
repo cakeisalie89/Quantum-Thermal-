@@ -588,8 +588,8 @@ def test_the_governed_rule_fails_the_build_on_an_unverified_run():
     snakefile = (ROOT / "Snakefile").read_text(encoding="utf-8")
     rule = snakefile.split("rule governed_tasks:", 1)[1].split("\nrule ", 1)[0]
     assert "TaskState.VERIFIED" in rule
-    assert "assert run.state is TaskState.VERIFIED" in rule
-    assert "assert gov.log.verify().ok" in rule
+    assert "require(run.state is TaskState.VERIFIED" in rule
+    assert "require(gov.log.verify().ok" in rule
 
 
 def test_the_bridge_writes_through_the_workspace_guard_not_around_it():

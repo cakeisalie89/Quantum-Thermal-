@@ -480,6 +480,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/enforcement_asserts.json",
      "tools/mutations/workflow_generic.json"
     ],
     "tests": [
@@ -488,6 +489,8 @@
      "tests/test_agent_differential.py",
      "tests/test_agent_governed_tasks.py",
      "tests/test_agent_substrate_isolation.py",
+     "tests/test_no_enforcing_asserts.py",
+     "tests/test_repo_content_audit.py",
      "tests/test_repo_inventory.py",
      "tests/test_ro_crate_conformance.py",
      "tests/test_stack_registry.py",
