@@ -1,6 +1,6 @@
 {
   "title": "The governed model path: who may run, check and decide, and under which tool",
-  "note": "Separation of duties and routing on the governed model path, carried from the retired thermal specifications when their models left: GM1-GM4 were ST9, ST12, ST15 and ST16 of scientific_thermal_1d, GM5-GM6 were T2_13 and T2_14 of scientific_thermal_2d, each retargeted to the models that remain.",
+  "note": "Separation of duties and routing on the governed model path, carried from the retired thermal specifications when their models left: GM1-GM4 were ST9, ST12, ST15 and ST16 of scientific_thermal_1d, GM5-GM6 were T2_13 and T2_14 of scientific_thermal_2d, each retargeted to the models that remain. GM7 (AUD-191, pass BP) deletes I4's actor check: the test the claims registry names for EB6 through the store asked for an edge the table does not have, and passed with I4 deleted.",
   "suites": [
     "tests/test_governed_model.py"
   ],
@@ -46,6 +46,13 @@
       "find": "        if model_id not in MODEL_TOOLS:\n",
       "replace": "        if False:\n",
       "rationale": "a model with no governed tool reaches the executor and leaves history"
+    },
+    {
+      "name": "GM7_the_proposer_verifies_through_the_store",
+      "path": "agent_substrate/authority.py",
+      "find": "        if req.actor == req.proposer:",
+      "replace": "        if False:",
+      "rationale": "AUD-191. the proposer takes its own result into review and verifies it, and the store lets it"
     }
   ]
 }

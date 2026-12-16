@@ -2,19 +2,19 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "717a2641bb7508b2a3b32374bbafc2e58e613a8e81dd8cd7da1f10f6b25fb0e3",
+  "entries_digest": "10c9c48c076e8f05ad3f4641635e98304ffa2d33939e7247c92bf5846675556d",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
-      "sha256": "29595b2698e1b4ef2f107bdab2fe419aa0488678350ac666eb579876e65279b4"
+      "sha256": "52d6d1bf76650030839b4962bb9ba0bc29f1c792ce53321c4953a4db00ac3d00"
     },
     {
       "path": "ARCHITECTURE.md",
-      "sha256": "b2cfb53e5c63d4291c0fb8f0039dfb36bd603a91ac946888930dd6d2a7201456"
+      "sha256": "1472fa2f081878d568c8d70bf29cf5ff69c3d9118e5941fc37a2babec14d35c7"
     },
     {
       "path": "AUTHORITIES.md",
-      "sha256": "8d263ffd5af74186315ff7a6d6a397e024b854da8b9ba10818e9f1d584b7c6f4"
+      "sha256": "57ba1d441c364ee91da6ced3dd7d775b9029af642e507015dd315f8417ee7ad0"
     },
     {
       "path": "CLAIMS_BOUNDARY.md",
@@ -26,7 +26,7 @@
     },
     {
       "path": "HARNESS_STATUS.md",
-      "sha256": "f6490ea4c0b61aa5e5a04fdc9f6cc65285065dafa16a4920132bf396a7538aaa"
+      "sha256": "a98e04353f529b1e111d1167275dfb42e71bf03797b5aade755f354c33d9c44c"
     },
     {
       "path": "HDF5_DATA_MODEL.md",
@@ -46,7 +46,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "5dd60665694f589f1617490e6b7565c73624aed72df3760d9cb8f9bbce9515bb"
+      "sha256": "0442e7fe53ed2fec94dadea1dcd21adf20f8036460248331b9f9513b18e423cb"
     },
     {
       "path": "REPRODUCE.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "b36669f45e68fa2211565122d1a84879a270b060ec4d96aadf224be2bf175c38"
+      "sha256": "2e814610b44510063b657e8700897bfd6b638aec64cecd9f1bbb2f9373b7f81e"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "ba6b003a5c6a8e86b63ace9baca74134b9d32bafc24a6c91f45c1c9daa029002"
+      "sha256": "365e6d5a73bdd340a2b9896b2ea2a458048b742cd7d90ab5116c380fde17de2b"
     },
     {
       "path": "docs/formal/README.md",
@@ -134,7 +134,7 @@
     },
     {
       "path": "docs/security/standards_matrix.md",
-      "sha256": "682c8dbc508ce5c56930ad0173e66b2d461df8e1d84adf790426a45d1f659ee4"
+      "sha256": "5707c4293480f1d87a8a395bfb6149d7383966e362b4ae69b51d0b5aec9ebd32"
     },
     {
       "path": "docs/tranche_h/FINAL_REPORT.md",

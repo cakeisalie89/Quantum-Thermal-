@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 690,
+   "ADDED": 692,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 250,
-   "MEDIUM": 386
+   "LOW": 251,
+   "MEDIUM": 387
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 161,
+   "assurance": 162,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 225,
+   "tests": 226,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 722
+  "files": 724
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -76,9 +76,12 @@
     "findings": [
      "CI-2"
     ],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/mutation_reach.json"
+    ],
     "tests": [
      "tests/test_completion_matrix.py",
+     "tests/test_mutation_reach.py",
      "tests/test_repo_inventory.py"
     ]
    }
@@ -189,12 +192,15 @@
    "trust_boundary": "documentation and configuration",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/mutation_reach.json"
+    ],
     "tests": [
      "tests/test_agent_authority_boundaries.py",
      "tests/test_agent_collusion.py",
      "tests/test_agent_retrieval.py",
      "tests/test_agent_substrate_isolation.py",
+     "tests/test_mutation_reach.py",
      "tests/test_noninterference.py"
     ]
    }
@@ -208,9 +214,12 @@
    "trust_boundary": "documentation and configuration",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/mutation_reach.json"
+    ],
     "tests": [
-     "tests/test_agent_authority_boundaries.py"
+     "tests/test_agent_authority_boundaries.py",
+     "tests/test_mutation_reach.py"
     ]
    }
   },
@@ -224,11 +233,13 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
-     "tools/mutations/authorities_registry.json"
+     "tools/mutations/authorities_registry.json",
+     "tools/mutations/mutation_reach.json"
     ],
     "tests": [
      "tests/test_authorities_registry.py",
-     "tests/test_manifest_policy.py"
+     "tests/test_manifest_policy.py",
+     "tests/test_mutation_reach.py"
     ]
    }
   },
@@ -368,7 +379,9 @@
    "trust_boundary": "documentation and configuration",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/mutation_reach.json"
+    ],
     "tests": [
      "tests/test_agent_authority_boundaries.py",
      "tests/test_agent_execution.py",
@@ -378,6 +391,7 @@
      "tests/test_assurance_package.py",
      "tests/test_completion_matrix.py",
      "tests/test_formal_conformance.py",
+     "tests/test_mutation_reach.py",
      "tests/test_stack_registry.py",
      "tests/test_supply_chain.py"
     ]
@@ -625,6 +639,7 @@
      "tests/test_json_nesting.py",
      "tests/test_memory_trust.py",
      "tests/test_model_check.py",
+     "tests/test_mutation_reach.py",
      "tests/test_neural_boundary.py",
      "tests/test_neural_provenance.py",
      "tests/test_no_enforcing_asserts.py",
@@ -904,6 +919,7 @@
      "tools/mutations/agent_substrate.json",
      "tools/mutations/enforcement_asserts.json",
      "tools/mutations/formal.json",
+     "tools/mutations/governed_model.json",
      "tools/mutations/proposal_ingress.json"
     ],
     "tests": [
@@ -2636,7 +2652,6 @@
      "tests/test_generated_mutations.py",
      "tests/test_generic_consistency.py",
      "tests/test_governed_history.py",
-     "tests/test_governed_model.py",
      "tests/test_governed_research_run.py",
      "tests/test_grounding_bench.py",
      "tests/test_history_time.py",
@@ -2812,13 +2827,15 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
-     "tools/mutations/authorities_registry.json"
+     "tools/mutations/authorities_registry.json",
+     "tools/mutations/mutation_reach.json"
     ],
     "tests": [
      "tests/test_agent_execution.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_authorities_registry.py",
-     "tests/test_mutation_harness.py"
+     "tests/test_mutation_harness.py",
+     "tests/test_mutation_reach.py"
     ]
    }
   },
@@ -4084,8 +4101,12 @@
    "trust_boundary": "security audit records",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/mutation_reach.json"
+    ],
+    "tests": [
+     "tests/test_mutation_reach.py"
+    ]
    }
   },
   {
@@ -8231,6 +8252,21 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/test_mutation_reach.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/test_mutation_shards.py",
    "risk": "LOW",
    "runtime_dependencies": [
@@ -10342,10 +10378,12 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
-     "tools/mutations/mutation_harness.json"
+     "tools/mutations/mutation_harness.json",
+     "tools/mutations/mutation_reach.json"
     ],
     "tests": [
      "tests/test_mutation_harness.py",
+     "tests/test_mutation_reach.py",
      "tests/test_mutation_specs.py",
      "tests/test_no_enforcing_asserts.py",
      "tests/test_repo_contract.py"
@@ -11614,6 +11652,19 @@
     "tests": [
      "tests/test_mutation_specs.py"
     ]
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/mutation_reach.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
    }
   },
   {

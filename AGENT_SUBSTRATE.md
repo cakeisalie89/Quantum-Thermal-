@@ -146,30 +146,39 @@ file at that path", which is the question a tamperer wants asked.
 ## 5. Verification discipline
 
 Coverage says a line ran. It does not say anything would have noticed if the
-line were deleted. Every enforcement point in this layer is therefore deleted
-in turn, and the suite must fail:
+line were deleted. Each enforcement point a mutation specification names is
+therefore deleted in turn, and the suite must fail. Not every refusal in this
+layer is named: one that no specification reaches is not shown by them to be
+load-bearing, and `tests/test_mutation_reach.py` finds those. Sixteen of the
+specifications:
 
-| Matrix | Spec | Mutations | Last measured |
-|---|---|---:|---|
-| Shared-log action ownership: FOREIGN is skipped, UNKNOWN is refused | `tools/mutations/agent_actions.json` | 6 | re-run here |
-| Several agents: identity that cannot be borrowed, a human that cannot be simulated | `tools/mutations/agent_agents.json` | 35 | re-run here |
-| Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 23 | re-run here |
-| Checkpointing, incremental verification, and the projection snapshot | `tools/mutations/agent_checkpoint.json` | 23 | re-run here |
-| Evidence store, and the authority gate wired to it | `tools/mutations/agent_evidence.json` | 21 | re-run here |
-| Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 45 | re-run here |
-| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 28 | re-run here |
-| Network authority: default deny, label-wise hosts, pinned addresses | `tools/mutations/agent_netauth.json` | 39 | re-run here |
-| Governed reads: confinement at the open, and who may perform one | `tools/mutations/agent_readpath.json` | 21 | re-run here |
-| Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 19 | re-run here |
-| Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 49 | re-run here |
-| Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 27 | re-run here |
-| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 35 | re-run here |
-| Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 27 | re-run here |
-| The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 16 | CI |
-| workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 15 | CI |
+| Matrix | Spec | Mutations |
+|---|---|---:|
+| Shared-log action ownership: FOREIGN is skipped, UNKNOWN is refused | `tools/mutations/agent_actions.json` | 6 |
+| Several agents: identity that cannot be borrowed, a human that cannot be simulated | `tools/mutations/agent_agents.json` | 61 |
+| Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 37 |
+| Checkpointing, incremental verification, and the projection snapshot | `tools/mutations/agent_checkpoint.json` | 86 |
+| Evidence store, and the authority gate wired to it | `tools/mutations/agent_evidence.json` | 24 |
+| Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 65 |
+| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 96 |
+| Network authority: default deny, label-wise hosts, pinned addresses | `tools/mutations/agent_netauth.json` | 61 |
+| Governed reads: confinement at the open, and who may perform one | `tools/mutations/agent_readpath.json` | 21 |
+| Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 32 |
+| Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 79 |
+| Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 37 |
+| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 69 |
+| Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 32 |
+| The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
+| workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 20 |
 
-**429 mutations across 16 matrices.** Every one is run by `.github/workflows/agent-substrate.yml` on each push, and a
-single survivor fails the workflow. "Last measured" says where the most recent run was: `re-run here` means this working tree, `CI` means the hosted workflow. A number in this table is a count of MUTATIONS DECLARED, which is a fact about the specification; whether they were killed is a fact about a run, and the workflow is the place that keeps asserting it.
+**763 mutations across these 16 matrices**, each count the number its
+specification declares, as `tests/test_mutation_reach.py` holds. Other
+specifications mutate this layer too, and
+`.github/workflows/agent-substrate.yml` runs every specification in
+`tools/mutations/` on each push, in shards; a single survivor fails the
+workflow. A number in this table is a count of MUTATIONS DECLARED, which is a
+fact about the specification; whether they were killed is a fact about a run,
+and the workflow is the place that keeps asserting it.
 
 Re-run any of them with:
 

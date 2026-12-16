@@ -3,10 +3,12 @@
 
 WHY THIS IS A COMMITTED TOOL AND NOT A SCRATCH SCRIPT
 
-`authorities.json` claims that every enforcement point in `agent_substrate/` is
-verified by mutation testing. A claim of that kind is only as good as the
-ability to re-run it, so the harness and the mutation specifications live in
-the repository and are reviewable like anything else.
+`authorities.json` claims that each check a mutation specification names in
+`agent_substrate/` is verified by mutation testing, and that not every check
+is named (`tests/test_mutation_reach.py` finds the refusals none reaches). A
+claim of that kind is only as good as the ability to re-run it, so the
+harness and the mutation specifications live in the repository and are
+reviewable like anything else.
 
 WHAT A MUTATION MATRIX ACTUALLY PROVES
 

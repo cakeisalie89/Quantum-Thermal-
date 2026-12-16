@@ -37,7 +37,6 @@ from agent_substrate.governed_model import (  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
     SUBMITTER_ID, WORKER_ID,
 )
-from agent_substrate.store import StoreError  # noqa: E402
 from agent_substrate.tasks import TaskState  # noqa: E402
 
 WS = "verification/stage10/_pytest_models"
@@ -84,10 +83,25 @@ def test_the_executor_cannot_decide(world):
 
 
 def test_the_proposer_cannot_verify_through_the_store(world):
-    g, run, _, _, _ = world
-    with pytest.raises((TransitionError, StoreError)):
-        g.authority.transition(record_id=run.record_id, dst=State.VERIFIED,
-                               actor=SUBMITTER_ID, role=Role.VERIFIER)
+    """EB6 (AUD-191). The proposer, in the verifier's role, may neither take
+    its own result into review nor verify it once a reviewer has: the store
+    refuses each under I4, and the record stays where it was. The test asked
+    for PROPOSED -> VERIFIED, an edge the table does not have, so the table
+    refused it before I4 was asked and the test passed with I4 deleted."""
+    g, run, chk, _, _ = world
+    with pytest.raises(TransitionError, match="I4"):
+        g.authority.transition(record_id=run.record_id,
+                               dst=State.UNDER_REVIEW, actor=SUBMITTER_ID,
+                               role=Role.VERIFIER)
+    assert g.authority.get(run.record_id).state is State.PROPOSED
+    g.authority.transition(record_id=run.record_id, dst=State.UNDER_REVIEW,
+                           actor=REVIEWER_ID, role=Role.VERIFIER)  # control
+    with pytest.raises(TransitionError, match="I4"):
+        g.authority.transition(
+            record_id=run.record_id, dst=State.VERIFIED, actor=SUBMITTER_ID,
+            role=Role.VERIFIER,
+            evidence={"verification_report": chk.report_sha256})
+    assert g.authority.get(run.record_id).state is State.UNDER_REVIEW
 
 
 def test_the_check_is_not_run_by_the_producer(world):

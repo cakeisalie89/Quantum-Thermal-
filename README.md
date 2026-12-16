@@ -72,9 +72,11 @@ is counted exactly and meta-validated, with one small member trained on a
 governed dataset of the Langmuir model. A learned record can never become
 VERIFIED or PROMOTED.
 
-**Software assurance** (`tools/`, `tests/`). Mutation testing of every
-enforcement point, fuzzing of every record reader (a test finds the readers
-in the code and holds each to a target) and of the other parsers
+**Software assurance** (`tools/`, `tests/`). Mutation testing of the
+enforcement points the specifications in `tools/mutations/` name; not every
+refusal is named, and a test finds those in `agent_substrate/` that no
+specification reaches. Fuzzing of every record reader (a test finds the
+readers in the code and holds each to a target) and of the other parsers
 `tools/fuzz_substrate.py` lists, a bounded model check of the state
 machines, a long-horizon campaign, an active type scope, the claims
 boundary, the completion matrix, and the repository content audit.

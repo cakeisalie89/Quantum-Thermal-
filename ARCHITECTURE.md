@@ -85,7 +85,7 @@ an excuse for one.
 | Concern | Checked by |
 |---|---|
 | layering and import direction | `tests/test_agent_substrate_isolation.py`, `tests/test_neural_boundary.py` |
-| every enforcement point bites | `tools/mutation_matrix.py` over `tools/mutations/*.json`, sharded in CI |
+| each enforcement point a specification names bites | `tools/mutation_matrix.py` over `tools/mutations/*.json`, sharded in CI; the refusals in `agent_substrate/` none reaches found by `tests/test_mutation_reach.py` |
 | parsers and trust boundaries | `tools/fuzz_substrate.py`; every record reader held to a target by `tests/test_agent_fuzz.py` |
 | state machines | `tools/model_check.py` |
 | no retired content returns | `tools/repo_content_audit.py --check` |

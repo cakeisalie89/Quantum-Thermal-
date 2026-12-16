@@ -126,10 +126,10 @@
   {
    "@id": "README.md",
    "@type": "File",
-   "contentSize": "8028",
+   "contentSize": "8177",
    "description": "what the harness is and how to run it",
    "name": "README.md",
-   "sha256": "5dd60665694f589f1617490e6b7565c73624aed72df3760d9cb8f9bbce9515bb"
+   "sha256": "0442e7fe53ed2fec94dadea1dcd21adf20f8036460248331b9f9513b18e423cb"
   },
   {
    "@id": "Snakefile",
@@ -145,10 +145,10 @@
   {
    "@id": "authorities.json",
    "@type": "File",
-   "contentSize": "19192",
+   "contentSize": "19341",
    "description": "which module owns which concept",
    "name": "authorities.json",
-   "sha256": "f8591d5d4123a9672321ec72271ec40c1127a0b394d065fa79449e654b9d75c7"
+   "sha256": "616641b4986fd6d73a13e2ec0a8c34ff5c9e94f8f0481069526ab10964edc9db"
   },
   {
    "@id": "docs/completion_matrix.json",
@@ -156,7 +156,7 @@
    "contentSize": "256265",
    "description": "the completion matrix",
    "name": "completion_matrix.json",
-   "sha256": "aac0d6d2931916a9a19af8ec46b432f60bda2471f38011996a22bc9b67f4cb0f"
+   "sha256": "c2b1d7439a1af5a970940ab2699045b4b66412992b1b06c08300e70206d37ac5"
   },
   {
    "@id": "docs/equivalence_contracts.json",
@@ -180,7 +180,7 @@
    "contentSize": "19909",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "1d8d091f3d03750b3578b841c2ed46cc0e34fd57ba1182c4e8e57dd4c3e88217"
+   "sha256": "c462d75500896a1ed992b88cc00cb634981789819e96b04b762b10950e7efa9d"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -204,7 +204,7 @@
    "contentSize": "2935",
    "description": "the repository content audit of the current tree",
    "name": "repo_content_audit.json",
-   "sha256": "eb9eda1b72fc7660d09bcc0044ea30328a2ce5bda8db81ca082335870859c508"
+   "sha256": "5d77b9fcd97cdbdca3021bf7c541b3563a453ea2bfa2f22c801a880ecf4ea1df"
   },
   {
    "@id": "docs/repository_inventory.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "128651",
+   "contentSize": "129003",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"

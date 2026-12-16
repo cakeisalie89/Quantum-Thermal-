@@ -12895,3 +12895,180 @@ No other defect was found in what was read.
 - README's other universal claims in the same paragraph, mutation testing
   of every enforcement point among them, were not read against the code
   here. README and ARCHITECTURE are recorded as read in the parts named.
+
+### Stage 5, sixty-eighth pass: the accounts of mutation testing held to what the specifications reach, and a claims-boundary test to its boundary (AUD-189 to AUD-191)
+
+The sixty-seventh pass left README's other universal claims unread
+against the code, mutation testing of every enforcement point among them.
+This pass measures what the mutation specifications reach in
+`agent_substrate/`, and reads the claims boundary's page and registry in
+full, with every test the registry names. Three findings (AUD-189 to
+AUD-191).
+
+Hosted CI at 5b37c1a, the sixty-seventh pass's commit: 16 of its 42 check
+runs had completed by 17:20 on 16 December, each passed, the rest running
+when these records were written; Gate I is not claimed there yet. It is
+met at d63d1e3, the sixty-sixth's, read at 17:17 on 16 December, and at
+fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16, f63b41e, 7dcbb92, 2d979a6,
+6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6,
+2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa,
+4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not
+at 7807fdc.
+
+**AUD-189 (P3), fixed.** Eight accounts said that every enforcement point
+is deleted in turn by a mutation:
+
+- README's software-assurance paragraph, "mutation testing of every
+  enforcement point";
+- ARCHITECTURE's table, "every enforcement point bites";
+- AGENT_SUBSTRATE's verification discipline, "every enforcement point in
+  this layer is therefore deleted in turn";
+- the standards matrix, crediting PO.4 with "mutation specifications for
+  every enforcement point";
+- the authority registry and the page that mirrors it, "each check is
+  deleted in turn";
+- the harness's own account, that the registry claims "every enforcement
+  point in `agent_substrate/`";
+- the substrate workflow's account of what a run proves, the authority
+  layer's enforcement points load-bearing, "each one deleted in turn".
+
+The specifications name the checks their authors chose. Every `raise` in
+`agent_substrate/` was listed from its syntax tree, and every
+specification's anchor found in its file. A `raise` counts as reached when
+an anchor covers it or the condition of the nearest `if` around it in its
+function. At 5b37c1a, 645 of the 1,344 raise statements were reached by no
+specification, most raising their module's own refusal. One is the role
+registry's refusal of a registry written against another key registry than
+the one the deployment pinned: a test holds it, and no specification
+deletes it. The defect ledger had recorded, of the sweep that kept the
+specifications, that it "does not show that every retained enforcement
+point has a mutation".
+
+Each account now claims mutation testing of the enforcement points the
+specifications name, and says that not every refusal is named. A new test
+file, `tests/test_mutation_reach.py`, finds the raise statements no
+specification reaches. It fails while one is unreached and an account
+says, in the words it said it in, that every enforcement point is mutated.
+Its control plants a package and a specification and asks the measure to
+tell a reached raise from an unreached one: through a loop, across a guard
+wrapped over lines, in another file and in an `except`.
+
+**AUD-190 (P3), fixed.** AGENT_SUBSTRATE's section 5 lists sixteen
+specifications with the mutations each declares, and totalled them as 429
+mutations across 16 matrices. It says a number in the table is a count of
+mutations declared, a fact about the specification. At 5b37c1a those
+specifications declared 763, and fourteen counts were older than their
+specifications: agent_memory_context 28 against 96, agent_checkpoint 23
+against 86 and agent_substrate 35 against 69 among them. A column said
+where each was last measured, "re-run here" for fourteen, meaning the
+working tree the table was written in. Each count is now what its
+specification declares, and the total is their sum. The column is gone,
+and the section says that the workflow runs every specification on each
+push and that other specifications mutate the layer too. The same test
+file holds each row and the total to the specifications.
+
+**AUD-191 (P3), fixed.** The claims registry holds EB6, "An AI proposal
+is not a verified result", with two tests. The second,
+`test_the_proposer_cannot_verify_through_the_store`, had the proposer, in
+the verifier's role, ask the store to move its PROPOSED record to
+VERIFIED. It expected `TransitionError` or `StoreError` and named no
+message. The transition table has no edge from PROPOSED to VERIFIED, and
+the gate asks for the edge before it asks I4. So the store refused the
+request as having no edge whether I4 held or not. The test now has the
+proposer ask for each edge it would take:
+
+- PROPOSED to UNDER_REVIEW;
+- once a distinct reviewer has taken the record into review, UNDER_REVIEW
+  to VERIFIED with the check's report.
+
+Each is expected to be refused under I4, by its message, with the record
+left where it was. The reviewer's step between them is the control.
+
+**Before the fix.** At 5b37c1a, with this pass's test file on that
+commit's tree, three of its twelve tests failed, from 17:19:04 to 17:19:09
+UTC on 16 December: the test holding the accounts to the measure, with
+all eight accounts saying every enforcement point is mutated; the test
+holding the table to its specifications; and the table's control, which
+found no table of three columns there. The measure, through that file on
+the same tree, from 17:19:09 to 17:19:11, found 645 of the 1,344 raise
+statements reached by no specification, and the table stating 429
+mutations against 763 declared, fourteen of its sixteen rows differing.
+The governed model's specification with GM7, run by the harness against
+that commit's own `tests/test_governed_model.py` from 17:19:11 to
+17:22:20, killed six of seven: GM7 survived, and the sources were restored
+byte-identical. This pass's version of the EB6 test passed on that
+commit's code, unmutated, from 17:22:20 to 17:22:26: the code held I4,
+and the test had not asked it.
+
+**Mutations.** A new specification, `mutation_reach`, runs
+`tests/test_mutation_reach.py`:
+
+- MR1 to MR8 each put one account's claim back in the words it was made
+  in;
+- MR9 puts back a count the table stated, and MR10 the total.
+
+GM7, added to `governed_model`, deletes I4's actor check and runs
+`tests/test_governed_model.py`. The audit's paths name the new
+specification and test file. The shard plan is re-emitted for 162
+specifications, and the completion matrix counts them.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`mutation_reach` was run whole and killed 10 of 10, from 17:32:48 to
+17:33:32 UTC on 16 December, each by the test written for it:
+
+- MR1 to MR8 by the test that holds the accounts to the measure;
+- MR9 and MR10 by the test that holds the table to its specifications.
+
+`governed_model` was run whole after it and killed 7 of 7, from 17:33:32
+to 17:36:29: GM7 by the rewritten EB6 test, and GM1 to GM6 by the tests
+that held them before. None was stopped by the harness's bound, and the
+sources were restored byte-identical after each specification, verified
+by re-hashing.
+
+**Read.** Each was read at 5b37c1a, against the others:
+
+- `CLAIMS_BOUNDARY.md`, whole, and `docs/claims_boundary.json`, whole:
+  its seventeen boundaries, the code each names, and every test each
+  names, read against its boundary; of `docs/harness_contract.json`, the
+  list of what lies outside the completion claim, against the page;
+- README's software-assurance paragraph, ARCHITECTURE's row on mutation
+  testing, AGENT_SUBSTRATE's section 5, the standards matrix's PO.4, the
+  registry's note and its page's row, the harness's account and the
+  workflow's, against the specifications;
+- the raise statements of `agent_substrate/` and the anchors of every
+  specification; `tools/mutations/governed_model.json`, whole;
+- of `tests/test_governed_model.py`, its fixture and the tests before
+  `test_the_check_is_not_run_by_the_producer`; of
+  `agent_substrate/authority.py`, the edges and the gate's order; of
+  `agent_substrate/store.py`, the order of checks in `transition`.
+
+No other defect was found in what was read. Three tests the registry
+names are thinner than their boundaries, and are recorded here rather
+than changed:
+
+- EB8 is held, as the registry says, by retrieval's own disclaimer; what
+  keeps a retrieved passage from authority is the admission policy, which
+  the row does not name.
+- EB12's case for PROMOTED asks the store for VERIFIED, as its case for
+  VERIFIED does; PROMOTED is unreachable through the store because
+  VERIFIED is refused, and the learned refusal of PROMOTED is asked of
+  the rule directly.
+- EB17's wording test reads only the lines naming the drift status: one
+  line, in the defect ledger.
+
+**What is not established.**
+
+- The measure reads `raise` statements in `agent_substrate/` only. A
+  check that returns a problem rather than raising is not measured, nor
+  are the checks of the tools and of the scientific packages.
+- A raise counted reached is one some anchor touches, not one whose
+  deletion a test was shown to catch. A claim reworded is not found.
+- Which of the unreached raises are load-bearing is not established. No
+  mutation was written for them here; the role registry's binding to its
+  key registry is one a test holds.
+- The table's descriptions of what each matrix covers were not read
+  against the mutations, nor was "every check the mutation harness
+  makes", the harness matrix's description, measured.
+- README's remaining claims in the same paragraph (the bounded model
+  check, the long-horizon campaign, the type scope, the completion matrix
+  and the content audit) were not read against their tools here.

@@ -6237,6 +6237,138 @@
    "mutations": [
     "tools/mutations/fuzz_readers.json: FR1 to FR4"
    ]
+  },
+  {
+   "id": "AUD-189",
+   "title": "Eight accounts said every enforcement point is deleted in turn by a mutation; 645 of the 1,344 raise statements in agent_substrate/ were reached by no specification",
+   "severity": "P3",
+   "subsystem": "the mutation specifications and the accounts of them",
+   "files": [
+    {
+     "path": "README.md",
+     "lines": "the software-assurance paragraph"
+    },
+    {
+     "path": "ARCHITECTURE.md",
+     "lines": "the mutation row of 'What the layers are checked by'"
+    },
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "section 5, Verification discipline"
+    },
+    {
+     "path": "docs/security/standards_matrix.md",
+     "lines": "PO.4"
+    },
+    {
+     "path": "authorities.json",
+     "lines": "agent_authority_substrate, note"
+    },
+    {
+     "path": "AUTHORITIES.md",
+     "lines": "the agent authority substrate row"
+    },
+    {
+     "path": "tools/mutation_matrix.py",
+     "lines": "the module's account"
+    },
+    {
+     "path": ".github/workflows/agent-substrate.yml",
+     "lines": "the header's account of what a run proves"
+    },
+    {
+     "path": "tests/test_mutation_reach.py",
+     "lines": "unreached, claims, and the tests of AUD-189"
+    }
+   ],
+   "behavior": "README names mutation testing of every enforcement point among the software's assurance; ARCHITECTURE's table says every enforcement point bites; AGENT_SUBSTRATE says every enforcement point in the layer is deleted in turn and the suite must fail; the standards matrix credits PO.4 with mutation specifications for every enforcement point; the authority registry, and the page that mirrors it, say each check is deleted in turn; the harness's own account says the registry claims every enforcement point in agent_substrate/ is verified by mutation testing; and the substrate workflow says its run proves the authority layer's enforcement points load-bearing, each deleted in turn. The specifications name the checks their authors chose. At 5b37c1a, 645 of the 1,344 raise statements in agent_substrate/ had no mutation whose anchor covers the statement or the condition of the nearest if around it, most of them raising the module's own refusal. One is the role registry's refusal of a registry written against another key registry than the one the deployment pinned: a test holds it, and no specification deletes it. The defect ledger had recorded, of the sweep that kept the specifications, that it does not show that every retained enforcement point has a mutation.",
+   "invariant": "An account of mutation testing claims the checks the specifications name, and no more.",
+   "mechanism": "A universal claim made when the first matrices were written, restated in each account after them, and never measured against the code. Found reading README's assurance paragraph against the specifications: every raise in the package listed from its syntax tree, and each specification's anchor found in its file.",
+   "reproduction": "tests/test_mutation_reach.py::test_no_account_says_every_enforcement_point_is_mutated, failing at 5b37c1a on all eight accounts; and the probe through the test's own measure, 645 of 1,344 raise statements reached by no specification at 5b37c1a",
+   "observed": "At 5b37c1a, 645 of the 1,344 raise statements in agent_substrate/ were reached by no specification, and eight accounts said every enforcement point was deleted in turn.",
+   "expected": "Accounts that claim what the specifications reach, and a test that fails while one claims more.",
+   "correction": "Each account now claims mutation testing of the enforcement points the specifications name, and says that not every refusal is named. tests/test_mutation_reach.py finds the raise statements in agent_substrate/ no specification reaches, and fails while one is unreached and an account says, in the words it said it in, that every enforcement point is mutated. Its control plants a package and a specification and asks the measure to tell a reached raise from an unreached one, through a loop, a guard wrapped over lines, another file and an except.",
+   "regression_tests": [
+    "tests/test_mutation_reach.py::test_no_account_says_every_enforcement_point_is_mutated",
+    "tests/test_mutation_reach.py::test_the_measure_tells_a_reached_raise_from_an_unreached_one",
+    "tests/test_mutation_reach.py::test_each_claim_is_found_in_the_words_it_was_made_in",
+    "tests/test_mutation_reach.py::test_a_sentence_that_denies_the_claim_is_not_it"
+   ],
+   "residual_risk": "The measure reads the raise statements of agent_substrate/ only: a check that returns a problem rather than raising, and the checks of the tools and of the scientific packages, are not measured, and README's claim, restated for the whole repository, would be held only against the substrate. A raise counted reached is one some anchor touches, not one whose deletion a test was shown to catch; a claim reworded is not found. Which of the unreached raises are load-bearing is not established: no mutation was written for them here.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/mutation_reach.json: MR1 to MR8"
+   ]
+  },
+  {
+   "id": "AUD-190",
+   "title": "AGENT_SUBSTRATE's table of mutation matrices stated 429 mutations across sixteen specifications that declared 763, fourteen of its counts older than their specifications",
+   "severity": "P3",
+   "subsystem": "the mutation specifications and the accounts of them",
+   "files": [
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "section 5's table of matrices and its total"
+    },
+    {
+     "path": "tests/test_mutation_reach.py",
+     "lines": "table_problems and the tests of AUD-190"
+    }
+   ],
+   "behavior": "Section 5 of AGENT_SUBSTRATE lists sixteen mutation specifications with the number of mutations each declares and where each was last measured -- 're-run here', the working tree it was written in, for fourteen -- and totals them as 429 mutations across 16 matrices. It says a number in it is a count of mutations declared, a fact about the specification. At 5b37c1a those specifications declared 763, and fourteen counts differed: agent_memory_context 28 against 96, agent_checkpoint 23 against 86 and agent_substrate 35 against 69 among them. Nothing held the table to the specifications.",
+   "invariant": "A count an account states for a specification is the count that specification declares.",
+   "mechanism": "A table typed once and kept by hand while the specifications grew.",
+   "reproduction": "tests/test_mutation_reach.py::test_the_substrate_account_counts_each_matrix_as_declared, failing at 5b37c1a",
+   "observed": "At 5b37c1a: 429 stated, 763 declared; fourteen of sixteen rows differ.",
+   "expected": "Each count its specification's, and the total their sum.",
+   "correction": "Each row's count is what its specification declares and the total is their sum, 763 across these sixteen. The 'Last measured' column, naming runs in working trees long gone, is gone, and the section says the workflow runs every specification on each push, in shards, and that other specifications mutate the layer too. tests/test_mutation_reach.py holds each row and the total to the specifications.",
+   "regression_tests": [
+    "tests/test_mutation_reach.py::test_the_substrate_account_counts_each_matrix_as_declared",
+    "tests/test_mutation_reach.py::test_a_count_or_a_total_that_differs_is_found"
+   ],
+   "residual_risk": "The table names sixteen of the specifications that mutate the layer, not all of them. Its descriptions of what each matrix covers were not read against the mutations, and the harness matrix's description, every check the mutation harness makes, was not measured.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/mutation_reach.json: MR9, MR10"
+   ]
+  },
+  {
+   "id": "AUD-191",
+   "title": "The test the claims registry names for EB6 through the store asked for PROPOSED to VERIFIED, an edge the table does not have, so it passed with I4 deleted",
+   "severity": "P3",
+   "subsystem": "the claims boundary's tests",
+   "files": [
+    {
+     "path": "tests/test_governed_model.py",
+     "lines": "test_the_proposer_cannot_verify_through_the_store"
+    },
+    {
+     "path": "tools/mutations/governed_model.json",
+     "lines": "GM7"
+    },
+    {
+     "path": "docs/claims_boundary.json",
+     "lines": "EB6, tests"
+    }
+   ],
+   "behavior": "docs/claims_boundary.json holds EB6, 'An AI proposal is not a verified result', with two tests. The second, test_the_proposer_cannot_verify_through_the_store, had the proposer, in the verifier's role, ask the store to move its PROPOSED record to VERIFIED, and expected TransitionError or StoreError, naming no message. The transition table has no edge from PROPOSED to VERIFIED, and the gate asks for the edge before it asks I4, so the store refused the request as having no edge, whether I4 held or not. With I4's actor check deleted, tests/test_governed_model.py passed whole at 5b37c1a, the harness reporting GM7 surviving and the specification's six other mutations killed.",
+   "invariant": "A test a claim names as holding a boundary fails when the boundary is lost.",
+   "mechanism": "An expected error wide enough to take a refusal for another reason, and a request no proposer could make however I4 stood. Found reading each test the claims registry names against its boundary.",
+   "reproduction": "GM7, I4's actor check deleted, against tests/test_governed_model.py::test_the_proposer_cannot_verify_through_the_store at 5b37c1a: passed, with the rest of its file; against all of tests/test_governed_model.py: GM7 survived and the six other mutations were killed, from 17:19:11 to 17:22:20 UTC on 16 December",
+   "observed": "At 5b37c1a, the test passed with I4 deleted.",
+   "expected": "The test fails when the proposer may verify its own result.",
+   "correction": "The test has the proposer ask for each edge it would take: PROPOSED to UNDER_REVIEW, and, once a distinct reviewer has taken the record into review, UNDER_REVIEW to VERIFIED with the check's report. Each is expected to be refused under I4, by its message, with the record left where it was; the reviewer's step between them is its control. GM7 deletes I4's actor check and runs the governed model's suite.",
+   "regression_tests": [
+    "tests/test_governed_model.py::test_the_proposer_cannot_verify_through_the_store"
+   ],
+   "residual_risk": "EB6's other test asks I4 at the gate itself. Each of the registry's other tests was read against its boundary, and three are thinner than their rows: EB8 is held by retrieval's own disclaimer, the admission policy being what keeps a passage from authority; EB12's PROMOTED case asks the store for VERIFIED; EB17's wording test reads only the lines that name the drift status.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/governed_model.json: GM7"
+   ]
   }
  ]
 }
