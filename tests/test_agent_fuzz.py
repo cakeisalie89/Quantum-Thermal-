@@ -427,3 +427,30 @@ def test_a_mutation_of_an_oversized_input_is_still_bounded(fuzz):
             f"a mutation of an oversized input returned {len(out)} bytes, "
             f"above the {fuzz.MAX_INPUT_BYTES} bound; case cost becomes "
             "unbounded and a slow run is indistinguishable from a hang")
+
+
+# ---- a crash is not a refusal (AUD-176) ----------------------------------
+
+def test_no_target_counts_a_type_or_key_error_as_its_refusal(fuzz):
+    """AUD-176. TypeError and KeyError were in every shared target's declared
+    refusals, so a parser that met a value it never checked was reported as
+    refusing it: three readers raised TypeError on a number where a list
+    belonged, and the campaigns said nothing. Neither is a refusal anyone
+    chose."""
+    wide = {name: [e.__name__ for e in declared
+                   if issubclass(e, (TypeError, KeyError))]
+            for name, (_fn, declared, _seeds) in fuzz._targets().items()}
+    assert not {k: v for k, v in wide.items() if v}, wide
+
+
+def test_an_unchecked_value_in_a_shared_target_is_a_finding(fuzz):
+    """AUD-176, through run_case: a target with the shared refusals that
+    iterates a number is CRASHED, not refused."""
+    _fn, declared, _seeds = fuzz._targets()["identity"]
+
+    def unchecked(data):
+        return set(5)
+
+    found = fuzz.run_case("identity", unchecked, declared, b"{}")
+    assert found is not None and found["kind"] == fuzz.CRASHED, found
+    assert "TypeError" in found["detail"]

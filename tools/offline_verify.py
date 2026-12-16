@@ -391,11 +391,19 @@ def sbom_from(read: Callable[[str], bytes]) -> dict:
 def sbom_problems(doc: dict, want: dict) -> list:
     """The SBOM must name exactly what the declarations name."""
     def triples(d):
+        comps = d.get("components", [])
+        if not isinstance(comps, list):
+            # A number, a boolean or null raised TypeError out of the
+            # verifier (AUD-177); a problem is what it is.
+            return None
         return {(c.get("name"), c.get("version"),
                  json.dumps(c.get("properties"), sort_keys=True))
-                for c in d.get("components", []) if isinstance(c, dict)}
+                for c in comps if isinstance(c, dict)}
     have, need = triples(doc), triples(want)
     out = []
+    if have is None:
+        out.append("its components are not a list")
+        have = set()
     if doc.get("bomFormat") != "CycloneDX" or doc.get("specVersion") != "1.5":
         out.append("not a CycloneDX 1.5 document")
     if have - need:

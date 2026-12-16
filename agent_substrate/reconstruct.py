@@ -3257,6 +3257,30 @@ def _sub_capability_root(ev, p: dict, out) -> None:
     out.root_issuer = issuer
 
 
+def _sub_scope(scope) -> tuple | None:
+    """A recorded grant's scope as the ledger reads it, or None where the
+    ledger refuses it (AUD-178, AUD-179).
+
+    Restated rather than imported, from ``capability._normalise_scope``: a
+    non-empty list of non-empty strings, none absolute, none with a '..'
+    component, each with something left once its empty and '.' components
+    are dropped, as a path drops them; sorted and de-duplicated. tuple()
+    had made a string's characters a scope, and with the rules unread an
+    empty list, '.' and '..' were grants here and '/etc' covered etc/.
+    """
+    if not isinstance(scope, list) or not scope:
+        return None
+    out = set()
+    for raw in scope:
+        if not isinstance(raw, str) or not raw or raw.startswith("/"):
+            return None
+        parts = [x for x in raw.split("/") if x not in ("", ".")]
+        if not parts or ".." in parts:
+            return None
+        out.add("/".join(parts))
+    return tuple(sorted(out))
+
+
 def _sub_covers(scope, rel: str) -> bool:
     """Does one of ``scope``'s prefixes cover ``rel``, by path components?
 
@@ -3328,10 +3352,17 @@ def _sub_capability_issue(ev, p: dict, out) -> None:
         _note(out, ev, f"capability {cid!r} claims issued_seq {issued!r} at "
                        f"seq {ev.seq}; it would predate its own record")
         return
+    scope = _sub_scope(p.get("scope"))
+    if scope is None:
+        # The ledger refuses this scope, so no grant is read from it here
+        # either (AUD-178, AUD-179).
+        _note(out, ev, f"capability {cid!r}'s scope is not a list of "
+                       "repository-relative path prefixes")
+        return
     cap = {
         "capability_id": cid, "subject": p.get("subject"),
         "action": p.get("action"), "task_id": p.get("task_id"),
-        "tool_id": p.get("tool_id"), "scope": tuple(p.get("scope") or ()),
+        "tool_id": p.get("tool_id"), "scope": scope,
         "issued_seq": issued,
         "expires_after_seq": p.get("expires_after_seq"),
         # Who minted it. Kept out of "body" so the grant's identity does not

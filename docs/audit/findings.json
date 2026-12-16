@@ -5720,6 +5720,162 @@
    "mutations": [
     "tools/mutations/authorities_registry.json: AR1 to AR4"
    ]
+  },
+  {
+   "id": "AUD-176",
+   "title": "The substrate fuzzer declared TypeError and KeyError a refusal for 29 of its 33 targets, so a reader that fell over on a value of the wrong type was counted as refusing it",
+   "severity": "P3",
+   "subsystem": "the substrate fuzzer",
+   "files": [
+    {
+     "path": "tools/fuzz_substrate.py",
+     "lines": "_targets (the shared refusals), _capability_chain, _policy_decision"
+    },
+    {
+     "path": "tests/test_agent_fuzz.py",
+     "lines": "test_no_target_counts_a_type_or_key_error_as_its_refusal, test_an_unchecked_value_in_a_shared_target_is_a_finding"
+    },
+    {
+     "path": "tests/fuzz_corpus",
+     "lines": "six inputs the strict campaigns found"
+    }
+   ],
+   "behavior": "tools/fuzz_substrate.py says a finding is an exception outside a target's declared refusals, 'which means the refusal happened by accident rather than by design', and that fuzzing supplies the inputs nobody thought of, type confusion among them. Twenty-nine of its thirty-three targets took their declared refusals from one shared tuple, which held TypeError and KeyError beside ValueError, UnicodeDecodeError and json.JSONDecodeError. TypeError is what Python raises when a value of the wrong type reaches an operation, and KeyError what a missing field raises. With both declared, no reader behind those targets could be found falling over on a number where a list belongs, or on a missing key, however long a campaign ran. Two targets, the capability chain and the policy decision, appended a payload that was not an object to a log, which no writer does; their own TypeErrors were counted as refusals too.",
+   "invariant": "A fuzz target declares the refusals its parser raises on purpose; an exception that marks an unchecked value is a finding.",
+   "mechanism": "A shared refusal set wide enough to hold the crashes the harness exists to find. Found reading the harness against its own definition of a finding.",
+   "reproduction": "tests/test_agent_fuzz.py::test_no_target_counts_a_type_or_key_error_as_its_refusal and tests/test_agent_fuzz.py::test_an_unchecked_value_in_a_shared_target_is_a_finding, failing at c7c1851",
+   "observed": "At c7c1851, 29 of the 33 targets declared both. With the two taken out of the shared set, nine campaigns at c7c1851, 83,000 cases over seeds 20261216, 1 to 3 and 11 to 15, reported CRASHED in five targets: capability, capability_chain, identity, sbom and policy_decision. Each was a TypeError: a number, a boolean or null where a list belongs (AUD-177), or the harness's own payload that was not an object.",
+   "expected": "No target declares TypeError or KeyError; a target that must not hand its reader a payload that is not an object refuses it in its own words.",
+   "correction": "The shared set is ValueError, UnicodeDecodeError and json.JSONDecodeError. The capability-chain and policy-decision targets refuse a record that is not an object with a ValueError; a payload that is not an object is the log reader's case, which the events target fuzzes. One test requires that no target declare either exception, and one that run_case report a target iterating a number as CRASHED. Six inputs the strict campaigns found are committed to the corpus, one per target and crash site, without the traceback, which named the auditor's paths; the corpus replay runs them on every commit.",
+   "regression_tests": [
+    "tests/test_agent_fuzz.py::test_no_target_counts_a_type_or_key_error_as_its_refusal",
+    "tests/test_agent_fuzz.py::test_an_unchecked_value_in_a_shared_target_is_a_finding"
+   ],
+   "residual_risk": "The targets are the parsers the harness names, and the test that every trust boundary has a target holds it to a list of 27; whether every parser of outside input is among them is not established here. A target reports a malformed record it accepts only where the harness can tell acceptance from refusal, and the record targets cannot: a value read as the wrong thing, as a string scope was (AUD-178), passes a campaign unseen.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/fuzz_harness.json: Z10"
+   ]
+  },
+  {
+   "id": "AUD-177",
+   "title": "A capability's scope, an agent identity's roles and an SBOM's components were iterated without a type check, so a number, a boolean or null raised TypeError out of the capability ledger's replay, the agent directory's replay and the offline release verifier",
+   "severity": "P3",
+   "subsystem": "the substrate's record readers and the offline release verifier",
+   "files": [
+    {
+     "path": "agent_substrate/capability.py",
+     "lines": "_normalise_scope"
+    },
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "identity_from_record"
+    },
+    {
+     "path": "tools/offline_verify.py",
+     "lines": "sbom_problems"
+    },
+    {
+     "path": "docs/security/readiness_matrix.json",
+     "lines": "REL-1, REL-2"
+    },
+    {
+     "path": "tests/test_type_confusion.py",
+     "lines": "the scope tests over numbers, a boolean and null; test_an_identity_whose_roles_are_not_a_list_is_refused, test_an_sbom_whose_components_are_not_a_list_is_a_problem"
+    }
+   ],
+   "behavior": "Each reader refuses a malformed record in its own words: CapabilityError, IdentityError, a named problem in the release verification. Three iterated a field before asking whether it was a list. A capability's scope given as a number, a boolean or null raised TypeError out of issue() and out of capability_from_record, which the ledger's replay calls. An identity's roles did the same in identity_from_record, which the agent directory's replay calls; AUD-061 had made that reader's other refusals IdentityError. An SBOM's components did the same in sbom_problems, which the offline verifier calls once a kit's digests match the signed list. The verifier's main catches only its own refusal, so such an SBOM ended the run with a traceback and exit 1, the code a refusal also gives: closed, but not refused in its words.",
+   "invariant": "A reader refuses a value of the wrong type with its own refusal, never an exception nobody chose.",
+   "mechanism": "A field iterated unchecked. Found by the fuzzer's campaigns once AUD-176 was fixed.",
+   "reproduction": "tests/test_type_confusion.py: the scope tests over 5, None, True and 1.5, the identity test and the SBOM test, failing at c7c1851",
+   "observed": "At c7c1851, a scope of 5, None, True or 1.5 raised TypeError ('... object is not iterable') out of issue() and capability_from_record; roles of the same four out of identity_from_record; components of the same four out of sbom_problems. Components given as a string raised nothing and were reported as every locked component missing.",
+   "expected": "CapabilityError; IdentityError; and the problem 'its components are not a list'.",
+   "correction": "_normalise_scope refuses a scope that is not a list or a tuple (AUD-178); identity_from_record refuses roles that are not a list; sbom_problems reports components that are not a list as a problem. tools/offline_verify.py is in the implementation of readiness rows REL-1 and REL-2, which were HOSTED_TESTED on runs at 40440ce. Those runs no longer describe the file, so both rows return to IMPLEMENTED with their evidence kept as hosted_before, as DEMO-1 did at the fifty-sixth pass; tools/readiness.py attach re-attaches them once hosted CI has run the commit that changed it.",
+   "regression_tests": [
+    "tests/test_type_confusion.py::test_a_grant_record_whose_scope_is_not_a_list_is_refused",
+    "tests/test_type_confusion.py::test_a_grant_issued_with_a_scope_that_is_not_a_list_is_refused",
+    "tests/test_type_confusion.py::test_an_identity_whose_roles_are_not_a_list_is_refused",
+    "tests/test_type_confusion.py::test_an_sbom_whose_components_are_not_a_list_is_a_problem"
+   ],
+   "residual_risk": "Other readers convert a recorded field with tuple() or list() before asking its type, at about twenty-five sites; they are the next pass's and are not read here. REL-1 and REL-2 stand at IMPLEMENTED until their hosted evidence is re-attached.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/type_confusion.json: TC1, TC4, TC5"
+   ]
+  },
+  {
+   "id": "AUD-178",
+   "title": "A capability's scope given as a string was read as its characters, and a dict as its keys: issue(), the ledger's replay and the second reader all made \"docs\" the grant ('c', 'd', 'o', 's')",
+   "severity": "P2",
+   "subsystem": "capability grants",
+   "files": [
+    {
+     "path": "agent_substrate/capability.py",
+     "lines": "_normalise_scope"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_capability_issue, _sub_scope"
+    },
+    {
+     "path": "tests/test_type_confusion.py",
+     "lines": "the scope tests over the two strings and the dict; test_the_ledger_refuses_a_recorded_string_scope, test_the_second_reader_refuses_a_recorded_string_scope"
+    }
+   ],
+   "behavior": "A grant's scope is a list of repository-relative path prefixes, and _normalise_scope refuses rather than rewrites what it is given, because 'silently rewriting it changes what was granted'. It iterated whatever it was given, and a string is iterable. \"docs\" became the scope ('c', 'd', 'o', 's'), and since a scope matches by path component, the grant covered the paths at or under c, d, o and s and none under docs. \"verification\" became ten letters. A dict became its keys. issue() and capability_from_record, which the ledger's replay calls, accepted them; the second reader's tuple() read a recorded string the same way. A string with a slash or a dot was refused, by accident: its '/' read as an absolute entry, its '.' as the repository root.",
+   "invariant": "A grant's scope is the list it was given, or a refusal; another type is never rewritten into one.",
+   "mechanism": "A str is an iterable of str, so the check on each entry passed each character. Found by a probe after the fuzzer's first findings; no target can tell what a record was read as, so no campaign could report it.",
+   "reproduction": "tests/test_type_confusion.py::test_a_grant_record_whose_scope_is_not_a_list_is_refused and tests/test_type_confusion.py::test_a_grant_issued_with_a_scope_that_is_not_a_list_is_refused (the two strings and the dict), tests/test_type_confusion.py::test_the_ledger_refuses_a_recorded_string_scope and tests/test_type_confusion.py::test_the_second_reader_refuses_a_recorded_string_scope, failing at c7c1851",
+   "observed": "At c7c1851, issue() and capability_from_record gave ('c', 'd', 'o', 's') for \"docs\", ten one-letter prefixes for \"verification\", and ('docs',) for {\"docs\": 1}. A log holding a grant with the scope \"docs\" loaded, and the second reader projected ('d', 'o', 'c', 's').",
+   "expected": "CapabilityError, 'a scope is a list of path prefixes'; in the second reader, a note and no grant.",
+   "correction": "_normalise_scope refuses a scope that is not a list or a tuple before it reads an entry. The second reader reads a recorded scope through _sub_scope, which takes only a list (AUD-179).",
+   "regression_tests": [
+    "tests/test_type_confusion.py::test_a_grant_record_whose_scope_is_not_a_list_is_refused",
+    "tests/test_type_confusion.py::test_a_grant_issued_with_a_scope_that_is_not_a_list_is_refused",
+    "tests/test_type_confusion.py::test_the_ledger_refuses_a_recorded_string_scope",
+    "tests/test_type_confusion.py::test_the_second_reader_refuses_a_recorded_string_scope"
+   ],
+   "residual_risk": "No caller in the repository passes a string: the governed paths pass tuples, and the ledger records the list it normalised, so a string scope reaches a reader only in a record no writer of the ledger produces. A delegated grant is held inside its parent's scope by attenuation, which bounded what a misread child could cover; a root grant had no such bound. Other readers convert a recorded field with tuple() or list() before asking its type, at about twenty-five sites; at one, an escalation's options, a probe saw \"approve\" read as seven options. They are the next pass's and are not fixed here.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/type_confusion.json: TC1 to TC3"
+   ]
+  },
+  {
+   "id": "AUD-179",
+   "title": "The second reader restated none of the ledger's rules for a grant's scope, so it projected grants from scopes the ledger refuses, '/etc' read as the relative etc/ among them, and read './a' as covering nothing where the ledger reads 'a'",
+   "severity": "P3",
+   "subsystem": "the second reader (agent_substrate/reconstruct.py)",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_scope, _sub_capability_issue"
+    },
+    {
+     "path": "tests/test_type_confusion.py",
+     "lines": "test_the_two_readers_refuse_the_same_scopes, test_the_two_readers_read_the_same_scope"
+    }
+   ],
+   "behavior": "The second reader restates the ledger's decisions without importing them, so that a mistake in one shows as a difference. For a grant it restated who may mint and where the grant starts, and took the scope as tuple(record or ()). The ledger refuses a scope that is empty, holds an entry that is not a non-empty string, is absolute, has a '..' component or names the root; it reads the rest as paths, empty and '.' components dropped, sorted and de-duplicated. The second reader projected a grant from every scope the ledger refuses: an empty list, null as an empty scope, [5], [''], '.', '..', 'a/../b', and '/etc', which its match by component read as the relative etc/, covering etc/passwd. It kept the recorded text of the rest, so './a' and 'a/./b' covered nothing there where the ledger covers a/ and a/b/.",
+   "invariant": "The second reader refuses the scopes the ledger refuses and reads the rest as the ledger reads them.",
+   "mechanism": "A restatement that stopped at the authority checks. Found probing the second reader with AUD-178's scopes, then with each of the ledger's rules.",
+   "reproduction": "tests/test_type_confusion.py::test_the_two_readers_refuse_the_same_scopes and tests/test_type_confusion.py::test_the_two_readers_read_the_same_scope, failing at c7c1851",
+   "observed": "At c7c1851, the second reader projected a grant from each of the test's eleven scopes: from the eight the ledger refused with CapabilityError ([], [''], [5], ['.'], ['..'], ['a/../b'], ['/etc'], ['docs', '/etc']), from null, on which the ledger's replay raised TypeError (AUD-177), and from the string and the dict, which the ledger read as characters and keys (AUD-178). A bare number it noted as unreadable. Of seven scopes the ledger accepts, its scope differed for six: './a' and 'a/./b' in what they cover, 'a//b', 'a/', ['b', 'a'] and ['a', 'a'] in form only.",
+   "expected": "No grant from a scope the ledger refuses, and a note naming the record; otherwise the ledger's scope.",
+   "correction": "_sub_scope restates _normalise_scope: a non-empty list of non-empty strings, none absolute, none with a '..' component, each with something left once its empty and '.' components are dropped; sorted and de-duplicated. The second reader projects that scope, or notes the record and projects no grant.",
+   "regression_tests": [
+    "tests/test_type_confusion.py::test_the_two_readers_refuse_the_same_scopes",
+    "tests/test_type_confusion.py::test_the_two_readers_read_the_same_scope"
+   ],
+   "residual_risk": "The scope is the only part of a grant's parse restated here. The second reader still takes a grant's action, subject, task and tool as recorded, unchecked; where the ledger refuses one of those, it refuses the whole load, and the second reader projects the grant. That is not read or fixed here.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/type_confusion.json: TC6 to TC10"
+   ]
   }
  ]
 }

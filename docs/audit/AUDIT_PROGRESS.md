@@ -12081,3 +12081,210 @@ re-hashing.
 - The registry's consumers and implementation fields name files too. They
   were checked by hand at this pass, all present, and no test holds them.
 - The page's prose around the table is not derived.
+
+### Stage 5, sixty-third pass: the fuzzer's refusals, and the readers it then found (AUD-176 to AUD-179)
+
+The risk-ordered reading takes up the substrate fuzzer,
+`tools/fuzz_substrate.py`, and its tests, read against the harness's own
+definition of a finding. It found AUD-176: twenty-nine of the thirty-three
+targets declared TypeError and KeyError a refusal. Without them, the
+campaigns found three readers raising TypeError (AUD-177). Probing what
+those readers accept then found a scope given as a string read as its
+characters (AUD-178). It also found a second reader that restated none of
+the ledger's rules for a scope's form (AUD-179).
+
+Hosted CI at c7c1851, the sixty-second pass's commit: all 44 check runs
+completed and passed by 02:49 on 16 December, every workflow run on its
+first attempt, read at 02:50. Gate I is met there, as at 3257d16, the
+sixty-first's, read at 01:34 on 16 December, and at f63b41e, read at
+23:49 on 15 December. It is also met at 7dcbb92, 2d979a6, 6222367,
+3ee59a9, 56c2c97, 2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84,
+6f9eeed, 86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644,
+e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not at
+7807fdc.
+
+**AUD-176 (P3), fixed.** The harness says a finding is an exception
+outside a target's declared refusals, "which means the refusal happened by
+accident rather than by design".
+
+- Twenty-nine targets took their declared refusals from one shared tuple.
+  It held TypeError and KeyError beside ValueError, UnicodeDecodeError and
+  `json.JSONDecodeError`.
+- Python raises TypeError when a value of the wrong type reaches an
+  operation, and KeyError when a field is missing. With both declared, no
+  reader behind those targets could be found failing on either, however
+  long a campaign ran.
+- The capability-chain and policy-decision targets appended a payload that
+  was not an object, which no writer does. Their own TypeErrors were
+  counted as the readers' refusals.
+
+At c7c1851, with the two taken out of the shared set, nine campaigns ran,
+83,000 cases in all over seeds 20261216, 1 to 3 and 11 to 15. They
+reported CRASHED in five targets: capability, capability_chain, identity,
+sbom and policy_decision.
+
+The shared set is now ValueError, UnicodeDecodeError and
+`json.JSONDecodeError`. The two targets refuse a record that is not an
+object with a ValueError; a payload that is not an object is the log
+reader's case, which the events target fuzzes. Two tests hold the fix: no
+target declares either exception, and `run_case` reports a target that
+iterates a number as CRASHED. Six inputs the campaigns found are committed
+to the corpus, one per target and crash site. Their tracebacks, which named
+the auditor's paths, are left out.
+
+**AUD-177 (P3), fixed.** Three readers iterated a field before asking
+whether it was a list:
+
+- a capability's scope, in `issue()` and in `capability_from_record`,
+  which the ledger's replay calls;
+- an agent identity's roles, in `identity_from_record`, which the agent
+  directory's replay calls;
+- an SBOM's components, in `sbom_problems`, which the offline release
+  verifier calls once a kit's digests match the signed list.
+
+At c7c1851, a number, a boolean or null in any of them raised TypeError.
+The verifier's `main` catches only its own refusal, so it ended with a
+traceback and exit 1. A refusal gives the same code, so the run failed
+closed, but not with a refusal in the verifier's words. Each reader now
+refuses in its own words: CapabilityError, IdentityError, and the problem
+"its components are not a list".
+
+**The readiness rows.** `tools/offline_verify.py` is in the implementation
+of readiness rows REL-1 and REL-2, both HOSTED_TESTED on runs at 40440ce.
+The readiness check refused the changed file against them: the evidence
+predates it. Both rows return to IMPLEMENTED, their runs kept as
+`hosted_before`, as DEMO-1 did at the fifty-sixth pass. REL-3 is now the
+one HOSTED_TESTED row. `tools/readiness.py attach` re-attaches REL-1 and
+REL-2 once hosted CI has run this commit.
+
+**AUD-178 (P2), fixed.** A grant's scope is a list of repository-relative
+path prefixes. `_normalise_scope` says it refuses rather than rewrites what
+it is given, because "silently rewriting it changes what was granted".
+
+- It iterated whatever it was given, and a string is iterable. "docs"
+  became the scope ('c', 'd', 'o', 's').
+- A scope matches by path component, so that grant covered the paths at
+  or under c, d, o and s, and none under docs. "verification" became ten
+  letters, and a dict became its keys.
+- `issue()` and the ledger's replay accepted these scopes. The second
+  reader's `tuple()` read a recorded string the same way.
+- A string with a slash or a dot was refused only by accident: its "/" was
+  read as an absolute entry, its "." as the repository root.
+
+No caller in the repository passes a string, and the ledger records the
+list it normalised. A string scope therefore reaches a reader only in a
+record that no writer of the ledger produces. Attenuation holds a
+delegated grant inside its parent's scope; a root grant had no such bound.
+`_normalise_scope` now refuses a scope that is not a list or a tuple
+before it reads any entry.
+
+**AUD-179 (P3), fixed.** The second reader restates the ledger's decisions
+without importing them, so that a mistake in either shows as a difference.
+For a grant it restated who may mint it and where it starts, and took the
+scope as recorded. At c7c1851:
+
+- It projected a grant from each scope the ledger refuses: an empty list,
+  null as an empty scope, [5], [''], '.', '..' and 'a/../b'.
+- It projected '/etc' too. Its match by component dropped the leading
+  slash and read the relative etc/, which covers etc/passwd.
+- It kept the recorded text of the scopes the ledger accepts. So './a' and
+  'a/./b' covered nothing there, where the ledger covers a/ and a/b/.
+
+`_sub_scope` now restates `_normalise_scope`. A scope must be a non-empty
+list of non-empty strings, none absolute and none with a '..' component.
+Each entry must keep a component once its empty and '.' components are
+dropped. The entries are sorted and de-duplicated. The second reader
+projects that scope, or notes the record and projects no grant.
+
+**Before the fix.** At c7c1851, with this pass's test files and corpus on
+that commit's tree, 44 of the new tests failed, from 01:28:24 to 01:28:33
+UTC on 16 December. They were the two fuzzer tests, and every refusal of a
+scope, roles or components of the wrong type. They also included the
+ledger's and the second reader's refusals of a recorded string scope, the
+eleven scopes the two readers must refuse alike, and six of the seven they
+must read alike. Three things passed there: the control that a list scope
+is the grant it always was; the seventh scope, ['docs'], which both
+readers already read alike; and the corpus replay, the six new inputs
+among it, because TypeError was still declared a refusal.
+
+**Mutations.** A new specification, `type_confusion`, runs the new tests:
+
+- TC1 drops the scope's type check; TC2 lets a string through it.
+- TC3 drops the second reader's type check on a scope.
+- TC4 drops the identity's check on its roles. TC5 drops the verifier's
+  check on an SBOM's components.
+- TC6 to TC10 each drop one rule of the scope's form as the second reader
+  restates it: the refusal of an empty list, of an absolute entry and of a
+  '..' component, the dropping of '.' components, and the path's form
+  itself.
+
+`fuzz_harness` gains Z10, which puts TypeError and KeyError back among the
+shared refusals. Its note named Z7 as the reproducibility mutation, which
+is Z8, and mentioned neither Z7 nor Z9; the note is corrected. The audit's
+paths name the new tests, the specification and the six corpus inputs. The
+shard plan is re-emitted for 157 specifications, and the completion matrix
+counts them. The isolation test names the new test file among those
+allowed to import the substrate, with its reason.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`type_confusion` was run whole and killed 10 of 10 in 56 seconds, from
+02:40:33 to 02:41:29 UTC on 16 December. TC1 and TC2 were killed by the
+refusal of a grant record's scope of the wrong type, and TC3 by the second
+reader's refusal of a recorded string scope. TC4 and TC5 were killed by the
+identity and SBOM tests, TC6 to TC9 by the two readers' refusal of the same
+scopes, and TC10 by their reading of './a' alike. `fuzz_harness` was run
+whole after it and killed 10 of 10, from 02:41:29 to 02:51:07: Z10 by the
+test that no target declares TypeError or KeyError, and Z1 to Z9 each by
+one of the harness's own tests. None was stopped by the harness's bound,
+and the sources were restored byte-identical after each specification,
+verified by re-hashing. The same tests had killed the same mutations on the
+trees built before the dependency inventory was corrected.
+
+**The first gate run.** The gates' first run on this pass's tree failed
+the dependency declarations check. `docs/dependency_inventory.json` lists
+the files that import each package, and the new test file is one more that
+imports pytest. Neither the after-checks nor the pre-check ran that tool.
+The run's other checks went on, 31 of them passing, until a container
+restart ended it during the long-horizon check. The inventory is
+regenerated by its tool on this pass's code, both checks now run it, and
+the gates were run again from the start on the corrected tree.
+
+**Campaigns.** With the readers corrected, five campaigns of 10,000 cases
+(seeds 21 to 25) found nothing. On this pass's final code, a campaign of
+10,000 cases at seed 26 found nothing, and the 17 committed corpus cases
+were all refused, from 01:33:39 to 01:34:43 UTC on 16 December. The 44
+cases of the strict campaigns' corpus were also all refused there, at
+01:39: the 11 committed before this pass and the 33 those campaigns
+saved.
+
+**Read.** Each was read at c7c1851:
+
+- `tools/fuzz_substrate.py`: the module docstring, the shared refusals, the
+  whole target table, `_policy_decision` and `_capability_chain`, beside
+  what earlier passes read. No defect found beyond AUD-176.
+- `tests/test_agent_fuzz.py`, all 429 lines. One docstring names the risk
+  of "a refusal tuple widened until everything is 'correctly refused'". It
+  guards against that only by the lines a campaign reached. No defect
+  found beyond AUD-176.
+- `tools/mutations/fuzz_harness.json`, all 72 lines; its note's numbering
+  is corrected.
+- Against each other: `_normalise_scope`, `issue`, `capability_from_record`
+  and `covers_path` in `agent_substrate/capability.py`;
+  `identity_from_record`; `sbom_problems` and `main` in
+  `tools/offline_verify.py`; and `_sub_capability_issue` and `_sub_covers`
+  in `agent_substrate/reconstruct.py`.
+
+**What is not established.**
+
+- Other readers convert a recorded field with `tuple()` or `list()` before
+  asking its type, at about twenty-five sites. At one, an escalation's
+  options, a probe saw "approve" read as seven options. They are the next
+  pass's.
+- The second reader still takes a grant's action, subject, task and tool as
+  recorded, unchecked.
+- Whether every parser of outside input has a fuzz target is not
+  established; a test holds the targets to a list of 27. The record targets
+  cannot tell a record read as the wrong thing from one read right, so no
+  campaign could report what AUD-178 was.
+- REL-1 and REL-2 stand at IMPLEMENTED until their hosted evidence is
+  re-attached.

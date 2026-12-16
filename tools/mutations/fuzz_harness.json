@@ -1,6 +1,6 @@
 {
   "title": "The fuzz harness's own guarantees",
-  "note": "R50 said the harness had no mutation matrix, unlike everything it tests. That matters more here than almost anywhere else: a fuzzer reports the same sentence -- no findings -- whether it exercised the whole package or nothing at all, so every guard that distinguishes those two is load-bearing and invisible. Z1-Z3 attack the refusal/finding distinction the harness rests on: a widened refusal set, a swallowed crash, a hang counted as a pass. Z4-Z6 attack the anti-vacuity machinery: the coverage floor that must FAIL rather than report, the feedback that must keep the declared seeds in play, and the sequence target's replay check which must sit outside the loop that tolerates refusals. Z7 attacks reproducibility, without which a finding is a rumour.",
+  "note": "R50 said the harness had no mutation matrix, unlike everything it tests. That matters more here than almost anywhere else: a fuzzer reports the same sentence -- no findings -- whether it exercised the whole package or nothing at all, so every guard that distinguishes those two is load-bearing and invisible. Z1-Z3 attack the refusal/finding distinction the harness rests on: a widened refusal set, a swallowed crash, a hang counted as a pass. Z4-Z6 attack the anti-vacuity machinery: the coverage floor that must FAIL rather than report, the feedback that must keep the declared seeds in play, and the sequence target's replay check which must sit outside the loop that tolerates refusals. Z7 attacks the second reader's part in the sequence target's replay check, Z8 reproducibility, without which a finding is a rumour, and Z9 the bound on an input's size. Z10 (AUD-176) puts TypeError and KeyError back among the shared refusals, which made an unchecked value's crash a refusal.",
   "suites": [
     "tests/test_agent_fuzz.py"
   ],
@@ -67,6 +67,13 @@
       "find": "    return bytes(data[:MAX_INPUT_BYTES])",
       "replace": "    return bytes(data)",
       "rationale": "an unbounded mutation makes case cost unbounded, so the campaign's wall time depends on its own luck and a slow run is indistinguishable from a hang"
+    },
+    {
+      "name": "Z10_a_type_or_key_error_is_a_refusal_again",
+      "path": "tools/fuzz_substrate.py",
+      "find": "    common = (ValueError, UnicodeDecodeError, json.JSONDecodeError)\n",
+      "replace": "    common = (ValueError, TypeError, KeyError, UnicodeDecodeError,\n              json.JSONDecodeError)\n",
+      "rationale": "AUD-176. every shared target counts an unchecked value's TypeError as its refusal, and the campaigns report clean while readers crash"
     }
   ]
 }

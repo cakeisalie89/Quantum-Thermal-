@@ -347,6 +347,10 @@ def _policy_decision(data: bytes):
         ACT_POLICY_DECISION, ANY, Effect, PolicyStore, document, rule,
     )
     rec = json.loads(data.decode("utf-8", "surrogateescape"))
+    if not isinstance(rec, dict):
+        # An event's payload is an object: no writer appends anything else,
+        # and the log's own reader is the events target (AUD-176).
+        raise ValueError("a decision record is an object")
     with tempfile.TemporaryDirectory() as tmp:
         log = EventLog(Path(tmp) / "log.jsonl")
         store = PolicyStore(log).load()
@@ -372,6 +376,10 @@ def _capability_chain(data: bytes):
     )
     from agent_substrate.events import EventLog
     rec = json.loads(data.decode("utf-8", "surrogateescape"))
+    if not isinstance(rec, dict):
+        # An event's payload is an object: no writer appends anything else,
+        # and the log's own reader is the events target (AUD-176).
+        raise ValueError("a grant record is an object")
     with tempfile.TemporaryDirectory() as tmp:
         log = EventLog(Path(tmp) / "log.jsonl")
         led = CapabilityLedger(log).load()
@@ -786,8 +794,10 @@ def _targets() -> dict:
 
     #: Every target may also raise these: a malformed byte string is not JSON
     #: and is not valid UTF-8, and saying so is a refusal like any other.
-    common = (ValueError, TypeError, KeyError, UnicodeDecodeError,
-              json.JSONDecodeError)
+    #: TypeError and KeyError are not among them (AUD-176). A parser that
+    #: raises one has met a value it never checked: a crash, in a place
+    #: nobody chose. Declared here, they made every such crash a refusal.
+    common = (ValueError, UnicodeDecodeError, json.JSONDecodeError)
 
     return {
         "attestations": (_attestation_file, (),

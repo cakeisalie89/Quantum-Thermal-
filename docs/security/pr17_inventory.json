@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 675,
+   "ADDED": 683,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 240,
-   "MEDIUM": 381
+   "LOW": 247,
+   "MEDIUM": 382
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 156,
+   "assurance": 157,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 215,
+   "tests": 222,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 707
+  "files": 715
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -664,6 +664,7 @@
      "tests/test_task_projection_records.py",
      "tests/test_transparency.py",
      "tests/test_trust_labels.py",
+     "tests/test_type_confusion.py",
      "tests/test_typecheck_scope.py",
      "tests/test_unknown_actions.py",
      "tests/test_verified_read_guard.py",
@@ -778,6 +779,7 @@
      "tools/mutations/agent_toctou.json",
      "tools/mutations/multi_agent_research.json",
      "tools/mutations/t2_closure.json",
+     "tools/mutations/type_confusion.json",
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
@@ -806,6 +808,7 @@
      "tests/test_second_reader_audit_actions.py",
      "tests/test_second_reader_rules.py",
      "tests/test_t2_governed.py",
+     "tests/test_type_confusion.py",
      "tests/test_unknown_actions.py"
     ]
    }
@@ -1042,6 +1045,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
      "tools/mutations/t2_closure.json",
+     "tools/mutations/type_confusion.json",
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
@@ -1074,6 +1078,7 @@
      "tests/test_second_reader_rules.py",
      "tests/test_t2_closure.py",
      "tests/test_t2_governed.py",
+     "tests/test_type_confusion.py",
      "tests/test_unknown_actions.py"
     ]
    }
@@ -1324,6 +1329,7 @@
      "tests/test_t2_governed.py",
      "tests/test_task_execution_phase.py",
      "tests/test_task_projection_records.py",
+     "tests/test_type_confusion.py",
      "tests/test_typecheck_scope.py",
      "tests/test_unknown_actions.py",
      "tests/test_verified_read_guard.py",
@@ -2174,7 +2180,8 @@
      "tools/mutations/separate_governed.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/task_execution_phase.json",
-     "tools/mutations/task_projection_records.json"
+     "tools/mutations/task_projection_records.json",
+     "tools/mutations/type_confusion.json"
     ],
     "tests": [
      "tests/test_actor_authentication.py",
@@ -2242,7 +2249,8 @@
      "tests/test_t2_closure.py",
      "tests/test_t2_governed.py",
      "tests/test_task_execution_phase.py",
-     "tests/test_task_projection_records.py"
+     "tests/test_task_projection_records.py",
+     "tests/test_type_confusion.py"
     ]
    }
   },
@@ -5971,6 +5979,45 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/fuzz_corpus/capability-crashed-47970805.json",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/fuzz_corpus/capability_chain-crashed-04648900.json",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/fuzz_corpus/capability_chain-crashed-11368015.json",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/fuzz_corpus/egress_grant-crashed-65392841.json",
    "risk": "LOW",
    "runtime_dependencies": [],
@@ -6023,6 +6070,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/fuzz_corpus/identity-crashed-03723276.json",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/fuzz_corpus/key_registry-crashed-40256896.json",
    "risk": "LOW",
    "runtime_dependencies": [],
@@ -6063,6 +6123,32 @@
   {
    "change": "ADDED",
    "path": "tests/fuzz_corpus/key_registry-crashed-76585265.json",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/fuzz_corpus/policy_decision-crashed-43345669.json",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/fuzz_corpus/sbom-crashed-04715120.json",
    "risk": "LOW",
    "runtime_dependencies": [],
    "subsystem": "tests",
@@ -9307,6 +9393,23 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/test_type_confusion.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": [
+     "tests/test_agent_substrate_isolation.py"
+    ]
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/test_typecheck_scope.py",
    "risk": "LOW",
    "runtime_dependencies": [
@@ -12120,6 +12223,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tools/mutations/type_confusion.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tools/mutations/typecheck_scope.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
@@ -12292,7 +12408,8 @@
      "F-02"
     ],
     "mutation_specs": [
-     "tools/mutations/supply_chain.json"
+     "tools/mutations/supply_chain.json",
+     "tools/mutations/type_confusion.json"
     ],
     "tests": [
      "tests/test_ci_authority.py",
@@ -12555,7 +12672,8 @@
      "tests/test_release_admission.py",
      "tests/test_release_reproducibility.py",
      "tests/test_security_findings.py",
-     "tests/test_supply_chain.py"
+     "tests/test_supply_chain.py",
+     "tests/test_type_confusion.py"
     ]
    }
   },

@@ -273,6 +273,10 @@ def identity_from_record(rec: dict) -> AgentIdentity:
             f"identity record carries unknown fields {sorted(unknown)}; "
             "refusing to project an identity this version does not fully "
             "understand")
+    if not isinstance(rec.get("roles", []), list):
+        # A number, a boolean or null was iterated and raised TypeError out
+        # of the directory's replay, in nobody's words (AUD-177, as AUD-061).
+        raise IdentityError("identity record's roles are not a list")
     try:
         return identity(
             agent_id=rec["agent_id"], instance_id=rec["instance_id"],

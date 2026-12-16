@@ -234,7 +234,20 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # The authority registry held to its page, and its page to it
                # (AUD-175): the tests and their mutations.
                "tests/test_authorities_registry.py",
-               "tools/mutations/authorities_registry.json")
+               "tools/mutations/authorities_registry.json",
+               # A value of the wrong type refused, a string not read as its
+               # characters, and a scope read by both readers alike
+               # (AUD-177 to AUD-179): the tests and their mutations.
+               "tests/test_type_confusion.py",
+               "tools/mutations/type_confusion.json",
+               # The inputs the strict campaigns found, one per target and
+               # crash site, kept in the fuzz corpus (AUD-176, AUD-177).
+               "tests/fuzz_corpus/capability-crashed-47970805.json",
+               "tests/fuzz_corpus/capability_chain-crashed-04648900.json",
+               "tests/fuzz_corpus/capability_chain-crashed-11368015.json",
+               "tests/fuzz_corpus/identity-crashed-03723276.json",
+               "tests/fuzz_corpus/policy_decision-crashed-43345669.json",
+               "tests/fuzz_corpus/sbom-crashed-04715120.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

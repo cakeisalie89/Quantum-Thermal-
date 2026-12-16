@@ -13,7 +13,7 @@
   {
    "id": "REL-1",
    "capability": "release verification reports five non-interchangeable levels; admit is the only gate and refuses digest-only runs",
-   "status": "HOSTED_TESTED",
+   "status": "IMPLEMENTED",
    "tests": [
     "tests/test_release_admission.py",
     "tests/test_supply_chain.py"
@@ -22,14 +22,14 @@
     "tools/mutations/supply_chain.json"
    ],
    "ledger": "D-2026-143",
-   "note": "hosted at the commit named; what ran is in hosted.what",
+   "note": "hosted at the commit named; what ran is in hosted.what. Returned to IMPLEMENTED by the PR #17 audit's sixty-third pass (AUD-177): tools/offline_verify.py changed, so the hosted runs at 40440ce, kept as hosted_before, no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
    "implementation": [
     "tools/supply_chain.py",
     "tools/offline_verify.py",
     "docs/supply_chain_ci_policy.json",
     ".github/workflows/supply-chain.yml"
    ],
-   "hosted": {
+   "hosted_before": {
     "commit": "40440ced49c5e47d201c0fd039fe5774c2f4443f",
     "runs": [
      "39092564444",
@@ -43,7 +43,7 @@
   {
    "id": "REL-2",
    "capability": "portable offline verifier: stdlib only, no checkout, provisioned trust root, hostile inputs refused",
-   "status": "HOSTED_TESTED",
+   "status": "IMPLEMENTED",
    "tests": [
     "tests/test_offline_verify.py"
    ],
@@ -51,14 +51,14 @@
     "tools/mutations/supply_chain.json"
    ],
    "ledger": "D-2026-144",
-   "note": "hosted at the commit named; what ran is in hosted.what",
+   "note": "hosted at the commit named; what ran is in hosted.what. Returned to IMPLEMENTED by the PR #17 audit's sixty-third pass (AUD-177): tools/offline_verify.py changed, so the hosted runs at 40440ce, kept as hosted_before, no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
    "implementation": [
     "tools/offline_verify.py",
     "integrations/supply_chain/sigstore.lock",
     "docs/supply_chain_ci_policy.json",
     ".github/workflows/supply-chain.yml"
    ],
-   "hosted": {
+   "hosted_before": {
     "commit": "40440ced49c5e47d201c0fd039fe5774c2f4443f",
     "runs": [
      "39092564444",

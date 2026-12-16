@@ -306,6 +306,10 @@ ALLOWED_IMPORTERS = {
     # anchor, written by several writers on one log and held to a load of
     # the history up to each writer's position.
     "tests/test_agent_writers.py",
+    # AUD-177 to AUD-179: a value of the wrong type where a grant's
+    # scope or an identity's roles belong, refused by the readers that
+    # read them, and a grant's scope read by its two readers alike.
+    "tests/test_type_confusion.py",
 }
 
 #: THE FILE SET THIS CHECK ASKS ABOUT, and why it is not "tracked".

@@ -177,6 +177,15 @@ def _normalise_scope(paths) -> tuple:
     them: a scope is the definition of what a grant covers, and silently
     rewriting it changes what was granted.
     """
+    # A list of prefixes, nothing else. A string is iterable too, and was
+    # read as its characters: "docs" became the grant ('c', 'd', 'o', 's'),
+    # the paths at or under c, d, o and s and none under docs; a dict was
+    # read as its keys (AUD-178). A number, a boolean or null raised
+    # TypeError out of the ledger's replay (AUD-177).
+    if not isinstance(paths, (list, tuple)):
+        raise CapabilityError(
+            f"a scope is a list of path prefixes, not "
+            f"{type(paths).__name__}")
     out = set()
     for raw in paths:
         if not isinstance(raw, str) or not raw:
