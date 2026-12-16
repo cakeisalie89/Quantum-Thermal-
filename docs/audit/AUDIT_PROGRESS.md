@@ -12790,3 +12790,108 @@ it notes, as it did before; the note is the finding.
 - About ten record readers still have no fuzz target, and README's account
   of fuzzing every parser and trust boundary is wider than that. They are
   the next pass's.
+
+### Stage 5, sixty-seventh pass: every record reader held to a fuzz target (AUD-188)
+
+Three passes in turn left the same item for the next: about ten record
+readers had no fuzz target, and README's account of fuzzing every parser
+and trust boundary was wider than that. This pass establishes which
+readers there are, from the code rather than from a list, and which
+target reaches each. One finding (AUD-188).
+
+Hosted CI at d63d1e3, the sixty-sixth pass's commit: 19 of its 42 check
+runs had completed by 13:18 on 16 December, each passed, the rest running
+when these records were written; Gate I is not claimed there yet. It is
+met at fc55ecd, the sixty-fifth's, read at 11:31 on 16 December, and at
+76b5e8f, 3a65b2c, c7c1851, 3257d16, f63b41e, 7dcbb92, 2d979a6, 6222367,
+3ee59a9, 56c2c97, 2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84,
+6f9eeed, 86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644,
+e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not at
+7807fdc.
+
+**AUD-188 (P3), fixed.** README names fuzzing of every parser and trust
+boundary, ARCHITECTURE names `tools/fuzz_substrate.py` as what checks
+them, and R50's evidence counted 23 targets covering every parser and
+record decoder in the package. The harness had 33 targets.
+
+- The record readers of `agent_substrate` were listed by their
+  definitions: a function named `..._from_record` or `parse_...`, and a
+  class's `from_record`, `from_bytes` or `from_document`. There are
+  twenty-five.
+- Each was wrapped in a spy and every target's seeds were run. At
+  d63d1e3, the seeds reached twelve. Thirteen no target reached: the
+  secret grant's reader, the service contract's, the idempotency
+  binding's, the inference response's parser, the role registry's two,
+  the reducer identity's, the archive segment's, the process identity's,
+  the stat line's, and the witness checkpoint's, cosignature's and tree
+  checkpoint's.
+- `test_every_trust_boundary_has_a_target` held the targets to 27 names
+  kept by hand, so a reader added without a target failed nothing, and no
+  test asked that a target reaches the reader it is named for.
+
+Twelve targets now cover the thirteen (the role registry's two share
+one), each declaring its reader's own refusal and not TypeError or
+KeyError (AUD-176). `READERS` names the target that reaches each reader.
+`test_every_record_reader_has_a_target` finds the readers in the code and
+asks that each is named, and
+`test_each_target_reaches_the_reader_named_for_it` runs each target's
+first seed into a spy on its reader. README, ARCHITECTURE and R50 now say
+what is fuzzed: every record reader, held to its target by that test, and
+the other parsers the harness lists.
+
+Campaigns over the twelve new targets, three seeds each of 3,000 cases,
+108,000 cases in all, from 13:13:50 to 13:14:37 UTC on 16 December, found
+nothing: each reader refused what it could not read in its own words. A
+campaign of the size CI runs, 4,000 cases over all 45 targets, reached
+5,324 lines and 75 state-transition features, against floors of 2,200 and
+55, and found nothing.
+
+**Before the fix.** At d63d1e3, with this pass's test file on that
+commit's tree, its two new tests failed in all 26 cases, from 13:20:25 to
+13:20:34 UTC on 16 December: the harness had no map of readers to
+targets. The reach probe on the same code, from 13:20:34 to 13:20:36,
+found 33 targets whose seeds reached 12 of the 25 record readers.
+
+**Mutations.** A new specification, `fuzz_readers`, runs
+`tests/test_agent_fuzz.py`. Each of FR1 to FR4 breaks the map in one way:
+
+- FR1 takes a reader out of it;
+- FR2 names the wrong target for a reader;
+- FR3 takes the reader's target out of the harness;
+- FR4 leaves a target in place that never calls its reader.
+
+The audit's paths name the specification. The shard plan is re-emitted
+for 161 specifications, and the completion matrix counts them.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`fuzz_readers` was run whole and killed 4 of 4, from 13:27:20 to 13:31:37
+UTC on 16 December, each by the test written for it:
+
+- FR1 and FR3 by the test that finds the readers in the code;
+- FR2 by the secret grant's reader, and FR4 by the idempotency binding's,
+  each never reached by the target named for it.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the specification, verified by re-hashing.
+
+**Read.** Each was read at d63d1e3, against the others:
+
+- the harness's target table, whole, and each target's seeds run into the
+  readers;
+- the twenty-five record readers' definitions, and the thirteen readers
+  no target reached, enough to seed a target for each;
+- README's software-assurance paragraph and ARCHITECTURE's table row on
+  fuzzing, against the targets; R50's evidence.
+
+No other defect was found in what was read.
+
+**What is not established.**
+
+- A reader is found by its name. One named otherwise is not, and the
+  stores' replays of whole histories are fuzzed as sequences for the
+  scheduler and the authority store only.
+- A target that reaches its reader cannot tell a record read as the wrong
+  thing from one read right; that is the readers' own tests' to say.
+- README's other universal claims in the same paragraph, mutation testing
+  of every enforcement point among them, were not read against the code
+  here. README and ARCHITECTURE are recorded as read in the parts named.

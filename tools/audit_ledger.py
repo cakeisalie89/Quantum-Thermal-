@@ -260,7 +260,10 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # reader of them (AUD-186, AUD-187): the tests and their
                # mutations.
                "tests/test_documents_by_digest.py",
-               "tools/mutations/documents_by_digest.json")
+               "tools/mutations/documents_by_digest.json",
+               # Every record reader held to the fuzz target that reaches it
+               # (AUD-188): its mutations.
+               "tools/mutations/fuzz_readers.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

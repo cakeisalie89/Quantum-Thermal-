@@ -2,7 +2,7 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "5db91f973d2f9654801a1cf3538f4990c3ae32280018c7e850b0bb17633af539",
+  "entries_digest": "717a2641bb7508b2a3b32374bbafc2e58e613a8e81dd8cd7da1f10f6b25fb0e3",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
@@ -10,7 +10,7 @@
     },
     {
       "path": "ARCHITECTURE.md",
-      "sha256": "8c9947f787e4296513b25462c417aea1032f87803d1f99dac3c58a17da582791"
+      "sha256": "b2cfb53e5c63d4291c0fb8f0039dfb36bd603a91ac946888930dd6d2a7201456"
     },
     {
       "path": "AUTHORITIES.md",
@@ -26,7 +26,7 @@
     },
     {
       "path": "HARNESS_STATUS.md",
-      "sha256": "9683523e61afd0c91705e534b62233f448e03285a6462918c209b12e3294688f"
+      "sha256": "f6490ea4c0b61aa5e5a04fdc9f6cc65285065dafa16a4920132bf396a7538aaa"
     },
     {
       "path": "HDF5_DATA_MODEL.md",
@@ -46,7 +46,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "73f937eb27d806dde76ea068144d0d7a415533ffe7cbb0d149aacf3619fe41a7"
+      "sha256": "5dd60665694f589f1617490e6b7565c73624aed72df3760d9cb8f9bbce9515bb"
     },
     {
       "path": "REPRODUCE.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "8635b4d9859a64cbcdc7710a71f905abdb3946adee8ce925f30ef0eca44610ac"
+      "sha256": "b36669f45e68fa2211565122d1a84879a270b060ec4d96aadf224be2bf175c38"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "4545387750f3cba30a6c47a9e4318f47a3c237653fb232e4dee0c6098be5c201"
+      "sha256": "ba6b003a5c6a8e86b63ace9baca74134b9d32bafc24a6c91f45c1c9daa029002"
     },
     {
       "path": "docs/formal/README.md",

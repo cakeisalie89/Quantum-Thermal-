@@ -126,10 +126,10 @@
   {
    "@id": "README.md",
    "@type": "File",
-   "contentSize": "7917",
+   "contentSize": "8028",
    "description": "what the harness is and how to run it",
    "name": "README.md",
-   "sha256": "73f937eb27d806dde76ea068144d0d7a415533ffe7cbb0d149aacf3619fe41a7"
+   "sha256": "5dd60665694f589f1617490e6b7565c73624aed72df3760d9cb8f9bbce9515bb"
   },
   {
    "@id": "Snakefile",
@@ -153,10 +153,10 @@
   {
    "@id": "docs/completion_matrix.json",
    "@type": "File",
-   "contentSize": "256161",
+   "contentSize": "256265",
    "description": "the completion matrix",
    "name": "completion_matrix.json",
-   "sha256": "6ba2c3da9a2ab8cc6f543782932f30674f7328bcc87e3b1384cb5e7c43889267"
+   "sha256": "aac0d6d2931916a9a19af8ec46b432f60bda2471f38011996a22bc9b67f4cb0f"
   },
   {
    "@id": "docs/equivalence_contracts.json",
@@ -180,7 +180,7 @@
    "contentSize": "19909",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "67a16df8b6e38cf12ef20938c57e13a8e383a81ef79e97df606d47c28b37f18f"
+   "sha256": "1d8d091f3d03750b3578b841c2ed46cc0e34fd57ba1182c4e8e57dd4c3e88217"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -204,7 +204,7 @@
    "contentSize": "2935",
    "description": "the repository content audit of the current tree",
    "name": "repo_content_audit.json",
-   "sha256": "e847c6f46cb317460ae0c7d58caee5488f7d7d306f8301bd80223827896cbf2f"
+   "sha256": "eb9eda1b72fc7660d09bcc0044ea30328a2ce5bda8db81ca082335870859c508"
   },
   {
    "@id": "docs/repository_inventory.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "128474",
+   "contentSize": "128651",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"

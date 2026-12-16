@@ -111,6 +111,80 @@ def test_every_trust_boundary_has_a_target(fuzz):
     assert not missing, f"trust boundaries with no fuzz target: {missing}"
 
 
+def _record_readers() -> set:
+    """The substrate's record readers, found in its code rather than listed
+    by hand: a function named ..._from_record or parse_..., and a class's
+    from_record, from_bytes or from_document (AUD-188)."""
+    import ast
+    import re
+    name = re.compile(r"^(\w+_from_record|parse_\w+)$")
+    method = {"from_record", "from_bytes", "from_document"}
+    found = set()
+    for path in sorted((ROOT / "agent_substrate").glob("*.py")):
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.FunctionDef) and name.match(node.name):
+                found.add(f"{path.name}:{node.name}")
+            elif isinstance(node, ast.ClassDef):
+                found.update(f"{path.name}:{node.name}.{sub.name}"
+                             for sub in node.body
+                             if isinstance(sub, ast.FunctionDef)
+                             and sub.name in method)
+    return found
+
+
+def test_every_record_reader_has_a_target(fuzz):
+    """AUD-188. README says every parser is fuzzed. Thirteen of the
+    substrate's twenty-five record readers had no target, and the list
+    above was kept by hand, so a reader added without one failed nothing.
+    The readers are found in the code; each must be named in READERS, with
+    a target that exists."""
+    found, named = _record_readers(), set(fuzz.READERS)
+    assert not found - named, (
+        f"record readers no fuzz target reaches: {sorted(found - named)}")
+    assert not named - found, (
+        f"READERS names readers the code no longer has: "
+        f"{sorted(named - found)}")
+    targets = fuzz._targets()
+    absent = {r: t for r, t in fuzz.READERS.items() if t not in targets}
+    assert not absent, f"READERS names targets that do not exist: {absent}"
+
+
+@pytest.mark.parametrize("reader", sorted(_record_readers()))
+def test_each_target_reaches_the_reader_named_for_it(fuzz, monkeypatch,
+                                                     reader):
+    """AUD-188. Naming a target for a reader is a claim; this holds it: the
+    target's first seed, run, calls the reader."""
+    import importlib
+    module_file, qual = reader.split(":")
+    module = importlib.import_module(
+        "agent_substrate." + module_file.removesuffix(".py"))
+    owner, attr = module, qual
+    if "." in qual:
+        cls_name, attr = qual.split(".")
+        owner = getattr(module, cls_name)
+    calls = []
+    if owner is module:
+        real = getattr(module, attr)
+
+        def spy(*a, **k):
+            calls.append(attr)
+            return real(*a, **k)
+        monkeypatch.setattr(module, attr, spy)
+    else:
+        real = getattr(owner, attr).__func__
+
+        def spy(cls, *a, **k):
+            calls.append(attr)
+            return real(cls, *a, **k)
+        monkeypatch.setattr(owner, attr, classmethod(spy))
+    fn, declared, seeds = fuzz._targets()[fuzz.READERS[reader]]
+    try:
+        fn(seeds[0])
+    except declared:
+        pass
+    assert calls, f"{fuzz.READERS[reader]!r}'s seed never reached {reader}"
+
+
 # ---- the harness's own guarantees ---------------------------------------
 def test_a_refusal_is_not_a_finding(fuzz):
     """The distinction the whole harness rests on."""

@@ -416,6 +416,7 @@ jobs:
             specs: >-
               tools/mutations/agent_actions.json
               tools/mutations/agent_delegation.json
+              tools/mutations/container.json
               tools/mutations/grounding_experiment.json
               tools/mutations/identity_inventory.json
               tools/mutations/isolation_contract.json
@@ -423,7 +424,6 @@ jobs:
               tools/mutations/neural_accounting.json
               tools/mutations/neural_tokens.json
               tools/mutations/policy_binding.json
-              tools/mutations/resolution_bound.json
               tools/mutations/run_identity_backend.json
               tools/mutations/stress_campaign_coverage.json
               tools/mutations/test_isolation.json
@@ -437,6 +437,7 @@ jobs:
               tools/mutations/agent_lease_renewal.json
               tools/mutations/agent_secret_provider.json
               tools/mutations/agent_snapshot_coherence.json
+              tools/mutations/audit_ledger.json
               tools/mutations/authorities_registry.json
               tools/mutations/authority_record_forms.json
               tools/mutations/ci_authority.json
@@ -446,9 +447,8 @@ jobs:
               tools/mutations/manifest.json
               tools/mutations/memory_trust.json
               tools/mutations/repository_content.json
-              tools/mutations/typecheck_scope.json
+              tools/mutations/stack_registry.json
               tools/mutations/verified_read_guard.json
-              tools/mutations/witness_quorum.json
           - shard: 3
             specs: >-
               tools/mutations/agent_compensation.json
@@ -460,13 +460,13 @@ jobs:
               tools/mutations/checkpoint_recovery.json
               tools/mutations/claim_check.json
               tools/mutations/claim_hygiene.json
-              tools/mutations/container.json
               tools/mutations/egress_perimeter.json
               tools/mutations/filesystem_confinement.json
               tools/mutations/fuzz_harness.json
               tools/mutations/governed_run.json
               tools/mutations/mutation_harness.json
               tools/mutations/policy_semantics.json
+              tools/mutations/pr_inventory.json
               tools/mutations/research_science.json
               tools/mutations/verification_helpers.json
           - shard: 4
@@ -476,7 +476,6 @@ jobs:
               tools/mutations/agent_evidence.json
               tools/mutations/agent_secrets.json
               tools/mutations/dimensions.json
-              tools/mutations/ed25519_encodings.json
               tools/mutations/governed_model.json
               tools/mutations/governed_tasks_authority.json
               tools/mutations/grounding_bench.json
@@ -486,6 +485,7 @@ jobs:
               tools/mutations/neural_evidence.json
               tools/mutations/prov_export.json
               tools/mutations/repo_contract.json
+              tools/mutations/resolution_bound.json
               tools/mutations/role_authority.json
               tools/mutations/scientific_integrations.json
               tools/mutations/second_reader_rules.json
@@ -503,7 +503,7 @@ jobs:
               tools/mutations/composed_campaigns.json
               tools/mutations/corpus_allowlist.json
               tools/mutations/decision_proof.json
-              tools/mutations/enforcement_asserts.json
+              tools/mutations/ed25519_encodings.json
               tools/mutations/evidence_objects.json
               tools/mutations/execution_containment.json
               tools/mutations/harness_integrations.json
@@ -525,6 +525,7 @@ jobs:
               tools/mutations/agent_tasks.json
               tools/mutations/authority_result_rules.json
               tools/mutations/dependency_declarations.json
+              tools/mutations/evidence_terms.json
               tools/mutations/formal.json
               tools/mutations/generic_consistency.json
               tools/mutations/history_time.json
@@ -548,6 +549,7 @@ jobs:
               tools/mutations/agent_substrate.json
               tools/mutations/deployment_evidence.json
               tools/mutations/documents_by_digest.json
+              tools/mutations/enforcement_asserts.json
               tools/mutations/freshness.json
               tools/mutations/governed_breadth.json
               tools/mutations/governed_model_reuse.json
@@ -560,7 +562,6 @@ jobs:
               tools/mutations/scheduler_replay_rules.json
               tools/mutations/scientific_slab_grid.json
               tools/mutations/scientific_slab_mol.json
-              tools/mutations/stack_registry.json
               tools/mutations/surface_adsorption.json
               tools/mutations/transparency.json
           - shard: 8
@@ -568,15 +569,13 @@ jobs:
               tools/mutations/agent_memory_context.json
               tools/mutations/agent_policy.json
               tools/mutations/archive.json
-              tools/mutations/audit_ledger.json
               tools/mutations/authenticated_history.json
               tools/mutations/completion_matrix.json
-              tools/mutations/evidence_terms.json
               tools/mutations/external_models.json
+              tools/mutations/fuzz_readers.json
               tools/mutations/hdf5_bundle.json
               tools/mutations/neural_routing.json
               tools/mutations/performance_counters.json
-              tools/mutations/pr_inventory.json
               tools/mutations/rc_counterfactuals.json
               tools/mutations/recorded_lists.json
               tools/mutations/replay_origin_view.json
@@ -586,8 +585,10 @@ jobs:
               tools/mutations/simulation.json
               tools/mutations/supply_chain.json
               tools/mutations/task_execution_phase.json
+              tools/mutations/typecheck_scope.json
               tools/mutations/unknown_actions.json
               tools/mutations/witness.json
+              tools/mutations/witness_quorum.json
           # END generated by tools/mutation_shards.py --emit
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4

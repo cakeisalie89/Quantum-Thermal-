@@ -6192,6 +6192,51 @@
    "mutations": [
     "tools/mutations/documents_by_digest.json: DD3 to DD9"
    ]
+  },
+  {
+   "id": "AUD-188",
+   "title": "README and ARCHITECTURE said every parser and trust boundary is fuzzed; thirteen of the substrate's twenty-five record readers had no fuzz target, and the test holding the targets named a fixed list, so a reader added without one failed nothing",
+   "severity": "P3",
+   "subsystem": "the substrate fuzzer and the account of it",
+   "files": [
+    {
+     "path": "tools/fuzz_substrate.py",
+     "lines": "_targets, READERS, the twelve new targets"
+    },
+    {
+     "path": "tests/test_agent_fuzz.py",
+     "lines": "_record_readers, test_every_record_reader_has_a_target, test_each_target_reaches_the_reader_named_for_it"
+    },
+    {
+     "path": "README.md",
+     "lines": "the software-assurance paragraph"
+    },
+    {
+     "path": "ARCHITECTURE.md",
+     "lines": "the fuzzing row of 'What the layers are checked by'"
+    },
+    {
+     "path": "docs/completion_matrix.json",
+     "lines": "R50's evidence"
+    }
+   ],
+   "behavior": "README's account of software assurance names fuzzing of every parser and trust boundary, ARCHITECTURE names tools/fuzz_substrate.py as what checks them, and R50's evidence counted 23 targets covering every parser and record decoder in the package. The harness had 33 targets. Of the twenty-five record readers in agent_substrate -- the functions named ..._from_record or parse_..., and the classes' from_record, from_bytes and from_document -- the seeds of those targets reached twelve. Thirteen no target reached: the secret grant's reader, the service contract's, the idempotency binding's, the inference response's parser, the role registry's two, the reducer identity's, the archive segment's, the process identity's and the stat line's, and the witness checkpoint's, cosignature's and tree checkpoint's. test_every_trust_boundary_has_a_target held the targets to a list of 27 names kept by hand, so a reader added without a target failed nothing, and no test asked that a target reaches the reader it is named for.",
+   "invariant": "Every record reader the substrate has is reached by a fuzz target, and the account of fuzzing claims no more than that.",
+   "mechanism": "A coverage claim kept by hand beside a list of targets kept by hand, neither derived from the code. Found listing the record readers by their definitions and running each target's seeds into them.",
+   "reproduction": "tests/test_agent_fuzz.py::test_every_record_reader_has_a_target and tests/test_agent_fuzz.py::test_each_target_reaches_the_reader_named_for_it, failing at d63d1e3; and the reach probe, 13 of 25 readers unreached at d63d1e3",
+   "observed": "At d63d1e3, the 33 targets' seeds reached 12 of the 25 record readers; the thirteen named above were reached by none.",
+   "expected": "A target for each, and a test that fails when a reader has none.",
+   "correction": "Twelve targets, one for each reader no target reached (the role registry's two share one), each declaring its reader's own refusal and not TypeError or KeyError (AUD-176). READERS names the target that reaches each reader. test_every_record_reader_has_a_target finds the readers in the code and asks that each is named, and test_each_target_reaches_the_reader_named_for_it runs each target's first seed into a spy on its reader. README, ARCHITECTURE and R50 now say what is fuzzed: every record reader, held to its target by that test, and the other parsers the harness lists. Campaigns over the twelve new targets, three seeds each, found nothing.",
+   "regression_tests": [
+    "tests/test_agent_fuzz.py::test_every_record_reader_has_a_target",
+    "tests/test_agent_fuzz.py::test_each_target_reaches_the_reader_named_for_it"
+   ],
+   "residual_risk": "A reader is found by its name; one named otherwise is not, and the stores' replays of whole histories are fuzzed as sequences for the scheduler and the authority store only. A target reaching its reader is not a target that tells a record read as the wrong thing from one read right; that is the readers' own tests' to say. README's other universal claims in the same paragraph, mutation testing of every enforcement point among them, were not read against the code here.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/fuzz_readers.json: FR1 to FR4"
+   ]
   }
  ]
 }

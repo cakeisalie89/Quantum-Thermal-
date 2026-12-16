@@ -772,6 +772,74 @@ def _hdf5_reader(data: bytes):
     return bundle
 
 
+def _binding(data: bytes):
+    """An idempotency binding as its ledger replays it: the actor and the
+    position from the event, everything else from a payload nobody vouched
+    for (AUD-188)."""
+    from agent_substrate.idempotency import binding_from_record
+    rec = json.loads(data.decode("utf-8", "surrogateescape"))
+    return binding_from_record(rec, actor="fuzz", seq=1)
+
+
+def _inference_response(data: bytes):
+    """A provider's answer, as the gateway parses it before anything reads
+    it (AUD-188). The bytes are the model's."""
+    from agent_substrate.inference import parse_response
+    return parse_response(data)
+
+
+def _role_registry(data: bytes):
+    """A role registry file's bytes (AUD-188)."""
+    from agent_substrate.roles import RoleRegistry
+    return RoleRegistry.from_bytes(data)
+
+
+def _stat_line(data: bytes):
+    """A /proc/<pid>/stat line, as the host identity reads a start time
+    (AUD-188)."""
+    from agent_substrate.hostid import parse_stat_start_ticks
+    return parse_stat_start_ticks(data.decode("utf-8", "surrogateescape"))
+
+
+def _seed(record) -> bytes:
+    return json.dumps(record).encode()
+
+
+#: Every record reader of the substrate, and the target that reaches it
+#: (AUD-188). tests/test_agent_fuzz.py finds the readers in the code -- a
+#: function named ..._from_record or parse_..., and a class's from_record,
+#: from_bytes or from_document -- and asks that each is named here, that
+#: its target exists, and that the target's seed reaches it. A reader added
+#: without a target fails that test rather than going unfuzzed.
+READERS = {
+    "agents.py:identity_from_record": "identity",
+    "agents.py:message_from_record": "message",
+    "agents.py:escalation_from_record": "escalation",
+    "archive.py:Segment.from_record": "archive_segment",
+    "capability.py:capability_from_record": "capability",
+    "context.py:manifest_from_record": "context_manifest",
+    "hostid.py:parse_stat_start_ticks": "stat_line",
+    "hostid.py:ProcessIdentity.from_record": "process_identity",
+    "idempotency.py:binding_from_record": "idempotency_binding",
+    "inference.py:parse_response": "inference_response",
+    "memory.py:entry_from_record": "memory",
+    "netauth.py:parse_target": "url",
+    "netauth.py:service_from_record": "service_contract",
+    "netauth.py:grant_from_record": "egress_grant",
+    "policy.py:document_from_record": "policy",
+    "principals.py:KeyRegistry.from_bytes": "key_registry",
+    "principals.py:KeyRegistry.from_document": "key_registry",
+    "projection.py:ReducerIdentity.from_record": "reducer_identity",
+    "roles.py:RoleRegistry.from_bytes": "role_registry",
+    "roles.py:RoleRegistry.from_document": "role_registry",
+    "scheduler.py:job_from_record": "job",
+    "secrets.py:grant_from_record": "secret_grant",
+    "witness.py:Checkpoint.from_record": "witness_checkpoint",
+    "witness.py:Cosignature.from_record": "witness_cosignature",
+    "witness.py:TreeCheckpoint.from_record": "tree_checkpoint",
+}
+
+
 def _targets() -> dict:
     """name -> (callable, declared refusal exceptions, seed inputs)."""
     from agent_substrate.agents import (
@@ -791,6 +859,19 @@ def _targets() -> dict:
     from agent_substrate.netauth import NetworkError, grant_from_record
     from agent_substrate.policy import PolicyError, document_from_record
     from agent_substrate.scheduler import SchedulerError, job_from_record
+    # The record readers that had no target (AUD-188).
+    from agent_substrate.archive import ZERO_DIGEST, ArchiveError, Segment
+    from agent_substrate.hostid import ProcessIdentity
+    from agent_substrate.idempotency import IdempotencyError
+    from agent_substrate.netauth import service_from_record
+    from agent_substrate.projection import ReducerIdentity
+    from agent_substrate.roles import SCHEMA as ROLE_SCHEMA
+    from agent_substrate.roles import RoleError
+    from agent_substrate.secrets import SecretError
+    from agent_substrate.secrets import grant_from_record as secret_grant
+    from agent_substrate.witness import (
+        Checkpoint, Cosignature, TreeCheckpoint, WitnessError,
+    )
 
     #: Every target may also raise these: a malformed byte string is not JSON
     #: and is not valid UTF-8, and saying so is a refusal like any other.
@@ -945,6 +1026,73 @@ def _targets() -> dict:
                                  b'"specVersion": "1.5", "components": []}']),
         "hdf5_bundle": (_hdf5_reader, (_hdf5_refused(), OSError) + common,
                         [_hdf5_seed()]),
+        # The record readers that had no target (AUD-188). READERS above
+        # names which target reaches which reader.
+        "secret_grant": (_record_target(secret_grant),
+                         (SecretError,) + common,
+                         [_seed({"grant_id": "g", "subject": "w",
+                                 "task_id": "t", "tool_id": "x",
+                                 "secret_id": "s", "purposes": ["read"],
+                                 "issued_seq": 0,
+                                 "expires_after_seq": -1})]),
+        "service_contract": (_record_target(service_from_record),
+                             (NetworkError,) + common,
+                             [_seed({"service_id": "svc",
+                                     "hosts": ["api.example.com"],
+                                     "operations": [{"method": "GET",
+                                                     "path": "/v1"}],
+                                     "quota_per_task": 5,
+                                     "description": ""})]),
+        "idempotency_binding": (_binding, (IdempotencyError,) + common,
+                                [_seed({"key": "k", "tool_id": "t",
+                                        "request_digest": "a" * 64,
+                                        "task_id": "t1", "job_id": "",
+                                        "bound_seq": 1})]),
+        "inference_response": (_inference_response,
+                               (_proposal_refused(),) + common,
+                               [_seed({"kind": "NOTE", "model": "m",
+                                       "provider": "p", "rationale": "r",
+                                       "request": {}})]),
+        "role_registry": (_role_registry, (RoleError,) + common,
+                          [_seed({"schema": ROLE_SCHEMA,
+                                  "registry_version": 1,
+                                  "key_registry": None, "grants": []})]),
+        "reducer_identity": (_record_target(ReducerIdentity.from_record),
+                             common,
+                             [_seed({"projection_kind": "authority_store",
+                                     "reducer_id": "r",
+                                     "reducer_version": 1,
+                                     "reducer_digest": None,
+                                     "projection_schema_version": 5})]),
+        "archive_segment": (_record_target(Segment.from_record),
+                            (ArchiveError,) + common,
+                            [_seed({"start": 0, "end": 1, "digest": "a" * 64,
+                                    "frontier": [], "root": "b" * 64,
+                                    "prev_hash": ZERO_DIGEST,
+                                    "last_hash": "c" * 64})]),
+        "process_identity": (_record_target(ProcessIdentity.from_record),
+                             common,
+                             [_seed({"pid": 7, "pgid": 7,
+                                     "host_boot_id": "b", "start_ticks": 9,
+                                     "machine_id": "m"})]),
+        "stat_line": (_stat_line, common,
+                      [b"7 (a) b) S 1 7 7 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 "
+                       b"1 0 4242 1 1 1"]),
+        "witness_checkpoint": (_record_target(Checkpoint.from_record),
+                               (WitnessError,) + common,
+                               [_seed({"origin": "log/" + "a" * 64,
+                                       "seq": 3, "head": "b" * 64})]),
+        "witness_cosignature": (_record_target(Cosignature.from_record),
+                                (WitnessError,) + common,
+                                [_seed({"witness_id": "w", "time": 1,
+                                        "signature": "00",
+                                        "checkpoint": {
+                                            "origin": "log/" + "a" * 64,
+                                            "seq": 3, "head": "b" * 64}})]),
+        "tree_checkpoint": (_record_target(TreeCheckpoint.from_record),
+                            (WitnessError,) + common,
+                            [_seed({"origin": "log/" + "a" * 64, "size": 3,
+                                    "root": "b" * 64})]),
     }
 
 
