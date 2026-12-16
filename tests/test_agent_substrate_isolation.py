@@ -318,6 +318,10 @@ ALLOWED_IMPORTERS = {
     # write it -- its dependencies, evidence, id, kind, policy, reason and
     # key -- on write, on replay and by the second reader.
     "tests/test_authority_record_forms.py",
+    # AUD-186, AUD-187: a policy document, a service contract and a
+    # decision read by their digests, in the form their writers write,
+    # by the stores, the second reader and the audit index.
+    "tests/test_documents_by_digest.py",
 }
 
 #: THE FILE SET THIS CHECK ASKS ABOUT, and why it is not "tracked".

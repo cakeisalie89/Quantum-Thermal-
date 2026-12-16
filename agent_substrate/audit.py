@@ -66,7 +66,7 @@ from dataclasses import dataclass, field
 from typing import Sequence
 
 from .authority import CANONICAL, INITIAL, State, find_edge
-from .canonical import is_digest
+from .canonical import CanonicalizationError, digest, is_digest
 
 #: Patterns that must never leave this module intact. Deliberately coarse: a
 #: false positive costs a redacted string in a report, a false negative costs a
@@ -198,6 +198,15 @@ def _edge_for(src, dst):
     try:
         return find_edge(State(src), State(dst))
     except ValueError:
+        return None
+
+
+def _digest_or_none(obj) -> str | None:
+    """The canonical digest of ``obj``, or None for a value that has none
+    (AUD-187)."""
+    try:
+        return digest(obj)
+    except CanonicalizationError:
         return None
 
 
@@ -840,12 +849,31 @@ class AuditIndex:
         d = ev.payload.get("decision") or {}
         steps = [s for s in self.decisions() if s.seq == at_seq]
         gaps = []
+        # A DECISION AND A DOCUMENT, EACH BY ITS OWN DIGEST (AUD-187). The
+        # join below matched the digest a decision cites to the digest a
+        # publication states, and neither statement was asked what it
+        # hashes to: a publication stating one digest over a document that
+        # hashes to another, cited by a decision, explained that decision
+        # as complete. The policy store refuses both.
+        if ev.payload.get("decision_digest") != _digest_or_none(
+                {k: v for k, v in d.items() if k != "at_seq"}):
+            gaps.append(
+                "the decision's stated digest is not its content's: what "
+                "is recorded is not what was decided")
         published = self.policy_versions(d.get("policy_id") or "")
         match = [(seq, ver, dg) for seq, ver, dg in published
                  if dg == d.get("policy_digest")]
         for seq, ver, dg in published:
             if dg == d.get("policy_digest"):
                 doc_ev = next(e for e in self.events if e.seq == seq)
+                held = _digest_or_none(
+                    (doc_ev.payload or {}).get("document"))
+                if held != dg:
+                    gaps.append(
+                        f"the publication at seq {seq} states the digest "
+                        f"{dg[:12]}, but its document hashes to "
+                        f"{str(held)[:12]}: the document that decided is "
+                        "not the one the decision cites")
                 steps.insert(0, Step(
                     seq, doc_ev.wall_time, doc_ev.actor, doc_ev.action,
                     f"published {d.get('policy_id')} version {ver} "

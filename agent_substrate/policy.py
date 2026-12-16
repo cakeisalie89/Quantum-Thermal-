@@ -738,6 +738,14 @@ class PolicyStore:
                     f"seq {ev.seq}: policy record claims digest "
                     f"{str(claimed)[:12]} but its content hashes to "
                     f"{doc.digest()[:12]}")
+            if digest(ev.payload["document"]) != doc.digest():
+                # The form publish() writes, and only that (AUD-186), as the
+                # egress store holds a grant (AUD-106): a document in
+                # another form, under the digest of the one read from it,
+                # was replayed as a document its record does not state.
+                raise PolicyError(
+                    f"seq {ev.seq}: {doc.identity} is not recorded in the "
+                    "form its store writes it")
             if doc.policy_id in self._withdrawn:
                 raise PolicyError(
                     f"seq {ev.seq}: {doc.policy_id!r} was withdrawn at seq "

@@ -12641,3 +12641,152 @@ by design; at a create every value must be a digest.
 - About ten record readers still have no fuzz target, and README's account
   of fuzzing every parser and trust boundary is wider than that. With the
   policy restatement, they are the next pass's.
+
+### Stage 5, sixty-sixth pass: a document by its digest, and a decision by its own (AUD-186, AUD-187)
+
+The sixty-fifth pass left the second reader's restatement of the policy
+store read and not fixed. This pass reads every reader of a policy
+document, a service contract and a policy decision against the store that
+writes it: the policy store and the egress authority's service registry,
+the second reader, and the audit index's account of a decision. Two
+findings. The stores held a record to the digest of their parse, not of
+the record (AUD-186). The other readers took the digests a record states
+(AUD-187).
+
+Hosted CI at fc55ecd, the sixty-fifth pass's commit: all 44 check runs
+completed and passed by 11:31 on 16 December, every workflow run on its
+first attempt, read at 11:31. Gate I is met there, as at 76b5e8f, the
+sixty-fourth's, read at 11:31 on 16 December, and at 3a65b2c, c7c1851,
+3257d16, f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6,
+cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f,
+06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231,
+66701fb, 8da72a5 and 27e95ec, and not at 7807fdc.
+
+**AUD-186 (P3), fixed.** Each store parses a recorded document into the
+object it decides with, and compared the record's stated digest with that
+object's. The parse normalizes:
+
+- a document's missing description is '', a rule's obligations are
+  sorted and their repeats dropped, and an expiry is a float;
+- a contract's methods are upper-cased, its hosts normalized, and its null
+  description the string 'None'.
+
+At fc55ecd, the policy store loaded a document with no description, one
+whose obligations were unsorted, one whose obligations repeated one, and
+one whose expiry was an integer, each under the digest of the document
+read from it. The egress authority loaded a contract whose method was
+'get', one whose host was 'API.example.com', and one whose description was
+null. Each record did not state what its digest names. The egress store
+refuses such a grant: it holds a grant to the form `issue()` writes
+(AUD-106). Each store now also requires the record's own digest to be the
+digest of what it parsed.
+
+**AUD-187 (P3), fixed.** The policy store refuses a publication whose
+stated digest is not its document's, a decision whose stated digest is not
+its content's, and a decision that records no request, whose verdict
+cannot be re-derived. Its other readers took the stated digests.
+
+- The second reader held a publication and a contract stated under
+  'f' * 64 and noted nothing. A decision citing such a publication stood
+  under a document that hashes to another digest.
+- It noted nothing for a decision stated under '0' * 64, or for one with
+  no request, which it judged against an empty request; a DENY by no rule
+  matches that.
+- It read a decision's subject and action from the decision's top level,
+  where a decision has neither: every decision it recorded named no
+  subject and no action.
+- The audit index's `explain_decision` joins a decision to the publication
+  stating the digest the decision cites, which its docstring calls what
+  distinguishes a decision from an assertion that one was made. It asked
+  neither statement what it hashes to. A decision citing the 'f' * 64
+  publication was explained as complete, with no gap, and one stated
+  under '0' * 64 too.
+
+The second reader now holds a publication's and a contract's stated digest
+to the digest of the recorded body, and a decision's to its content's,
+noting each mismatch and holding no version or contract. It notes a
+decision with no request and re-derives a verdict only from a recorded
+one, and it reads a decision's subject and action from its request.
+`explain_decision` adds a gap for each mismatch. Rated P3, as AUD-033 was
+for the audit index's account of an authority record: each of these
+histories is one the stores refuse.
+
+One existing test, `test_a_policy_downgrade_is_reported`, forged its
+downgrade under a stated digest that was not its document's. The second
+reader now notes that first and holds nothing, as the store refuses it
+first. The forged record now states its document's digest, and the test
+asks what it asked: that the downgrade is reported.
+
+**Before the fix.** At fc55ecd, with this pass's test file on that
+commit's tree, 14 of its 16 tests failed, from 11:40:15 to 11:40:16 UTC on
+16 December:
+
+- seven because a store took a record not in the form its writer writes
+  (DID NOT RAISE PolicyError, four; NetworkError, three);
+- four because the second reader noted nothing;
+- two because the audit index explained the decision as complete;
+- one because the second reader recorded the decision's subject as None.
+
+The two that passed are the controls: what the writers write, read back
+by the stores, the second reader and the audit index alike, and a
+decision in its own words explained whole.
+
+**Mutations.** A new specification, `documents_by_digest`, runs the new
+tests. Each of DD1 to DD9 drops one check this pass adds:
+
+- DD1 and DD2: the policy store's and the service registry's check of a
+  record's form;
+- DD3 to DD7: the second reader's restatements of a publication's digest,
+  a decision's, a decision's request, who asked for what, and a
+  contract's digest;
+- DD8 and DD9: the audit index's gaps for a decision whose digest is not
+  its own and a publication whose document hashes to another.
+
+The audit's paths name the new tests and the specification. The shard
+plan is re-emitted for 160 specifications, and the completion matrix
+counts them. The isolation test names the new test file among those
+allowed to import the substrate, and the dependency inventory counts it
+among the files that import pytest.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`documents_by_digest` was run whole and killed 9 of 9 in 45 seconds, from
+11:51:13 to 11:51:58 UTC on 16 December. Each was killed by the test
+written for it:
+
+- DD1 by a document with no description, and DD2 by a contract whose
+  method was 'get';
+- DD3 and DD7 by a publication and a contract stated under 'f' * 64;
+- DD4 by a decision stated under '0' * 64, and DD5 by one with no
+  request;
+- DD6 by a decision's subject and action;
+- DD8 and DD9 by the audit index's account of a decision stated under
+  '0' * 64 and of one citing the 'f' * 64 publication.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the specification, verified by re-hashing.
+
+**Read.** Each was read at fc55ecd, against the others:
+
+- the policy store's replay of a publication and its re-derivation of a
+  decision (`PolicyStore.apply`, `_recheck_decision`);
+- the service contract's constructor and reader, and the egress
+  authority's replay of a registration, against its replay of a grant;
+- the second reader's `_sub_policy_publish`, `_sub_policy_decision`,
+  `_sub_policy_verdict` and `_sub_service`;
+- the audit index's `decisions`, `policy_versions` and `explain_decision`.
+
+No other defect was found in what was read. The audit index joins a
+decision to its document and does not re-derive the verdict; the policy
+store and the second reader do. The second reader still records a decision
+it notes, as it did before; the note is the finding.
+
+**What is not established.**
+
+- A history holding a document or a contract in another form no longer
+  loads; none in the repository does.
+- `service()` still reads a null description as the string 'None'. A
+  record carrying one is now refused; a caller passing None to the
+  constructor is not.
+- About ten record readers still have no fuzz target, and README's account
+  of fuzzing every parser and trust boundary is wider than that. They are
+  the next pass's.

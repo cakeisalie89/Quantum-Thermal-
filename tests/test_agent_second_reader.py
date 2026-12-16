@@ -299,10 +299,13 @@ def test_a_terminal_job_cannot_be_revived(gov):
 
 def test_a_policy_downgrade_is_reported(gov):
     _run(gov)
+    from agent_substrate.canonical import digest
     pid = list(reconstruct_subsystems(gov.log).policies)[0]
+    doc = {"policy_id": pid, "version": 0, "rules": []}
+    # Under its document's own digest: one that is not is noted first
+    # (AUD-187), and this asks about the downgrade.
     recon = _forge(gov, "policy.publish", {
-        "document": {"policy_id": pid, "version": 0, "rules": []},
-        "policy_digest": "d" * 64})
+        "document": doc, "policy_digest": digest(doc)})
     assert any("publishes version 0 after" in a for a in recon.anomalies)
 
 

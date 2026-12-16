@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 687,
+   "ADDED": 689,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 249,
-   "MEDIUM": 384
+   "LOW": 250,
+   "MEDIUM": 385
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 159,
+   "assurance": 160,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 224,
+   "tests": 225,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 719
+  "files": 721
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -597,6 +597,7 @@
      "tests/test_decided_appends.py",
      "tests/test_decided_under_lock.py",
      "tests/test_decision_proof.py",
+     "tests/test_documents_by_digest.py",
      "tests/test_ed25519_encodings.py",
      "tests/test_egress_perimeter.py",
      "tests/test_evidence_objects.py",
@@ -867,6 +868,7 @@
      "tools/mutations/agent_audit.json",
      "tools/mutations/agent_idempotency.json",
      "tools/mutations/agent_snapshot_coherence.json",
+     "tools/mutations/documents_by_digest.json",
      "tools/mutations/policy_binding.json",
      "tools/mutations/task_execution_phase.json"
     ],
@@ -881,6 +883,7 @@
      "tests/test_agent_snapshot_coherence.py",
      "tests/test_authenticated_history.py",
      "tests/test_completion_matrix.py",
+     "tests/test_documents_by_digest.py",
      "tests/test_policy_binding.py",
      "tests/test_task_execution_phase.py"
     ]
@@ -1011,6 +1014,7 @@
      "tests/test_authenticated_history.py",
      "tests/test_composed_campaigns.py",
      "tests/test_decided_appends.py",
+     "tests/test_documents_by_digest.py",
      "tests/test_governed_model.py",
      "tests/test_governed_model_reuse.py",
      "tests/test_hostile_composition.py",
@@ -1290,6 +1294,7 @@
      "tests/test_decided_appends.py",
      "tests/test_decided_under_lock.py",
      "tests/test_decision_proof.py",
+     "tests/test_documents_by_digest.py",
      "tests/test_egress_perimeter.py",
      "tests/test_evidence_objects.py",
      "tests/test_formal_conformance.py",
@@ -1878,6 +1883,7 @@
      "tools/mutations/agent_service_authority.json",
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
+     "tools/mutations/documents_by_digest.json",
      "tools/mutations/egress_perimeter.json",
      "tools/mutations/recorded_lists.json",
      "tools/mutations/role_authority.json",
@@ -1896,6 +1902,7 @@
      "tests/test_agent_writers.py",
      "tests/test_authenticated_history.py",
      "tests/test_decided_appends.py",
+     "tests/test_documents_by_digest.py",
      "tests/test_egress_perimeter.py",
      "tests/test_governed_history.py",
      "tests/test_proposal_concurrency.py",
@@ -1926,6 +1933,7 @@
      "tools/mutations/agent_policy.json",
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/composed_campaigns.json",
+     "tools/mutations/documents_by_digest.json",
      "tools/mutations/history_time.json",
      "tools/mutations/policy_binding.json",
      "tools/mutations/policy_semantics.json",
@@ -1959,6 +1967,7 @@
      "tests/test_composed_campaigns.py",
      "tests/test_decided_appends.py",
      "tests/test_decision_proof.py",
+     "tests/test_documents_by_digest.py",
      "tests/test_formal_conformance.py",
      "tests/test_gate_b_acceptance.py",
      "tests/test_generated_mutations.py",
@@ -2174,6 +2183,7 @@
      "tools/mutations/authority_record_forms.json",
      "tools/mutations/composed_campaigns.json",
      "tools/mutations/decision_proof.json",
+     "tools/mutations/documents_by_digest.json",
      "tools/mutations/egress_perimeter.json",
      "tools/mutations/freshness.json",
      "tools/mutations/governed_history.json",
@@ -2229,6 +2239,7 @@
      "tests/test_decided_appends.py",
      "tests/test_decided_under_lock.py",
      "tests/test_decision_proof.py",
+     "tests/test_documents_by_digest.py",
      "tests/test_egress_perimeter.py",
      "tests/test_formal_conformance.py",
      "tests/test_freshness.py",
@@ -7576,6 +7587,23 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/test_documents_by_digest.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": [
+     "tests/test_agent_substrate_isolation.py"
+    ]
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/test_ed25519_encodings.py",
    "risk": "LOW",
    "runtime_dependencies": [
@@ -11090,6 +11118,19 @@
   {
    "change": "ADDED",
    "path": "tools/mutations/dimensions.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/documents_by_digest.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "assurance",

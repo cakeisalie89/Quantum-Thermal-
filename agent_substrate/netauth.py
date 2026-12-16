@@ -988,6 +988,12 @@ class NetworkAuthority(DecidedWriter):
                 raise NetworkError(
                     f"seq {ev.seq}: service registration claims digest "
                     f"{str(claimed)[:12]} but hashes to {svc.digest()[:12]}")
+            if digest(rec) != svc.digest():
+                # The form register_service() writes, and only that, as for
+                # a grant (AUD-106, AUD-186).
+                raise NetworkError(
+                    f"seq {ev.seq}: service {svc.service_id!r} is not "
+                    "recorded in the form its store writes it")
             existing = self._services.get(svc.service_id)
             if existing is not None and existing.digest() != svc.digest():
                 # A re-registration with different terms would replace a

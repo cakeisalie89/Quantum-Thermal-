@@ -6109,6 +6109,89 @@
    "mutations": [
     "tools/mutations/authority_record_forms.json: AF5 to AF14, AF16 to AF18, AF22 to AF26"
    ]
+  },
+  {
+   "id": "AUD-186",
+   "title": "The policy store and the service registry held a published document and a registered contract to the digest of what they parsed, not to the form their writers write: a record in another form, stated under the digest of the one read from it, was replayed",
+   "severity": "P3",
+   "subsystem": "the policy store and the egress authority's service registry",
+   "files": [
+    {
+     "path": "agent_substrate/policy.py",
+     "lines": "PolicyStore.apply, the publication"
+    },
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "NetworkAuthority's replay of a service registration"
+    },
+    {
+     "path": "tests/test_documents_by_digest.py",
+     "lines": "the AUD-186 tests and their control"
+    }
+   ],
+   "behavior": "Each store parses a recorded document into the object it decides with, and compared the record's stated digest with the digest of that object. The parse normalizes: a document's missing description is '', a rule's obligations are sorted and their repeats dropped, an expiry is a float; a contract's methods are upper-cased, its hosts normalized, and its null description the string 'None'. A record in any of those other forms, stated under the digest of the object read from it, was replayed, so the record did not state what its digest names. The egress store refuses such a grant: it holds a grant to the form issue() writes (AUD-106). The second reader, holding a record to its own digest (AUD-187), now refuses what these stores took.",
+   "invariant": "A published document and a registered contract are recorded in the form their writers write, and that form is what their digest names.",
+   "mechanism": "A digest compared with the parse rather than with the record. Found reading the second reader's restatement of a publication against the store's.",
+   "reproduction": "the AUD-186 tests in tests/test_documents_by_digest.py, failing at fc55ecd",
+   "observed": "At fc55ecd, the policy store loaded a document with no description, one whose rule's obligations were unsorted, one whose obligations repeated one, and one whose expiry was an integer, each under the digest of the document read from it. The egress authority loaded a contract whose method was 'get', one whose host was 'API.example.com', and one whose description was null.",
+   "expected": "PolicyError and NetworkError: the record is not in the form its store writes.",
+   "correction": "After its digest check, each store requires the record's own digest to be the digest of what it parsed, as the egress store does for a grant.",
+   "regression_tests": [
+    "tests/test_documents_by_digest.py::test_a_document_not_in_the_form_publish_writes_is_refused",
+    "tests/test_documents_by_digest.py::test_a_contract_not_in_the_form_register_writes_is_refused"
+   ],
+   "residual_risk": "A history holding a document or a contract in another form no longer loads; none in the repository does. service() still reads a null description as the string 'None'; a record carrying one is now refused, and a caller passing None to the constructor is not.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/documents_by_digest.json: DD1, DD2"
+   ]
+  },
+  {
+   "id": "AUD-187",
+   "title": "The policy's other readers took a publication's stated digest as its document's: the second reader held a publication, a contract and a decision whose content hashes to another digest, judged a decision with no request against an empty one and recorded no decision's subject or action, and the audit index explained a decision under such a publication as complete",
+   "severity": "P3",
+   "subsystem": "the second reader and the audit index",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_policy_publish, _sub_policy_decision, _sub_service"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex.explain_decision, _digest_or_none"
+    },
+    {
+     "path": "tests/test_documents_by_digest.py",
+     "lines": "the AUD-187 tests and their control"
+    },
+    {
+     "path": "tests/test_agent_second_reader.py",
+     "lines": "test_a_policy_downgrade_is_reported, its forged record"
+    }
+   ],
+   "behavior": "The policy store refuses a publication whose stated digest is not its document's, a decision whose stated digest is not its content's, and a decision that records no request, whose verdict cannot be re-derived. The second reader restated none of the three. It took a publication's and a contract's stated digest, so a decision citing a publication's stated digest stood under a document that hashes to another, and it judged a decision with no request against an empty request, which a DENY by no rule matches. It also read a decision's subject and action from the decision's top level, where a decision has neither, so every decision it recorded named no subject and no action. The audit index's explain_decision joins a decision to the publication stating the digest the decision cites, which its docstring calls what distinguishes a decision from an assertion that one was made, and asked neither statement what it hashes to: a publication stating one digest over a document that hashes to another, cited by a decision, was explained as complete, with no gap.",
+   "invariant": "Every reader of a publication, a contract and a decision holds each to its own digest, and a decision's verdict is re-derived only from the request it records.",
+   "mechanism": "Restatements that stopped at the stated digest. Found reading the second reader's restatement of a decision, which the sixty-fourth pass left unread, and then the audit index's join.",
+   "reproduction": "the AUD-187 tests in tests/test_documents_by_digest.py, failing at fc55ecd",
+   "observed": "At fc55ecd, the second reader held a publication and a contract stated under 'f' * 64 and noted nothing; it noted nothing for a decision stated under '0' * 64, or for one with no request; and it recorded a genuine decision's subject and action as None. The audit index explained a decision citing the 'f' * 64 publication as complete, and one stated under '0' * 64 too. The policy store and the egress store refuse each of those histories.",
+   "expected": "A note from the second reader, with no policy version or contract held; a gap from the audit index.",
+   "correction": "The second reader holds a publication's and a contract's stated digest to the digest of the recorded body, and a decision's to its content's, noting each mismatch and holding no version or contract; it notes a decision that records no request and re-derives a verdict only from a recorded request; and it reads a decision's subject and action from its request. explain_decision adds a gap for a decision whose digest is not its content's and for a cited publication whose document hashes to another digest. One existing test, test_a_policy_downgrade_is_reported, forged its downgrade under a digest that was not its document's, which the second reader now notes first; its record now states its document's digest, and it asks what it asked.",
+   "regression_tests": [
+    "tests/test_documents_by_digest.py::test_the_second_reader_refuses_a_publication_whose_digest_is_not_its_documents",
+    "tests/test_documents_by_digest.py::test_the_second_reader_refuses_a_contract_whose_digest_is_not_its_body",
+    "tests/test_documents_by_digest.py::test_the_second_reader_notes_a_decision_whose_digest_is_not_its_own",
+    "tests/test_documents_by_digest.py::test_the_second_reader_notes_a_decision_with_no_request",
+    "tests/test_documents_by_digest.py::test_the_second_reader_records_who_asked_for_what",
+    "tests/test_documents_by_digest.py::test_the_audit_index_finds_a_document_that_is_not_the_one_cited",
+    "tests/test_documents_by_digest.py::test_the_audit_index_finds_a_decision_whose_digest_is_not_its_own"
+   ],
+   "residual_risk": "The audit index joins a decision to its document and does not re-derive the verdict; the policy store and the second reader do. The second reader still records a decision it notes, as it did before; the note is the finding.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/documents_by_digest.json: DD3 to DD9"
+   ]
   }
  ]
 }

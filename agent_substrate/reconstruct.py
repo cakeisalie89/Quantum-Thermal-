@@ -3189,6 +3189,19 @@ def _sub_policy_publish(ev, p: dict, out) -> None:
         _note(out, ev, "policy.publish carries no document")
         return
     pid = doc.get("policy_id")
+    # WHAT A DOCUMENT IS: its body, by its digest (AUD-187), as for a grant
+    # (AUD-106). The policy store refuses a publication whose stated digest
+    # is not its document's; this reader took the stated one, and a decision
+    # citing it stood here under a document that hashes to another.
+    try:
+        whole = _sci_json_digest(doc)
+    except (TypeError, ValueError):
+        _note(out, ev, f"policy {pid!r}'s document is not canonical JSON")
+        return
+    if p.get("policy_digest") != whole:
+        _note(out, ev, f"policy {pid!r} version {doc.get('version')!r} "
+                       "states a digest that is not its document's")
+        return
     owner = out.policy_owners.setdefault(pid, {"by": ev.actor,
                                                "withdrawn_seq": None})
     if owner["withdrawn_seq"] is not None:
@@ -3247,6 +3260,20 @@ def _sub_policy_decision(ev, p: dict, out) -> None:
     if not isinstance(d, dict):
         _note(out, ev, "policy.decision carries no decision")
         return
+    # A decision by its own digest, and with the request it answered
+    # (AUD-187): the store refuses one whose stated digest is not its
+    # content's, and one with no request, whose verdict cannot be re-derived.
+    # This reader took both, and judged the second against an empty request.
+    req = d.get("request")
+    try:
+        own = _sci_json_digest({k: v for k, v in d.items() if k != "at_seq"})
+    except (TypeError, ValueError):
+        own = None
+    if p.get("decision_digest") != own:
+        _note(out, ev, "a decision whose stated digest is not its content's")
+    if not isinstance(req, dict):
+        _note(out, ev, "a decision that records no request, so its verdict "
+                       "cannot be re-derived")
     # Restated: a decision is taken under the version in force at its
     # position -- published, not withdrawn, not expired at the latest time
     # the history has reached (D-2026-168) -- and cites that version.
@@ -3266,10 +3293,8 @@ def _sub_policy_decision(ev, p: dict, out) -> None:
     elif d.get("policy_digest") != versions[-1].get("digest"):
         _note(out, ev, f"a decision citing a digest of {pid!r} other than "
                        "the version in force")
-    else:
-        req = d.get("request")
-        want = _sub_policy_verdict(versions[-1].get("rules") or [],
-                                   req if isinstance(req, dict) else {})
+    elif isinstance(req, dict):
+        want = _sub_policy_verdict(versions[-1].get("rules") or [], req)
         got = (d.get("allowed"), d.get("effect"), d.get("rule_id"),
                list(d.get("obligations") or []))
         if got != want:
@@ -3278,7 +3303,10 @@ def _sub_policy_decision(ev, p: dict, out) -> None:
     out.decisions[ev.seq] = {
         "allowed": d.get("allowed"), "policy_id": d.get("policy_id"),
         "policy_digest": d.get("policy_digest"), "actor": ev.actor,
-        "subject": d.get("subject"), "action": d.get("action"),
+        # A decision states who asked and for what in its request; read
+        # from the decision's top level, both were always None (AUD-187).
+        "subject": req.get("subject") if isinstance(req, dict) else None,
+        "action": req.get("action") if isinstance(req, dict) else None,
     }
 
 
@@ -4428,6 +4456,17 @@ def _sub_service(ev, p: dict, out) -> None:
         # (AUD-183).
         _note(out, ev, f"service {sid!r}'s hosts are not a list of host "
                        "names")
+        return
+    # A contract by its digest (AUD-187), as a grant (AUD-106): the registry
+    # refuses one whose stated digest is not its body's.
+    try:
+        whole = _sci_json_digest(rec)
+    except (TypeError, ValueError):
+        _note(out, ev, f"service {sid!r}'s body is not canonical JSON")
+        return
+    if p.get("service_digest") != whole:
+        _note(out, ev, f"service {sid!r} states a digest that is not its "
+                       "body's")
         return
     prior = out.services.get(sid)
     if prior is not None:
