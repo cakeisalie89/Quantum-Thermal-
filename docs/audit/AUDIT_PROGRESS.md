@@ -11991,3 +11991,93 @@ re-hashing.
 - Python inline in a shell script or a workflow is read by the content
   audit for the vocabulary only, as before. Its import check covers
   Python files and the `Snakefile`.
+
+### Stage 5, sixty-second pass: the authority registry and its page (AUD-175)
+
+The risk-ordered reading takes up the authority registry,
+`authorities.json`, and its page, `AUTHORITIES.md`, each read in full and
+against the other. It found AUD-175: the page, which says documentation
+mirrors the registry, carried four rows cut short, and nothing held it to
+the registry.
+
+Hosted CI at f63b41e, the sixtieth pass's commit: 43 of its 44 check runs
+had completed and passed by 23:10 on 15 December, read at 23:16. The last
+job of the pull request's agent-substrate run, which gathers the mutation
+shards, was queued for a runner, and Gate I is not claimed there yet. It
+is met at 7dcbb92, as at 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6,
+cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f,
+06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231,
+66701fb, 8da72a5 and 27e95ec, and not at 7807fdc. At 3257d16, the
+sixty-first's, 15 of its 42 had completed by 23:15, each passed, the rest
+running when these records were written; there Gate I is not claimed.
+
+**AUD-175 (P3), fixed.** `authorities.json` is the registry of the one
+executable authority for each governed concept. Its rule, which the page
+repeats, is that documentation mirrors code and never overrides it.
+
+- The page's table was derived from the registry once, each answer cut at
+  160 characters.
+- Four of its eighteen rows were cut, three of them mid-word: scientific
+  admission ended "supports VERIFIED or PRO", the stack's adoption "and
+  the tre", and the agent substrate "exits non-z".
+- The repository-content row lost "with its disposition applied". The page
+  said every baseline file is classified; the registry says classified
+  with its disposition applied.
+- Nothing derived the page again or compared it with the registry. The
+  manifest's policy names the page, and no test or tool read its table.
+
+At 3257d16, of the page's 18 rows, 14 are the registry's and 4 are its
+answer cut at 160 characters, of 165, 232, 1,751 and 189.
+
+The four rows are restored from the registry.
+`tests/test_authorities_registry.py` derives the table from
+`authorities.json`: the concept, where its authority lives (the text
+before ` :: `), and what it answers (its `means`, or its `note` where it
+has none), whole. The page must be exactly that, in order. The same file
+requires every file the registry names as an authority or an enforcing
+test to exist. It also requires the registry's records of competing
+sources and of unresolved conflicts to be empty, as the page says.
+
+**Before the fix.** At 3257d16, with the new test file on that commit's
+tree, the test that the page mirrors the registry failed at 23:08:23 UTC on
+15 December, at the scientific-admission row. The other four passed: the
+two controls, the named files and the empty conflict records hold there.
+
+**Mutations.** A new specification, `authorities_registry`, runs the new
+tests:
+
+- AR1 cuts the repository-content row again, as it was.
+- AR2 swaps two rows.
+- AR3 has the registry name a test that does not exist.
+- AR4 records a competing source, where the page says the record is
+  empty.
+
+AR1 and AR2 change the page, where the harness runs no null control. The
+audit's paths name the new tests and the specification. The shard plan is
+re-emitted for 156 specifications, and the completion matrix counts them.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`authorities_registry` was run whole and killed 4 of 4 in 10 seconds,
+from 23:25:13 to 23:25:23 UTC on 15 December. AR1 and AR2 were killed by
+the test that the page mirrors the registry, AR3 by the test that every
+file the registry names exists, and AR4 by the test that the registry
+holds no conflict. None was stopped by the harness's bound, and the
+sources were restored byte-identical after the specification, verified by
+re-hashing.
+
+**Read.** Each was read in full at 3257d16:
+
+- `authorities.json`, all eighteen entries. Each authority's location was
+  checked against the tree, and each enforcing test and each consumer it
+  names is present. The agent substrate's status says PROMOTED is reached
+  only in tests. A search of the production code finds no transition into
+  PROMOTED: the governed model path stops at VERIFIED, and the demonstration
+  and the tools stop at VERIFIED, REJECTED or STALE. No defect found beyond
+  the page.
+- `AUTHORITIES.md`, against the registry, row by row.
+
+**What is not established.**
+
+- The registry's consumers and implementation fields name files too. They
+  were checked by hand at this pass, all present, and no test holds them.
+- The page's prose around the table is not derived.

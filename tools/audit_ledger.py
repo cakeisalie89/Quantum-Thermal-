@@ -230,7 +230,11 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # The stack registry's strict model, mutated (AUD-165).
                "tools/mutations/stack_registry.json",
                # Gate E's coordination world, mutated (AUD-169, AUD-170).
-               "tools/mutations/multi_agent_research.json")
+               "tools/mutations/multi_agent_research.json",
+               # The authority registry held to its page, and its page to it
+               # (AUD-175): the tests and their mutations.
+               "tests/test_authorities_registry.py",
+               "tools/mutations/authorities_registry.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

@@ -5688,6 +5688,38 @@
    "mutations": [
     "tools/mutations/repository_content.json: RC14 to RC18"
    ]
+  },
+  {
+   "id": "AUD-175",
+   "title": "AUTHORITIES.md, which says documentation mirrors the registry, cut four of its eighteen rows at 160 characters, and nothing held it to authorities.json",
+   "severity": "P3",
+   "subsystem": "the authority registry and its page",
+   "files": [
+    {
+     "path": "AUTHORITIES.md",
+     "lines": "the table"
+    },
+    {
+     "path": "tests/test_authorities_registry.py",
+     "lines": "derived_rows, page_rows, test_the_page_mirrors_the_registry, _missing, test_every_file_the_registry_names_exists, test_the_registry_holds_no_conflict"
+    }
+   ],
+   "behavior": "authorities.json is the registry of the one executable authority for each governed concept. Its rule, which AUTHORITIES.md repeats, is that documentation mirrors code and never overrides it. The page's table was derived from the registry once, each answer cut at 160 characters. Four of its eighteen rows were cut, three of them mid-word: scientific admission ended 'supports VERIFIED or PRO', the stack's adoption 'and the tre', and the agent substrate 'exits non-z'. The repository-content row lost 'with its disposition applied', so the page said every baseline file is classified where the registry says classified with its disposition applied. Nothing derived the page again or compared it with the registry: the manifest's policy names the page, and no test or tool read its table.",
+   "invariant": "A page that mirrors a registry says what the registry says, whole.",
+   "mechanism": "A derivation made once and never again, with a cut in it. Found reading AUTHORITIES.md against authorities.json.",
+   "reproduction": "tests/test_authorities_registry.py::test_the_page_mirrors_the_registry, failing at 3257d16",
+   "observed": "At 3257d16, of the page's 18 rows, 14 are the registry's rows and 4 are its answer cut at 160 characters: of 165, 232, 1,751 and 189.",
+   "expected": "Each row whole and in the registry's order, and a check that fails when the page and the registry part.",
+   "correction": "The four rows are restored from the registry. tests/test_authorities_registry.py derives the table from authorities.json: the concept, where its authority lives (the text before ' :: '), and what it answers (its means, or its note where it has none), whole. The page must be exactly that, in order. The same file requires every file the registry names as an authority or an enforcing test to exist, and the registry's records of competing sources and unresolved conflicts to be empty, as the page says.",
+   "regression_tests": [
+    "tests/test_authorities_registry.py::test_the_page_mirrors_the_registry"
+   ],
+   "residual_risk": "The registry's consumers and implementation fields name files too. They were checked by hand at this pass, all present, and no test holds them. The page's prose around the table is not derived.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/authorities_registry.json: AR1 to AR4"
+   ]
   }
  ]
 }
