@@ -6369,6 +6369,40 @@
    "mutations": [
     "tools/mutations/governed_model.json: GM7"
    ]
+  },
+  {
+   "id": "AUD-192",
+   "title": "The deployment contract sent an operator to finding T-2 for the writers still outside the writer lock; T-2 is fixed, and the inventory CI runs holds every decision and use to the lock",
+   "severity": "P3",
+   "subsystem": "the deployment contract",
+   "files": [
+    {
+     "path": "DEPLOYMENT.md",
+     "lines": "section 8, Recovery: interrupted writes"
+    },
+    {
+     "path": "tests/test_deployment_contract.py",
+     "lines": "undefined, named_as_current, outside_the_lock, and the tests of AUD-192"
+    }
+   ],
+   "behavior": "DEPLOYMENT.md's account of recovery says every authority-bearing write decides under the writer lock, and then that the writers still outside the lock are listed in finding T-2. T-2 is FIXED (D-2026-156): the capability, egress and secret writers it named decide under the lock. The authority inventory, which tools/authority_inventory.py checks in CI, classifies all 61 durable writes and holds each decision and each use to the lock unless an open finding names it; at 741e456 none was excused, and the seven writes appended without the lock record facts and telemetry, which permit nothing. The contract an operator reads before running the harness pointed to a fixed finding as the list of what was still open, and named nothing that holds the account it gave.",
+   "invariant": "The deployment contract names each record it cites as that record stands.",
+   "mechanism": "A sentence written while T-2 was open and kept after its fix; nothing held the contract's citations to the records they cite. Found reading the contract against the findings, the inventory and the code it names.",
+   "reproduction": "tests/test_deployment_contract.py::test_no_fixed_finding_is_named_as_current and tests/test_deployment_contract.py::test_every_decision_and_use_is_held_to_the_lock, failing at 741e456",
+   "observed": "At 741e456, the contract named T-2, FIXED, in a sentence saying the writers it lists are still outside the lock, and did not name the inventory.",
+   "expected": "A fixed finding named as fixed, and the account of interrupted writes held to the inventory that measures it.",
+   "correction": "The contract now says tools/authority_inventory.py, which CI runs, finds every durable write and holds each decision and each use to the lock unless an open finding names it, and that none does; that the writes appended without the lock record facts and telemetry; and that T-2 is fixed. tests/test_deployment_contract.py holds every identifier the contract cites to the record that defines it (a defect to the ledger, an owner action to the owner actions, a readiness row to the matrix, a finding to the findings), refuses a fixed finding named in a sentence that says something is so now, and holds every decision and use in the inventory to the lock, with none excused.",
+   "regression_tests": [
+    "tests/test_deployment_contract.py::test_no_fixed_finding_is_named_as_current",
+    "tests/test_deployment_contract.py::test_every_decision_and_use_is_held_to_the_lock",
+    "tests/test_deployment_contract.py::test_every_identifier_the_contract_cites_is_defined"
+   ],
+   "residual_risk": "A fixed finding named as current is found by the words that say so; one restated otherwise is not. The contract's other sentences were read against the code and the workflows they name and found to hold, but only its citations are held by a test.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/deployment_contract.json: DC1 to DC4"
+   ]
   }
  ]
 }

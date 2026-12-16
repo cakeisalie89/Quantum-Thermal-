@@ -420,8 +420,9 @@ jobs:
               tools/mutations/agent_delegation.json
               tools/mutations/agent_directory_records.json
               tools/mutations/agent_secret_provider.json
+              tools/mutations/audit_ledger.json
+              tools/mutations/deployment_contract.json
               tools/mutations/formal.json
-              tools/mutations/fuzz_readers.json
               tools/mutations/grounding_experiment.json
               tools/mutations/identity_inventory.json
               tools/mutations/isolation_contract.json
@@ -442,13 +443,13 @@ jobs:
               tools/mutations/corpus_allowlist.json
               tools/mutations/counterfactual_eval.json
               tools/mutations/decided_appends.json
+              tools/mutations/enforcement_asserts.json
               tools/mutations/filesystem_confinement.json
               tools/mutations/governed_history.json
               tools/mutations/memory_trust.json
               tools/mutations/model_check.json
               tools/mutations/performance_telemetry.json
               tools/mutations/repository_content.json
-              tools/mutations/stack_registry.json
               tools/mutations/transparency.json
               tools/mutations/trust_labels.json
           - shard: 3
@@ -460,12 +461,12 @@ jobs:
               tools/mutations/assurance_graph.json
               tools/mutations/checkpoint_recovery.json
               tools/mutations/claim_check.json
-              tools/mutations/container.json
               tools/mutations/fuzz_harness.json
               tools/mutations/governed_run.json
               tools/mutations/mutation_harness.json
               tools/mutations/neural_accounting.json
               tools/mutations/policy_semantics.json
+              tools/mutations/pr_inventory.json
               tools/mutations/readiness.json
               tools/mutations/reproduction_policy.json
               tools/mutations/research_science.json
@@ -477,7 +478,8 @@ jobs:
               tools/mutations/agent_evidence.json
               tools/mutations/agent_secrets.json
               tools/mutations/documents_by_digest.json
-              tools/mutations/enforcement_asserts.json
+              tools/mutations/ed25519_encodings.json
+              tools/mutations/evidence_terms.json
               tools/mutations/external_models.json
               tools/mutations/governed_model.json
               tools/mutations/governed_tasks_authority.json
@@ -505,12 +507,12 @@ jobs:
               tools/mutations/decision_proof.json
               tools/mutations/egress_perimeter.json
               tools/mutations/execution_containment.json
+              tools/mutations/fuzz_readers.json
               tools/mutations/harness_integrations.json
               tools/mutations/harness_status.json
               tools/mutations/json_nesting.json
               tools/mutations/mutation_shards.json
               tools/mutations/neural_parallel.json
-              tools/mutations/pr_inventory.json
               tools/mutations/research.json
               tools/mutations/research_horizon_resume.json
               tools/mutations/scientific_integrations.json
@@ -528,7 +530,6 @@ jobs:
               tools/mutations/authority_result_rules.json
               tools/mutations/ci_authority.json
               tools/mutations/dependency_declarations.json
-              tools/mutations/ed25519_encodings.json
               tools/mutations/evidence_objects.json
               tools/mutations/generic_consistency.json
               tools/mutations/history_time.json
@@ -536,6 +537,7 @@ jobs:
               tools/mutations/neural_authority.json
               tools/mutations/performance_measurement.json
               tools/mutations/ranking_equivalence.json
+              tools/mutations/resolution_bound.json
               tools/mutations/scientific_invalidation.json
               tools/mutations/signed_append_lifecycle.json
               tools/mutations/signing_seam.json
@@ -549,8 +551,8 @@ jobs:
               tools/mutations/agent_netauth.json
               tools/mutations/agent_separate_verify.json
               tools/mutations/agent_substrate.json
-              tools/mutations/audit_ledger.json
               tools/mutations/completion_matrix.json
+              tools/mutations/container.json
               tools/mutations/deployment_evidence.json
               tools/mutations/dimensions.json
               tools/mutations/freshness.json
@@ -560,7 +562,6 @@ jobs:
               tools/mutations/proposal_crash_recovery.json
               tools/mutations/proposal_ingress.json
               tools/mutations/research_horizon.json
-              tools/mutations/resolution_bound.json
               tools/mutations/run_identity_backend.json
               tools/mutations/scheduler_replay_rules.json
               tools/mutations/scientific_slab_mol.json
@@ -577,7 +578,6 @@ jobs:
               tools/mutations/authorities_registry.json
               tools/mutations/authority_inventory.json
               tools/mutations/composed_campaigns.json
-              tools/mutations/evidence_terms.json
               tools/mutations/hdf5_bundle.json
               tools/mutations/neural_routing.json
               tools/mutations/performance_counters.json
@@ -588,6 +588,7 @@ jobs:
               tools/mutations/scientific_interfaces.json
               tools/mutations/second_reader_audit_actions.json
               tools/mutations/simulation.json
+              tools/mutations/stack_registry.json
               tools/mutations/supply_chain.json
               tools/mutations/test_isolation.json
               tools/mutations/typecheck_scope.json

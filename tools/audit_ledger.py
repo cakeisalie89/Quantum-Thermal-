@@ -267,7 +267,11 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # The accounts say what the mutation specifications reach
                # (AUD-189, AUD-190): the tests and their mutations.
                "tests/test_mutation_reach.py",
-               "tools/mutations/mutation_reach.json")
+               "tools/mutations/mutation_reach.json",
+               # The deployment contract held to the records it cites
+               # (AUD-192): the tests and their mutations.
+               "tests/test_deployment_contract.py",
+               "tools/mutations/deployment_contract.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

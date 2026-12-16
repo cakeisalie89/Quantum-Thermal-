@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 692,
+   "ADDED": 694,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 251,
-   "MEDIUM": 387
+   "LOW": 252,
+   "MEDIUM": 388
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 162,
+   "assurance": 163,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 226,
+   "tests": 227,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 724
+  "files": 726
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -270,9 +270,12 @@
    "trust_boundary": "documentation and configuration",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/deployment_contract.json"
+    ],
     "tests": [
      "tests/test_agent_execution.py",
+     "tests/test_deployment_contract.py",
      "tests/test_deployment_evidence.py"
     ]
    }
@@ -2898,7 +2901,8 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
-     "tests/test_agent_governed_tasks.py"
+     "tests/test_agent_governed_tasks.py",
+     "tests/test_deployment_contract.py"
     ]
    }
   },
@@ -3996,9 +4000,12 @@
    "trust_boundary": "security audit records",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/deployment_contract.json"
+    ],
     "tests": [
-     "tests/test_authority_inventory.py"
+     "tests/test_authority_inventory.py",
+     "tests/test_deployment_contract.py"
     ]
    }
   },
@@ -4013,6 +4020,7 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
+     "tests/test_deployment_contract.py",
      "tests/test_security_findings.py"
     ]
    }
@@ -4045,7 +4053,8 @@
      "tools/mutations/ci_authority.json"
     ],
     "tests": [
-     "tests/test_ci_authority.py"
+     "tests/test_ci_authority.py",
+     "tests/test_deployment_contract.py"
     ]
    }
   },
@@ -4074,7 +4083,9 @@
    "verification": {
     "findings": [],
     "mutation_specs": [],
-    "tests": []
+    "tests": [
+     "tests/test_deployment_contract.py"
+    ]
    }
   },
   {
@@ -7577,6 +7588,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/test_deployment_contract.py",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/test_deployment_evidence.py",
    "risk": "LOW",
    "runtime_dependencies": [
@@ -9804,7 +9828,8 @@
      "tools/mutations/authority_inventory.json"
     ],
     "tests": [
-     "tests/test_authority_inventory.py"
+     "tests/test_authority_inventory.py",
+     "tests/test_deployment_contract.py"
     ]
    }
   },
@@ -11131,6 +11156,19 @@
   {
    "change": "ADDED",
    "path": "tools/mutations/dependency_declarations.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/deployment_contract.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "assurance",

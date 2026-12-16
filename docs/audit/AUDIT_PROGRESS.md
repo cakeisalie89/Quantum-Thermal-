@@ -13072,3 +13072,127 @@ than changed:
 - README's remaining claims in the same paragraph (the bounded model
   check, the long-horizon campaign, the type scope, the completion matrix
   and the content audit) were not read against their tools here.
+
+### Stage 5, sixty-ninth pass: the deployment contract held to the records it cites (AUD-192)
+
+The risk-ordered reading turns to the documents an operator reads before
+running the harness: the deployment contract, the install guide, the
+container's verification record and the two ignore files. Each was read
+in full against the code, the workflows and the records it names. One
+finding (AUD-192).
+
+Hosted CI at 741e456, the sixty-eighth pass's commit: 18 of its 42 check
+runs had completed by 19:29 on 16 December, each passed, the rest running
+when these records were written; Gate I is not claimed there yet. It is
+met at d63d1e3, the sixty-sixth's, read at 17:17 on 16 December, and at
+fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16, f63b41e, 7dcbb92, 2d979a6,
+6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6,
+2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d, 9193716, 238e1aa,
+4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and 27e95ec, and not
+at 7807fdc. At 5b37c1a, the sixty-seventh's, it was not yet read as met
+when these records were written.
+
+**AUD-192 (P3), fixed.** DEPLOYMENT.md's account of recovery says every
+authority-bearing write decides under the writer lock, and then that the
+writers still outside the lock are listed in finding T-2. T-2 is fixed
+(D-2026-156): the capability, egress and secret writers it named decide
+under the lock. The authority inventory classifies all 61 durable writes,
+and `tools/authority_inventory.py`, which CI runs, holds each decision and
+each use to the lock unless an open finding names it. At 741e456 none was
+excused, and the seven writes appended without the lock record facts and
+telemetry, which permit nothing. The contract pointed to a fixed finding
+as the list of what was still open, and named nothing that holds the
+account it gave.
+
+The contract now names the inventory and what it holds, and T-2 as fixed.
+A new test file, `tests/test_deployment_contract.py`:
+
+- holds every identifier the contract cites to the record that defines
+  it: a defect to the ledger, an owner action to the owner actions, a
+  readiness row to the matrix and a finding to the findings;
+- refuses a fixed finding named in a sentence that says something is so
+  now;
+- holds every decision and use in the inventory to the lock, with none
+  excused, and asks that the contract name the inventory.
+
+**Before the fix.** At 741e456, with this pass's test file on that
+commit's tree, two of its six tests failed, from 19:28:09 to 19:28:10 UTC
+on 16 December: the contract named T-2, which is fixed, in the sentence
+"The writers still outside the lock are listed in finding T-2.", and it
+named nothing that holds its account of interrupted writes. The other
+four passed there: every identifier the contract cites is defined, and
+the three controls find what they plant. Read through the same file on
+that tree, the inventory held every decision and use to the lock, the
+writes appended without it were facts and telemetry, and T-2 was FIXED
+under D-2026-156.
+
+**Mutations.** A new specification, `deployment_contract`, runs
+`tests/test_deployment_contract.py`:
+
+- DC1 puts back the sentence that named T-2 as current;
+- DC2 cites a defect no ledger entry holds;
+- DC3 takes one decision in the inventory out of the lock;
+- DC4 drops the inventory's name from the contract's account.
+
+The audit's paths name the specification and the test file. The shard
+plan is re-emitted for 163 specifications, and the completion matrix
+counts them.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`deployment_contract` was run whole and killed 4 of 4, from 19:33:38 to
+19:33:49 UTC on 16 December, each by the test written for it:
+
+- DC1 by the test that refuses a fixed finding named as current;
+- DC2 by the test that holds each citation to its record;
+- DC3 and DC4 by the test that holds the inventory to the contract's
+  account.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the specification, verified by re-hashing.
+
+**Read.** Each was read at 741e456, in full, against what it names:
+
+- `DEPLOYMENT.md`: its modes against the Snakefile, the tools and the
+  workflows; its dependencies against the locks and the reproducibility
+  contract; its trust configuration against the release policy's loader
+  and `admit`; its secrets against the executor and the workflows'
+  `id-token` grants; its bounds against the executor's defaults; its
+  container privileges against the Dockerfile and the container workflow;
+  its monitoring and recovery against the store, the log and the
+  inventory; its deployment evidence against
+  `tools/deployment_evidence.py` and the readiness rows;
+- `INSTALL.md`: the Python pin, the extras and what each holds, the
+  runtimes' tools, the workflow's rules and the container;
+- `container_verification.md`: the base image's digest and the
+  environment against the Dockerfile, the trigger against the workflow,
+  the script's steps and its collection guard against
+  `container_verify.sh`, and the hosted run it cites, read from the API:
+  run 37966478474 at 5ab44a7, which passed;
+- `.dockerignore` and `.gitignore`: no tracked file lies under a pattern
+  either excludes.
+
+No other defect was found in what was read. Observations, not changed:
+
+- The contract's table of modes gives release verification the isolation
+  of its section 4, on secrets; what the verifier assumes is in section
+  3, on trust configuration.
+- `.gitignore` still ignores paths of the retired programme: a Rust
+  kernel's build directory, with a comment that the kernel is built on
+  demand, and three outputs of its simulations. None exists, and
+  STACK.md records the kernel retired.
+- The container record's local states describe an earlier sandbox, and
+  its count of collected tests, 361, is the suite of its time.
+
+**What is not established.**
+
+- The contract's citations are held by a test. Its other sentences were
+  read against what they name, and are held by nothing beyond the tools
+  they cite.
+- A fixed finding named as current is found by the words that say so;
+  one restated otherwise is not.
+- The previous pass left unread which of the substrate's unreached
+  refusals are load-bearing. For the role registry, each of the 30 was
+  deleted in turn outside this pass's tree: 17 survived the registry's
+  own suite with the fuzz, type confusion, unknown action and signing
+  seam suites, and the other suites that touch the registry are still to
+  run. They are the next pass's.

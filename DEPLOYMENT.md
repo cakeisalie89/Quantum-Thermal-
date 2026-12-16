@@ -191,8 +191,11 @@ to obtain them; use container-level isolation instead.
 * **Interrupted writes.** Every authority-bearing write decides under the
   writer lock (`append_decided`). A crash leaves either the record or
   nothing, and never a record that a later load refuses (D-2026-147,
-  D-2026-148). The writers still outside the lock are listed in finding
-  T-2.
+  D-2026-148). `tools/authority_inventory.py`, which CI runs, finds every
+  durable write and holds each decision and each use to the lock unless an
+  open finding names it; none does. The writes appended without the lock
+  record facts and telemetry, which permit nothing. Finding T-2, which
+  listed the writers that were outside the lock, is fixed.
 * **Trust services down.**
   * With the TUF or Rekor endpoints unreachable, online verification fails
     closed.
