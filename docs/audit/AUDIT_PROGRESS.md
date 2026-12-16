@@ -12288,3 +12288,182 @@ saved.
   campaign could report what AUD-178 was.
 - REL-1 and REL-2 stand at IMPLEMENTED until their hosted evidence is
   re-attached.
+
+### Stage 5, sixty-fourth pass: a recorded list read as what it is (AUD-180 to AUD-183)
+
+The sixty-third pass found a grant's scope read as a string's characters
+(AUD-178). This pass probes every record reader of the substrate with each
+list field given as another type: a string, a dict, a number, a boolean,
+null, and a list of the wrong entries. Each reader is probed through its
+reader function, through the write call that shares it, through the store
+that replays it, and through the second reader. The probes found four
+defects. A dict was read as its keys where the readers had refused the
+string (AUD-180). The agent directory took an escalation's options and a
+message's recipients unchecked (AUD-181). An egress grant's paths raised
+TypeError (AUD-182). The second reader held a policy's rules unread and a
+service's hosts as characters (AUD-183).
+
+Hosted CI at 3a65b2c, the sixty-third pass's commit: 32 of its 42 check
+runs had completed by 05:59 on 16 December, each passed, the rest running
+when these records were written; Gate I is not claimed there yet. It is
+met at c7c1851, the sixty-second's, read at 02:50 on 16 December, and at
+3257d16, f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6,
+cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f,
+06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231,
+66701fb, 8da72a5 and 27e95ec, and not at 7807fdc.
+
+**AUD-180 (P3), fixed.** The egress authority's list reader, `_seq`, and
+the policy's, `_match_field` and `_obligations`, each refused a bare
+string, with a comment saying why: iterated, it yields its characters.
+None of them refused a dict, which iterates its keys.
+
+- At 3a65b2c, `grant_from_record` and `grant()` took hosts
+  `{'api.example.com': 1}` as `('api.example.com',)`, and `service()` the
+  same. `_normalise_paths`, which did not go through `_seq`, took paths
+  `{'/v1': 1}` as `('/v1',)`.
+- `document_from_record` took a rule's actions, subjects, roles, resources
+  or obligations given as a dict as its keys.
+- The egress store refuses a recorded grant that is not in the form it
+  writes, so there a dict reached a grant only through `grant()` and its
+  reader.
+- The policy store and the service registry check only that the claimed
+  digest is the digest of what they parse. A document or a contract
+  carrying a dict, stated under the digest of the list it is read as, was
+  replayed.
+
+Each reader now takes a list or a tuple and nothing else, and the grant's
+paths go through `_seq`. A rule's obligations given as null are none, as
+before.
+
+**AUD-181 (P3), fixed.** `escalate()` refuses an escalation that offers
+fewer than two options, because an answer is checked against them.
+
+- It took the options as `tuple(dict.fromkeys(options))`.
+  `escalate(options='approve')` offered the six letters a, p, r, o, v and
+  e, and entries of any type were kept.
+- The directory's replay restated none of this. It replayed recorded
+  escalations offering 'approve' (seven options, 'p' twice),
+  `{'y': 1, 'n': 1}`, `[5, 6]`, `['only']`, `[]`, `['y', 'y']` and
+  `['y', '']`. An answer was then checked against those.
+- The second reader refused five of these seven and held `[5, 6]` and
+  `['y', '']`, as the directory did.
+- `message_from_record` took a message's recipients given as 'p-1' as its
+  three characters, and took a dict, `[5]` and `['']`. The second reader
+  held all four.
+
+`escalate()` now takes a list or a tuple of non-empty strings. The replay
+requires the same, and at least two distinct options, as `escalate()`
+does. A message's recipients must be a list of instance ids. The second
+reader requires each option to be a non-empty string and restates the
+recipients' check. Nothing writes or reads a message's recipients beyond
+the projection; the comment that delivery accumulates them describes no
+code.
+
+**AUD-182 (P3), fixed.** Every other list of an egress grant goes through
+`_seq`, which refuses in the module's own words what is not a sequence.
+`_normalise_paths` iterated paths directly, and `grant_from_record`
+catches only KeyError. At 3a65b2c, a grant record whose paths were 5,
+true or null raised TypeError out of the reader. It also raised TypeError
+out of `NetworkAuthority.load()`, which replays the log through the
+reader. The paths now go through `_seq`. The fuzzer's egress-grant target
+did not reach this: its seed carries no paths, and AUD-176's declared
+TypeError would have counted the crash as a refusal.
+
+**AUD-183 (P3), fixed.** The second reader restated who may publish a
+policy's versions and kept the rules as recorded. It restated who may
+contract a host, and took a contract's hosts through `tuple()`. At
+3a65b2c, both readers were given a record the store refuses:
+
+- a published rule whose roles were '*': the second reader held it and
+  noted nothing;
+- a service registered with hosts 'api.example.com': the second reader
+  held it with fifteen one-character hosts and noted nothing.
+
+`_sub_rules_problem` now restates the policy store's parse of a rule's
+lists: each match field must be a non-empty list of non-empty strings,
+and obligations absent, null or a list of them. `_sub_service` requires a
+contract's hosts to be a non-empty list of names. Each notes the record
+and holds nothing.
+
+**Before the fix.** At 3a65b2c, with this pass's test file on that
+commit's tree, 31 of its 35 tests failed, from 05:48:05 to 05:48:06 UTC on
+16 December. In each, a reader took the value it was given, or, for an
+egress grant's paths, raised TypeError. The four that passed are the
+controls:
+
+- the lists and tuples each reader always took;
+- the contract and the policy that both readers always held;
+- a tuple of names given to `escalate()`;
+- a message with its recipients listed.
+
+**Mutations.** A new specification, `recorded_lists`, runs the new tests.
+Each of RL1 to RL12 drops one check this pass adds:
+
+- RL1: the egress list reader's type check;
+- RL2: the paths' route through it;
+- RL3 and RL4: the policy's checks on a rule's match fields and on its
+  obligations;
+- RL5 to RL8: the directory's checks on a message's recipients, on a
+  recorded escalation's options and on their number, and on the options
+  `escalate()` is given;
+- RL9 to RL12: the second reader's restatements of an escalation's
+  options, a service's hosts, a message's recipients and a policy's
+  rules.
+
+Two guards drafted for the second reader's dispatcher were left out. They
+would have stopped a role check from iterating a host string's
+characters, but the service is refused either way and no test could tell
+the difference. The audit's paths name the new tests and the
+specification. The shard plan is re-emitted for 158 specifications, and
+the completion matrix counts them. The isolation test names the new test
+file among those allowed to import the substrate, and the dependency
+inventory counts it among the files that import pytest.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`recorded_lists` was run whole and killed 12 of 12 in 44 seconds, from
+05:59:20 to 06:00:04 UTC on 16 December. Each was killed by the test
+written for it:
+
+- RL1 and RL2 by the egress grant's dict tests;
+- RL3 and RL4 by the policy's;
+- RL5 and RL11 by a message's recipients given as a string;
+- RL6, RL7 and RL9 by the recorded escalations both readers must refuse;
+- RL8 by `escalate()` given 'approve';
+- RL10 by a contract's hosts given as a dict;
+- RL12 by a published rule given a dict.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the specification, verified by re-hashing.
+
+**Read.** Each was read at 3a65b2c, against the others:
+
+- the list readers of `agent_substrate/netauth.py` (`_seq`,
+  `_normalise_hosts`, `_normalise_paths`, `grant`, `grant_from_record`,
+  `service`, `service_from_record`) and the egress store's replay of a
+  grant and a service;
+- the policy's `_match_field`, `_obligations` and `document_from_record`,
+  and the policy store's replay of a publication;
+- the agent directory's `escalate`, `escalation_from_record`,
+  `message_from_record` and their replays;
+- the secret grant's reader, which already required its purposes to be a
+  list;
+- the second reader's handling of each.
+
+No other defect was found in what was read. A rule's obligations given as
+null read as none in the store, by design, and absent in the second
+reader.
+
+**What is not established.**
+
+- The second reader restates the types of a rule's lists, not the rest of
+  a rule's parse: its effect, its obligations' names, its ids. Its
+  restatement of a policy decision was not read here.
+- The policy store and the service registry still compare digests rather
+  than a record's form. A list recorded out of order or with a repeat is
+  replayed in the order they sort it into, which is the list it names.
+- The authority store's fold takes a record's dependencies and evidence
+  as recorded: a string's characters must each exist as records, and a
+  dict is read as its keys. It was probed and not fixed here.
+- About ten record readers still have no fuzz target, and README's account
+  of fuzzing every parser and trust boundary is wider than that. Both are
+  the next pass's.

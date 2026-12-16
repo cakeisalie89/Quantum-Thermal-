@@ -5876,6 +5876,152 @@
    "mutations": [
     "tools/mutations/type_confusion.json: TC6 to TC10"
    ]
+  },
+  {
+   "id": "AUD-180",
+   "title": "The egress authority's and the policy's list readers refused the bare string and read a dict as its keys, and the policy store and the service registry replayed such a dict under the digest of what they parsed",
+   "severity": "P3",
+   "subsystem": "the egress authority and the policy store",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "_seq, _normalise_paths"
+    },
+    {
+     "path": "agent_substrate/policy.py",
+     "lines": "_match_field, _obligations"
+    },
+    {
+     "path": "tests/test_recorded_lists.py",
+     "lines": "the AUD-180 tests and their controls"
+    }
+   ],
+   "behavior": "Each of these list readers refused a bare string, with a comment saying why: iterated, it yields its characters. None refused a dict, which iterates its keys. netauth._seq read an egress grant's or a service contract's hosts given as {'api.example.com': 1} as ('api.example.com',), and _normalise_paths, which did not go through _seq, read paths {'/v1': 1} as ('/v1',). policy._match_field read a rule's actions, subjects, roles or resources given as a dict as its keys, and _obligations a rule's obligations. The egress store refuses a recorded grant that is not in the form it writes, so a dict reached a grant only through grant() and its reader. The policy store and the service registry check only that the claimed digest is the digest of what they parse, so a document or a contract carrying a dict, stated under the digest of the list it was read as, was replayed.",
+   "invariant": "A field recorded as a list is read as a list, or refused; a dict is not read as its keys.",
+   "mechanism": "A check written against one iterable that is not a list, the string, and not against the others. Found probing every record reader's list fields after AUD-178.",
+   "reproduction": "the AUD-180 tests in tests/test_recorded_lists.py, failing at 3a65b2c",
+   "observed": "At 3a65b2c, grant_from_record and grant() took hosts {'api.example.com': 1} as ('api.example.com',) and paths {'/v1': 1} as ('/v1',), and service() took the same hosts. document_from_record took each of the four match fields and the obligations given as a dict as its keys. A document whose rule's actions were {'act': 1}, published under the parsed document's digest, loaded, and so did a service registered with hosts given as a dict.",
+   "expected": "NetworkError and PolicyError: a list, not a dict.",
+   "correction": "_seq and the policy's two list readers take a list or a tuple and nothing else, and the grant's paths go through _seq. A rule's obligations given as null are none, as before.",
+   "regression_tests": [
+    "tests/test_recorded_lists.py::test_an_egress_grant_list_given_as_a_dict_is_refused",
+    "tests/test_recorded_lists.py::test_a_grant_or_a_contract_built_with_a_dict_is_refused",
+    "tests/test_recorded_lists.py::test_a_policy_match_field_given_as_a_dict_is_refused",
+    "tests/test_recorded_lists.py::test_policy_obligations_given_as_a_dict_are_refused",
+    "tests/test_recorded_lists.py::test_a_published_rule_with_a_dict_is_refused_by_both_readers",
+    "tests/test_recorded_lists.py::test_a_contract_whose_hosts_are_not_a_list_is_refused_by_both"
+   ],
+   "residual_risk": "A caller passing a set or a generator is refused now; none in the repository does. The policy store and the service registry still compare digests, not the record's form, so a list recorded out of order or with a repeat is replayed in the order they sort it into; that is the list it names.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/recorded_lists.json: RL1, RL3, RL4"
+   ]
+  },
+  {
+   "id": "AUD-181",
+   "title": "The agent directory took an escalation's options and a message's recipients without asking their type: escalate() offered 'approve' as six letters, and the replay took a string, a dict, entries of any type and fewer than two options",
+   "severity": "P3",
+   "subsystem": "the agent directory",
+   "files": [
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "escalate, escalation_from_record, message_from_record"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "the escalation raised, _sub_message"
+    },
+    {
+     "path": "tests/test_recorded_lists.py",
+     "lines": "the AUD-181 tests and their controls"
+    }
+   ],
+   "behavior": "escalate() refuses an escalation offering fewer than two options, because an answer is checked against them. It took the options as tuple(dict.fromkeys(options)), so a string offered its letters and entries of any type were kept. The directory's replay restated none of it: escalation_from_record took tuple() of a string, a dict, numbers, one option or none, and an answer was then checked against that. message_from_record took a message's delivered-to list the same way. The second reader refused five of the seven malformed option lists probed and held the other two, as the directory did.",
+   "invariant": "What escalate() refuses, the replay refuses; an option and a recipient are names.",
+   "mechanism": "A write path's rules that the replay did not restate, and a tuple() that accepts any iterable. Found probing every record reader's list fields after AUD-178.",
+   "reproduction": "the AUD-181 tests in tests/test_recorded_lists.py, failing at 3a65b2c",
+   "observed": "At 3a65b2c, escalate(options='approve') raised an escalation offering ('a', 'p', 'r', 'o', 'v', 'e'). The directory replayed recorded escalations whose options were 'approve' (seven options, 'p' twice), {'y': 1, 'n': 1}, [5, 6], ['only'], [], ['y', 'y'] and ['y', '']; the second reader refused the first two, ['only'], [] and ['y', 'y'], and held [5, 6] and ['y', '']. message_from_record took delivered_to given as 'p-1' as its three characters, as a dict, as [5] and as [''], and the second reader held all four.",
+   "expected": "EscalationError and MessageError in both readers, and a note in the second.",
+   "correction": "escalate() takes a list or a tuple of non-empty strings. escalation_from_record requires the same and at least two distinct, as escalate() does, and message_from_record a list of instance ids. The second reader requires each option to be a non-empty string and restates the recipients' check.",
+   "regression_tests": [
+    "tests/test_recorded_lists.py::test_escalate_refuses_options_that_are_not_a_list_of_names",
+    "tests/test_recorded_lists.py::test_a_recorded_escalation_whose_options_escalate_refuses_is_refused_by_both",
+    "tests/test_recorded_lists.py::test_a_message_whose_recipients_are_not_a_list_of_ids_is_refused"
+   ],
+   "residual_risk": "Nothing writes or reads a message's delivered_to beyond the projection: the comment that delivery accumulates it describes no code. An escalation recorded with an option repeated beside two distinct ones is taken by both readers, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/recorded_lists.json: RL5 to RL9, RL11"
+   ]
+  },
+  {
+   "id": "AUD-182",
+   "title": "An egress grant's paths were iterated without the module's list reader: a number, a boolean or null raised TypeError out of grant_from_record and out of the egress authority's load",
+   "severity": "P3",
+   "subsystem": "the egress authority",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "_normalise_paths, _seq"
+    },
+    {
+     "path": "tests/test_recorded_lists.py",
+     "lines": "test_egress_paths_of_the_wrong_type_are_refused_not_raised, test_the_egress_store_refuses_a_recorded_grant_whose_paths_are_a_number"
+    }
+   ],
+   "behavior": "Every other list of an egress grant goes through _seq, which refuses what is not a sequence in the module's own words. _normalise_paths iterated paths directly, and grant_from_record catches only KeyError, so a grant record whose paths were 5, true or null raised TypeError out of the reader and out of NetworkAuthority.load(), which replays the log through it.",
+   "invariant": "A reader refuses a value of the wrong type with its own refusal (as AUD-177).",
+   "mechanism": "One list of five not routed through the shared reader. Found by the strict probe of every record reader's list fields.",
+   "reproduction": "tests/test_recorded_lists.py::test_egress_paths_of_the_wrong_type_are_refused_not_raised and tests/test_recorded_lists.py::test_the_egress_store_refuses_a_recorded_grant_whose_paths_are_a_number, failing at 3a65b2c",
+   "observed": "At 3a65b2c, grant_from_record raised TypeError (''int' object is not iterable') for paths 5, true and null, and so did the egress store's load of a log holding such a grant.",
+   "expected": "NetworkError.",
+   "correction": "_normalise_paths takes its paths through _seq.",
+   "regression_tests": [
+    "tests/test_recorded_lists.py::test_egress_paths_of_the_wrong_type_are_refused_not_raised",
+    "tests/test_recorded_lists.py::test_the_egress_store_refuses_a_recorded_grant_whose_paths_are_a_number"
+   ],
+   "residual_risk": "The fuzzer's egress-grant target did not reach it: its seed carries no paths, and AUD-176's declared TypeError would have counted the crash as a refusal.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/recorded_lists.json: RL1, RL2"
+   ]
+  },
+  {
+   "id": "AUD-183",
+   "title": "The second reader took a policy document's rules as recorded and a service contract's hosts through tuple(): a field the stores refuse was held, a service's hosts as single characters, and nothing was noted",
+   "severity": "P3",
+   "subsystem": "the second reader (agent_substrate/reconstruct.py)",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_rules_problem, _sub_policy_publish, _sub_service"
+    },
+    {
+     "path": "tests/test_recorded_lists.py",
+     "lines": "test_a_published_rule_with_a_string_is_noted_by_the_second_reader, test_a_contract_whose_hosts_are_not_a_list_is_refused_by_both"
+    }
+   ],
+   "behavior": "The second reader restates the stores' decisions so that a mistake in one shows as a difference. For a policy document it restated who may publish which version, and kept the rules as recorded. For a service contract it restated who may contract a host and that one host has one contract, and took the hosts as tuple(). A rule whose match field was a string, which the policy store refuses, was held with no anomaly; a service whose hosts were the string 'api.example.com', which the egress store refuses, was held with fifteen one-character hosts.",
+   "invariant": "The second reader refuses what the stores refuse in a policy's rules and a contract's hosts, and says so.",
+   "mechanism": "A restatement that stopped at authority and never read the lists. Found probing both readers with AUD-180's records.",
+   "reproduction": "tests/test_recorded_lists.py::test_a_published_rule_with_a_string_is_noted_by_the_second_reader and tests/test_recorded_lists.py::test_a_contract_whose_hosts_are_not_a_list_is_refused_by_both, failing at 3a65b2c",
+   "observed": "At 3a65b2c, a published document whose rule's roles were '*' was refused by the policy store and held by the second reader, which noted nothing. A service registered with hosts 'api.example.com' was refused by the egress store and held by the second reader with hosts ('a', 'p', 'i', '.', ...), noting nothing.",
+   "expected": "No policy version and no service held, and a note naming the record.",
+   "correction": "_sub_rules_problem restates the policy store's parse of a rule's lists: each match field a non-empty list of non-empty strings, obligations absent, null or a list of them. _sub_service requires hosts to be a non-empty list of names. Each notes the record and holds nothing.",
+   "regression_tests": [
+    "tests/test_recorded_lists.py::test_a_published_rule_with_a_string_is_noted_by_the_second_reader",
+    "tests/test_recorded_lists.py::test_a_contract_whose_hosts_are_not_a_list_is_refused_by_both",
+    "tests/test_recorded_lists.py::test_a_published_rule_with_a_dict_is_refused_by_both_readers"
+   ],
+   "residual_risk": "The second reader restates the types of a rule's lists, not the rest of a rule's parse: its effect, its obligations' names, its ids. Its restatement of a policy decision was not read here. Before it notes a service whose hosts are a string, its role check iterates the string's characters; the service is not held either way.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/recorded_lists.json: RL10, RL12"
+   ]
   }
  ]
 }

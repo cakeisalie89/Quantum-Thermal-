@@ -247,7 +247,11 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                "tests/fuzz_corpus/capability_chain-crashed-11368015.json",
                "tests/fuzz_corpus/identity-crashed-03723276.json",
                "tests/fuzz_corpus/policy_decision-crashed-43345669.json",
-               "tests/fuzz_corpus/sbom-crashed-04715120.json")
+               "tests/fuzz_corpus/sbom-crashed-04715120.json",
+               # A recorded list read as what it is, by both readers of it
+               # (AUD-180 to AUD-183): the tests and their mutations.
+               "tests/test_recorded_lists.py",
+               "tools/mutations/recorded_lists.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

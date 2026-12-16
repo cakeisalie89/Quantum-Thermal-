@@ -1,0 +1,93 @@
+{
+  "title": "A recorded list read as what it is, by every reader of it",
+  "note": "AUD-180 to AUD-183 (pass BL). RL1 lets the egress authority's list reader take any iterable again, a dict as its keys and a number as TypeError; RL2 has the grant's paths bypass it. RL3 and RL4 do the same for a policy rule's match fields and its obligations. RL5 to RL8 drop the agent directory's checks on a message's recipients, on an escalation's options in a record, on their number, and on the options escalate() is given. RL9 to RL12 drop the second reader's restatements: an escalation's options, a service's hosts, a message's recipients, a policy's rules.",
+  "suites": [
+    "tests/test_recorded_lists.py"
+  ],
+  "mutations": [
+    {
+      "name": "RL1_any_iterable_is_an_egress_list",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if not isinstance(value, (list, tuple)):\n        raise NetworkError(\n            f\"{what} must be a list of values, not ",
+      "replace": "    if False:\n        raise NetworkError(\n            f\"{what} must be a list of values, not ",
+      "rationale": "AUD-180, AUD-182. a dict of hosts is read as its keys, and paths given as a number raise TypeError out of the egress store's load"
+    },
+    {
+      "name": "RL2_paths_bypass_the_list_reader",
+      "path": "agent_substrate/netauth.py",
+      "find": "    for raw in _seq(paths, \"paths\"):\n",
+      "replace": "    for raw in paths:\n",
+      "rationale": "AUD-182. a number, a boolean or null in paths raises TypeError, and a dict is read as its keys"
+    },
+    {
+      "name": "RL3_a_dict_is_a_policy_match_field",
+      "path": "agent_substrate/policy.py",
+      "find": "    if not isinstance(values, (list, tuple)):\n        # A dict iterates its keys",
+      "replace": "    if False:\n        # A dict iterates its keys",
+      "rationale": "AUD-180. a rule's actions given as a dict match its keys, and the store replays the dict"
+    },
+    {
+      "name": "RL4_a_dict_is_a_rule_s_obligations",
+      "path": "agent_substrate/policy.py",
+      "find": "    if not isinstance(values, (list, tuple)):\n        raise PolicyError(\n            f\"rule {rule_id!r}: obligations must be a list of names, not \"",
+      "replace": "    if False:\n        raise PolicyError(\n            f\"rule {rule_id!r}: obligations must be a list of names, not \"",
+      "rationale": "AUD-180. obligations given as a dict are read as its keys"
+    },
+    {
+      "name": "RL5_a_message_s_recipients_are_taken_unchecked",
+      "path": "agent_substrate/agents.py",
+      "find": "    delivered = rec.get(\"delivered_to\", [])\n    if not isinstance(delivered, (list, tuple)) or not all(\n",
+      "replace": "    delivered = rec.get(\"delivered_to\", [])\n    if False and not all(\n",
+      "rationale": "AUD-181. a message's recipients given as a string are read as its characters"
+    },
+    {
+      "name": "RL6_a_recorded_escalation_s_options_are_taken_unchecked",
+      "path": "agent_substrate/agents.py",
+      "find": "    options = rec.get(\"options\", [])\n    if not isinstance(options, (list, tuple)) or not all(\n",
+      "replace": "    options = rec.get(\"options\", [])\n    if False and not all(\n",
+      "rationale": "AUD-181. a recorded escalation offering \"approve\" is replayed as seven options"
+    },
+    {
+      "name": "RL7_a_recorded_escalation_may_offer_one_option",
+      "path": "agent_substrate/agents.py",
+      "find": "    if len(set(options)) < 2:\n        raise EscalationError(\n            f\"escalation record offers",
+      "replace": "    if False:\n        raise EscalationError(\n            f\"escalation record offers",
+      "rationale": "AUD-181. a recorded escalation with one option or none is replayed, where escalate() refuses it"
+    },
+    {
+      "name": "RL8_escalate_takes_a_string_as_its_letters",
+      "path": "agent_substrate/agents.py",
+      "find": "        if not isinstance(options, (list, tuple)) or not all(\n",
+      "replace": "        if False and not all(\n",
+      "rationale": "AUD-181. escalate(options=\"approve\") offers the letters a, p, r, o, v and e"
+    },
+    {
+      "name": "RL9_the_second_reader_takes_any_option",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not all(isinstance(o, str) and o for o in options):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-181. the second reader holds an escalation offering [5, 6], which the directory refuses"
+    },
+    {
+      "name": "RL10_the_second_reader_takes_a_service_s_hosts_whole",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    hosts = rec.get(\"hosts\")\n    if not isinstance(hosts, list) or not hosts or not all(\n",
+      "replace": "    hosts = rec.get(\"hosts\") or ()\n    if False and not all(\n",
+      "rationale": "AUD-183. a service's hosts given as a string are held as its characters"
+    },
+    {
+      "name": "RL11_the_second_reader_takes_a_message_s_recipients",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    delivered = rec.get(\"delivered_to\", [])\n    if not isinstance(delivered, list) or not all(\n",
+      "replace": "    delivered = rec.get(\"delivered_to\", [])\n    if False and not all(\n",
+      "rationale": "AUD-181. the second reader holds a message whose recipients the directory refuses"
+    },
+    {
+      "name": "RL12_the_second_reader_takes_a_policy_s_rules_unread",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    why = _sub_rules_problem(doc.get(\"rules\"))\n",
+      "replace": "    why = \"\"\n",
+      "rationale": "AUD-183. a published rule whose fields the store refuses is held by the second reader"
+    }
+  ]
+}

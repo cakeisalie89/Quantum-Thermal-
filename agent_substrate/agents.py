@@ -365,6 +365,13 @@ def message_from_record(rec: dict) -> Message:
             f"message record carries unknown fields {sorted(unknown)}; "
             "refusing to project a message this version does not fully "
             "understand")
+    delivered = rec.get("delivered_to", [])
+    if not isinstance(delivered, (list, tuple)) or not all(
+            isinstance(i, str) and i for i in delivered):
+        # tuple() made a string its characters and a dict its keys
+        # (AUD-181).
+        raise MessageError(
+            "message record's delivered_to is not a list of instance ids")
     try:
         return Message(
             message_id=rec["message_id"],
@@ -373,7 +380,7 @@ def message_from_record(rec: dict) -> Message:
             subject=rec["subject"], body_digest=rec["body_digest"],
             sent_seq=rec.get("sent_seq", -1),
             in_reply_to=rec.get("in_reply_to"),
-            delivered_to=tuple(rec.get("delivered_to", ())))
+            delivered_to=tuple(delivered))
     except (KeyError, TypeError) as exc:
         raise MessageError(f"message record is malformed: {exc}") from exc
 
@@ -479,12 +486,28 @@ def escalation_from_record(rec: dict) -> Escalation:
             f"escalation record carries unknown fields {sorted(unknown)}; "
             "refusing to project an escalation this version does not fully "
             "understand")
+    # What escalate() refuses, refused on replay (AUD-181): options that are
+    # not a list of names, and fewer than two of them. tuple() made
+    # "approve" seven options, a dict its keys, and an answer was then
+    # checked against those.
+    options = rec.get("options", [])
+    if not isinstance(options, (list, tuple)) or not all(
+            isinstance(o, str) and o for o in options):
+        raise EscalationError(
+            "escalation record's options are not a list of non-empty "
+            "strings")
+    if len(set(options)) < 2:
+        raise EscalationError(
+            f"escalation record offers {len(set(options))} distinct "
+            "option(s); escalate() refuses fewer than two, and an answer "
+            "that cannot be checked against what was asked is not a "
+            "decision")
     try:
         return Escalation(
             escalation_id=rec["escalation_id"], task_id=rec["task_id"],
             question=rec["question"], raised_by=rec["raised_by"],
             state=EscalationState(rec.get("state", "OPEN")),
-            options=tuple(rec.get("options", ())),
+            options=tuple(options),
             answer=rec.get("answer"), answered_by=rec.get("answered_by"),
             answer_reason=rec.get("answer_reason", ""),
             raised_seq=rec.get("raised_seq", -1),
@@ -1242,6 +1265,13 @@ class AgentDirectory:
         """
         if not question.strip():
             raise EscalationError("an escalation must ask something")
+        if not isinstance(options, (list, tuple)) or not all(
+                isinstance(o, str) and o for o in options):
+            # A string offered its letters: "approve" became a, p, r, o, v
+            # and e (AUD-181).
+            raise EscalationError(
+                "an escalation's options are a list of non-empty strings, "
+                f"not {type(options).__name__}")
         opts = tuple(dict.fromkeys(options))
         if len(opts) < 2:
             raise EscalationError(

@@ -310,6 +310,10 @@ ALLOWED_IMPORTERS = {
     # scope or an identity's roles belong, refused by the readers that
     # read them, and a grant's scope read by its two readers alike.
     "tests/test_type_confusion.py",
+    # AUD-180 to AUD-183: a recorded list read as what it is -- an egress
+    # grant's, a contract's, a policy rule's, an escalation's and a
+    # message's -- by both readers of it.
+    "tests/test_recorded_lists.py",
 }
 
 #: THE FILE SET THIS CHECK ASKS ABOUT, and why it is not "tracked".

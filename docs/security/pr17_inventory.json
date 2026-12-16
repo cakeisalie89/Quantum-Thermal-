@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 683,
+   "ADDED": 685,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 247,
-   "MEDIUM": 382
+   "LOW": 248,
+   "MEDIUM": 383
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 157,
+   "assurance": 158,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 222,
+   "tests": 223,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 715
+  "files": 717
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -634,6 +634,7 @@
      "tests/test_proposal_ingress.py",
      "tests/test_prov_export.py",
      "tests/test_rc_counterfactuals.py",
+     "tests/test_recorded_lists.py",
      "tests/test_refused_fold.py",
      "tests/test_replay_origin_view.py",
      "tests/test_repo_content_audit.py",
@@ -778,6 +779,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/agent_toctou.json",
      "tools/mutations/multi_agent_research.json",
+     "tools/mutations/recorded_lists.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/type_confusion.json",
      "tools/mutations/unknown_actions.json"
@@ -802,6 +804,7 @@
      "tests/test_hostile_composition.py",
      "tests/test_proposal_crash_recovery.py",
      "tests/test_proposal_ingress.py",
+     "tests/test_recorded_lists.py",
      "tests/test_refused_fold.py",
      "tests/test_research_loop.py",
      "tests/test_role_authority.py",
@@ -1014,6 +1017,7 @@
      "tests/test_json_nesting.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_ingress.py",
+     "tests/test_recorded_lists.py",
      "tests/test_refused_fold.py",
      "tests/test_research_ledger.py",
      "tests/test_scheduler_replay_rules.py",
@@ -1307,6 +1311,7 @@
      "tests/test_proposal_crash_recovery.py",
      "tests/test_proposal_ingress.py",
      "tests/test_prov_export.py",
+     "tests/test_recorded_lists.py",
      "tests/test_refused_fold.py",
      "tests/test_replay_origin_view.py",
      "tests/test_research_ledger.py",
@@ -1868,6 +1873,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
      "tools/mutations/egress_perimeter.json",
+     "tools/mutations/recorded_lists.json",
      "tools/mutations/role_authority.json",
      "tools/mutations/second_reader_rules.json",
      "tools/mutations/t2_closure.json",
@@ -1887,6 +1893,7 @@
      "tests/test_egress_perimeter.py",
      "tests/test_governed_history.py",
      "tests/test_proposal_concurrency.py",
+     "tests/test_recorded_lists.py",
      "tests/test_refused_fold.py",
      "tests/test_repo_contract.py",
      "tests/test_role_authority.py",
@@ -1916,6 +1923,7 @@
      "tools/mutations/history_time.json",
      "tools/mutations/policy_binding.json",
      "tools/mutations/policy_semantics.json",
+     "tools/mutations/recorded_lists.json",
      "tools/mutations/role_authority.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/unknown_actions.json"
@@ -1957,6 +1965,7 @@
      "tests/test_policy_binding.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_crash_recovery.py",
+     "tests/test_recorded_lists.py",
      "tests/test_refused_fold.py",
      "tests/test_research_loop.py",
      "tests/test_role_authority.py",
@@ -2169,6 +2178,7 @@
      "tools/mutations/policy_binding.json",
      "tools/mutations/policy_semantics.json",
      "tools/mutations/proposal_ingress.json",
+     "tools/mutations/recorded_lists.json",
      "tools/mutations/replay_origin_view.json",
      "tools/mutations/research.json",
      "tools/mutations/resolution_bound.json",
@@ -2232,6 +2242,7 @@
      "tests/test_proposal_concurrency.py",
      "tests/test_proposal_crash_recovery.py",
      "tests/test_proposal_ingress.py",
+     "tests/test_recorded_lists.py",
      "tests/test_replay_origin_view.py",
      "tests/test_research_ledger.py",
      "tests/test_research_loop.py",
@@ -8641,6 +8652,23 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/test_recorded_lists.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": [
+     "tests/test_agent_substrate_isolation.py"
+    ]
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/test_refused_fold.py",
    "risk": "LOW",
    "runtime_dependencies": [
@@ -9981,6 +10009,7 @@
      "tests/test_agent_directory_records.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_grounding_bench.py",
+     "tests/test_recorded_lists.py",
      "tests/test_second_reader_rules.py"
     ]
    }
@@ -11741,6 +11770,19 @@
   {
    "change": "ADDED",
    "path": "tools/mutations/readiness.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/recorded_lists.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "assurance",

@@ -2533,6 +2533,13 @@ def _sub_message(ev, p: dict, out) -> None:
         _note(out, ev, f"message {mid!r} replies to {reply!r}, which was "
                        "never sent")
         return
+    delivered = rec.get("delivered_to", [])
+    if not isinstance(delivered, list) or not all(
+            isinstance(i, str) and i for i in delivered):
+        # Restated with the primary (AUD-181).
+        _note(out, ev, f"message {mid!r} lists who received it as something "
+                       "other than instance ids")
+        return
     out.messages[mid] = {**{k: rec.get(k) for k in _MSG_NAMED},
                          "sent_seq": ev.seq}
 
@@ -3115,6 +3122,32 @@ def _sub_priority(ev, p: dict, out) -> None:
     cur["priority"] = new
 
 
+def _sub_rules_problem(rules) -> str:
+    """Restated from the policy store's parse of a rule's lists (AUD-183):
+    each match field a non-empty list of non-empty strings, obligations
+    absent, null or a list of them. The rules were taken as recorded, so a
+    string the store refuses was held here. Empty when they hold."""
+    if rules is None:
+        return ""
+    if not isinstance(rules, list):
+        return "its rules are not a list"
+    for r in rules:
+        if not isinstance(r, dict):
+            return "a rule is not an object"
+        for f in ("actions", "subjects", "roles", "resources"):
+            v = r.get(f)
+            if not isinstance(v, list) or not v or not all(
+                    isinstance(x, str) and x for x in v):
+                return (f"rule {r.get('rule_id')!r}'s {f} are not a list of "
+                        "names")
+        ob = r.get("obligations")
+        if ob is not None and (not isinstance(ob, list) or not all(
+                isinstance(x, str) and x for x in ob)):
+            return (f"rule {r.get('rule_id')!r}'s obligations are not a list "
+                    "of names")
+    return ""
+
+
 def _sub_policy_publish(ev, p: dict, out) -> None:
     doc = p.get("document")
     if not isinstance(doc, dict):
@@ -3145,6 +3178,10 @@ def _sub_policy_publish(ev, p: dict, out) -> None:
         _note(out, ev, f"{ev.actor!r} publishes version "
                        f"{doc.get('version')!r} of {pid!r}, which "
                        f"{owner['by']!r} published")
+        return
+    why = _sub_rules_problem(doc.get("rules"))
+    if why:
+        _note(out, ev, f"policy {pid!r} version {version!r}: {why}")
         return
     versions.append({"version": version, "digest": p.get("policy_digest"),
                      "effective_seq": ev.seq,
@@ -3549,6 +3586,11 @@ def _sub_escalation(ev, p: dict, out) -> None:
     if not isinstance(options, (list, tuple)):
         _note(out, ev, f"escalation {eid!r} offers {type(options).__name__} "
                        "rather than a list of options")
+        return
+    if not all(isinstance(o, str) and o for o in options):
+        # Restated with the primary (AUD-181): an option is a name.
+        _note(out, ev, f"escalation {eid!r} offers an option that is not a "
+                       "non-empty string")
         return
     if len(set(options)) < _ESC_MIN_OPTIONS:
         _note(out, ev, f"escalation {eid!r} offers "
@@ -4343,6 +4385,15 @@ def _sub_service(ev, p: dict, out) -> None:
     if not isinstance(sid, str) or not sid:
         _note(out, ev, "network.service names no service_id")
         return
+    hosts = rec.get("hosts")
+    if not isinstance(hosts, list) or not hosts or not all(
+            isinstance(h, str) and h for h in hosts):
+        # Restated: the egress store refuses hosts that are not a list of
+        # names. tuple() made a string its characters and a dict its keys
+        # (AUD-183).
+        _note(out, ev, f"service {sid!r}'s hosts are not a list of host "
+                       "names")
+        return
     prior = out.services.get(sid)
     if prior is not None:
         if prior["digest"] != p.get("service_digest"):
@@ -4364,7 +4415,7 @@ def _sub_service(ev, p: dict, out) -> None:
                     return
     out.services[sid] = {
         "service_id": sid, "digest": p.get("service_digest"),
-        "hosts": tuple(rec.get("hosts") or ()),
+        "hosts": tuple(hosts),
         "quota_per_task": rec.get("quota_per_task"),
         "operations": tuple(sorted(
             f"{o.get('method')} {o.get('path')}"

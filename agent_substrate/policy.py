@@ -190,10 +190,12 @@ def _match_field(values, what: str) -> tuple:
         raise PolicyError(
             f"{what} must be a sequence of strings, not the bare string "
             f"{values!r}")
-    try:
-        items = list(values)
-    except TypeError as exc:
-        raise PolicyError(f"{what} is not iterable: {exc}") from exc
+    if not isinstance(values, (list, tuple)):
+        # A dict iterates its keys: refused like the string, or a rule
+        # matches names nobody listed (AUD-180).
+        raise PolicyError(
+            f"{what} must be a list of strings, not {type(values).__name__}")
+    items = list(values)
     # Type-check BEFORE sorting. ``sorted`` on a mixed list raises TypeError
     # about comparison, which names the wrong problem and sends whoever reads
     # it looking for an ordering bug.
@@ -281,11 +283,11 @@ def _obligations(values, effect: Effect, rule_id: str) -> tuple:
         raise PolicyError(
             f"rule {rule_id!r}: obligations must be a sequence of names, not "
             f"the bare string {values!r}")
-    try:
-        items = list(values)
-    except TypeError as exc:
+    if not isinstance(values, (list, tuple)):
         raise PolicyError(
-            f"rule {rule_id!r}: obligations is not iterable: {exc}") from exc
+            f"rule {rule_id!r}: obligations must be a list of names, not "
+            f"{type(values).__name__} (AUD-180)")
+    items = list(values)
     for v in items:
         if not isinstance(v, str) or not v:
             raise PolicyError(

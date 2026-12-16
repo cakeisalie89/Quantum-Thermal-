@@ -385,7 +385,10 @@ def _normalise_hosts(hosts) -> tuple:
 def _normalise_paths(paths) -> tuple:
     """Path prefixes, matched by component. ``()`` means the whole path."""
     out = set()
-    for raw in paths:
+    # Through _seq like every other list here: iterated bare, a number or
+    # null raised TypeError out of the grant's reader and the store's load
+    # (AUD-182), and a dict was read as its keys (AUD-180).
+    for raw in _seq(paths, "paths"):
         if not isinstance(raw, str) or not raw.startswith("/"):
             raise NetworkError(
                 f"path prefix {raw!r} must be an absolute path beginning '/'")
@@ -633,16 +636,21 @@ class EgressGrant:
 
 
 def _seq(value, what: str):
-    """A sequence, refusing the bare string that iterates character by
-    character."""
+    """A list or tuple of values, nothing else.
+
+    A bare string iterates character by character, and a dict by its keys:
+    neither is what a grant or a contract lists, and the dict was read as
+    its keys (AUD-180). A number or null is refused here too, in this
+    module's words rather than as TypeError (AUD-182).
+    """
     if isinstance(value, (str, bytes)):
         raise NetworkError(
             f"{what} must be a sequence of values, not the bare string "
             f"{value!r}; iterating it would produce one entry per character")
-    try:
-        return list(value)
-    except TypeError as exc:
-        raise NetworkError(f"{what} is not iterable: {exc}") from exc
+    if not isinstance(value, (list, tuple)):
+        raise NetworkError(
+            f"{what} must be a list of values, not {type(value).__name__}")
+    return list(value)
 
 
 def _lower_str(value, what: str, *, fold: bool = True) -> str:
