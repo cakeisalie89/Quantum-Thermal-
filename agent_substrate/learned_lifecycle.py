@@ -121,6 +121,12 @@ class LearnedLedger:
             raise LedgerError(f"not a learned-lifecycle document: "
                               f"{schema!r}")
         kind = KINDS[document["schema"]]
+        if not isinstance(depends_on, (list, tuple)):
+            # An iterator was spent by the links checked below, and the
+            # record was created depending on nothing (AUD-184).
+            raise LedgerError(
+                f"depends_on is a list of record ids, not "
+                f"{type(depends_on).__name__}")
         ups: dict[str, Any] = {}
         for rid in depends_on:
             rec = self.store.get(rid)

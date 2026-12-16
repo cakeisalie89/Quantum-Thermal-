@@ -190,6 +190,41 @@ def _binding_publishers(p, seq) -> list:
     return sorted(set(named))
 
 
+def _record_ids(value, what: str) -> tuple:
+    """A list of record ids, read as one (AUD-184).
+
+    The store iterated whatever it was given. A string iterates its
+    characters and a dict its keys, so dependencies "ab" were the records
+    'a' and 'b', and a dict was its keys; the second reader refuses both,
+    so the two readers disagreed. An iterator lasts one pass and the
+    writers made two: the existence check spent it, and the record was
+    written depending on nothing. Each entry is still asked whether it was
+    recorded, which an entry that is not a record id never was.
+    """
+    if not isinstance(value, (list, tuple)):
+        raise StoreError(
+            f"{what} are a list of record ids, not {type(value).__name__}")
+    return tuple(value)
+
+
+def _require_policy_id(value, where: str) -> None:
+    """A policy is named by a non-empty id, or not at all (AUD-185). I5
+    asks only whether a promotion names one, and the number 5 did."""
+    if value is not None and (not isinstance(value, str) or not value):
+        raise StoreError(
+            f"{where} names the policy {value!r}; a policy is named by a "
+            "non-empty id, or not at all")
+
+
+def _require_key(key) -> None:
+    """An idempotency key is a string, or absent (AUD-185), as the
+    scheduler holds its own: the snapshot sorts the keys, and a number
+    among strings does not sort."""
+    if key is not None and not isinstance(key, str):
+        raise StoreError(
+            f"an idempotency key is a string, not {type(key).__name__}")
+
+
 class AuthorityStore:
     """Live projection with transactional mutation through the log."""
 
@@ -523,11 +558,33 @@ class AuthorityStore:
             self._loaded_through, self._loaded_hash = ev.seq, ev.hash
             return
         key = p.get("idempotency_key")
+        if key is not None and not isinstance(key, str):
+            # A key is a string or nothing, as the scheduler holds its own
+            # on write and on replay (AUD-185). A number was kept, and the
+            # snapshot, which sorts the keys, then raised TypeError, and
+            # the state digest with it.
+            raise StoreError(
+                f"seq {ev.seq}: a {ev.action} record carries the "
+                f"idempotency key {key!r}; a key is a string")
         if key:
             self._applied_keys[key] = p.get("record_id", ev.target)
             self._key_requests[key] = _request(ev.action, ev.actor, p)
         if ev.action == ACT_CREATE:
             rid = p["record_id"]
+            # WHAT A RECORD IS NAMED BY, AND ITS KIND (AUD-185). create()
+            # names it by the event's target, which the log holds to a
+            # string; the payload's id was taken as it came. A number, a
+            # boolean or null named a record the snapshot could not sort
+            # among the others, and the snapshot, the state digest and the
+            # comparison with the second reader raised TypeError.
+            if not isinstance(rid, str) or not rid:
+                raise StoreError(
+                    f"seq {ev.seq}: a create names the record {rid!r}; a "
+                    "record id is a non-empty string")
+            if not isinstance(p["kind"], str) or not p["kind"]:
+                raise StoreError(
+                    f"seq {ev.seq}: {rid!r} is of kind {p['kind']!r}; a "
+                    "kind is a non-empty string, and roles are scoped by it")
             # A CREATE INTRODUCES A CLAIM. IT DOES NOT ASSERT A VERDICT.
             #
             # This read `state` from the payload, so a single appended line
@@ -572,7 +629,14 @@ class AuthorityStore:
                         f"seq {ev.seq}: {rid!r} was proposed by "
                         f"{ev.actor!r}: {refusal[0]}: {refusal[1]}. "
                         "Presence in the log is not authority.")
-            evidence = dict(p.get("evidence", {}))
+            evidence = p.get("evidence", {})
+            if not isinstance(evidence, dict):
+                # dict() made a list of pairs a mapping, which the second
+                # reader refuses (AUD-184).
+                raise StoreError(
+                    f"seq {ev.seq}: {rid!r} carries evidence that is not a "
+                    "mapping of names to digests")
+            evidence = dict(evidence)
             for k, v in evidence.items():
                 # FORM, not resolution: evidence may legitimately have been
                 # archived since, and requiring it to resolve here would turn
@@ -583,17 +647,20 @@ class AuthorityStore:
                         f"seq {ev.seq}: evidence {k!r} on {rid!r} is not a "
                         "sha256 digest, so what was cited could be altered "
                         "after the fact")
-            for dep in p.get("depends_on", ()):
+            deps = _record_ids(p.get("depends_on", []),
+                               f"seq {ev.seq}: {rid!r}'s dependencies")
+            for dep in deps:
                 if dep not in self._records:
                     raise StoreError(
                         f"seq {ev.seq}: {rid!r} depends on {dep!r}, which "
                         "nothing has recorded; a record may not depend on "
                         "something unrecorded")
+            _require_policy_id(p.get("policy_id"), f"seq {ev.seq}: {rid!r}")
             self._records[rid] = Record(
                 record_id=rid, kind=p["kind"], proposer=ev.actor,
                 state=INITIAL,
                 revision=1, evidence=evidence,
-                depends_on=tuple(p.get("depends_on", ())),
+                depends_on=deps,
                 policy_id=p.get("policy_id"),
                 created_seq=ev.seq, updated_seq=ev.seq)
         elif ev.action == ACT_TRANSITION:
@@ -634,6 +701,14 @@ class AuthorityStore:
                     f"record moves it from {claimed}. A transition whose "
                     "starting state the replay does not agree with was not "
                     "written through the gate.")
+            # A move names a policy by an id, and gives a reason as a string
+            # (AUD-185), as transition() writes them.
+            _require_policy_id(p.get("policy_id"), f"seq {ev.seq}: {rid!r}")
+            reason = p.get("stale_reason")
+            if reason is not None and not isinstance(reason, str):
+                raise StoreError(
+                    f"seq {ev.seq}: {rid!r} is given the stale reason "
+                    f"{reason!r}; a reason is a string")
             merged_evidence = {**cur.evidence, **p.get("evidence", {})}
             try:
                 check(TransitionRequest(
@@ -695,15 +770,22 @@ class AuthorityStore:
                     f"seq {ev.seq}: a dependency record names {rid!r}, which "
                     "was never created")
             cur = self._records[rid]
-            for dep in p["depends_on"]:
+            deps = _record_ids(p["depends_on"],
+                               f"seq {ev.seq}: {rid!r}'s new dependencies")
+            for dep in deps:
                 if dep not in self._records:
                     raise StoreError(
                         f"seq {ev.seq}: {rid!r} is made to depend on "
                         f"{dep!r}, which nothing has recorded; an "
                         "unsatisfiable dependency is one nothing will ever "
                         "resolve")
-            merged = tuple(dict.fromkeys(
-                cur.depends_on + tuple(p["depends_on"])))
+                if dep == rid:
+                    # add_dependency() refuses it, and the replay took it
+                    # (AUD-184).
+                    raise StoreError(
+                        f"seq {ev.seq}: {rid!r} is made to depend on "
+                        "itself, which add_dependency refuses")
+            merged = tuple(dict.fromkeys(cur.depends_on + deps))
             self._records[rid] = replace(
                 cur, depends_on=merged, revision=cur.revision + 1,
                 updated_seq=ev.seq)
@@ -1351,6 +1433,19 @@ class AuthorityStore:
                evidence: dict | None = None, depends_on: tuple = (),
                policy_id: str | None = None,
                idempotency_key: str | None = None) -> Record:
+        # THE FORM THE REPLAY READS, held before anything else (AUD-184,
+        # AUD-185): what this writes, the replay takes back. depends_on is
+        # read once, here; an iterator was spent by the existence check
+        # below, and the record written depending on nothing.
+        if not isinstance(record_id, str) or not record_id:
+            raise StoreError(
+                f"a record id is a non-empty string, not {record_id!r}")
+        if not isinstance(kind, str) or not kind:
+            raise StoreError(
+                f"{record_id!r}: a kind is a non-empty string, not {kind!r}")
+        _require_policy_id(policy_id, repr(record_id))
+        _require_key(idempotency_key)
+        depends_on = _record_ids(depends_on, f"{record_id!r}'s dependencies")
         # Read the log before deciding anything. Every check below is about
         # the state of the store, and this projection's copy of it is only
         # current until another process writes.
@@ -1432,6 +1527,13 @@ class AuthorityStore:
                    stale_reason: str | None = None,
                    idempotency_key: str | None = None) -> Record:
         """Authorize and commit a state transition."""
+        # The form the replay reads (AUD-185).
+        _require_policy_id(policy_id, repr(record_id))
+        if stale_reason is not None and not isinstance(stale_reason, str):
+            raise StoreError(
+                f"{record_id!r}: a stale reason is a string, not "
+                f"{type(stale_reason).__name__}")
+        _require_key(idempotency_key)
         self.catch_up()
         if idempotency_key:
             done_for = self._applied_keys.get(idempotency_key)
@@ -1713,6 +1815,10 @@ class AuthorityStore:
 
     def add_dependency(self, *, record_id: str, depends_on: tuple,
                        actor: str = "SYSTEM") -> Record:
+        # Read once (AUD-184): an iterator was spent by the checks below,
+        # and recorded as no dependency at all.
+        depends_on = _record_ids(depends_on,
+                                 f"{record_id!r}'s new dependencies")
         self.catch_up()
 
         def build():

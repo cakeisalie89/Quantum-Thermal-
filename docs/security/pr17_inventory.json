@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 685,
+   "ADDED": 687,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 248,
-   "MEDIUM": 383
+   "LOW": 249,
+   "MEDIUM": 384
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 158,
+   "assurance": 159,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 223,
+   "tests": 224,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 717
+  "files": 719
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -586,6 +586,7 @@
      "tests/test_authenticated_history.py",
      "tests/test_authorities_registry.py",
      "tests/test_authority_inventory.py",
+     "tests/test_authority_record_forms.py",
      "tests/test_checkpoint_recovery.py",
      "tests/test_claim_check.py",
      "tests/test_completion_matrix.py",
@@ -921,6 +922,7 @@
      "tests/test_agent_substrate_properties.py",
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
+     "tests/test_authority_record_forms.py",
      "tests/test_checkpoint_recovery.py",
      "tests/test_composed_campaigns.py",
      "tests/test_decision_proof.py",
@@ -1281,6 +1283,7 @@
      "tests/test_archive.py",
      "tests/test_audit_ledger.py",
      "tests/test_authenticated_history.py",
+     "tests/test_authority_record_forms.py",
      "tests/test_checkpoint_recovery.py",
      "tests/test_completion_matrix.py",
      "tests/test_composed_campaigns.py",
@@ -1391,6 +1394,7 @@
      "tests/test_agent_substrate.py",
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
+     "tests/test_authority_record_forms.py",
      "tests/test_checkpoint_recovery.py",
      "tests/test_completion_matrix.py",
      "tests/test_composed_campaigns.py",
@@ -1760,10 +1764,12 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/authority_record_forms.json",
      "tools/mutations/evidence_objects.json",
      "tools/mutations/neural_authority.json"
     ],
     "tests": [
+     "tests/test_authority_record_forms.py",
      "tests/test_completion_matrix.py",
      "tests/test_evidence_objects.py",
      "tests/test_neural_provenance.py"
@@ -2165,6 +2171,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/agent_substrate.json",
      "tools/mutations/authenticated_history.json",
+     "tools/mutations/authority_record_forms.json",
      "tools/mutations/composed_campaigns.json",
      "tools/mutations/decision_proof.json",
      "tools/mutations/egress_perimeter.json",
@@ -2216,6 +2223,7 @@
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
      "tests/test_authenticated_history.py",
+     "tests/test_authority_record_forms.py",
      "tests/test_completion_matrix.py",
      "tests/test_composed_campaigns.py",
      "tests/test_decided_appends.py",
@@ -2569,6 +2577,7 @@
      "tools/mutations/agent_incremental.json",
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/agent_substrate.json",
+     "tools/mutations/authority_record_forms.json",
      "tools/mutations/authority_result_rules.json",
      "tools/mutations/checkpoint_recovery.json",
      "tools/mutations/decided_appends.json",
@@ -2605,6 +2614,7 @@
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
      "tests/test_authenticated_history.py",
+     "tests/test_authority_record_forms.py",
      "tests/test_checkpoint_recovery.py",
      "tests/test_composed_campaigns.py",
      "tests/test_decided_appends.py",
@@ -4508,6 +4518,7 @@
      "tests/test_agent_retrieval.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_assurance_package.py",
+     "tests/test_authority_record_forms.py",
      "tests/test_backend_identity.py",
      "tests/test_claim_check.py",
      "tests/test_claim_hygiene.py",
@@ -7227,6 +7238,23 @@
     "findings": [],
     "mutation_specs": [],
     "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/test_authority_record_forms.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": [
+     "tests/test_agent_substrate_isolation.py"
+    ]
    }
   },
   {
@@ -10826,6 +10854,19 @@
   {
    "change": "ADDED",
    "path": "tools/mutations/authority_inventory.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/authority_record_forms.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "assurance",

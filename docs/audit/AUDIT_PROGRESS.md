@@ -12467,3 +12467,177 @@ reader.
 - About ten record readers still have no fuzz target, and README's account
   of fuzzing every parser and trust boundary is wider than that. Both are
   the next pass's.
+
+### Stage 5, sixty-fifth pass: an authority record read in the form its writers write it (AUD-184, AUD-185)
+
+The sixty-fourth pass left the authority store's replay of a record's
+dependencies and evidence probed and not fixed. This pass probes that
+replay, the store's three writers and the second reader with each field of
+an authority record given as another type: the dependencies and the
+evidence, and the record's id, kind and policy, a move's policy and stale
+reason, and a request's idempotency key. Two findings. The dependencies
+were read as any iterable, and the replay took two records its writers
+refuse (AUD-184). The id, kind, policy, stale reason and key were taken as
+recorded, and one record named by a number left the store unable to take
+its own snapshot (AUD-185).
+
+Hosted CI at 76b5e8f, the sixty-fourth pass's commit: 18 of its 42 check
+runs had completed by 07:35 on 16 December, each passed, the rest running
+when these records were written; Gate I is not claimed there yet. It is
+met at 3a65b2c, the sixty-third's, read at 06:42 on 16 December, and at
+c7c1851, 3257d16, f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97,
+2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857,
+f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264,
+0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc.
+
+**AUD-184 (P3), fixed.** The store's replay iterated a create's
+dependencies and a dependency record's, and `create()` and
+`add_dependency()` iterated their `depends_on` argument and then recorded
+`list()` of it.
+
+- A string iterated its characters: at 76b5e8f, a create whose
+  dependencies were 'ab' loaded as depending on the records 'a' and 'b'. A
+  dict iterated its keys. The second reader refused both, so the two
+  readers disagreed, and `compare()` reported the record present in one
+  and absent in the other.
+- An iterator was spent by the writers' existence check, so `list()` of
+  it was empty: given `iter(['a'])`, `create()` and `add_dependency()`
+  wrote the record depending on nothing. An invalidation of what it was
+  built on would not reach it. `LearnedLedger.register()` checked its
+  links over its `depends_on` and passed `tuple()` of what was left to
+  `create()`, the same loss one level up. No caller in the repository
+  passes an iterator.
+- `add_dependency()` refuses a record depending on itself, and both
+  replays took one.
+- The store's replay of a create took evidence given as a list of pairs,
+  which `dict()` made a mapping. The second reader refused it.
+
+`_record_ids` now takes a list or a tuple and nothing else. The replay of a
+create and of a dependency record, `create()` and `add_dependency()` read
+their dependencies through it, the writers once, before anything iterates
+them; `register()` takes a list or a tuple. The replay refuses a
+self-dependency and evidence that is not a mapping, and the second reader
+refuses the self-dependency.
+
+**AUD-185 (P2), fixed.** The replay of a create read the record's id from
+its payload. `create()` names a record by the event's target, which the
+log holds to a string, and nothing held the payload's.
+
+- The store's snapshot sorts the record ids and the idempotency keys. At
+  76b5e8f, a create named 5, true, 1.5 or null loaded, and `snapshot()`,
+  `state_digest()` and `compare()` then raised TypeError: '<' not
+  supported between instances of 'int' and 'str'. `checkpoint()` takes
+  the snapshot, so the store could not be checkpointed.
+- A create whose idempotency key was 5, beside records written with
+  string keys, did the same, and `create()` and `transition()` wrote such a
+  key themselves. The scheduler's writer and its replay both refuse a key
+  that is not a string.
+- A kind that was 5, `['claim']` or '', a policy that was 5, '' or
+  `['p']`, and a stale reason that was 5 were held by the store and by the
+  second reader alike, and `create()` and `transition()` wrote each of them
+  and a record named ''. I5 asks only whether a promotion names a policy,
+  and the policy 5 does.
+- The second reader also held a create with no kind, which the store
+  refuses.
+
+The replay of a create now requires an id and a kind that are non-empty
+strings and a policy that is a non-empty id or none; the replay of a move,
+a policy so named and a stale reason that is a string or none; and every
+authority record's idempotency key is a string or absent. `create()` and
+`transition()` refuse the same before they read the log, so nothing they
+write is refused by their own replay: each writer test asks that the log
+did not grow. The second reader restates each. Rated P2, as AUD-068 was
+for the scheduler: one appended record disables the store's snapshot, its
+checkpoint and its comparison with the second reader, though it grants no
+authority.
+
+**Before the fix.** At 76b5e8f, with this pass's test file on that
+commit's tree, 38 of its 40 tests failed, from 07:26:44 to 07:26:46 UTC on
+16 December:
+
+- 36 because the store's replay or a writer took the value it was given
+  (DID NOT RAISE StoreError);
+- one because `register()` took the iterator (DID NOT RAISE LedgerError);
+- one because the second reader held a create with no kind and noted
+  nothing.
+
+The two that passed are the controls: lists, tuples and a mapping written
+and read alike by both readers, and the writers' own records reloaded with
+their snapshot and state digest. On the same code, from 07:26:46 to
+07:26:47, a create named 5 or true loaded, and the store's snapshot, its
+state digest and `compare()` raised TypeError; a create keyed 5 beside the
+writer's string keys did the same.
+
+**Mutations.** A new specification, `authority_record_forms`, runs the
+new tests. Each of AF1 to AF27 drops one check this pass adds:
+
+- AF1 to AF4: the replay's reading of a create's and a dependency
+  record's list, its refusal of a self-dependency, and of evidence that is
+  not a mapping;
+- AF5 to AF10: the replay's checks of a record's id, kind and policy, a
+  move's policy and stale reason, and a key;
+- AF11 to AF19: the same checks in `create()`, `transition()` and
+  `add_dependency()`;
+- AF20: the shared list reader's type check;
+- AF21: the learned-model ledger's;
+- AF22 to AF27: the second reader's restatements.
+
+A pre-existing mutation, S41 in `agent_substrate.json`, named the line
+that checked a create's dependencies were recorded. This pass moved that
+check under the line reading the list, and S41 is re-anchored on the same
+check. The audit's paths name the new tests and the specification. The
+shard plan is re-emitted for 159 specifications, and the completion matrix
+counts them. The isolation test names the new test file among those
+allowed to import the substrate, and the dependency inventory counts it
+among the files that import pytest.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`authority_record_forms` was run whole and killed 27 of 27 in 122
+seconds, from 07:49:37 to 07:51:39 UTC on 16 December. Each was killed by
+the test written for it:
+
+- AF1, AF2 and AF20 by dependency lists given as a dict on replay;
+- AF3 and AF27 by the record made to depend on itself;
+- AF4 by the evidence given as pairs;
+- AF5 and AF22 by the record named 5;
+- AF6 and AF23 by the kind 5;
+- AF7, AF8, AF24 and AF26 by the policy 5, at a create and at a move;
+- AF9 by the stale reason 5;
+- AF10 and AF25 by the key 5 on replay;
+- AF11 to AF14 and AF16 to AF18 by the writer tests, which ask that
+  nothing reached the log;
+- AF15 and AF19 by `create()` and `add_dependency()` given 'ab';
+- AF21 by `register()` given an iterator.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the specification, verified by re-hashing.
+
+**Read.** Each was read at 76b5e8f, against the others:
+
+- `agent_substrate/store.py`: `_fold_one`'s idempotency key and its
+  create, transition and dependency branches; `snapshot`, `state_digest`,
+  `create`, `transition` and `add_dependency`;
+- `LearnedLedger.register` in `agent_substrate/learned_lifecycle.py`;
+- the scheduler's writer and replay of a job's id and key, which already
+  refused one that is not a string;
+- the second reader's `_create_refusal` and its `record.create`,
+  `record.transition` and `record.depend` branches.
+
+No other defect was found in what was read. A transition's evidence may
+carry annotations that are not digests, which `require_resolvable` allows
+by design; at a create every value must be a digest.
+
+**What is not established.**
+
+- A log already holding a record of the forms refused here no longer
+  loads. The one committed history, the assurance package's, holds none.
+- The second reader's restatement of the policy store was read and not
+  fixed here. It takes a publication's stated digest without checking it
+  against the document, takes a decision's digest the same way, and judges
+  a decision with no request against an empty one. The policy store
+  refuses all three. The policy store and the service registry compare a
+  document's digest with what they parse, not with the form they write, as
+  the egress store does for a grant.
+- About ten record readers still have no fuzz target, and README's account
+  of fuzzing every parser and trust boundary is wider than that. With the
+  policy restatement, they are the next pass's.

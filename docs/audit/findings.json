@@ -6022,6 +6022,93 @@
    "mutations": [
     "tools/mutations/recorded_lists.json: RL10, RL12"
    ]
+  },
+  {
+   "id": "AUD-184",
+   "title": "The authority store read a record's dependencies by iterating what it was given: a string as its characters, a dict as its keys, an iterator spent before it was recorded; and its replay took a record depending on itself and evidence given as pairs",
+   "severity": "P3",
+   "subsystem": "the authority store and the learned-model ledger",
+   "files": [
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "_record_ids; _fold_one, the create and dependency branches; create; add_dependency"
+    },
+    {
+     "path": "agent_substrate/learned_lifecycle.py",
+     "lines": "LearnedLedger.register"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct, the record.depend branch"
+    },
+    {
+     "path": "tests/test_authority_record_forms.py",
+     "lines": "the AUD-184 tests and their control"
+    }
+   ],
+   "behavior": "The store's replay iterated a create's p.get('depends_on', ()) and a dependency record's p['depends_on'], and create() and add_dependency() iterated their depends_on argument and then recorded list() of it. A string iterated its characters: a create whose dependencies were 'ab' depended on the records 'a' and 'b'. A dict iterated its keys. An iterator was spent by the writers' existence check, so list() of it was empty, and the record was written depending on nothing: an invalidation of what it was built on would not reach it. LearnedLedger.register() checked its links over its depends_on and passed tuple() of what was left to create(), the same loss one level up. The replay of a dependency record took one naming the record itself, which add_dependency() refuses, and the replay of a create took evidence given as a list of pairs, which dict() made a mapping. The second reader refused the string, the dict and the pairs at a create and a dependency record that was not a list, so the two readers disagreed on each; it took the self-dependency too.",
+   "invariant": "A record's dependencies are a list of record ids, read once and recorded as given, and its evidence a mapping; neither reader takes a dependency the writer refuses.",
+   "mechanism": "Readers and writers that iterate an argument without asking its type, and writers that iterate theirs twice. Found probing the authority store's replay with the list fields the sixty-fourth pass probed elsewhere.",
+   "reproduction": "the AUD-184 tests in tests/test_authority_record_forms.py, failing at 76b5e8f",
+   "observed": "At 76b5e8f, the store loaded a create whose dependencies were {'a': 1} as depending on 'a' and one whose dependencies were 'ab' as depending on 'a' and 'b', and a dependency record of either form; the second reader refused each, and compare() reported the record present in one reader and absent in the other. create() and add_dependency() took 'ab', {'a': 1} and iter(['a']), the last recorded with no dependency, and register() given an iterator over a recorded record created its record depending on nothing. A dependency record naming its own record was replayed by both readers, and a create whose evidence was a list of one pair by the store.",
+   "expected": "StoreError, or LedgerError from register(): a list of record ids, evidence as a mapping, and no record depending on itself; an anomaly from the second reader.",
+   "correction": "_record_ids takes a list or a tuple and nothing else. The replay of a create and of a dependency record, create() and add_dependency() read their dependencies through it, the writers once, before anything iterates them. register() takes a list or a tuple. The replay refuses a dependency of a record on itself and evidence that is not a mapping, and the second reader refuses the self-dependency.",
+   "regression_tests": [
+    "tests/test_authority_record_forms.py::test_dependencies_given_as_a_dict_or_a_string_are_refused_on_replay",
+    "tests/test_authority_record_forms.py::test_a_record_made_to_depend_on_itself_is_refused_by_both_readers",
+    "tests/test_authority_record_forms.py::test_evidence_given_as_pairs_is_refused_on_replay",
+    "tests/test_authority_record_forms.py::test_create_takes_its_dependencies_as_a_list",
+    "tests/test_authority_record_forms.py::test_add_dependency_takes_its_dependencies_as_a_list",
+    "tests/test_authority_record_forms.py::test_the_learned_ledger_reads_its_dependencies_once"
+   ],
+   "residual_risk": "A caller passing a set or a generator of dependencies is refused now; none in the repository does. Each entry is asked only whether it names a recorded record. A dependency on a record that is not canonical is legal, and canonical() decides it; a cycle through two or more records is legal too, and resolves to not canonical.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/authority_record_forms.json: AF1, AF2, AF3, AF4, AF15, AF19, AF20, AF21, AF27"
+   ]
+  },
+  {
+   "id": "AUD-185",
+   "title": "The authority store took a record's id, kind and policy, a move's policy and stale reason, and a request's idempotency key as recorded; a single record named by a number, or a single key that was a number, made its snapshot, its state digest and its comparison with the second reader raise TypeError",
+   "severity": "P2",
+   "subsystem": "the authority store",
+   "files": [
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "_require_policy_id, _require_key; _fold_one, the idempotency key and the create and transition branches; create; transition"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_create_refusal; reconstruct, the idempotency key and the record.transition branch"
+    },
+    {
+     "path": "tests/test_authority_record_forms.py",
+     "lines": "the AUD-185 tests and their control"
+    }
+   ],
+   "behavior": "The replay of a create read the record's id from its payload. create() names a record by the event's target, which the log holds to a string, and nothing held the payload's. The store's snapshot sorts the record ids and the idempotency keys, so a record named by 5, true, 1.5 or null among the others, or a key that was a number beside the writer's string keys, made snapshot() raise TypeError, and with it state_digest(), checkpoint() and compare() against the second reader. create() and transition() wrote such a key themselves; the scheduler's writer and its replay both refuse one. A kind that was a number, a list or empty, a policy that was a number, a list or empty, and a stale reason that was a number were held by the store and by the second reader alike, and create() and transition() wrote each of them and a record named ''. I5 asks only whether a promotion names a policy, and the policy 5 does. The second reader also held a create with no kind, which the store refuses.",
+   "invariant": "A record id and a kind are non-empty strings, a policy a non-empty id or none, a stale reason a string or none, and an idempotency key a string or none: on write, on replay and in the second reader.",
+   "mechanism": "A replay that read each field by name and asked nothing of its type, and writers that relied on the log to type the one field it types. Found when a probe's record named by 5 loaded and the store could not be snapshotted.",
+   "reproduction": "the AUD-185 tests in tests/test_authority_record_forms.py, failing at 76b5e8f",
+   "observed": "At 76b5e8f, a create named 5, true, 1.5 or null loaded, and snapshot(), state_digest() and compare() then raised TypeError: '<' not supported between instances of 'int' and 'str'. A create with the idempotency key 5, beside records written with string keys, loaded and its snapshot raised the same, and create(idempotency_key=5) wrote the key. Creates of kind 5, ['claim'] or '', naming the policy 5, '' or ['p'], and moves naming the policy 5 or giving the stale reason 5 were held by both readers; the second reader held a create with no kind. create() wrote a record named '' and each of those kinds and policies, and transition() each of those policies and reasons.",
+   "expected": "StoreError from the writers, before anything is written, and from the replay; an anomaly from the second reader.",
+   "correction": "The replay of a create requires an id and a kind that are non-empty strings and a policy that is a non-empty id or none; the replay of a move a policy so named and a stale reason that is a string or none; and every authority record's idempotency key is a string or absent. create() and transition() refuse the same before they read the log, so nothing they write is refused by their own replay. The second reader restates each.",
+   "regression_tests": [
+    "tests/test_authority_record_forms.py::test_a_record_named_by_anything_but_a_string_is_refused",
+    "tests/test_authority_record_forms.py::test_a_kind_that_is_not_a_name_is_refused_by_both_readers",
+    "tests/test_authority_record_forms.py::test_a_create_with_no_kind_is_refused_by_the_second_reader",
+    "tests/test_authority_record_forms.py::test_a_policy_that_is_not_an_id_is_refused_by_both_readers",
+    "tests/test_authority_record_forms.py::test_a_stale_reason_that_is_not_a_string_is_refused_by_both_readers",
+    "tests/test_authority_record_forms.py::test_an_idempotency_key_that_is_not_a_string_is_refused",
+    "tests/test_authority_record_forms.py::test_the_writers_refuse_what_the_replay_refuses"
+   ],
+   "residual_risk": "A log already holding such a record no longer loads; the one committed history, the assurance package's, holds none. A key given as '' is written and ignored, as before. A transition's evidence may still carry annotations that are not digests, which require_resolvable allows by design; at a create every value must be a digest.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/authority_record_forms.json: AF5 to AF14, AF16 to AF18, AF22 to AF26"
+   ]
   }
  ]
 }

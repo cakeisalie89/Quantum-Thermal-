@@ -37,7 +37,7 @@
    "version": "9.1.1",
    "dependency_class": "dev",
    "reason": "unified test execution",
-   "use": "tests/neural_support.py, tests/test_actor_authentication.py, tests/test_adversarial_controls.py (+186 more)",
+   "use": "tests/neural_support.py, tests/test_actor_authentication.py, tests/test_adversarial_controls.py (+187 more)",
    "behavior_sensitive": null,
    "version_authority": "uv.lock"
   },

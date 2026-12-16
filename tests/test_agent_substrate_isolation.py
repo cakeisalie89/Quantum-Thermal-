@@ -314,6 +314,10 @@ ALLOWED_IMPORTERS = {
     # grant's, a contract's, a policy rule's, an escalation's and a
     # message's -- by both readers of it.
     "tests/test_recorded_lists.py",
+    # AUD-184, AUD-185: an authority record read in the form its writers
+    # write it -- its dependencies, evidence, id, kind, policy, reason and
+    # key -- on write, on replay and by the second reader.
+    "tests/test_authority_record_forms.py",
 }
 
 #: THE FILE SET THIS CHECK ASKS ABOUT, and why it is not "tracked".

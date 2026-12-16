@@ -251,7 +251,11 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # A recorded list read as what it is, by both readers of it
                # (AUD-180 to AUD-183): the tests and their mutations.
                "tests/test_recorded_lists.py",
-               "tools/mutations/recorded_lists.json")
+               "tools/mutations/recorded_lists.json",
+               # An authority record read in the form its writers write it
+               # (AUD-184, AUD-185): the tests and their mutations.
+               "tests/test_authority_record_forms.py",
+               "tools/mutations/authority_record_forms.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

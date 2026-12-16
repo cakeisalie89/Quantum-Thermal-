@@ -286,8 +286,8 @@
     {
       "name": "S41_a_create_may_depend_on_something_unrecorded",
       "path": "agent_substrate/store.py",
-      "find": "            for dep in p.get(\"depends_on\", ()):\n                if dep not in self._records:",
-      "replace": "            for dep in p.get(\"depends_on\", ()):\n                if False:",
+      "find": "                               f\"seq {ev.seq}: {rid!r}'s dependencies\")\n            for dep in deps:\n                if dep not in self._records:",
+      "replace": "                               f\"seq {ev.seq}: {rid!r}'s dependencies\")\n            for dep in deps:\n                if False:",
       "rationale": "a record depends on something nothing will ever resolve"
     },
     {

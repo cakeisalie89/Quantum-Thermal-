@@ -212,6 +212,15 @@ def _create_refusal(p: dict, actor: str, recs: dict) -> str | None:
     and nowhere else -- and the second reader is the only reader of a log the
     store will not load.
     """
+    rid, kind, pid = p.get("record_id"), p.get("kind"), p.get("policy_id")
+    if not isinstance(rid, str) or not rid:
+        # Restated, AUD-185: the store refuses it, and could not snapshot
+        # a record named by a number among the others.
+        return "is named by something other than a non-empty string"
+    if not isinstance(kind, str) or not kind:
+        return f"is of kind {kind!r}; a kind is a non-empty string"
+    if pid is not None and (not isinstance(pid, str) or not pid):
+        return f"names the policy {pid!r}; a policy is named by an id"
     state = p.get("state", _AUTH_INITIAL)
     if state != _AUTH_INITIAL:
         return (f"is created directly in {state!r}; every state after "
@@ -1445,6 +1454,16 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
             out.foreign_events += 1
             continue
 
+        key = p.get("idempotency_key")
+        if (action in _AUTHORITY_ACTIONS and key is not None
+                and not isinstance(key, str)):
+            # Restated, AUD-185: the store refuses a key that is not a
+            # string; its snapshot could not sort one among the others.
+            out.anomalies.append(
+                f"seq {ev.seq}: {rid!r} carries the idempotency key "
+                f"{key!r}, which is not a string; not applied")
+            continue
+
         if action == "record.create":
             if rid in recs:
                 out.anomalies.append(
@@ -1486,6 +1505,16 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
             if cur is None:
                 out.anomalies.append(
                     f"seq {ev.seq}: transition for unknown record {rid!r}")
+                continue
+            pid, why = p.get("policy_id"), p.get("stale_reason")
+            if (pid is not None and (not isinstance(pid, str) or not pid)) \
+                    or (why is not None and not isinstance(why, str)):
+                # Restated, AUD-185: a move names a policy by an id and
+                # gives a stale reason as a string; the store refuses any
+                # other.
+                out.anomalies.append(
+                    f"seq {ev.seq}: {rid} is moved naming the policy "
+                    f"{pid!r} with the stale reason {why!r}; not applied")
                 continue
             src_claimed = p.get("src")
             if cur["state"] != src_claimed:
@@ -1628,6 +1657,12 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                     "depends_on; not applied")
                 continue
             deps = p["depends_on"]
+            if isinstance(deps, list) and rid in deps:
+                # Restated, AUD-184: add_dependency refuses it.
+                out.anomalies.append(
+                    f"seq {ev.seq}: {rid!r} is made to depend on itself; "
+                    "not applied")
+                continue
             unrecorded = ([d for d in deps if d not in recs]
                           if isinstance(deps, list) else [deps])
             if unrecorded:
