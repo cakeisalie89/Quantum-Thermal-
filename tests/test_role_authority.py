@@ -1003,3 +1003,127 @@ def test_a_grant_ending_mid_run_refuses_the_act_before_it_is_written(
         "a record was written for the refused act"
     _governed(live, reg).projection()                 # the history loads
     assert reconstruct_tasks(gov.log, roles=reg).unauthorized == []
+
+
+# ---- every refusal of a registry, snapshot or argument the reader cannot read
+# Each refusal below was reached by no test: deleting any one of them left
+# this file, the fuzz campaign and the history readers' suites green. The
+# registry is read from a file the deployment supplies, and from_bytes
+# promises a refusal, never a crash, for every way that file can be wrong;
+# a refusal turned into a TypeError or KeyError fails these tests as surely
+# as a malformed document believed.
+
+def _registry_doc(**header) -> dict:
+    doc = {"schema": R.SCHEMA, "registry_version": 1, "key_registry": None,
+           "grants": [BASE[0].to_entry()]}
+    doc.update(header)
+    return doc
+
+
+@pytest.mark.parametrize("entry", [
+    ["g-alice"],
+    {k: v for k, v in BASE[0].to_entry().items() if k != "may_delegate"},
+    {**BASE[0].to_entry(), "admin": True},
+])
+def test_a_grant_entry_of_another_shape_is_refused(entry):
+    with pytest.raises(R.RoleError, match="unreadable grant entry"):
+        R.RoleRegistry.from_document(_registry_doc(grants=[entry]))
+
+
+@pytest.mark.parametrize("change, match", [
+    ({"grant_id": ""}, "names its id"),
+    ({"grant_id": "g" * 257}, "names its id"),
+    ({"principal": ["alice"]}, "names its principal"),
+    ({"valid_until_seq": "9"}, "is a seq or null"),
+    ({"revoked_at_seq": True, "revocation_reason": "lost"},
+     "is a seq or null"),
+    ({"revoked_at_seq": 3, "revocation_reason": 7},
+     "a revocation reason is a string"),
+])
+def test_a_grant_field_of_another_type_is_refused(change, match):
+    entry = {**BASE[0].to_entry(), **change}
+    with pytest.raises(R.RoleError, match=match):
+        R.RoleRegistry.from_document(_registry_doc(grants=[entry]))
+
+
+@pytest.mark.parametrize("header, match", [
+    ({"registry_version": "1"}, "unreadable registry_version"),
+    ({"registry_version": True}, "unreadable registry_version"),
+    ({"key_registry": 5}, "key_registry is a digest or null"),
+    ({"grants": None}, "is a list of at most"),
+    ({"grants": 5}, "is a list of at most"),
+])
+def test_a_registry_header_of_another_type_is_refused(header, match):
+    with pytest.raises(R.RoleError, match=match):
+        R.RoleRegistry.from_document(_registry_doc(**header))
+
+
+@pytest.mark.parametrize("doc", [
+    [],
+    {"schema": "another/v1", "registry_version": 1, "key_registry": None,
+     "grants": []},
+    {"schema": R.SCHEMA, "registry_version": 1, "grants": []},
+])
+def test_a_document_that_is_not_a_role_registry_is_refused(doc):
+    # the schema name holds no character a pattern reads specially
+    with pytest.raises(R.RoleError, match=f"not a {R.SCHEMA} document"):
+        R.RoleRegistry.from_document(doc)
+
+
+def test_a_registry_file_that_is_not_json_is_refused():
+    with pytest.raises(R.RoleError, match="not a JSON document"):
+        R.RoleRegistry.from_bytes(b'{"schema": ')
+
+
+def test_a_registry_file_that_is_not_canonical_json_is_refused():
+    """JSON's parser takes NaN; the canonical form refuses it, and the
+    reader says so rather than raising."""
+    with pytest.raises(R.RoleError, match="not a canonical JSON document"):
+        R.RoleRegistry.from_bytes(b'{"schema": NaN}')
+
+
+def test_a_registry_built_in_code_takes_grants_up_to_its_bound():
+    with pytest.raises(R.RoleError, match="expected a RoleGrant"):
+        R.RoleRegistry([BASE[0].to_entry()])
+    many = [_g(f"g{i}", "alice", R.PROPOSER, ["kind:*"])
+            for i in range(R.MAX_GRANTS + 1)]
+    with pytest.raises(R.RoleError, match=f"at most {R.MAX_GRANTS} grants"):
+        R.RoleRegistry(many)
+    assert len(R.RoleRegistry(many[:-1]).grants()) == R.MAX_GRANTS
+
+
+def test_a_view_is_built_over_a_registry_only():
+    with pytest.raises(R.RoleError, match="expected a RoleRegistry"):
+        R.RoleView(_reg().to_document())
+
+
+def _row(**kw) -> dict:
+    return {"delegation_id": "d1", "parent": "g-vic", "delegator": "vic",
+            "principal": "bob", "role": R.VERIFIER, "scope": ["kind:note"],
+            "seq": 3, "valid_until_seq": None, "revoked_at_seq": None, **kw}
+
+
+def test_a_snapshot_the_view_cannot_read_is_refused_and_nothing_taken():
+    view = R.RoleView(_reg())
+    digest = view.registry.digest
+    for snap, match in (
+            ([], "role view is malformed"),
+            ({"registry": digest}, "role view is malformed"),
+            ({"registry": digest, "delegations": [], "extra": 1},
+             "role view is malformed"),
+            ({"registry": "0" * 64, "delegations": []},
+             "folded under role registry"),
+            ({"registry": digest, "delegations": None},
+             "delegations are malformed"),
+            ({"registry": digest, "delegations": [_row(), {"seq": 4}]},
+             "delegation is malformed"),
+            ({"registry": digest,
+              "delegations": [_row(role=R.POLICY_OWNER)]},
+             "delegation is malformed"),
+            ({"registry": digest, "delegations": [_row(seq=-1)]},
+             "delegation is malformed")):
+        with pytest.raises(R.RoleError, match=match):
+            view.restore(snap)
+        assert view.delegations == {}, snap
+    view.restore({"registry": digest, "delegations": [_row()]})
+    assert set(view.delegations) == {"d1"}

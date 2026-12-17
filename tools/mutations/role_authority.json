@@ -1,6 +1,6 @@
 {
  "title": "Who may hold a role: grants rooted outside the log, held live, on replay and by the second reader",
- "note": "AUD-011 and AUD-017. Each mutation removes one enforcement point of the role registry (agent_substrate/roles.py) or one of its rules: the authority store's checks on proposing and on each transition, live and on replay; the snapshot a reader holding other grants would restore; the policy, secret and egress issuers; the governed runner's checks where each record is written and on replay; the registry's lifecycle, scope and delegation rules; and the independent reader's restatement. tests/test_role_authority.py holds each. RR9 to RR17 attack AUD-117, the second reader's restatement of how a delegation and a revocation are read: a name of 1 to 256 characters, a scope of at most 256 entries, a revocation of exactly its fields, and, given the key registry the role registry is bound to, a principal that holds a key there.",
+ "note": "AUD-011 and AUD-017. Each mutation removes one enforcement point of the role registry (agent_substrate/roles.py) or one of its rules: the authority store's checks on proposing and on each transition, live and on replay; the snapshot a reader holding other grants would restore; the policy, secret and egress issuers; the governed runner's checks where each record is written and on replay; the registry's lifecycle, scope and delegation rules; and the independent reader's restatement. tests/test_role_authority.py holds each. RR9 to RR17 attack AUD-117, the second reader's restatement of how a delegation and a revocation are read: a name of 1 to 256 characters, a scope of at most 256 entries, a revocation of exactly its fields, and, given the key registry the role registry is bound to, a principal that holds a key there. RF1 to RF34 delete, one at a time, the 34 refusals of agent_substrate/roles.py that no specification reached (AUD-195): RF1 to RF17 the refusals of a registry, a snapshot or an argument the registry cannot read, which no test held; RF18 to RF30 refusals a test held and nothing deleted, RoleView.require's among them; RF31 to RF34 the refusals of a delegation or revocation the rules refuse, live and on replay.",
  "suites": [
   "tests/test_role_authority.py"
  ],
@@ -375,6 +375,244 @@
    "find": "    if _sci_json_digest(keys) != want or not isinstance(",
    "replace": "    if not isinstance(",
    "rationale": "AUD-117. The key registry this reader holds is taken for the one the role registry is bound to, whatever its digest: a principal holding a key in the bound one and not in this one is refused here and taken by the role delegations"
+  },
+  {
+   "name": "RF1_a_grant_entry_of_any_shape",
+   "path": "agent_substrate/roles.py",
+   "find": "    if not isinstance(entry, dict) or set(entry) != _GRANT_FIELDS:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a grant entry that is not an object of exactly its fields is read: a list or a missing field raises, an extra field is believed"
+  },
+  {
+   "name": "RF2_a_grant_of_any_id",
+   "path": "agent_substrate/roles.py",
+   "find": "    if not _is_name(gid):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a grant id that is not a name of 1 to 256 characters is taken"
+  },
+  {
+   "name": "RF3_a_grant_to_any_principal_value",
+   "path": "agent_substrate/roles.py",
+   "find": "    if not _is_name(entry[\"principal\"]):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a grant's principal that is not a name is taken"
+  },
+  {
+   "name": "RF4_an_end_or_revocation_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "        if entry[f] is not None and not _is_seq(entry[f]):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a grant's end or revocation that is not a seq is taken: a string raises, a boolean is believed"
+  },
+  {
+   "name": "RF5_a_revocation_reason_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "    if reason is not None and not _is_name(reason):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a revocation reason that is not a name is taken"
+  },
+  {
+   "name": "RF6_a_registry_built_from_anything",
+   "path": "agent_substrate/roles.py",
+   "find": "            if not isinstance(g, RoleGrant):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-195. a registry built in code from something other than grants raises rather than refusing"
+  },
+  {
+   "name": "RF7_a_registry_built_in_code_of_any_size",
+   "path": "agent_substrate/roles.py",
+   "find": "        if len(by_id) > MAX_GRANTS:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a registry built in code holds more than MAX_GRANTS grants"
+  },
+  {
+   "name": "RF8_a_document_that_is_not_canonical_read_on",
+   "path": "agent_substrate/roles.py",
+   "find": "            raise RoleError(\"the role registry is not a canonical JSON \"\n                            \"document\") from None\n",
+   "replace": "            pass\n",
+   "rationale": "AUD-195. a document the canonical form refuses is read on, and raises, rather than being refused"
+  },
+  {
+   "name": "RF9_a_registry_version_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "        if not isinstance(version, int) or isinstance(version, bool):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a registry_version that is not an integer is taken"
+  },
+  {
+   "name": "RF10_a_bound_key_registry_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "        if bound is not None and not _is_name(bound):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a key_registry that is neither a digest nor null is taken"
+  },
+  {
+   "name": "RF11_grants_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "        if not isinstance(entries, list) or len(entries) > MAX_GRANTS:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a grants field that is not a list raises rather than refusing"
+  },
+  {
+   "name": "RF12_a_view_over_anything",
+   "path": "agent_substrate/roles.py",
+   "find": "        if not isinstance(registry, RoleRegistry):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a role view is built over something other than a registry"
+  },
+  {
+   "name": "RF13_a_snapshot_view_of_any_shape",
+   "path": "agent_substrate/roles.py",
+   "find": "        if not isinstance(row, dict) or set(row) != {\"registry\",\n                                                     \"delegations\"}:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a snapshot's role view of another shape is read: a list or a missing field raises, an extra field is believed"
+  },
+  {
+   "name": "RF14_a_snapshot_under_another_registry_restored",
+   "path": "agent_substrate/roles.py",
+   "find": "        if row[\"registry\"] != self.registry.digest:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a snapshot folded under another role registry is restored by the view itself; the store's _foreign_roles is the only other check"
+  },
+  {
+   "name": "RF15_snapshot_delegations_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "        if not isinstance(rows, list):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. snapshot delegations that are not a list raise rather than refusing"
+  },
+  {
+   "name": "RF16_a_malformed_snapshot_delegation_passed_over",
+   "path": "agent_substrate/roles.py",
+   "find": "                raise RoleError(\n                    f\"a snapshot delegation is malformed: {exc}\") from None\n",
+   "replace": "                pass\n",
+   "rationale": "AUD-195. a snapshot delegation that cannot be built is passed over, and the one before it taken again"
+  },
+  {
+   "name": "RF17_a_snapshot_delegation_of_any_form",
+   "path": "agent_substrate/roles.py",
+   "find": "            if not (_is_name(d.delegation_id) and _is_name(d.principal)\n                    and _is_name(d.delegator) and d.role in DELEGABLE\n                    and _is_seq(d.seq)):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-195. a snapshot delegation naming a root role, or no seq, is restored"
+  },
+  {
+   "name": "RF18_a_scope_entry_outside_the_namespaces",
+   "path": "agent_substrate/roles.py",
+   "find": "    if not sep or ns not in NAMESPACES or not rest:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a scope entry outside the namespaces, or with nothing after its colon, is taken"
+  },
+  {
+   "name": "RF19_a_scope_of_any_size_or_type",
+   "path": "agent_substrate/roles.py",
+   "find": "    if (not isinstance(entries, (list, tuple)) or not entries\n            or len(entries) > _MAX_SCOPE):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a scope that is not a non-empty list of at most 256 entries is taken"
+  },
+  {
+   "name": "RF20_a_grant_of_any_role",
+   "path": "agent_substrate/roles.py",
+   "find": "    if entry[\"role\"] not in ROLES:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a grant of no defined role is taken"
+  },
+  {
+   "name": "RF21_a_start_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "    if not _is_seq(entry[\"valid_from_seq\"]):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a grant's valid_from_seq that is not a seq is taken"
+  },
+  {
+   "name": "RF22_may_delegate_of_any_type",
+   "path": "agent_substrate/roles.py",
+   "find": "    if not isinstance(entry[\"may_delegate\"], bool):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. may_delegate that is neither true nor false is taken"
+  },
+  {
+   "name": "RF23_a_grant_ending_before_it_begins",
+   "path": "agent_substrate/roles.py",
+   "find": "    if (g.valid_until_seq is not None\n            and g.valid_until_seq < g.valid_from_seq):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a grant that ends before it begins is taken"
+  },
+  {
+   "name": "RF24_a_revocation_without_where_or_why",
+   "path": "agent_substrate/roles.py",
+   "find": "    if (g.revoked_at_seq is None) != (g.revocation_reason is None):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. a revocation that names where without why, or why without where, is taken"
+  },
+  {
+   "name": "RF25_a_grant_registered_twice",
+   "path": "agent_substrate/roles.py",
+   "find": "            if g.grant_id in by_id:\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-195. a grant id registered twice keeps the later grant"
+  },
+  {
+   "name": "RF26_a_registry_against_another_key_registry",
+   "path": "agent_substrate/roles.py",
+   "find": "        if key_registry is not None and bound != key_registry:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a registry written against another key registry than the one the deployment pinned is read"
+  },
+  {
+   "name": "RF27_an_unprovisioned_production_registry",
+   "path": "agent_substrate/roles.py",
+   "find": "    if PRODUCTION_ROLES is None or PRODUCTION_ROLE_REGISTRY_DIGEST is None:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-195. the production registry is built while unprovisioned"
+  },
+  {
+   "name": "RF28_require_refuses_nothing",
+   "path": "agent_substrate/roles.py",
+   "find": "        raise RoleRefused(first[0], f\"{what}{first[1]}\")\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-195. RoleView.require, which every enforcing reader asks, raises nothing: every principal holds every role"
+  },
+  {
+   "name": "RF29_a_document_of_another_schema_read",
+   "path": "agent_substrate/roles.py",
+   "find": "        if (not isinstance(doc, dict) or set(doc) != _HEADER\n                or doc[\"schema\"] != SCHEMA):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-195. a document that is not a role registry is read as one, or raises"
+  },
+  {
+   "name": "RF30_a_file_that_is_not_json_read_on",
+   "path": "agent_substrate/roles.py",
+   "find": "            raise RoleError(\"the role registry is not a JSON document \"\n                            f\"({type(exc).__name__})\") from None\n",
+   "replace": "            pass\n",
+   "rationale": "AUD-195. a file that is not JSON is read on, and raises, rather than being refused"
+  },
+  {
+   "name": "RF31_a_refused_delegation_folded",
+   "path": "agent_substrate/roles.py",
+   "find": "            why = self.delegation_refusal(ev.actor, ev.payload, ev.seq)\n            if why is not None:\n                raise RoleError(f\"seq {ev.seq}: {why}\")\n",
+   "replace": "            why = self.delegation_refusal(ev.actor, ev.payload, ev.seq)\n",
+   "rationale": "AUD-195. a delegation the rules refuse is folded on replay"
+  },
+  {
+   "name": "RF32_a_refused_revocation_folded",
+   "path": "agent_substrate/roles.py",
+   "find": "            why = self.revocation_refusal(ev.actor, ev.payload, ev.seq)\n            if why is not None:\n                raise RoleError(f\"seq {ev.seq}: {why}\")\n",
+   "replace": "            why = self.revocation_refusal(ev.actor, ev.payload, ev.seq)\n",
+   "rationale": "AUD-195. a revocation the rules refuse is folded on replay"
+  },
+  {
+   "name": "RF33_a_refused_delegation_written",
+   "path": "agent_substrate/roles.py",
+   "find": "            why = self.view.delegation_refusal(actor, payload, head_seq + 1)\n            if why is not None:\n                raise RoleError(why)\n",
+   "replace": "            why = self.view.delegation_refusal(actor, payload, head_seq + 1)\n",
+   "rationale": "AUD-195. a delegation the rules refuse is written"
+  },
+  {
+   "name": "RF34_a_refused_revocation_written",
+   "path": "agent_substrate/roles.py",
+   "find": "            why = self.view.revocation_refusal(actor, payload, head_seq + 1)\n            if why is not None:\n                raise RoleError(why)\n",
+   "replace": "            why = self.view.revocation_refusal(actor, payload, head_seq + 1)\n",
+   "rationale": "AUD-195. a revocation the rules refuse is written"
   }
  ]
 }

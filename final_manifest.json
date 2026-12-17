@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 697697,
-      "sha256": "b94b65ddad1b375670cd9db2073b0cc00cc9fa0f3ba742419aa9ceac15acec9c"
+      "size_bytes": 703923,
+      "sha256": "98ec8408ee485119b23c7097f2ee7f63184fa8eec05be93ce1975a226fb5cf82"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 97441,
-      "sha256": "b54c81b3c740a3c4c6aebfaa57395fb152e824364a9687dac967ee6d8bfcd174"
+      "size_bytes": 97979,
+      "sha256": "83ec0e54f1f7114987564177c0af46c8b91e3ba71a4b14b25f9fec06d50c64d9"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 668605,
-      "sha256": "6e219012b9d2abe9cf3af968466fe340ec0f52088e17571b9ce99d3e918ce4c1"
+      "size_bytes": 674377,
+      "sha256": "18b08c9fe022b575e04fccf29a04ff90a3f17abe4246640c929736b4d0530d7f"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 745558,
-      "sha256": "9485cd082c3198735a3bd862163a85f84d56e386a084ce2f53320edbdb1c8fe9"
+      "size_bytes": 746083,
+      "sha256": "0b45aa41b47ff189589795a31a525293f2bdea7fdcc9315cd5d223516e1aa8f5"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "c1c33aa9691562deccc81f8b39336368dd748f06aadf9a418906fdc93fc909c7"
+      "sha256": "7e4926fb2dd0dbdf56728de866fad86dba87c4b25235515e67ca05ed9e39610a"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -2309,8 +2309,8 @@
     },
     {
       "filename": "tests/test_role_authority.py",
-      "size_bytes": 48617,
-      "sha256": "d02f64a1d27f8f2c0871b977493bcefc7251fcced20b725ae47b752a86dd9b4c"
+      "size_bytes": 53813,
+      "sha256": "e12b9713bda779f76e71da25916dd1a8b90e01ba99d5190e41e79b83cf3eaa2b"
     },
     {
       "filename": "tests/test_run_identity_backend.py",
@@ -3344,8 +3344,8 @@
     },
     {
       "filename": "tools/mutations/role_authority.json",
-      "size_bytes": 22079,
-      "sha256": "ff2340e617854734cde60a997bff7f7e8a28ddf535c1fa776caaf433ed1aed7d"
+      "size_bytes": 33836,
+      "sha256": "085160ac42c10e0ce1b2d772ae53aec4b3d892ded2e0b2c479cfbad6a6f17ed6"
     },
     {
       "filename": "tools/mutations/run_identity_backend.json",

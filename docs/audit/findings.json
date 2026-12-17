@@ -6471,6 +6471,50 @@
    "mutations": [
     "tools/mutations/neural_document.json: ND12 and ND13"
    ]
+  },
+  {
+   "id": "AUD-195",
+   "title": "Seventeen refusals of the role registry were held by no test, and 34 were deleted by no specification, among them the raise in RoleView.require that every enforcing reader asks",
+   "severity": "P3",
+   "subsystem": "the role registry",
+   "files": [
+    {
+     "path": "agent_substrate/roles.py",
+     "lines": "_grant, _check, RoleRegistry.__init__, from_document, from_bytes, RoleView.__init__, require, fold, restore, RoleDelegations"
+    },
+    {
+     "path": "tests/test_role_authority.py",
+     "lines": "the tests of AUD-195"
+    },
+    {
+     "path": "tools/mutations/role_authority.json",
+     "lines": "RF1 to RF34"
+    }
+   ],
+   "behavior": "agent_substrate/roles.py refuses a registry, a snapshot or an argument it cannot read with RoleError, and from_bytes promises a refusal, never a crash, for every way the registry file can be wrong. Seventeen of those refusals could each be deleted with the registry's own suite green, and with it the fuzz campaign, the type confusion, unknown action and signing seam suites, the suites of the history's writers, second readers and projections, and the assurance package, egress perimeter, governed research run and separate reads suites. Deleted, a grant entry of another shape, a grants field that is not a list, a snapshot view of another shape or a document the canonical form refuses raised TypeError, KeyError or UnboundLocalError instead; a boolean revocation, a string registry_version, a snapshot folded under another registry or a snapshot delegation of a root role was believed. And no specification deleted any of 34 refusals in roles.py: role_authority's 53 entries removed the checks where its callers ask, not the registry's own, and among the 34 is the final raise of RoleView.require, the question every enforcing reader asks. Deleted, every principal holds every role; the role suite catches it, and nothing ran the deletion.",
+   "invariant": "Every refusal of the role registry is deleted in turn by a specification whose suite fails without it.",
+   "mechanism": "The registry's tests were written as attacks beside controls (AUD-011, AUD-017): each takes a role without a grant. None fed the registry a document, snapshot or argument of the wrong shape, and the fuzz campaign's inputs reach only the header and the JSON parse. The specification deleted the enforcement points at their callers. Found by deleting, one at a time, each refusal of roles.py that no specification's anchor reaches (the measure of AUD-189) and running every suite that touches the registry against each.",
+   "reproduction": "the seventeen deletions, RF1 to RF17, against tests/test_role_authority.py at 7ad82a5: 0 of 17 killed; and the measure of tests/test_mutation_reach.py at 7ad82a5: 34 raise statements of roles.py reached by no specification",
+   "observed": "At 7ad82a5, none of the seventeen deletions was killed by the registry's suite; at 5b37c1a, with roles.py and its tests as they are at 7ad82a5, the fuzz, type confusion, unknown action and signing seam suites killed none of them, nor did the writers', the second readers', the projections', the assurance package's, the egress perimeter's, the governed research run's or the separate reads' suites. 645 of the 1,344 raise statements in agent_substrate/ were reached by no specification, 34 of them in roles.py.",
+   "expected": "Each refusal held by a test in the registry's own suite and deleted by its specification.",
+   "correction": "tests/test_role_authority.py now refuses, in the registry's own suite, a grant entry of another shape, a grant field of another type, a header field of another type, a document of another schema, a file that is not JSON, a document the canonical form refuses, a registry built in code from something other than grants or past its bound, a view over something other than a registry, and each way a snapshot's role view can be unreadable, with nothing taken from a refused snapshot; controls show the bound and the restore still take what they should. tools/mutations/role_authority.json deletes all 34 (RF1 to RF34), each killed. No refusal in roles.py is now reached by no specification; 611 of the 1,344 raise statements in agent_substrate/ still are, all in other modules.",
+   "regression_tests": [
+    "tests/test_role_authority.py::test_a_grant_entry_of_another_shape_is_refused",
+    "tests/test_role_authority.py::test_a_grant_field_of_another_type_is_refused",
+    "tests/test_role_authority.py::test_a_registry_header_of_another_type_is_refused",
+    "tests/test_role_authority.py::test_a_document_that_is_not_a_role_registry_is_refused",
+    "tests/test_role_authority.py::test_a_registry_file_that_is_not_json_is_refused",
+    "tests/test_role_authority.py::test_a_registry_file_that_is_not_canonical_json_is_refused",
+    "tests/test_role_authority.py::test_a_registry_built_in_code_takes_grants_up_to_its_bound",
+    "tests/test_role_authority.py::test_a_view_is_built_over_a_registry_only",
+    "tests/test_role_authority.py::test_a_snapshot_the_view_cannot_read_is_refused_and_nothing_taken"
+   ],
+   "residual_risk": "A deletion caught shows the refusal load-bearing for the inputs the tests feed it, not for every input. Four of the refusals stand behind another check on some path: the store asks _foreign_roles before restore; from_document's bound and the constructor's each refuse an over-large registry alone; and a principal that is not a name is refused by the key registry's names whenever one is bound. The tests hold each at its own boundary. The other modules' 611 unreached raises are not this pass's.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/role_authority.json: RF1 to RF34"
+   ]
   }
  ]
 }

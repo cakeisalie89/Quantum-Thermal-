@@ -1405,10 +1405,11 @@
    "findings": [
     "AUD-008",
     "AUD-050",
-    "AUD-055"
+    "AUD-055",
+    "AUD-195"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read; serialization probed for values JSON cannot tell apart (AUD-008); the docstring now says which; the AUD-050 change (the encoder's RecursionError is a CanonicalizationError) written and reviewed as a diff, with JN1 killed; the AUD-055 change (json_object, what a reader of evidence may take as an object) written and reviewed as a diff, with EO1 to EO3 killed",
+   "method": "every line read; serialization probed for values JSON cannot tell apart (AUD-008); the docstring now says which; the AUD-050 change (the encoder's RecursionError is a CanonicalizationError) written and reviewed as a diff, with JN1 killed; the AUD-055 change (json_object, what a reader of evidence may take as an object) written and reviewed as a diff, with EO1 to EO3 killed; at 7ad82a5 canonical_bytes' refusal of NaN and infinity read again against the role registry's refusal of a document it cannot digest (AUD-195)",
    "mode": "100644",
    "new_blob": "7f78aedb09bfdbb9ecb81c6d15597aab8d097b99",
    "note": "",
@@ -1883,10 +1884,11 @@
     "AUD-011",
     "AUD-012",
     "AUD-020",
-    "AUD-026"
+    "AUD-026",
+    "AUD-195"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read in session 3: key ids, the registry and its v1 and v2 documents, the key lifecycle, the attestation file and its crash ordering, signed_append and may_sign, authenticate(), Authenticator, begin_history, READER_COVERAGE; the audit's AUD-012 docstring change, its AUD-011 READER_COVERAGE entry and its archive-sealing READER_COVERAGE entry (Phase C) reviewed as diffs; begin_history's GOVERNED declaration (AUD-020) reviewed as a diff, with GH9 killed; the audit's Signing (AUD-021: the actor's own key, the registry's verdict on it at the seq, the attestation file the log's reader reads, and a handle built with one key per principal) written and reviewed as a diff, with SS2-SS8 killed; the audit's AUD-026 refusal (KeyRegistry refuses a key ed25519.public_key_problem names: not 32 bytes, not the canonical encoding of a point, or of small order) written and reviewed as a diff, with ED3 killed; at 741e456 production_registry's refusal and the VETTED provider rule read again against DEPLOYMENT.md's trust configuration",
+   "method": "every line read in session 3: key ids, the registry and its v1 and v2 documents, the key lifecycle, the attestation file and its crash ordering, signed_append and may_sign, authenticate(), Authenticator, begin_history, READER_COVERAGE; the audit's AUD-012 docstring change, its AUD-011 READER_COVERAGE entry and its archive-sealing READER_COVERAGE entry (Phase C) reviewed as diffs; begin_history's GOVERNED declaration (AUD-020) reviewed as a diff, with GH9 killed; the audit's Signing (AUD-021: the actor's own key, the registry's verdict on it at the seq, the attestation file the log's reader reads, and a handle built with one key per principal) written and reviewed as a diff, with SS2-SS8 killed; the audit's AUD-026 refusal (KeyRegistry refuses a key ed25519.public_key_problem names: not 32 bytes, not the canonical encoding of a point, or of small order) written and reviewed as a diff, with ED3 killed; at 741e456 production_registry's refusal and the VETTED provider rule read again against DEPLOYMENT.md's trust configuration; at 7ad82a5 registry_digest read again against the role registry's pinned digest and its refusal of a non-canonical document (AUD-195)",
    "mode": "100644",
    "new_blob": "34ebeb03556c3f9112647bb5216fd590c8e246fe",
    "note": "",
@@ -2251,10 +2253,11 @@
     "AUD-102",
     "AUD-184",
     "AUD-185",
-    "AUD-191"
+    "AUD-191",
+    "AUD-195"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at the baseline blob in session 1; the audit's changes (AUD-003, AUD-004, AUD-006, AUD-007, AUD-015, and in session 4 the AUD-011 role checks on create, on each transition, on the policy fold and on the snapshot) reviewed as diffs with regression tests and killed mutations; the binding to its log's role registry (roles.enforced, AUD-020) reviewed as a diff, with GH7 and GH8 killed; the AUD-050 change (the snapshot's handler) written and reviewed as a diff, with JN16 killed; at fe3f9c3 (blob b7979c5) catch_up, the fold, load, create and transition read again, for what a writer behind the log decides: AUD-098 found in create and transition; the correction written and reviewed as a diff, and every entry on the store in every spec run; at 82ebae2 (blob 40ebe5b) read again: the projection's fields, load, catch_up, _fold_new, _append_decided, the fold, snapshot, _restore, load_from, canonical, create, transition, the policy binding and add_dependency, for what a writer behind the log decides and what a spent idempotency key answers: AUD-102 found in create and transition; its correction written and reviewed as a diff, and every entry on the store in every spec run; at 76b5e8f (blob 035c450) _fold_one's idempotency key and its create, transition and dependency branches, snapshot, state_digest, create, transition and add_dependency read again against the form the writers write: AUD-184 found in the dependency lists and the create's evidence, AUD-185 in the record's id, kind, policy, stale reason and key; the corrections (_record_ids, _require_policy_id, _require_key and the checks that use them) written by the audit and reviewed as a diff; at 5b37c1a the order of checks in transition read again: the gate before the role view (AUD-191); at 741e456 recover's report, its mode and healthy, read again against DEPLOYMENT.md's monitoring; at b3f3568 the learned refusal on every edge, read again against NEURAL_SUBSTRATE.md",
+   "method": "every line read at the baseline blob in session 1; the audit's changes (AUD-003, AUD-004, AUD-006, AUD-007, AUD-015, and in session 4 the AUD-011 role checks on create, on each transition, on the policy fold and on the snapshot) reviewed as diffs with regression tests and killed mutations; the binding to its log's role registry (roles.enforced, AUD-020) reviewed as a diff, with GH7 and GH8 killed; the AUD-050 change (the snapshot's handler) written and reviewed as a diff, with JN16 killed; at fe3f9c3 (blob b7979c5) catch_up, the fold, load, create and transition read again, for what a writer behind the log decides: AUD-098 found in create and transition; the correction written and reviewed as a diff, and every entry on the store in every spec run; at 82ebae2 (blob 40ebe5b) read again: the projection's fields, load, catch_up, _fold_new, _append_decided, the fold, snapshot, _restore, load_from, canonical, create, transition, the policy binding and add_dependency, for what a writer behind the log decides and what a spent idempotency key answers: AUD-102 found in create and transition; its correction written and reviewed as a diff, and every entry on the store in every spec run; at 76b5e8f (blob 035c450) _fold_one's idempotency key and its create, transition and dependency branches, snapshot, state_digest, create, transition and add_dependency read again against the form the writers write: AUD-184 found in the dependency lists and the create's evidence, AUD-185 in the record's id, kind, policy, stale reason and key; the corrections (_record_ids, _require_policy_id, _require_key and the checks that use them) written by the audit and reviewed as a diff; at 5b37c1a the order of checks in transition read again: the gate before the role view (AUD-191); at 741e456 recover's report, its mode and healthy, read again against DEPLOYMENT.md's monitoring; at b3f3568 the learned refusal on every edge, read again against NEURAL_SUBSTRATE.md; at 7ad82a5 load_from's _foreign_roles before the restore of a snapshot's role view, and the restore's wrapping of RoleError, read again against roles.py's own refusal of a foreign snapshot (AUD-195)",
    "mode": "100644",
    "new_blob": "74b94755eedce665a8b826bc4bed4d3215b512b9",
    "note": "",

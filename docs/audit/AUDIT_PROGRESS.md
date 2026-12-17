@@ -13388,3 +13388,113 @@ No other defect was found in what was read. Observations, not changed:
   against them were running outside this pass's tree when these records
   were written; what they find, and the tests and mutations that calls
   for, are the next pass's.
+
+### Stage 5, seventy-first pass: every refusal of the role registry held and deleted in turn (AUD-195)
+
+The sixty-ninth pass deleted, outside its tree, each of the 30 refusals
+of the role registry that no specification reached. It left to the next
+pass which of them were load-bearing, and the seventieth recorded that it
+had not taken them up. This pass does: it runs the remaining suites
+against the deletions, writes a test for each refusal no test held, and
+adds every refusal of `agent_substrate/roles.py` to the registry's
+specification. One finding (AUD-195).
+
+Hosted CI at 7ad82a5, the seventieth pass's commit: 27 of its 42 check
+runs had completed by 02:21 on 17 December, each passed, container-verify
+among them, its pull of the base image served this time; the rest were
+running when these records were written, and Gate I is not claimed there
+yet. It is met at 741e456, the sixty-eighth's, read at 22:59 on 16
+December, and at 5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c, c7c1851,
+3257d16, f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6,
+cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f,
+06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231,
+66701fb, 8da72a5 and 27e95ec. It is not met at 7807fdc, nor at b3f3568,
+the sixty-ninth's, whose container-verify Docker Hub refused twice, as the
+seventieth pass recorded.
+
+**AUD-195 (P3), fixed.** `roles.py` refuses a registry, a snapshot or an
+argument it cannot read with `RoleError`, and `from_bytes` promises a
+refusal, never a crash, for every way the registry file can be wrong. Of
+the 30 refusals no specification reached:
+
+- eleven were killed by the registry's own suite when deleted, and two
+  only by the fuzz campaign;
+- seventeen survived every suite they were run against: the registry's
+  own with the fuzz campaign and the type confusion, unknown action and
+  signing seam suites (the first group, at 5b37c1a); the checkpoint,
+  second reader and task projection suites (the second, 0 of 19); and
+  the writers', authenticated history's and governed history's suites
+  (the third, 0 of 19, from 23:06 on 16 December to 00:03 on the 17th).
+  The assurance package, egress perimeter, governed research run and
+  separate reads suites, the fourth group, killed none of the 19 either,
+  from 01:32 to 02:28 on the 17th.
+
+Deleted, a grant entry of another shape, a grants field that is not a
+list, a snapshot view of another shape or a document the canonical form
+refuses raised `TypeError`, `KeyError` or `UnboundLocalError` instead of
+refusing. A boolean revocation, a string `registry_version`, a snapshot
+folded under another registry or a snapshot delegation of a root role
+was believed.
+
+No specification deleted any of 34 refusals in `roles.py`: the 30, and
+four more where a delegation or a revocation the rules refuse is refused,
+live and on replay. `role_authority`'s 53 entries removed the checks
+where the registry's callers ask, not the registry's own. Among the 34 is
+the final raise of `RoleView.require`, the question every enforcing
+reader asks: deleted, every principal holds every role. The role suite
+catches that deletion, but nothing ran it.
+
+The registry's own suite, `tests/test_role_authority.py`, now refuses:
+
+- a grant entry of another shape, and a grant field of another type;
+- a header field of another type, a document of another schema, a file
+  that is not JSON, and a document the canonical form refuses;
+- a registry built in code from something other than grants, or past its
+  bound, with a control at the bound;
+- a view over something other than a registry;
+- each way a snapshot's role view can be unreadable, with nothing taken
+  from a refused snapshot and a control that a readable one is restored.
+
+`tools/mutations/role_authority.json` deletes all 34, RF1 to RF34: RF1 to
+RF17 the refusals no test held, RF18 to RF30 those a test held and
+nothing deleted, `RoleView.require`'s among them, and RF31 to RF34 the
+refusals of a delegation or revocation the rules refuse. No refusal in
+`roles.py` is now reached by no specification. Across `agent_substrate/`,
+611 of the 1,344 raise statements still are, all in other modules.
+
+**Before the tests.** At 7ad82a5, the seventeen deletions RF1 to RF17
+were run against the registry's suite as it stood there, from 01:36:43 to
+01:38:57 UTC on 17 December: none was killed. With this pass's tests on
+the same tree, the seventeen were killed, 17 of 17, from 01:34:25 to
+01:36:36, and RF18 to RF34 from 01:41:19 to 01:42:37, each by the test
+that holds it. The measure of `tests/test_mutation_reach.py` found 645 of
+the 1,344 raise statements in `agent_substrate/` reached by no
+specification at 7ad82a5, 34 of them in `roles.py`; on this pass's tree
+it finds 611, none in `roles.py`.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`role_authority` was run whole and killed 87 of 87, from 01:54:32 to
+02:00:47 UTC on 17 December: its 53 earlier entries and RF1 to RF34.
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the specification, verified by re-hashing.
+
+**Read.** `roles.py` is the audit's own file (AUD-011, AUD-017), so its
+reading here is not counted as review. The store's restore path was read
+again at 7ad82a5: `load_from` asks `_foreign_roles` before it restores a
+snapshot's role view. So were the canonical form's refusal of NaN, which
+`from_document` relies on, and `registry_digest`.
+
+**What is not established.**
+
+- A deletion caught shows the refusal load-bearing for the inputs the
+  tests feed it, not for every input.
+- Four refusals stand behind another check on some path: the store asks
+  `_foreign_roles` before `restore`; `from_document`'s bound and the
+  constructor's each refuse an over-large registry alone; and a principal
+  that is not a name is refused by the key registry's names whenever one
+  is bound. The tests hold each at its own boundary.
+- The 611 raise statements no specification reaches are in other
+  modules, and are not this pass's.
+- container-verify stays red at the sixty-ninth pass's commit until the
+  owner runs it again. At the seventieth's it passed, its pull of the
+  base image served.
