@@ -2,7 +2,7 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "b7bd2d4e35a435c7adc368b818572edf605d36371abbf9c42c57211e5a4a2b01",
+  "entries_digest": "21ddde4fe413cde4e056a1e3b8fa91e7071e7973baaded00640a06782c37826b",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
@@ -26,7 +26,7 @@
     },
     {
       "path": "HARNESS_STATUS.md",
-      "sha256": "23ae9fa1fc7b6ecdd98c0732a5d388556a55ee0d9ce66353fdfb57300777e179"
+      "sha256": "af4a7c2252a65cc49f1e42c9ec0c58d7963f57f35151d1c10ed5abcf0fd76f41"
     },
     {
       "path": "HDF5_DATA_MODEL.md",
@@ -42,7 +42,7 @@
     },
     {
       "path": "NEURAL_SUBSTRATE.md",
-      "sha256": "344d11c63502bc3182d8e68c60ee0cd87a6314a865ecdd8723af1c66646e34d1"
+      "sha256": "ea019a806849adc8cc14a2cde2c4f77f2a371ff022e1e04a88b3f4e887e3da48"
     },
     {
       "path": "README.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "4130c68e8a4da538a5525f3a07585fc820889dc40d293f263de4d93df7103fdc"
+      "sha256": "b94b65ddad1b375670cd9db2073b0cc00cc9fa0f3ba742419aa9ceac15acec9c"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "401c9147630bd6f9a5dd52c82db9f9f7403734b39ade34cb23fed734f72657b3"
+      "sha256": "b54c81b3c740a3c4c6aebfaa57395fb152e824364a9687dac967ee6d8bfcd174"
     },
     {
       "path": "docs/formal/README.md",
@@ -110,7 +110,7 @@
     },
     {
       "path": "docs/neural/ROADMAP.md",
-      "sha256": "624ddc29442047fdf8059138ca66d324f752ed093d8481804484106077fe1a1d"
+      "sha256": "08578e316e4a8e8b6a2499805ddd3af325cd37397440754f617742a22453a39c"
     },
     {
       "path": "docs/research/CLAIM_CHECK.md",

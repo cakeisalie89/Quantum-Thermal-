@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 694,
+   "ADDED": 696,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 252,
-   "MEDIUM": 388
+   "LOW": 253,
+   "MEDIUM": 389
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 163,
+   "assurance": 164,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 227,
+   "tests": 228,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 726
+  "files": 728
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -366,10 +366,13 @@
    "trust_boundary": "documentation and configuration",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_document.json"
+    ],
     "tests": [
      "tests/test_agent_authority_boundaries.py",
-     "tests/test_claim_hygiene.py"
+     "tests/test_claim_hygiene.py",
+     "tests/test_neural_document.py"
     ]
    }
   },
@@ -440,6 +443,7 @@
     "mutation_specs": [],
     "tests": [
      "tests/test_claim_hygiene.py",
+     "tests/test_neural_document.py",
      "tests/test_neural_evidence.py"
     ]
    }
@@ -3534,7 +3538,9 @@
    "trust_boundary": "learned-model evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_document.json"
+    ],
     "tests": []
    }
   },
@@ -3673,6 +3679,7 @@
     "tests": [
      "tests/test_claim_hygiene.py",
      "tests/test_container_manifest_coverage.py",
+     "tests/test_neural_document.py",
      "tests/test_neural_reidentification.py"
     ]
    }
@@ -3686,9 +3693,12 @@
    "trust_boundary": "learned-model evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_document.json"
+    ],
     "tests": [
-     "tests/test_claim_hygiene.py"
+     "tests/test_claim_hygiene.py",
+     "tests/test_neural_document.py"
     ]
    }
   },
@@ -3701,9 +3711,12 @@
    "trust_boundary": "learned-model evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_document.json"
+    ],
     "tests": [
-     "tests/test_claim_hygiene.py"
+     "tests/test_claim_hygiene.py",
+     "tests/test_neural_document.py"
     ]
    }
   },
@@ -3757,7 +3770,8 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
-     "tests/test_claim_hygiene.py"
+     "tests/test_claim_hygiene.py",
+     "tests/test_neural_document.py"
     ]
    }
   },
@@ -3770,9 +3784,12 @@
    "trust_boundary": "learned-model evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/neural_document.json"
+    ],
     "tests": [
-     "tests/test_claim_hygiene.py"
+     "tests/test_claim_hygiene.py",
+     "tests/test_neural_document.py"
     ]
    }
   },
@@ -3802,7 +3819,8 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
-     "tests/test_claim_hygiene.py"
+     "tests/test_claim_hygiene.py",
+     "tests/test_neural_document.py"
     ]
    }
   },
@@ -8399,6 +8417,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/test_neural_document.py",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/test_neural_evidence.py",
    "risk": "LOW",
    "runtime_dependencies": [
@@ -11734,6 +11765,19 @@
   {
    "change": "ADDED",
    "path": "tools/mutations/neural_authority.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tools/mutations/neural_document.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "assurance",

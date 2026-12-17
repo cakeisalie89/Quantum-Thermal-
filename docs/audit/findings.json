@@ -6403,6 +6403,74 @@
    "mutations": [
     "tools/mutations/deployment_contract.json: DC1 to DC4"
    ]
+  },
+  {
+   "id": "AUD-193",
+   "title": "NEURAL_SUBSTRATE.md named a source commit no development record holds, derived its routed traffic short of its figure, named a constraint the evaluation report does not have, and cited the readiness record for a check it does not make",
+   "severity": "P3",
+   "subsystem": "the learned-model substrate's account",
+   "files": [
+    {
+     "path": "NEURAL_SUBSTRATE.md",
+     "lines": "Estimates (not measurements); The development result; Distributed readiness"
+    },
+    {
+     "path": "tests/test_neural_document.py",
+     "lines": "commit_problems, invariant_problems, readiness_problems, routed_problems, and the tests of AUD-193"
+    }
+   ],
+   "behavior": "NEURAL_SUBSTRATE.md quotes the committed learned-model evidence by hand. Its development result said the evidence was generated at commit 8ee1e5b, recorded as source_commit in every manifest; since the re-identification no record holds it: the dataset manifest and all 3,456 samples record 77a993a, the training, checkpoint and resume records b916f24, and the two model manifests 9d2b14e. Its estimates derived the ~22 MB of routed traffic per token as 12 experts x 8192 x 2 bytes, there and back, over 64 layers, which is 25,165,824 bytes; the manifest's 22,020,096 counts only the 7/8 of routed choices whose expert sits on another device of the 8-way group. It said `bounded` holds on the test split: the evaluation report has no constraint of that name; its coverage_bounded holds, while inventory_within_capacity, which the report sources to the same declared invariant, fails on 86 of 476. And it listed activation checkpointing among what agrees with its single-device original in docs/neural/distributed_readiness.json, which makes no such check; the evidence is a single-device test.",
+   "invariant": "Every commit, number, name and citation NEURAL_SUBSTRATE.md quotes from the committed evidence is the evidence's.",
+   "mechanism": "The document is written by hand, where SCIENTIFIC_AI_STATUS.md, which reports the same evidence, is generated and compared by tools/neural.py verify. The re-identification regenerated the dataset and retrained the member without moving it, and nothing held its numbers, names or citations to the evidence. Found reading the document in full against the evidence and the code it names.",
+   "reproduction": "tests/test_neural_document.py::test_the_development_result_names_the_commits_its_evidence_records, tests/test_neural_document.py::test_every_invariant_the_document_names_is_the_reports, tests/test_neural_document.py::test_every_check_cited_to_the_readiness_record_is_in_it and tests/test_neural_document.py::test_the_routed_traffic_derivation_gives_the_manifests_figure, failing at b3f3568",
+   "observed": "At b3f3568 the four failed: the development result named 8ee1e5b, which no development record holds, and neither 77a993a nor b916f24, which they do; the derivation gave 25,165,824 bytes against the manifest's 22,020,096; `bounded` is not a constraint of the report; and no check in the readiness record is activation checkpointing.",
+   "expected": "The commits the records hold, a derivation that gives its figure, the constraint by the report's name, and each check cited to the record that makes it.",
+   "correction": "The development result now says each record names the commit it was generated at as source_commit: the dataset and every sample 77a993a, the training and checkpoint records b916f24. The routed-traffic derivation counts the 7/8 of choices whose expert sits on another device; the invariants name coverage_bounded; activation checkpointing is cited to tests/test_neural_model.py, the readiness record only for what it checks. tests/test_neural_document.py holds those four to the evidence, and with them the statement's and the flagship table's counts, the estimates at their stated precision, the claims table against both manifests' claim_status, and the development result's numbers.",
+   "regression_tests": [
+    "tests/test_neural_document.py::test_the_development_result_names_the_commits_its_evidence_records",
+    "tests/test_neural_document.py::test_every_invariant_the_document_names_is_the_reports",
+    "tests/test_neural_document.py::test_every_check_cited_to_the_readiness_record_is_in_it",
+    "tests/test_neural_document.py::test_the_routed_traffic_derivation_gives_the_manifests_figure"
+   ],
+   "residual_risk": "The tests hold what the document quotes in the forms they read: a quoted figure reworded fails them, but a new claim written in other words is held by nothing. The architecture, the parameter definitions, the data and training, the re-identification and the boundary were read against the code and the evidence and found to hold; what holds them, where anything does, is the substrate's own tests and tools/neural.py verify, not this file.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_document.json: ND1 to ND11"
+   ]
+  },
+  {
+   "id": "AUD-194",
+   "title": "The learned-model roadmap cited a dataset provenance rule by an identifier no record defines, and rested training compute on the owner's decision on inference budgets",
+   "severity": "P3",
+   "subsystem": "the learned-model substrate's account",
+   "files": [
+    {
+     "path": "docs/neural/ROADMAP.md",
+     "lines": "Stages, each behind its own owner decision"
+    },
+    {
+     "path": "tests/test_neural_document.py",
+     "lines": "roadmap_problems, STAGE_DECISIONS, and the tests of AUD-194"
+    }
+   ],
+   "behavior": "docs/neural/ROADMAP.md says what would have to happen, and who would have to authorize it, before the learned-model substrate could be more than it is. Its first stage would build a second dataset under the same dataset provenance rule (T5); no record in the repository defines T5. Its second and third stages, a family-scale model on one GPU and distributed training, named OD-6 as the owner's decision they wait on; the decision table in docs/tranche_h/GATE_A_AUDIT.md defines OD-6 as the inference budgets for the grounding experiment and each long-horizon stage, not training compute. The roadmap's plan pointed to a rule nobody can look up and to a decision about something else.",
+   "invariant": "Every identifier the roadmap cites is one a record defines, and each stage names the recorded decisions it waits on.",
+   "mechanism": "Identifiers carried over from the plan the substrate was written under; nothing held them to the records that define them. Found reading the roadmap in full against the current status and the decision table.",
+   "reproduction": "tests/test_neural_document.py::test_every_identifier_the_roadmap_cites_is_defined and tests/test_neural_document.py::test_each_stage_names_the_recorded_decisions_it_waits_on, failing at b3f3568",
+   "observed": "At b3f3568 both failed: T5 is neither a stage of the roadmap nor a recorded owner decision, and S2 and S3 cited OD-6.",
+   "expected": "The rule named by what it says, and each stage's recorded decisions: OD-7 for S3's multi-host deployment, none yet for a training budget.",
+   "correction": "The first stage now names the development dataset's provenance rule by what it is: each sample a governed run, recorded with its digests. The second stage says no recorded decision covers a training budget; the third names OD-7 for its deployment and the second stage's budget; and a note says OD-6 is the inference budget of the grounding experiment and the long-horizon stages, which no stage rests on. tests/test_neural_document.py holds every identifier the roadmap cites to a stage of its own or a decision the table defines, and each stage to the recorded decisions it waits on.",
+   "regression_tests": [
+    "tests/test_neural_document.py::test_every_identifier_the_roadmap_cites_is_defined",
+    "tests/test_neural_document.py::test_each_stage_names_the_recorded_decisions_it_waits_on"
+   ],
+   "residual_risk": "Which decisions a stage waits on is the audit's reading of the decision table, written into the test; a decision the owner records later changes the test and the roadmap together. The roadmap remains a plan, not evidence, as it says.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_document.json: ND12 and ND13"
+   ]
   }
  ]
 }

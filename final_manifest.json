@@ -24,8 +24,8 @@
     },
     {
       "filename": ".github/workflows/agent-substrate.yml",
-      "size_bytes": 45437,
-      "sha256": "8595deb14984747256921c8c43cdc04386c600996453870df7c92db2a25e2687"
+      "size_bytes": 45488,
+      "sha256": "ae2acfc12ec05adaaf8896d141280614f20939cc25a40bf845262a4face02d44"
     },
     {
       "filename": ".github/workflows/claude.yml",
@@ -90,7 +90,7 @@
     {
       "filename": "HARNESS_STATUS.md",
       "size_bytes": 8854,
-      "sha256": "23ae9fa1fc7b6ecdd98c0732a5d388556a55ee0d9ce66353fdfb57300777e179"
+      "sha256": "af4a7c2252a65cc49f1e42c9ec0c58d7963f57f35151d1c10ed5abcf0fd76f41"
     },
     {
       "filename": "HDF5_DATA_MODEL.md",
@@ -109,8 +109,8 @@
     },
     {
       "filename": "NEURAL_SUBSTRATE.md",
-      "size_bytes": 19027,
-      "sha256": "344d11c63502bc3182d8e68c60ee0cd87a6314a865ecdd8723af1c66646e34d1"
+      "size_bytes": 19303,
+      "sha256": "ea019a806849adc8cc14a2cde2c4f77f2a371ff022e1e04a88b3f4e887e3da48"
     },
     {
       "filename": "README.md",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 687363,
-      "sha256": "4130c68e8a4da538a5525f3a07585fc820889dc40d293f263de4d93df7103fdc"
+      "size_bytes": 697697,
+      "sha256": "b94b65ddad1b375670cd9db2073b0cc00cc9fa0f3ba742419aa9ceac15acec9c"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 96312,
-      "sha256": "401c9147630bd6f9a5dd52c82db9f9f7403734b39ade34cb23fed734f72657b3"
+      "size_bytes": 97441,
+      "sha256": "b54c81b3c740a3c4c6aebfaa57395fb152e824364a9687dac967ee6d8bfcd174"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 660261,
-      "sha256": "ef67f69b5f81cc3dfbf5b16e0e2611f5fd91276933c9c24ec39051ef8e0a98a4"
+      "size_bytes": 668605,
+      "sha256": "6e219012b9d2abe9cf3af968466fe340ec0f52088e17571b9ce99d3e918ce4c1"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 737509,
-      "sha256": "2c899c72dc8ecacbe448af650ea8fb2faf50f7e9e835e664dc98c6b1b5594b29"
+      "size_bytes": 745558,
+      "sha256": "9485cd082c3198735a3bd862163a85f84d56e386a084ce2f53320edbdb1c8fe9"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -610,12 +610,12 @@
     {
       "filename": "docs/completion_matrix.json",
       "size_bytes": 256265,
-      "sha256": "234984e96ae4270bb8c864a87e57b2e1645731acee604d9825a2377f61166199"
+      "sha256": "6228a422443799aa294dba1f4d4045f0e80f5f8f5265732123d8bc3368fabe1d"
     },
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "3f02e99b81b0ae415e97d4faf90709e784fd5a34ecdbd905530e29d4ae894e50"
+      "sha256": "c1c33aa9691562deccc81f8b39336368dd748f06aadf9a418906fdc93fc909c7"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -685,7 +685,7 @@
     {
       "filename": "docs/harness_status.json",
       "size_bytes": 19909,
-      "sha256": "17d7e7a70b21a9c9041a1d50368c6b6fb51cf52220ea2401914fac4c0ea0259e"
+      "sha256": "3322650247222f476454bd4fb560307bb89971538f0ca4e1b1d3921805801046"
     },
     {
       "filename": "docs/identity_inventory.json",
@@ -694,8 +694,8 @@
     },
     {
       "filename": "docs/neural/ROADMAP.md",
-      "size_bytes": 3350,
-      "sha256": "624ddc29442047fdf8059138ca66d324f752ed093d8481804484106077fe1a1d"
+      "size_bytes": 3696,
+      "sha256": "08578e316e4a8e8b6a2499805ddd3af325cd37397440754f617742a22453a39c"
     },
     {
       "filename": "docs/neural/architecture_family.json",
@@ -805,7 +805,7 @@
     {
       "filename": "docs/repo_content_audit.json",
       "size_bytes": 2935,
-      "sha256": "ade5640ce5299e122d779bbcf24b4e46a964c572867648c97e4582afc8a46ce2"
+      "sha256": "32647225d775b8e1ead94c66f00046cdd4395c7dd969f102013b5952211eb89a"
     },
     {
       "filename": "docs/repository_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 326154,
-      "sha256": "e37c8b2ff8f2734ab26853854011e370c9238e4f51aaa3ad3fe5fe6808d7ae37"
+      "size_bytes": 327281,
+      "sha256": "9464fb06ed570a4eeb983db70a5bb9657a9b3c8ee0fd496b8ee2ecb1f98354e1"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -920,7 +920,7 @@
     {
       "filename": "docs/typing_scope.json",
       "size_bytes": 772,
-      "sha256": "0da380115c11a1119032753338cb837b616dbb91d86a8568141629ce46e62cd2"
+      "sha256": "e139bed3771b4e8ea50e0a08c28d324922153f18b568363fd1ba86a7334b2ec6"
     },
     {
       "filename": "generate_manifest.py",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "6842f3964d5d56d56413a468935e634d8deb35811bad7137b2bb643cdf19b3e5"
+      "sha256": "479b5d61918492a5182be6e4ceb46505dec9e5a810cbe20ff1189fc7528b2bca"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -2103,6 +2103,11 @@
       "sha256": "d907c8b052a5140c4ff68053869ca379ded0592d18bd0700c520a8a4db099fde"
     },
     {
+      "filename": "tests/test_neural_document.py",
+      "size_bytes": 22613,
+      "sha256": "69a31e789ba6ca5129a9214cecf2d4d1f38af0bd4922dc0fde4a930542a0f080"
+    },
+    {
       "filename": "tests/test_neural_evidence.py",
       "size_bytes": 12168,
       "sha256": "bce7d33aecefc8f938bc21a8a8ca9ba84c58ff2e8777ebc4a9721cb1b2a3f2ba"
@@ -2519,8 +2524,8 @@
     },
     {
       "filename": "tools/audit_ledger.py",
-      "size_bytes": 29059,
-      "sha256": "2b3d450a4b058f48d978df032946081b64656c059e38ce3a9a0845dd6823003b"
+      "size_bytes": 29289,
+      "sha256": "9d233e97fbf5ed9b425f12f71acd52ffef06cc2502d1d1b66b06f37f9e3f0bc5"
     },
     {
       "filename": "tools/audit_log.py",
@@ -3191,6 +3196,11 @@
       "filename": "tools/mutations/neural_authority.json",
       "size_bytes": 15096,
       "sha256": "a8dd56f952e2d3c8bf29447446ec90597052ba660fa8355857808845c4ffeb15"
+    },
+    {
+      "filename": "tools/mutations/neural_document.json",
+      "size_bytes": 5293,
+      "sha256": "4354c9e273266326f7b178e59e9f93453f3fa402617e3edfdcbabe2830416ebe"
     },
     {
       "filename": "tools/mutations/neural_evidence.json",

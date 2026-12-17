@@ -13196,3 +13196,195 @@ No other defect was found in what was read. Observations, not changed:
   own suite with the fuzz, type confusion, unknown action and signing
   seam suites, and the other suites that touch the registry are still to
   run. They are the next pass's.
+
+### Stage 5, seventieth pass: the learned-model account and its roadmap held to what they cite (AUD-193, AUD-194)
+
+The risk-ordered reading turns to NEURAL_SUBSTRATE.md, the account of the
+learned-model substrate that the claims documents point to, and to its
+roadmap, `docs/neural/ROADMAP.md`. Both were read in full: the account
+against the committed evidence in `docs/neural/` and the code it names,
+the roadmap against the current status and the owner's decision table.
+Two findings (AUD-193, AUD-194).
+
+Hosted CI at b3f3568, the sixty-ninth pass's commit: container-verify
+failed at 20:58 and again on its one re-run at 21:07, both times when
+Docker Hub's token service answered the pull of the pinned base image with
+429 Too Many Requests, before anything was built. The refusal is the
+registry's: the same pull of the same digest passed in the run at 741e456
+that started at 19:20, and between the two commits the Dockerfile, the
+lock files, the container script and its workflow are unchanged. Gate I is
+still not met there, and is not claimed; it needs the job run again once
+Docker Hub serves the pull, which is the owner's to start, the one re-run
+being spent. The other 43 check runs had all completed and passed by 23:28
+on 16 December. Gate I is met at 741e456, the sixty-eighth's, read at
+22:59 on 16 December, and at 5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c,
+c7c1851, 3257d16, f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97,
+2bfcbe6, cd85346, 02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857,
+f03ff0f, 06da721, 961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264,
+0620231, 66701fb, 8da72a5 and 27e95ec, and not at 7807fdc.
+
+**AUD-193 (P3), fixed.** NEURAL_SUBSTRATE.md quotes the learned-model
+evidence by hand. SCIENTIFIC_AI_STATUS.md reports the same evidence, but
+is generated and compared by `tools/neural.py verify`. Four things the
+account quoted were not what the evidence records:
+
+- The development result said the evidence was generated at commit
+  8ee1e5b, "recorded as `source_commit` in every manifest". Since the
+  re-identification no record holds that commit: the dataset manifest and
+  all 3,456 samples record 77a993a, the training, checkpoint and resume
+  records b916f24, and the two model manifests 9d2b14e.
+- The estimates derived the ~22 MB of routed traffic per token as 12
+  experts x 8192 x 2 bytes, there and back, over 64 layers. That is
+  25,165,824 bytes. The manifest's 22,020,096 counts only the 7/8 of
+  routed choices whose expert sits on another device of the 8-way group.
+- It said `bounded` holds on the test split. The evaluation report has no
+  constraint of that name: its `coverage_bounded` holds, while
+  `inventory_within_capacity`, which the report sources to the same
+  declared invariant, fails on 86 of 476.
+- It listed activation checkpointing among what agrees with its
+  single-device original in `docs/neural/distributed_readiness.json`,
+  which makes no such check. The evidence is a single-device test in
+  `tests/test_neural_model.py`.
+
+The account now names the two commits its development records hold,
+derives the traffic with the share that crosses devices, names
+`coverage_bounded`, and cites activation checkpointing to its test. A new
+test file, `tests/test_neural_document.py`, reads the account and the
+evidence it names, and needs no JAX:
+
+- the commits the development result names are exactly those its records
+  and samples hold as `source_commit`;
+- every constraint the test-split invariants name is the report's, with
+  the report's counts, and every constraint that fails is named;
+- every check cited to the readiness record is one it makes and passed,
+  and the eight-device equivalence is exact;
+- the routed-traffic derivation multiplies out to the manifest's figure;
+- the statement's and the flagship table's counts, the estimates at their
+  stated precision, the claims table against both manifests'
+  `claim_status`, and the development result's numbers are the
+  evidence's;
+- four controls show that each of the first four checks finds what it
+  plants.
+
+**AUD-194 (P3), fixed.** The roadmap says what would have to happen, and
+who would have to authorize it, before the substrate could be more than
+it is. Two of its citations named nothing that holds:
+
+- Its first stage would build a second dataset "under the same dataset
+  provenance rule (T5)". No record in the repository defines T5.
+- Its second and third stages, a family-scale model on one GPU and
+  distributed training, named OD-6 as the owner's decision they wait on.
+  The decision table in `docs/tranche_h/GATE_A_AUDIT.md` defines OD-6 as
+  the inference budgets for the grounding experiment and each
+  long-horizon stage, not training compute.
+
+The first stage now names the rule by what it says: each sample a
+governed run, recorded with its digests. The second says no recorded
+decision covers a training budget, and the third names OD-7 for its
+deployment. A note says what OD-6 is and that no stage rests on it. The
+same test file holds every identifier the roadmap cites to a stage of
+its own or a decision the table defines, and each stage to the recorded
+decisions it waits on, with a control for the first.
+
+**Before the fix.** At b3f3568, with this pass's test file on that
+commit's tree, six of its fifteen tests failed, from 23:27:42 to 23:27:43
+UTC on 16 December. The development result named 8ee1e5b, which no
+development record holds, and neither 77a993a nor b916f24, which they do;
+`bounded` is not a constraint of the evaluation report; no passed check
+in the readiness record is activation checkpointing; and the
+routed-traffic derivation gave 25,165,824 bytes against the manifest's
+22,020,096. In the roadmap, T5 is neither one of its stages nor a
+recorded owner decision, and the second and third stages cited OD-6. The
+other nine passed there: the five controls find what they plant, and the
+flagship table, the estimates, the claims table and the development
+result's numbers were already the evidence's.
+
+**Mutations.** A new specification, `neural_document`, runs
+`tests/test_neural_document.py`:
+
+- ND1 names a commit no development record holds, and ND2 records one
+  the account does not name;
+- ND3 names a constraint the report does not have, and ND4 moves a
+  violation count under the account;
+- ND5 drops the share of choices that cross devices;
+- ND6 cites the readiness record for a check it does not make, and ND7
+  fails a check the account cites;
+- ND8 to ND11 move one number in the flagship table, the estimates, the
+  development result and the claims table;
+- ND12 puts back the roadmap's citation of T5, and ND13 rests the second
+  stage on OD-6.
+
+The audit's paths name the specification and the test file. The shard
+plan is re-emitted for 164 specifications, and the completion matrix
+counts them.
+
+**Mutation runs.** On this pass's tree, with its records as first built,
+`neural_document` was run whole and killed 13 of 13, from 23:37:25 to
+23:37:51 UTC on 16 December, each by the test written for it:
+
+- ND1 and ND2 by the test that holds the named commits to the recorded
+  ones;
+- ND3 and ND4 by the test that holds the invariants to the report;
+- ND5 by the test that multiplies out the traffic derivation;
+- ND6 and ND7 by the test that holds each citation to the readiness
+  record;
+- ND8 to ND11 by the tests of the flagship table, the estimates, the
+  development result and the claims table;
+- ND12 and ND13 by the roadmap's two tests.
+
+None was stopped by the harness's bound, and the sources were restored
+byte-identical after the specification, verified by re-hashing.
+
+**Read.** `NEURAL_SUBSTRATE.md` was read in full at b3f3568:
+
+- the statement, the claims table and the flagship table against both
+  model manifests and the flagship meta-validation; the abstract
+  validation, re-run as `tools/neural.py verify` runs it, took 0.94 s, as
+  the account's "about a second" says;
+- the framework against the lock's `neural` extra, and
+  `HARNESS_NEURAL_REQUIRED` against the workflow and the container
+  script;
+- the architecture, the units, the refused inputs, the routing, the
+  heads, the uncertainty, the out-of-distribution classes and the
+  constraints against the code;
+- the estimates against the manifest's precision and memory estimates;
+- the data, training, checkpoint and resume semantics against their code
+  and records;
+- the development result against the dataset manifest, the samples, the
+  training manifest and the evaluation report;
+- the re-identification against its record, read whole;
+- distributed readiness against `model/parallel.py` and its record, read
+  whole;
+- the boundary and the commands against `tools/neural.py`.
+
+`docs/neural/ROADMAP.md` was read in full at b3f3568: its table against
+`docs/neural/current_status.json`, its stages against the admitted models
+and the decision table, and its account of the research loop against
+`scientific/contracts.py`, which offers only the catalog's models, each
+with an independent check.
+
+No other defect was found in what was read. Observations, not changed:
+
+- Gradient accumulation agrees with the full batch for the likelihood;
+  with the load-balancing term it differs by design, by 0.08 % relative.
+  The readiness record reports this; the account's one line does not.
+- The account says checkpoints are "named by their sha256". A
+  checkpoint's identity is its sha256, but the committed file is named
+  `checkpoint_final.safetensors`.
+
+**What is not established.**
+
+- The tests hold what the account quotes in the forms they read; a new
+  claim written in other words is held by nothing.
+- The account's other sections were read against the code and the
+  evidence. Where anything holds them, it is the substrate's own tests
+  and `tools/neural.py verify`, not this file.
+- Which decisions a stage waits on is the audit's reading of the
+  decision table, written into the test.
+- container-verify is red at the previous pass's commit on Docker Hub's
+  refusal. Running it again is the owner's.
+- The role registry's unreached refusals, which the sixty-ninth pass left
+  to the next, were not this pass's subject. The suites it had not run
+  against them were running outside this pass's tree when these records
+  were written; what they find, and the tests and mutations that calls
+  for, are the next pass's.

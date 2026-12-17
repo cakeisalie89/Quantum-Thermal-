@@ -271,7 +271,11 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # The deployment contract held to the records it cites
                # (AUD-192): the tests and their mutations.
                "tests/test_deployment_contract.py",
-               "tools/mutations/deployment_contract.json")
+               "tools/mutations/deployment_contract.json",
+               # NEURAL_SUBSTRATE.md held to the evidence it quotes
+               # (AUD-193): the tests and their mutations.
+               "tests/test_neural_document.py",
+               "tools/mutations/neural_document.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

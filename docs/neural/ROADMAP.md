@@ -30,11 +30,16 @@ admission policy for learned models exists.
 
 | stage | what it would take | who decides | evidence it would produce |
 |---|---|---|---|
-| S1. A second law | a governed dataset from another admitted model (the slab, the RC network), under the same dataset provenance rule (T5) | none beyond this repository's rules: CPU, offline | a development model of that law, evaluated in and out of distribution |
-| S2. A family-scale model on one GPU | a GPU and its budget | the owner (OD-6) | a training run at a size between the development model and the flagship, with its own reproducibility scope |
-| S3. Distributed training | multi-host hardware, a deployment, a dataset licence | the owner (OD-6, OD-7) | DISTRIBUTED_SOFTWARE_READY exercised for real, and a training-run record per host |
+| S1. A second law | a governed dataset from another admitted model (the slab, the RC network), under the development dataset's provenance rule (each sample a governed run, recorded with its digests) | none beyond this repository's rules: CPU, offline | a development model of that law, evaluated in and out of distribution |
+| S2. A family-scale model on one GPU | a GPU and its budget | the owner; no recorded decision covers a training budget | a training run at a size between the development model and the flagship, with its own reproducibility scope |
+| S3. Distributed training | multi-host hardware, a deployment, a dataset licence | the owner (OD-7 for the deployment; the budget as in S2) | DISTRIBUTED_SOFTWARE_READY exercised for real, and a training-run record per host |
 | S4. The flagship | the S3 infrastructure at full size, a budget orders of magnitude larger, real weights allocated | the owner | a trained flagship checkpoint; its scientific performance stays UNESTABLISHED until checked against governed models and measurement |
 | S5. An admission policy for learned outputs | a reviewed rule for when a learned prediction may stand beside, never instead of, a verified result | the owner | a policy document; until it exists, learned records cannot be VERIFIED |
+
+OD-6, the recorded owner decision on budgets
+(`docs/tranche_h/GATE_A_AUDIT.md`), is the inference budget of the
+grounding experiment and the long-horizon stages, not training compute;
+no stage here rests on it.
 
 ## Integration with the governed research loop
 
