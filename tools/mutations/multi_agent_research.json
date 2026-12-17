@@ -1,0 +1,44 @@
+{
+  "title": "Gate E's coordination world: a resend counted in the log, a quorum independent only over disjoint lineages, a verdict that can fail",
+  "note": "AUD-169 and AUD-170 (pass BG). tools/multi_agent_research.py recorded duplicate suppression by comparing the id the directory returned with the id it sent, which held whether or not the resend was recorded again; it now counts the log. independent_quorum unioned the models behind a value's claims, so one claim drawing on two models made a quorum of two; it now asks for claims whose lineages share nothing. MA1 has the directory record a resend again; MA2 to MA4 restore the union, count each unknown instance as its own lineage, and call two lineages that share a model disjoint; MA5 drops the resend from the verdict CI runs.",
+  "suites": [
+    "tests/test_multi_agent_research.py"
+  ],
+  "mutations": [
+    {
+      "name": "MA1_the_directory_records_a_resend_again",
+      "path": "agent_substrate/agents.py",
+      "find": "                raise _AlreadySent()\n",
+      "replace": "                pass\n",
+      "rationale": "AUD-169. a resent assignment is appended a second time; the id the directory returns is unchanged"
+    },
+    {
+      "name": "MA2_a_quorum_unions_the_models",
+      "path": "tools/multi_agent_research.py",
+      "find": "    return any(_disjoint(sets, quorum) for sets in by_value.values())\n",
+      "replace": "    return any(len(frozenset().union(*sets)) >= quorum for sets in by_value.values())\n",
+      "rationale": "AUD-170. one claim drawing on two models is a quorum of two"
+    },
+    {
+      "name": "MA3_each_unknown_instance_is_its_own_lineage",
+      "path": "tools/multi_agent_research.py",
+      "find": "        models = frozenset(lineages.get(c.by_instance) or [\"unknown\"])\n",
+      "replace": "        models = frozenset(lineages.get(c.by_instance) or [c.by_instance])\n",
+      "rationale": "AUD-170. instances of unknown lineage count as independent of each other"
+    },
+    {
+      "name": "MA4_lineages_sharing_a_model_are_disjoint",
+      "path": "tools/multi_agent_research.py",
+      "find": "    return any(_disjoint([t for t in sets[i + 1:] if not s & t], k - 1)\n",
+      "replace": "    return any(_disjoint([t for t in sets[i + 1:] if s != t], k - 1)\n",
+      "rationale": "AUD-170. a claim resting on a model another shares counts as independent of it"
+    },
+    {
+      "name": "MA5_the_verdict_ignores_a_resend",
+      "path": "tools/multi_agent_research.py",
+      "find": "    if d[\"records_of_the_resent_message\"] != 1 or \\\n",
+      "replace": "    if False and \\\n",
+      "rationale": "AUD-169. the verdict CI runs passes a resend recorded again"
+    }
+  ]
+}

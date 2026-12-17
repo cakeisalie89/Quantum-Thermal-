@@ -1,0 +1,37 @@
+{
+  "title": "The authority registry and its page: every row whole and in order, every named file present, no conflict recorded",
+  "note": "AUD-175 (pass BJ). AUTHORITIES.md says documentation mirrors authorities.json and never overrides it; its table was derived once, four rows cut at 160 characters, and nothing held it to the registry. AR1 cuts the repository-content row again, as it was; AR2 swaps two rows; AR3 has the registry name a test that does not exist; AR4 records a competing source the page says there is none of. Two of them change documents, where the harness runs no null control.",
+  "suites": [
+    "tests/test_authorities_registry.py"
+  ],
+  "mutations": [
+    {
+      "name": "AR1_a_row_cut_short_again",
+      "path": "AUTHORITIES.md",
+      "find": "| repository content | `tools/repo_content_audit.py + docs/repo_content_audit.json` | that no tracked file carries the retired hardware programme -- its paths, imports, gate dependencies or vocabulary -- and that every baseline file is classified with its disposition applied |\n",
+      "replace": "| repository content | `tools/repo_content_audit.py + docs/repo_content_audit.json` | that no tracked file carries the retired hardware programme -- its paths, imports, gate dependencies or vocabulary -- and that every baseline file is classified |\n",
+      "rationale": "AUD-175. the page says less than the registry: the row the audit found cut, cut again"
+    },
+    {
+      "name": "AR2_two_rows_swapped",
+      "path": "AUTHORITIES.md",
+      "find": "| memory fsm | `agent_substrate/memory.py` | what an agent was told and still holds |\n| evidence store | `agent_substrate/evidence.py` | the exact bytes a cited digest names (artifact integrity) |\n",
+      "replace": "| evidence store | `agent_substrate/evidence.py` | the exact bytes a cited digest names (artifact integrity) |\n| memory fsm | `agent_substrate/memory.py` | what an agent was told and still holds |\n",
+      "rationale": "the page lists the registry's concepts in another order than the registry"
+    },
+    {
+      "name": "AR3_the_registry_names_a_missing_test",
+      "path": "authorities.json",
+      "find": "    \"tests/test_agent_memory.py\"\n",
+      "replace": "    \"tests/test_agent_memory_gone.py\"\n",
+      "rationale": "a concept enforced by a test nobody has"
+    },
+    {
+      "name": "AR4_a_competing_source_recorded",
+      "path": "authorities.json",
+      "find": " \"competing_sources_record\": [],\n",
+      "replace": " \"competing_sources_record\": [\"a second source\"],\n",
+      "rationale": "a concept with two sources while the page says the record is empty"
+    }
+  ]
+}

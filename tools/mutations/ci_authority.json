@@ -1,0 +1,382 @@
+{
+ "title": "AI and CI authority: who may start the agent, what each job holds, who may sign",
+ "note": "D-2026-146 (CI-4). Each mutation deletes one rule of tools/workflow_contract.py ai_authority_problems, or (CA14-CA18, D-2026-152) of vacuous_exit_captures; tests/test_ci_authority.py breaks that rule in a parsed copy of the real workflows and requires it reported. These rules govern the files on this branch; the deployed agent runs the default branch's file, which is an owner action (docs/security/owner_actions.md). AUD-119 re-anchored CA1, CA2, CA9, CA10 and CA11 on the parsed rules, their intent kept; CA19 to CA42 attack them: each event's actor read first by the author gate, every job of the agent's workflow, a literal or an unreadable condition, text around an expression, a secret named anywhere and by any syntax, the event or the github context whole in a shell, and every trigger whose ref is a tag. CA43 to CA49 attack AUD-120: a required command is one a step runs, and no job or step continues on error or is switched off by a literal false. CA50 and CA51 attack AUD-121, on docs/security/owner_actions.md: each check O-4 asks the ruleset to require is one every pull request to the default branch reports, by the name a run gives it. AUD-125 re-anchored CA17 on the exit rule's line-by-line reading, its intent kept; CA52 and CA53 attack it: a shell named in full that stops on a failure, and set -e after set +e.",
+ "suites": [
+  "tests/test_ci_authority.py",
+  "tests/test_repo_contract.py",
+  "tests/test_workflow_exit_checks.py"
+ ],
+ "mutations": [
+  {
+   "name": "CA1_any_author_may_start_the_agent",
+   "path": "tools/workflow_contract.py",
+   "find": "            why = _agent_gate(job.get(\"if\") if isinstance(job, dict)\n                              else None)",
+   "replace": "            why = \"\"",
+   "rationale": "CI-1: the agent's job condition need not name who may start it (re-anchored by AUD-119: each job's parsed condition is asked)"
+  },
+  {
+   "name": "CA2_the_gate_may_be_a_disjunct",
+   "path": "tools/workflow_contract.py",
+   "find": "    terms = tree[1] if tree[0] == \"and\" else (tree,)\n    if any(_is_author_gate(t) for t in terms):",
+   "replace": "    if _somewhere(tree, _is_author_gate):",
+   "rationale": "the author gate is accepted although the condition is an OR around it (re-anchored by AUD-119: the gate anywhere in the parse)"
+  },
+  {
+   "name": "CA3_the_agent_may_admit_bots",
+   "path": "tools/workflow_contract.py",
+   "find": "                    for opt in AGENT_OPTIONS_FORBIDDEN:\n                        if opt in w:",
+   "replace": "                    for opt in AGENT_OPTIONS_FORBIDDEN:\n                        if False:",
+   "rationale": "allowed_bots / allowed_non_write_users reopen the job to anyone"
+  },
+  {
+   "name": "CA4_the_agent_may_check_out_a_pr_head",
+   "path": "tools/workflow_contract.py",
+   "find": "                    if name == AGENT_WORKFLOW and \"ref\" in w:",
+   "replace": "                    if False:",
+   "rationale": "a PR head checked out at the root runs untrusted code beside the key"
+  },
+  {
+   "name": "CA5_a_job_may_hold_more_than_it_states",
+   "path": "tools/workflow_contract.py",
+   "find": "            if perms != want:",
+   "replace": "            if False:",
+   "rationale": "any job may widen its token; only the default-deny top level is checked"
+  },
+  {
+   "name": "CA6_the_top_level_may_grant",
+   "path": "tools/workflow_contract.py",
+   "find": "        if doc.get(\"permissions\") != {}:",
+   "replace": "        if False:",
+   "rationale": "a workflow without default-deny hands every job the repository's default token"
+  },
+  {
+   "name": "CA7_pull_request_target_is_allowed",
+   "path": "tools/workflow_contract.py",
+   "find": "            if t in _triggers(doc):",
+   "replace": "            if False:",
+   "rationale": "a fork's input runs with this repository's secrets"
+  },
+  {
+   "name": "CA8_checkouts_may_keep_their_token",
+   "path": "tools/workflow_contract.py",
+   "find": "                    if w.get(\"persist-credentials\") is not False:",
+   "replace": "                    if False:",
+   "rationale": "the job's token is left in .git/config for every later step to read"
+  },
+  {
+   "name": "CA9_event_text_may_become_shell",
+   "path": "tools/workflow_contract.py",
+   "find": "                    if expanded:\n                        out.append(f\"{where}: a run: block expands \"",
+   "replace": "                    if False:\n                        out.append(f\"{where}: a run: block expands \"",
+   "rationale": "a comment body interpolated into a run: block is script injection (re-anchored by AUD-119)"
+  },
+  {
+   "name": "CA10_any_workflow_may_name_a_secret",
+   "path": "tools/workflow_contract.py",
+   "find": "                elif not (name == AGENT_WORKFLOW\n                          and ref.upper() == AGENT_SECRET_NAME):",
+   "replace": "                elif False:",
+   "rationale": "a secret reaches a job that has no reason to hold it (re-anchored by AUD-119)"
+  },
+  {
+   "name": "CA11_the_ci_signer_may_run_on_tags",
+   "path": "tools/workflow_contract.py",
+   "find": "        elif \"tags\" in push or \"tags-ignore\" in push:",
+   "replace": "        elif False:",
+   "rationale": "the CI signer signs on the trigger a release uses (re-anchored by AUD-119)"
+  },
+  {
+   "name": "CA12_the_agent_may_be_a_release_signer",
+   "path": "tools/workflow_contract.py",
+   "find": "        if wf not in OV.NON_RELEASE_WORKFLOWS:",
+   "replace": "        if False:",
+   "rationale": "nothing holds the release-policy loader to refusing the agent's and the CI signer's identities"
+  },
+  {
+   "name": "CA13_the_contract_skips_the_authority_rules",
+   "path": "tools/workflow_contract.py",
+   "find": "    out += [f\"AI/CI authority -- {x}\" for x in ai_authority_problems()]\n",
+   "replace": "    pass\n",
+   "rationale": "problems() -- what CI runs -- no longer asks the authority rules"
+  },
+  {
+   "name": "CA14_a_status_read_under_errexit_is_never_reported",
+   "path": "tools/workflow_contract.py",
+   "find": "                        if not m.group(1):\n",
+   "replace": "                        if False:\n",
+   "rationale": "D-2026-152: a step that reads $? after a command bash -e would already have stopped on passes the contract"
+  },
+  {
+   "name": "CA15_a_named_bash_or_sh_shell_is_exempt",
+   "path": "tools/workflow_contract.py",
+   "find": "_ERREXIT_SHELLS = (None, \"bash\", \"sh\")",
+   "replace": "_ERREXIT_SHELLS = (None,)",
+   "rationale": "D-2026-152: naming the shell GitHub runs with -e anyway exempts the step"
+  },
+  {
+   "name": "CA16_a_job_default_shell_is_ignored",
+   "path": "tools/workflow_contract.py",
+   "find": "            jshell = ((job.get(\"defaults\") or {}).get(\"run\") or {}).get(\n                \"shell\", top)\n",
+   "replace": "            jshell = \"custom\"\n",
+   "rationale": "D-2026-152: every step whose shell comes from a job or workflow default is skipped, whatever that shell is"
+  },
+  {
+   "name": "CA17_any_set_line_exempts_the_step",
+   "path": "tools/workflow_contract.py",
+   "find": "                    if re.match(r\"\\s*set\\s+\\+[A-Za-z]*e\", line) or \\",
+   "replace": "                    if re.match(r\"\\s*set\\b\", line) or \\",
+   "rationale": "D-2026-152: `set -uo pipefail`, which leaves -e on, is read as turning it off -- the shipped defect's own first line (re-anchored by AUD-125)"
+  },
+  {
+   "name": "CA18_the_contract_skips_the_exit_rule",
+   "path": "tools/workflow_contract.py",
+   "find": "    out += [f\"vacuous exit check -- {x}\" for x in vacuous_exit_captures()]\n",
+   "replace": "    out += []\n",
+   "rationale": "D-2026-152: the workflow-contract step CI runs never applies the rule"
+  },
+  {
+   "name": "CA19_the_gate_may_read_its_fields_in_any_order",
+   "path": "tools/workflow_contract.py",
+   "find": "    return fields == in_order and (\"issue\" not in fields\n                                   or \"comment\" in fields)",
+   "replace": "    return set(fields) <= set(AGENT_GATE_FIELDS)",
+   "rationale": "AUD-119. the issue's author read before the commenter's admits anyone's comment on an issue or pull request an owner opened"
+  },
+  {
+   "name": "CA20_the_issue_author_alone_may_gate_a_comment",
+   "path": "tools/workflow_contract.py",
+   "find": "    return fields == in_order and (\"issue\" not in fields\n                                   or \"comment\" in fields)",
+   "replace": "    return fields == in_order",
+   "rationale": "AUD-119. a gate reading the issue's author and never the commenter's lets anyone's comment start the agent"
+  },
+  {
+   "name": "CA21_the_list_may_admit_anyone",
+   "path": "tools/workflow_contract.py",
+   "find": "            and all(isinstance(a, str) and a in AGENT_ASSOCIATIONS\n                    for a in admitted)):",
+   "replace": "            and all(isinstance(a, str)\n                    for a in admitted)):",
+   "rationale": "AUD-119. CONTRIBUTOR or NONE in the gate's list is accepted"
+  },
+  {
+   "name": "CA22_a_literal_may_stand_for_the_author",
+   "path": "tools/workflow_contract.py",
+   "find": "        if field is None:\n            return False",
+   "replace": "        if field is None:\n            continue",
+   "rationale": "AUD-119. 'OWNER' || the author's association is always OWNER, and the gate admits everyone"
+  },
+  {
+   "name": "CA23_only_the_first_job_is_gated",
+   "path": "tools/workflow_contract.py",
+   "find": "        for jname, job in sorted((agent.get(\"jobs\") or {}).items()):",
+   "replace": "        for jname, job in sorted((agent.get(\"jobs\") or {}).items())[:1]:",
+   "rationale": "AUD-119. a second job in the agent's workflow, holding its permissions and no gate, is never asked"
+  },
+  {
+   "name": "CA24_text_around_an_expression_is_read_as_it",
+   "path": "tools/workflow_contract.py",
+   "find": "            if not (len(bodies) == 1 and src.startswith(\"${{\")\n                    and src.endswith(\"}}\")):",
+   "replace": "            if False:",
+   "rationale": "AUD-119. a condition of two expressions joined as text is a non-empty string to GitHub, always true, and is read as its first"
+  },
+  {
+   "name": "CA25_an_unreadable_condition_is_a_gate",
+   "path": "tools/workflow_contract.py",
+   "find": "        return f\"it cannot be read ({exc})\"",
+   "replace": "        return \"\"",
+   "rationale": "AUD-119. a condition the check cannot parse passes as gated"
+  },
+  {
+   "name": "CA26_only_a_step_is_asked_for_secrets",
+   "path": "tools/workflow_contract.py",
+   "find": "        parts = [(name, {k: v for k, v in doc.items() if k != \"jobs\"})]\n        parts += [(f\"{name}/{j}\", job) for j, job\n                  in sorted((doc.get(\"jobs\") or {}).items())]",
+   "replace": "        parts = [(f\"{name}/{j}\", {\"steps\": job.get(\"steps\")}) for j, job\n                 in sorted((doc.get(\"jobs\") or {}).items())]",
+   "rationale": "AUD-119. a secret in a job's env, a container's credentials or secrets: inherit is not seen"
+  },
+  {
+   "name": "CA27_the_workflow_level_is_not_asked",
+   "path": "tools/workflow_contract.py",
+   "find": "        parts = [(name, {k: v for k, v in doc.items() if k != \"jobs\"})]\n",
+   "replace": "        parts = []\n",
+   "rationale": "AUD-119. a secret in the workflow's own env reaches every job unseen"
+  },
+  {
+   "name": "CA28_the_whole_context_is_not_a_read",
+   "path": "tools/workflow_contract.py",
+   "find": "    if kind == \"ctx\" and node[1].lower() == context:\n        return {\"*\"}",
+   "replace": "    if False:\n        return {\"*\"}",
+   "rationale": "AUD-119. toJSON(secrets) hands a step every secret, and toJSON(github) the event's text, unseen"
+  },
+  {
+   "name": "CA29_inherit_names_no_secret",
+   "path": "tools/workflow_contract.py",
+   "find": "    if isinstance(part, dict) and part.get(\"secrets\") == \"inherit\":",
+   "replace": "    if False:",
+   "rationale": "AUD-119. secrets: inherit hands a called workflow every secret unseen"
+  },
+  {
+   "name": "CA30_a_bare_condition_is_not_asked",
+   "path": "tools/workflow_contract.py",
+   "find": "    for cond in _conditions(part):\n        if \"${{\" not in cond:",
+   "replace": "    for cond in ():\n        if \"${{\" not in cond:",
+   "rationale": "AUD-119. a secret named in an if: written without ${{ }} is not seen"
+  },
+  {
+   "name": "CA31_the_github_context_whole_holds_no_event",
+   "path": "tools/workflow_contract.py",
+   "find": "               & {\"event\", \"*\"} for body in _expressions(run))",
+   "replace": "               & {\"event\"} for body in _expressions(run))",
+   "rationale": "AUD-119. toJSON(github) in a run: block puts the event's text in the shell unseen"
+  },
+  {
+   "name": "CA32_a_quote_does_not_hold_a_brace",
+   "path": "tools/workflow_contract.py",
+   "find": "            if text[end] == \"'\":\n                quoted = not quoted",
+   "replace": "            if False:\n                quoted = not quoted",
+   "rationale": "AUD-119. '}}' inside a string closes the expression early, and a well-formed workflow is refused"
+  },
+  {
+   "name": "CA33_a_push_with_no_branch_filter_is_not_a_tag_push",
+   "path": "tools/workflow_contract.py",
+   "find": "        elif \"branches\" not in push and \"branches-ignore\" not in push:",
+   "replace": "        elif False:",
+   "rationale": "AUD-119. a push with no branch filter runs on every tag, and the CI signer signs there unseen"
+  },
+  {
+   "name": "CA34_a_release_is_not_a_tag",
+   "path": "tools/workflow_contract.py",
+   "find": "    if \"release\" in on:",
+   "replace": "    if False:",
+   "rationale": "AUD-119. the CI signer runs on a release, whose ref is its tag"
+  },
+  {
+   "name": "CA35_a_tag_creation_is_not_a_tag",
+   "path": "tools/workflow_contract.py",
+   "find": "    if \"create\" in on:",
+   "replace": "    if False:",
+   "rationale": "AUD-119. the CI signer runs on a tag's creation"
+  },
+  {
+   "name": "CA36_a_trigger_named_alone_is_not_read",
+   "path": "tools/workflow_contract.py",
+   "find": "    if isinstance(on, str):\n        on = {on: None}",
+   "replace": "    if False:\n        on = {on: None}",
+   "rationale": "AUD-119. on: push, written as one name, runs on every tag and is not read"
+  },
+  {
+   "name": "CA37_a_list_of_triggers_is_not_read",
+   "path": "tools/workflow_contract.py",
+   "find": "    elif isinstance(on, list):\n        on = dict.fromkeys(str(t) for t in on)",
+   "replace": "    elif False:\n        on = dict.fromkeys(str(t) for t in on)",
+   "rationale": "AUD-119. on: [push], written as a list, runs on every tag and is not read"
+  },
+  {
+   "name": "CA38_an_unreadable_expression_hides_its_secrets",
+   "path": "tools/workflow_contract.py",
+   "find": "            except ExpressionError as exc:\n                out.append(f\"{where}: an expression this check cannot read \"\n                           f\"({exc}); a secret named in it would pass unseen\")\n                continue",
+   "replace": "            except ExpressionError:\n                continue",
+   "rationale": "AUD-119. an expression the check cannot read is passed over with any secret it names"
+  },
+  {
+   "name": "CA39_an_unreadable_run_block_is_passed",
+   "path": "tools/workflow_contract.py",
+   "find": "                    except ExpressionError as exc:\n                        out.append(f\"{where}: a run: block holds an \"\n                                   f\"expression this check cannot read \"\n                                   f\"({exc})\")\n                        expanded = False",
+   "replace": "                    except ExpressionError:\n                        expanded = False",
+   "rationale": "AUD-119. a run: block the check cannot read is passed over with any event text in it"
+  },
+  {
+   "name": "CA40_an_index_is_read_as_the_whole_context",
+   "path": "tools/workflow_contract.py",
+   "find": "    if kind in (\"prop\", \"index\") and node[1][0] == \"ctx\" \\",
+   "replace": "    if kind == \"prop\" and node[1][0] == \"ctx\" \\",
+   "rationale": "AUD-119. secrets['NAME'] is read as every secret, and the agent's own key by index is refused"
+  },
+  {
+   "name": "CA41_the_agent_workflow_may_name_any_secret",
+   "path": "tools/workflow_contract.py",
+   "find": "                elif not (name == AGENT_WORKFLOW\n                          and ref.upper() == AGENT_SECRET_NAME):",
+   "replace": "                elif not (name == AGENT_WORKFLOW):",
+   "rationale": "AUD-119. the agent's workflow may name any secret, not only the one it holds"
+  },
+  {
+   "name": "CA42_a_conjunction_in_parentheses_is_one_term",
+   "path": "tools/workflow_contract.py",
+   "find": "            terms.extend(t[1] if t[0] == kind else (t,))",
+   "replace": "            terms.append(t)",
+   "rationale": "AUD-119. (mention && gate) && more is read as no gate, and a gated condition is refused"
+  },
+  {
+   "name": "CA43_a_required_command_may_sit_in_a_comment",
+   "path": "tools/workflow_contract.py",
+   "find": "    flat = \"\\n\".join(\" \".join(c.split()) for c in _run_commands(body))",
+   "replace": "    flat = \" \".join(body.split())",
+   "rationale": "AUD-120. a step deleted with its command left in a comment still satisfies the contract"
+  },
+  {
+   "name": "CA44_two_commands_may_spell_one",
+   "path": "tools/workflow_contract.py",
+   "find": "    flat = \"\\n\".join(\" \".join(c.split()) for c in _run_commands(body))",
+   "replace": "    flat = \" \".join(\" \".join(c.split()) for c in _run_commands(body))",
+   "rationale": "AUD-120. two commands that, joined, spell a required one count as running it"
+  },
+  {
+   "name": "CA45_a_step_may_continue_on_error",
+   "path": "tools/workflow_contract.py",
+   "find": "    if coe not in (None, False, \"false\"):",
+   "replace": "    if False:",
+   "rationale": "AUD-120. a step that continues on error is green when its command fails"
+  },
+  {
+   "name": "CA46_a_literal_false_condition_runs",
+   "path": "tools/workflow_contract.py",
+   "find": "        if tree[0] == \"lit\" and not tree[1]:",
+   "replace": "        if False:",
+   "rationale": "AUD-120. a step or job whose if: is the literal false never runs, and keeps its command in the file"
+  },
+  {
+   "name": "CA47_a_false_that_is_not_text_runs",
+   "path": "tools/workflow_contract.py",
+   "find": "    if cond is not None and not isinstance(cond, str) and not cond:",
+   "replace": "    if False:",
+   "rationale": "AUD-120. if: false, which YAML reads as a boolean, switches a step off unseen"
+  },
+  {
+   "name": "CA48_a_job_is_not_asked",
+   "path": "tools/workflow_contract.py",
+   "find": "            off = _never_counts(job)\n",
+   "replace": "            off = \"\"\n",
+   "rationale": "AUD-120. a required job that continues on error, or never runs, is not seen"
+  },
+  {
+   "name": "CA49_the_contract_skips_the_verdict_rule",
+   "path": "tools/workflow_contract.py",
+   "find": "    out += [f\"a verdict that cannot count -- {x}\" for x in idle_steps()]\n",
+   "replace": "    pass\n",
+   "rationale": "AUD-120. problems() -- what CI runs -- no longer asks whether a verdict can count"
+  },
+  {
+   "name": "CA50_a_matrix_check_is_named_without_its_leg",
+   "path": "docs/security/owner_actions.md",
+   "find": "`stack-verify (core)`, `stack-verify (full)`.",
+   "replace": "`stack-verify`.",
+   "rationale": "AUD-121. O-4 requires a check no run reports: a matrix job's check carries its leg, and every pull request waits for the bare name"
+  },
+  {
+   "name": "CA51_a_check_that_runs_only_on_pushes_is_required",
+   "path": "docs/security/owner_actions.md",
+   "find": "  * stack-verify: `stack-verify (core)`, `stack-verify (full)`.\n",
+   "replace": "  * stack-verify: `stack-verify (core)`, `stack-verify (full)`;\n  * supply-chain: `sign-and-verify`.\n",
+   "rationale": "AUD-121. O-4 requires a check whose workflow runs only on pushes to one branch, so a pull request from any other waits forever"
+  },
+  {
+   "name": "CA52_a_shell_named_in_full_is_exempt",
+   "path": "tools/workflow_contract.py",
+   "find": "    return (any(re.fullmatch(r\"-[A-Za-z]*e[A-Za-z]*\", w) for w in opts)",
+   "replace": "    return (False",
+   "rationale": "AUD-125. bash -e {0}, or GitHub's own bash written out, stops on a failure and is exempt from the rule"
+  },
+  {
+   "name": "CA53_set_e_after_set_plus_e_is_not_read",
+   "path": "tools/workflow_contract.py",
+   "find": "                    elif re.match(r\"\\s*set\\s+-[A-Za-z]*e\", line) or \\",
+   "replace": "                    elif False and \\",
+   "rationale": "AUD-125. One set +e exempts the rest of the step though a later set -e turns the stop back on"
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+{
+  "title": "A document by its digest, and a decision by its own, in every reader of them",
+  "note": "AUD-186 and AUD-187 (pass BN). DD1 and DD2 take out the policy store's and the service registry's check that a record is in the form their writers write. DD3 to DD7 take out the second reader's restatements: a publication's digest, a decision's, a decision's request, who asked for what, and a contract's digest. DD8 and DD9 take out the audit index's gaps for a decision whose digest is not its own and a publication whose document hashes to another.",
+  "suites": [
+    "tests/test_documents_by_digest.py"
+  ],
+  "mutations": [
+    {
+      "name": "DD1_a_document_in_any_form",
+      "path": "agent_substrate/policy.py",
+      "find": "            if digest(ev.payload[\"document\"]) != doc.digest():\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-186. a document in another form, under the digest of the one read from it, is replayed"
+    },
+    {
+      "name": "DD2_a_contract_in_any_form",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if digest(rec) != svc.digest():\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-186. a contract in another form, under the digest of the one read from it, is replayed"
+    },
+    {
+      "name": "DD3_the_second_reader_takes_a_stated_document_digest",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"policy_digest\") != whole:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-187. a publication whose document hashes to another digest is held by the second reader"
+    },
+    {
+      "name": "DD4_the_second_reader_takes_a_stated_decision_digest",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"decision_digest\") != own:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-187. a decision whose content hashes to another digest is noted by nothing"
+    },
+    {
+      "name": "DD5_the_second_reader_takes_a_decision_with_no_request",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(req, dict):\n        _note(out, ev, \"a decision that records no request",
+      "replace": "    if False:\n        _note(out, ev, \"a decision that records no request",
+      "rationale": "AUD-187. a decision with no request passes unnoted"
+    },
+    {
+      "name": "DD6_the_second_reader_reads_who_asked_from_the_wrong_place",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        \"subject\": req.get(\"subject\") if isinstance(req, dict) else None,\n",
+      "replace": "        \"subject\": d.get(\"subject\"),\n",
+      "rationale": "AUD-187. every decision's subject is recorded as None"
+    },
+    {
+      "name": "DD7_the_second_reader_takes_a_stated_contract_digest",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"service_digest\") != whole:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-187. a contract whose body hashes to another digest is held by the second reader"
+    },
+    {
+      "name": "DD8_the_audit_takes_a_stated_decision_digest",
+      "path": "agent_substrate/audit.py",
+      "find": "        if ev.payload.get(\"decision_digest\") != _digest_or_none(\n",
+      "replace": "        if False and ev.payload.get(\"decision_digest\") != _digest_or_none(\n",
+      "rationale": "AUD-187. a decision whose content hashes to another digest is explained as complete"
+    },
+    {
+      "name": "DD9_the_audit_takes_a_stated_document_digest",
+      "path": "agent_substrate/audit.py",
+      "find": "                if held != dg:\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-187. a decision cited under a document that hashes to another digest is explained as complete"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "label": "corpus membership for read-only retrieval",
+  "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
+  "entries_digest": "c682f0d19fdf494830c3ecb2f6ef0001e09c3a4d6cf57c96dc352d0853349dd2",
+  "entries": [
+    {
+      "path": "AGENT_SUBSTRATE.md",
+      "sha256": "52d6d1bf76650030839b4962bb9ba0bc29f1c792ce53321c4953a4db00ac3d00"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "sha256": "1472fa2f081878d568c8d70bf29cf5ff69c3d9118e5941fc37a2babec14d35c7"
+    },
+    {
+      "path": "AUTHORITIES.md",
+      "sha256": "57ba1d441c364ee91da6ced3dd7d775b9029af642e507015dd315f8417ee7ad0"
+    },
+    {
+      "path": "CLAIMS_BOUNDARY.md",
+      "sha256": "f45564bebb5e5ec49916adc225f46df1f1065e024fedbf982e28aacf94791739"
+    },
+    {
+      "path": "DEPLOYMENT.md",
+      "sha256": "15a12956e725c7a2c1f938018f2eab9923e87fb3b357fe19cac1b9e3d71d7238"
+    },
+    {
+      "path": "HARNESS_STATUS.md",
+      "sha256": "af4a7c2252a65cc49f1e42c9ec0c58d7963f57f35151d1c10ed5abcf0fd76f41"
+    },
+    {
+      "path": "HDF5_DATA_MODEL.md",
+      "sha256": "f5f385cb15169758f2cc140b795f35c1b5c9b99b1a174938dc62ef2596d9e4b7"
+    },
+    {
+      "path": "INSTALL.md",
+      "sha256": "7d374db358c5ffbdc22d1dcbb0ce1166284867944c9121769dfb2449f5bbc75e"
+    },
+    {
+      "path": "MANIFEST_BOUNDARY.md",
+      "sha256": "571ebce4b2aa31b0eff1fac7c6f959095c9412a2b93750dde6bcf1fe5a684f24"
+    },
+    {
+      "path": "NEURAL_SUBSTRATE.md",
+      "sha256": "ea019a806849adc8cc14a2cde2c4f77f2a371ff022e1e04a88b3f4e887e3da48"
+    },
+    {
+      "path": "README.md",
+      "sha256": "0442e7fe53ed2fec94dadea1dcd21adf20f8036460248331b9f9513b18e423cb"
+    },
+    {
+      "path": "REPRODUCE.md",
+      "sha256": "46f9f8d78ecf41ed7fb0f5cf711005904cded6070562d9ee89f34dd3433f9a38"
+    },
+    {
+      "path": "RO_CRATE_PROFILE.md",
+      "sha256": "403ecb16a811eda30c1a4649955c8a7b163f7eb4b3d160a0df11b1fc1936b8e7"
+    },
+    {
+      "path": "SCIENTIFIC_AI_STATUS.md",
+      "sha256": "9c9e2b6ebb191dbbdd6e11c7e7e1d3c4e0a7ac01f7f494e6778f1daf74baa692"
+    },
+    {
+      "path": "SIGNING_BOOTSTRAP.md",
+      "sha256": "afbf4f7831b595bdc288755433bda84220ea6abc36bd337457ec60bbf5edf7ac"
+    },
+    {
+      "path": "STACK.md",
+      "sha256": "b001c4198deb82ac3a962c3573e1dc63c16dc26c91e0549182c7d76349efccfc"
+    },
+    {
+      "path": "SUPPLY_CHAIN_THREAT_MODEL.md",
+      "sha256": "ecbabf4a465d54d8211b40531f00c8e14256e2586a0b91097cf5dc69f4222291"
+    },
+    {
+      "path": "TESTING.md",
+      "sha256": "3123ae7f19be0286c2fa7d890793d13b57f3613739cd7e3362c657fd682a7862"
+    },
+    {
+      "path": "container_verification.md",
+      "sha256": "ba4aa6850d30b184d2ad8a93d89ccf2c9a0a9d0862cf6df321eba5a5c71ac295"
+    },
+    {
+      "path": "docs/DEFECT_LEDGER.md",
+      "sha256": "f0611d2b105501bbc904b091b5be49c5a30ee515ed8c10fa61e4d934253c6bf9"
+    },
+    {
+      "path": "docs/EVIDENCE_TERMS.md",
+      "sha256": "f99ab888854389c1bd0f84f7f5a158f8029df56ae9bf9b1f6a05949b0c5da44c"
+    },
+    {
+      "path": "docs/assurance/ADVERSARIAL_EVAL.md",
+      "sha256": "205f611854b23c97f8081105d49f7f6a0abe53f9b65613e5fc2e71385e8962e8"
+    },
+    {
+      "path": "docs/assurance/package/slab-mid-plane/README.md",
+      "sha256": "bc7984d61628117ecd592bc5801470982efc84b0513ffba1f4e607a3593be49d"
+    },
+    {
+      "path": "docs/audit/AUDIT_PROGRESS.md",
+      "sha256": "98ec8408ee485119b23c7097f2ee7f63184fa8eec05be93ce1975a226fb5cf82"
+    },
+    {
+      "path": "docs/audit/AUDIT_REPORT.md",
+      "sha256": "83ec0e54f1f7114987564177c0af46c8b91e3ba71a4b14b25f9fec06d50c64d9"
+    },
+    {
+      "path": "docs/formal/README.md",
+      "sha256": "d050bf40ebbf787d79f4146dc19380871213d8212523a6c2ecbd5cb147a88213"
+    },
+    {
+      "path": "docs/neural/ROADMAP.md",
+      "sha256": "08578e316e4a8e8b6a2499805ddd3af325cd37397440754f617742a22453a39c"
+    },
+    {
+      "path": "docs/research/CLAIM_CHECK.md",
+      "sha256": "5f0b9fffb5289fc8d3f81ba8c7bd17c2062c864dd20eee809fe442c4318056af"
+    },
+    {
+      "path": "docs/research/GATE_D_PROTOCOL.md",
+      "sha256": "a231462a20fecf2c9c72be5246ebe1075a7e412bcac6f6966f374acf3b9b995d"
+    },
+    {
+      "path": "docs/research/GROUNDING_BENCHMARK.md",
+      "sha256": "cc3d87770f8291c1d4a95df87d1537c8c56dc73a8875c2569e3ad6ee0e45b05a"
+    },
+    {
+      "path": "docs/research/GROUNDING_REVIEW.md",
+      "sha256": "03529cc9c871b65fc29f8e747577ffc9196cb4299feda2731be345ba8825152f"
+    },
+    {
+      "path": "docs/security/owner_actions.md",
+      "sha256": "bc78016b493da88fb21148a229bbbdb3a1cfb42502020701a55e2ab2f8692fa1"
+    },
+    {
+      "path": "docs/security/standards_matrix.md",
+      "sha256": "5707c4293480f1d87a8a395bfb6149d7383966e362b4ae69b51d0b5aec9ebd32"
+    },
+    {
+      "path": "docs/tranche_h/FINAL_REPORT.md",
+      "sha256": "5d895bc173f398f13a22d44e8624790828e4fa9b638e4d3fd41977f08e8d7eba"
+    },
+    {
+      "path": "docs/tranche_h/GATE_A_AUDIT.md",
+      "sha256": "5646a2a6dd9ef359ac365a1aed3a98d363036f68480ea60fe43c60b9d9c1b3de"
+    },
+    {
+      "path": "docs/tranche_h/PROGRESS.md",
+      "sha256": "fbf81b098688ad0a81313e8aa905427c2c2522421989a0228cecc8d3e561ce85"
+    },
+    {
+      "path": "integrations/fmi/third_party/fmi3/LICENSE.txt",
+      "sha256": "87d654ef1602042c46d240872f142c401291ac3da65ef1a9345717208c060939"
+    },
+    {
+      "path": "tests/fuzz_corpus/README.md",
+      "sha256": "65b755fa5995ab85c021d11c0ac163de3ee1e80aea312c3dd622298b79695be7"
+    }
+  ]
+}

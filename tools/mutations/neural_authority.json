@@ -1,0 +1,263 @@
+{
+ "title": "Meta validation, claims, checkpoints, lineage and the learned-record authority boundary (NF-1T)",
+ "note": "NU1-NU25: a meta validation that allocates, a development run credited to the flagship or a large model, an interrupted run counted as trained, a tampered report accepted, a learned record made authority live or on replay or by the second reader, a broken lineage link accepted, a checkpoint's bytes or tensors unchecked, resume semantics conflated, the learned-prediction semantics dropped (NU20 and NU21, which planted retired content in the substrate, moved to repository_content.json with the audit that refuses it); a trained subject described as unallocated (NU23-NU24); PROMOTED left open to a learned record (NU25). AUD-136: a subject's size was taken from a training manifest's own count when no configuration re-derived it, and a run whose own count was another model's counted as the subject's; NU6 is re-anchored on the subject's own count, and NU26 and NU27 attack the two. AUD-139: the loader held a checkpoint's parameters and buffers to the configuration and its optimizer half to nothing; NU28 to NU31 attack the optimizer half's examination, its tensor set, and each tensor's shape and dtype. AUD-143: the package's docstring said it imported no scientific model and that the boundary test failed if one was introduced; NU32 to NU36 attack the test that now holds how the package reaches a model, NU37 the docstring, NU38 the list of what the package holds.",
+ "suites": [
+  "tests/test_neural_meta.py",
+  "tests/test_neural_provenance.py",
+  "tests/test_neural_boundary.py"
+ ],
+ "mutations": [
+  {
+   "name": "NU1_meta_validation_allocates",
+   "path": "scientific_ai/neural/model/meta.py",
+   "find": "    p_abs, b_abs = abstract_init(cfg)\n    leaves = jax.tree_util.tree_leaves((p_abs, b_abs))\n",
+   "replace": "    p_abs, b_abs = materialize(cfg, jax.random.key(0))\n    leaves = jax.tree_util.tree_leaves((p_abs, b_abs))\n",
+   "rationale": "the meta path builds real tensors"
+  },
+  {
+   "name": "NU2_materialize_guard_off",
+   "path": "scientific_ai/neural/model/meta.py",
+   "find": "    if need > max_bytes and not opted_in:\n",
+   "replace": "    if False:\n",
+   "rationale": "materialize no longer refuses; only network.init's own guard remains"
+  },
+  {
+   "name": "NU3_init_guard_off",
+   "path": "scientific_ai/neural/model/network.py",
+   "find": "        if need > INIT_LIMIT_BYTES and (approved_bytes is None\n",
+   "replace": "        if False and (approved_bytes is None\n",
+   "rationale": "network.init allocates any size unapproved"
+  },
+  {
+   "name": "NU4_any_run_trains_the_subject",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "            if t[\"model_configuration_digest\"] == subject\n",
+   "replace": "            if True\n",
+   "rationale": "a development run credited to the flagship"
+  },
+  {
+   "name": "NU5_interrupted_counts_as_trained",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "            and t[\"completion_state\"] == \"COMPLETED\"]\n",
+   "replace": "            or t[\"completion_state\"] == \"COMPLETED\"]\n",
+   "rationale": "an interrupted run counted as a trained model"
+  },
+  {
+   "name": "NU6_large_threshold_ignored",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "        if size is not None and size >= LARGE_MODEL_THRESHOLD:\n",
+   "replace": "        if size is not None:\n",
+   "rationale": "a 0.4M-parameter run called a large model (re-anchored by AUD-136)"
+  },
+  {
+   "name": "NU7_member_evidence_promoted",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "                    \"holds\": True, \"scope\": \"FAMILY_MEMBER\",\n                    \"member\": member, \"evidence\": [digest(t) for t in mt],\n",
+   "replace": "                    \"holds\": True, \"scope\": \"SUBJECT\",\n                    \"member\": member, \"evidence\": [digest(t) for t in mt],\n",
+   "rationale": "a member's training reported as the flagship's"
+  },
+  {
+   "name": "NU8_tampered_meta_counts_accepted",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "              and rep[\"abstract_by_category\"] == pc.by_category\n",
+   "replace": "              and True\n",
+   "rationale": "a meta report whose counts disagree accepted"
+  },
+  {
+   "name": "NU9_learned_rule_off",
+   "path": "agent_substrate/learned_rules.py",
+   "find": "    if is_learned(kind) and value in REFUSED_STATES:\n",
+   "replace": "    if False:\n",
+   "rationale": "a learned record may become VERIFIED"
+  },
+  {
+   "name": "NU10_store_live_refusal_off",
+   "path": "agent_substrate/store.py",
+   "find": "            learned = learned_rules.refusal(cur.kind, dst)\n",
+   "replace": "            learned = None\n",
+   "rationale": "the live edge appends a refused transition before replay objects"
+  },
+  {
+   "name": "NU11_second_reader_refusal_off",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    and cur[\"kind\"].startswith(_LEARNED_PREFIX)\n",
+   "replace": "                    and cur[\"kind\"].startswith(\"__never__\")\n",
+   "rationale": "the second reader carries a learned VERIFIED forward"
+  },
+  {
+   "name": "NU12_ledger_link_unchecked",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "                if why is not None:\n",
+   "replace": "                if False:\n",
+   "rationale": "a training run of another dataset recorded"
+  },
+  {
+   "name": "NU13_checkpoint_digest_unchecked",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "    if got != expected_digest:\n",
+   "replace": "    if False:\n",
+   "rationale": "a checkpoint loaded whatever its bytes"
+  },
+  {
+   "name": "NU14_tensor_buffer_gap_accepted",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "        if b != pos:\n",
+   "replace": "        if False:\n",
+   "rationale": "a header whose offsets gap or overlap accepted"
+  },
+  {
+   "name": "NU15_tensor_set_unchecked",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "    if have != set(want):\n",
+   "replace": "    if False:\n",
+   "rationale": "a checkpoint with a missing or extra tensor loaded"
+  },
+  {
+   "name": "NU16_chain_dataset_unchecked",
+   "path": "scientific_ai/neural/manifests.py",
+   "find": "    if training[\"dataset_digest\"] != dataset[\"dataset_digest\"]:\n",
+   "replace": "    if False:\n",
+   "rationale": "a run of another dataset passes the chain"
+  },
+  {
+   "name": "NU17_chain_bytes_unchecked",
+   "path": "scientific_ai/neural/manifests.py",
+   "find": "    if checkpoint_bytes_digest is not None and \\\n",
+   "replace": "    if False and \\\n",
+   "rationale": "checkpoint bytes not compared with the manifest"
+  },
+  {
+   "name": "NU18_warm_start_continues_lineage",
+   "path": "scientific_ai/neural/manifests.py",
+   "find": "        if doc[\"resume_semantics\"] not in SAME_LINEAGE and \\\n",
+   "replace": "        if False and \\\n",
+   "rationale": "a warm start passed off as the same run"
+  },
+  {
+   "name": "NU19_learned_semantics_dropped",
+   "path": "scientific_ai/neural/manifests.py",
+   "find": "        if doc[\"semantics\"] != list(PREDICTION_SEMANTICS):\n",
+   "replace": "        if False:\n",
+   "rationale": "an evaluation without LEARNED_PREDICTION / NON_AUTHORITATIVE accepted"
+  },
+  {
+   "name": "NU22_member_not_named_in_plain_language",
+   "path": "scientific_ai/neural/documents.py",
+   "find": "    if member[\"holds\"] and member[\"scope\"] == \"FAMILY_MEMBER\":\n",
+   "replace": "    if False:\n",
+   "rationale": "the summary stops saying that only a development member was trained"
+  },
+  {
+   "name": "NU23_trained_subject_takes_the_untrained_branch",
+   "path": "scientific_ai/neural/documents.py",
+   "find": "    if trained:\n        if \"ARCHITECTURE_META_VALIDATED\" in held:\n",
+   "replace": "    if False:\n        if \"ARCHITECTURE_META_VALIDATED\" in held:\n",
+   "rationale": "a trained subject is described as unallocated and untrained, the defect the NF-1T closure repaired"
+  },
+  {
+   "name": "NU24_trained_subject_said_unallocated",
+   "path": "scientific_ai/neural/documents.py",
+   "find": "            parts.append(\"Its architecture was first validated by \"\n                         \"zero-allocation (abstract) construction; this \"\n                         \"configuration was then allocated and trained end \"\n                         \"to end on its development dataset.\")\n",
+   "replace": "            parts.append(\"Mathematically parameterised and structurally \"\n                         \"validated by zero-allocation (abstract) \"\n                         \"construction; its weights have not been \"\n                         \"allocated. This configuration has been trained \"\n                         \"end to end on its development dataset.\")\n",
+   "rationale": "the pre-closure sentence returns: one summary says a trained configuration's weights were never allocated"
+  },
+  {
+   "name": "NU25_promoted_left_open_to_learned_records",
+   "path": "agent_substrate/learned_rules.py",
+   "find": "REFUSED_STATES = (\"VERIFIED\", \"PROMOTED\")\n",
+   "replace": "REFUSED_STATES = (\"VERIFIED\",)\n",
+   "rationale": "a learned output can be promoted without passing through VERIFIED's refusal"
+  },
+  {
+   "name": "NU26_a_training_manifest_says_how_large_its_subject_is",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "        size = exact\n",
+   "replace": "        size = trained[0][\"parameter_count\"] if exact is None else exact\n",
+   "rationale": "AUD-136. a training manifest that says two billion makes a large model trained, of a configuration nobody counted"
+  },
+  {
+   "name": "NU27_a_run_of_other_parameters_trains_the_subject",
+   "path": "scientific_ai/neural/claims.py",
+   "find": "        trained = [t for t in trained if t[\"parameter_count\"] == exact]\n",
+   "replace": "        trained = [t for t in trained if t[\"parameter_count\"] or exact]\n",
+   "rationale": "AUD-136. a run counting 431,784 parameters is taken as a run of the flagship, and the flagship is called trained and large"
+  },
+  {
+   "name": "NU28_the_optimizer_half_is_never_examined",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "    if not have:\n        return\n",
+   "replace": "    if True:\n        return\n",
+   "rationale": "AUD-139. a stray tensor under opt/ loads, and a bent optimizer state resumes training"
+  },
+  {
+   "name": "NU29_the_optimizer_tensor_set_is_not_compared",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "    if have != set(expect):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-139. a stray optimizer tensor loads, and a missing moment surfaces as a KeyError rather than a refusal"
+  },
+  {
+   "name": "NU30_an_optimizer_tensor_of_any_shape",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "        if tuple(a.shape) != shape or a.dtype.name != dtype:\n",
+   "replace": "        if a.dtype.name != dtype:\n",
+   "rationale": "AUD-139. a moment of another shape loads as it stands"
+  },
+  {
+   "name": "NU31_an_optimizer_tensor_of_any_dtype",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "        if tuple(a.shape) != shape or a.dtype.name != dtype:\n",
+   "replace": "        if tuple(a.shape) != shape:\n",
+   "rationale": "AUD-139. a moment in float64 loads, cast to float32 unremarked"
+  },
+  {
+   "name": "NU32_a_pure_module_imports_a_model_module",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\nimport scientific.models.surface_adsorption  # noqa: F401\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. a module of the package imports a scientific model's own module, past the governed runner"
+  },
+  {
+   "name": "NU33_the_models_package_taken_by_name",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\nfrom scientific import models  # noqa: F401\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. the models package taken by a from-import of its name, which an import's module alone does not show"
+  },
+  {
+   "name": "NU34_a_model_module_imported_by_a_call",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\n__import__(\"scientific.models.surface_adsorption\")\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. a model's module imported by a call with a constant name"
+  },
+  {
+   "name": "NU35_the_runner_reached_outside_the_dataset_source",
+   "path": "scientific_ai/neural/ood.py",
+   "find": "import numpy as np\n\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "replace": "import numpy as np\n\nfrom scientific.model import run_model  # noqa: F401\nfrom .features import (FeatureSchema, MalformedInput, Normalization,\n",
+   "rationale": "AUD-143. a module other than the dataset source reaches the governed runner"
+  },
+  {
+   "name": "NU36_the_dataset_source_imports_its_model_module",
+   "path": "scientific_ai/neural/source_surface_adsorption.py",
+   "find": "        from scientific import catalog, reproduction\n",
+   "replace": "        from scientific import catalog, reproduction\n        import scientific.models.surface_adsorption  # noqa: F401\n",
+   "rationale": "AUD-143. the dataset source imports the model's own module beside the catalog that looks it up"
+  },
+  {
+   "name": "NU37_the_package_says_it_imports_no_scientific_model",
+   "path": "scientific_ai/__init__.py",
+   "find": "It does not know the agent substrate, and it imports no module the\nrepository retired. It runs one scientific model, in one place: the\ndevelopment dataset's source (``neural.source_surface_adsorption``) runs\nthe admitted Langmuir-capture model through the governed runner,\n``scientific.model.run_model``, after looking it up in the catalog. No\nmodule here imports a model's own module, and only that source reaches the\nrunner or the catalog. ``tests/test_neural_boundary.py`` fails if any of\nthis changes.\n",
+   "replace": "It does not know the agent substrate, and it imports no scientific model:\n``tests/test_neural_boundary.py`` fails if either is introduced.\n",
+   "rationale": "AUD-143. the package's docstring states again what its dataset source contradicts and its boundary test never checked"
+  },
+  {
+   "name": "NU38_a_part_left_out_of_the_package_list",
+   "path": "scientific_ai/neural/__init__.py",
+   "find": "* ``ood``        -- whether an input is one the model has any business\n",
+   "replace": "  ``ood``        -- whether an input is one the model has any business\n",
+   "rationale": "AUD-143. the package's list of what is here leaves out a module it holds"
+  }
+ ]
+}

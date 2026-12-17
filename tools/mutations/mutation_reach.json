@@ -1,0 +1,79 @@
+{
+  "title": "The accounts say what the mutation specifications reach",
+  "note": "AUD-189 and AUD-190 (pass BP). MR1 to MR8 put back, each in the words it was made in, an account's claim that every enforcement point is deleted in turn: README, ARCHITECTURE, AGENT_SUBSTRATE, the standards matrix, authorities.json, AUTHORITIES.md, the harness's own account and the substrate workflow's. While a raise in agent_substrate/ is reached by no specification, each must fail. MR9 and MR10 put back a count and the total the substrate's table of matrices stated before it was held to its specifications.",
+  "suites": [
+    "tests/test_mutation_reach.py"
+  ],
+  "mutations": [
+    {
+      "name": "MR1_the_readme_says_every_enforcement_point_again",
+      "path": "README.md",
+      "find": "Mutation testing of the\nenforcement points the specifications in `tools/mutations/` name; not every\nrefusal is named, and a test finds those in `agent_substrate/` that no\nspecification reaches. Fuzzing",
+      "replace": "Mutation testing of every\nenforcement point, fuzzing",
+      "rationale": "AUD-189. the README says every enforcement point is mutated while about half the substrate's refusals are reached by no specification"
+    },
+    {
+      "name": "MR2_the_architecture_says_every_enforcement_point_bites",
+      "path": "ARCHITECTURE.md",
+      "find": "| each enforcement point a specification names bites |",
+      "replace": "| every enforcement point bites |",
+      "rationale": "AUD-189. the architecture's table says every enforcement point bites"
+    },
+    {
+      "name": "MR3_the_substrate_says_every_enforcement_point_is_deleted",
+      "path": "AGENT_SUBSTRATE.md",
+      "find": "Each enforcement point a mutation specification names is\ntherefore deleted in turn",
+      "replace": "Every enforcement point in this layer is\ntherefore deleted in turn",
+      "rationale": "AUD-189. the substrate's account says every enforcement point in the layer is deleted in turn"
+    },
+    {
+      "name": "MR4_the_standards_matrix_says_every_enforcement_point",
+      "path": "docs/security/standards_matrix.md",
+      "find": "Mutation specifications for the enforcement points they name, run in CI",
+      "replace": "Mutation specifications for every enforcement point, run in CI",
+      "rationale": "AUD-189. the standards matrix says a mutation specification exists for every enforcement point"
+    },
+    {
+      "name": "MR5_the_registry_says_each_check_is_deleted",
+      "path": "authorities.json",
+      "find": "each check a mutation specification names is deleted in turn and the suite must fail, and not every check is named (tests/test_mutation_reach.py finds the refusals in agent_substrate/ that none reaches). ",
+      "replace": "each check is deleted in turn and the suite must fail. ",
+      "rationale": "AUD-189. the authority registry says each check is deleted in turn"
+    },
+    {
+      "name": "MR6_the_authority_page_says_each_check_is_deleted",
+      "path": "AUTHORITIES.md",
+      "find": "each check a mutation specification names is deleted in turn and the suite must fail, and not every check is named (tests/test_mutation_reach.py finds the refusals in agent_substrate/ that none reaches). ",
+      "replace": "each check is deleted in turn and the suite must fail. ",
+      "rationale": "AUD-189. the authority page says each check is deleted in turn"
+    },
+    {
+      "name": "MR7_the_harness_says_every_enforcement_point_is_verified",
+      "path": "tools/mutation_matrix.py",
+      "find": "`authorities.json` claims that each check a mutation specification names in\n`agent_substrate/` is verified by mutation testing, and that not every check\nis named (`tests/test_mutation_reach.py` finds the refusals none reaches). A\n",
+      "replace": "`authorities.json` claims that every enforcement point in `agent_substrate/` is\nverified by mutation testing. A\n",
+      "rationale": "AUD-189. the harness's account says the registry claims every enforcement point is verified by mutation testing"
+    },
+    {
+      "name": "MR8_the_workflow_says_every_enforcement_point_is_load_bearing",
+      "path": ".github/workflows/agent-substrate.yml",
+      "find": "# What this proves: the authority layer's enforcement points that a mutation\n# specification names are load-bearing -- each is deleted in turn and the\n# suite must fail; not every refusal is named, and\n# tests/test_mutation_reach.py finds those none reaches -- the layer is\n",
+      "replace": "# What this proves: the authority layer's enforcement points are load-bearing\n# -- each one is deleted in turn and the suite must fail -- the layer is\n",
+      "rationale": "AUD-189. the substrate workflow says its run proves every enforcement point load-bearing"
+    },
+    {
+      "name": "MR9_a_matrix_counted_as_it_once_was",
+      "path": "AGENT_SUBSTRATE.md",
+      "find": "`tools/mutations/agent_agents.json` | 61 |",
+      "replace": "`tools/mutations/agent_agents.json` | 35 |",
+      "rationale": "AUD-190. the table states a count its specification no longer declares"
+    },
+    {
+      "name": "MR10_the_total_as_it_once_was",
+      "path": "AGENT_SUBSTRATE.md",
+      "find": "**763 mutations across these 16 matrices**",
+      "replace": "**429 mutations across these 16 matrices**",
+      "rationale": "AUD-190. the table's total is not the sum of what its specifications declare"
+    }
+  ]
+}

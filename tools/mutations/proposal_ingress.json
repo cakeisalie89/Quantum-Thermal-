@@ -1,0 +1,821 @@
+{
+ "title": "AI proposal ingress: non-authority, content addressing, governed submission, second reader; D-2026-105",
+ "note": "PI1-PI16 the envelope and the ingress; PI17-PI18 the anchored receipt view (D-2026-119); SR1-SR7 the second reader's restated envelope rules; AU1-AU2 the distinct-actor pickup in the gate and in the reader; GM1 the resumable decision; PI21-PI27 the receipt the ingress writes and a /2 proposal checked when submitted (AUD-104); SR8-SR75 the second reader holding none of what the ingress refuses, and every rule the ingress reads an envelope by, restated (AUD-104, AUD-105).",
+ "suites": [
+  "tests/test_proposal_ingress.py"
+ ],
+ "mutations": [
+  {
+   "name": "PI1_authority_any",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if rec[\"authority\"] != AUTHORITY:\n",
+   "replace": "        if False:\n",
+   "rationale": "a proposal may call itself authoritative"
+  },
+  {
+   "name": "PI2_forbidden_keys_ignored",
+   "path": "agent_substrate/proposals.py",
+   "find": "            if k.lower() in FORBIDDEN_KEYS:\n",
+   "replace": "            if False:\n",
+   "rationale": "a proposal may carry a verdict, a state, a signature or an output path"
+  },
+  {
+   "name": "PI3_credentials_accepted",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if _CREDENTIAL.search(obj):\n",
+   "replace": "        if False:\n",
+   "rationale": "a credential in a proposal is stored in the log"
+  },
+  {
+   "name": "PI4_id_chosen_freely",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if not isinstance(rec[\"proposal_id\"], str) or \\\n                rec[\"proposal_id\"] != proposal_id_of(rec):\n",
+   "replace": "        if not isinstance(rec[\"proposal_id\"], str):\n",
+   "rationale": "a proposal names its own id instead of being content-addressed"
+  },
+  {
+   "name": "PI5_agent_is_ingress",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if env.agent_id == self.actor:\n",
+   "replace": "        if False:\n",
+   "rationale": "the proposing agent can write its own receipt"
+  },
+  {
+   "name": "PI6_stale_context_accepted",
+   "path": "agent_substrate/proposals.py",
+   "find": "                if now != c[\"source_sha256\"]:\n",
+   "replace": "                if False:\n",
+   "rationale": "a proposal citing a changed source is received"
+  },
+  {
+   "name": "PI7_duplicate_appended",
+   "path": "agent_substrate/proposals.py",
+   "find": "            if have is not None:\n                raise _AlreadyReceived(have)\n",
+   "replace": "            if False:\n                raise _AlreadyReceived(have)\n",
+   "rationale": "a resent proposal is received twice"
+  },
+  {
+   "name": "PI8_submitter_not_agent",
+   "path": "agent_substrate/proposals.py",
+   "find": "                            submitter=env.agent_id, reuse=False,\n",
+   "replace": "                            submitter=\"stage10-submitter\", reuse=False,\n",
+   "rationale": "the governed run is submitted in another name than the proposing agent's"
+  },
+  {
+   "name": "PI9_no_idempotency",
+   "path": "agent_substrate/proposals.py",
+   "find": "                            idempotency_key=proposal_id)\n",
+   "replace": "                            idempotency_key=None)\n",
+   "rationale": "a resubmitted proposal computes again"
+  },
+  {
+   "name": "PI10_any_kind_executed",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if env.kind != \"MODEL_RUN\":\n",
+   "replace": "        if False:\n",
+   "rationale": "a diagnostic or a code patch is executed"
+  },
+  {
+   "name": "PI11_fmu_without_admission",
+   "path": "agent_substrate/proposals.py",
+   "find": "            if fmu is None:\n",
+   "replace": "            if False:\n",
+   "rationale": "an FMU proposal runs without the ingress naming the binary"
+  },
+  {
+   "name": "PI12_receipt_digest_unchecked",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if p.get(\"envelope_digest\") != env.digest():\n",
+   "replace": "        if False:\n",
+   "rationale": "a receipt whose digest is not its envelope's projects"
+  },
+  {
+   "name": "PI14_parent_iteration_incoherent",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if (parent is None) != (it == 0):\n",
+   "replace": "        if False:\n",
+   "rationale": "a later iteration need not name its parent"
+  },
+  {
+   "name": "PI15_target_unchecked",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if ev.target != env.proposal_id:\n",
+   "replace": "        if False:\n",
+   "rationale": "a receipt filed under another proposal's id projects"
+  },
+  {
+   "name": "PI16_unknown_field_accepted",
+   "path": "agent_substrate/proposals.py",
+   "find": "    extra, missing = set(obj) - set(keys), set(keys) - set(obj)\n    if extra or missing:\n",
+   "replace": "    extra, missing = set(obj) - set(keys), set(keys) - set(obj)\n    if missing:\n",
+   "rationale": "an envelope may carry fields the schema does not name"
+  },
+  {
+   "name": "PI17_every_receipt_rereads_history",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if self._anchor is not None:\n            try:\n                events, self._anchor = self.log.advance(self._anchor)\n",
+   "replace": "        if False:\n            try:\n                events, self._anchor = self.log.advance(self._anchor)\n",
+   "rationale": "D-2026-119 reopened: every receipt re-reads and re-verifies the whole log, quadratic over a long history"
+  },
+  {
+   "name": "PI18_catch_up_skips_a_receipt",
+   "path": "agent_substrate/proposals.py",
+   "find": "                _fold_receipts([ev for ev in events\n                                if ev.seq > self._folded_through],\n",
+   "replace": "                _fold_receipts([ev for ev in events\n                                if ev.seq > self._folded_through + 1],\n",
+   "rationale": "the anchored view drops the first receipt another writer appended since this ingress last looked"
+  },
+  {
+   "name": "SR1_reader_authority_any",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if env.get(\"authority\") != _PROP_AUTHORITY:\n",
+   "replace": "    if False:\n",
+   "rationale": "the second reader accepts a proposal claiming authority"
+  },
+  {
+   "name": "SR2_reader_forbidden_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if bad:\n        _note(out, ev, f\"a proposal carrying authority-bearing keys \"\n",
+   "replace": "    if False:\n        _note(out, ev, f\"a proposal carrying authority-bearing keys \"\n",
+   "rationale": "the second reader ignores authority-bearing keys"
+  },
+  {
+   "name": "SR3_reader_digest",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if p.get(\"envelope_digest\") != whole:\n",
+   "replace": "    if False:\n",
+   "rationale": "the second reader ignores a wrong receipt digest"
+  },
+  {
+   "name": "SR4_reader_writer",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if p.get(\"received_by\") != ev.actor:\n",
+   "replace": "    if False:\n",
+   "rationale": "a receipt in another writer's name passes the second reader"
+  },
+  {
+   "name": "SR5_reader_self_receipt",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if ev.actor == env.get(\"agent_id\"):\n",
+   "replace": "    if False:\n",
+   "rationale": "an agent's own receipt passes the second reader"
+  },
+  {
+   "name": "SR6_reader_id",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if pid != want:\n",
+   "replace": "    if False:\n",
+   "rationale": "the second reader accepts a chosen id"
+  },
+  {
+   "name": "SR7_reader_fields",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if set(env) != want_fields:\n",
+   "replace": "    if False:\n",
+   "rationale": "the second reader accepts unknown envelope fields"
+  },
+  {
+   "name": "AU1_pickup_by_proposer",
+   "path": "agent_substrate/authority.py",
+   "find": "        E(State.PROPOSED, State.UNDER_REVIEW, frozenset({Role.VERIFIER}),\n          requires_distinct_actor=True,\n",
+   "replace": "        E(State.PROPOSED, State.UNDER_REVIEW, frozenset({Role.VERIFIER}),\n          requires_distinct_actor=False,\n",
+   "rationale": "D-2026-105: a proposer takes its own claim into review"
+  },
+  {
+   "name": "AU2_reader_pickup_by_proposer",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    (\"PROPOSED\", \"UNDER_REVIEW\"): _Rule(frozenset({\"VERIFIER\"}),\n                                        distinct_actor=True),\n",
+   "replace": "    (\"PROPOSED\", \"UNDER_REVIEW\"): _Rule(frozenset({\"VERIFIER\"})),\n",
+   "rationale": "D-2026-105, second reader: a proposer's own pickup replays clean"
+  },
+  {
+   "name": "GM1_decide_not_resumable",
+   "path": "agent_substrate/governed_model.py",
+   "find": "        if self.authority.get(run.record_id).state is not State.UNDER_REVIEW:\n",
+   "replace": "        if True:\n",
+   "rationale": "a decision interrupted after the pickup cannot complete"
+  },
+  {
+   "name": "PI_RV_an_unreadable_history_projects_empty",
+   "path": "agent_substrate/proposals.py",
+   "find": "    report, events = log.read_verified()\n    report.raise_if_bad()\n",
+   "replace": "    report, events = log.read_verified()\n",
+   "rationale": "a broken or unauthenticated history yields an empty receipt projection instead of a refusal"
+  },
+  {
+   "name": "PI19_a_key_may_carry_a_credential",
+   "path": "agent_substrate/proposals.py",
+   "find": "            if _CREDENTIAL.search(k):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-041: a credential written as a key of a free-form map in a proposal is sealed, received and appended to the log, where the same text as a value is refused and never stored"
+  },
+  {
+   "name": "PI20_a_citation_may_be_numbered_by_booleans",
+   "path": "agent_substrate/proposals.py",
+   "find": "            if any(isinstance(n, bool) or not isinstance(n, int)\n                   for n in lines) or not 1 <= lines[0] <= lines[1]:",
+   "replace": "            if any(not isinstance(n, int)\n                   for n in lines) or not 1 <= lines[0] <= lines[1]:",
+   "rationale": "a citation at lines true..true would be taken as line 1"
+  },
+  {
+   "name": "PI21_a_receipt_may_carry_any_keys",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if set(p) != RECEIPT_KEYS:\n",
+   "replace": "        if False:\n",
+   "rationale": "a receipt carrying another key, or lacking one, is taken"
+  },
+  {
+   "name": "PI22_a_receipt_in_another_name_is_taken",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if p[\"received_by\"] != ev.actor:\n",
+   "replace": "        if False:\n",
+   "rationale": "a receipt in another receiver's name is taken"
+  },
+  {
+   "name": "PI23_the_agent_receives_its_own_proposal",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if ev.actor == env.agent_id:\n",
+   "replace": "        if False:\n",
+   "rationale": "a receipt the proposing agent wrote is taken, and resubmitted"
+  },
+  {
+   "name": "PI24_a_receipt_may_claim_authority",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if p[\"authority\"] != AUTHORITY:\n",
+   "replace": "        if False:\n",
+   "rationale": "a receipt claiming authority is taken"
+  },
+  {
+   "name": "PI25_v2_submitted_by_an_ingress_without_a_check",
+   "path": "agent_substrate/proposals.py",
+   "find": "            if check is None:\n",
+   "replace": "            if False:\n",
+   "rationale": "an ingress that cannot check a /2 proposal submits it"
+  },
+  {
+   "name": "PI26_v2_submitted_whatever_its_check_says",
+   "path": "agent_substrate/proposals.py",
+   "find": "            if unmet:\n",
+   "replace": "            if False:\n",
+   "rationale": "a /2 proposal its inference does not bear out is submitted"
+  },
+  {
+   "name": "PI27_v2_submitted_unchecked",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if env.record[\"schema\"] == SCHEMA_V2:\n            if check is None:\n",
+   "replace": "        if False:\n            if check is None:\n",
+   "rationale": "a /2 receipt past the gate is submitted on its claim alone"
+  },
+  {
+   "name": "SR8_reader_holds_what_it_reports",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if len(out.anomalies) > noted:\n        return\n",
+   "replace": "    if False:\n        return\n",
+   "rationale": "a receipt the ingress refuses is reported and held all the same"
+  },
+  {
+   "name": "SR9_reader_receipt_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if set(p) != _PROP_RECEIPT_KEYS:\n",
+   "replace": "    if False:\n",
+   "rationale": "a receipt carrying another key is read as the ingress's"
+  },
+  {
+   "name": "SR10_reader_receipt_authority",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if p.get(\"authority\") != _PROP_AUTHORITY:\n",
+   "replace": "    if False:\n",
+   "rationale": "a receipt claiming authority is read as the ingress's"
+  },
+  {
+   "name": "SR11_reader_reads_what_the_ingress_cannot",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _prop_unreadable(env)\n    if why is not None:\n",
+   "replace": "    why = _prop_unreadable(env)\n    if False:\n",
+   "rationale": "an envelope the ingress cannot read is held, silently"
+  },
+  {
+   "name": "SR12_reader_refuses_a_v2_its_log_does_not_bear_out",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    noted = len(out.anomalies)\n    if env.get(\"authority\") != _PROP_AUTHORITY:\n",
+   "replace": "    noted = len([a for a in out.anomalies\n                 if not a.startswith(f\"seq {ev.seq}: \")])\n    if env.get(\"authority\") != _PROP_AUTHORITY:\n",
+   "rationale": "a /2 proposal the ingress holds is not held by the second reader"
+  },
+  {
+   "name": "SR13_reader_depth_unbounded",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return f\"nested deeper than {_PROP_MAX_DEPTH}\"\n",
+   "replace": "        pass\n",
+   "rationale": "an envelope nested past the ingress's depth is read"
+  },
+  {
+   "name": "SR14_reader_depth_bound_off_by_one",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if depth > _PROP_MAX_DEPTH:\n",
+   "replace": "    if depth >= _PROP_MAX_DEPTH:\n",
+   "rationale": "an envelope at the ingress's depth is refused"
+  },
+  {
+   "name": "SR15_reader_credential_in_a_key",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                return \"a key carries what looks like a credential\"\n",
+   "replace": "                pass\n",
+   "rationale": "a credential written as a key is read"
+  },
+  {
+   "name": "SR16_reader_credential_in_a_string",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a string carries what looks like a credential\"\n",
+   "replace": "        pass\n",
+   "rationale": "a credential in a string is read"
+  },
+  {
+   "name": "SR17_reader_walks_no_object",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                return \"a key carries what looks like a credential\"\n            why = _prop_walk(v, depth + 1)\n",
+   "replace": "                return \"a key carries what looks like a credential\"\n            why = None\n",
+   "rationale": "what an object holds is not walked"
+  },
+  {
+   "name": "SR18_reader_walks_no_list",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        for v in obj:\n            why = _prop_walk(v, depth + 1)\n",
+   "replace": "        for v in obj:\n            why = None\n",
+   "rationale": "what a list holds is not walked"
+  },
+  {
+   "name": "SR19_reader_credential_no_github_token",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if (text.startswith(\"gh\", i) and text[i + 2:i + 3] in tuple(\"pousr\")",
+   "replace": "        if (False and text[i + 2:i + 3] in tuple(\"pousr\")",
+   "rationale": "a GitHub token is not a credential to the second reader"
+  },
+  {
+   "name": "SR20_reader_credential_no_google_key",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if text.startswith(\"AIza\", i) and _prop_run(\n",
+   "replace": "        if False and _prop_run(\n",
+   "rationale": "a Google API key is not a credential to the second reader"
+  },
+  {
+   "name": "SR76_reader_credential_no_secret_key",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if text.startswith(\"sk-\", i) and _prop_run(\n",
+   "replace": "        if False and _prop_run(\n",
+   "rationale": "a secret key is not a credential to the second reader"
+  },
+  {
+   "name": "SR77_reader_credential_no_private_key",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if text.startswith(\"-----BEGIN \", i):\n",
+   "replace": "        if False:\n",
+   "rationale": "a private key's armour is not a credential to the second reader"
+  },
+  {
+   "name": "SR78_reader_credential_no_bearer_token",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if text.startswith(\"Bearer\", i):\n",
+   "replace": "        if False:\n",
+   "rationale": "a bearer token is not a credential to the second reader"
+  },
+  {
+   "name": "SR79_reader_credential_no_access_key_id",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if (text.startswith(\"AKIA\", i)\n",
+   "replace": "        if (False\n",
+   "rationale": "an access key id is not a credential to the second reader"
+  },
+  {
+   "name": "SR80_reader_credential_no_slack_token",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if (text.startswith(\"xox\", i) and text[i + 3:i + 4] in tuple(\"abpr\")",
+   "replace": "        if (False and text[i + 3:i + 4] in tuple(\"abpr\")",
+   "rationale": "a Slack token is not a credential to the second reader"
+  },
+  {
+   "name": "SR81_reader_credential_ignores_word_boundaries",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if _prop_word(text, i - 1):\n            continue\n",
+   "replace": "        if False:\n            continue\n",
+   "rationale": "a token inside a word is a credential to the second reader alone"
+  },
+  {
+   "name": "SR82_reader_access_key_id_inside_a_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                and not _prop_word(text, i + 20)):\n",
+   "replace": "                and True):\n",
+   "rationale": "an access key id running into a word is a credential to it alone"
+  },
+  {
+   "name": "SR83_reader_name_may_begin_with_any",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and value[0] in _PROP_ALNUM\n",
+   "replace": "            and True\n",
+   "rationale": "a name beginning with a dot is read"
+  },
+  {
+   "name": "SR84_reader_name_of_129",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return (isinstance(value, str) and 0 < len(value) <= 128\n",
+   "replace": "    return (isinstance(value, str) and 0 < len(value) <= 129\n",
+   "rationale": "a name of 129 characters is read"
+  },
+  {
+   "name": "SR85_reader_name_of_128_refused",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return (isinstance(value, str) and 0 < len(value) <= 128\n",
+   "replace": "    return (isinstance(value, str) and 0 < len(value) <= 127\n",
+   "rationale": "a name of 128 characters is refused"
+  },
+  {
+   "name": "SR86_reader_id_of_any_prefix",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return (isinstance(value, str) and value.startswith(prefix)\n",
+   "replace": "    return (isinstance(value, str) and True\n",
+   "rationale": "an id under another prefix is read"
+  },
+  {
+   "name": "SR21_reader_request_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return f\"a {kind} request whose keys are not its kind's\"\n",
+   "replace": "        pass\n",
+   "rationale": "a request carrying another key is read"
+  },
+  {
+   "name": "SR22_reader_model_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a model run naming no model\"\n",
+   "replace": "            pass\n",
+   "rationale": "a model run naming no model is read"
+  },
+  {
+   "name": "SR23_reader_parameters",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a model run whose parameters are no object\"\n",
+   "replace": "            pass\n",
+   "rationale": "a model run whose parameters are no object is read"
+  },
+  {
+   "name": "SR24_reader_plan_size",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a plan of no 1 to 32 runs\"\n",
+   "replace": "            pass\n",
+   "rationale": "a plan of no runs, or of 33, is read"
+  },
+  {
+   "name": "SR25_reader_plan_bound",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not isinstance(steps, list) or not 1 <= len(steps) <= 32:\n",
+   "replace": "        if not isinstance(steps, list) or not 1 <= len(steps) <= 31:\n",
+   "rationale": "a plan of 32 runs is refused"
+  },
+  {
+   "name": "SR26_reader_plan_steps_unread",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        for st in steps:\n            why = _prop_request(\"MODEL_RUN\", st)\n",
+   "replace": "        for st in steps:\n            why = None\n",
+   "rationale": "a plan's steps are not read as model runs"
+  },
+  {
+   "name": "SR27_reader_retry",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a retry of no proposal id\"\n",
+   "replace": "            pass\n",
+   "rationale": "a retry of no proposal id is read"
+  },
+  {
+   "name": "SR28_reader_diagnostic",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a question or subject of no 1 to 2000 characters\"\n",
+   "replace": "            pass\n",
+   "rationale": "an empty question is read"
+  },
+  {
+   "name": "SR29_reader_text_bound",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return isinstance(value, str) and 0 < len(value) <= 2000\n",
+   "replace": "    return isinstance(value, str) and 0 < len(value) <= 1999\n",
+   "rationale": "a text of 2000 characters is refused"
+  },
+  {
+   "name": "SR30_reader_text_may_be_empty",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return isinstance(value, str) and 0 < len(value) <= 2000\n",
+   "replace": "    return isinstance(value, str) and len(value) <= 2000\n",
+   "rationale": "an empty text is read"
+  },
+  {
+   "name": "SR31_reader_patch_digest",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a patch not carried by its digest\"\n",
+   "replace": "            pass\n",
+   "rationale": "a patch not carried by its digest is read"
+  },
+  {
+   "name": "SR32_reader_patch_files",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a patch naming its files by no relative path\"\n",
+   "replace": "            pass\n",
+   "rationale": "a patch naming an absolute path is read"
+  },
+  {
+   "name": "SR33_reader_patch_files_may_climb",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                and \"..\" not in f.split(\"/\") for f in files):\n",
+   "replace": "                for f in files):\n",
+   "rationale": "a patch naming a path that climbs out is read"
+  },
+  {
+   "name": "SR34_reader_patch_summary",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a patch summary of more than 2000 characters\"\n",
+   "replace": "            pass\n",
+   "rationale": "a patch summary of 2001 characters is read"
+  },
+  {
+   "name": "SR35_reader_hypothesis_id",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a hypothesis named by no name\"\n",
+   "replace": "            pass\n",
+   "rationale": "a hypothesis named by no name is read"
+  },
+  {
+   "name": "SR36_reader_statement",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a statement of no 1 to 2000 characters\"\n",
+   "replace": "            pass\n",
+   "rationale": "an empty statement is read"
+  },
+  {
+   "name": "SR37_reader_prediction",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a prediction that is no object\"\n",
+   "replace": "            pass\n",
+   "rationale": "a prediction that is no object is read"
+  },
+  {
+   "name": "SR38_reader_depends_on",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a hypothesis depending on no 32 names\"\n",
+   "replace": "            pass\n",
+   "rationale": "a hypothesis depending on 33 names, or on no name, is read"
+  },
+  {
+   "name": "SR39_reader_depends_bound",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not isinstance(deps, list) or len(deps) > 32 or not all(\n",
+   "replace": "        if not isinstance(deps, list) or len(deps) > 31 or not all(\n",
+   "rationale": "a hypothesis depending on 32 names is refused"
+  },
+  {
+   "name": "SR40_reader_conclusion",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a conclusion naming no hypothesis\"\n",
+   "replace": "            pass\n",
+   "rationale": "a conclusion naming no hypothesis is read"
+  },
+  {
+   "name": "SR41_reader_summary",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a summary of no 1 to 2000 characters\"\n",
+   "replace": "            pass\n",
+   "rationale": "an empty summary is read"
+  },
+  {
+   "name": "SR42_reader_reason",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a reason of no 1 to 2000 characters\"\n",
+   "replace": "            pass\n",
+   "rationale": "an empty reason is read"
+  },
+  {
+   "name": "SR43_reader_schema",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return f\"schema {schema!r} is neither envelope schema\"\n",
+   "replace": "        pass\n",
+   "rationale": "an envelope of another schema is read"
+  },
+  {
+   "name": "SR44_reader_size",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return f\"{size} bytes, over {_PROP_MAX_BYTES}\"\n",
+   "replace": "        pass\n",
+   "rationale": "an envelope over the ingress's size is read"
+  },
+  {
+   "name": "SR45_reader_size_bound",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if size > _PROP_MAX_BYTES:\n",
+   "replace": "    if size >= _PROP_MAX_BYTES:\n",
+   "rationale": "an envelope at the ingress's size is refused"
+  },
+  {
+   "name": "SR46_reader_agent",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"an agent_id that is no name\"\n",
+   "replace": "        pass\n",
+   "rationale": "an agent_id that is no name is read"
+  },
+  {
+   "name": "SR47_reader_source_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a source whose keys are not a source's\"\n",
+   "replace": "        pass\n",
+   "rationale": "a source carrying another key is read"
+  },
+  {
+   "name": "SR48_reader_adapter",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return f\"adapter {src['adapter']!r} is none the ingress takes\"\n",
+   "replace": "        pass\n",
+   "rationale": "an adapter the ingress does not take is read"
+  },
+  {
+   "name": "SR49_reader_gateway_is_v2",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"only the inference gateway's proposals are /2, and all are\"\n",
+   "replace": "        pass\n",
+   "rationale": "a /1 proposal from the gateway, or a /2 from elsewhere, is read"
+  },
+  {
+   "name": "SR50_reader_inference_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"an inference whose keys are not an inference's\"\n",
+   "replace": "            pass\n",
+   "rationale": "an inference carrying another key is read"
+  },
+  {
+   "name": "SR51_reader_request_id",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"an inference naming no request id\"\n",
+   "replace": "            pass\n",
+   "rationale": "an inference naming no request id is read"
+  },
+  {
+   "name": "SR52_reader_attempt",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"an inference attempt outside 1 to 1000\"\n",
+   "replace": "            pass\n",
+   "rationale": "an attempt outside 1 to 1000 is read"
+  },
+  {
+   "name": "SR53_reader_attempt_bound",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                or not 1 <= n <= 1000:\n",
+   "replace": "                or not 1 <= n <= 999:\n",
+   "rationale": "attempt 1000 is refused"
+  },
+  {
+   "name": "SR54_reader_inference_digests",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"an inference naming its response or context by no digest\"\n",
+   "replace": "            pass\n",
+   "rationale": "an inference naming its response by no digest is read"
+  },
+  {
+   "name": "SR55_reader_source_names",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return f\"a source {k} that is no name or null\"\n",
+   "replace": "            pass\n",
+   "rationale": "a source provider that is no name is read"
+  },
+  {
+   "name": "SR56_reader_context_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a context whose keys are not a context's\"\n",
+   "replace": "        pass\n",
+   "rationale": "a context carrying another key is read"
+  },
+  {
+   "name": "SR57_reader_context_digest",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a context named by no digest\"\n",
+   "replace": "        pass\n",
+   "rationale": "a context named by no digest is read"
+  },
+  {
+   "name": "SR58_reader_citations",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a context of no 64 citations\"\n",
+   "replace": "        pass\n",
+   "rationale": "a context of 65 citations is read"
+  },
+  {
+   "name": "SR59_reader_citations_bound",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(cites, list) or len(cites) > 64:\n",
+   "replace": "    if not isinstance(cites, list) or len(cites) > 63:\n",
+   "rationale": "a context of 64 citations is refused"
+  },
+  {
+   "name": "SR60_reader_citation_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a citation whose keys are not a citation's\"\n",
+   "replace": "            pass\n",
+   "rationale": "a citation lacking its source digest is read"
+  },
+  {
+   "name": "SR61_reader_citation_path",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a citation by no relative path\"\n",
+   "replace": "            pass\n",
+   "rationale": "a citation by an absolute path is read"
+  },
+  {
+   "name": "SR62_reader_citation_may_climb",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                or \"..\" in path.split(\"/\"):\n",
+   "replace": "                or False:\n",
+   "rationale": "a citation by a path that climbs out is read"
+  },
+  {
+   "name": "SR63_reader_line_range",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a citation of no line range\"\n",
+   "replace": "            pass\n",
+   "rationale": "a citation of a reversed line range is read"
+  },
+  {
+   "name": "SR64_reader_lines_by_booleans",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if any(isinstance(n, bool) or not isinstance(n, int)\n",
+   "replace": "        if any(not isinstance(n, int)\n",
+   "rationale": "a citation numbered by booleans is read"
+  },
+  {
+   "name": "SR65_reader_citation_digest",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            return \"a citation naming its source by no digest\"\n",
+   "replace": "            pass\n",
+   "rationale": "a citation naming its source by no digest is read"
+  },
+  {
+   "name": "SR66_reader_rationale",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a rationale carried by no digest\"\n",
+   "replace": "        pass\n",
+   "rationale": "a rationale in clear is read"
+  },
+  {
+   "name": "SR67_reader_parent",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a parent that is no proposal id\"\n",
+   "replace": "        pass\n",
+   "rationale": "a parent that is no proposal id is read"
+  },
+  {
+   "name": "SR68_reader_iteration",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"an iteration outside 0 to 10000\"\n",
+   "replace": "        pass\n",
+   "rationale": "an iteration outside 0 to 10000 is read"
+  },
+  {
+   "name": "SR69_reader_iteration_bound",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or not 0 <= it <= 10_000:\n",
+   "replace": "            or not 0 <= it <= 9_999:\n",
+   "rationale": "iteration 10000 is refused"
+  },
+  {
+   "name": "SR70_reader_parent_and_iteration",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"iteration 0 without a parent, and only iteration 0\"\n",
+   "replace": "        pass\n",
+   "rationale": "an orphan past iteration 0, or a parent at it, is read"
+  },
+  {
+   "name": "SR71_reader_created_keys",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"a created_by whose keys are not its own\"\n",
+   "replace": "        pass\n",
+   "rationale": "a created_by carrying another key is read"
+  },
+  {
+   "name": "SR72_reader_adapter_version",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"an adapter version that is no name\"\n",
+   "replace": "        pass\n",
+   "rationale": "an adapter version that is no name is read"
+  },
+  {
+   "name": "SR73_reader_input_digest",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"an input named by no digest\"\n",
+   "replace": "        pass\n",
+   "rationale": "an input named by no digest is read"
+  },
+  {
+   "name": "SR74_reader_request_unread",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return _prop_request(kind, env[\"request\"])\n",
+   "replace": "        return None\n",
+   "rationale": "a request is not read at all"
+  },
+  {
+   "name": "SR75_reader_unknown_kind_reads_a_request",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if isinstance(kind, str) and kind in _PROP_REQUEST_KEYS:\n",
+   "replace": "    if isinstance(kind, str):\n",
+   "rationale": "an unknown kind's request is asked of a table without it"
+  }
+ ]
+}
