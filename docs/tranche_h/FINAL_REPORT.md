@@ -14,6 +14,13 @@ evidence is the authority where they disagree:
 
 `docs/tranche_h/PROGRESS.md` is the row-by-row record.
 
+The report records the directive as it stood when it was written, at
+`b0058f6`. The pull request's audit has changed the tree since. Where a
+statement the report gave as now no longer held, the audit has put it in
+its time, and the audit notes at the end say what has changed (AUD-196).
+Two statements of its own checks that did not hold are corrected (AUD-199,
+AUD-200).
+
 **Nothing here is a measurement of a language model.** Every proposal in
 every run was made by a scripted agent or a fixture answerer, through the
 real inference gateway. The real-model conditions are **NOT_RUN** until the
@@ -114,7 +121,7 @@ copy is the point of the check it makes.
 
 ### Tests and mutation outcomes
 
-| | at `aa0c413` | now |
+| | at `aa0c413` | at `927b69c` |
 |---|---|---|
 | test files | 133 | 166 |
 | mutation specifications run in CI | 102 | 125 |
@@ -128,14 +135,16 @@ in this period was at `e4e8772`, before that head was pushed: the
 structural read guard found V10's raw read (D-2026-186 addendum).
 
 **Mutations.** Each new mutation was run locally before its commit, and
-every one was killed. The 125 specifications also run in CI, in eight
-shards.
+every one was killed. At `927b69c` the 125 specifications also ran in
+CI, in eight shards.
 
 **Positive controls.** All sixteen Assurance G scenarios, and five of
 the twelve section 11 variants (V1, V2, V3, V11 and V12), have a test
 that switches the control off and requires the attack to succeed. The
-other seven variants exercise controls whose own mutation specifications
-already remove them and see their tests fail.
+other seven meet rules that mutation specifications remove:
+`tests/test_integration_demo.py` names the mutations for each attempt. At
+`927b69c`, where this report said that of every rule, six had none
+(AUD-199).
 
 ### Independent replay
 
@@ -172,12 +181,13 @@ already remove them and see their tests fail.
 
 **The evidence pin.** The evidence commit at `927b69c` attached those
 runs to the 26 rows whose evidence predated their implementation, so the
-pin moved from 23 to 49 rows whose hosted evidence covers the current
-implementation. `tools/readiness.py attach` returned SUB-1 to SUB-4,
-RUN-1 and CI-4 to HOSTED_TESTED.
+pin moved from 23 to 49 rows whose hosted evidence covered the
+implementation of that commit. `tools/readiness.py attach` returned SUB-1
+to SUB-4, RUN-1 and CI-4 to HOSTED_TESTED.
 
-The derived status is COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT,
-with 0 unsatisfied. Readiness is PRODUCTION_READINESS_CONTRACT_NOT_MET:
+At `93cfeb9` the derived status was
+COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT, with 0 unsatisfied,
+and readiness was PRODUCTION_READINESS_CONTRACT_NOT_MET:
 
 - 10 HOSTED_TESTED;
 - 3 DEPLOYMENT_REQUIRED;
@@ -190,17 +200,19 @@ A commit after the evidence that changes no implementation file keeps it.
 
 ### Invariants modelled, and the formal assumptions
 
-Six TLA+ models in `docs/formal/`: `LogAppend`, `InferenceBudget`,
-`CrashRetry`, `AuthorityPromotion`, `Invalidation` and `ContextFreshness`.
+At `927b69c`, six TLA+ models in `docs/formal/`: `LogAppend`,
+`InferenceBudget`, `CrashRetry`, `AuthorityPromotion`, `Invalidation` and
+`ContextFreshness`.
 
 - **What they state.** Each has safety invariants, and liveness where it
   means something. A broken variant of each is run and must be refuted.
 - **How they are checked.** TLC 1.7.4 runs with one worker and fixed
   seeds, so the record reproduces exactly (`tools/formal_check.py
   verify`). The jar is a CI-only test tool and ships in nothing.
-- **What they assume.** Finite bounds (two requests, three actors, one
-  crash) and the assumptions each specification states, fairness
-  included.
+- **What they assume.** Finite bounds, small ones (two requests, three
+  actors, one crash, and two crashes or stalls in `CrashRetry`;
+  `docs/formal/README.md` gives each model's), and the assumptions each
+  specification states, fairness included.
 - **Once, the model was wrong.** The freshness model let a new policy
   version clear a withdrawal. The code refuses that, so the model was
   corrected.
@@ -455,16 +467,16 @@ the limit:
   continuous compute after the 1,000, and the 10,000 about 31 more.
 - **A process here survives only while the session is active.** Files
   survive reclamation, and processes do not.
-- **The campaign is not resumable across the death of its process.** Its
-  harness counters (resets, restarts, recovery failures) live in that
-  process.
+- **The campaign was not resumable across the death of its process.**
+  Its harness counters (resets, restarts, recovery failures) lived in
+  that process. The audit has since made it resumable (AUD-013).
 
 Two engineering changes would remove the limit, and neither was made in
 this directive:
 
 - **A resumable campaign** that persists its counters beside the world
   and finishes the objective in flight. That is also a whole-process
-  recovery test.
+  recovery test. The audit has since built it (AUD-013).
 - **A memoized verified prefix,** keyed by a hash of the prefix's bytes.
   If the bytes are identical to bytes already verified, re-verifying them
   says nothing new. That keeps the full-chain rule and removes most of the
@@ -509,8 +521,9 @@ None of these was performed here, and none may be without the owner.
 ### What a deployment still needs
 
 - **Remaining security configuration:** O-1 to O-7 and O-9 on the
-  default branch. They were last re-observed at the start of this
-  directive, unchanged (D-2026-162).
+  default branch. This directive re-observed them at its start,
+  unchanged (D-2026-162), and the audit has re-observed them since
+  (`docs/security/owner_actions.md`).
 - **Production keys.** No production signing identity or attestation
   exists. The signed-event profile and the witnesses run on TEST keys
   only, marked as such.
@@ -533,11 +546,13 @@ criteria, with these exceptions:
 
 1. **Gate G's later stages.** The 5,000 and 10,000 stages were not
    reached. Replay cost grows with the history, a process here lives only
-   while the session is active, and the campaign cannot resume across the
-   death of its process. The two changes that would remove the limit are
+   while the session is active, and the campaign could not then resume
+   across the death of its process (it can since AUD-013; the stages have
+   not been run again). The two changes that would remove the limit are
    named above. The run reached 1,547 decisions, clean.
-2. **Hosted evidence** is attached at `927b69c`, the last head that
-   changed implementation. Every hosted run there succeeded.
+2. **Hosted evidence** was attached at `927b69c`, when this was written
+   the last head that changed implementation. Every hosted run there
+   succeeded.
 
 **What is externally blocked.** Every live-model result (OD-1, OD-6), the
 human principal (OD-4), external retrieval (OD-3), symbolic checks
@@ -557,3 +572,37 @@ The system refuses what its rules refuse on the histories it was shown.
 Where it cannot establish truth (a wrong admission, a compromised witness
 set, the world as it is now), it says so, and the measurements above say
 how often.
+
+## Audit notes, added after the report
+
+The pull request's audit added these notes by a later commit. The report
+above records the directive at `b0058f6`; where a statement it gave as
+now no longer held, the audit put it in its time (AUD-196). What has
+changed since, and what was corrected:
+
+- **The derived status.** The audit has changed implementation files
+  since `927b69c`, so the hosted evidence attached there no longer covers
+  every row's implementation. `tools/harness_status.py verify` derives
+  the status into `HARNESS_STATUS.md`, and `tools/readiness.py verify`
+  the readiness. At `3fc6d58` the status was INCOMPLETE, with 64
+  conditions unsatisfied and none external, and readiness was
+  PRODUCTION_READINESS_CONTRACT_NOT_MET, with 1 row HOSTED_TESTED and 9
+  IMPLEMENTED.
+- **Resumption.** The long-horizon campaign resumes across the death of
+  its process since AUD-013: it keeps its own state beside the world,
+  bound to the log position it describes, and `--resume` finishes the
+  objective in flight. The 5,000 and 10,000 stages have not been run
+  again, and `docs/assurance/research_horizon_results.json` still holds
+  the three stages above.
+- **The counts.** At `3fc6d58` the tree held 207 test files and 164
+  mutation specifications with 3,824 mutations, all run in CI, and seven
+  TLA+ models with 33 runs, each as expected: `WitnessQuorum` was added
+  by `fd67b01`.
+- **Two statements of its own checks** did not hold when it was written.
+  Six of the rules that refuse the demonstration's other seven variants
+  had no mutation, and four of the six no test of their specification
+  (AUD-199); and `CrashRetry` explores two crashes or stalls, not one
+  (AUD-200). The report is corrected above, and each rule now has a
+  mutation and a test.
+- **The owner actions** were last re-observed by the audit on 3 December,
+  unchanged, and remain the owner's (`docs/security/owner_actions.md`).

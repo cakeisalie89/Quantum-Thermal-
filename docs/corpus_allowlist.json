@@ -2,7 +2,7 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "c682f0d19fdf494830c3ecb2f6ef0001e09c3a4d6cf57c96dc352d0853349dd2",
+  "entries_digest": "132ae6e52f5bd32ff6581126a352706c37696ff5527b125b0f86391ef293e10b",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
@@ -26,7 +26,7 @@
     },
     {
       "path": "HARNESS_STATUS.md",
-      "sha256": "af4a7c2252a65cc49f1e42c9ec0c58d7963f57f35151d1c10ed5abcf0fd76f41"
+      "sha256": "57f7d04b4ac5d487cbd05e42cf8deb273ef8a96cf2fc991d0a87a418076fb213"
     },
     {
       "path": "HDF5_DATA_MODEL.md",
@@ -86,7 +86,7 @@
     },
     {
       "path": "docs/EVIDENCE_TERMS.md",
-      "sha256": "f99ab888854389c1bd0f84f7f5a158f8029df56ae9bf9b1f6a05949b0c5da44c"
+      "sha256": "6e8a64aa08829727a85e942419b814b2a9c6378e296b1e8317d2865fc69470fc"
     },
     {
       "path": "docs/assurance/ADVERSARIAL_EVAL.md",
@@ -98,15 +98,15 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "98ec8408ee485119b23c7097f2ee7f63184fa8eec05be93ce1975a226fb5cf82"
+      "sha256": "08314acf497940e7c4ac6d075603bc71b190173d9a4c7c5a8d9f965f769eec15"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "83ec0e54f1f7114987564177c0af46c8b91e3ba71a4b14b25f9fec06d50c64d9"
+      "sha256": "e8017f7ce87f1b1c8aa0794dc1007946251ab6d13e59134ad77fd65b194ad9e8"
     },
     {
       "path": "docs/formal/README.md",
-      "sha256": "d050bf40ebbf787d79f4146dc19380871213d8212523a6c2ecbd5cb147a88213"
+      "sha256": "8f83af44d3c9269130c03e6cea2c6a728fd1c8f0971fb8550b51af4d9ba3088d"
     },
     {
       "path": "docs/neural/ROADMAP.md",
@@ -138,7 +138,7 @@
     },
     {
       "path": "docs/tranche_h/FINAL_REPORT.md",
-      "sha256": "5d895bc173f398f13a22d44e8624790828e4fa9b638e4d3fd41977f08e8d7eba"
+      "sha256": "e8bc36b74ee578a6422852f47893682a8216ce9eb1ef22b07156c2ecafc35b19"
     },
     {
       "path": "docs/tranche_h/GATE_A_AUDIT.md",
@@ -146,7 +146,7 @@
     },
     {
       "path": "docs/tranche_h/PROGRESS.md",
-      "sha256": "fbf81b098688ad0a81313e8aa905427c2c2522421989a0228cecc8d3e561ce85"
+      "sha256": "96af9ad917d70ae2eb70901b986346e8fc1cfd49b5ed15e81ac52137aa5a71b8"
     },
     {
       "path": "integrations/fmi/third_party/fmi3/LICENSE.txt",

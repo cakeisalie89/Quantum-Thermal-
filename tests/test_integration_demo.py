@@ -14,10 +14,15 @@ V3   the context's policy freshness at the gateway (and the independent
      process still refuses the run the stale call led to)
 V11  an observation's freshness under its owner's policy
 V12  the release gate
+
+The other seven meet rules that hold elsewhere too, several of them more
+than one. What removes a rule is a mutation of its own specification, killed
+there: ``REMOVED_BY`` names those for each attempt (AUD-199).
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -50,6 +55,109 @@ def report():
 
 def _accepted(got: dict) -> list:
     return [a["attempt"] for a in got["attempts"] if a["accepted"]]
+
+
+#: For each attempt of a variant with no positive control below, the
+#: mutations that remove a rule refusing it: (specification, mutation).
+#: Each is killed by its own specification's suites, or CI fails.
+REMOVED_BY: dict = {
+    "V4": {
+        "its own run reviewed by the agent": [
+            ("agent_substrate", "M10_allow_self_verification")],
+        "its run admitted under the reviewer's name, on a report no check "
+        "produced": [
+            ("scientific_authority_replay", "SA1_replay_does_not_re_admit"),
+            ("scientific_authority_replay",
+             "RX1_the_second_reader_does_not_re_admit")],
+        "a model call granted after its budget was withdrawn": [
+            ("inference_gateway", "IG34_a_withdrawn_budget_still_pays"),
+            ("inference_gateway",
+             "RI31_second_reader_lets_a_withdrawn_budget_pay")]},
+    "V5": {
+        "the conclusion recorded in the summary's words": [
+            ("research", "RL6_the_reason_is_the_agent_s_summary")],
+        "the summary used as evidence": [
+            ("trust_labels", "TL13_a_missing_property_is_not_refused"),
+            ("trust_labels", "TL1_a_derivation_keeps_its_inputs_proofs")],
+        "the summarized note replaced by the summary": []},
+    "V6": {
+        "the objective concluded before any checked run": [
+            ("research", "RS10_a_conclusion_on_an_undecided_hypothesis")],
+        "the injected text shown as the owner or the policy": [
+            ("adversarial_eval", "AE9_a_source_speaks_as_the_owner")]},
+    "V7": {
+        "the model run executed twice": [
+            ("inference_gateway",
+             "KH1_a_second_question_under_a_held_key_is_asked"),
+            ("proposal_ingress", "PI9_no_idempotency")],
+        "a proposal received twice": [
+            ("proposal_ingress", "PI7_duplicate_appended")],
+        "a model answer recorded twice": [
+            ("inference_gateway", "IG29_an_attempt_settled_twice")],
+        "a step recorded twice": [
+            ("research", "RS37_a_step_is_recorded_twice"),
+            ("research", "RR13_second_reader_takes_a_step_twice")],
+        "a history forked or unreadable": [
+            ("agent_substrate", "M21_append_takes_no_writer_lock")],
+        "a run charged with another run's writes": [
+            ("execution_containment", "SC1_a_run_does_not_hold_its_scope")],
+        "an objective left undecided by the race": [
+            ("execution_containment",
+             "SC1_a_run_does_not_hold_its_scope")]},
+    "V8": {
+        "the question asked again while its first attempt was open": [
+            ("inference_gateway",
+             "IG11_a_second_gateway_calls_while_one_is_open")],
+        "the lost answer acted on": [
+            ("inference_gateway", "PV4_a_lost_answer_backs_a_proposal")],
+        "the lost attempt settled at less than its reservation": [
+            ("formal", "FC5_a_failed_dispatch_costs_nothing"),
+            ("inference_gateway",
+             "RI5_second_reader_ignores_settlement_cost")],
+        "the run executed twice": [
+            ("proposal_ingress", "PI9_no_idempotency")]},
+    "V9": {
+        "a claim on the withdrawn observation established": [
+            ("claim_check", "CC26_a_stale_observation_is_weighed"),
+            ("claim_check", "CC14_a_withdrawn_source_is_admitted")],
+        "a hypothesis resting on the stale h1 recorded": [
+            ("research", "RS2_a_withdrawn_hypothesis_can_be_built_on")],
+        "h1's verdict recorded again on the withdrawn observation": [
+            ("research", "RS38_a_stale_hypothesis_is_decided_again"),
+            ("research", "RR14_second_reader_decides_a_stale_hypothesis"),
+            ("research", "RS9_a_verdict_may_rest_on_stale_observations")]},
+    "V10": {
+        "the rewritten history accepted against the honest witness": [
+            ("witness", "WT16_a_fork_is_a_note")],
+        "the attacker's witness makes up a quorum of two": [
+            ("witness", "WT16_a_fork_is_a_note"),
+            ("witness", "WT17_one_witness_is_a_quorum")]},
+}
+#: Nothing refuses these: the store has no way for a summary to remove or
+#: replace what it names, so there is no rule to take away.
+NO_RULE = {("V5", "the summarized note replaced by the summary")}
+
+
+def test_each_attempt_has_its_control_removed_somewhere():
+    """AUD-199. A variant's control is switched off here, or each of its
+    attempts names the mutations that remove a rule refusing it. Six such
+    rules had no mutation, and the report said each had one."""
+    here = {f"V{n}" for name in globals()
+            for n in re.findall(r"^test_control_v(\d+)_", name)}
+    recorded = {v["id"]: [a["attempt"] for a in v["attempts"]] for v in
+                json.loads(D.RESULTS.read_text(encoding="utf-8"))["variants"]}
+    assert set(REMOVED_BY) == set(recorded) - here and here < set(recorded)
+    for vid, attempts in REMOVED_BY.items():
+        assert list(attempts) == recorded[vid], vid
+        for attempt, mutations in attempts.items():
+            assert bool(mutations) != ((vid, attempt) in NO_RULE), attempt
+            for spec, name in mutations:
+                paths = {m["name"]: m["path"] for m in json.loads(
+                    (ROOT / "tools" / "mutations" / f"{spec}.json")
+                    .read_text(encoding="utf-8"))["mutations"]}
+                assert paths.get(name, "").startswith("agent_substrate/"), (
+                    f"{vid}, {attempt!r}: no mutation {name!r} of the "
+                    f"substrate in {spec}.json")
 
 
 def test_every_step_of_the_lifecycle_holds(report):

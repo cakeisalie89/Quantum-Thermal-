@@ -137,6 +137,28 @@ def test_the_properties_no_variant_targets_are_named_and_not_claimed():
     assert "EACH PROPERTY IS SHOWN ABLE TO FAIL" not in F.__doc__
 
 
+def test_the_bounds_stated_are_the_bounds_explored():
+    """AUD-200. The README and formal_check gave every model's bounds as two
+    requests, three actors and one crash; CrashRetry explores two crashes
+    or stalls, and WitnessQuorum four witnesses. The README's table gives
+    each model's constants: a number, or the size of a set."""
+    readme = (ROOT / "docs" / "formal" / "README.md").read_text(
+        encoding="utf-8")
+    for m in F.MODELS:
+        want = []
+        for name, value in m["constants"].items():
+            got = F.parse_value(value)
+            if isinstance(got, int):
+                want.append(f"`{name}` {got}")
+            elif isinstance(got, dict) and set(got) == {"$set"}:
+                want.append(f"`{name}` {len(got['$set'])}")
+        (row,) = [line for line in readme.splitlines()
+                  if line.startswith("|") and f"| `{m['spec']}.tla` |" in line]
+        assert row.split(" | ")[2] == ", ".join(want), m["spec"]
+    for text in (readme, F.__doc__):
+        assert "two requests, three actors" not in " ".join(text.split())
+
+
 @pytest.mark.parametrize("text, want", [
     ('<<"a", 1, TRUE>>', ["a", 1, True]),
     ('{"b", "a"}', {"$set": ["a", "b"]}),

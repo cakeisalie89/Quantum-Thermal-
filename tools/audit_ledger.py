@@ -275,7 +275,12 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # NEURAL_SUBSTRATE.md held to the evidence it quotes
                # (AUD-193): the tests and their mutations.
                "tests/test_neural_document.py",
-               "tools/mutations/neural_document.json")
+               "tools/mutations/neural_document.json",
+               # The tranche H account held to the tree it ships in and
+               # the evidence it cites (AUD-196, AUD-198): the tests and
+               # their mutations.
+               "tests/test_tranche_h_report.py",
+               "tools/mutations/tranche_h_account.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

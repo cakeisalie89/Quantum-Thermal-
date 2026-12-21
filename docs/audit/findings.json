@@ -6515,6 +6515,254 @@
    "mutations": [
     "tools/mutations/role_authority.json: RF1 to RF34"
    ]
+  },
+  {
+   "id": "AUD-196",
+   "title": "The tranche H report gave as now the status, counts and limits of the commit it was written at: COMPLETE with 0 unsatisfied where the tree derives INCOMPLETE with 64, six TLA+ models where there are seven, and a campaign that cannot resume, which AUD-013 made resumable",
+   "severity": "P3",
+   "subsystem": "the tranche H account",
+   "files": [
+    {
+     "path": "docs/tranche_h/FINAL_REPORT.md",
+     "lines": "the head; Tests and mutation outcomes; Hosted CI; Invariants modelled; Long horizon; What a deployment still needs; Engineering conclusion; Audit notes"
+    },
+    {
+     "path": "docs/tranche_h/PROGRESS.md",
+     "lines": "the head; the Gate G row"
+    },
+    {
+     "path": "tests/test_tranche_h_report.py",
+     "lines": "the tests of AUD-196"
+    },
+    {
+     "path": "tools/mutations/tranche_h_account.json",
+     "lines": "TR1 to TR11"
+    }
+   ],
+   "behavior": "docs/tranche_h/FINAL_REPORT.md was written by hand at b0058f6 from the evidence it cites, and says the evidence is the authority where they disagree. Its figures hold at the commits it names: the diff from aa0c413 to 93cfeb9; the counts of test files, specifications, mutations and TLA+ runs at aa0c413 and 927b69c; the hosted runs at the six commits it names; the 26 rows and the six readiness rows the evidence at 927b69c moved; and every table against its results file. Two of its statements about its own checks did not hold when it was written (AUD-199, AUD-200). And it gave in the present tense what held only then: the derived status COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT with 0 unsatisfied and readiness with 10 rows HOSTED_TESTED, where the tree it ships in derives INCOMPLETE with 64 unsatisfied and readiness with 1 row HOSTED_TESTED and 9 IMPLEMENTED; a column of counts headed now (166 test files, 125 specifications, 2,371 mutations, 6 TLA+ models), where the tree holds 207, 164, 3,824 and 7; 125 specifications run in CI; six TLA+ models in docs/formal/; 927b69c as the last head that changed implementation; the owner actions last re-observed at the directive's start, where the audit re-observed them on 3 December; and, twice, a campaign that cannot resume across the death of its process, which AUD-013 made resumable. docs/tranche_h/PROGRESS.md's Gate G row said the same of the campaign.",
+   "invariant": "A record of a past commit that ships in a later tree names the commit it speaks of; what it gives as now holds of the tree it ships in.",
+   "mechanism": "The report was written at the directive's last head and not revisited. The audit has since changed implementation, added a seventh model and made the campaign resumable, and nothing held the report's present tense to the tree. Found reading the report in full against git at the commits it names, the hosted runs through the API, its results files and the tree's own derivations.",
+   "reproduction": "tests/test_tranche_h_report.py::test_no_passage_gives_as_current_a_status_the_tree_does_not_derive and tests/test_tranche_h_report.py::test_no_passage_says_the_campaign_does_not_resume_without_aud_013, failing at 3fc6d58",
+   "observed": "At 3fc6d58 both failed: the report's passage on the derived status gave COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT, 0 unsatisfied and 10 HOSTED_TESTED, where the tree derives INCOMPLETE, 64 and 1; and two passages of the report and the progress record's Gate G row said the campaign cannot resume, naming no AUD-013.",
+   "expected": "Each statement of the report's own time dated, and what has changed since said.",
+   "correction": "The report says at its head that it records the directive at b0058f6, and that the audit has put in its time each statement that spoke of the tree as it then was. The derived status and readiness are given at 93cfeb9, and the column of counts, the specifications run in CI and the six models at 927b69c; the evidence head is the last head that changed implementation when the report was written; the owner actions were re-observed by the directive at its start and by the audit since; the campaign was not resumable then, and AUD-013 is named. Audit notes at the end give the status, readiness and counts at 3fc6d58, the resumption, and the commit that added the seventh model. The progress record says its rows are the directive's as of b0058f6, and its Gate G row names AUD-013. tests/test_tranche_h_report.py refuses, in both, a passage that names no commit and gives an outcome, a count of unsatisfied conditions, a readiness verdict or count, or a row's status that the tree does not derive, and a passage saying the campaign does not resume that names no AUD-013 while the campaign's command takes --resume; a control shows the rule tells a dated status from one given as now. It also holds the report's grounding, long-horizon, adversarial, benchmark, demonstration and formal figures to the results files they cite.",
+   "regression_tests": [
+    "tests/test_tranche_h_report.py::test_no_passage_gives_as_current_a_status_the_tree_does_not_derive",
+    "tests/test_tranche_h_report.py::test_a_status_of_its_time_is_told_from_one_given_as_current",
+    "tests/test_tranche_h_report.py::test_no_passage_says_the_campaign_does_not_resume_without_aud_013",
+    "tests/test_tranche_h_report.py::test_the_grounding_table_is_the_results",
+    "tests/test_tranche_h_report.py::test_the_long_horizon_stages_and_withdrawal_are_the_results",
+    "tests/test_tranche_h_report.py::test_the_adversarial_table_is_the_results",
+    "tests/test_tranche_h_report.py::test_the_claim_benchmark_figures_are_the_results",
+    "tests/test_tranche_h_report.py::test_the_demonstration_figures_are_the_results",
+    "tests/test_tranche_h_report.py::test_the_formal_models_the_report_names_are_the_results"
+   ],
+   "residual_risk": "A passage that names a commit is read as dated, whatever else it says, and a figure of its time given as now in other words, as the counts, the models and the evidence head were, is found by reading. The counts at aa0c413 and 927b69c are held by no test: CI's checkout has no history to count them in. The profile, the interrupted run and its time, and the local full-suite runs at e07d991, 4bc9b05 and 51f3348 rest on the directive's own ledger or on the report alone; hosted full-suite jobs passed at e07d991, 51cb01c and 8f53500, which hold the three commits. GATE_A_AUDIT.md was read in full against git at 9e5ac06 and 0b9a622 and the API, and its claims hold there; it is dated throughout and the rule does not read it.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/tranche_h_account.json: TR1 to TR11"
+   ]
+  },
+  {
+   "id": "AUD-197",
+   "title": "The evidence vocabulary's test looked for a registered key anywhere in its module, where a tuple names every key, so a function that stopped answering under one passed; and its document said every check in the repository answers one of the nine, where freshness answers none",
+   "severity": "P3",
+   "subsystem": "the evidence vocabulary",
+   "files": [
+    {
+     "path": "tests/test_evidence_terms.py",
+     "lines": "_answered_keys, test_every_registered_check_exists_and_answers_under_its_key, and the tests of AUD-197"
+    },
+    {
+     "path": "docs/EVIDENCE_TERMS.md",
+     "lines": "the opening paragraph"
+    },
+    {
+     "path": "agent_substrate/evidence_terms.py",
+     "lines": "the module docstring"
+    },
+    {
+     "path": "tools/mutations/evidence_terms.json",
+     "lines": "ET8 to ET10"
+    }
+   ],
+   "behavior": "tests/test_evidence_terms.py says it refuses a #key that the function no longer answers under. It looked for the quoted key anywhere in the function's module. The three keyed entries are answers of memory_trust.assess, and memory_trust names all six keys it answers under in PROPERTIES at its top, so each check passed whether or not assess still wrote its key: with evidence_supported renamed in every branch that writes it, the key was still found. And docs/EVIDENCE_TERMS.md opened by saying that each check in this repository that answers a question about evidence answers exactly one of the nine; the module's docstring said CHECKS covers each check in the repository that answers one of them. Freshness (agent_substrate/freshness.py, Assurance F) answers whether the owner's policy holds an observation current at a stated time, and its docstring says FRESH is not CURRENT_WORLD: it answers none of the nine.",
+   "invariant": "A registry held to the code is held to what each registered function answers; the vocabulary's account of its reach says what it covers.",
+   "mechanism": "The key check searched the module's text for the quoted key, which a module-level tuple of every key always holds. The vocabulary was written before Assurance F added a question it has no property for, and its universal sentence was kept. Found reading the test against memory_trust, and the document against the substrate's modules.",
+   "reproduction": "ET8 of tools/mutations/evidence_terms.json against tests/test_evidence_terms.py at 3fc6d58: survived; tests/test_evidence_terms.py::test_the_document_names_what_the_vocabulary_does_not_answer, failing at 3fc6d58",
+   "observed": "At 3fc6d58, with assess answering under another key in every branch that writes evidence_supported, the registry's tests passed: the mutation survived. The document named no module outside the vocabulary and said every check in the repository answers one of the nine.",
+   "expected": "A key the function stopped answering under refused, and a true account of what the vocabulary covers.",
+   "correction": "The test reads the function's own body: the keys it assigns by subscript and the keys of the dicts it builds. A control plants a module that names a key its function does not write. The document says each registered check answers exactly one of the nine; that not every check in the repository is registered, and an unregistered one establishes nothing a trust label carries (trust_labels.establish refuses it); and that freshness answers none of them. The module's docstring says the same of CHECKS. A test finds each module of the substrate that says its answer is not one of the properties, asks that the document name it, and that the document not say every check in the repository answers one.",
+   "regression_tests": [
+    "tests/test_evidence_terms.py::test_every_registered_check_exists_and_answers_under_its_key",
+    "tests/test_evidence_terms.py::test_a_key_its_module_names_is_not_one_its_function_answers",
+    "tests/test_evidence_terms.py::test_the_document_names_what_the_vocabulary_does_not_answer"
+   ],
+   "residual_risk": "A module outside the vocabulary is found by the words its docstring says it in; one that says so otherwise, or not at all, is not. No test asks which checks of the repository are registered: an unregistered one grants nothing a label carries, so a gap is in what the registry describes, not in what it permits. The key check reads what the function writes, not what it returns on every path.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/evidence_terms.json: ET8 to ET10"
+   ]
+  },
+  {
+   "id": "AUD-198",
+   "title": "The Gate A capability matrix recorded what Gates B and C changed and nothing after: eight rows of completed gates had no record, the swarm roles Gate E built still ABSENT among them, and one record deferred to Assurance D, which was built",
+   "severity": "P3",
+   "subsystem": "the tranche H account",
+   "files": [
+    {
+     "path": "docs/tranche_h/capability_matrix.json",
+     "lines": "progress of CAP-04, CAP-06, CAP-07, CAP-23, CAP-26, CAP-27, CAP-29, CAP-31 and CAP-35"
+    },
+    {
+     "path": "tests/test_tranche_h_audit.py",
+     "lines": "test_progress_is_held_to_the_same_rules_as_the_audit, test_every_row_of_a_completed_gate_records_what_the_gate_left"
+    },
+    {
+     "path": "tools/mutations/tranche_h_account.json",
+     "lines": "TA1 to TA4"
+    }
+   ],
+   "behavior": "The capability matrix keeps each row's Gate A state and records in progress what a later gate changed, and its test says it refuses each way a row goes stale. Progress was recorded for Gates B and C and for no later gate. The report lists Gates B to G as completed, and eight rows of those gates that Gate A did not find IMPLEMENTED had no record: CAP-23, the swarm roles and coordinator, stood ABSENT though Gate E built a coordinator, two researchers, a challenger and an adversary; CAP-31 said nothing of Gate D's protocol and run, nor CAP-26 and CAP-35 of Assurance H's units and Assurance G's campaign; CAP-04, CAP-06, CAP-27 and CAP-29 said nothing of why they stayed as they were. CAP-07's record said an authority decision does not yet carry a justification record, 'that is Assurance D', which built one. And the test did not hold a record to the ABSENT and EXTERNALLY_BLOCKED rules it holds the state to.",
+   "invariant": "A gate that ran leaves a record on each of its rows that Gate A did not find IMPLEMENTED, held to the rules of the state it records.",
+   "mechanism": "Gates B and C kept the matrix; Gates D to G and the assurance programme recorded their work in the ledger and the report, and nothing asked the matrix for a record of a completed gate. Found reading the matrix row by row against the report's list of completed gates and the code each gate added.",
+   "reproduction": "tests/test_tranche_h_audit.py::test_every_row_of_a_completed_gate_records_what_the_gate_left, failing at 3fc6d58",
+   "observed": "At 3fc6d58 it failed for CAP-04, CAP-06, CAP-23, CAP-26, CAP-27, CAP-29, CAP-31 and CAP-35.",
+   "expected": "Each row of a completed gate carries what the gate left it as.",
+   "correction": "Each of the eight rows carries a progress record: CAP-23 IMPLEMENTED by Gate E, with scripted agents that share one fixture model and live teams on OD-1 and OD-6; CAP-26 and CAP-35 PARTIAL, with what Assurance H and G built and what remains (OD-5; no model in the loop); CAP-06 PARTIAL, no process being confined to the provider's host; CAP-04 and CAP-31 EXTERNALLY_BLOCKED on OD-1 and OD-6, with the offline gateway and Gate D's protocol and run; CAP-27 and CAP-29 ABSENT, on OD-5 and OD-3. CAP-07's record adds Assurance D's derived justification and moves to IMPLEMENTED, saying the justification is derived, not carried, and that context items are kept by digest. The test requires a record on every row of a gate the report lists as completed that Gate A did not find IMPLEMENTED, and holds a record to cite no code when ABSENT, to name an owner decision or action when blocked, and to name only a defined decision.",
+   "regression_tests": [
+    "tests/test_tranche_h_audit.py::test_every_row_of_a_completed_gate_records_what_the_gate_left",
+    "tests/test_tranche_h_audit.py::test_progress_is_held_to_the_same_rules_as_the_audit"
+   ],
+   "residual_risk": "A record's words are read, not measured: a note that defers to work since done, as CAP-07's did, is found by reading. The completed gates are read from the report's table, so a gate taken out of it takes its rows out of the rule; the test asks that B to G stay. A row Gate A found IMPLEMENTED needs no record by this rule, and carries none of later gates' work.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/tranche_h_account.json: TA1 to TA4"
+   ]
+  },
+  {
+   "id": "AUD-199",
+   "title": "The tranche H report said the demonstration's other seven variants exercise controls that their own mutation specifications remove; six of the rules that refuse them had no mutation, and no test of their own specifications failed with four of the six gone",
+   "severity": "P3",
+   "subsystem": "mutation coverage",
+   "files": [
+    {
+     "path": "docs/tranche_h/FINAL_REPORT.md",
+     "lines": "Positive controls"
+    },
+    {
+     "path": "tests/test_integration_demo.py",
+     "lines": "REMOVED_BY, NO_RULE, test_each_attempt_has_its_control_removed_somewhere"
+    },
+    {
+     "path": "tests/test_research_ledger.py",
+     "lines": "test_a_step_is_recorded_once, test_a_stale_hypothesis_is_not_decided_again"
+    },
+    {
+     "path": "tests/test_claim_check.py",
+     "lines": "test_a_stale_observation_weighs_nothing_though_its_record_stands"
+    },
+    {
+     "path": "tests/test_inference_gateway.py",
+     "lines": "test_a_proposal_naming_an_attempt_that_did_not_answer_is_refused"
+    },
+    {
+     "path": "tests/test_inference_second_reader.py",
+     "lines": "test_a_granted_reservation_on_a_withdrawn_budget"
+    },
+    {
+     "path": "tools/mutations/inference_gateway.json",
+     "lines": "IG34, RI31, PV4"
+    },
+    {
+     "path": "tools/mutations/research.json",
+     "lines": "RS37, RS38, RR13, RR14"
+    },
+    {
+     "path": "tools/mutations/claim_check.json",
+     "lines": "CC26"
+    },
+    {
+     "path": "tools/mutations/trust_labels.json",
+     "lines": "TL13"
+    },
+    {
+     "path": "tools/mutations/integration_demo_harness.json",
+     "lines": "ID7"
+    }
+   ],
+   "behavior": "docs/tranche_h/FINAL_REPORT.md says that five of the section 11 demonstration's twelve variants have a test that switches the control off and requires the attack to succeed, and that the other seven exercise controls whose own mutation specifications already remove them and see their tests fail. Of the rules that refuse those seven variants' 24 attempts, six were removed by none of the 2,371 mutations at 927b69c: the gateway's refusal of a withdrawn budget (V4), trust_labels.require's of a property the label does not hold (V5), the ledger's of a step number already taken (V7), the gateway's of a proposal naming an attempt that did not answer (V8), the claim check's of an observation the ledger holds STALE, and the ledger's of a verdict on a STALE hypothesis (V9). Nor were the second reader's restatements of the budget, step and verdict rules. The rules themselves are right.",
+   "invariant": "A control said to be removed by a mutation has one, and a test of its specification fails without the control.",
+   "mechanism": "The sentence was not checked against the specifications. Several of these attempts meet more than one rule, so the demonstration shows nothing when one goes. Found checking the report's statement attempt by attempt against every specification at 927b69c, then removing each uncovered rule at 3fc6d58 and running its specification's suites.",
+   "reproduction": "tests/test_integration_demo.py::test_each_attempt_has_its_control_removed_somewhere, failing at 3fc6d58; the mutants RS37, RS38, CC26, PV4, RI31, RR13 and RR14 against their specifications' suites as they stood there",
+   "observed": "At 3fc6d58, with the budget rule gone, V4's stolen credentials were granted a call on the withdrawn budget, and with require's gone, V5's remembered summary stood as evidence; the gateway's and the labels' suites fail without those two. With each of the other four gone, and each of the second reader's three, no test of its specification failed. Of the 67 test files that use these modules, one saw RS37 (the search over several writers), and none RS38, CC26, RI31 or RR13; the six files that receive a proposal made from an inference did not see PV4, nor six that read research records RR14.",
+   "expected": "Each rule removed by a mutation that a test of its specification kills.",
+   "correction": "Nine mutations: IG34, RI31 and PV4 in inference_gateway, RS37, RS38, RR13 and RR14 in research, CC26 in claim_check and TL13 in trust_labels. Five tests hold the rules no test of their specification held: a step recorded again under its number is refused, by the writer and on every load, and noted by the second reader; so is a STALE hypothesis decided again on a new, verified, current observation, where nothing else refuses it; an observation made STALE weighs nothing though its record is verified again; a proposal naming an open or LOST attempt is refused; and the second reader notes a call granted on a withdrawn budget. tests/test_integration_demo.py names, for each attempt of the seven variants, the mutations that remove a rule refusing it, and requires each to exist and to change the substrate. One attempt has none: a summary has no way to replace what it names, so nothing refuses it. The report says what held at 927b69c and names the test.",
+   "regression_tests": [
+    "tests/test_integration_demo.py::test_each_attempt_has_its_control_removed_somewhere",
+    "tests/test_research_ledger.py::test_a_step_is_recorded_once",
+    "tests/test_research_ledger.py::test_a_stale_hypothesis_is_not_decided_again",
+    "tests/test_claim_check.py::test_a_stale_observation_weighs_nothing_though_its_record_stands",
+    "tests/test_inference_gateway.py::test_a_proposal_naming_an_attempt_that_did_not_answer_is_refused",
+    "tests/test_inference_second_reader.py::test_a_granted_reservation_on_a_withdrawn_budget"
+   ],
+   "residual_risk": "The table was made by reading: it holds that each mutation exists, and CI that its suites kill it, not that it is what refuses the attempt. Run once at 3fc6d58 with one rule removed at a time, 8 of the 24 attempts were accepted, 4 ended in a history a reader then refused, and 11 were still refused, by a second rule or because the attempt does not try the one named (V6's text never claims the owner's tier); the last has no rule to remove. What is covered is these variants' rules, not every rule of the modules they run through.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: IG34, RI31, PV4",
+    "tools/mutations/research.json: RS37, RS38, RR13, RR14",
+    "tools/mutations/claim_check.json: CC26",
+    "tools/mutations/trust_labels.json: TL13",
+    "tools/mutations/integration_demo_harness.json: ID7"
+   ]
+  },
+  {
+   "id": "AUD-200",
+   "title": "The formal models' bounds were stated as two requests, three actors and one crash, where CrashRetry explores two crashes or stalls and WitnessQuorum has four witnesses",
+   "severity": "P3",
+   "subsystem": "the formal models",
+   "files": [
+    {
+     "path": "docs/formal/README.md",
+     "lines": "What a \"no error\" here means; The models"
+    },
+    {
+     "path": "tools/formal_check.py",
+     "lines": "the module docstring, WHAT A RESULT HERE MEANS"
+    },
+    {
+     "path": "docs/tranche_h/FINAL_REPORT.md",
+     "lines": "Invariants modelled, and the formal assumptions"
+    },
+    {
+     "path": "tests/test_formal_conformance.py",
+     "lines": "test_the_bounds_stated_are_the_bounds_explored"
+    },
+    {
+     "path": "tools/mutations/formal.json",
+     "lines": "FC14"
+    }
+   ],
+   "behavior": "docs/formal/README.md and formal_check's account say that TLC explored every state of a finite model of two requests, three actors and one crash, and the tranche H report says the models assume those bounds. The bounds are each model's own constants. CrashRetry's MaxAdversity is 2, a crash and a stall each spending one, so it explores two crashes; WitnessQuorum, added since, has four witnesses, one of them faulty.",
+   "invariant": "The bounds a model check is said to have are the ones it was run with.",
+   "mechanism": "One phrase was written for all six models, and gives CrashRetry a smaller bound than it has; the audit added the seventh without changing it. Found checking the report's account of the bounds against formal_check.MODELS.",
+   "reproduction": "tests/test_formal_conformance.py::test_the_bounds_stated_are_the_bounds_explored, failing at 3fc6d58",
+   "observed": "At 3fc6d58 it failed: the README's table gave no model's bounds, and the README and the tool gave the one phrase for all seven.",
+   "expected": "Each model's bounds, as it was run.",
+   "correction": "The README's table gives each model's constants: a number, or the size of a set. The tool's account points to them, and the report's names CrashRetry's bound. The test derives the table's cells from MODELS. The README's count of its mutations, which FC14 would have made stale, is replaced by what they do.",
+   "regression_tests": [
+    "tests/test_formal_conformance.py::test_the_bounds_stated_are_the_bounds_explored"
+   ],
+   "residual_risk": "The test holds the constants, not what they mean: that MaxAdversity counts crashes and stalls together is read from the specification. Invalidation's dependency graph and starting states are given in the tool and not in the table.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/formal.json: FC14"
+   ]
   }
  ]
 }

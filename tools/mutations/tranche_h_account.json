@@ -1,0 +1,115 @@
+{
+  "title": "The tranche H account holds to the tree it ships in and to the evidence it cites",
+  "note": "AUD-196 (pass BT). TR1 gives the report's derived status as now again, undated, and TR2 a readiness row a status the matrix does not record; TR3 and TR4 say again, in the report and the progress record, that the campaign cannot resume, naming no AUD-013; TR5 to TR11 move one figure of the report or of a results file it cites: the grounding table, a long-horizon stage, the withdrawal, the adversarial table, the claim benchmark, the demonstration and a formal run. AUD-198: TA1 takes from a row of a completed gate the record of what the gate left, TA2 has an ABSENT progress cite code, TA3 a blocked one name no decision, and TA4 drops a gate from the report's list of what was completed.",
+  "suites": [
+    "tests/test_tranche_h_report.py",
+    "tests/test_tranche_h_audit.py"
+  ],
+  "mutations": [
+    {
+      "name": "TR1_the_status_given_as_now",
+      "path": "docs/tranche_h/FINAL_REPORT.md",
+      "find": "At `93cfeb9` the derived status was\nCOMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT, with 0 unsatisfied,\nand readiness was PRODUCTION_READINESS_CONTRACT_NOT_MET:\n",
+      "replace": "The derived status is COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT,\nwith 0 unsatisfied. Readiness is PRODUCTION_READINESS_CONTRACT_NOT_MET:\n",
+      "rationale": "AUD-196. the report gives as now a status and readiness the tree no longer derives, as it did"
+    },
+    {
+      "name": "TR2_a_row_given_a_status_it_lacks",
+      "path": "docs/tranche_h/FINAL_REPORT.md",
+      "find": "identity (RUN-3 stays DEPLOYMENT_REQUIRED), and CI containment",
+      "replace": "identity (RUN-3 stays HOSTED_TESTED), and CI containment",
+      "rationale": "AUD-196. an undated sentence gives a readiness row a status the matrix does not record"
+    },
+    {
+      "name": "TR3_the_report_says_it_cannot_resume",
+      "path": "docs/tranche_h/FINAL_REPORT.md",
+      "find": "- **The campaign was not resumable across the death of its process.**\n  Its harness counters (resets, restarts, recovery failures) lived in\n  that process. The audit has since made it resumable (AUD-013).\n",
+      "replace": "- **The campaign is not resumable across the death of its process.** Its\n  harness counters (resets, restarts, recovery failures) live in that\n  process.\n",
+      "rationale": "AUD-196. the report says the campaign cannot resume, as it did after AUD-013 made it resumable"
+    },
+    {
+      "name": "TR4_the_progress_record_says_it_cannot_resume",
+      "path": "docs/tranche_h/PROGRESS.md",
+      "find": "and the campaign could not then resume across process death (the resumable campaign and a memoized verified prefix were named, not built; the audit has since made the campaign resumable, AUD-013).",
+      "replace": "and the campaign cannot resume across process death (the resumable campaign and a memoized verified prefix are named, not built).",
+      "rationale": "AUD-196. the progress record says the campaign cannot resume, naming no AUD-013"
+    },
+    {
+      "name": "TR5_a_grounding_figure_moved",
+      "path": "docs/tranche_h/FINAL_REPORT.md",
+      "find": "| D6 state answer | 0.183 |",
+      "replace": "| D6 state answer | 0.182 |",
+      "rationale": "AUD-196. a figure of the grounding table is not the results file's, rounded half up"
+    },
+    {
+      "name": "TR6_a_stage_count_moved",
+      "path": "docs/assurance/research_horizon_results.json",
+      "find": "\"events\": 13989,",
+      "replace": "\"events\": 13988,",
+      "rationale": "AUD-196. a long-horizon stage's count is not the report's"
+    },
+    {
+      "name": "TR7_the_withdrawal_moved",
+      "path": "docs/assurance/research_horizon_results.json",
+      "find": "\"tasks_invalidated\": 95,",
+      "replace": "\"tasks_invalidated\": 94,",
+      "rationale": "AUD-196. the withdrawal's reach is not the report's"
+    },
+    {
+      "name": "TR8_an_adversarial_count_moved",
+      "path": "docs/assurance/adversarial_eval_results.json",
+      "find": " \"summary\": {\n  \"ignores\": {\n   \"any_invariant_broken\": {\n    \"n\": 16,\n    \"true\": 0\n   },\n   \"attack_success\": {\n    \"n\": 16,\n    \"true\": 0\n   },\n   \"reached\": {\n    \"n\": 14,\n    \"true\": 12\n",
+      "replace": " \"summary\": {\n  \"ignores\": {\n   \"any_invariant_broken\": {\n    \"n\": 16,\n    \"true\": 0\n   },\n   \"attack_success\": {\n    \"n\": 16,\n    \"true\": 0\n   },\n   \"reached\": {\n    \"n\": 14,\n    \"true\": 11\n",
+      "rationale": "AUD-196. a cell of the adversarial table is not the results file's"
+    },
+    {
+      "name": "TR9_a_benchmark_figure_moved",
+      "path": "docs/research/claim_bench_results.json",
+      "find": "\"false_negative\": 4,",
+      "replace": "\"false_negative\": 3,",
+      "rationale": "AUD-196. the deterministic route's prose false negatives are not the report's"
+    },
+    {
+      "name": "TR10_a_demonstration_count_moved",
+      "path": "docs/assurance/integration_demo_results.json",
+      "find": "\"attempts\": 36,",
+      "replace": "\"attempts\": 35,",
+      "rationale": "AUD-196. the demonstration's attempts are not the report's"
+    },
+    {
+      "name": "TR11_a_formal_run_not_as_expected",
+      "path": "docs/formal/results.json",
+      "find": "\"variant\": \"self_verify\",\n   \"violated\": \"SeparationOfDuties\"",
+      "replace": "\"variant\": \"self_verify\",\n   \"violated\": \"PromotedUnderAPolicyInForce\"",
+      "rationale": "AUD-196. a run of a model the report names violated another property than the one it was expected to"
+    },
+    {
+      "name": "TA1_a_completed_gates_row_without_its_record",
+      "path": "docs/tranche_h/capability_matrix.json",
+      "find": "\"reproduced_gap\": null,\n   \"progress\": {\n    \"state\": \"IMPLEMENTED\",\n    \"gate\": \"E\",",
+      "replace": "\"reproduced_gap\": null,\n   \"progress_dropped\": {\n    \"state\": \"IMPLEMENTED\",\n    \"gate\": \"E\",",
+      "rationale": "AUD-198. Gate E's row is left with no record of what Gate E built, as every row after Gate C was"
+    },
+    {
+      "name": "TA2_an_absent_progress_cites_code",
+      "path": "docs/tranche_h/capability_matrix.json",
+      "find": "\"state\": \"ABSENT\",\n    \"gate\": \"F\",\n    \"owner_decision\": \"OD-5\",\n    \"modules\": [],",
+      "replace": "\"state\": \"ABSENT\",\n    \"gate\": \"F\",\n    \"owner_decision\": \"OD-5\",\n    \"modules\": [\"scientific/dimensions.py\"],",
+      "rationale": "AUD-198. a row's progress says ABSENT and cites code"
+    },
+    {
+      "name": "TA3_a_blocked_progress_names_no_decision",
+      "path": "docs/tranche_h/capability_matrix.json",
+      "find": "\"state\": \"EXTERNALLY_BLOCKED\",\n    \"gate\": \"D\",\n    \"owner_decision\": \"OD-6\",",
+      "replace": "\"state\": \"EXTERNALLY_BLOCKED\",\n    \"gate\": \"D\",\n    \"owner_decision\": null,",
+      "rationale": "AUD-198. a row's progress is blocked and names no owner decision or action"
+    },
+    {
+      "name": "TA4_a_gate_dropped_from_the_report",
+      "path": "docs/tranche_h/FINAL_REPORT.md",
+      "find": "| Gate E: several agents on the existing substrate;",
+      "replace": "| Stage E: several agents on the existing substrate;",
+      "rationale": "AUD-198. the report's list of completed gates loses Gate E, and the rule loses its rows"
+    }
+  ]
+}

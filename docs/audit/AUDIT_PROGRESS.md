@@ -13498,3 +13498,307 @@ snapshot's role view. So were the canonical form's refusal of NaN, which
 - container-verify stays red at the sixty-ninth pass's commit until the
   owner runs it again. At the seventieth's it passed, its pull of the
   base image served.
+
+### Stage 5, seventy-second pass: the tranche H account held to the tree it ships in (AUD-196 to AUD-200)
+
+The next unreviewed documents in risk order were the tranche H directive's
+account of itself: its final report, its progress record, the Gate A audit
+and capability matrix, and the evidence vocabulary. This pass reads all of
+them, and the two tests that held them, against git at the commits they
+name, the hosted runs through the API, the results files they cite and the
+code. Five findings (AUD-196 to AUD-200): what the report gave as now, and
+two things it said of its own checks that did not hold when it was
+written, one of them of mutations that did not exist.
+
+Hosted CI at 3fc6d58, the seventy-first pass's commit: every check run
+completed and passed by 06:22 on 17 December, read at 21:09 on 21
+December. Gate I is met there, as at 7ad82a5, the seventieth's, every
+check run passed by 03:57 on 17 December, read at 03:58, and at 741e456,
+5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16, f63b41e,
+7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346, 02c7966,
+396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d,
+9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and
+27e95ec. It is not met at 7807fdc, nor at b3f3568, the sixty-ninth's,
+whose container-verify Docker Hub refused twice, as the seventieth pass
+recorded.
+
+**What holds.** The report's figures hold at the commits it names:
+
+- 160 files, +44,617 and −2,463 lines over 41 commits from `aa0c413` to
+  `93cfeb9`, with `pyproject.toml` and `uv.lock` unchanged;
+- 133 and 166 test files, 102 and 125 specifications, and 2,004 and 2,371
+  mutations at `aa0c413` and `927b69c`, and six TLA+ models with 29 TLC
+  runs, each as expected, under tla2tools 1.7.4;
+- the hosted runs: 44 of 44 at `76f3d5a`, `51cb01c` and `927b69c`;
+  container-verify alone failing at `4bdd3e1`; mutation shard 7 and the
+  gate after it, in both runs, at `e07d991`; and at `8f53500` the
+  dispatch-sensitivity job of the pull_request run of agent-substrate
+  alone, the push run's passing;
+- the evidence at `927b69c`: 23 rows covered before it and 49 after, the
+  26 between them named by the status both commits derive, and SUB-1 to
+  SUB-4, RUN-1 and CI-4 moved from IMPLEMENTED to HOSTED_TESTED;
+- the status at `93cfeb9`, COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT
+  with 0 unsatisfied, and its readiness: 10 rows HOSTED_TESTED, 3
+  DEPLOYMENT_REQUIRED, 5 EXTERNALLY_BLOCKED and 2 UNVERIFIED;
+- what it takes from the directive's ledger: the double dispatch shrunk to
+  four steps (D-2026-165), 16 forged proofs refused, counted in the test at
+  its commit (D-2026-167), and the three attacks that succeeded before
+  their repairs (D-2026-179);
+- every table against its results file: Gate D to three places, rounded
+  half up; the three long-horizon stages and the withdrawal; the
+  adversarial evaluation; the claim benchmark; the demonstration.
+
+Some of its figures no artifact holds. The profile (40 of 75 seconds, 17
+seconds in 385 reads), the run that reached 1,547 decisions in 76 minutes
+and the time its container went agree with D-2026-181, written by the same
+hand, and with nothing measured. The estimates of 10 and 31 more hours are
+near what its recorded stages give on a straight line (12 and 36 hours; 11
+and 33 at the interrupted run's pace). The local full-suite runs at
+`e07d991`, `4bc9b05` and `51f3348` left no record; hosted full-suite jobs
+passed at `e07d991`, `51cb01c` and `8f53500`, which hold the three.
+
+The Gate A audit's claims hold at `9e5ac06` and at its own commit,
+`0b9a622`:
+
+- 44 of 44 hosted runs and COMPLETE with 0 unsatisfied at `9e5ac06`, and
+  INCOMPLETE with 3 at `0b9a622`;
+- 10 rows HOSTED_TESTED after F-H1, and SUB-2's five tests and two
+  specifications hosted at `1586322`;
+- the 20, 10, 7, 3 and 1 rows of its table of states;
+- R1 to R8, each against the code at `9e5ac06` and the output its commit
+  message carries;
+- every module and function its interface map names that is not marked NEW,
+  and the 431,784-parameter member.
+
+Each of the progress record's 25 commit titles names one commit.
+
+**AUD-196 (P3), fixed.** The report was written at `b0058f6` and gave as
+now what held then:
+
+- the derived status COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT with
+  0 unsatisfied, and readiness with 10 rows HOSTED_TESTED, where the tree
+  it ships in derives INCOMPLETE with 64 unsatisfied, and readiness with 1
+  row HOSTED_TESTED and 9 IMPLEMENTED;
+- a column of counts headed "now": 166, 125, 2,371 and 6, where the tree
+  holds 207 test files, 164 specifications, 3,824 mutations and seven TLA+
+  models;
+- six TLA+ models in `docs/formal/`, and 125 specifications run in CI;
+- `927b69c` as the last head that changed implementation;
+- the owner actions last re-observed at the directive's start, where the
+  audit re-observed them on 3 December;
+- twice, a campaign that cannot resume across the death of its process,
+  which AUD-013 made resumable.
+
+The progress record's Gate G row said the same of the campaign. Each
+statement is now put in its time. The report's head says it records the
+directive at `b0058f6`, and audit notes at its end give the status,
+readiness and counts at 3fc6d58, the resumption, and the commit that
+added the seventh model. The progress record says its rows are the
+directive's, and its Gate G row names AUD-013.
+
+`tests/test_tranche_h_report.py` holds both documents. It refuses a
+passage that names no commit and gives an outcome, a count of unsatisfied
+conditions, a readiness verdict or count, or a row's status that the tree
+does not derive, with a control that tells a dated status from one given
+as now. It refuses a passage saying the campaign does not resume that
+names no AUD-013, while the campaign's command takes `--resume`. And it
+holds the report's grounding, long-horizon, adversarial, benchmark,
+demonstration and formal figures to the results files they cite.
+
+**AUD-197 (P3), fixed.** `tests/test_evidence_terms.py` said it refuses a
+registered `#key` that the function no longer answers under. It looked
+for the quoted key anywhere in the function's module. The three keyed
+entries are answers of `memory_trust.assess`, and `memory_trust` names
+all six of its keys in `PROPERTIES`, so each check passed whether or not
+`assess` still wrote its key.
+
+`docs/EVIDENCE_TERMS.md` said each check in the repository that answers a
+question about evidence answers exactly one of the nine properties.
+Freshness answers whether the owner's policy holds an observation current
+at a stated time, and its own docstring says FRESH is not CURRENT_WORLD:
+it answers none of them.
+
+The fixes:
+
+- The test reads the function's own body: the keys it assigns by
+  subscript and the keys of the dicts it builds, with a planted control.
+- The document says each registered check answers exactly one of the
+  nine. It adds that an unregistered check establishes nothing a trust
+  label carries, and names freshness as a question outside the nine. The
+  module's docstring says the same of `CHECKS`.
+- A test finds each module that says its answer is not one of the
+  properties, and asks that the document name it.
+
+**AUD-198 (P3), fixed.** The capability matrix records, beside each row's
+Gate A state, what a later gate changed. It held records for Gates B and
+C and for nothing after. Eight rows of the gates the report lists as
+completed had no record:
+
+- CAP-23, the swarm roles, stood ABSENT, though Gate E built them;
+- CAP-26 and CAP-31 said nothing of Assurance H's units or Gate D's run;
+- CAP-35 said nothing of Assurance G's campaign;
+- CAP-04, CAP-06, CAP-27 and CAP-29 said nothing of why they stayed as
+  they were.
+
+CAP-07's record deferred to Assurance D, which was then built. Each row
+now carries what its gate left it as:
+
+- CAP-23: IMPLEMENTED, by scripted agents on one fixture model;
+- CAP-06, CAP-26 and CAP-35: PARTIAL, each with what remains;
+- CAP-04 and CAP-31: EXTERNALLY_BLOCKED, on OD-1 and OD-6;
+- CAP-27 and CAP-29: ABSENT, on OD-5 and OD-3.
+
+CAP-07 moves to IMPLEMENTED with Assurance D's derived justification. The
+test now requires a record on each row of a completed gate that Gate A
+did not find IMPLEMENTED. It holds a record to the ABSENT and blocked
+rules it already applied to the state.
+
+**AUD-199 (P3), fixed.** The report said that five of the demonstration's
+twelve variants have a test that switches the control off, and that the
+other seven exercise controls whose own mutation specifications already
+remove them and see their tests fail. Read attempt by attempt against the
+2,371 mutations at `927b69c`, six of the rules that refuse those variants
+were removed by none:
+
+| rule | variant | at 3fc6d58, with it removed |
+|---|---|---|
+| the gateway refuses a withdrawn budget | V4 | V4's stolen credentials are granted a call; the gateway's suite fails |
+| a use is refused a property its label lacks | V5 | V5's summary stands as evidence; the labels' suite fails |
+| a step's number is the next one | V7 | the ledger's suites pass; the search over several writers fails |
+| a proposal names an attempt that answered | V8 | nothing fails |
+| a claim is not weighed on a STALE observation | V9 | nothing fails |
+| a STALE hypothesis is not decided again | V9 | nothing fails |
+
+"Nothing" is of the 67 test files that use these modules, and for the
+proposal's rule of the six that receive a proposal made from an inference.
+The second reader restates the first, third and sixth, and no test failed
+without its first or third, nor, of the six files run without it, its
+sixth. The rules themselves were right: the demonstration refuses every
+attempt, several of them by more than one rule, so it cannot show that one
+has no test.
+
+- Nine mutations remove the six rules and the three restatements, and five
+  new tests hold the ones nothing held. The test of a STALE hypothesis
+  gives it a new, verified, current run that decides it, so nothing but
+  the rule refuses. The test of a STALE observation has its record
+  verified again, so nothing else does.
+- `tests/test_integration_demo.py` names, for each of the seven variants'
+  24 attempts, the mutations that remove a rule refusing it. One attempt
+  has none: a summary has no way to replace what it names, so nothing
+  refuses it.
+- The report says what held at `927b69c`, and names the test.
+
+Each variant was also run once at 3fc6d58 with one of its rules removed
+at a time, from 21:18:42 to 21:20:52 UTC on 21 December. 8 of the 24
+attempts were then accepted. 4 ended in a history a reader refused. 11
+were still refused, by a second rule or because the attempt does not try
+the one removed.
+
+**AUD-200 (P3), fixed.** `docs/formal/README.md`, `tools/formal_check.py`
+and the report gave the models' bounds as two requests, three actors and
+one crash. `CrashRetry` explores two crashes or stalls, and
+`WitnessQuorum`, the seventh model, has four witnesses. The README's table
+now gives each model's constants, and a test derives them from the ones
+TLC is run with. Its count of its own mutations, which this pass's would
+have made stale, is replaced by what they do.
+
+**Before the tests.** At 3fc6d58, this pass's tests were run on the tree
+as it stood, from 21:33:35 to 21:33:40 UTC on 21 December. The three files
+of AUD-196 to AUD-198, whole, failed 4 tests and passed 25:
+
+- The status rule found the report's passage giving
+  COMPLETE_TO_CURRENT_TECHNICALLY_DEFENSIBLE_LIMIT, 0 unsatisfied and 10
+  HOSTED_TESTED, where the tree derives INCOMPLETE, 64 and 1.
+- The resumption rule found two passages of the report and the progress
+  record's Gate G row.
+- The vocabulary's test found freshness unnamed.
+- The matrix's test found CAP-04, CAP-06, CAP-23, CAP-26, CAP-27, CAP-29,
+  CAP-31 and CAP-35 without a record.
+
+The test of the stated bounds failed, and so did the test of the seven
+variants' controls. The five tests of the rules themselves passed: the
+code was right, and only its tests were missing.
+
+The mutants, against the suites as they stood at 3fc6d58:
+
+- ET8 survived, from 04:46:40 to 04:46:52 on 17 December, and was killed
+  by this pass's suite, from 04:46:52 to 04:47:06.
+- RS37, RS38, RR13, CC26 and RI31 survived their specifications' suites,
+  from 21:20:44 to 21:23:11 on 21 December; IG34 and TL13 were killed by
+  theirs. The five together were run against the 67 test files that use
+  these modules, from 21:23:44 to 21:35:00: one test failed, the search
+  over several writers' research, and of the three mutants that change
+  research records it sees RS37 alone.
+- PV4 survived the six files that receive a proposal made from an
+  inference, from 21:33:55 to 21:35:20, and RR14 six that read research
+  records, over 200 seconds from 21:38.
+
+**Mutation runs.** On this pass's code and documents, before its records
+were built, eight specifications were run whole on 21 December, several at
+once, each in a checkout of its own whose tree was the same before and
+after:
+
+| specification | killed | UTC |
+|---|---|---|
+| `research` | 60 of 60 | 21:33:34 to 21:45:55 |
+| `integration_demo_harness` | 7 of 7 | 21:33:35 to 21:46:37 |
+| `inference_gateway` | 100 of 100 | 21:36:35 to 21:53:31 |
+| `trust_labels` | 13 of 13 | 21:45:55 to 21:47:06 |
+| `formal` | 14 of 14 | 22:18:14 to 22:19:35 |
+| `evidence_terms` | 10 of 10 | 21:47:06 to 21:47:38 |
+| `tranche_h_account` | 15 of 15 | 21:47:39 to 21:48:15 |
+| `claim_check` | 26 of 26 | 21:51:19 to 21:53:31 |
+
+Each of this pass's mutations was killed by the test written for it, and
+IG34 and TL13 by the test that already held their rule. None was stopped
+by the harness's bound. The report's audit notes and one test's docstring
+were reworded after every run but `claim_check`'s and `formal`'s, and the
+formal README's sentence on its mutations after every run but `formal`'s.
+
+**Read.** In full at 3fc6d58:
+
+- the report (559 lines), the progress record (80), the Gate A audit
+  (306) and the matrix, each of its 41 rows;
+- the evidence vocabulary (57 lines), its test (113) and its specification
+  (58), and the matrix's test (117);
+- the demonstration (1,380 lines), its test (194) and its harness's
+  specification (51);
+- the trust labels' test (276) and specification (93), and
+  `CrashRetry.tla` (144).
+
+In part, against them:
+
+- the rules that V4 to V10 meet, in the substrate and the second reader,
+  and the committed results of their attempts;
+- the other results files and the isolation contract;
+- `research_horizon.py`'s `--resume`, freshness's docstring and
+  `trust_labels.establish` and `require`;
+- `memory_trust`'s keys and the readiness and status tools;
+- the owner actions' re-observations, and the ledger's entries D-2026-165,
+  -167, -179, -181, -186 and -188.
+
+The corrections, the notes, the matrix's records, the new tests and the
+mutations were written by the audit and reviewed as a diff.
+
+**What is not established.**
+
+- A passage that names a commit is read as dated, whatever else it says.
+  A figure of its time given as now in other words, as the counts, the
+  models and the evidence head were, is found only by reading.
+- The counts at `aa0c413` and `927b69c` are held by no test: CI's checkout
+  has no history to count them in.
+- A module outside the evidence vocabulary is found by the words its
+  docstring uses, and no test asks which checks of the repository are
+  registered.
+- A progress record's words are read, not measured.
+- The table of mutations was made by reading. The tests hold that each
+  mutation exists, and CI that its suites kill it; that it removes what
+  refuses the attempt was seen once, as above, and is held by no test.
+- Only the rules these seven variants meet were looked for. The modules
+  they run through have other refusals, and no count of those without a
+  mutation was made.
+- The progress record's other rows are the directive's: most still say
+  COMMITTED, hosted CI not confirmed, which `927b69c` confirmed. The file
+  says it can be stale, and how to reconcile it.
+- container-verify stays red at the sixty-ninth pass's commit until the
+  owner runs it again.

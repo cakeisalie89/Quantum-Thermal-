@@ -1,9 +1,14 @@
 # Evidence terms
 
-Each check in this repository that answers a question about evidence answers
-exactly one of the nine below, and no other. The table is generated from
-`agent_substrate/evidence_terms.py` (`render_table`), and
-`tests/test_evidence_terms.py` refuses it when it drifts.
+Each registered check answers exactly one of the nine below, and no other.
+The registry is generated from `agent_substrate/evidence_terms.py`
+(`render_table`), and `tests/test_evidence_terms.py` refuses it when it
+drifts. Not every check in the repository is registered, and an
+unregistered one establishes nothing a trust label carries:
+`trust_labels.establish` refuses it. Nor is every question about evidence
+one of the nine. Freshness (`agent_substrate/freshness.py`) answers
+whether the owner's policy holds an observation current at a stated time,
+which is none of them: FRESH is not CURRENT_WORLD.
 
 | Property | Means | Does not mean |
 |---|---|---|

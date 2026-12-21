@@ -1,6 +1,6 @@
 {
   "title": "Evidence terms: a check establishes one property, and is not read as another",
-  "note": "The vocabulary is only useful while it is held to the code. The mutations that matter are the ones that would let a check be described as establishing more than it does: an implication added between independent properties, a historical name re-pinned to semantic support, or a registered check that no longer exists.",
+  "note": "The vocabulary is only useful while it is held to the code. The mutations that matter are the ones that would let a check be described as establishing more than it does: an implication added between independent properties, a historical name re-pinned to semantic support, or a registered check that no longer exists. AUD-197 (pass BT): ET8 renames the key under which memory_trust.assess answers whether cited bytes verify, in each branch that writes it, while the module still names it in PROPERTIES; ET9 puts back the document's claim that every check in the repository answers one of the nine; ET10 leaves freshness, which answers none of them, unnamed.",
   "suites": [
     "tests/test_evidence_terms.py"
   ],
@@ -53,6 +53,27 @@
       "find": "    Check(\"tools.grounding_bench.claims:verify\",\n          P.HISTORY_RECORDS,",
       "replace": "    Check(\"tools.grounding_bench.claims:verify\",\n          P.CURRENT_WORLD,",
       "rationale": "a claim matching the reconstructed history would be reported as true of the world"
+    },
+    {
+      "name": "ET8_a_key_the_function_stopped_answering",
+      "path": "agent_substrate/memory_trust.py",
+      "find": "    if not digests:\n        answers[\"evidence_supported\"] = Answer(\n            NOT_ESTABLISHED, \"the entry cites no evidence\")\n    elif evidence is None:\n        answers[\"evidence_supported\"] = Answer(\n            NOT_ESTABLISHED, f\"cites {len(digests)} digest(s); no evidence \"\n                             \"store was given to look them up in\")\n    else:\n        missing = [d for d in digests if not evidence.contains(d)]\n        answers[\"evidence_supported\"] = (\n",
+      "replace": "    if not digests:\n        answers[\"evidence_present\"] = Answer(\n            NOT_ESTABLISHED, \"the entry cites no evidence\")\n    elif evidence is None:\n        answers[\"evidence_present\"] = Answer(\n            NOT_ESTABLISHED, f\"cites {len(digests)} digest(s); no evidence \"\n                             \"store was given to look them up in\")\n    else:\n        missing = [d for d in digests if not evidence.contains(d)]\n        answers[\"evidence_present\"] = (\n",
+      "rationale": "AUD-197. every branch that answers whether cited bytes verify answers under another key; the module still names the registered one"
+    },
+    {
+      "name": "ET9_every_check_said_to_answer_one",
+      "path": "docs/EVIDENCE_TERMS.md",
+      "find": "Each registered check answers exactly one of the nine below, and no other.\n",
+      "replace": "Each check in this repository that answers a question about evidence answers\nexactly one of the nine below, and no other.\n",
+      "rationale": "AUD-197. the document says every check in the repository answers one of the nine; freshness answers none"
+    },
+    {
+      "name": "ET10_freshness_left_unnamed",
+      "path": "docs/EVIDENCE_TERMS.md",
+      "find": "Freshness (`agent_substrate/freshness.py`) answers",
+      "replace": "Freshness answers",
+      "rationale": "AUD-197. the document does not name the module that answers outside the vocabulary"
     }
   ]
 }

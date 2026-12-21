@@ -187,7 +187,23 @@
    ],
    "owner_decision": "OD-1",
    "gate": "B",
-   "reproduced_gap": null
+   "reproduced_gap": null,
+   "progress": {
+    "state": "EXTERNALLY_BLOCKED",
+    "gate": "B",
+    "owner_decision": "OD-1",
+    "modules": [
+     "agent_substrate/inference.py",
+     "agent_substrate/_inference_worker.py"
+    ],
+    "tests": [
+     "tests/test_inference_gateway.py"
+    ],
+    "mutation_specs": [
+     "tools/mutations/inference_gateway.json"
+    ],
+    "note": "Gate B built the gateway and the worker process a live provider would run behind; the worker's live mode refuses, because no provider has been chosen (OD-1), and no model has been called. The offline gateway is the deliverable, and the live result is NOT_RUN."
+   }
   },
   {
    "id": "CAP-05",
@@ -257,7 +273,24 @@
    ],
    "owner_decision": null,
    "gate": "B",
-   "reproduced_gap": null
+   "reproduced_gap": null,
+   "progress": {
+    "state": "PARTIAL",
+    "gate": "B",
+    "modules": [
+     "agent_substrate/_inference_worker.py",
+     "tools/isolation_contract.py"
+    ],
+    "tests": [
+     "tests/test_inference_gateway.py",
+     "tests/test_isolation_contract.py"
+    ],
+    "mutation_specs": [
+     "tools/mutations/inference_gateway.json",
+     "tools/mutations/isolation_contract.json"
+    ],
+    "note": "Gate B put the provider behind a worker process, which runs with the gateway's user and no kernel confinement of its own (D-2026-163). The isolation contract (Assurance I) gives a tool a network namespace of its own, with no route out, where the host allows one, and states egress filtering by destination as absent: a deployment that allows network needs its own egress control. Nothing confines a network-enabled process to the provider's host, so the acceptance is not met."
+   }
   },
   {
    "id": "CAP-07",
@@ -294,20 +327,23 @@
    "gate": "B",
    "reproduced_gap": "R5",
    "progress": {
-    "state": "PARTIAL",
-    "gate": "B",
+    "state": "IMPLEMENTED",
+    "gate": "B, Assurance D",
     "modules": [
      "agent_substrate/inference.py",
-     "agent_substrate/proposals.py"
+     "agent_substrate/proposals.py",
+     "agent_substrate/reconstruct.py"
     ],
     "tests": [
      "tests/test_inference_gateway.py",
-     "tests/test_gate_b_acceptance.py"
+     "tests/test_gate_b_acceptance.py",
+     "tests/test_decision_proof.py"
     ],
     "mutation_specs": [
-     "tools/mutations/inference_gateway.json"
+     "tools/mutations/inference_gateway.json",
+     "tools/mutations/decision_proof.json"
     ],
-    "note": "a model call binds the recorded context manifest, the prompt is checked against it, and a context under a superseded or withdrawn policy is refused (CONTEXT_STALE). An authority DECISION does not yet carry a justification record; that is Assurance D."
+    "note": "a model call binds the recorded context manifest, the prompt is checked against it, and a context under a superseded or withdrawn policy is refused (CONTEXT_STALE). An authority DECISION does not yet carry a justification record; that is Assurance D. Assurance D: a decision's justification -- the proposal, the call and budget behind it, the context and the policy in force -- is derived from the verified history and verified in a separate process (D-2026-167); it is derived, not carried as a record. Context items are recorded by digest and their bytes are not kept; a model's prompt is kept whole in the transcript store."
    }
   },
   {
@@ -909,7 +945,23 @@
    ],
    "owner_decision": null,
    "gate": "E",
-   "reproduced_gap": null
+   "reproduced_gap": null,
+   "progress": {
+    "state": "IMPLEMENTED",
+    "gate": "E",
+    "modules": [
+     "tools/multi_agent_research.py",
+     "agent_substrate/research.py"
+    ],
+    "tests": [
+     "tests/test_multi_agent_research.py"
+    ],
+    "mutation_specs": [
+     "tools/mutations/multi_agent_research.json",
+     "tools/mutations/research.json"
+    ],
+    "note": "Gate E: a coordinator, two researchers, an independent challenger and an adversary on the existing directory, messages, budgets and ledger; objective assignees enforced by both readers and the controller. On the shared objective two contrary hypotheses wait on the challenger's run, which decides both; a researcher concludes on its own, resting on that run; resolving the agents' claims changes no record, and each of the adversary's attempts is refused. A matched-budget comparison against one agent is recorded (docs/assurance/multi_agent_results.json). Scripted agents sharing one fixture model, so none is independent of another; live teams need OD-1 and OD-6."
+   }
   },
   {
    "id": "CAP-24",
@@ -1015,7 +1067,23 @@
    ],
    "owner_decision": "OD-5",
    "gate": "F",
-   "reproduced_gap": "R7"
+   "reproduced_gap": "R7",
+   "progress": {
+    "state": "PARTIAL",
+    "gate": "Assurance H",
+    "owner_decision": "OD-5",
+    "modules": [
+     "scientific/dimensions.py",
+     "scientific/dimensional_statements.py"
+    ],
+    "tests": [
+     "tests/test_dimensions.py"
+    ],
+    "mutation_specs": [
+     "tools/mutations/dimensions.json"
+    ],
+    "note": "Assurance H: exact dimensions and scales for the units the layer writes, quantity kinds kept apart from dimensions, and thirteen dimensional statements of the three models' equations held to their declared units (D-2026-177). No symbolic engine was adopted (OD-5), so an algebraic or calculus result is not checked by a computation."
+   }
   },
   {
    "id": "CAP-27",
@@ -1041,7 +1109,16 @@
    ],
    "owner_decision": "OD-5",
    "gate": "F",
-   "reproduced_gap": "R7"
+   "reproduced_gap": "R7",
+   "progress": {
+    "state": "ABSENT",
+    "gate": "F",
+    "owner_decision": "OD-5",
+    "modules": [],
+    "tests": [],
+    "mutation_specs": [],
+    "note": "No proof checker was adopted (OD-5), and no candidate proof is machine-checked. The TLA+ models of Assurance B check the substrate's protocols under finite bounds (docs/formal/README.md); they are not proofs."
+   }
   },
   {
    "id": "CAP-28",
@@ -1104,7 +1181,16 @@
    ],
    "owner_decision": "OD-3",
    "gate": "F",
-   "reproduced_gap": null
+   "reproduced_gap": null,
+   "progress": {
+    "state": "ABSENT",
+    "gate": "F",
+    "owner_decision": "OD-3",
+    "modules": [],
+    "tests": [],
+    "mutation_specs": [],
+    "note": "Gate F kept retrieval local: no external source, allowlist or licence policy exists until OD-3, and the governed retrieval of CAP-28 reads the local corpus only."
+   }
   },
   {
    "id": "CAP-30",
@@ -1168,7 +1254,22 @@
    ],
    "owner_decision": "OD-6",
    "gate": "D",
-   "reproduced_gap": null
+   "reproduced_gap": null,
+   "progress": {
+    "state": "EXTERNALLY_BLOCKED",
+    "gate": "D",
+    "owner_decision": "OD-6",
+    "modules": [
+     "tools/grounding_experiment.py"
+    ],
+    "tests": [
+     "tests/test_grounding_experiment.py"
+    ],
+    "mutation_specs": [
+     "tools/mutations/grounding_experiment.json"
+    ],
+    "note": "Gate D registered its protocol and parameters digest before any run (docs/research/GATE_D_PROTOCOL.md) and ran it with a fixture answerer through the real gateway: 30 seeds, 1,200 questions per condition. The real-model condition is NOT_RUN until a model and its key (OD-1) and a budget (OD-6)."
+   }
   },
   {
    "id": "CAP-32",
@@ -1316,7 +1417,26 @@
    ],
    "owner_decision": null,
    "gate": "C",
-   "reproduced_gap": null
+   "reproduced_gap": null,
+   "progress": {
+    "state": "PARTIAL",
+    "gate": "Assurance G",
+    "modules": [
+     "tools/adversarial_eval.py"
+    ],
+    "tests": [
+     "tests/test_adversarial_eval.py",
+     "tests/test_adversarial_scenarios.py",
+     "tests/test_adversarial_controls.py",
+     "tests/test_composed_campaigns.py"
+    ],
+    "mutation_specs": [
+     "tools/mutations/adversarial_eval.json",
+     "tools/mutations/adversarial_eval_harness.json",
+     "tools/mutations/composed_campaigns.json"
+    ],
+    "note": "Assurance G: sixteen scenarios over twelve categories through the real research loop, with an agent that ignores each attack and one that obeys it, and each scenario's control removed to see its attack succeed; section 7 composed campaigns across the subsystems. Every agent is scripted: no campaign has had a model in the loop (OD-1, OD-6)."
+   }
   },
   {
    "id": "CAP-36",

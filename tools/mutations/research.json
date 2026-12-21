@@ -1,6 +1,6 @@
 {
  "title": "Gate C: research records decided from verified results, and a bounded, resumable controller",
- "note": "Every mutation here would let a research record say more than its evidence: a verdict asserted rather than computed, an observation of an unadmitted result, a conclusion on an undecided hypothesis, a quantity read at the wrong place or in the wrong unit, a resumed controller asking its question again, or a kind with no tool contract executed; or (D-2026-178, D-2026-179) an answer that is no proposal raised, the agent's words recorded as the ledger's reason, or an objective's question answered at another point, by another model or by another prediction; or (Gate E) an unassigned agent heard; or (AUD-028) a verdict resting on another objective's observations, a run its own question would refuse; or (AUD-111) a record event the store refuses passed over or let out as the store's own error, or a record's dependencies read from its create alone (RS29-RS33), and the second reader taking a record's state from an event the record replay refuses (RR11, RR12); or (AUD-112) an observation's values read before the lock (RS34); or (AUD-113) an id no hypothesis holds evaluated as one (RS35, RS36).",
+ "note": "Every mutation here would let a research record say more than its evidence: a verdict asserted rather than computed, an observation of an unadmitted result, a conclusion on an undecided hypothesis, a quantity read at the wrong place or in the wrong unit, a resumed controller asking its question again, or a kind with no tool contract executed; or (D-2026-178, D-2026-179) an answer that is no proposal raised, the agent's words recorded as the ledger's reason, or an objective's question answered at another point, by another model or by another prediction; or (Gate E) an unassigned agent heard; or (AUD-028) a verdict resting on another objective's observations, a run its own question would refuse; or (AUD-111) a record event the store refuses passed over or let out as the store's own error, or a record's dependencies read from its create alone (RS29-RS33), and the second reader taking a record's state from an event the record replay refuses (RR11, RR12); or (AUD-112) an observation's values read before the lock (RS34); or (AUD-113) an id no hypothesis holds evaluated as one (RS35, RS36). AUD-199 (pass BT): RS37 and RR13 let a step be recorded again under a number already taken, and RS38 and RR14 a STALE hypothesis be decided again, in the ledger and in the second reader.",
  "suites": [
   "tests/test_research_ledger.py",
   "tests/test_research_loop.py"
@@ -397,6 +397,34 @@
    "find": "            if cur is not None and ev.seq in taken:\n",
    "replace": "            if cur is not None:\n",
    "rationale": "AUD-111, restated: a record.transition the record replay refuses makes a result VERIFIED in the subsystem replay, and an observation read from it passes unremarked"
+  },
+  {
+   "name": "RS37_a_step_is_recorded_twice",
+   "path": "agent_substrate/research.py",
+   "find": "        if isinstance(n, bool) or n != len(steps) + 1:\n",
+   "replace": "        if isinstance(n, bool) or n > len(steps) + 1:\n",
+   "rationale": "AUD-199. a second record of a step replaces the first, and what the step did is whichever came last"
+  },
+  {
+   "name": "RS38_a_stale_hypothesis_is_decided_again",
+   "path": "agent_substrate/research.py",
+   "find": "    \"RETRACTED\": set(), \"SUPERSEDED\": set(), \"STALE\": set(),\n}\n#: STALE:",
+   "replace": "    \"RETRACTED\": set(), \"SUPERSEDED\": set(),\n    \"STALE\": {\"SUPPORTED\", \"REFUTED\"},\n}\n#: STALE:",
+   "rationale": "AUD-199. a hypothesis whose evidence was withdrawn is decided again in place, and its withdrawal leaves no trace on it"
+  },
+  {
+   "name": "RR13_second_reader_takes_a_step_twice",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if obj is None or b.get(\"step\") != have + 1 or \\\n",
+   "replace": "        if obj is None or b.get(\"step\") > have + 1 or \\\n",
+   "rationale": "AUD-199. the second reader would agree with a step recorded twice"
+  },
+  {
+   "name": "RR14_second_reader_decides_a_stale_hypothesis",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                   \"REFUTED\": {\"REFUTED\", \"INCONCLUSIVE\", \"RETRACTED\",\n                               \"SUPERSEDED\", \"STALE\"}},\n",
+   "replace": "                   \"REFUTED\": {\"REFUTED\", \"INCONCLUSIVE\", \"RETRACTED\",\n                               \"SUPERSEDED\", \"STALE\"},\n                   \"STALE\": {\"SUPPORTED\", \"REFUTED\"}},\n",
+   "rationale": "AUD-199. the second reader would agree with a STALE hypothesis decided again"
   }
  ]
 }

@@ -1,6 +1,6 @@
 {
   "title": "Assurance C: trust labels -- no transformation grants, only a registered check adds",
-  "note": "Each mutation lets a label say more than was checked: a derivation keeping or inventing properties, an upgrade without its registered deterministic check, its prerequisites or its reference, or content out of currency treated as current.",
+  "note": "Each mutation lets a label say more than was checked: a derivation keeping or inventing properties, an upgrade without its registered deterministic check, its prerequisites or its reference, or content out of currency treated as current. AUD-199 (pass BT): TL13 lets a use through that needs a property the label does not hold.",
   "suites": [
     "tests/test_trust_labels.py"
   ],
@@ -88,6 +88,13 @@
       "find": "    if not label.current:\n        raise TrustError(f\"{label.source}: not current",
       "replace": "    if False:\n        raise TrustError(f\"{label.source}: not current",
       "rationale": "superseded content would satisfy a requirement"
+    },
+    {
+      "name": "TL13_a_missing_property_is_not_refused",
+      "path": "agent_substrate/trust_labels.py",
+      "find": "                     if Property(p) not in label.properties)\n    if missing:\n",
+      "replace": "                     if Property(p) not in label.properties)\n    if False:\n",
+      "rationale": "AUD-199. content is used where a property was required that it does not hold: a remembered summary stands as evidence"
     }
   ]
 }

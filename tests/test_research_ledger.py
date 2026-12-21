@@ -361,6 +361,27 @@ def test_steps_are_numbered_and_bounded(w):
         w.reload()
 
 
+def test_a_step_is_recorded_once(w):
+    """AUD-199. A step recorded again under a number already taken is
+    refused, by the writer and on every load, and the second reader notes
+    it. Only a number past the next one had been tried."""
+    for n in (1, 2):
+        w.led.record_step(objective_id="o1", step=n, proposal_id=None,
+                          act="INFER", outcome="OK")
+    refused(w, lambda: w.led.record_step(objective_id="o1", step=2,
+                                         proposal_id=None, act="INFER",
+                                         outcome="OK"),
+            "step 2 where 3 is next")
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_STEP, target="o1",
+                 payload={"step": {"objective_id": "o1", "step": 2,
+                                   "proposal_id": None, "act": "INFER",
+                                   "outcome": "OK", "detail": ""}})
+    with pytest.raises(R.ResearchError, match="step 2 where 3 is next"):
+        w.reload()
+    found = _second(w)
+    assert any("research step 2 out of order" in a for a in found), found
+
+
 def test_values_are_read_from_ok_outputs_only():
     bundle = {"outputs": [
         {"name": "a", "status": "OK", "quantity": {"value": 1.0, "unit": "K",
@@ -410,6 +431,34 @@ def test_a_decided_hypothesis_does_not_flip_in_one_move(w):
     w.observe("obs-2", "rec-2")
     refused(w, lambda: w.led.set_status("h1", "REFUTED", reason="latest",
                                         basis=["obs-2"]), "not a move")
+
+
+@pytest.mark.parametrize("status, value", [("SUPPORTED", 350.0),
+                                           ("REFUTED", 450.0)])
+def test_a_stale_hypothesis_is_not_decided_again(w, status, value):
+    """AUD-199. STALE is where a hypothesis ends: what a later run shows is
+    a new hypothesis's to say. The run here is verified, current and gives
+    the verdict asked for, so nothing but the move refuses it, by the
+    writer and on every load, and the second reader notes it."""
+    w.hypothesis()
+    w.verified("rec-1", 350.0)
+    w.observe("obs-1", "rec-1")
+    w.led.evaluate_hypothesis("h1")
+    w.stale("rec-1")
+    assert w.led.propagate() == ["obs-1", "h1"]
+    w.verified("rec-2", value)
+    w.observe("obs-2", "rec-2")
+    refused(w, lambda: w.led.set_status("h1", status, reason="a new run",
+                                        basis=["obs-2"]),
+            f"hypothesis STALE -> {status} is not a move")
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_STATUS, target="h1",
+                 payload={"target_id": "h1", "status": status,
+                          "reason": "forged", "basis": ["obs-2"]})
+    with pytest.raises(R.ResearchError, match="is not a move"):
+        w.reload()
+    found = _second(w)
+    assert any(f"hypothesis STALE -> {status!r} is not a move" in a
+               for a in found), found
 
 
 # ------------------------------------------- the second reader agrees

@@ -532,6 +532,30 @@ def test_a_proposal_that_departs_from_its_inference_is_refused(
         ing.receive(rec)
 
 
+def test_a_proposal_naming_an_attempt_that_did_not_answer_is_refused(tmp_path):
+    """AUD-199. The provider answered a process that died before it
+    recorded the answer. A proposal made of what that process held names an
+    attempt the log has open, and then one that recovery settled LOST:
+    neither answered, as far as the log can say, and neither is received."""
+    w = World(tmp_path)
+    out = w.infer(w.request("answered"))
+    req = w.request("lost")
+    w.gw._dispatch(w.gw._reserve(req))        # ...and the gateway dies here
+    rec = I.envelope_from_inference(
+        out, context=_retrieval(), agent_id=CALLER,
+        manifest_digest=w.context.manifest.digest())
+    rec["inference"].update(request_id=req.request_id, attempt=1)
+    rec = PR.seal(rec)
+    for settled in ([], [I.LOST]):
+        if settled:
+            w.clock.t += req.timeout_s + I.LEASE_GRACE_S + 1
+        gw = w.gateway()
+        assert [o.outcome for o in gw.recover()] == settled
+        ing = PR.ProposalIngress(w.log, inference_check=gw.binding_problems)
+        with pytest.raises(PR.ProposalRefused, match="did not end OK"):
+            ing.receive(rec)
+
+
 def test_a_v1_proposal_still_parses_and_v2_is_the_gateway_s_alone(tmp_path):
     adapter = PR.RecordedFixtureAdapter(json.dumps(RESPONSE))
     rec = PR.envelope(RESPONSE, context=_retrieval(), agent_id=CALLER,

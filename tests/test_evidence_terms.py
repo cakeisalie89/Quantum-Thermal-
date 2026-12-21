@@ -5,18 +5,27 @@ registered check, which one it establishes. These tests refuse the ways that
 statement goes stale or starts to overclaim:
 
 * a registered check that no longer exists;
-* a ``#key`` that the function no longer answers under;
+* a ``#key`` that the function no longer answers under, read in the
+  function's own body and not its module's, which may name every key
+  (AUD-197);
 * an implication beyond the one the module states, which would let one check
   be read as establishing another;
 * a check that lists as a mistaken reading the very property it establishes;
 * an ASSESSED or OBSERVED check required by an authority decision;
-* the rendered table in ``docs/EVIDENCE_TERMS.md`` drifting from the registry.
+* the rendered table in ``docs/EVIDENCE_TERMS.md`` drifting from the registry;
+* a module that says its answer is none of the nine, unnamed by the
+  document, or the document saying every check in the repository
+  answers one of them (AUD-197).
 """
 from __future__ import annotations
 
+import ast
 import importlib
+import importlib.util
 import inspect
+import re
 import sys
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,14 +49,50 @@ def _resolve(target: str):
     return obj, key
 
 
+def _answered_keys(fn) -> set:
+    """The string keys ``fn`` itself answers under: the subscripts its own
+    body assigns and the keys of the dicts it builds. The function is read,
+    not its module: ``memory_trust`` names every key it answers under in a
+    tuple at its top, where a function that stopped writing one would still
+    be found (AUD-197)."""
+    tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    keys = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript) \
+                and isinstance(node.ctx, ast.Store) \
+                and isinstance(node.slice, ast.Constant) \
+                and isinstance(node.slice.value, str):
+            keys.add(node.slice.value)
+        elif isinstance(node, ast.Dict):
+            keys.update(k.value for k in node.keys
+                        if isinstance(k, ast.Constant)
+                        and isinstance(k.value, str))
+    return keys
+
+
 def test_every_registered_check_exists_and_answers_under_its_key():
     for c in CHECKS:
         obj, key = _resolve(c.target)
         assert callable(obj), c.target
         if key:
-            src = inspect.getsource(inspect.getmodule(obj))
-            assert f'"{key}"' in src, (
-                f"{c.target}: the module no longer answers under {key!r}")
+            assert key in _answered_keys(obj), (
+                f"{c.target}: the function no longer answers under {key!r}")
+
+
+def test_a_key_its_module_names_is_not_one_its_function_answers(tmp_path):
+    """The control: a key the module names beside the function, which the
+    function does not write, is not answered; the keys it writes are."""
+    path = tmp_path / "planted_check.py"
+    path.write_text('KEYS = ("named_only",)\n\n\n'
+                    'def assess():\n'
+                    '    answers = {}\n'
+                    '    answers["written"] = 1\n'
+                    '    return {"built": answers}\n', encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("planted_check", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert '"named_only"' in path.read_text(encoding="utf-8")
+    assert _answered_keys(mod.assess) == {"written", "built"}
 
 
 def test_the_only_implication_is_that_verified_bytes_were_cited():
@@ -111,3 +156,24 @@ def test_the_document_carries_the_rendered_registry():
     assert body == render_table(), (
         "docs/EVIDENCE_TERMS.md is stale: regenerate it from "
         "evidence_terms.render_table()")
+
+
+#: A module that says its answer is none of these properties.
+OUTSIDE = re.compile(r"is not ``evidence_terms\.Property\.[A-Z_]+``")
+
+
+def test_the_document_names_what_the_vocabulary_does_not_answer():
+    """A module that says its answer is not one of these properties answers
+    a question outside the vocabulary. The document names it, and does not
+    say that every check in the repository answers one of the nine
+    (AUD-197)."""
+    text = DOC.read_text(encoding="utf-8")
+    outside = sorted(p.relative_to(ROOT).as_posix()
+                     for p in (ROOT / "agent_substrate").glob("*.py")
+                     if OUTSIDE.search(p.read_text(encoding="utf-8")))
+    assert "agent_substrate/freshness.py" in outside, outside
+    for path in outside:
+        assert f"`{path}`" in text, f"the document does not name {path}"
+    claim = ("Each check in this repository that answers a question about "
+             "evidence")
+    assert claim not in " ".join(text.split())

@@ -1,6 +1,6 @@
 {
   "title": "Assurance B: the TLA+ models and the code agree",
-  "note": "Each mutation makes the implementation drift from a TLA+ model in docs/formal. The suite is tests/test_formal_conformance.py ALONE: a kill shows the conformance tests -- edge comparison, trace replay, counterexample replay, plan comparison -- notice the drift on their own. A model check proves the model; this is what ties it to the code. AUD-163: formal_check said each property is shown able to fail, and nine of the twenty-eight it checks have no broken variant that targets them; FC11 to FC13 take back the derivation of those nine, the README's naming of them, and the account's correction.",
+  "note": "Each mutation makes the implementation drift from a TLA+ model in docs/formal. The suite is tests/test_formal_conformance.py ALONE: a kill shows the conformance tests -- edge comparison, trace replay, counterexample replay, plan comparison -- notice the drift on their own. A model check proves the model; this is what ties it to the code. AUD-163: formal_check said each property is shown able to fail, and nine of the twenty-eight it checks have no broken variant that targets them; FC11 to FC13 take back the derivation of those nine, the README's naming of them, and the account's correction. AUD-200: FC14 gives CrashRetry's bound in the README as one crash or stall, where TLC explores two.",
   "suites": [
     "tests/test_formal_conformance.py"
   ],
@@ -95,6 +95,13 @@
       "find": "EACH BROKEN VARIANT IS SHOWN TO FAIL; NOT EVERY PROPERTY HAS ONE\n",
       "replace": "EACH PROPERTY IS SHOWN ABLE TO FAIL\n",
       "rationale": "AUD-163. the tool's account says again that each property is shown able to fail"
+    },
+    {
+      "name": "FC14_a_bound_is_not_the_one_explored",
+      "path": "docs/formal/README.md",
+      "find": "| `Workers` 2, `MaxAdversity` 2 |",
+      "replace": "| `Workers` 2, `MaxAdversity` 1 |",
+      "rationale": "AUD-200. the README states a smaller model than the one TLC explored"
     }
   ]
 }

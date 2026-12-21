@@ -25,6 +25,7 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import claim_check as C  # noqa: E402
 from agent_substrate import research as R  # noqa: E402
+from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.evidence_terms import Property  # noqa: E402
 from agent_substrate.research import evaluate  # noqa: E402
 from agent_substrate.trust_labels import TrustError, establish  # noqa: E402
@@ -187,6 +188,27 @@ def test_a_withdrawn_source_is_cited_intact_and_weighs_nothing(w):
     assert r.admission["o-probe-1-a"].startswith("its standing is WITHDRAWN")
     assert r.verdict is V.INSUFFICIENT_EVIDENCE  # and are not evidence now
     assert not r.established
+
+
+def test_a_stale_observation_weighs_nothing_though_its_record_stands(w):
+    """AUD-199. The record is withdrawn, the ledger makes its observation
+    STALE, and the record is then reviewed and verified again. Its standing
+    is back and the observation is not: STALE is where an observation ends,
+    and a claim needs a new one. Only the research status says so."""
+    w.ledger.propagate()
+    store = w.store
+    store.transition(record_id="r-probe-1-a", dst=State.UNDER_REVIEW,
+                     actor="reviewer", role=Role.VERIFIER)
+    store.transition(record_id="r-probe-1-a", dst=State.VERIFIED,
+                     actor="reviewer", role=Role.VERIFIER, evidence={
+                         "verification_report": w.evidence.put(
+                             b"checked r-probe-1-a again")})
+    now = w.ledger.currency(B.OBJECTIVE)["observations"]["o-probe-1-a"]
+    assert now["status"] == "STALE"
+    assert C.Standing(now["standing"]) in C.USABLE
+    r = w.check("T_probe of probe-1 is below 300 K", cites=["o-probe-1-a"])
+    assert r.admission["o-probe-1-a"] == "its research status is STALE"
+    assert r.verdict is V.INSUFFICIENT_EVIDENCE and not r.established
 
 
 def test_a_broken_citation_is_reported_and_the_claim_is_not_established(w):

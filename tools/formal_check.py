@@ -10,14 +10,14 @@
 
 WHAT A RESULT HERE MEANS
 
-TLC explores every state of a FINITE model -- two requests, three actors,
-one crash -- under the assumptions the specification states, fairness
-included. "No error" says the stated invariants hold in every reachable
-state of that model and the stated liveness properties hold of every fair
-behaviour. It does not say the Python implementation is correct: the
-specifications are written by hand, and tests/test_formal_conformance.py is
-what connects them to the code (trace replay, and the authority edge table
-compared edge for edge). See docs/formal/README.md.
+TLC explores every state of a FINITE model -- its bounds are its constants
+in ``MODELS``, which docs/formal/README.md gives -- under the assumptions
+the specification states, fairness included. "No error" says the stated
+invariants hold in every reachable state of that model and the stated
+liveness properties hold of every fair behaviour. It does not say the
+Python implementation is correct: the specifications are written by hand,
+and tests/test_formal_conformance.py is what connects them to the code
+(trace replay, and the authority edge table compared edge for edge).
 
 EACH BROKEN VARIANT IS SHOWN TO FAIL; NOT EVERY PROPERTY HAS ONE
 

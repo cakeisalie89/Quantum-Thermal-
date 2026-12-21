@@ -1,6 +1,6 @@
 {
   "title": "Gate B: the inference gateway, its budget, its context binding and its second reading",
-  "note": "Every mutation here would let a model call do something the gateway exists to stop: spend without authority, spend past a budget, answer under stale rules, leak a credential, or turn into a proposal that is not what the model said. The second reader's mutations check that it would notice each of those independently. MR1-MR7: the fold refuses a malformed record in its own words, infer() raises only what it documents, and the worker boundary refuses a reply that is not one (AUD-080 to AUD-082). RI7-RI30: the second reader reads a budget, a request and an answer as the gateway's own parse reads them, rule by rule (AUD-114). IG31-IG33: the gateway reads what a budget holds and a request's attempts from the log as it is, and refuses a budget it does not hold in its own words (AUD-115). AUD-131 re-anchored ME1 on the owner's authorization in its one form, its intent kept; ME3 to ME6 attack the run bundles' reading: any text naming OD-1, a date on no day, a bundle that is not JSON, and one run counted twice.",
+  "note": "Every mutation here would let a model call do something the gateway exists to stop: spend without authority, spend past a budget, answer under stale rules, leak a credential, or turn into a proposal that is not what the model said. The second reader's mutations check that it would notice each of those independently. MR1-MR7: the fold refuses a malformed record in its own words, infer() raises only what it documents, and the worker boundary refuses a reply that is not one (AUD-080 to AUD-082). RI7-RI30: the second reader reads a budget, a request and an answer as the gateway's own parse reads them, rule by rule (AUD-114). IG31-IG33: the gateway reads what a budget holds and a request's attempts from the log as it is, and refuses a budget it does not hold in its own words (AUD-115). AUD-131 re-anchored ME1 on the owner's authorization in its one form, its intent kept; ME3 to ME6 attack the run bundles' reading: any text naming OD-1, a date on no day, a bundle that is not JSON, and one run counted twice. AUD-199 (pass BT): IG34 and RI31 let a withdrawn budget pay, in the gateway and in the second reader, and PV4 lets a proposal name an attempt whose answer was lost.",
   "suites": [
     "tests/test_inference_gateway.py",
     "tests/test_inference_second_reader.py",
@@ -685,6 +685,27 @@
       "find": "        if b[\"run_id\"] in seen:",
       "replace": "        if False:",
       "rationale": "AUD-131. two bundles naming one run count its requests and cost twice"
+    },
+    {
+      "name": "IG34_a_withdrawn_budget_still_pays",
+      "path": "agent_substrate/inference.py",
+      "find": "        if st.withdrawn_seq is not None:\n            return (\"BUDGET_WITHDRAWN\",",
+      "replace": "        if False:\n            return (\"BUDGET_WITHDRAWN\",",
+      "rationale": "AUD-199. withdrawing a budget stops nothing: a call is granted after its issuer took the authority back"
+    },
+    {
+      "name": "RI31_second_reader_lets_a_withdrawn_budget_pay",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if b[\"withdrawn_seq\"] is not None:\n        return \"a withdrawn budget\"\n",
+      "replace": "    if False:\n        return \"a withdrawn budget\"\n",
+      "rationale": "AUD-199. a call granted on a withdrawn budget would pass the independent reading"
+    },
+    {
+      "name": "PV4_a_lost_answer_backs_a_proposal",
+      "path": "agent_substrate/inference.py",
+      "find": "        if r is None or r.get(\"outcome\") != OK:\n",
+      "replace": "        if r is None:\n",
+      "rationale": "AUD-199. a proposal may name an attempt that settled LOST: only the digest it names is left to refuse it"
     }
   ]
 }

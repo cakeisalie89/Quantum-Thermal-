@@ -8,7 +8,7 @@ variants that must be refuted. Each is tied to the Python it describes by
 models). Both are produced by `tools/formal_check.py`.
 
 **What a "no error" here means.** TLC explored every reachable state of a
-finite model (two requests, three actors, one crash) under the assumptions
+finite model (its bounds are in the table) under the assumptions
 the specification states, fairness included. It found no state violating a
 listed invariant, and no fair behaviour violating a listed liveness property.
 That is a statement about the model. **It is not a proof that the Python
@@ -16,15 +16,20 @@ implementation is correct.**
 
 ## The models
 
-| Protocol | Spec | Code it describes | Distinct states | Safety | Liveness | Broken variants, each refuted |
-|---|---|---|---|---|---|---|
-| 1. Authority promotion, separation of duties | `AuthorityPromotion.tla` | `authority.EDGES`, `AuthorityStore`, `PolicyStore` | 1,121 | separation of duties; PROMOTED only from VERIFIED; promoted only under a policy in force; terminal is final | none: terminal states are final by design | proposer verifies (I4 dropped); review promotes directly; withdrawn policy promotes |
-| 2. Concurrent append | `LogAppend.tla` | `EventLog.append_decided` | 6,485 | chain intact (no fork, no lost update); nothing after a torn line; no duplicate after a crash-retry; one writer at a time | every intent is recorded | no lock; append over a torn tail; non-idempotent decide; no operator repair (liveness) |
-| 3. Budget reservation and settlement | `InferenceBudget.tla` | `InferenceGateway` | 20,574 | never overspent; one open and one OK attempt per request; dispatched once; nothing settled while its call is in flight; held equals the ledger | every reserved attempt is settled | budget checks only what is held (IG8); double dispatch (D-2026-165); dispatch past the lease; recovery ignores the lease; no recovery (liveness) |
-| 4. Crash recovery, retry, idempotency | `CrashRetry.tla` | `governed_tasks` (binding, lease, decided execution record, `recover`, `_resume`) | 442 | one task per key; recorded once; recorded only by the lease holder; external effects at most once | the request reaches an outcome (done, or handed to a human) | rebinding a key; no lease check at record; re-running an external tool; no recovery (liveness) |
-| 5. Dependency invalidation | `Invalidation.tla` | `invalidation.plan_from`, `GovernedModelRuns.settle` | 244 | every plan reaches everything resting on the withdrawn origin that still stands; only that is made STALE, and only from a state with an edge to STALE | once the origin is withdrawn, consistency is reached and kept | one level only; traversal stops at a SUPERSEDED record; no settle; over-eager plan |
-| 6. Context and policy freshness at decision time | `ContextFreshness.tla` | `InferenceGateway._policy_problem` under the writer lock | 91 | every decision was made on a context whose policy was in force, and not withdrawn, when written | none | check at build only; check then act (outside the lock); ignore withdrawal |
-| 7. Witness quorums against a split view | `WitnessQuorum.tla` | `witness.TreeWitness`, `TrustRoot`, `verify_tree_witnessed` | 745,361 | no split view: every two trees a quorum has ever witnessed are consistent, with four witnesses, a quorum of three and one faulty witness (one that cosigns anything, or lost its state) | none | a quorum of two, not a majority (AUD-018); a witness that accepts any tree no shorter than its own; a re-provisioned witness not counted faulty (AUD-019) |
+The bounds are the constants TLC is given (`MODELS` in
+`tools/formal_check.py`), each a number or the size of a set. `MaxAdversity`
+counts crashes and stalls together, and `F` the witnesses that may be faulty.
+`Invalidation`'s dependency graph and starting states are given there.
+
+| Protocol | Spec | Bounds | Code it describes | Distinct states | Safety | Liveness | Broken variants, each refuted |
+|---|---|---|---|---|---|---|---|
+| 1. Authority promotion, separation of duties | `AuthorityPromotion.tla` | `Actors` 3 | `authority.EDGES`, `AuthorityStore`, `PolicyStore` | 1,121 | separation of duties; PROMOTED only from VERIFIED; promoted only under a policy in force; terminal is final | none: terminal states are final by design | proposer verifies (I4 dropped); review promotes directly; withdrawn policy promotes |
+| 2. Concurrent append | `LogAppend.tla` | `Procs` 2, `PerProc` 2, `MaxCrash` 1 | `EventLog.append_decided` | 6,485 | chain intact (no fork, no lost update); nothing after a torn line; no duplicate after a crash-retry; one writer at a time | every intent is recorded | no lock; append over a torn tail; non-idempotent decide; no operator repair (liveness) |
+| 3. Budget reservation and settlement | `InferenceBudget.tla` | `Reqs` 2, `MaxAttempts` 2, `Reserve_` 2, `Usage` 1, `Cap` 3, `MaxTime` 5 | `InferenceGateway` | 20,574 | never overspent; one open and one OK attempt per request; dispatched once; nothing settled while its call is in flight; held equals the ledger | every reserved attempt is settled | budget checks only what is held (IG8); double dispatch (D-2026-165); dispatch past the lease; recovery ignores the lease; no recovery (liveness) |
+| 4. Crash recovery, retry, idempotency | `CrashRetry.tla` | `Workers` 2, `MaxAdversity` 2 | `governed_tasks` (binding, lease, decided execution record, `recover`, `_resume`) | 442 | one task per key; recorded once; recorded only by the lease holder; external effects at most once | the request reaches an outcome (done, or handed to a human) | rebinding a key; no lease check at record; re-running an external tool; no recovery (liveness) |
+| 5. Dependency invalidation | `Invalidation.tla` | `Records` 5, `Roots` 1, `MaxCrash` 1, `MaxReverify` 1 | `invalidation.plan_from`, `GovernedModelRuns.settle` | 244 | every plan reaches everything resting on the withdrawn origin that still stands; only that is made STALE, and only from a state with an edge to STALE | once the origin is withdrawn, consistency is reached and kept | one level only; traversal stops at a SUPERSEDED record; no settle; over-eager plan |
+| 6. Context and policy freshness at decision time | `ContextFreshness.tla` | `MaxVersion` 3 | `InferenceGateway._policy_problem` under the writer lock | 91 | every decision was made on a context whose policy was in force, and not withdrawn, when written | none | check at build only; check then act (outside the lock); ignore withdrawal |
+| 7. Witness quorums against a split view | `WitnessQuorum.tla` | `Witnesses` 4, `F` 1, `Quorum` 3, `SmallQuorum` 2, `Values` 2, `MaxLen` 3 | `witness.TreeWitness`, `TrustRoot`, `verify_tree_witnessed` | 745,361 | no split view: every two trees a quorum has ever witnessed are consistent, with four witnesses, a quorum of three and one faulty witness (one that cosigns anything, or lost its state) | none | a quorum of two, not a majority (AUD-018); a witness that accepts any tree no shorter than its own; a re-provisioned witness not counted faulty (AUD-019) |
 
 Every correct model passes; every broken variant fails on the property it
 targets (33 model runs). For a liveness violation only the verdict is
@@ -64,11 +69,11 @@ pinned one.
   tied to named tests of the implementation, and the conformance test fails
   if one stops existing.
 
-`tools/mutations/formal.json` shows the tie holds. It has thirteen
-mutations: eight make the implementation drift from a model, two weaken
-the record checker, and three take back the account of the properties no
-broken variant targets (AUD-163). The conformance tests alone kill all
-thirteen.
+`tools/mutations/formal.json` shows the tie holds. Its mutations make the
+implementation drift from a model, weaken the record checker, take back the
+account of the properties no broken variant targets (AUD-163), or state a
+bound other than the one explored (AUD-200). The conformance tests alone
+kill every one of them.
 
 ## What the models found, and what they state
 

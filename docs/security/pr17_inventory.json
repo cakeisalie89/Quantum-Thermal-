@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 696,
+   "ADDED": 698,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 253,
-   "MEDIUM": 389
+   "LOW": 254,
+   "MEDIUM": 390
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 164,
+   "assurance": 165,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 228,
+   "tests": 229,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 728
+  "files": 730
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -950,6 +950,7 @@
      "tests/test_assurance_graph.py",
      "tests/test_authority_record_forms.py",
      "tests/test_checkpoint_recovery.py",
+     "tests/test_claim_check.py",
      "tests/test_composed_campaigns.py",
      "tests/test_decision_proof.py",
      "tests/test_evidence_objects.py",
@@ -1543,6 +1544,7 @@
      "tools/mutations/freshness.json"
     ],
     "tests": [
+     "tests/test_evidence_terms.py",
      "tests/test_freshness.py",
      "tests/test_integration_demo.py"
     ]
@@ -1878,6 +1880,7 @@
      "M-3"
     ],
     "mutation_specs": [
+     "tools/mutations/evidence_terms.json",
      "tools/mutations/memory_trust.json",
      "tools/mutations/separate_governed.json"
     ],
@@ -2919,7 +2922,9 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/evidence_terms.json"
+    ],
     "tests": [
      "tests/test_evidence_terms.py"
     ]
@@ -2947,8 +2952,12 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
+    "tests": [
+     "tests/test_tranche_h_report.py"
+    ]
    }
   },
   {
@@ -2975,8 +2984,12 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
+    "tests": [
+     "tests/test_tranche_h_report.py"
+    ]
    }
   },
   {
@@ -3183,9 +3196,12 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
     "tests": [
-     "tests/test_research_horizon.py"
+     "tests/test_research_horizon.py",
+     "tests/test_tranche_h_report.py"
     ]
    }
   },
@@ -3469,8 +3485,12 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
+    "tests": [
+     "tests/test_tranche_h_report.py"
+    ]
    }
   },
   {
@@ -3511,7 +3531,9 @@
    "verification": {
     "findings": [],
     "mutation_specs": [],
-    "tests": []
+    "tests": [
+     "tests/test_tranche_h_report.py"
+    ]
    }
   },
   {
@@ -3962,9 +3984,12 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
     "tests": [
-     "tests/test_claim_check.py"
+     "tests/test_claim_check.py",
+     "tests/test_tranche_h_report.py"
     ]
    }
   },
@@ -3978,7 +4003,9 @@
    "verification": {
     "findings": [],
     "mutation_specs": [],
-    "tests": []
+    "tests": [
+     "tests/test_tranche_h_report.py"
+    ]
    }
   },
   {
@@ -4160,8 +4187,12 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
+    "tests": [
+     "tests/test_tranche_h_report.py"
+    ]
    }
   },
   {
@@ -4186,8 +4217,12 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
+    "tests": [
+     "tests/test_tranche_h_report.py"
+    ]
    }
   },
   {
@@ -4199,7 +4234,9 @@
    "trust_boundary": "derived documents and evidence",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/tranche_h_account.json"
+    ],
     "tests": [
      "tests/test_tranche_h_audit.py"
     ]
@@ -9533,6 +9570,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tests/test_tranche_h_report.py",
+   "risk": "LOW",
+   "runtime_dependencies": [],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tests/test_transparency.py",
    "risk": "LOW",
    "runtime_dependencies": [
@@ -11613,7 +11663,9 @@
    "trust_boundary": "mutation specifications",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/integration_demo_harness.json"
+    ],
     "tests": []
    }
   },
@@ -12468,6 +12520,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tools/mutations/tranche_h_account.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tools/mutations/transparency.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
@@ -12773,7 +12838,8 @@
     ],
     "tests": [
      "tests/test_deployment_evidence.py",
-     "tests/test_readiness_matrix.py"
+     "tests/test_readiness_matrix.py",
+     "tests/test_tranche_h_report.py"
     ]
    }
   },
@@ -12861,7 +12927,8 @@
     "tests": [
      "tests/test_agent_substrate_isolation.py",
      "tests/test_research_horizon.py",
-     "tests/test_research_horizon_resume.py"
+     "tests/test_research_horizon_resume.py",
+     "tests/test_tranche_h_report.py"
     ]
    }
   },

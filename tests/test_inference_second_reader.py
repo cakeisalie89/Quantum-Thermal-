@@ -88,6 +88,15 @@ def test_a_granted_reservation_over_the_budget(tmp_path):
     _both_refuse(w, "BUDGET_EXHAUSTED", "over the budget's totals")
 
 
+def test_a_granted_reservation_on_a_withdrawn_budget(tmp_path):
+    """AUD-199: held of the gateway, and not of the second reader."""
+    w = G.World(tmp_path)
+    w.gw.withdraw_budget("b1", actor="owner", reason="done")
+    req = w.request()
+    G._append_raw(w, I.ACT_RESERVE, req.request_id, G._granted(w, req))
+    _both_refuse(w, "BUDGET_WITHDRAWN", "a withdrawn budget")
+
+
 def test_a_granted_reservation_for_a_stale_context(tmp_path):
     w = G.World(tmp_path)
     w.policies.publish(G._policy(2), actor="owner")

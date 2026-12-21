@@ -31,9 +31,10 @@ Nine properties are easy to run together and are kept apart here:
 
 Only one implication holds between them: verified bytes were cited
 (``CITED_BYTES_VERIFY`` implies ``CITATION_EXISTS``). Every other pair is
-independent, and :data:`CHECKS` says, for each check in this repository that
-answers one of these questions, which one it answers and which it is most
-often mistaken for. ``tests/test_evidence_terms.py`` holds the registry to
+independent, and :data:`CHECKS` says, for each registered check, which one
+it answers and which it is most often mistaken for. Not every check in the
+repository is registered, and an unregistered one establishes nothing a
+trust label carries. ``tests/test_evidence_terms.py`` holds the registry to
 the code, and ``docs/EVIDENCE_TERMS.md`` carries the rendered table.
 
 A check is DETERMINISTIC when it is a computation over bytes and records,
