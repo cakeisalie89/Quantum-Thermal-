@@ -37,14 +37,16 @@ from agent_substrate.agents import (  # noqa: E402
     AgentDirectory, AgentRole, PrincipalKind, identity,
 )
 from agent_substrate.audit import AuditIndex  # noqa: E402
-from agent_substrate.authority import Role, State  # noqa: E402
+from agent_substrate.authority import (  # noqa: E402
+    Role, State, TransitionError,
+)
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.capability import (  # noqa: E402
     Action, CapabilitySet, issue as issue_cap,
 )
 from agent_substrate.checkpoint import CheckpointStore  # noqa: E402
 from agent_substrate.events import (  # noqa: E402
-    ChainBroken, EventLog, MalformedEvent,
+    ChainBroken, EventLog, MalformedEvent, TruncatedTail,
 )
 from agent_substrate.evidence import (  # noqa: E402
     CorruptEvidence, EvidenceStore, UnknownEvidence,
@@ -54,7 +56,9 @@ from agent_substrate.reconstruct import compare, reconstruct  # noqa: E402
 from agent_substrate.scheduler import (  # noqa: E402
     FailureClass, JobState, Scheduler, default_policy,
 )
-from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
+from agent_substrate.store import (  # noqa: E402
+    AuthorityStore, StoreError, UnknownRecord,
+)
 
 WORK = digest({"work": "stage10"})
 
@@ -116,7 +120,7 @@ def test_a_crash_before_the_append_leaves_no_trace(world):
                            evidence={"report": "not-a-digest"})
     world.reload()
     assert world.log.verify().head_seq == before
-    with pytest.raises(Exception):
+    with pytest.raises(UnknownRecord, match="r1"):
         world.store.get("r1")
 
 
@@ -469,7 +473,7 @@ def test_a_record_citing_evidence_that_vanished_cannot_be_promoted(world):
         if p.is_file():
             p.unlink()
     world.reload()
-    with pytest.raises(Exception):
+    with pytest.raises(TransitionError, match="cited but not stored"):
         world.store.transition(record_id="r1", dst=State.PROMOTED,
                                actor="owner", role=Role.PROMOTER,
                                policy_id="p1",
@@ -525,16 +529,21 @@ def test_a_corrupt_checkpoint_is_detected_rather_than_restored(world):
     files = sorted(p for p in (world.root / "checkpoints").rglob("*")
                    if p.is_file())
     assert files, "the checkpoint must be on disk to be corrupted"
+    log = EventLog(world.root / "log.jsonl")
+
+    def restore():
+        return AuthorityStore.load_from(log, CheckpointStore(
+            world.root / "checkpoints"), blobs=world.evidence,
+            evidence=world.evidence, require_checkpoint=True)
+
+    assert len(restore().all_records()) == 3  # control: as written, it is one
     raw = json.loads(files[-1].read_text(encoding="utf-8"))
     raw["seq"] = raw["seq"] + 100
     files[-1].write_text(json.dumps(raw), encoding="utf-8")
 
-    log = EventLog(world.root / "log.jsonl")
     store = AuthorityStore(log, evidence=world.evidence)
-    with pytest.raises(Exception):
-        AuthorityStore.load_from(log, CheckpointStore(
-            world.root / "checkpoints"), blobs=world.evidence,
-            evidence=world.evidence, require_checkpoint=True)
+    with pytest.raises(StoreError, match="no usable checkpoint"):
+        restore()
     assert cp.seq >= 0
     assert store.load().all_records()
 
@@ -605,7 +614,7 @@ def test_a_partial_trailing_line_is_treated_as_a_truncation_boundary(world):
     with path.open("ab") as fh:
         fh.write(b'{"seq": 99, "actor": "half-writ')
 
-    with pytest.raises(Exception):
+    with pytest.raises(TruncatedTail, match="partial final record"):
         EventLog(path).read(strict=True)
     salvaged = EventLog(path).read(strict=False)
     assert [e.seq for e in salvaged] == intact, (

@@ -989,7 +989,7 @@ def test_a_window_still_verifies_the_whole_chain(tmp_path):
     raw[0] = raw[0].replace('"r0"', '"TAMPERED"')
     log.path.write_text("\n".join(raw) + "\n", encoding="utf-8")
 
-    with pytest.raises(Exception):
+    with pytest.raises(ChainBroken, match="seq 0: .*record was altered"):
         AuditIndex.from_log(log, since_seq=5)
 
 

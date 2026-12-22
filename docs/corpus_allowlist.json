@@ -2,11 +2,11 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "72e22da1623d0fd423a3f8b4c4332cf5c602caeaee393dd7ca10d2e4b24630e3",
+  "entries_digest": "7acc2e820db373bfdda7780cd7230cedb434d7e14456ce33ebf7f7d3fa62ef3d",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
-      "sha256": "1463d805141bb5a6107348e021bd04e8eb09f562aa2d2d9b6d0afb97595b80df"
+      "sha256": "126fbc361c18f3ff93ba8aece9ce78c4062512b90ad78e4ccec4af557b5f8d39"
     },
     {
       "path": "ARCHITECTURE.md",
@@ -22,11 +22,11 @@
     },
     {
       "path": "DEPLOYMENT.md",
-      "sha256": "15a12956e725c7a2c1f938018f2eab9923e87fb3b357fe19cac1b9e3d71d7238"
+      "sha256": "9d3ff6f5d2c50cf5d05298be04f3804730698e135b9015347fca867b1f1ab731"
     },
     {
       "path": "HARNESS_STATUS.md",
-      "sha256": "599bbc991da00213261cb6dadf81cdb264377b5cab1917e9108e3f81f7c4c9e1"
+      "sha256": "aab7ff9eb84a9e86d3205b3d512d4e8861a69839f1c15c2993b921a28d26e857"
     },
     {
       "path": "HDF5_DATA_MODEL.md",
@@ -90,7 +90,7 @@
     },
     {
       "path": "docs/assurance/ADVERSARIAL_EVAL.md",
-      "sha256": "205f611854b23c97f8081105d49f7f6a0abe53f9b65613e5fc2e71385e8962e8"
+      "sha256": "f16ca99704d6c8c16c4eaf383a4beccdd213479a0a50966279e8860177cdeaed"
     },
     {
       "path": "docs/assurance/package/slab-mid-plane/README.md",
@@ -98,15 +98,15 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "962c570a1a46b8fa43d4c3ac7ff1d2b44e74a18754431ae988f306976f03721d"
+      "sha256": "4e9c84a44f0c3ebd60df4ac88b620f48bb0bb0b1ac0b017576850a9739689cef"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "7ae151d11c46ec9ff180f1c1b883b594b7b2d54d55ca62153477871c281090c0"
+      "sha256": "44e1b575bfd3189697b81a7d511877a9d3c7638bcee2e6dd3032c19d73ce51d4"
     },
     {
       "path": "docs/formal/README.md",
-      "sha256": "8f83af44d3c9269130c03e6cea2c6a728fd1c8f0971fb8550b51af4d9ba3088d"
+      "sha256": "f51b758d91fd91681764974edf3347d041a61a683b39e9d34b0827ea7d49c501"
     },
     {
       "path": "docs/neural/ROADMAP.md",

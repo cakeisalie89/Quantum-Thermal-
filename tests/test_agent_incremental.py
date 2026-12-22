@@ -275,7 +275,7 @@ def test_a_fresh_load_still_verifies_everything(tmp_path):
     # PolicyStore would verify the log on the way past and the refusal
     # would come from there, which would leave Scheduler.load()'s own
     # verification untested while the test still went green.
-    with pytest.raises(Exception):
+    with pytest.raises(ChainBroken, match="seq 1: .*record was altered"):
         sched.load()
 
 

@@ -1134,7 +1134,11 @@ def test_the_fuzz_staleness_guard_leaves_an_honest_claim_alone():
 #: defines the digest term it keys each file by, and to be checked as
 #: written (AUD-164, tools/harness_demo.py, cited by R69), which
 #: predates it until the evidence commit after hosted CI.
-EXPECTED_EVIDENCE_COVERS = 2
+#: 2 -> 1 when two equivalence contracts came to say that the models
+#: they are for left this repository (AUD-214,
+#: docs/equivalence_contracts.json, cited by R68), which predates it
+#: until the evidence commit after hosted CI.
+EXPECTED_EVIDENCE_COVERS = 1
 
 
 def test_the_shipped_matrix_reports_its_evidence_axis_honestly():

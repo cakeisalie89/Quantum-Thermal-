@@ -524,7 +524,8 @@ class SubprocessProvider:
     repository. The credential never enters this process, any log, any
     transcript, or any tool's environment. This process bounds the call: a
     wall clock, an output cap, and a kill of the worker's whole process group
-    on timeout or cancellation.
+    on timeout or cancellation. The worker ends with this process however it
+    ends, so none is left holding the credential past all three (AUD-220).
 
     ``mode="live"`` refuses until the owner chooses a provider (OD-1).
     ``mode="fixture"`` replays a reply file and requires the credential to be
@@ -544,7 +545,8 @@ class SubprocessProvider:
         self.python = python
 
     def _argv(self) -> list:
-        argv = [self.python, "-I", str(WORKER), "--mode", self.mode]
+        argv = [self.python, "-I", str(WORKER), "--mode", self.mode,
+                "--parent", str(os.getpid())]
         if self.secret_root is not None:
             argv += ["--secret-root", str(self.secret_root)]
         if self.secret_id is not None:

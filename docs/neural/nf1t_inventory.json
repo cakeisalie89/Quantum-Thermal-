@@ -15,7 +15,7 @@
   "package": "scientific_ai/neural, importing only scientific; JAX in one guarded module"
  },
  "distributed_compute": "none",
- "edited": "2026-10-13: the entries that described the retired hardware programme's files were removed with that programme; every other entry is as recorded",
+ "edited": "2026-10-13: the entries that described the retired hardware programme's files were removed with that programme, and what others said of it with them; 2026-10-13: the agent package is named agent_substrate, its name since 6c2eef9, in the entries recorded under its earlier one; every other entry is as recorded",
  "event_integration": {
   "actions": 39,
   "authority_states": [

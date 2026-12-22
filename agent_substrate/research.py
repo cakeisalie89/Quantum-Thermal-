@@ -180,6 +180,14 @@ def _id(value, what: str) -> str:
     return value
 
 
+def _key(value, what: str) -> str:
+    """An id about to be looked up. A list or an object cannot be, and raised
+    TypeError out of the replay, in nobody's words (AUD-216, as AUD-177)."""
+    if not isinstance(value, str):
+        raise ResearchError(f"{what} is not an id: {value!r:.80}")
+    return value
+
+
 def _exact(obj, keys, what: str) -> dict:
     if not isinstance(obj, dict) or set(obj) != set(keys):
         got = sorted(obj) if isinstance(obj, dict) else type(obj).__name__
@@ -543,11 +551,10 @@ class ResearchLedger(DecidedWriter):
         if "assignees" in b:
             who = b["assignees"]
             if not isinstance(who, list) or not who or \
-                    len(set(who)) != len(who):
+                    len({_id(a, "objective.assignees") for a in who}) \
+                    != len(who):
                 raise ResearchError("objective.assignees: a non-empty list "
                                     "of distinct agents")
-            for a in who:
-                _id(a, "objective.assignees")
         if "question" in b:
             q = _exact(b["question"], _QUESTION_KEYS, "objective.question")
             check_prediction(q["prediction"])
@@ -565,7 +572,8 @@ class ResearchLedger(DecidedWriter):
                                 f"objective in {b['owner']!r}'s name; an "
                                 "objective is its owner's question")
         if b["parent_id"] is not None:
-            parent = self._recs.get(b["parent_id"])
+            parent = self._recs.get(_key(b["parent_id"],
+                                         "objective.parent_id"))
             if parent is None or parent.kind != "objective":
                 raise ResearchError(f"seq {ev.seq}: a subgoal of "
                                     f"{b['parent_id']!r}, which is no "
@@ -581,7 +589,8 @@ class ResearchLedger(DecidedWriter):
         hid = _id(b["hypothesis_id"], "hypothesis_id")
         _text(b["statement"], "hypothesis.statement")
         check_prediction(b["prediction"])
-        obj = self._recs.get(b["objective_id"])
+        obj = self._recs.get(_key(b["objective_id"],
+                                  "hypothesis.objective_id"))
         if obj is None or obj.kind != "objective" or obj.status != "OPEN":
             raise ResearchError(f"seq {ev.seq}: a hypothesis for "
                                 f"{b['objective_id']!r}, which is not an "
@@ -590,7 +599,7 @@ class ResearchLedger(DecidedWriter):
                 len(b["depends_on"]) > 32:
             raise ResearchError("hypothesis.depends_on: at most 32 ids")
         for dep in b["depends_on"]:
-            if not self.current(dep):
+            if not self.current(_key(dep, "hypothesis.depends_on")):
                 raise ResearchError(
                     f"seq {ev.seq}: {hid!r} depends on {dep!r}, which is "
                     "not current; a hypothesis built on a withdrawn or "
@@ -600,7 +609,8 @@ class ResearchLedger(DecidedWriter):
             raise ResearchError(f"seq {ev.seq}: {hid!r} is proposed by "
                                 f"{b['proposed_by']!r}, who is not assigned "
                                 f"to {b['objective_id']!r}")
-        got = self._proposals.get(b["proposal_id"])
+        got = self._proposals.get(_key(b["proposal_id"],
+                                       "hypothesis.proposal_id"))
         if got is None or got != (b["proposed_by"], "HYPOTHESIS"):
             raise ResearchError(f"seq {ev.seq}: {hid!r} cites proposal "
                                 f"{b['proposal_id']!r}, which the ingress "
@@ -619,7 +629,8 @@ class ResearchLedger(DecidedWriter):
             else set()), "observation")
         oid = _id(b["observation_id"], "observation_id")
         observed = self._observed_time(ev, b)
-        obj = self._recs.get(b["objective_id"])
+        obj = self._recs.get(_key(b["objective_id"],
+                                  "observation.objective_id"))
         if obj is None or obj.kind != "objective":
             raise ResearchError(f"seq {ev.seq}: an observation for "
                                 f"{b['objective_id']!r}, which is no "
@@ -627,7 +638,8 @@ class ResearchLedger(DecidedWriter):
         why = _off_question(obj.body, b)
         if why:
             raise ResearchError(f"seq {ev.seq}: {oid!r} {why}")
-        sci = self._sci.get(b["record_id"])
+        sci = self._sci.get(_key(b["record_id"],
+                                 "observation.record_id"))
         if sci is None or sci["state"] not in STANDING:
             raise ResearchError(
                 f"seq {ev.seq}: {oid!r} is read from {b['record_id']!r}, "
@@ -648,6 +660,7 @@ class ResearchLedger(DecidedWriter):
                     b.get("parameter_digest"):
                 raise ResearchError(f"seq {ev.seq}: {oid!r} reports values "
                                     "or a time its bundle does not hold")
+        _key(b["model_id"], "observation.model_id")
         self._new(ev, oid, "observation", b, "CURRENT", commit)
         if commit:
             self._observed_at[oid] = observed
@@ -834,7 +847,7 @@ class ResearchLedger(DecidedWriter):
 
     def _apply_status(self, ev, p: dict, commit: bool = True) -> None:
         rid, status = p.get("target_id"), p.get("status")
-        rec = self._recs.get(rid)
+        rec = self._recs.get(_key(rid, "target_id"))
         if rec is None:
             raise ResearchError(f"seq {ev.seq}: a status for {rid!r}, which "
                                 "is not recorded")
@@ -858,12 +871,12 @@ class ResearchLedger(DecidedWriter):
 
     def _apply_step(self, ev, p: dict, commit: bool = True) -> None:
         b = _exact(p.get("step"), _STEP_KEYS, "step")
-        obj = self._recs.get(b["objective_id"])
+        obj = self._recs.get(_key(b["objective_id"], "step.objective_id"))
         if obj is None or obj.kind != "objective":
             raise ResearchError(f"seq {ev.seq}: a step of no objective")
         steps = self._steps.get(b["objective_id"], {})
-        n = b["step"]
-        if isinstance(n, bool) or n != len(steps) + 1:
+        n = _count(b["step"], "step")
+        if n != len(steps) + 1:
             raise ResearchError(f"seq {ev.seq}: step {n!r} where "
                                 f"{len(steps) + 1} is next")
         if n > obj.body["limits"]["max_steps"]:

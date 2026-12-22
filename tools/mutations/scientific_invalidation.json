@@ -123,6 +123,13 @@
       "find": "            if inv.plan.affected or inv.memories:\n                out.append(inv)",
       "replace": "            if inv.plan.affected:\n                out.append(inv)",
       "rationale": "D-2026-171: settle reports nothing when it carried only memory"
+    },
+    {
+      "name": "SI18_a_stale_result_is_followed_no_further",
+      "path": "agent_substrate/governed_model.py",
+      "find": "                    kept.append(rid)\n                    continue\n            roots.append(rid)\n",
+      "replace": "                    kept.append(rid)\n                    continue\n            if rec.state is not State.STALE:\n                roots.append(rid)\n",
+      "rationale": "AUD-213: what was verified again on a result already STALE is not reached by a settlement, and stands on an origin that was withdrawn"
     }
   ]
 }

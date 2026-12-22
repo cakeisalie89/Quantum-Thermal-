@@ -85,8 +85,8 @@
     {
       "name": "RL12_the_second_reader_takes_a_policy_s_rules_unread",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    why = _sub_rules_problem(doc.get(\"rules\"))\n",
-      "replace": "    why = \"\"\n",
+      "find": "    for n, r in enumerate(doc[\"rules\"] if not why else ()):\n",
+      "replace": "    for n, r in enumerate(()):\n",
       "rationale": "AUD-183. a published rule whose fields the store refuses is held by the second reader"
     }
   ]

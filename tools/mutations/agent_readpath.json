@@ -1,6 +1,6 @@
 {
  "title": "Governed reads: confinement at the open, and who may perform one",
- "note": "The read boundary. Every mutation here removes exactly one thing standing between an authorized NAME and unauthorized BYTES. The ones that matter most are R2 (a symlinked parent directory moves a whole subtree somewhere the authority never named), R3 (without O_NONBLOCK a substituted FIFO turns a bounded read into an indefinite hang rather than a refusal), and R14 (the read bytes reach the audit log, which is exactly how a secret would get there).",
+ "note": "The read boundary. Every mutation here removes exactly one thing standing between an authorized NAME and unauthorized BYTES. The ones that matter most are R2 (a symlinked parent directory moves a whole subtree somewhere the authority never named), R3 (without O_NONBLOCK a substituted FIFO turns a bounded read into an indefinite hang rather than a refusal), and R14 (the read bytes reach the audit log, which is exactly how a secret would get there). AUD-217: the second reader calls a file by the name the reader that opens it does.",
  "suites": [
   "tests/test_agent_readpath.py",
   "tests/test_agent_evidence.py",
@@ -154,6 +154,13 @@
    "find": "                                require_unique_link=True)",
    "replace": "                                require_unique_link=False)",
    "rationale": "a governed artifact may be reachable by a name no authority saw, and verification confirms it anyway"
+  },
+  {
+   "name": "R22_a_dot_in_a_reads_name_is_a_component",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    target = tuple(x for x in rel.split(\"/\") if x not in (\"\", \".\"))\n",
+   "replace": "    target = tuple(x for x in rel.split(\"/\") if x)\n",
+   "rationale": "AUD-217. a read of sub/./nested.txt under a grant on sub is noted as one nobody granted"
   }
  ]
 }

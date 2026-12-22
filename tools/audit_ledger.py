@@ -289,7 +289,16 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                "tools/mutations/recorded_egress.json",
                "tests/test_every_action.py",
                "tests/test_closed_by.py",
-               "tools/mutations/acting_readers.json")
+               "tools/mutations/acting_readers.json",
+               # Refusals named: the hostile campaign's rules removed one
+               # by one (AUD-210), and the search for a refusal that
+               # would be any exception (AUD-211).
+               "tools/mutations/hostile_campaign.json",
+               "tests/test_refusals_named.py",
+               "tools/mutations/refusals_named.json",
+               # The form of each record, in the second reader (AUD-216).
+               "tests/test_record_forms.py",
+               "tools/mutations/second_reader_forms.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

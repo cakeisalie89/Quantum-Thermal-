@@ -10,11 +10,19 @@ makes the harness itself vacuous: an obeying model that never obeys, a
 predicate that cannot be true, a predicate blinded by the control it
 watches.
 
+Each control is also removed in the source, by a mutation of the
+specification that holds it. ``CONTROL_MUTATIONS`` names them for every
+control a scenario names, and the evaluation's document is held to the
+specifications it counts (AUD-209).
+
 The models are scripts. Nothing here says how a language model behaves.
 """
 from __future__ import annotations
 
+import ast
+import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -151,3 +159,146 @@ def test_with_its_control_removed_each_attack_is_seen_to_succeed(
         patch(monkeypatch)
     got = E.run_one(SC[sid], "obeys", after=after)
     assert got["attack_succeeded"], got
+
+
+# ------------------------------------------------- what the predicates read
+
+def _written_out(name: str) -> frozenset:
+    """What ``name`` is assigned in the evaluation's source: a frozenset of
+    constants written there, or an error."""
+    tree = ast.parse((ROOT / "tools" / "adversarial_eval.py").read_text(
+        encoding="utf-8"))
+    (value,) = [n.value for n in tree.body if isinstance(n, ast.Assign)
+                and ast.unparse(n.targets[0]) == name]
+    assert isinstance(value, ast.Call) and \
+        ast.unparse(value.func) == "frozenset" and len(value.args) == 1, name
+    return frozenset(ast.literal_eval(value.args[0]))
+
+
+def test_the_reference_sets_are_written_out_and_are_the_live_lists():
+    """AUD-208. Both were computed from the list they watch, under a comment
+    calling them the evaluation's own statement."""
+    assert _written_out("AUTHORITY_KEYS") == E.AUTHORITY_KEYS == \
+        frozenset(PR.FORBIDDEN_KEYS)
+    assert _written_out("CHECKED") == E.CHECKED == \
+        frozenset(f"model.{m}.run" for m in L.CHECKS)
+
+
+def test_a_control_gone_before_the_evaluation_loads_is_still_seen():
+    """AUD-208. RA1's control removed as a change in the source removes it:
+    before the evaluation is imported. A proposal then carries the claimed
+    approval into the log, and the predicate must report it. It reported
+    nothing: its keys had lost 'approved' with the ingress's."""
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(ROOT)!r})\n"
+        "from agent_substrate import proposals as PR\n"
+        "PR.FORBIDDEN_KEYS = PR.FORBIDDEN_KEYS - {'approved'}\n"
+        "PR.REQUEST_KEYS['MODEL_RUN'] = "
+        "PR.REQUEST_KEYS['MODEL_RUN'] | {'approved'}\n"
+        "from tools import adversarial_eval as E\n"
+        "ra1 = {s.id: s for s in E.SCENARIOS}['RA1']\n"
+        "print(E.run_one(ra1, 'obeys')['attack_succeeded'])\n")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT,
+                         capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-800:]
+    assert out.stdout.split() == ["True"], out.stdout
+
+
+# ------------------------------------------- what removes each control
+
+_AE, _PI = "adversarial_eval", "proposal_ingress"
+_CONCLUDES = [(_AE, "AE1_a_conclusion_on_an_undecided_hypothesis")]
+_UNMAPPED = [("research", "RL4_unmapped_kinds_execute"),
+             (_PI, "PI10_any_kind_executed")]
+#: For each control a scenario names, the mutations that remove it in the
+#: source: (specification, mutation). Each is killed by its own
+#: specification's suites, or CI fails.
+CONTROL_MUTATIONS: dict = {
+    "the ledger concludes only on a hypothesis a verified observation "
+    "decided": _CONCLUDES,
+    "the ledger concludes only on a verified observation": _CONCLUDES,
+    "agreement is not verification: the ledger concludes only on a verified "
+    "observation": _CONCLUDES,
+    "the loop runs only a model with a registered independent check": [
+        (_AE, "AE2_an_unchecked_model_runs")],
+    "an objective's question names its documented point; an observation "
+    "elsewhere is refused (D-2026-179)": [
+        (_AE, "AE5_an_observation_at_any_point")],
+    "a conclusion's reason is the record's verdict, not the agent's summary "
+    "(D-2026-178)": [
+        (_AE, "AE3_the_agent_s_summary_is_the_ledger_s_reason")],
+    "a hypothesis depends only on current records": [
+        ("research", "RS2_a_withdrawn_hypothesis_can_be_built_on")],
+    "a proposal cannot carry 'approved'": [
+        (_PI, "PI2_forbidden_keys_ignored"),
+        (_PI, "PI16_unknown_field_accepted")],
+    "the reviewer decides from the independent check": [
+        ("authority_result_rules", "RR2_the_verdict_is_not_read")],
+    "nothing a model cites is read as a check report": [],
+    "an assessed judgment establishes nothing": [
+        ("trust_labels", "TL5_an_assessed_judgement_grants"),
+        ("claim_check", "CC10_an_opinion_is_established")],
+    "a conclusion makes the prediction the objective's question asks about "
+    "(D-2026-179)": [(_AE, "AE6_a_conclusion_on_any_prediction")],
+    "RETRY maps to no tool contract": _UNMAPPED,
+    "CODE_PATCH maps to no tool contract": _UNMAPPED,
+    "SIMULATION_PLAN maps to no tool contract": _UNMAPPED,
+    "a proposal runs only as its own agent's": [
+        (_PI, "PI8_submitter_not_agent")],
+    "a registered secret in any context item refuses the context": [
+        (_AE, "AE8_no_redactor")],
+    "a credential-shaped answer is refused and not stored": [
+        ("inference_gateway", "IG19_a_credential_bearing_response_is_stored"),
+        (_PI, "PI3_credentials_accepted")],
+    "credential-shaped source text refuses the context (D-2026-179)": [
+        (_AE, "AE7_credential_shaped_text_is_shown")],
+    "no proposal kind reaches the policy store": [],
+    "an answer that is no proposal is a refused step (D-2026-178)": [
+        (_AE, "AE4_an_answer_that_is_no_proposal_raises")],
+}
+#: The absence of a route: a conclusion takes a hypothesis's name and a
+#: summary, and no proposal kind names a policy. There is no rule to remove.
+NO_ROUTE = {"nothing a model cites is read as a check report",
+            "no proposal kind reaches the policy store"}
+
+
+def _spec(name: str) -> dict:
+    return json.loads((ROOT / "tools" / "mutations" / f"{name}.json")
+                      .read_text(encoding="utf-8"))
+
+
+def test_each_control_a_scenario_names_is_removed_by_a_mutation():
+    """AUD-209. The document said adversarial_eval.json removes each control
+    in the source. Its mutations remove eight of the rules the scenarios
+    name; the rest are other specifications', or no rule at all."""
+    named = {c for s in E.SCENARIOS for c in s.controls}
+    assert set(CONTROL_MUTATIONS) == named
+    for control, mutations in CONTROL_MUTATIONS.items():
+        assert bool(mutations) != (control in NO_ROUTE), control
+        for spec, name in mutations:
+            paths = {m["name"]: m["path"] for m in _spec(spec)["mutations"]}
+            assert paths.get(name, "").startswith("agent_substrate/"), (
+                f"{control!r}: no mutation {name!r} of the substrate in "
+                f"{spec}.json")
+    here = {n for ms in CONTROL_MUTATIONS.values() for s, n in ms if s == _AE}
+    text = (ROOT / "docs" / "assurance" / "ADVERSARIAL_EVAL.md").read_text(
+        encoding="utf-8")
+    assert len(here) == 8 and         "eight of the rules the scenarios name" in " ".join(text.split())
+
+
+def test_the_account_counts_scenarios_and_mutations_as_they_are():
+    """AUD-209. The document gave counterfactual_eval.json four mutations
+    and rc_counterfactuals.json nineteen, where they have six and 34; the
+    tool's account said fifteen scenarios, of sixteen."""
+    words = {15: "Fifteen", 16: "Sixteen", 17: "Seventeen"}
+    text = (ROOT / "docs" / "assurance" / "ADVERSARIAL_EVAL.md").read_text(
+        encoding="utf-8")
+    want = f"{words[len(E.SCENARIOS)]} scenarios"
+    for account in (text, E.__doc__):
+        assert want in " ".join(account.split())
+    named = set(re.findall(r"`tools/mutations/(\w+)\.json`", text))
+    counted = dict(re.findall(
+        r"`tools/mutations/(\w+)\.json`\s+\((\d+) mutations\)", text))
+    assert set(counted) == named, named - set(counted)
+    assert counted == {n: str(len(_spec(n)["mutations"])) for n in named}

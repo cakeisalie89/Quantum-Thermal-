@@ -27,7 +27,9 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import proposals as PR  # noqa: E402
 from agent_substrate import reconstruct as rc  # noqa: E402
-from agent_substrate.agents import AgentRole, PrincipalKind, identity  # noqa: E402
+from agent_substrate.agents import (  # noqa: E402
+    AgentRole, IdentityError, PrincipalKind, identity,
+)
 from agent_substrate.authority import Role, State, TransitionError  # noqa: E402
 from agent_substrate.canonical import canonical_bytes, digest  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
@@ -969,7 +971,8 @@ def test_the_agent_cannot_execute_the_check_or_act_as_verifier(world):
         g.check(run, check_id="thermal.slab_series", out_dir=f"{WS}/x",
                 worker=AGENT)
     for role in (AgentRole.EXECUTOR, AgentRole.VERIFIER):
-        with pytest.raises(Exception):
+        with pytest.raises(IdentityError,
+                           match=f"may not act as {role.value}"):
             g.gov.agents.require(AGENT, role)
 
 

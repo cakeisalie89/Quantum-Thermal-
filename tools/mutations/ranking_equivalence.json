@@ -1,6 +1,6 @@
 {
  "title": "Resolution-aware ranking (D-2026-99 class), per-quantity equivalence, the sensitivity cross-check's refusals",
- "note": "RE1-RE7 tiers, selection and comparison; EQ1-EQ8 equivalence statuses and contract refusals; SE1-SE2 the cross-check's resolution refusal and no-substitution rule (the SALib paths run under stack-verify's full leg).",
+ "note": "RE1-RE7 tiers, selection and comparison; EQ1-EQ8 equivalence statuses and contract refusals; SE1-SE2 the cross-check's resolution refusal and no-substitution rule (the SALib paths run under stack-verify's full leg). EQ9 and EQ10 (AUD-214): a contract without one of its model's outputs, and one for a departed model that does not say so.",
  "suites": [
   "tests/test_ranking_equivalence.py",
   "tests/test_sensitivity_cross_check.py"
@@ -124,6 +124,20 @@
    "find": "        report.update(status=\"GLOBAL_UNAVAILABLE\", comparison=None)\n        return report\n",
    "replace": "        report.update(status=RK.IDENTICAL, comparison=None)\n        return report\n",
    "rationale": "without SALib the comparison is reported as agreeing"
+  },
+  {
+   "name": "EQ9_an_output_left_out_of_its_contract",
+   "path": "docs/equivalence_contracts.json",
+   "find": "    \"stored_energy_change\": {\n     \"rule\": \"AT_DECLARED_RESOLUTION\"\n    },\n",
+   "replace": "\n",
+   "rationale": "AUD-214. the slab computes an output its contract does not classify, so no two of its runs are ever established as equivalent"
+  },
+  {
+   "name": "EQ10_a_departed_model_reads_as_present",
+   "path": "docs/equivalence_contracts.json",
+   "find": "basis (thermal_1d.py); the energy residual is excluded as noise and its invariant is required instead. The model left this repository in 36b4fd1;",
+   "replace": "basis (thermal_1d.py); the energy residual is excluded as noise and its invariant is required instead;",
+   "rationale": "AUD-214. a contract cites a solver that is not here, and says nothing of it"
   }
  ]
 }

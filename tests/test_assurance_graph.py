@@ -36,14 +36,16 @@ import test_research_loop as RL  # noqa: E402
 from agent_substrate import assurance_graph as AG  # noqa: E402
 from agent_substrate import research as R  # noqa: E402
 from agent_substrate import research_loop as L  # noqa: E402
-from agent_substrate.authority import Role, State  # noqa: E402
+from agent_substrate.authority import (  # noqa: E402
+    Role, State, TransitionError,
+)
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_model import GovernedModelRuns  # noqa: E402
 from agent_substrate.memory import MemoryStore  # noqa: E402
 from agent_substrate.reconstruct import (  # noqa: E402
     reconstruct, reconstruct_subsystems, reconstruct_tasks,
 )
-from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
+from agent_substrate.store import AuthorityStore  # noqa: E402
 
 OBJ = "objective:slab-q"
 
@@ -226,7 +228,7 @@ def test_the_withdrawn_result_cannot_be_promoted(world, withdrawn):
     rid = next(n for n in withdrawn["predicted"]["stale"]
                if n.startswith("record:"))[len("record:"):]
     assert store.get(rid).state is State.STALE
-    with pytest.raises((StoreError, Exception)):
+    with pytest.raises(TransitionError, match="no edge STALE -> PROMOTED"):
         store.transition(record_id=rid, dst=State.PROMOTED, actor="carol",
                          role=Role.PROMOTER, policy_id="promote")
 

@@ -17,7 +17,9 @@ if str(ROOT) not in sys.path:
 from agent_substrate import checkpoint as CP  # noqa: E402
 from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
-from agent_substrate.evidence import EvidenceStore  # noqa: E402
+from agent_substrate.evidence import (  # noqa: E402
+    CorruptEvidence, EvidenceStore,
+)
 from agent_substrate.store import AuthorityStore  # noqa: E402
 
 
@@ -130,14 +132,12 @@ def test_the_recovered_state_is_the_logs_not_the_checkpoints(tmp_path):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(p, dst)
     cp = cps.latest_usable(log)
-    blob = forged.root / cp.state_digest[:2] / cp.state_digest[2:] \
-        if hasattr(forged, "root") else None
-    if blob is None or not blob.is_file():
-        pytest.skip("evidence layout not addressable from the test")
+    blob = forged.root / cp.state_digest[:2] / cp.state_digest[2:]
+    assert blob.is_file(), "the store keeps its files elsewhere now"
     snap = json.loads(blob.read_bytes())
     snap["records"] = {}
     blob.write_bytes(json.dumps(snap).encode())
-    with pytest.raises(Exception):
+    with pytest.raises(CorruptEvidence, match="are filed under"):
         AuthorityStore.recover(log, cps, blobs=forged, evidence=ev)
 
 

@@ -18,7 +18,7 @@
      "reason": "a relative residual measures the computation's own roundoff; its digits are noise by design, and each side's residual is held to its bound by that side's energy invariant, which the comparison does require to hold on both"
     }
    },
-   "provenance": "temperatures carry the solver's declared resolution class and basis (thermal_1d.py); the energy residual is excluded as noise and its invariant is required instead"
+   "provenance": "temperatures carry the solver's declared resolution class and basis (thermal_1d.py); the energy residual is excluded as noise and its invariant is required instead. The model left this repository in 36b4fd1; its contract is kept so that bundles it recorded can still be compared"
   },
   "thermal.conduction_2d_axisymmetric": {
    "outputs": {
@@ -36,7 +36,7 @@
      "reason": "a relative residual measures the computation's own roundoff; its digits are noise by design, and each side's residual is held to its bound by that side's energy invariant, which the comparison does require to hold on both"
     }
    },
-   "provenance": "temperatures carry the solver's declared resolution class and basis (thermal_2d.py); the energy residual is excluded as noise and its invariant is required instead"
+   "provenance": "temperatures carry the solver's declared resolution class and basis (thermal_2d.py); the energy residual is excluded as noise and its invariant is required instead. The model left this repository in 36b4fd1; its contract is kept so that bundles it recorded can still be compared"
   },
   "surface.langmuir_capture": {
    "outputs": {

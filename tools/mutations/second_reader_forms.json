@@ -1,0 +1,269 @@
+{
+ "title": "The form of each record, in the second reader",
+ "note": "AUD-216 (pass BW). Each mutation takes one rule out of the second reader's account of what a record may hold, or puts back what it did before (FM8, FM25, FM36, FM37); FM34 and FM35 are the acting readers' own. The suites change one honest record at a time and ask both readers.",
+ "suites": [
+  "tests/test_record_forms.py",
+  "tests/test_recorded_lists.py"
+ ],
+ "mutations": [
+  {
+   "name": "FM1_an_instance_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(ident, _IDENTITY_FORM,\n                     (\"registered_by\", \"registered_seq\", \"retired_seq\"))\n",
+   "replace": "    why = \"\"\n    ident.setdefault(\"roles\", [])\n",
+   "rationale": "an instance of no known kind, with no role, is a participant here"
+  },
+  {
+   "name": "FM2_a_registration_in_anothers_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if said and said != ev.actor:\n",
+   "replace": "    if False:\n",
+   "rationale": "a record that says somebody else registered an instance is believed"
+  },
+  {
+   "name": "FM3_one_instance_holds_two_roles_apart",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if a in ident[\"roles\"] and b in ident[\"roles\"]:\n",
+   "replace": "        if False:\n",
+   "rationale": "a proposer that may verify its own work is an ordinary participant"
+  },
+  {
+   "name": "FM4_one_pair_of_roles_is_forgotten",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                (\"PROPOSER\", \"REVIEWER\"), (\"EXECUTOR\", \"REVIEWER\"))\n",
+   "replace": "                (\"PROPOSER\", \"REVIEWER\"))\n",
+   "rationale": "whoever ran the work may review it, and nothing is noted"
+  },
+  {
+   "name": "FM5_a_grant_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _sub_grant_unread(p)\n",
+   "replace": "    why = \"\"\n    p = {\"subject\": None, \"action\": None, \"task_id\": None, **p}\n",
+   "rationale": "a grant to nobody, for no task, of no action, is a grant here"
+  },
+  {
+   "name": "FM6_a_grant_names_a_tool_it_does_not_run",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if bool(p.get(\"tool_id\", \"\")) != (act == \"EXECUTE_TOOL\"):\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant to run a tool names none, or one to read names one"
+  },
+  {
+   "name": "FM7_a_grant_ends_nowhere",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if end != -1 and (not _grant_int(end) or end < start):\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant whose end is no position, or before its start, stands"
+  },
+  {
+   "name": "FM8_the_task_is_no_term_of_a_grant",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "             \"task_id\": p[\"task_id\"], \"tool_id\": p.get(\"tool_id\", \"\"),\n",
+   "replace": "             \"tool_id\": p.get(\"tool_id\", \"\"),\n",
+   "rationale": "as it was: a grant issued again for another task is a retry"
+  },
+  {
+   "name": "FM9_a_policy_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(doc, _POLICY_FORM, (\"not_after\",))\n",
+   "replace": "    why = \"\"\n",
+   "rationale": "a policy with no version, or a field nobody reads, is in force here"
+  },
+  {
+   "name": "FM10_a_rule_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = why or _misshapen(r, _RULE_FORM)\n",
+   "replace": "        why = why or \"\"\n        r.setdefault(\"obligations\", [])\n",
+   "rationale": "a rule whose effect is neither ALLOW nor DENY is a rule here"
+  },
+  {
+   "name": "FM11_a_denial_obliges",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not why and r[\"obligations\"] and r[\"effect\"] != \"ALLOW\":\n",
+   "replace": "        if False:\n",
+   "rationale": "a rule that permits nothing attaches a condition to it"
+  },
+  {
+   "name": "FM12_two_rules_share_a_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not why and any(r[\"rule_id\"] == x[\"rule_id\"]\n                           for x in doc[\"rules\"][:n]):\n",
+   "replace": "        if False:\n",
+   "rationale": "a decision names the rule that made it, and two answer to the name"
+  },
+  {
+   "name": "FM13_a_contract_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(rec, _SERVICE_FORM)\n",
+   "replace": "    why = \"\"\n",
+   "rationale": "a contract with no budget, or no operation, is one here"
+  },
+  {
+   "name": "FM14_operations_in_any_order",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and all((a[\"method\"], a[\"path\"]) < (b[\"method\"], b[\"path\"])\n                    for a, b in zip(v, v[1:])))\n",
+   "replace": "            )\n",
+   "rationale": "one operation is contracted twice"
+  },
+  {
+   "name": "FM15_a_job_carries_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if strange:\n        _note(out, ev, f\"job {jid!r} carries",
+   "replace": "    if False:\n        _note(out, ev, f\"job {jid!r} carries",
+   "rationale": "a field the queue does not know, and refuses, is passed over"
+  },
+  {
+   "name": "FM16_a_job_arrives_moved",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if job.get(\"revision\"):\n",
+   "replace": "    if False:\n",
+   "rationale": "a job enqueued at a later revision is one nobody has moved"
+  },
+  {
+   "name": "FM17_work_is_named_by_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not _is_digest(job.get(\"work_digest\")):\n",
+   "replace": "    if False:\n",
+   "rationale": "two enqueues under one key cannot be compared"
+  },
+  {
+   "name": "FM18_a_jobs_names_are_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if job.get(name) is not None and not isinstance(job[name], str):\n",
+   "replace": "        if False:\n",
+   "rationale": "the capability a job needs is a list, and nobody is told"
+  },
+  {
+   "name": "FM19_a_position_is_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if name in p and not _grant_int(p[name]):\n",
+   "replace": "        if False:\n",
+   "rationale": "a lease's renewals are counted in a string"
+  },
+  {
+   "name": "FM20_a_note_carries_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if name not in _MEMORY_FIELDS:\n",
+   "replace": "        if False:\n",
+   "rationale": "a field the memory store refuses is passed over"
+  },
+  {
+   "name": "FM21_a_note_without_its_text",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if \"text\" not in entry:\n",
+   "replace": "    if False:\n",
+   "rationale": "a note that says nothing is remembered"
+  },
+  {
+   "name": "FM22_a_question_carries_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if strange or \"task_id\" not in esc:\n",
+   "replace": "    if False:\n",
+   "rationale": "a question about no task is asked of a person"
+  },
+  {
+   "name": "FM23_a_claim_about_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not isinstance(p.get(name), str):\n            _note(out, ev, f\"claim",
+   "replace": "        if False:\n            _note(out, ev, f\"claim",
+   "rationale": "a claim counts towards a quorum on a subject that is no text"
+  },
+  {
+   "name": "FM24_a_task_waits_on_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if not isinstance(waits, list) or not all(map(_f_name, waits)):\n",
+   "replace": "            if False:\n",
+   "rationale": "a dependency that is no task's name is one nothing satisfies"
+  },
+  {
+   "name": "FM25_the_lease_is_supplied",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                lease_id=(lease.get(\"lease_id\") if lease\n                          else p.get(\"lease_id\")),\n",
+   "replace": "                lease_id=(p.get(\"lease_id\")\n                          or (held.get(\"lease_id\") if held else None)),\n",
+   "rationale": "as it was: a move that cites no lease is judged under the one held"
+  },
+  {
+   "name": "FM26_an_objective_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _OBJECTIVE_FORM, (\"question\", \"assignees\"))\n",
+   "replace": "        why, b = \"\", {\"parent_id\": None, **b}\n",
+   "rationale": "an objective with no limit is one the loop may run for ever on"
+  },
+  {
+   "name": "FM27_a_subgoal_of_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if up is not None and (\n                not isinstance(up, str)\n                or (out.research.get(up) or {}).get(\"kind\") != \"objective\"):\n",
+   "replace": "        if False:\n",
+   "rationale": "an objective hangs from one nobody recorded"
+  },
+  {
+   "name": "FM28_a_hypothesis_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _HYPOTHESIS_FORM)\n",
+   "replace": "        why = \"\"\n",
+   "rationale": "a prediction no observation could decide is a hypothesis"
+  },
+  {
+   "name": "FM29_an_observation_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _OBSERVATION_FORM,\n                         (\"observed_at\", \"parameter_digest\"))\n",
+   "replace": "        why, b = \"\", {\"objective_id\": None, **b}\n",
+   "rationale": "an observation that reports no values is one"
+  },
+  {
+   "name": "FM30_an_observation_for_no_objective",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if (out.research.get(b[\"objective_id\"]) or {}).get(\"kind\") != \\\n                \"objective\":\n",
+   "replace": "        if False:\n",
+   "rationale": "what was observed answers a question nobody asked"
+  },
+  {
+   "name": "FM31_a_step_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _STEP_FORM)\n",
+   "replace": "        why = \"\"\n",
+   "rationale": "a step that says nothing of what was done is a step"
+  },
+  {
+   "name": "FM32_a_basis_is_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(basis, list) or not all(map(_f_text, basis)):\n",
+   "replace": "    basis = basis or []\n    if False:\n",
+   "rationale": "a verdict rests on a string, read as its characters"
+  },
+  {
+   "name": "FM33_an_unknown_field_is_passed_over",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if name not in form:\n            return f\"carries {name!r}, a field its writer does not write\"\n",
+   "replace": "        if name not in form:\n            continue\n",
+   "rationale": "a condition this reader does not know is one it does not mention"
+  },
+  {
+   "name": "FM34_a_list_is_looked_up",
+   "path": "agent_substrate/research.py",
+   "find": "    if not isinstance(value, str):\n        raise ResearchError(f\"{what} is not an id: {value!r:.80}\")\n",
+   "replace": "    del what\n",
+   "rationale": "the ledger's replay ends in the interpreter's TypeError"
+  },
+  {
+   "name": "FM35_a_path_that_is_no_text",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if not isinstance(op.path, str) or not op.path.startswith(\"/\"):\n",
+   "replace": "        if not op.path.startswith(\"/\"):\n",
+   "rationale": "the registry's replay ends in the interpreter's AttributeError"
+  },
+  {
+   "name": "FM36_a_version_may_be_skipped",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if version != last + 1:\n",
+   "replace": "    if version <= last:\n",
+   "rationale": "as it was: a policy whose versions skip one is in force here, and in no store"
+  },
+  {
+   "name": "FM37_a_copys_recipients_go_unread",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(delivered, list) or not all(\n            isinstance(i, str) and i for i in delivered):\n",
+   "replace": "    if mid not in out.messages and (\n            not isinstance(delivered, list) or not all(\n            isinstance(i, str) and i for i in delivered)):\n",
+   "rationale": "as it was: a redelivery is passed on what it repeats alone"
+  }
+ ]
+}

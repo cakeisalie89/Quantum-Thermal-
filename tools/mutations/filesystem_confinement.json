@@ -1,6 +1,6 @@
 {
   "title": "Filesystem confinement: what a confined tool can open, observed",
-  "note": "D-2026-157 (findings R-3, R-4). Each mutation removes one part of the confinement the namespace's init applies with Landlock, the proof that it is in force, the mode that refuses to run without it, or the executor's record of it. The suites observe what the tool could open rather than reading the record.",
+  "note": "D-2026-157 (findings R-3, R-4). Each mutation removes one part of the confinement the namespace's init applies with Landlock, the proof that it is in force, the mode that refuses to run without it, or the executor's record of it. The suites observe what the tool could open rather than reading the record. FC16 to FC18 (AUD-215) are against the second proof, a truncation refused: that it is made, that high assurance refuses a kernel that fails it, and that the record says so. The suite runs the init as it runs on a kernel whose Landlock has no right to restrict one.",
   "suites": [
     "tests/test_filesystem_confinement.py",
     "tests/test_confinement_probe.py"
@@ -16,8 +16,8 @@
     {
       "name": "FC2_the_restriction_is_not_proven",
       "path": "agent_substrate/_ns_init.py",
-      "find": "    try:\n        fd = os.open(probe, os.O_RDONLY | os.O_CLOEXEC)\n    except PermissionError:\n        return f\"landlock abi {abi}\"\n",
-      "replace": "    try:\n        return f\"landlock abi {abi}\"\n    except PermissionError:\n        return f\"landlock abi {abi}\"\n",
+      "find": "    try:\n        fd = os.open(probe, os.O_RDONLY | os.O_CLOEXEC)\n    except PermissionError:\n        pass\n",
+      "replace": "    try:\n        raise PermissionError\n    except PermissionError:\n        pass\n",
       "rationale": "the record says confined without anything having been refused: a false isolation report"
     },
     {
@@ -110,6 +110,27 @@
       "find": "    return {\"read\": [*interp, *_LIBRARY_DIRS, *_RUNTIME_FILES, _PROC_SELF,\n                     *_LOADER_QUERY, *packages, *granted],\n",
       "replace": "    return {\"read\": [*interp, *_LIBRARY_DIRS, *_RUNTIME_FILES, _PROC_SELF,\n                     *packages, *granted],\n",
       "rationale": "under an interpreter outside /usr a confined run cannot run /sbin/ldconfig, find_library answers nothing, and the run fingerprints libc and libm UNRESOLVED where the same code unconfined resolves them (found by hosted CI at 3edf855, when the runner image moved the interpreter out of /usr)"
+    },
+    {
+      "name": "FC16_a_truncation_is_not_tried",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "        os.truncate(probe, os.stat(probe).st_size)\n",
+      "replace": "        raise PermissionError\n",
+      "rationale": "AUD-215. a tool may empty a file outside its scope, and the record says it was confined"
+    },
+    {
+      "name": "FC17_high_assurance_runs_with_the_gap",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "                if gap and mode == \"high_assurance\":\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-215. high assurance runs a tool on a kernel that cannot keep it from emptying a file it may not open"
+    },
+    {
+      "name": "FC18_the_gap_is_not_recorded",
+      "path": "agent_substrate/execution.py",
+      "find": "                    filesystem[\"gap\"] = rest\n",
+      "replace": "                    pass\n",
+      "rationale": "AUD-215. a research run's record says confined, and not what the kernel left open"
     }
   ]
 }

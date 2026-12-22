@@ -438,33 +438,57 @@ def test_a_rolled_back_id_can_be_provisioned_again(secret_dir):
 
 
 # ---- the seam is the only door -------------------------------------------
+def _credentials_from_the_environment(source: str) -> list:
+    """The lines that ask the environment for a name a secret has: by a call
+    (``environ.get("X")``, ``getenv("X")``), by ``environ["X"]``, or by
+    ``"X" in environ``."""
+    import ast
+
+    from agent_substrate.secrets import looks_like_a_secret_key
+    lines = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            asked, names = node.func, [*node.args,
+                                       *(k.value for k in node.keywords)]
+        elif isinstance(node, ast.Subscript):
+            asked, names = node.value, [node.slice]
+        elif isinstance(node, ast.Compare):
+            asked, names = node.comparators[0], [node.left]
+        else:
+            continue
+        where = ast.unparse(asked)
+        if ("environ" in where or "getenv" in where) and any(
+                isinstance(n, ast.Constant) and isinstance(n.value, str)
+                and looks_like_a_secret_key(n.value) for n in names):
+            lines.append(node.lineno)
+    return lines
+
+
+def test_the_search_for_a_credential_sees_each_form():
+    """The control. The search saw a call, and not ``os.environ["X"]``, the
+    form most code uses (AUD-218)."""
+    asks = ['os.environ.get("API_TOKEN")', 'os.getenv("API_TOKEN")',
+            'os.environ["API_TOKEN"]', 'environ["API_TOKEN"]',
+            '"API_TOKEN" in os.environ', 'os.getenv(key="API_TOKEN")']
+    assert _credentials_from_the_environment("\n".join(asks)) == [
+        1, 2, 3, 4, 5, 6]
+    assert _credentials_from_the_environment(
+        'os.environ["PATH"]\nenv["API_TOKEN"]\nos.getenv("HOME")\n') == []
+
+
 def test_no_module_in_the_package_reads_a_credential_from_the_environment():
     """The point of the whole module, checked structurally.
 
     ``os.environ.get("...TOKEN")`` anywhere in the package would be a second
     door into the same room, with none of the refusals above on it.
     """
-    import ast
-
-    from agent_substrate.secrets import looks_like_a_secret_key
-
     offenders = []
     inspected = 0
     for path in sorted((ROOT / "agent_substrate").glob("*.py")):
         inspected += 1
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            for arg in node.args:
-                if not (isinstance(arg, ast.Constant)
-                        and isinstance(arg.value, str)):
-                    continue
-                if not looks_like_a_secret_key(arg.value):
-                    continue
-                src = ast.unparse(node.func)
-                if "environ" in src or "getenv" in src:
-                    offenders.append(f"{path.name}:{node.lineno} {src}")
+        offenders += [f"{path.name}:{line}" for line in
+                      _credentials_from_the_environment(
+                          path.read_text(encoding="utf-8"))]
     assert inspected > 10, (
         f"only {inspected} module(s) inspected; a structural check that "
         "reads almost nothing passes for the wrong reason")

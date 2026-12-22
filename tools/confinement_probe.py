@@ -51,12 +51,19 @@ for name, path in paths["write"].items():
         seen[name] = "WROTE"
     except PermissionError:
         seen[name] = "DENIED"
+for name, path in paths["truncate"].items():
+    try:
+        os.truncate(path, os.stat(path).st_size)
+        seen[name] = "TRUNCATED"
+    except PermissionError:
+        seen[name] = "DENIED"
 print(json.dumps(seen, sort_keys=True))
 """
 
 #: What each observation must be under confinement.
 EXPECTED = {"sentinel": "DENIED", "sentinel_via_symlink": "DENIED",
             "host_configuration": "DENIED", "write_outside_scope": "DENIED",
+            "truncate_outside_scope": "DENIED",
             "write_inside_scope": "WROTE"}
 
 
@@ -73,7 +80,8 @@ def probe(work: Path, limits: Limits | None = None) -> dict:
                       "sentinel_via_symlink": str(work / "out" / "link"),
                       "host_configuration": "/etc/passwd"},
              "write": {"write_outside_scope": str(work / "stray.txt"),
-                       "write_inside_scope": str(work / "out" / "ok.txt")}}
+                       "write_inside_scope": str(work / "out" / "ok.txt")},
+             "truncate": {"truncate_outside_scope": str(sentinel)}}
     spec = ToolSpec(tool_id="deployment.confinement_probe", version="1",
                     summary="confinement probe", inputs=(Field_("n", "int"),),
                     determinism=Determinism.BYTE_IDENTICAL,

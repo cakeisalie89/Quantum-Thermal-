@@ -101,8 +101,8 @@
     {
       "name": "D14_a_policy_downgrade_is_accepted_silently",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    if versions and version is not None and \\\n            versions[-1][\"version\"] is not None and \\\n            version < versions[-1][\"version\"]:",
-      "replace": "    if False:",
+      "find": "    if version != last + 1:\n",
+      "replace": "    if False:\n",
       "rationale": "a superseded rule set is republished and answers questions about the range it was already replaced over"
     },
     {

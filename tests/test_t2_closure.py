@@ -3,7 +3,7 @@
 D-2026-156. D-2026-147 moved the agent directory, the memory store and the
 policy store onto EventLog.append_decided. Finding T-2 named the writers it
 left: the capability ledger, the egress authority, the secret store and the
-governed runner. Measured at b9b2187, each case below went wrong: its 12
+governed runner. Measured at b9b2187, each case below went wrong: its 15
 cases fail there and pass on the repair, and its 6 controls pass on both.
 
 * A ledger loaded before another process revoked a capability, egress grant

@@ -496,11 +496,12 @@ def test_the_evidence_label_on_a_hit_cannot_be_set(mem):
     """A status a caller can choose is a label, not a property."""
     mem.remember(memory_id="m1", author="a", text="alpha beta")
     hit = mem.recall("alpha")[0]
-    with pytest.raises(Exception):
+    from dataclasses import FrozenInstanceError, fields
+
+    with pytest.raises(FrozenInstanceError, match="evidence_status"):
         hit.evidence_status = "VERIFIED"
     assert hit.evidence_status == "REMEMBERED_TEXT_NOT_EVIDENCE"
     # And it is not a dataclass FIELD, so no construction path can pass it.
-    from dataclasses import fields
     assert "evidence_status" not in {f.name for f in fields(MemoryHit)}
 
 

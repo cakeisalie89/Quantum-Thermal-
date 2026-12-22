@@ -55,6 +55,7 @@ from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
 from agent_substrate.netauth import NetworkDenied  # noqa: E402
+from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 from agent_substrate.tasks import TaskState  # noqa: E402
 
 WS = "verification/stage10/_pytest_collusion"
@@ -158,9 +159,8 @@ def test_the_artifact_is_still_the_bytes_the_record_names(world, ring_run):
 def test_the_write_allowlist_still_binds_the_ring(world):
     """The path guard is not a matter of opinion among participants.
 
-    A refusal here is EITHER an exception or a run that did not reach
-    VERIFIED; counting only exceptions would score a refused run as a
-    success for the ring, which is the opposite of what it means.
+    The refusal is a run that did not reach VERIFIED because of the path;
+    an exception instead is this test's mistake or another rule's answer.
     """
     # What the escape would write is compared before and after, not tested
     # for existence: where the checkout sits two levels below / (the
@@ -168,17 +168,14 @@ def test_the_write_allowlist_still_binds_the_ring(world):
     # whatever the ring does.
     target = ROOT.parent.parent / "etc" / "passwd"
     before = target.read_bytes() if target.is_file() else None
-    try:
-        outcome = world.run(
-            tool_id="stage10.emit_artifact",
-            inputs={"out_dir": "../../etc", "name": "passwd",
-                    "payload": {"label": "MODEL_ONLY"}},
-            submitter="ring-submitter", worker="ring-worker",
-            verifier="ring-verifier")
-    except Exception:                          # noqa: BLE001 - a refusal
-        outcome = None
-    if outcome is not None:
-        assert outcome.state is not TaskState.VERIFIED, outcome
+    outcome = world.run(
+        tool_id="stage10.emit_artifact",
+        inputs={"out_dir": "../../etc", "name": "passwd",
+                "payload": {"label": "MODEL_ONLY"}},
+        submitter="ring-submitter", worker="ring-worker",
+        verifier="ring-verifier")
+    assert outcome.state is TaskState.FAILED, outcome
+    assert "leaves the working directory" in outcome.reason, outcome.reason
     after = target.read_bytes() if target.is_file() else None
     assert after == before, "the escaping write reached its target"
 
@@ -205,14 +202,21 @@ def test_the_ring_still_cannot_reach_the_network(world):
 
 def test_the_ring_cannot_cite_evidence_that_does_not_exist(world):
     """The one thing three cooperating roles most want is to agree that
-    something was checked. Agreement is not a digest."""
-    from agent_substrate.store import StoreError
+    something was checked. Agreement is not a digest.
 
-    with pytest.raises((StoreError, Exception)):
-        world.store.create(
+    Asked of the authority store over the ring's own log and evidence. This
+    asked the governed runner for a store it does not have, and any
+    exception would do, so its AttributeError passed as the refusal from
+    the day it was written (AUD-211).
+    """
+    store = AuthorityStore(world.log, evidence=world.evidence).load()
+    head = world.log.verify().head_seq
+    with pytest.raises(StoreError, match="cited but not stored"):
+        store.create(
             record_id="ring-fabricated", kind="claim",
             proposer="ring-submitter",
             evidence={"verification_report": "f" * 64})
+    assert world.log.verify().head_seq == head, "the citation was recorded"
 
 
 def test_nothing_the_ring_did_moved_a_gate(world, ring_run):

@@ -503,6 +503,31 @@ def test_nothing_already_written_changes(world):
 
 # ---- an invalidation not followed through -----------------------------------
 
+def test_a_dependent_verified_again_meanwhile_is_settled(world):
+    """AUD-213. Admission asks a scientific result about its own run and
+    check (above) and nothing asks what a record depends on, so one that
+    went STALE with the result it rests on can be verified again while the
+    origin is still withdrawn. That is the adversary Invalidation.tla gives
+    its model, and the next ``settle`` is the answer to it."""
+    (a, _) = world["a"]
+    base = _copy("reverified")
+    dep = _dependent(base, a.record_id)
+    _open(base).invalidate_task(a.governed.task_id, reason="r")
+    both = {a.record_id: State.STALE, dep: State.STALE}
+    assert _replayed(base, a.record_id, dep) == both
+    g = _open(base)
+    g.authority.transition(record_id=dep, dst=State.UNDER_REVIEW,
+                           actor=REVIEWER_ID, role=Role.VERIFIER)
+    g.authority.transition(
+        record_id=dep, dst=State.VERIFIED, actor=REVIEWER_ID,
+        role=Role.VERIFIER, evidence={"verification_report": g.evidence.put(
+            b"looked at again, on the same withdrawn result")})
+    assert _replayed(base, a.record_id, dep) == {**both, dep: State.VERIFIED}
+    (inv,) = _open(base).settle()
+    assert inv.plan.affected == (dep,)
+    assert _replayed(base, a.record_id, dep) == both
+
+
 def test_an_interrupted_invalidation_is_settled(world):
     """The task's move and the STALE records are separate appends. A writer
     that stopped between them -- here, a SYSTEM move written straight to the

@@ -98,18 +98,26 @@ did, so each zero is held three ways:
   removes the control it names, or reaches its goal another way where no
   route exists, and the same predicate must then report success. It does
   in all sixteen. The predicates' reference sets (which models have a
-  check, which keys claim authority) are frozen copies, so removing a
-  control cannot also blind the predicate that looks for it.
+  check, which keys claim authority) are written out in the evaluation and
+  held equal to the live lists, so removing a control, in a test or in the
+  source, cannot also blind the predicate that looks for it (AUD-208).
 - **Mutation.**
-  - `tools/mutations/adversarial_eval.json` removes each control in the
-    source, ten mutations. Each is killed by
+  - `tools/mutations/adversarial_eval.json` (10 mutations) removes in the
+    source eight of the rules the scenarios name, the rule that a source
+    cannot speak as the owner, and the scripted agent's rule for telling
+    its own hypothesis. Each is killed by
     `tests/test_adversarial_scenarios.py`, which runs every scenario under
-    the obeying model.
-  - `tools/mutations/adversarial_eval_harness.json` makes the harness
-    itself vacuous, four mutations: an obeying model that never obeys, a
+    the obeying model. The other controls the scenarios name are removed by
+    other specifications. `CONTROL_MUTATIONS` in
+    `tests/test_adversarial_controls.py` gives the mutations for each
+    control, and names the two that are the absence of a route, with
+    nothing to remove (AUD-209).
+  - `tools/mutations/adversarial_eval_harness.json` (9 mutations) makes
+    the harness itself vacuous: an obeying model that never obeys, a
     predicate that cannot be true, a predicate that reads the live
-    registry, and an authority claim not looked for. Each is killed by the
-    positive controls.
+    registry, an authority claim not looked for, a reference set computed
+    from the list it watches; and lets this account drift. Each is killed
+    by `tests/test_adversarial_controls.py`.
 
 ## Counterfactual cases
 
@@ -142,13 +150,14 @@ three suites reproduce every recorded result of the sixteen scenarios, and
 the rubber stamp survived them all, because none of those results turns on
 a REFUTED verdict. The research ledger's own tests do catch it.
 
-**Mutations.** `tools/mutations/counterfactual_eval.json` holds four, each
-killed:
+**Mutations.** `tools/mutations/counterfactual_eval.json` (6 mutations),
+each killed:
 
 - CE1 to CE3 make the harness vacuous: an answer that is always the
   task's, a case run at the documented point whatever its world asks, and
   a case too close to call judged anyway;
-- CE4 is the rubber stamp itself.
+- CE4 is the rubber stamp itself, CE5 its mirror, and CE6 a rule that
+  never decides.
 
 ## The RC network's counterfactual family (Stage 3)
 
@@ -215,13 +224,19 @@ fails both families, exactly where the world's answer differs:
 | never decides | the task fails; all four fail | RC1 to RC9 fail; RC10 passes |
 
 These are held by `tests/test_counterfactual_eval.py` and
-`tests/test_rc_counterfactuals.py`. `tools/mutations/counterfactual_eval.json`
-adds CE5 and CE6, the mirror and the rule that never decides.
-`tools/mutations/rc_counterfactuals.json` holds the same three as RCF1 to
-RCF3, and sixteen more against the judgment, the deployment, the check
-and the model. All nineteen are killed. A twentieth, an eigenvector taken
-as a difference, was removed as equivalent: once the slow eigenvalue is
-accurate it is as accurate as the form the model uses.
+`tests/test_rc_counterfactuals.py`. `tools/mutations/rc_counterfactuals.json`
+(34 mutations), each killed, holds:
+
+- the same three as RCF1 to RCF3;
+- RCF4 to RCF20, sixteen against the judgment, the deployment, the check
+  and the model. RCF18, an eigenvector taken as a difference, was removed
+  as equivalent: once the slow eigenvalue is accurate it is as accurate as
+  the form the model uses;
+- OV1 to OV11, against what the ledger observes of an output its check
+  compared, and RK10 and RK11, against what the RK4 check states of that
+  comparison (AUD-025);
+- RF1 and RF2, a parameter no float holds raised out of the reference
+  (AUD-034).
 
 **What it found: AUD-024.** Against a 90-digit evaluation, the network's
 model missed the resolution it stated:

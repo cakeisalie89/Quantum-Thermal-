@@ -99,7 +99,6 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import signal
 import sys
 import time
 import uuid
@@ -134,7 +133,7 @@ from .safeio import ReadRoot, SafeIOError, SourceChanged
 from .separate_verify import verify_in_separate_process
 from .policy import (Effect, PolicyDocument, PolicyRequest, PolicyStore,
                      document, rule)
-from .hostid import (ALIVE, GONE, ProcessIdentity, identify,
+from .hostid import (GONE, ProcessIdentity, identify,
                      liveness)
 from .idempotency import (IdempotencyConflict, IdempotencyLedger,
                           request_identity)
@@ -334,52 +333,6 @@ def governed_policy(version: int = 1) -> PolicyDocument:
         ))
 
 
-#: Task states that prove the tool's PROCESS finished. Each is reachable
-#: only through COMPLETED, so reaching one is evidence the execution ran to
-#: the end. Deliberately excludes FAILED, TIMED_OUT and CANCELLED: those say
-#: the attempt stopped, not that it did or did not reach an external effect
-#: on its way, and treating them as settled is how an unrecorded external
-#: action gets reported as "did not happen".
-def _terminate_group(child: ProcessIdentity) -> str:
-    """Signal an orphan's process group, never our own.
-
-    The same guard the executor uses, for the same reason: if the recorded
-    pgid is this process's group, signalling it would kill the supervisor
-    doing the cleanup. That is not hypothetical here -- it happened once
-    from a leftover mutation and presented as the test runner dying with
-    SIGTERM.
-    """
-    # REFUSED, not "signalled more narrowly". The executor's own kill path
-    # falls back to the bare pid when the group is unusable, and that is
-    # right THERE because the pid is a child it started. Here it is wrong:
-    # the identity comes from a durable record, and a record naming this
-    # process -- or this process's group -- makes the fallback a SIGTERM to
-    # the supervisor doing the cleanup.
-    #
-    # That is not hypothetical. This function shipped with the fallback, its
-    # own test asserted the refusal message, the assertion PASSED, and pytest
-    # then died from the signal the test had just sent it: 25 dots followed
-    # by "Terminated" and exit 143. The same shape as the earlier incident
-    # where a leftover mutation removed os.setsid() and the test runner
-    # mysteriously died with SIGTERM.
-    if child.pid == os.getpid():
-        return ("refused: the record names THIS process; a cleanup that "
-                "signals itself is not a cleanup")
-    pgid = child.pgid
-    if pgid is None:
-        return (f"refused: pid {child.pid} has no recorded process group, so "
-                "there is nothing that can be signalled without guessing")
-    if pgid == os.getpgrp():
-        return (f"refused: process group {pgid} is this process's own; "
-                "signalling it would terminate the supervisor doing the "
-                "recovery")
-    try:
-        os.killpg(pgid, signal.SIGTERM)
-        return f"SIGTERM to process group {pgid}"
-    except OSError as exc:
-        return f"could not signal group {pgid}: {exc}"
-
-
 #: Task states a dead supervisor can strand. Each has a SYSTEM-owned edge
 #: back to QUEUED that requires no lease, which is what makes recovery
 #: possible without impersonating the worker that vanished.
@@ -390,6 +343,12 @@ _RECOVERABLE: frozenset = frozenset({
     TaskState.LEASED, TaskState.EXECUTING,
 })
 
+#: Task states that prove the tool's PROCESS finished. Each is reachable
+#: only through COMPLETED, so reaching one is evidence the execution ran to
+#: the end. Deliberately excludes FAILED, TIMED_OUT and CANCELLED: those say
+#: the attempt stopped, not that it did or did not reach an external effect
+#: on its way, and treating them as settled is how an unrecorded external
+#: action gets reported as "did not happen".
 EXTERNAL_SETTLED: frozenset = frozenset({
     TaskState.VERIFIED, TaskState.REJECTED, TaskState.INVALIDATED,
 })
@@ -2148,6 +2107,15 @@ class GovernedTasks:
         independent verifier, and inventing that verdict is the one thing
         this whole system exists to refuse. It is reported, not moved.
 
+        WHAT IT NEED NOT ASK
+
+        Whether the dead supervisor's tool still runs. The kernel kills it
+        when the process that started it ends (``execution._apply_limits``,
+        AUD-219). Before that, the work went back to the queue with its first
+        worker still writing in the scope the next one was given. A tool run
+        without namespaces is killed alone, and a process it had started is
+        not: nothing here would see it.
+
         Returns one record per action, and appends NOTHING when there is
         nothing to recover, so a supervisor may call it on every start.
         """
@@ -2228,61 +2196,6 @@ class GovernedTasks:
                 "reason": why,
             })
         return tuple(actions)
-
-    def sweep_orphans(self, *, actor: str = "system") -> tuple:
-        """Terminate children a dead supervisor left running. Report the rest.
-
-        The gap this closes said the recorded pid was "diagnostic, not a
-        handle: nothing automatically signals an orphan on the next
-        supervisor's behalf". It could not have been a handle before,
-        because a bare pid cannot say whether the number still belongs to
-        the process that was started -- so acting on it would eventually
-        signal an innocent program that inherited it.
-
-        With the child's boot id and start time in the execution record,
-        the question is answerable, and the answer gates the signal:
-
-          the SUPERVISOR must be GONE    otherwise the run is still live and
-                                         this is not an orphan, it is
-                                         somebody else's work
-          the CHILD must be ALIVE        the same process, on the same boot,
-                                         with the same start time
-          then, and only then            terminate its process group
-
-        Anything short of both answers is REPORTED and left alone. UNKNOWN
-        is not permission: a record from another host says nothing about
-        what is running here.
-        """
-        head = self._head_seq()
-        projection = self.projection()
-        acted: list = []
-        for task in sorted(projection.tasks.values(),
-                           key=lambda t: t.task_id):
-            if task.state not in _RECOVERABLE:
-                continue
-            holder = ProcessIdentity.from_record(
-                task.lease.holder_process) if task.lease else None
-            lapsed = task.lease is None or not task.lease.is_live(head)
-            if not lapsed and liveness(holder) is not GONE:
-                continue                      # the supervisor may still work
-            ran = self._execution_record(task.task_id)
-            child = ProcessIdentity.from_record(
-                (ran or {}).get("child_process"))
-            state = liveness(child)
-            if state is not ALIVE or child is None:     # None is never ALIVE
-                acted.append({"task_id": task.task_id, "action": "REPORTED",
-                              "child": (ran or {}).get("child_process"),
-                              "child_liveness": state,
-                              "why": "not provably the process that was "
-                                     "started, so nothing here may signal it"})
-                continue
-            killed = _terminate_group(child)
-            acted.append({"task_id": task.task_id, "action": "TERMINATED",
-                          "child": child.to_record(), "child_liveness": ALIVE,
-                          "signalled": killed,
-                          "why": "its supervisor is gone and this is the same "
-                                 "process that supervisor started"})
-        return tuple(acted)
 
     def awaiting_verification(self) -> tuple:
         """Tasks that finished and have nobody to check them.

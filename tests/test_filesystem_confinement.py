@@ -197,6 +197,90 @@ def test_the_network_is_still_unreachable_under_confinement(tmp_path):
     assert "NO ROUTE" in r.stdout_excerpt
 
 
+# ---- a change that opens nothing (AUD-215) ------------------------------------
+
+def _truncates(path) -> str:
+    """Tool code: print TRUNCATED or DENIED for emptying ``path`` by name."""
+    return ("import os\n"
+            f"try:\n    os.truncate({str(path)!r}, 0)\n"
+            "    print('TRUNCATED')\n"
+            "except PermissionError:\n    print('DENIED')\n")
+
+
+def _older_kernel(tmp_path, monkeypatch):
+    """The init as it runs where Landlock has the rights of ABI 2: Linux 5.19
+    to 6.1, which cannot be asked to restrict truncation."""
+    source = X._NS_INIT.read_text(encoding="utf-8")
+    table = "_ABI_ACCESS_BITS = {1: 13, 2: 14, 3: 15, 4: 15, 5: 16}\n"
+    assert source.count(table) == 1
+    older = tmp_path / "older_init.py"
+    older.write_text(source.replace(
+        table, "_ABI_ACCESS_BITS = dict.fromkeys(range(1, 100), 14)\n"),
+        encoding="utf-8")
+    monkeypatch.setattr(X, "_NS_INIT", older)
+
+
+@needs_confinement
+@pytest.mark.skipif(_ABI < 3, reason=f"Landlock abi {_ABI} does not restrict "
+                                     "truncation")
+def test_a_file_outside_the_scope_is_not_emptied_by_its_name(tmp_path):
+    (tmp_path / "sentinel.txt").write_text("not yours")
+    r = _run(tmp_path, _truncates(tmp_path / "sentinel.txt"),
+             confine="high_assurance")
+    assert "DENIED" in r.stdout_excerpt, (r.reason, r.stdout_excerpt)
+    assert (tmp_path / "sentinel.txt").read_text() == "not yours"
+    assert "gap" not in _fs(r)
+
+
+@needs_confinement
+def test_high_assurance_refuses_a_kernel_that_leaves_truncation_open(
+        tmp_path, monkeypatch):
+    """The tool ran, was recorded as confined, and emptied the file."""
+    _older_kernel(tmp_path, monkeypatch)
+    (tmp_path / "sentinel.txt").write_text("not yours")
+    r = _run(tmp_path, _truncates(tmp_path / "sentinel.txt"),
+             confine="high_assurance")
+    assert (tmp_path / "sentinel.txt").read_text() == "not yours"
+    assert r.outcome is Outcome.FAILED and "did not run" in r.reason
+    assert "truncated by its path" in r.reason
+    assert _fs(r)["applied"] is None
+
+
+@needs_confinement
+def test_research_records_what_such_a_kernel_leaves_open(tmp_path,
+                                                         monkeypatch):
+    _older_kernel(tmp_path, monkeypatch)
+    (tmp_path / "sentinel.txt").write_text("not yours")
+    r = _run(tmp_path, _opens(tmp_path / "sentinel.txt")
+             + _truncates(tmp_path / "sentinel.txt"))
+    assert r.stdout_excerpt.split() == ["DENIED", "TRUNCATED"]
+    assert _fs(r)["applied"].startswith("landlock")
+    assert "truncated by its path" in _fs(r)["gap"]
+
+
+@needs_confinement
+def test_what_no_landlock_restricts_is_what_the_contract_says(tmp_path):
+    """NOT CONTAINED, stated as a test so it cannot be forgotten: these calls
+    change a file outside the scope, under high_assurance. If one is refused
+    here some day, the contract and DEPLOYMENT.md have it wrong."""
+    outside = tmp_path / "sentinel.txt"
+    outside.write_text("not yours")
+    outside.chmod(0o644)
+    r = _run(tmp_path, "import os\n"
+             f"p = {str(outside)!r}\n"
+             "os.chmod(p, 0o600)\nos.utime(p, (1, 1))\nprint('CHANGED')\n",
+             confine="high_assurance")
+    assert "CHANGED" in r.stdout_excerpt, r.stderr_excerpt
+    assert outside.stat().st_mode & 0o777 == 0o600
+    assert outside.stat().st_mtime == 1
+    assert outside.read_text() == "not yours"
+    contract = json.loads((ROOT / "docs" / "security" /
+                           "isolation_contract.json").read_text())
+    (fs,) = [d for d in contract["dimensions"] if d["id"] == "filesystem"]
+    assert "mode, owner, times and extended attributes" in \
+        fs["does_not_cover"]
+
+
 # ---- a sandbox too narrow fails loudly; a grant widens it ---------------------
 
 @needs_confinement

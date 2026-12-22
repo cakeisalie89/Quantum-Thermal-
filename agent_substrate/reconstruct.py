@@ -1866,6 +1866,12 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                     f"{ev.actor!r}; whoever asked for the work is whoever "
                     "wrote the request")
                 continue
+            waits = p.get("depends_on", [])
+            if not isinstance(waits, list) or not all(map(_f_name, waits)):
+                out.anomalies.append(
+                    f"seq {ev.seq}: task {tid!r} depends on {waits!r:.80}; "
+                    "dependencies are a list of task ids")
+                continue
             r = role_refusal(ev.actor, "PROPOSER", p.get("tool_id"), ev.seq)
             if r is not None:
                 out.unauthorized.append(
@@ -2012,8 +2018,9 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 task_id=tid, src=cur["state"], dst=p.get("dst"),
                 actor=ev.actor, role=p.get("role"), at_seq=ev.seq,
                 lease=held,
-                lease_id=(p.get("lease_id")
-                          or (held.get("lease_id") if held else None)),
+                # the lease the record cites, not the one it should have
+                lease_id=(lease.get("lease_id") if lease
+                          else p.get("lease_id")),
                 executed_by=cur["executed_by"],
                 result_digest=p.get("result_digest"))
             if refusal is not None:
@@ -2521,6 +2528,179 @@ def _note(out, ev, text: str) -> None:
     out.anomalies.append(f"seq {ev.seq}: {text}")
 
 
+# ---------------------------------------------------------------------------
+# THE FORM OF A RECORD (AUD-216).
+#
+# A reader that acts on a record refuses one its writer could not have
+# written, and the whole history with it. This reader asked of each record
+# what somebody had thought to restate, and took the rest as it came: an
+# instance holding two roles that may not meet, a registration in another's
+# name, a grant issued again under its id for another task, a rule whose
+# effect is neither ALLOW nor DENY. No reader that acts would load such a
+# history, so an audit that asked this one alone was the only thing left
+# reading it, and it was told nothing. What each field may hold is written
+# out below, field by field, in the form its writer gives it.
+# ---------------------------------------------------------------------------
+
+def _f_name(v) -> bool:
+    return isinstance(v, str) and bool(v)
+
+
+def _f_text(v) -> bool:
+    return isinstance(v, str)
+
+
+def _f_any(v) -> bool:
+    """A field some other rule here reads, or that its reader ignores."""
+    return True
+
+
+def _f_whole(low: int):
+    """A whole number, no bool, of at least ``low``."""
+    return lambda v: _grant_int(v) and v >= low
+
+
+def _f_one_of(*names: str):
+    return lambda v: isinstance(v, str) and v in names
+
+
+def _f_said(limit: int):
+    """Text that says something, in at most ``limit`` characters."""
+    return lambda v: isinstance(v, str) and 0 < len(v) <= limit
+
+
+def _f_names(v) -> bool:
+    """Names as a store keeps a list of them: sorted, none twice, one at
+    least."""
+    return _grant_list(v, _f_name)
+
+
+def _misshapen(body, form: dict, may_lack: tuple = ()) -> str:
+    """The first thing about ``body`` its writer would not have written, in
+    words, or ``""``. ``form`` gives each field the test its value passes."""
+    if not isinstance(body, dict):
+        return "is not an object"
+    for name in body:
+        if name not in form:
+            return f"carries {name!r}, a field its writer does not write"
+    for name, holds in form.items():
+        if name not in body:
+            if name not in may_lack:
+                return f"has no {name}"
+        elif not holds(body[name]):
+            return f"has {name} {body[name]!r:.80}"
+    return ""
+
+
+#: What an instance is, and the roles it may not hold together: whoever holds
+#: the second could not have said no to the first.
+_AGENT_KINDS = ("AGENT", "HUMAN", "SYSTEM")
+_ROLES_APART = (("EXECUTOR", "VERIFIER"), ("PROPOSER", "VERIFIER"),
+                ("PROPOSER", "REVIEWER"), ("EXECUTOR", "REVIEWER"))
+_IDENTITY_FORM = {
+    "agent_id": _f_name, "instance_id": _f_name,
+    "kind": _f_one_of(*_AGENT_KINDS),
+    "roles": lambda v: isinstance(v, list) and bool(v) and all(
+        isinstance(r, str) and r in _AGENT_ROLES for r in v),
+    "registered_by": _f_any, "registered_seq": _f_any,
+    "retired_seq": _f_any}
+
+_RULE_EFFECTS = ("ALLOW", "DENY")
+_RULE_OBLIGATIONS = ("escalate_external_effect", "record_evidence",
+                     "redact_output", "single_use", "verify_declared_outputs")
+_MAX_POLICY_RULES = 512
+_RULE_FORM = {
+    "rule_id": _f_name, "effect": _f_one_of(*_RULE_EFFECTS),
+    "actions": _f_names, "subjects": _f_names, "roles": _f_names,
+    "resources": _f_names, "reason": _f_text,
+    "obligations": lambda v: _grant_list(
+        v, _f_one_of(*_RULE_OBLIGATIONS), empty=True)}
+_POLICY_FORM = {
+    "policy_id": _f_name, "version": _f_whole(1),
+    "rules": lambda v: isinstance(v, list) and
+    0 < len(v) <= _MAX_POLICY_RULES,
+    "description": _f_text,
+    "not_after": lambda v: isinstance(v, float) and v > 0}
+
+_MAX_CONTRACT_OPERATIONS = 128
+_OPERATION_FORM = {
+    "method": lambda v: _f_name(v) and v == v.upper(),
+    "path": lambda v: isinstance(v, str) and v.startswith("/")}
+
+
+def _f_operations(v) -> bool:
+    """A contract's operations: each a method and a path, in that order,
+    none twice."""
+    return (isinstance(v, list) and 0 < len(v) <= _MAX_CONTRACT_OPERATIONS
+            and not any(_misshapen(o, _OPERATION_FORM) for o in v)
+            and all((a["method"], a["path"]) < (b["method"], b["path"])
+                    for a, b in zip(v, v[1:])))
+
+
+_SERVICE_FORM = {
+    "service_id": _f_name, "hosts": lambda v: _grant_list(v, _grant_host),
+    "operations": _f_operations, "quota_per_task": _f_whole(1),
+    "description": _f_text}
+
+_JOB_FIELDS = frozenset({
+    "job_id", "work_digest", "submitter", "priority", "state", "revision",
+    "depends_on", "requires_evidence", "requires_capability", "resources",
+    "max_attempts", "attempts", "backoff_until_seq", "idempotency_key",
+    "task_id", "lease_id", "lease_holder", "lease_expires_after_seq",
+    "lease_renewals", "last_failure", "enqueued_seq", "updated_seq",
+    "reason"})
+_JOB_WHOLE = ("lease_expires_after_seq", "backoff_until_seq", "attempts",
+              "lease_renewals")
+
+_MEMORY_FIELDS = frozenset({
+    "memory_id", "text", "author", "derived_from", "confidence", "status",
+    "status_reason", "superseded_by", "created_seq", "updated_seq",
+    "summarizes"})
+_ESCALATION_FIELDS = frozenset({
+    "escalation_id", "task_id", "question", "raised_by", "state", "options",
+    "answer", "answered_by", "answer_reason", "raised_seq", "answered_seq"})
+
+_RS_ID_FIRST = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                         "abcdefghijklmnopqrstuvwxyz0123456789")
+_RS_ID_REST = _RS_ID_FIRST | frozenset("._:-")
+
+
+def _f_id(v) -> bool:
+    """A research id: a letter or digit, then at most 127 of those and
+    ``._:-``."""
+    return (isinstance(v, str) and 0 < len(v) <= 128
+            and v[0] in _RS_ID_FIRST and _RS_ID_REST.issuperset(v))
+
+
+_PREDICTION_FORM = {
+    "model_id": _f_id, "quantity": _f_id,
+    "op": _f_one_of("<", "<=", ">", ">="),
+    "value": lambda v: _sci_number(v), "unit": _f_said(64)}
+_LIMITS_FORM = {"max_steps": _f_whole(1), "max_inference_calls": _f_whole(1)}
+_QUESTION_FORM = {
+    "prediction": lambda v: not _misshapen(v, _PREDICTION_FORM),
+    "parameters": lambda v: isinstance(v, dict)}
+_OBJECTIVE_FORM = {
+    "objective_id": _f_id, "statement": _f_said(2000), "owner": _f_id,
+    "parent_id": _f_any,
+    "limits": lambda v: not _misshapen(v, _LIMITS_FORM),
+    "question": lambda v: not _misshapen(v, _QUESTION_FORM),
+    "assignees": lambda v: isinstance(v, list) and all(map(_f_id, v))}
+_HYPOTHESIS_FORM = {
+    "hypothesis_id": _f_id, "objective_id": _f_any,
+    "statement": _f_said(2000),
+    "prediction": lambda v: not _misshapen(v, _PREDICTION_FORM),
+    "depends_on": lambda v: isinstance(v, list) and len(v) <= 32,
+    "proposal_id": _f_any, "proposed_by": _f_any}
+_OBSERVATION_FORM = {
+    "observation_id": _f_id, "objective_id": _f_any, "record_id": _f_any,
+    "result_bundle": lambda v: _is_digest(v), "model_id": _f_name,
+    "values": _f_any, "observed_at": _f_any, "parameter_digest": _f_any}
+_STEP_FORM = {
+    "objective_id": _f_any, "step": _f_whole(1), "proposal_id": _f_any,
+    "act": _f_any, "outcome": _f_any, "detail": _f_any}
+
+
 def _records_taken(read, roles, authenticator) -> frozenset:
     """The seqs of the record events the record replay takes: each create
     and transition :func:`reconstruct` applies to a record (AUD-111), when
@@ -2582,6 +2762,14 @@ def _sub_message(ev, p: dict, out) -> None:
                        f"{rec['sender_instance']!r} and was appended by "
                        f"{ev.actor!r}")
         return
+    delivered = rec.get("delivered_to", [])
+    if not isinstance(delivered, list) or not all(
+            isinstance(i, str) and i for i in delivered):
+        # Restated with the primary (AUD-181), of a copy as of the first:
+        # a redelivery was passed on what it repeats alone (AUD-216).
+        _note(out, ev, f"message {mid!r} lists who received it as something "
+                       "other than instance ids")
+        return
     prior = out.messages.get(mid)
     if prior is not None:
         changed = [k for k in _MSG_NAMED if prior.get(k) != rec.get(k)]
@@ -2605,13 +2793,6 @@ def _sub_message(ev, p: dict, out) -> None:
     if reply is not None and reply not in out.messages:
         _note(out, ev, f"message {mid!r} replies to {reply!r}, which was "
                        "never sent")
-        return
-    delivered = rec.get("delivered_to", [])
-    if not isinstance(delivered, list) or not all(
-            isinstance(i, str) and i for i in delivered):
-        # Restated with the primary (AUD-181).
-        _note(out, ev, f"message {mid!r} lists who received it as something "
-                       "other than instance ids")
         return
     out.messages[mid] = {**{k: rec.get(k) for k in _MSG_NAMED},
                          "sent_seq": ev.seq}
@@ -3059,6 +3240,25 @@ def _sub_enqueue(ev, p: dict, out) -> None:
         _note(out, ev, f"job {jid!r} is enqueued with a lease running to "
                        f"{end!r}; a lease is taken at dispatch")
         return
+    strange = sorted(map(str, set(job) - _JOB_FIELDS))
+    if strange:
+        _note(out, ev, f"job {jid!r} carries {strange[0]!r}, a field its "
+                       "writer does not write")
+        return
+    if job.get("revision"):
+        _note(out, ev, f"job {jid!r} is enqueued at revision "
+                       f"{job.get('revision')!r}; nothing has moved it yet")
+        return
+    if not _is_digest(job.get("work_digest")):
+        _note(out, ev, f"job {jid!r} names its work as "
+                       f"{job.get('work_digest')!r:.80}; work is named by a "
+                       "sha256 digest")
+        return
+    for name in ("requires_capability", "idempotency_key", "task_id"):
+        if job.get(name) is not None and not isinstance(job[name], str):
+            _note(out, ev, f"job {jid!r} has {name} {job[name]!r:.80}; it is "
+                           "a name or nothing")
+            return
     # What the scheduler's enqueue refuses, restated (AUD-068, AUD-070): a
     # priority that is not a whole number from 0 to 9, a citation that is
     # not a digest, a resource need that is not a whole, non-negative number
@@ -3148,6 +3348,11 @@ def _sub_job_transition(ev, p: dict, out) -> None:
             _note(out, ev, f"job {jid!r} moves {src!r} -> {dst!r}, which is "
                            "not a move this machine has")
         return
+    for name in _JOB_WHOLE:
+        if name in p and not _grant_int(p[name]):
+            _note(out, ev, f"job {jid!r} records {name} {p[name]!r:.80}; a "
+                           "position or a count is a whole number")
+            return
 
     # WHO IS ALLOWED TO SAY THIS, AND WHAT MAY IT SAY ABOUT THE BUDGET.
     #
@@ -3379,32 +3584,6 @@ def _sub_priority(ev, p: dict, out) -> None:
     cur["priority"] = new
 
 
-def _sub_rules_problem(rules) -> str:
-    """Restated from the policy store's parse of a rule's lists (AUD-183):
-    each match field a non-empty list of non-empty strings, obligations
-    absent, null or a list of them. The rules were taken as recorded, so a
-    string the store refuses was held here. Empty when they hold."""
-    if rules is None:
-        return ""
-    if not isinstance(rules, list):
-        return "its rules are not a list"
-    for r in rules:
-        if not isinstance(r, dict):
-            return "a rule is not an object"
-        for f in ("actions", "subjects", "roles", "resources"):
-            v = r.get(f)
-            if not isinstance(v, list) or not v or not all(
-                    isinstance(x, str) and x for x in v):
-                return (f"rule {r.get('rule_id')!r}'s {f} are not a list of "
-                        "names")
-        ob = r.get("obligations")
-        if ob is not None and (not isinstance(ob, list) or not all(
-                isinstance(x, str) and x for x in ob)):
-            return (f"rule {r.get('rule_id')!r}'s obligations are not a list "
-                    "of names")
-    return ""
-
-
 def _sub_policy_publish(ev, p: dict, out) -> None:
     doc = p.get("document")
     if not isinstance(doc, dict):
@@ -3424,6 +3603,24 @@ def _sub_policy_publish(ev, p: dict, out) -> None:
         _note(out, ev, f"policy {pid!r} version {doc.get('version')!r} "
                        "states a digest that is not its document's")
         return
+    # The document as the store keeps one: a list it would sort, a field that
+    # is no list of names (AUD-183), a rule with a field it does not know or
+    # an effect that is none, is refused there.
+    why = _misshapen(doc, _POLICY_FORM, ("not_after",))
+    for n, r in enumerate(doc["rules"] if not why else ()):
+        why = why or _misshapen(r, _RULE_FORM)
+        if not why and r["obligations"] and r["effect"] != "ALLOW":
+            why = "obliges by a rule that allows nothing"
+        if not why and any(r["rule_id"] == x["rule_id"]
+                           for x in doc["rules"][:n]):
+            why = "names two rules alike"
+        if why:
+            why = f"rule {r.get('rule_id')!r} {why}"
+            break
+    if why:
+        _note(out, ev, f"policy {pid!r} version {doc.get('version')!r}: "
+                       f"{why}")
+        return
     owner = out.policy_owners.setdefault(pid, {"by": ev.actor,
                                                "withdrawn_seq": None})
     if owner["withdrawn_seq"] is not None:
@@ -3431,27 +3628,21 @@ def _sub_policy_publish(ev, p: dict, out) -> None:
                        f"at seq {owner['withdrawn_seq']}")
         return
     versions = out.policies.setdefault(pid, [])
-    version = doc.get("version")
-    if any(v["version"] == version for v in versions):
-        _note(out, ev, f"policy {pid!r} publishes version {version!r} twice")
-        return
-    if versions and version is not None and \
-            versions[-1]["version"] is not None and \
-            version < versions[-1]["version"]:
-        # A downgrade republished later would answer questions about the
-        # intervening range with rules that were superseded.
+    version = doc["version"]
+    last = versions[-1]["version"] if versions else 0
+    if version != last + 1:
+        # Versions run from 1, one by one, so that which of them governed a
+        # point of the log has one answer. A version published twice, one
+        # from before, which would answer for the range it was superseded
+        # over, and one that skips another (AUD-216), each leave two.
         _note(out, ev, f"policy {pid!r} publishes version {version!r} after "
-                       f"{versions[-1]['version']!r}")
+                       f"{last!r}; its versions run from 1, one by one")
         return
     if ev.actor != owner["by"]:
         # Restated, AUD-015: a policy's later versions are its owner's.
         _note(out, ev, f"{ev.actor!r} publishes version "
                        f"{doc.get('version')!r} of {pid!r}, which "
                        f"{owner['by']!r} published")
-        return
-    why = _sub_rules_problem(doc.get("rules"))
-    if why:
-        _note(out, ev, f"policy {pid!r} version {version!r}: {why}")
         return
     versions.append({"version": version, "digest": p.get("policy_digest"),
                      "effective_seq": ev.seq,
@@ -3612,8 +3803,11 @@ def _sub_covers(scope, rel: str) -> bool:
     """
     if not isinstance(rel, str) or not rel or rel.startswith("/"):
         return False
-    target = tuple(x for x in rel.split("/") if x)
-    if any(x in ("..", ".") for x in target):
+    # An empty component and a '.' are dropped, as the read drops them:
+    # "a/./b" is a/b to the reader that opens it, and was here a file nobody
+    # had granted (AUD-217).
+    target = tuple(x for x in rel.split("/") if x not in ("", "."))
+    if ".." in target:
         return False
     for allowed in scope or ():
         if not isinstance(allowed, str):
@@ -3654,16 +3848,57 @@ def _sub_attenuates(child: dict, parent: dict) -> str:
     return ""
 
 
+_CAPABILITY_ACTIONS = ("EXECUTE_TOOL", "WRITE_PATHS", "READ_PATHS")
+
+
+def _sub_grant_unread(p: dict) -> str:
+    """What the ledger refuses to read of a grant, restated, or ``""``. It
+    passes over a field it does not know, and so does this."""
+    for name in ("subject", "task_id"):
+        if not _f_name(p.get(name)):
+            return f"names no {name}"
+    act = p.get("action")
+    if not isinstance(act, str) or act not in _CAPABILITY_ACTIONS:
+        return f"permits {act!r}, which is no action"
+    if bool(p.get("tool_id", "")) != (act == "EXECUTE_TOOL"):
+        return (f"permits {act} and names the tool {p.get('tool_id', '')!r}; "
+                "a grant to run a tool names one, and no other does")
+    start, end = p.get("issued_seq"), p.get("expires_after_seq", -1)
+    if not _grant_int(start):
+        return f"starts at {start!r}, which is no position"
+    if end != -1 and (not _grant_int(end) or end < start):
+        return f"runs to {end!r}, which is no end a grant has"
+    up = p.get("parent_id", "")
+    if up is not None and not isinstance(up, str) or \
+            up == p.get("capability_id"):
+        return f"is delegated from {up!r}"
+    wall = p.get("issued_wall_time", 0.0)
+    if not _sci_number(wall):
+        return f"was issued at the time {wall!r}"
+    return ""
+
+
 def _sub_capability_issue(ev, p: dict, out) -> None:
     cid = p.get("capability_id")
     if not isinstance(cid, str) or not cid:
         _note(out, ev, "capability.issue names no capability_id")
         return
+    why = _sub_grant_unread(p)
+    if why:
+        _note(out, ev, f"capability {cid!r} {why}")
+        return
     issued = p.get("issued_seq")
     prior = out.capabilities.get(cid)
+    # What two records of one grant must agree on: every term of it, the task
+    # it is confined to among them, which was left out here, so that a grant
+    # issued again for another task read as a retry (AUD-216).
+    terms = {"subject": p["subject"], "action": p["action"],
+             "task_id": p["task_id"], "tool_id": p.get("tool_id", ""),
+             "scope": _sub_scope(p.get("scope")), "issued_seq": issued,
+             "expires_after_seq": p.get("expires_after_seq", -1),
+             "parent_id": p.get("parent_id") or ""}
     if prior is not None:
-        if prior["body"] == {k: v for k, v in p.items()
-                             if k != "task_id"}:
+        if prior["terms"] == terms:
             return                          # a retried append of the same
         _note(out, ev, f"capability {cid!r} is issued twice with different "
                        "terms; two grants sharing an id cannot be told apart")
@@ -3687,13 +3922,13 @@ def _sub_capability_issue(ev, p: dict, out) -> None:
         "tool_id": p.get("tool_id"), "scope": scope,
         "issued_seq": issued,
         "expires_after_seq": p.get("expires_after_seq"),
-        # Who minted it. Kept out of "body" so the grant's identity does not
+        # Who minted it. Kept out of "terms" so the grant's identity does not
         # depend on who recorded it -- and kept at all so a revocation has
         # something to be checked against.
         "issued_by": ev.actor,
         "parent_id": p.get("parent_id") or "",
         "revoked_seq": None,
-        "body": {k: v for k, v in p.items() if k != "task_id"},
+        "terms": terms,
     }
     # MAY THIS ACTOR MINT? Restated from the same three cases the ledger
     # applies, and reached without asking it. A grant nobody was authorized
@@ -3761,6 +3996,22 @@ def _sub_agent_register(ev, p: dict, out) -> None:
     if iid in out.agents:
         _note(out, ev, f"instance {iid!r} registered twice")
         return
+    why = _misshapen(ident, _IDENTITY_FORM,
+                     ("registered_by", "registered_seq", "retired_seq"))
+    if why:
+        _note(out, ev, f"instance {iid!r}'s identity {why}")
+        return
+    said = ident.get("registered_by")
+    if said and said != ev.actor:
+        _note(out, ev, f"instance {iid!r} says it was registered by "
+                       f"{said!r} and was registered by {ev.actor!r}")
+        return
+    for a, b in _ROLES_APART:
+        if a in ident["roles"] and b in ident["roles"]:
+            _note(out, ev, f"instance {iid!r} is registered as both {a} and "
+                           f"{b}; whoever holds the second could not have "
+                           "said no to the first")
+            return
     kind = ident.get("kind")
     by = ev.actor
     registrar = out.agents.get(by)
@@ -3891,6 +4142,12 @@ def _sub_escalation(ev, p: dict, out) -> None:
             or esc.get("answer_reason") or esc.get("answered_seq", -1) != -1:
         _note(out, ev, f"escalation {eid!r} is raised already carrying an "
                        "answer")
+        return
+    strange = sorted(map(str, set(esc) - _ESCALATION_FIELDS))
+    if strange or "task_id" not in esc:
+        _note(out, ev, f"escalation {eid!r} " + (
+            f"carries {strange[0]!r}, a field its writer does not write"
+            if strange else "names no task"))
         return
     if ev.actor not in out.agents:
         # Restated with the primary (AUD-201): escalate() asks the directory
@@ -4083,6 +4340,12 @@ def _sub_claim(ev, p: dict, out) -> None:
                        "counted")
         return
 
+    for name in ("task_id", "subject"):
+        if not isinstance(p.get(name), str):
+            _note(out, ev, f"claim {cid!r} has {name} {p.get(name)!r:.80}; "
+                           "a claim is about something, in a task")
+            return
+
     by = p.get("by_instance")
     if by != ev.actor:
         _note(out, ev, f"claim {cid!r} says it was made by {by!r} and was "
@@ -4151,7 +4414,7 @@ def _sub_compensation(ev, p: dict, out) -> None:
     log does not support, and "authorized by a question nobody asked" is
     exactly that.
     """
-    tid = p.get("task_id", ev.target)
+    tid = p.get("task_id")
     eid = p.get("authorized_by_escalation")
     named = p.get("answered_by")
     record = {
@@ -4207,7 +4470,7 @@ def _sub_compensation_authorize(ev, p: dict, out) -> None:
     was not answered COMPENSATE about this task: the answer is the
     authority, and the record that consumes it must be able to point at it.
     """
-    tid = p.get("task_id", ev.target)
+    tid = p.get("task_id")
     eid = p.get("authorized_by_escalation")
     if not eid:
         _note(out, ev, f"compensation authorization for {tid!r} names no "
@@ -4290,6 +4553,11 @@ def _sub_memory_write(ev, p: dict, out) -> None:
 def _memory_field_types(entry: dict) -> str:
     """Why an entry record's fields do not hold what an entry holds, or ''.
     Restated from the memory store's own check, not imported (AUD-045)."""
+    for name in entry:
+        if name not in _MEMORY_FIELDS:
+            return f"it carries {name!r}, a field its writer does not write"
+    if "text" not in entry:
+        return "it has no text"
     for name in ("text", "author", "confidence", "status_reason"):
         if name in entry and not isinstance(entry[name], str):
             return f"its {name} is {type(entry[name]).__name__}, not str"
@@ -4755,6 +5023,10 @@ def _sub_service(ev, p: dict, out) -> None:
     if p.get("service_digest") != whole:
         _note(out, ev, f"service {sid!r} states a digest that is not its "
                        "body's")
+        return
+    why = _misshapen(rec, _SERVICE_FORM)
+    if why:
+        _note(out, ev, f"service {sid!r} {why}")
         return
     prior = out.services.get(sid)
     if prior is not None:
@@ -5973,12 +6245,26 @@ def _sub_research(ev, p: dict, out) -> None:
             _note(out, ev, "an objective whose assignees are not a list of "
                            "distinct agents")
             return
+        why = _misshapen(b, _OBJECTIVE_FORM, ("question", "assignees"))
+        if why:
+            _note(out, ev, f"an objective {why}")
+            return
+        up = b["parent_id"]
+        if up is not None and (
+                not isinstance(up, str)
+                or (out.research.get(up) or {}).get("kind") != "objective"):
+            _note(out, ev, f"a subgoal of {up!r}, which is no objective")
+            return
         out.research[oid] = {"kind": "objective", "status": "OPEN",
                              "body": b, "basis": []}
     elif a == "research.hypothesis":
         b = p.get("hypothesis")
         if not isinstance(b, dict):
             _note(out, ev, "research.hypothesis carries no hypothesis")
+            return
+        why = _misshapen(b, _HYPOTHESIS_FORM)
+        if why:
+            _note(out, ev, f"a hypothesis {why}")
             return
         obj = out.research.get(b.get("objective_id"))
         if obj is None or obj["kind"] != "objective" or \
@@ -6013,6 +6299,16 @@ def _sub_research(ev, p: dict, out) -> None:
         b = p.get("observation")
         if not isinstance(b, dict):
             _note(out, ev, "research.observation carries no observation")
+            return
+        why = _misshapen(b, _OBSERVATION_FORM,
+                         ("observed_at", "parameter_digest"))
+        if why:
+            _note(out, ev, f"an observation {why}")
+            return
+        if (out.research.get(b["objective_id"]) or {}).get("kind") != \
+                "objective":
+            _note(out, ev, f"an observation for {b['objective_id']!r}, which "
+                           "is no objective")
             return
         when = None
         if "observed_at" in b:
@@ -6055,6 +6351,10 @@ def _sub_research(ev, p: dict, out) -> None:
         b = p.get("step")
         if not isinstance(b, dict):
             _note(out, ev, "research.step carries no step")
+            return
+        why = _misshapen(b, _STEP_FORM)
+        if why:
+            _note(out, ev, f"a research step {why}")
             return
         obj = out.research.get(b.get("objective_id"))
         have = out.research_steps.get(b.get("objective_id"), 0)
@@ -6114,7 +6414,11 @@ def _sub_research_status(ev, p: dict, out) -> None:
         _note(out, ev, f"research {rec['kind']} {rec['status']} -> "
                        f"{status!r} is not a move")
         return
-    basis = p.get("basis") or []
+    basis = p.get("basis")
+    if not isinstance(basis, list) or not all(map(_f_text, basis)):
+        _note(out, ev, f"a research status resting on {basis!r:.80}; a basis "
+                       "is a list of ids")
+        return
     if rec["kind"] == "hypothesis" and status in ("SUPPORTED", "REFUTED",
                                                   "INCONCLUSIVE"):
         # Restated: a verdict rests only on observations of its own

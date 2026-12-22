@@ -19,7 +19,7 @@ from hypothesis import strategies as st
 from scientific import equivalence as EQ
 from scientific import ranking as RK
 from scientific.models.thermal_rc2 import ThermalRC2Model
-from scientific.quantity import Quantity, ResolutionClass
+from scientific.quantity import Quantity, QuantityError, ResolutionClass
 from scientific.result import Output, OutputStatus, ResultBundle
 
 # ------------------------------------------------------------------ ranking
@@ -342,11 +342,52 @@ def test_a_contract_with_a_tolerance_or_without_reasons_is_refused(
         EQ.load_contracts(p)
 
 
+#: a point of each admitted model, for its outputs' names
+_POINTS = {
+    "thermal.rc2_network": {
+        "C1_J_K": 500.0, "C2_J_K": 2000.0, "G12_W_K": 5.0, "G2a_W_K": 2.0,
+        "Q_W": 10.0, "T1_0_K": 300.0, "T2_0_K": 300.0, "Tamb_K": 300.0,
+        "t_end_s": 3600.0},
+    "thermal.slab_transient": {
+        "L_m": 0.05, "k_W_m_K": 15.0, "rho_c_J_m3_K": 3.6e6, "q_W_m3": 2e5,
+        "h_W_m2_K": 50.0, "T_inf_K": 300.0, "T0_K": 300.0, "t_end_s": 600.0,
+        "n_cells": 16, "n_steps": 16},
+    "surface.langmuir_capture": {
+        "pressure_Pa": 1e-4, "T_gas_K": 300.0, "mass_amu": 17.035,
+        "sticking": 0.55, "capacity_per_m2": 1e19, "window_s": 1.0,
+        "n_windows": 3},
+}
+
+
 def test_every_admitted_model_has_a_contract_for_every_output():
+    """AUD-214. The outputs the model produces, against the contract's, both
+    ways: this looked only for the model's name. The FMU's are the ones of
+    the network it exports."""
     from scientific import catalog
-    doc = EQ.load_contracts()
-    for model_id, _, _ in catalog.models().entries():
-        assert model_id in doc["models"], model_id
+    from scientific.model import run_model
+    contracts = EQ.load_contracts()["models"]
+    admitted = {m: v for m, v, _ in catalog.models().entries()}
+    assert set(admitted) == set(_POINTS)
+    for model_id, version in admitted.items():
+        bundle = run_model(catalog.models().lookup(model_id, version),
+                           _POINTS[model_id])
+        assert {o.name for o in bundle.outputs} == set(
+            contracts[model_id]["outputs"]), model_id
+    for model_id, _ in catalog.EXTERNAL_MODELS:
+        assert model_id == "fmi.thermal_rc2"
+        assert contracts[model_id]["outputs"] == \
+            contracts["thermal.rc2_network"]["outputs"]
+
+
+def test_a_contract_for_a_model_that_left_says_so():
+    """AUD-214. Two contracts gave as their basis source files the repository
+    does not hold, with nothing to say the models had gone."""
+    from scientific import catalog
+    here = {m for m, _, _ in catalog.models().entries()} | {
+        m for m, _ in catalog.EXTERNAL_MODELS}
+    for model_id, contract in EQ.load_contracts()["models"].items():
+        left = "left this repository" in contract["provenance"]
+        assert left == (model_id not in here), model_id
 
 
 def test_the_report_is_deterministic(bundle):
@@ -357,7 +398,7 @@ def test_the_report_is_deterministic(bundle):
 
 
 def test_a_quantity_record_without_resolution_class_cannot_be_smuggled():
-    with pytest.raises(Exception):
+    with pytest.raises(QuantityError, match="a resolution without its class"):
         Quantity(1.0, "K", resolution=1e-9)
     assert Quantity(1.0, "K", resolution=1e-9,
                     resolution_class=ResolutionClass.SINGLE_EVALUATION,

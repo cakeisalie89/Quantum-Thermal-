@@ -120,6 +120,29 @@ def test_redundant_separators_are_normalised_not_refused():
     assert split_relative("a/./b") == ("a", "b")
 
 
+@pytest.mark.parametrize("resource", [
+    "sub/nested.txt", "sub//nested.txt", "sub/./nested.txt",
+    "./sub/nested.txt", "sub/nested.txt/."])
+def test_both_readers_take_one_name_for_a_file_however_it_is_spelt(
+        tree, tmp_path, resource):
+    """AUD-217. The reader that opens ``sub/./nested.txt`` opens what a grant
+    on ``sub`` covers, and the second reader called it a read nobody had
+    granted."""
+    from agent_substrate import reconstruct as rc
+    from agent_substrate.capability import CapabilityLedger
+    log = EventLog(tmp_path / "log.jsonl")
+    grants = CapabilityLedger(log).load()
+    grants.issue(issue(capability_id="cap-read", subject=ACTOR,
+                       action=Action.READ_PATHS, task_id=TASK,
+                       scope=read_scope(ROOT_ID, "sub"), issued_seq=0),
+                 actor="scheduler")
+    with GovernedReader(log, root_id=ROOT_ID, root_path=tree["root"],
+                        capabilities=grants) as r:
+        got = r.read(_req(resource), capability_id="cap-read")
+    assert got.data == b"nested content"
+    assert rc.reconstruct_subsystems(log).anomalies == []
+
+
 # ---------------------------------------------------------------------------
 # the primitive: symlinks, at every position
 # ---------------------------------------------------------------------------

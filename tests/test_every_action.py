@@ -11,6 +11,9 @@ Two things are asked of them, each of which used to be asked by reading:
   question raised already answered (AUD-201) and it was the acting one,
   which never did, that a compensation ran on. Here each field of each
   record is changed in turn and both are asked.
+* **AUD-216**, the same the other way: what the acting reader refuses, the
+  second one notes. An audit is asked of a history nothing will load any
+  more, and it said nothing of a registration as proposer and verifier both.
 """
 from __future__ import annotations
 
@@ -402,49 +405,90 @@ ASKED = {**{n: None for n in SMALL if n != "questions"},
          "undone": "governed_tasks"}
 
 
-@pytest.mark.parametrize("name", ASKED)
-def test_the_acting_reader_refuses_what_the_second_does(histories, tmp_path,
-                                                        name):
-    """Of the records that change what anyone may do, the inventory's
-    ``authority_changing``: an audit trail may be read more strictly than it
-    is folded, and the second reader says where it is."""
-    path = histories[name]
-    roles = RA._reg() if name == "delegations" else None
-    events, lines = _events(path), path.read_bytes().splitlines(True)
-    first: dict = {}
-    for i, e in enumerate(events):
-        if ENTRIES[e["action"]]["authority_changing"] and \
-                (e["action"], "") not in TOLERATED and \
-                ASKED[name] in (None, actions.owner(e["action"])):
-            first.setdefault(e["action"], i)
-    taken, asked = [], 0
-    for action, i in first.items():
-        e = events[i]
-        act = ACTING[actions.owner(action)]
-        who = next((x["actor"] for x in events if x["actor"] != e["actor"]),
-                   "zzz-somebody")
-        honest = tmp_path / f"{i}.jsonl"
-        honest.write_bytes(b"".join(lines[:i + 1]))
-        act(honest)
-        said = _second(honest, i, roles)
-        assert not said, (action, said)
-        cases = [("<the actor>", {**e, "actor": who})] + [
-            (field, {**e, "payload": p})
-            for field, p in _changed(e["payload"], who)]
-        for n, (field, new) in enumerate(cases):
-            at = tmp_path / f"{i}-{n}.jsonl"
-            at.write_bytes(b"".join(lines[:i]))
-            EventLog(at).append(actor=new["actor"], action=action,
-                                target=e["target"], payload=new["payload"],
-                                wall_time=e["wall_time"])
-            said = _second(at, i, roles)
-            if not said or (action, field) in TOLERATED:
-                continue
-            asked += 1
+def _sealed(payload: dict) -> dict:
+    """``payload`` with the document it carries under a digest put under the
+    digest it has now, so that the rule behind the digest is asked."""
+    new = dict(payload)
+    for body, seal in (("document", "policy_digest"),
+                       ("service", "service_digest"),
+                       ("grant", "grant_digest")):
+        if seal in new and isinstance(new.get(body), dict):
+            new[seal] = digest(new[body])
+    return new
+
+
+@pytest.fixture(scope="module")
+def compared(histories, tmp_path_factory):
+    """For each record changed, in its place and then after the honest one it
+    is a copy of: the action and the field, what the acting reader raised or
+    None, and what the second one noted. Of the records that change what
+    anyone may do, the inventory's ``authority_changing``: an audit trail may
+    be read more strictly than it is folded, and the second reader says where
+    it is."""
+    done: dict = {}
+
+    def of(name):
+        if name in done:
+            return done[name]
+        path, at = histories[name], tmp_path_factory.mktemp("asked") / "log"
+        roles = RA._reg() if name == "delegations" else None
+        events, lines = _events(path), path.read_bytes().splitlines(True)
+        first: dict = {}
+        for i, e in enumerate(events):
+            if ENTRIES[e["action"]]["authority_changing"] and \
+                    (e["action"], "") not in TOLERATED and \
+                    ASKED[name] in (None, actions.owner(e["action"])):
+                first.setdefault(e["action"], i)
+        out = done[name] = []
+
+        def ask(action, field, before, actor, payload, e):
+            for p in at.parent.glob("log*"):
+                p.unlink()
+            at.write_bytes(b"".join(before))
+            if actor is not None:
+                EventLog(at).append(actor=actor, action=action,
+                                    target=e["target"], payload=payload,
+                                    wall_time=e["wall_time"])
+            seq = len(before) - (actor is None)
             try:
-                act(at)
-            except Exception:                   # noqa: BLE001 - refused
-                continue
-            taken.append((action, field, said[0]))
-    assert asked, "nothing here was refused by the second reader"
+                ACTING[actions.owner(action)](at)
+                raised = None
+            except Exception as exc:            # noqa: BLE001 - returned
+                raised = f"{type(exc).__name__}: {exc}"
+            return action, field, raised, _second(at, seq, roles)
+
+        for action, i in first.items():
+            e = events[i]
+            who = next((x["actor"] for x in events
+                        if x["actor"] != e["actor"]), "zzz-somebody")
+            honest = ask(action, "", lines[:i + 1], None, None, e)
+            assert honest[2:] == (None, []), honest
+            cases = [("<the actor>", who, e["payload"])]
+            for field, p in _changed(e["payload"], who):
+                cases.append((field, e["actor"], p))
+                if _sealed(p) != p:
+                    cases.append((field, e["actor"], _sealed(p)))
+            for field, actor, p in cases:
+                for before in (lines[:i], lines[:i + 1]):
+                    out.append(ask(action, field, before, actor, p, e))
+        return out
+    return of
+
+
+@pytest.mark.parametrize("name", ASKED)
+def test_the_acting_reader_refuses_what_the_second_does(compared, name):
+    noted = [x for x in compared(name)
+             if x[3] and (x[0], x[1]) not in TOLERATED]
+    assert noted, "nothing here was refused by the second reader"
+    taken = [(action, field, said[0])
+             for action, field, raised, said in noted if raised is None]
     assert not taken, taken
+
+
+@pytest.mark.parametrize("name", ASKED)
+def test_the_second_reader_notes_what_the_acting_one_refuses(compared, name):
+    refused = [x for x in compared(name) if x[2] is not None]
+    assert refused, "nothing here was refused by the acting reader"
+    unsaid = [(action, field, raised)
+              for action, field, raised, said in refused if not said]
+    assert not unsaid, unsaid

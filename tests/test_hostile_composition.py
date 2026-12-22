@@ -50,7 +50,7 @@ from agent_substrate.governed_model import (  # noqa: E402
     CHECK_WORKER_ID, REVIEWER_ID, GovernedModelRuns, ModelRunRefused)
 from agent_substrate.governed_tasks import POLICY_ID, SUBMITTER_ID  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
-from agent_substrate.store import StoreError  # noqa: E402
+from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 from governed_case import CHECK, MODEL, OTHER, PARAMS  # noqa: E402
 
 import offline_verify as OV  # noqa: E402
@@ -166,6 +166,9 @@ def test_case_a_an_integrity_valid_artifact_with_an_incorrect_result(world):
         _verify(g, "case-a", report)
     _forge_line(base, "case-a", "UNDER_REVIEW", "VERIFIED", REVIEWER_ID,
                 {"verification_report": report})
+    with pytest.raises(StoreError, match="invariants not holding"):
+        AuthorityStore(EventLog(base / "log.jsonl"),
+                       evidence=EvidenceStore(base / "evidence")).load()
     recon = rc.reconstruct(EventLog(base / "log.jsonl"),
                            evidence=EvidenceStore(base / "evidence"))
     assert any("case-a" in u for u in recon.unauthorized)
@@ -366,6 +369,8 @@ def test_case_g_a_report_nobody_can_read_is_cited_by_nobody(world):
     with pytest.raises((TransitionError, StoreError)):
         _verify(g, "case-g", "e" * 64)
     _verify(g, "case-g", chk.report_sha256)
+    held = AuthorityStore(EventLog(base / "log.jsonl")).load().get("case-g")
+    assert held.admission == result_rules.UNVERIFIABLE
     recon = rc.reconstruct(EventLog(base / "log.jsonl"), evidence=None)
     assert any("case-g" in u for u in recon.unverifiable)
     assert recon.records["case-g"]["admission"] == result_rules.UNVERIFIABLE

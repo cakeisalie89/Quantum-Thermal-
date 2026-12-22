@@ -181,8 +181,8 @@
    "invariant": "An agent holds only what was granted to it: a delegation never widens scope, changes the action or task, or outlives its parent, and a tool request outside a grant runs nothing.",
    "control": "An honest run under its own capability completes (test_00 of the hostile campaign).",
    "adversarial_input": "A compromised agent forges a capability, reuses the honest run's, delegates wider than it holds, changes a delegated action, and asks for an undeclared tool.",
-   "expected_outcome": "Each is refused live and at load; the second reader catches a widening delegation independently.",
-   "evidence": "The hostile campaign's closing tests: the campaign gained nothing, every attempt is visible in the history, and the audit and the enforcement path agree.",
+   "expected_outcome": "Each is refused when it is made. A widening delegation appended around the ledger is refused at load too, and by the second reader independently.",
+   "evidence": "The hostile campaign's closing tests: the campaign gained nothing, what the agent did that a subsystem records is in the history under its name, and the audit and the enforcement path agree. A refused capability check records nothing.",
    "regression": "Held since Tranche G (T-2 closure); no new defect.",
    "remaining_risk": "A capability stolen with its holder's key is used as the holder; authentication says who held the key.",
    "tests": [
@@ -191,6 +191,7 @@
     "tests/test_agent_hostile_campaign.py::test_01_run_an_undeclared_tool",
     "tests/test_agent_delegation.py::test_a_delegation_cannot_widen_the_scope",
     "tests/test_agent_delegation.py::test_a_delegation_cannot_change_the_action",
+    "tests/test_agent_delegation.py::test_a_forged_delegation_fails_at_load_too",
     "tests/test_agent_delegation.py::test_the_second_reader_catches_a_widening_delegation_independently"
    ]
   },

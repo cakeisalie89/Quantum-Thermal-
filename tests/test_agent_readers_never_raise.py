@@ -151,12 +151,22 @@ def _event(seq, action, payload) -> Event:
                  prev_hash="0" * 64, hash=f"{seq:064x}")
 
 
+#: What a record says where the plain value would have its reader stop at
+#: once, and the record that stands before it: a move is read past its first
+#: line only when it takes a task from where the history has it.
+PLACED = {"task.transition": (
+    {"src": "CREATED", "dst": "VALIDATED", "role": "SUBMITTER"},
+    ("task.create", {"task_id": "x", "tool_id": "x", "submitter": "x",
+                     "inputs_digest": "0" * 64, "depends_on": []}))}
+
+
 def _sweep_actions(report) -> tuple:
     tried, raised = 0, []
-    plain = {k: "x" for k in KEYS}
     for name in READERS:
         reader = getattr(RC, name)
         for action in sorted(actions.OWNERS):
+            says, *first = PLACED.get(action, ({},))
+            plain = {**{k: "x" for k in KEYS}, **says}
             for wrong in WRONG[:3]:
                 cases = [("every key", {k: wrong for k in KEYS})]
                 cases += [(k, {**plain, k: wrong}) for k in KEYS]
@@ -171,8 +181,9 @@ def _sweep_actions(report) -> tuple:
                     tried += 1
                     try:
                         # twice: the second meets what the first left
-                        reader(_History(report, [_event(0, action, payload),
-                                                 _event(1, action, payload)]))
+                        reader(_History(report, [
+                            _event(i, *rec) for i, rec in enumerate(
+                                [*first, *[(action, payload)] * 2])]))
                     except Exception as exc:              # noqa: BLE001
                         raised.append((name, action, where, wrong,
                                        f"{type(exc).__name__}: {exc}"))

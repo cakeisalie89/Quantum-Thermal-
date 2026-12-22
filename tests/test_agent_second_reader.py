@@ -297,16 +297,25 @@ def test_a_terminal_job_cannot_be_revived(gov):
                for a in recon.anomalies), recon.anomalies
 
 
-def test_a_policy_downgrade_is_reported(gov):
+@pytest.mark.parametrize("steps", [(0,), (2,), (1, 0)],
+                         ids=["twice", "one skipped", "a downgrade"])
+def test_a_policy_version_out_of_turn_is_reported(gov, steps):
     _run(gov)
     from agent_substrate.canonical import digest
-    pid = list(reconstruct_subsystems(gov.log).policies)[0]
-    doc = {"policy_id": pid, "version": 0, "rules": []}
-    # Under its document's own digest: one that is not is noted first
-    # (AUD-187), and this asks about the downgrade.
-    recon = _forge(gov, "policy.publish", {
-        "document": doc, "policy_digest": digest(doc)})
-    assert any("publishes version 0 after" in a for a in recon.anomalies)
+    held = [e for e in gov.log.read() if e.action == "policy.publish"][-1]
+    now = held.payload["document"]
+    # Under its document's own digest, and in its form: one that is not is
+    # noted first (AUD-187, AUD-216), and this asks about its turn.
+    for step in steps:
+        doc = {**now, "version": now["version"] + step, "description": "x"}
+        recon = _forge(gov, "policy.publish", {
+            "document": doc, "policy_digest": digest(doc)},
+            actor=held.actor)
+    last = now["version"] + (max(steps) if len(steps) > 1 else 0)
+    assert [a.split(": ", 1)[1] for a in recon.anomalies] == [
+        f"policy {now['policy_id']!r} publishes version "
+        f"{now['version'] + steps[-1]} after {last}; its versions run from "
+        "1, one by one"]
 
 
 def test_the_second_reader_never_raises_on_a_hostile_history(gov):
@@ -1719,9 +1728,9 @@ def test_an_honest_dependency_is_folded_by_both_readers(tmp_path):
 # with such a record, one thing at a time and for each reader. Each forged
 # record carries an id that is a list, which cannot be looked up: the lookup
 # raised TypeError. The task replay names a task by its record's task_id
-# before it looks one up (AUD-074), so its forged record is a create whose
-# dependency list is a number, which cannot be listed. After it comes one
-# honest record of the reader's own.
+# before it looks one up (AUD-074), so its forged record moves a task it
+# holds to a state that is a list. After it comes one honest record of the
+# reader's own.
 # ---------------------------------------------------------------------------
 
 _SET_ASIDE = {
@@ -1732,10 +1741,12 @@ _SET_ASIDE = {
                   {**_HONEST_CREATE, "record_id": "r"}),
         "held": lambda recon: "r" in recon.records},
     "reconstruct_tasks": {
-        "bad": ("task.create",
-                lambda i: {"task_id": f"f{i}", "tool_id": "tool",
-                           "submitter": "mallory", "inputs_digest": "a" * 64,
-                           "depends_on": i + 1}),
+        "first": ("mallory", "task.create", "f",
+                  {"task_id": "f", "tool_id": "tool", "submitter": "mallory",
+                   "inputs_digest": "a" * 64}),
+        "bad": ("task.transition",
+                lambda i: {"task_id": "f", "src": "CREATED", "dst": [i],
+                           "role": "SUBMITTER"}),
         "after": ("alice", "task.create", "t",
                   {"task_id": "t", "tool_id": "tool", "submitter": "alice",
                    "inputs_digest": "a" * 64}),
@@ -1757,27 +1768,30 @@ def _unreadable(seq, action):
 def _set_aside(tmp_path, name, forged: int):
     """``forged`` unreadable records and then the honest one, read by the
     reader named: (its reconstruction, the forged action, whether the honest
-    record was folded)."""
+    record was folded, and where the first forged one stands)."""
     import agent_substrate.reconstruct as RC
     case = _SET_ASIDE[name]
     action, payload = case["bad"]
     log = EventLog(tmp_path / "ev.jsonl")
+    first = [case["first"]] if "first" in case else []
+    for actor, act, target, body in first:
+        log.append(actor=actor, action=act, target=target, payload=body)
     for i in range(forged):
         log.append(actor="mallory", action=action, target="x",
                    payload=payload(i))
     actor, act, target, body = case["after"]
     log.append(actor=actor, action=act, target=target, payload=body)
     recon = getattr(RC, name)(log)
-    return recon, action, case["held"](recon)
+    return recon, action, case["held"](recon), len(first)
 
 
 @pytest.mark.parametrize("name", sorted(_SET_ASIDE))
 def test_a_reader_sets_an_unreadable_record_aside_and_folds_the_rest(
         tmp_path, name):
-    recon, action, held = _set_aside(tmp_path, name, 1)
-    assert recon.anomalies == [_unreadable(0, action)]
+    recon, action, held, at = _set_aside(tmp_path, name, 1)
+    assert recon.anomalies == [_unreadable(at, action)]
     assert held, "the honest record after it was not folded"
-    assert recon.events_replayed == 2
+    assert recon.events_replayed == at + 2
 
 
 @pytest.mark.parametrize("name", sorted(_SET_ASIDE))
@@ -1788,14 +1802,14 @@ def test_past_the_limit_a_reader_stops_and_says_where(
     and its last note says so: what it reports is a prefix, and named one."""
     import agent_substrate.reconstruct as RC
     monkeypatch.setattr(RC, "_UNREADABLE_LIMIT", 2)
-    recon, action, held = _set_aside(tmp_path, name, 4)
+    recon, action, held, at = _set_aside(tmp_path, name, 4)
     assert recon.anomalies == [
-        _unreadable(0, action), _unreadable(1, action),
-        _unreadable(2, action)
+        _unreadable(at, action), _unreadable(at + 1, action),
+        _unreadable(at + 2, action)
         + ". More than 2 records of this history could not be read, and "
           "nothing after this one is folded"]
     assert not held, "a record after the stop was folded"
-    assert recon.events_replayed == 3
+    assert recon.events_replayed == at + 3
 
 
 @pytest.mark.parametrize("name", sorted(_SET_ASIDE))
@@ -1805,10 +1819,10 @@ def test_within_the_limit_every_unreadable_record_is_noted(
     reaches is folded to its end."""
     import agent_substrate.reconstruct as RC
     monkeypatch.setattr(RC, "_UNREADABLE_LIMIT", 4)
-    recon, action, held = _set_aside(tmp_path, name, 4)
-    assert recon.anomalies == [_unreadable(i, action) for i in range(4)]
+    recon, action, held, at = _set_aside(tmp_path, name, 4)
+    assert recon.anomalies == [_unreadable(at + i, action) for i in range(4)]
     assert held
-    assert recon.events_replayed == 5
+    assert recon.events_replayed == at + 5
 
 
 def test_a_checkpoint_naming_an_unreadable_record_is_still_hash_checked(gov):

@@ -56,6 +56,7 @@ from agent_substrate import research as R  # noqa: E402
 from agent_substrate import research_loop as L  # noqa: E402
 from scientific import catalog, contracts  # noqa: E402
 from scientific.checks import rc2_rk4 as K  # noqa: E402
+from scientific.model import ModelError  # noqa: E402
 from scientific.models.thermal_rc2 import ThermalRC2Model  # noqa: E402
 from scientific.quantity import Quantity, ResolutionClass  # noqa: E402
 from scientific.verification import Status  # noqa: E402
@@ -305,7 +306,8 @@ def test_a_world_that_is_no_network_has_no_answer(change, why):
         REF.temperatures(params)
     with pytest.raises(ValueError, match=why):
         E.rc_oracle("T1", "<", 306.8, params)
-    with pytest.raises(Exception):
+    (named,) = change
+    with pytest.raises(ModelError, match=named):
         MODEL.validate(params)
 
 

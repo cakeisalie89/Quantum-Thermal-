@@ -330,6 +330,9 @@ ALLOWED_IMPORTERS = {
     "tests/test_every_action.py",
     # AUD-203: the judge a job's close names, held to the task's verdicts.
     "tests/test_closed_by.py",
+    # AUD-216: a record in a form no writer gives it, refused by the
+    # reader that acts on it and noted by the second.
+    "tests/test_record_forms.py",
 }
 
 #: THE FILE SET THIS CHECK ASKS ABOUT, and why it is not "tracked".

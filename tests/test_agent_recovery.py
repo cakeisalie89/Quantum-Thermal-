@@ -16,6 +16,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,7 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.execution import namespace_isolation  # noqa: E402
 from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
 from agent_substrate.hostid import (  # noqa: E402
     ALIVE, GONE, UNKNOWN, ProcessIdentity, boot_id, identify,
@@ -34,6 +36,7 @@ from agent_substrate.hostid import (  # noqa: E402
 from agent_substrate.tasks import TaskState  # noqa: E402
 
 WS = "verification/stage10/_pytest_recovery"
+_NAMESPACES, _ISOLATION = namespace_isolation()
 
 
 @pytest.fixture()
@@ -307,26 +310,71 @@ def test_recovery_is_idempotent(base):
     assert g.log.verify().head_seq == head
 
 
+def _supervisor(base, *, isolate=True):
+    """A real governed supervisor, in a process of its own, whose tool counts
+    into a file until something ends it; returned once the count has begun:
+    ``(the process, the file)``."""
+    beat = base / "out" / "beat"
+    beat.parent.mkdir(parents=True)
+    tool = ("import time\n"
+            "for i in range(1200):\n"
+            f"    open({str(beat)!r}, 'w').write(str(i))\n"
+            "    time.sleep(0.05)\n")
+    src = f'''
+import sys
+sys.path.insert(0, {str(ROOT)!r})
+from agent_substrate.events import EventLog
+from agent_substrate.evidence import EvidenceStore
+from agent_substrate.execution import Limits
+import agent_substrate.governed_tasks as g10
+g = g10.GovernedTasks(root={str(ROOT)!r},
+    log=EventLog({str(base / "log.jsonl")!r}),
+    evidence=EvidenceStore({str(base / "evidence")!r}))
+real_run = type(g.executor).run
+def counting(self, **kw):
+    kw["argv"] = [sys.executable, "-c", {tool!r}]
+    kw["limits"] = Limits(wall_seconds=60.0, isolate={isolate!r})
+    return real_run(self, **kw)
+type(g.executor).run = counting
+g.run(tool_id="stage10.emit_artifact",
+      inputs={{"out_dir": {f"{base.relative_to(ROOT).as_posix()}/out"!r},
+               "name": "a.json", "payload": {{"v": 1}}}})
+'''
+    proc = subprocess.Popen([sys.executable, "-c", src],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    end = time.monotonic() + 60
+    while not (beat.exists() and beat.read_text()):
+        if proc.poll() is not None or time.monotonic() > end:
+            proc.kill()
+            raise AssertionError(proc.communicate()[1][-800:])
+        time.sleep(0.02)
+    return proc, beat
+
+
+def _counting(beat) -> bool:
+    before = beat.read_text()
+    time.sleep(0.5)
+    return beat.read_text() != before
+
+
 def test_a_live_holder_is_never_reclaimed(base):
     """THE positive control. Recovery that takes a live lease is a second
-    worker, not a recovery."""
-    g = _gov(base)
-    g.run(tool_id="stage10.emit_artifact", inputs=_inputs(g))
-    # Strand a task by hand, with THIS still-running process as the holder.
-    import agent_substrate.governed_tasks as g10
-    from agent_substrate.tasks import Lease
-
-    task = g.run(tool_id="stage10.emit_artifact",
-                 inputs=_inputs(g, name="b.json"))
-    assert task.state is TaskState.VERIFIED
-    live = Lease(lease_id="L-live", holder="stage10-worker",
-                 granted_seq=g.log.verify().head_seq,
-                 expires_after_seq=g.log.verify().head_seq + 10_000,
-                 holder_process=identify().to_record())
-    assert liveness(ProcessIdentity.from_record(live.holder_process)) is ALIVE
-    assert g10.GovernedTasks.recover  # the method under test exists
-    # Nothing is stranded and the only live lease is this process's own.
-    assert g.recover() == ()
+    worker, not a recovery. The holder is another process, at work; this
+    built such a lease and put it in no history, so there was nothing for
+    recovery to spare (AUD-219)."""
+    sup, beat = _supervisor(base)
+    try:
+        g = _gov(base)
+        (task,) = g.projection().tasks.values()
+        assert task.state is TaskState.EXECUTING
+        assert liveness(ProcessIdentity.from_record(
+            task.lease.holder_process)) is ALIVE
+        assert g.recover() == ()
+        assert g.projection().get(task.task_id).state is TaskState.EXECUTING
+        assert _counting(beat), "the work it was spared for had stopped"
+    finally:
+        sup.kill()
+        sup.wait()
 
 
 def test_an_unknown_holder_is_not_reclaimed(base, monkeypatch):
@@ -483,120 +531,64 @@ def test_an_in_flight_task_cannot_exist_without_a_lease(base):
         check(req, leased_no_lease)
 
 
-# --- orphans: a dead supervisor's child is still running --------------------
+# --- a tool ends with the supervisor that ran it (AUD-219) -----------------
 
-def test_an_orphan_of_a_dead_supervisor_is_terminated(base):
-    """The gap said a pid was "diagnostic, not a handle".
+@pytest.mark.parametrize("isolate", [True, False])
+def test_a_tool_ends_with_the_supervisor_that_ran_it(base, isolate):
+    """Killed, a supervisor bounds nothing any more. Its tool ran on past its
+    wall bound, and recovery had put the task back in the queue: two workers
+    on one task, in one scope, is what a lease exists to prevent.
 
-    It could not have been a handle: acting on a bare pid eventually
-    signals whatever program inherited the number. With the child's boot id
-    and start time recorded, the question is answerable, and BOTH answers
-    gate the signal -- the supervisor gone, the child provably the same
-    process.
-    """
-    # A supervisor that spawns a long-lived grandchild and then dies.
-    src = f'''
-import subprocess, sys, os, json, time
-sys.path.insert(0, {str(ROOT)!r})
-from agent_substrate.events import EventLog
-from agent_substrate.evidence import EvidenceStore
-from agent_substrate.execution import Limits
-import agent_substrate.governed_tasks as g10
-from agent_substrate.tasks import TaskState
-g = g10.GovernedTasks(root={str(ROOT)!r},
-    log=EventLog({str(base / "log.jsonl")!r}),
-    evidence=EvidenceStore({str(base / "evidence")!r}))
-g.out_rel = {f"{base.relative_to(ROOT).as_posix()}/out"!r}
-real_run = type(g.executor).run
-def slow(self, **kw):
-    kw["argv"] = [sys.executable, "-c", "import time; time.sleep(120)"]
-    kw["limits"] = Limits(wall_seconds=90.0)
-    return real_run(self, **kw)
-type(g.executor).run = slow
-real_move = g10.GovernedTasks._move
-def die(self, task, dst, *a, **k):
-    out = real_move(self, task, dst, *a, **k)
-    if dst is TaskState.EXECUTING:
-        os._exit(9)              # die WHILE the child is running
-    return out
-g10.GovernedTasks._move = die
-g.run(tool_id="stage10.emit_artifact",
-      inputs={{"out_dir": g.out_rel, "name": "a.json",
-               "payload": {{"v": 1}}}})
-'''
-    r = subprocess.run([sys.executable, "-c", src], capture_output=True,
-                       text=True, timeout=180)
-    assert r.returncode == 9, (r.returncode, r.stderr[-600:])
-
+    What stood here was a test named for an orphan that is terminated. Its
+    supervisor died before it had started a tool, and it asserted that a
+    sweep nothing called REPORTED that there was nothing to find."""
+    if isolate and not _NAMESPACES:
+        pytest.skip(f"DEPLOYMENT_REQUIRED: {_ISOLATION['detail']}")
+    sup, beat = _supervisor(base, isolate=isolate)
+    assert _counting(beat), "the premise: the tool is at work"
+    sup.kill()
+    sup.wait()
+    end = time.monotonic() + 10
+    while _counting(beat):
+        assert time.monotonic() < end, "the tool outlived its supervisor"
     g = _gov(base)
-    (task,) = list(g.projection().tasks.values())
-    assert task.state is TaskState.EXECUTING
-    ran = g._execution_record(task.task_id)
-    assert ran is None, (
-        "the supervisor died before recording an execution result, which is "
-        "exactly when an orphan is left with nothing pointing at it")
-
-    # Nothing to act on: without an execution record there is no child
-    # identity, so the sweep must REPORT rather than guess at a pid.
-    (report,) = g.sweep_orphans()
-    assert report["action"] == "REPORTED"
-    assert report["child_liveness"] == UNKNOWN
+    (action,) = g.recover()
+    assert (action["from"], action["to"]) == ("EXECUTING", "QUEUED")
+    assert not _counting(beat)
 
 
-def test_the_sweep_never_signals_while_the_supervisor_may_still_be_working(
-        base):
-    """A live supervisor's child is not an orphan, it is somebody's work."""
-    g = _gov(base)
-    g.run(tool_id="stage10.emit_artifact", inputs=_inputs(g))
-    assert g.sweep_orphans() == ()
+@pytest.mark.parametrize("gone", [True, False], ids=[
+    "the supervisor ended first", "the kernel would not be asked"])
+def test_a_child_nothing_would_end_runs_nothing(tmp_path, monkeypatch, gone):
+    """The supervisor may end before the kernel is asked to say so, and the
+    child then sees another parent than the one that forked it. Or the kernel
+    may refuse to be asked. The child stops there, and says why."""
+    from types import SimpleNamespace
 
+    from agent_substrate import execution
+    from agent_substrate.execution import Limits, Outcome, run_bounded
+    from agent_substrate.tools import Determinism, Field_, ToolSpec
+    spec = ToolSpec(tool_id="t", version="1.0", summary="t",
+                    inputs=(Field_("n", "int"),),
+                    determinism=Determinism.BYTE_IDENTICAL,
+                    writable_scope=("out",), timeout_s=10.0)
+    (tmp_path / "out").mkdir()
 
-def test_the_sweep_refuses_to_signal_its_own_process_group(base):
-    """An executor that can kill its own caller has no containment property.
+    def run():
+        return run_bounded(
+            [sys.executable, "-c", "open('out/ran', 'w').write('x')"],
+            spec=spec, cwd=tmp_path, limits=Limits(wall_seconds=10.0),
+            env={"PATH": "/usr/bin:/bin"})
 
-    This happened once, from a leftover mutation, and presented as the test
-    runner dying with SIGTERM -- a symptom that looks like a sandbox problem
-    and is neither.
-    """
-    from agent_substrate.governed_tasks import _terminate_group
-
-    me = identify()
-    assert me.pgid == os.getpgrp(), "premise: our own group"
-    result = _terminate_group(me)
-    assert result.startswith("refused:"), result
-    assert "THIS process" in result, result
-
-    # And the group case, with a pid that is not ours but a group that is.
-    # The old code answered this by signalling the bare pid, which is how
-    # the version before this one sent SIGTERM to its own test runner.
-    sibling = ProcessIdentity(pid=os.getppid(), pgid=os.getpgrp(),
-                              host_boot_id=me.host_boot_id,
-                              start_ticks=me.start_ticks)
-    result = _terminate_group(sibling)
-    assert result.startswith("refused:") and "own" in result, result
-
-
-def test_a_record_with_no_process_group_is_refused_rather_than_guessed_at():
-    """No group means nothing to signal. Falling back to the bare pid is
-    what made the previous version kill its caller."""
-    from agent_substrate.governed_tasks import _terminate_group
-
-    me = identify()
-    result = _terminate_group(ProcessIdentity(pid=me.pid + 1, pgid=None,
-                                              host_boot_id=me.host_boot_id,
-                                              start_ticks=1))
-    assert result.startswith("refused:") and "no recorded process group" \
-        in result, result
-
-
-def test_a_child_that_is_not_provably_the_same_process_is_left_alone():
-    """UNKNOWN and GONE are both refusals. Only ALIVE authorises a signal."""
-    me = identify()
-    stale = ProcessIdentity(pid=me.pid, pgid=me.pgid,
-                            host_boot_id=me.host_boot_id,
-                            start_ticks=(me.start_ticks or 0) + 1)
-    assert liveness(stale) is GONE
-    # The sweep asks liveness BEFORE reaching _terminate_group; this pins
-    # that the identity really does distinguish them.
-    assert liveness(ProcessIdentity(pid=me.pid,
-                                    host_boot_id="")) is UNKNOWN
+    with monkeypatch.context() as m:              # the fork carries it over
+        if gone:
+            m.setattr(os, "getppid", lambda: 1)
+        else:
+            m.setattr(execution.ctypes, "CDLL", lambda _name: SimpleNamespace(
+                prctl=lambda *_args: -1))
+        res = run()
+    assert res.outcome is Outcome.FAILED
+    assert "nothing would end it" in res.stderr_excerpt
+    assert not (tmp_path / "out" / "ran").exists()
+    assert run().outcome is Outcome.COMPLETED     # the control
+    assert (tmp_path / "out" / "ran").exists()

@@ -15,8 +15,11 @@ around it, is refused on every load.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -883,14 +886,133 @@ def test_a_worker_that_leaks_the_credential_is_refused(tmp_path):
     assert KEY.encode() not in _everywhere(tmp_path)
 
 
+def _workers(mark) -> list:
+    """The workers running now whose arguments name ``mark``."""
+    out = []
+    for p in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            argv = p.read_bytes()
+        except OSError:
+            continue                              # it ended as we looked
+        if I.WORKER.name.encode() in argv and str(mark).encode() in argv:
+            out.append(int(p.parent.name))
+    return out
+
+
+def _none_left(mark, within_s=10.0) -> bool:
+    end = time.monotonic() + within_s
+    while _workers(mark):
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.02)
+    return True
+
+
 def test_a_hung_worker_is_killed_at_its_deadline(tmp_path):
-    import time as _t
+    """The gateway's own clock answers TIMEOUT whatever becomes of the
+    worker, and this asked for nothing else (AUD-220)."""
     w = _worker_world(tmp_path, [{"body": RESPONSE, "usage": USAGE,
-                                  "sleep_s": 30}])
-    start = _t.monotonic()
+                                  "sleep_s": 60}])
+    start = time.monotonic()
     out = w.infer(w.request(max_attempts=1, timeout_s=2))
     assert out.outcome == I.TIMEOUT
-    assert _t.monotonic() - start < 15
+    assert time.monotonic() - start < 15
+    assert _none_left(tmp_path), "the worker outlived its deadline"
+
+
+@pytest.mark.parametrize("why", [I.TIMEOUT, I.CANCELLED, "OK"])
+def test_no_worker_is_left_when_its_call_returns(tmp_path, why):
+    """Past its deadline, cancelled, or answered and gone nowhere: the call
+    kills it before it returns. Asked of the provider itself, from a thread
+    that goes on: the gateway asks from one that ends, and the kernel then
+    ends the worker whether or not the call did."""
+    w = _worker_world(tmp_path, [{"body": RESPONSE, "sleep_s": 60}])
+    if why == "OK":
+        stays = tmp_path / "stays"
+        stays.write_text(f"#!{sys.executable}\n"
+                         "import os, sys, time\n"
+                         "sys.stdin.read()\n"
+                         "os.write(1, b'{\"status\": \"OK\"}')\n"
+                         "os.close(1)\n"
+                         "time.sleep(60)\n")
+        stays.chmod(0o755)
+        w.provider.python = str(stays)
+    stop, seen = threading.Event(), []
+
+    def watch():
+        end = time.monotonic() + 30
+        while not seen and time.monotonic() < end:
+            seen.extend(_workers(tmp_path))
+            time.sleep(0.01)
+        if why == I.CANCELLED:
+            stop.set()
+
+    watcher = threading.Thread(target=watch)
+    watcher.start()
+    got = w.provider.call(
+        request={}, prompt=b"x", attempt=1, max_output_bytes=100,
+        timeout_s=2 if why == I.TIMEOUT else 60, cancel=stop)
+    watcher.join()
+    assert got.status == why, got
+    assert seen and not _workers(tmp_path), seen
+
+
+def test_a_worker_ends_with_the_gateway_that_started_it(tmp_path):
+    """Its clock and its cap are the gateway's, and a gateway that was killed
+    kept neither: the worker went on, holding the credential, with nothing to
+    end it (AUD-220). The fixture is a pipe, so the worker is caught with the
+    credential read and its answer still to come."""
+    pipe = tmp_path / "pipe"
+    src = (f"import sys\nsys.path[:0] = [{str(ROOT / 'tests')!r}, "
+           f"{str(ROOT)!r}]\n"
+           "import os\nfrom pathlib import Path\n"
+           "import test_inference_gateway as T\n"
+           f"w = T._worker_world(Path({str(tmp_path)!r}), [])\n"
+           f"w.provider.fixture = {str(pipe)!r}\nos.mkfifo({str(pipe)!r})\n"
+           "w.infer(w.request(max_attempts=1, timeout_s=30))\n")
+    gw = subprocess.Popen([sys.executable, "-c", src],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    held = None
+    try:
+        end = time.monotonic() + 60
+        while held is None:
+            assert gw.poll() is None and time.monotonic() < end, \
+                "no worker reached its fixture"
+            try:
+                # refused until a reader has it open: the worker, past its
+                # credential
+                held = os.open(pipe, os.O_WRONLY | os.O_NONBLOCK)
+            except OSError:
+                time.sleep(0.02)
+        assert len(_workers(tmp_path)) == 1
+        gw.kill()
+        gw.wait()
+        assert _none_left(tmp_path), "the worker outlived its gateway"
+    finally:
+        gw.kill()
+        gw.wait()
+        if held is not None:
+            os.close(held)                        # ends one that was left
+
+
+def test_a_worker_whose_gateway_is_already_gone_reads_nothing(tmp_path):
+    """The gateway may end before the worker has asked the kernel to say so.
+    Its parent is then another process than the one that started it."""
+    (tmp_path / "provider-key").write_text(KEY + "\n")
+    fixture = tmp_path / "replies.json"
+    fixture.write_text(json.dumps({"replies": [
+        {"body": "@@KEY@@", "echo_credential": True}]}))
+
+    def worker(parent):
+        return subprocess.run(
+            [sys.executable, "-I", str(I.WORKER), "--mode", "fixture",
+             "--parent", str(parent), "--secret-root", str(tmp_path),
+             "--secret-id", "provider-key", "--fixture", str(fixture)],
+            input=b'{"attempt": 1}', capture_output=True, timeout=60)
+
+    gone = worker(os.getpid() + 1)
+    assert (gone.returncode, gone.stdout) == (4, b""), gone.stderr[-300:]
+    assert json.loads(worker(os.getpid()).stdout)["status"] == "OK"
 
 
 def test_live_mode_refuses_until_the_owner_chooses_a_provider(tmp_path):

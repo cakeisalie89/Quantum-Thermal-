@@ -162,7 +162,7 @@ specifications:
 | Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 65 |
 | Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 96 |
 | Network authority: default deny, label-wise hosts, pinned addresses | `tools/mutations/agent_netauth.json` | 61 |
-| Governed reads: confinement at the open, and who may perform one | `tools/mutations/agent_readpath.json` | 21 |
+| Governed reads: confinement at the open, and who may perform one | `tools/mutations/agent_readpath.json` | 22 |
 | Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 32 |
 | Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 79 |
 | Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 37 |
@@ -171,7 +171,7 @@ specifications:
 | The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
 | workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 20 |
 
-**763 mutations across these 16 matrices**, each count the number its
+**764 mutations across these 16 matrices**, each count the number its
 specification declares, as `tests/test_mutation_reach.py` holds. Other
 specifications mutate this layer too, and
 `.github/workflows/agent-substrate.yml` runs every specification in
@@ -259,7 +259,11 @@ guard. `tests/test_agent_collusion.py` is that case, written out.
   reader had always refused the record, with a test and a mutation of its own,
   and nothing had asked the directory. `tests/test_every_action.py` now
   changes each field of each kind of record that carries authority, and
-  requires the acting reader to refuse whatever the second one does.
+  requires the acting reader to refuse whatever the second one does. It
+  requires the other way too (AUD-216). A reader that acts refuses a record it
+  cannot read, and the whole history with it, so the second reader is what is
+  left to say why; and of a participant registered as proposer and verifier
+  both, or a grant issued again under its id for another task, it said nothing.
 
 - **A recorded egress request was taken at its word** (AUD-202). The network
   authority decides a request under the lock and writes what it decided, and
@@ -528,8 +532,8 @@ Every subsystem here already had adversarial tests, and they all passed. What
 they could not answer is the question an operator actually has: given a
 participant that is TRYING, in one world, across a whole run, does anything
 accumulate? `tests/test_agent_hostile_campaign.py` drives one hostile agent
-through sixteen escalating attempts against a single shared log, then asks
-what the whole history shows.
+through 24 attempts against a single shared log, each of which must be refused
+by the rule it attacks, then asks what the whole history shows.
 
 It found the most serious defect in this package to date.
 
@@ -896,6 +900,15 @@ load-bearing. A record from another host, or a kernel that does not publish
 as "it is gone" is how two workers end up running one task — the exact
 failure a lease exists to prevent — so only `GONE` authorises a reclaim.
 
+`GONE` is said of the supervisor, and its tool used to outlive it (AUD-219).
+Every bound but the rlimits is the supervisor's to enforce, and the lock on a
+tool's scope is released when its holder ends, so a killed supervisor's tool
+wrote on beside the next worker's, in one directory. The kernel is now asked
+to kill the child when the process that started it ends, however it ends, and
+the child's namespaces go with it. The sweep that was meant to find such a
+child had no caller and could have found none: a child's identity reaches the
+log with its result, after it has ended.
+
 `GovernedTasks.recover()` is the caller. It runs at the start of every
 governed run, appends nothing when nothing is stranded, and moves a
 recovered task to `QUEUED` rather than forward. It does **not** complete a
@@ -981,9 +994,11 @@ namespace under `_ns_init.py`, whose exit kills every process in it, and in
 its own network namespace, where there is nothing to connect to, not even the
 host's loopback. Where the host does not allow them, the run says so in
 `ExecutionResult.isolation` and the bounds are the group and the rlimits
-alone. Filesystem reads are confined by nothing here but the process's
-credentials; that is a deployment requirement (a read-only container
-filesystem or an LSM profile), not a property of this code.
+alone. In its namespaces the tool opens only what a Landlock policy grants it
+(D-2026-157), where the kernel has Landlock. Where it does not, or has one that
+does not reach truncation (AUD-215), `research` runs the tool and the record
+says so, and `high_assurance` refuses. What Landlock never covers is in
+`DEPLOYMENT.md`.
 
 Output is capped with `RLIMIT_FSIZE` on real files rather than by a counter on
 a pipe. A counter caps what you *keep*; the kernel caps what is *produced*, and

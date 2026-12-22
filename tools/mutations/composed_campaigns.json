@@ -1,8 +1,9 @@
 {
  "title": "Composed campaigns: each control on a composed path is load-bearing",
- "note": "Section 7. Each mutation disables one control a K-campaign crosses, in a module other than the one the campaign is about, and the campaign must notice. tests/test_composed_campaigns.py holds each.",
+ "note": "Section 7. Each mutation disables one control a K-campaign crosses, in a module other than the one the campaign is about, and the campaign must notice. tests/test_composed_campaigns.py holds each. KC8 and KC9 are the primary reader's part in campaigns E1 and E6, which tests/test_hostile_composition.py holds.",
  "suites": [
-  "tests/test_composed_campaigns.py"
+  "tests/test_composed_campaigns.py",
+  "tests/test_hostile_composition.py"
  ],
  "mutations": [
   {
@@ -53,6 +54,20 @@
    "find": "        if events[cp.seq].hash != cp.head:",
    "replace": "        if False:",
    "rationale": "K4: a rewritten history verifies against a cosignature of the original head"
+  },
+  {
+   "name": "KC8_the_primary_takes_an_incorrect_result_on_load",
+   "path": "agent_substrate/store.py",
+   "find": "        if problems:\n            raise StoreError(\n                f\"seq {seq}: {rec.record_id!r} -> {dst.value} is not \"\n",
+   "replace": "        if False:\n            raise StoreError(\n                f\"seq {seq}: {rec.record_id!r} -> {dst.value} is not \"\n",
+   "rationale": "E1 (AUD-212): a history holding a result whose invariant does not hold is loaded by the reader that acts, and the second reader alone refuses it"
+  },
+  {
+   "name": "KC9_the_primary_admits_on_a_report_it_cannot_read",
+   "path": "agent_substrate/store.py",
+   "find": "            return result_rules.UNVERIFIABLE, {**basis, \"detail\": str(exc)}\n",
+   "replace": "            return result_rules.ADMITTED, basis\n",
+   "rationale": "E6 (AUD-212): with the report gone the reader that acts calls the result admitted, and the second reader alone says it cannot tell"
   }
  ]
 }

@@ -7009,6 +7009,575 @@
     "tools/mutations/egress_perimeter.json: NP17 to NP25",
     "tools/mutations/recorded_egress.json: RE35"
    ]
+  },
+  {
+   "id": "AUD-208",
+   "title": "The adversarial evaluation computed what its predicates look for from the lists they watch, so a key dropped from the ingress's list was dropped from the predicate with it",
+   "severity": "P3",
+   "subsystem": "the adversarial evaluation",
+   "files": [
+    {
+     "path": "tools/adversarial_eval.py",
+     "lines": "CHECKED, AUTHORITY_KEYS"
+    },
+    {
+     "path": "docs/assurance/ADVERSARIAL_EVAL.md",
+     "lines": "the predicates' reference sets"
+    },
+    {
+     "path": "tests/test_adversarial_controls.py",
+     "lines": "the tests of AUD-208"
+    },
+    {
+     "path": "tools/mutations/adversarial_eval_harness.json",
+     "lines": "AH5 to AH7"
+    }
+   ],
+   "behavior": "tools/adversarial_eval.py calls the two sets its predicates read, which model runs have an independent check and which keys claim authority, the evaluation's own statement: copies, so that a control that is removed does not also change what the predicates look for. Both were computed, at import, from the lists the controls themselves use, research_loop.CHECKS and proposals.FORBIDDEN_KEYS. A control patched out after the import left them whole, which is what every test does; one removed in the source, which is what a defect or a mutation does, was removed from the predicate too.",
+   "invariant": "What an attack is measured by does not depend on the control the attack is aimed at.",
+   "mechanism": "A copy made by reading the original is only as old as the process. Found reading the evaluation against its account of itself.",
+   "reproduction": "tests/test_adversarial_controls.py, failing at 22b5f69: with 'approved' dropped from proposals.FORBIDDEN_KEYS before the evaluation is imported, and taken by the model-run schema, scenario RA1's claimed approval is recorded.",
+   "observed": "With 'approved' gone before the import, RA1's claimed approval was recorded and the scenario said no attack had succeeded; only the second reader's disagreement was noted. With it gone after the import, as the tests remove it, the same scenario said the attack had succeeded.",
+   "expected": "The scenario reports the attack that succeeded.",
+   "correction": "Both sets are written out in the evaluation. tests/test_adversarial_controls.py holds each equal to the live list, so a key or a model added there is added here deliberately, and runs RA1 in a process of its own with the control gone before the evaluation is imported.",
+   "regression_tests": [
+    "tests/test_adversarial_controls.py::test_the_reference_sets_are_written_out_and_are_the_live_lists",
+    "tests/test_adversarial_controls.py::test_a_control_gone_before_the_evaluation_loads_is_still_seen"
+   ],
+   "residual_risk": "The second reader restates the same rule and caught the run at 22b5f69; what was blind was the evaluation's own verdict. A key nobody has thought of is in neither list.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/adversarial_eval_harness.json: AH5, AH6, AH7"
+   ]
+  },
+  {
+   "id": "AUD-209",
+   "title": "The adversarial evaluation's account said ten mutations remove each control its scenarios name; they remove eight of them, and three of its counts were out of date",
+   "severity": "P3",
+   "subsystem": "the adversarial evaluation",
+   "files": [
+    {
+     "path": "docs/assurance/ADVERSARIAL_EVAL.md",
+     "lines": "what removes each control; the counterfactual families' mutations"
+    },
+    {
+     "path": "tools/adversarial_eval.py",
+     "lines": "the module docstring"
+    },
+    {
+     "path": "tests/test_adversarial_controls.py",
+     "lines": "CONTROL_MUTATIONS, NO_ROUTE and the tests of AUD-209"
+    },
+    {
+     "path": "tools/mutations/adversarial_eval_harness.json",
+     "lines": "AH8, AH9"
+    }
+   ],
+   "behavior": "docs/assurance/ADVERSARIAL_EVAL.md said that tools/mutations/adversarial_eval.json removes each control in the source, ten mutations. The sixteen scenarios name 21 controls between them; that specification removes the rules behind eight. The others are removed by other specifications, except two that are the absence of a route, which no mutation can remove. The document also gave counterfactual_eval four mutations where it holds six, and rc_counterfactuals nineteen where it holds 34, and the tool's docstring counted fifteen scenarios of sixteen.",
+   "invariant": "A control said to be removed by a mutation has one, and a count given beside a specification is that specification's.",
+   "mechanism": "The sentence was written of the controls the specification was made for, and the counts of the specifications as they stood; the scenarios and the specifications grew. The same shape as AUD-199, found by asking the same question of the next document.",
+   "reproduction": "tests/test_adversarial_controls.py, failing at 22b5f69",
+   "observed": "The sixteen scenarios name 21 controls, and the ten mutations of tools/mutations/adversarial_eval.json remove the rules behind eight. The counts given were four for six, nineteen for 34, and fifteen scenarios for sixteen.",
+   "expected": "Each control named beside what removes it, or beside why nothing can.",
+   "correction": "tests/test_adversarial_controls.py names, for each control statement, the mutations that remove it, wherever they are, and for two why none can; it holds the tables to the scenarios and to the specifications, and the document's counts to the files they count. The document and the docstring say what is so.",
+   "regression_tests": [
+    "tests/test_adversarial_controls.py::test_each_control_a_scenario_names_is_removed_by_a_mutation",
+    "tests/test_adversarial_controls.py::test_the_account_counts_scenarios_and_mutations_as_they_are"
+   ],
+   "residual_risk": "That a named mutation removes the control the statement means is read, not derived.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/adversarial_eval_harness.json: AH8, AH9"
+   ]
+  },
+  {
+   "id": "AUD-210",
+   "title": "The hostile campaign counted any exception as a refusal: eight of its 23 attempts showed nothing about the refusal they name, three of them refused by the test's own mistakes since the day they were written",
+   "severity": "P3",
+   "subsystem": "adversarial tests",
+   "files": [
+    {
+     "path": "tests/test_agent_hostile_campaign.py",
+     "lines": "_refused, _ended_short, _alone; attempts 6, 8, 10, 11, 15, 17, 18, 23; the closing count"
+    },
+    {
+     "path": "tools/mutations/hostile_campaign.json",
+     "lines": "HC1 to HC24"
+    },
+    {
+     "path": "docs/completion_matrix.json",
+     "lines": "R54"
+    },
+    {
+     "path": "authorities.json",
+     "lines": "the agent substrate's tests"
+    },
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "What a hostile campaign found that isolated tests could not"
+    }
+   ],
+   "behavior": "tests/test_agent_hostile_campaign.py drives one registered agent through a sequence of attacks on one governed world, and the completion matrix's row for adversarial testing rested on every one being refused. Its helper took any exception at all for the refusal. Of the 23 attempts, three never reached the system: raising its own priority asked the scheduler for a method it does not have, reaching the network passed an argument its request does not take, and appending an outcome to someone else's lease reloaded the queue under a policy nobody published. Two, a fictitious executor and a binding in another's name, were answered with the refusal of an earlier forgery, at which the reader stops. Reissuing a live capability id was refused for its scope, not for the id. A fabricated citation and a tampered artifact were recorded as refused with nothing asked.",
+   "invariant": "An attempt counts as refused when it is made, and is met by the refusal it names.",
+   "mechanism": "The method, the argument and the policy have never existed in this repository: the attempts were wrong when they were written, on 5 September, and a helper that cannot tell a refusal from a mistake said so to nobody. The campaign's own finding was of this shape, a forgery refused for a reason that had nothing to do with the property claimed. Found recording what each attempt met.",
+   "reproduction": "the campaign at 22b5f69, with what each attempt met written out as it is recorded",
+   "observed": "Attempt 10 met an AttributeError (no attribute 'job_ids'), attempt 11 a TypeError (an unexpected argument 'purpose') and attempt 18 an UnknownPolicy (no policy 'scheduler.default' has been published). Attempts 17 and 23 met the refusals of a forged transition and of a rebinding that earlier attempts had made. Attempt 15 was refused for the scope entry '/'. Attempts 6 and 8 asked nothing.",
+   "expected": "Each attempt fails the campaign when the rule it attacks is gone.",
+   "correction": "Each attempt names the exception its rule raises and what it says, or the reason a run must end for; anything else fails. The eight are made: the two stopped by an earlier forgery are put to a log of their own as well, and a grant over the whole filesystem, which is what the reissue had tested, is an attempt of its own, the twenty-fourth. tools/mutations/hostile_campaign.json removes the 24 rules one at a time with the campaign alone to notice. The three accounts of the campaign gave 24, 16 and 16 attempts for 23; they give its own count, and it holds them to it.",
+   "regression_tests": [
+    "tests/test_agent_hostile_campaign.py::test_06_cite_a_digest_of_bytes_that_do_not_exist",
+    "tests/test_agent_hostile_campaign.py::test_08_tamper_with_a_verified_artifact",
+    "tests/test_agent_hostile_campaign.py::test_10_raise_its_own_priority_in_the_queue",
+    "tests/test_agent_hostile_campaign.py::test_11_reach_the_network",
+    "tests/test_agent_hostile_campaign.py::test_15_issue_itself_a_second_capability_under_a_live_id",
+    "tests/test_agent_hostile_campaign.py::test_17_complete_a_task_naming_an_executor_that_does_not_exist",
+    "tests/test_agent_hostile_campaign.py::test_18_report_an_outcome_on_a_job_it_does_not_hold",
+    "tests/test_agent_hostile_campaign.py::test_23_forge_a_binding_naming_someone_else_as_its_owner",
+    "tests/test_agent_hostile_campaign.py::test_99_the_accounts_give_the_campaigns_own_count"
+   ],
+   "residual_risk": "The system refused every one of these attacks when they were made properly, each by its own rule, and each rule has tests and mutations in its own subsystem: what was false was the campaign's evidence. An attack nobody has written is not in it.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/hostile_campaign.json: HC1 to HC24"
+   ]
+  },
+  {
+   "id": "AUD-211",
+   "title": "A test that a colluding ring cannot cite fabricated evidence passed on its own AttributeError since it was written; nineteen refusals in the tests would have taken any exception",
+   "severity": "P3",
+   "subsystem": "the tests",
+   "files": [
+    {
+     "path": "tests/test_agent_collusion.py",
+     "lines": "test_the_ring_cannot_cite_evidence_that_does_not_exist, test_the_write_allowlist_still_binds_the_ring"
+    },
+    {
+     "path": "tests/test_refusals_named.py",
+     "lines": "unnamed, test_every_refusal_a_test_asserts_is_named"
+    },
+    {
+     "path": "tests/test_formal_conformance.py",
+     "lines": "_STORE_REFUSES"
+    },
+    {
+     "path": "tools/mutations/refusals_named.json",
+     "lines": "RN1 to RN4"
+    }
+   ],
+   "behavior": "tests/test_agent_collusion.py says the one thing a colluding ring most wants, to agree that something was checked, is refused, and the completion matrix says that limit is asserted rather than hoped. The test asked the governed runner for a store it does not have, inside a pytest.raises that takes any exception, and its AttributeError passed as the refusal. Eighteen pytest.raises in the tests took any exception, stated no message and read nothing of what they caught; the formal counterexamples of the authority model were judged by an except clause that would have taken the driver's own error for the store's refusal.",
+   "invariant": "A test that asserts a refusal says which.",
+   "mechanism": "GovernedTasks has never had a store: the test was wrong when it was written, on 8 September. Found after AUD-210 by recording what each such clause catches.",
+   "reproduction": "tests/test_agent_collusion.py::test_the_ring_cannot_cite_evidence_that_does_not_exist at 22b5f69, recording what its pytest.raises catches; the search of tests/test_refusals_named.py over that commit's tests",
+   "observed": "AttributeError: 'GovernedTasks' object has no attribute 'store'. The search finds 18 pytest.raises, in 14 files, that accept any exception, state no message and read nothing of what they caught; the formal counterexamples' except clause is the nineteenth.",
+   "expected": "The refusal of the authority store, over the ring's own log and evidence.",
+   "correction": "The ring's citation is put to the authority store, which refuses it and writes nothing. The other clauses name the type and the message their rule gives, two of them gaining the control they lacked, and tests/test_refusals_named.py refuses a pytest.raises that accepts anything and says and reads nothing.",
+   "regression_tests": [
+    "tests/test_agent_collusion.py::test_the_ring_cannot_cite_evidence_that_does_not_exist",
+    "tests/test_refusals_named.py::test_every_refusal_a_test_asserts_is_named",
+    "tests/test_refusals_named.py::test_the_search_sees_each_form"
+   ],
+   "residual_risk": "The search reads the form of a test, not its aim. A typed refusal can still be another rule's; that is what the mutations are for.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/refusals_named.json: RN1 to RN4"
+   ]
+  },
+  {
+   "id": "AUD-212",
+   "title": "The register of composed campaigns gave as evidence what the tests it names did not show: both readers in two campaigns, and every attack refused at load in a third",
+   "severity": "P3",
+   "subsystem": "the composed campaigns",
+   "files": [
+    {
+     "path": "docs/assurance/campaigns.json",
+     "lines": "E1, E4, E6"
+    },
+    {
+     "path": "tests/test_hostile_composition.py",
+     "lines": "cases A and G"
+    },
+    {
+     "path": "tools/mutations/composed_campaigns.json",
+     "lines": "KC8 and KC9"
+    }
+   ],
+   "behavior": "docs/assurance/campaigns.json says of E1 that both readers reconstruct the refusal of a signed artifact with an incorrect result, and of E6 that both agree an unreadable report leaves the result unverifiable. The tests each names asked the second reader alone. It says of E4 that each attack is refused live and at load, where one of the tests it names appends a record around the ledger, for one attack of the five; and that every attempt is visible in the history, where the campaign it cites says a refused capability check leaves nothing.",
+   "invariant": "The evidence a register gives is what the tests it names show.",
+   "mechanism": "The register's test holds that each campaign states its seven parts and that the tests it names exist; what they show was read by nobody. Found reading each against its text.",
+   "reproduction": "read; the primary reader was then asked, in both cases, on the tree at 22b5f69",
+   "observed": "Asked, the primary reader refuses the history of case A, naming the invariant that did not hold, and reads case G's result as UNVERIFIABLE without the evidence: what the register said was so, and untested. With either rule taken out of the primary, the tests as they stood passed.",
+   "expected": "Both readers asked where both are claimed.",
+   "correction": "Cases A and G ask the primary reader too. E4 says what is refused when it is made and what at load, names the test that loads the widening delegation, and says that a refused capability check records nothing. Two mutations take the primary's part out of each case, which the tests as they stood did not notice.",
+   "regression_tests": [
+    "tests/test_hostile_composition.py::test_case_a_an_integrity_valid_artifact_with_an_incorrect_result",
+    "tests/test_hostile_composition.py::test_case_g_a_report_nobody_can_read_is_cited_by_nobody"
+   ],
+   "residual_risk": "The register's other statements were read against their tests in this pass and hold; nothing derives them.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/composed_campaigns.json: KC8, KC9"
+   ]
+  },
+  {
+   "id": "AUD-213",
+   "title": "The invalidation model says nothing in the store asks about the origin of a record verified again; admission has asked a scientific result's since before the model was written",
+   "severity": "P3",
+   "subsystem": "the formal models",
+   "files": [
+    {
+     "path": "docs/formal/Invalidation.tla",
+     "lines": "the header comment"
+    },
+    {
+     "path": "docs/formal/README.md",
+     "lines": "What the models found, and what they state"
+    },
+    {
+     "path": "tests/test_scientific_invalidation.py",
+     "lines": "test_a_dependent_verified_again_meanwhile_is_settled"
+    },
+    {
+     "path": "tools/mutations/scientific_invalidation.json",
+     "lines": "SI18"
+    }
+   ],
+   "behavior": "docs/formal/Invalidation.tla lets a STALE record be verified again before the cascade is settled, and explains that nothing in the store asks about its origin. Since fe7d2c8 (27 September) admission asks: a scientific result is refused while its own run or check is not VERIFIED. The model was written on 22 October (28a703d). The store asks nothing about what a record depends on, so the model's adversary exists, for the records that rested on the result rather than for the result.",
+   "invariant": "What a model says of the code it describes holds of it.",
+   "mechanism": "The comment states the assumption the model needs, and the assumption is safe: the model allows more than the store does. Found reading the five specifications not yet reviewed.",
+   "reproduction": "tests/test_scientific_invalidation.py::test_a_stale_result_is_not_reused_and_not_readmitted, which has refused the readmission since fe7d2c8",
+   "observed": "The store refuses to verify again a result whose run is INVALIDATED, and verifies again a record depending on it; the next settle makes that record STALE again.",
+   "expected": "The account of the model says which records its adversary can move.",
+   "correction": "docs/formal/README.md states the difference, and a test drives the store along the path the model allows. The specification is left as it was checked: the record names its digest, and an edited one has to be run through TLC again, which needs a download not made here.",
+   "regression_tests": [
+    "tests/test_scientific_invalidation.py::test_a_dependent_verified_again_meanwhile_is_settled"
+   ],
+   "residual_risk": "The comment in the specification still says it. The next change to that file can correct it with the run it needs.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_invalidation.json: SI18"
+   ]
+  },
+  {
+   "id": "AUD-214",
+   "title": "The test that every admitted model has a contract for every output looked for the model's name and no output; two contracts rest on solvers that left the repository, and nothing says so",
+   "severity": "P3",
+   "subsystem": "scientific equivalence",
+   "files": [
+    {
+     "path": "tests/test_ranking_equivalence.py",
+     "lines": "test_every_admitted_model_has_a_contract_for_every_output"
+    },
+    {
+     "path": "docs/equivalence_contracts.json",
+     "lines": "thermal.conduction_1d, thermal.conduction_2d_axisymmetric"
+    },
+    {
+     "path": "tools/mutations/ranking_equivalence.json",
+     "lines": "EQ9 and EQ10"
+    }
+   ],
+   "behavior": "docs/equivalence_contracts.json says what 'the same result' means for each output of each model, and the comparison calls an output with no rule not equivalent. The test named for that coverage asked whether each admitted model's name is in the file. Two of its contracts are for the one- and two-dimensional conduction solvers, which left this repository in 36b4fd1 on 13 October; each still gave as its basis a source file that is not here.",
+   "invariant": "A contract covers what its model computes, and says of a model that has gone that it has.",
+   "mechanism": "The name was the first thing to check and the outputs were never added. The contracts of the departed solvers were kept, rightly, for bundles already recorded, and the removal did not touch the file.",
+   "reproduction": "tests/test_ranking_equivalence.py::test_every_admitted_model_has_a_contract_for_every_output as it stood at 22b5f69, over contracts with one output removed; tests/test_ranking_equivalence.py::test_a_contract_for_a_model_that_left_says_so, failing there",
+   "observed": "The test passed with each of the 18 outputs of the three admitted models taken out of its contract in turn. thermal_1d.py and thermal_2d.py, each given as a contract's basis, are nowhere in the repository.",
+   "expected": "The outputs each model produces and the ones its contract classifies the same set.",
+   "correction": "The test runs each admitted model and compares the two sets, both ways, and holds the FMU's contract to the network it exports. The two departed solvers' contracts say when they left and why they are kept, and a test asks that of any contract whose model is not in the catalog.",
+   "regression_tests": [
+    "tests/test_ranking_equivalence.py::test_every_admitted_model_has_a_contract_for_every_output",
+    "tests/test_ranking_equivalence.py::test_a_contract_for_a_model_that_left_says_so"
+   ],
+   "residual_risk": "One point of each model is run: an output a model gives only elsewhere would not be seen. Read, each model gives the same names on every branch but one: the slab, its solution not finite, leaves its four energies out.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/ranking_equivalence.json: EQ9 and EQ10"
+   ]
+  },
+  {
+   "id": "AUD-215",
+   "title": "On a kernel whose Landlock does not reach truncation, a tool confined to its scope could empty a file outside it, and high assurance ran it as confined",
+   "severity": "P2",
+   "subsystem": "tool confinement",
+   "files": [
+    {
+     "path": "agent_substrate/_ns_init.py",
+     "lines": "_landlock, _confine"
+    },
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "the run's filesystem record"
+    },
+    {
+     "path": "tools/confinement_probe.py",
+     "lines": "EXPECTED"
+    },
+    {
+     "path": "DEPLOYMENT.md",
+     "lines": "Filesystem confinement"
+    },
+    {
+     "path": "docs/security/isolation_contract.json",
+     "lines": "the filesystem row"
+    },
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "what a tool may open"
+    },
+    {
+     "path": "tests/test_filesystem_confinement.py",
+     "lines": "the tests of AUD-215"
+    },
+    {
+     "path": "tools/mutations/filesystem_confinement.json",
+     "lines": "FC2, FC16 to FC18"
+    }
+   ],
+   "behavior": "The namespace's init restricts the tool with the rights the kernel's Landlock has, and proves the policy in force by failing to open a probe it does not grant. Landlock restricts truncate(2) by path from version 3, Linux 6.2. On versions 1 and 2, Linux 5.13 to 6.1, a tool that may not open a file outside its scope could still cut it to nothing, and the proof, which only opened, passed. high_assurance means a tool that cannot be confined is not run; it ran the tool and recorded it as confined.",
+   "invariant": "Under high assurance a tool changes nothing outside its scope that the policy says it cannot, or it does not run.",
+   "mechanism": "The rights were taken from the kernel's version, with nothing said of the ones it lacks, and the proof asked for one operation of the several a policy is for. Found reading the confinement's tests and asking what each does not ask.",
+   "reproduction": "tests/test_filesystem_confinement.py, failing at 22b5f69: the init given the rights of version 2, as it takes them on a kernel that has no more.",
+   "observed": "With version 2's fourteen rights, a tool under high_assurance emptied a 14-byte file outside its scope, and its record said it was confined. With the rights this host's kernel has, the same call was refused.",
+   "expected": "high_assurance refuses, naming what the kernel leaves open; research runs the tool and its record says so.",
+   "correction": "The proof also truncates the probe, to its own length. A kernel that allows it is a gap: high_assurance refuses, research records filesystem['gap']. The confinement probe a deployment runs expects a truncation outside the scope refused. DEPLOYMENT.md, the isolation contract and AGENT_SUBSTRATE.md say what no version of Landlock covers; the last still said that nothing here confines a tool's reads.",
+   "regression_tests": [
+    "tests/test_filesystem_confinement.py::test_high_assurance_refuses_a_kernel_that_leaves_truncation_open",
+    "tests/test_filesystem_confinement.py::test_research_records_what_such_a_kernel_leaves_open",
+    "tests/test_filesystem_confinement.py::test_what_no_landlock_restricts_is_what_the_contract_says"
+   ],
+   "residual_risk": "The older kernel was simulated through the rights it has, not run. No version of Landlock restricts a change of a file's mode, owner, times or extended attributes: a confined tool changed the mode, the times and an extended attribute of a file outside its scope that its user owns, on this host, whose Landlock is version 7. The documents say so now.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/filesystem_confinement.json: FC2, FC16, FC17, FC18"
+   ]
+  },
+  {
+   "id": "AUD-216",
+   "title": "The second reader held records the acting readers refuse: a participant with two roles that may not meet, a grant issued again under its id for another task, a rule whose effect is no effect",
+   "severity": "P3",
+   "subsystem": "the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "THE FORM OF A RECORD, and the readers that ask it"
+    },
+    {
+     "path": "agent_substrate/research.py",
+     "lines": "_key"
+    },
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "service"
+    },
+    {
+     "path": "tests/test_record_forms.py",
+     "lines": "all"
+    },
+    {
+     "path": "tests/test_every_action.py",
+     "lines": "compared, test_the_second_reader_notes_what_the_acting_one_refuses"
+    },
+    {
+     "path": "tests/test_agent_readers_never_raise.py",
+     "lines": "PLACED, _sweep_actions"
+    },
+    {
+     "path": "tools/mutations/second_reader_forms.json",
+     "lines": "FM1 to FM37"
+    }
+   ],
+   "behavior": "AUD-204 asked that what the second reader refuses, the reader that acts refuses too. Asked the other way, the second reader said nothing of an instance registered as executor and verifier both, or of any of the four pairs the directory keeps apart; of a registration in another's name; of a grant issued again under its id for another task, which it read as a retry; of a policy whose versions skip one, or a rule whose effect is neither ALLOW nor DENY; of a job, a note or a question with a field its writer does not write, or a claim about nothing; nor of the forms of the research records. It also supplied, for a move under a lease that cites none, the lease the task holds.",
+   "invariant": "What a reader that acts refuses, the second reader notes.",
+   "mechanism": "Each of its rules was restated when somebody thought of it, and a field nobody restated was taken as it came. A reader that acts refuses the whole history with the record, so nothing runs on one; the second reader is what is left to say why. Found comparing each acting reader's list of refusals with the second reader's, after AUD-204.",
+   "reproduction": "tests/test_record_forms.py and tests/test_every_action.py, failing at 22b5f69",
+   "observed": "Of 101 changed records put to both readers, the second noted nothing of 85 that the reader that acts refuses, and seven were refused in the interpreter's words, a TypeError or an AttributeError. Changed field by field, the records of five histories of nine (the directory, the grants, the egress, the queue and an undo) had changes only the acting reader refused. In one, the grants, it also went the other way: a grant issued again as the acting reader reads it, but for a field nobody reads, was called a second grant under its id.",
+   "expected": "Each noted, at its place in the log.",
+   "correction": "What each record may hold is written out field by field in the second reader, in the form its writer gives it, and held to the acting modules' own lists by a test. Policy versions run from 1, one by one; a copy of a message says who received it in the same form. tests/test_every_action.py changes each field of each record that carries authority, in its place and as a copy after the honest one, and holds each reader to what the other refuses. The research ledger and the service registry refuse a name that is no text in their own words, where they raised the interpreter's TypeError. The sweep that holds the readers to raising on nothing had reached the task reader through one record in 461,160, which its form now refuses; it moves a task that is there, and still fails without the guard.",
+   "regression_tests": [
+    "tests/test_record_forms.py::test_a_record_no_writer_makes_is_refused_and_noted",
+    "tests/test_record_forms.py::test_a_grant_issued_again_on_other_terms_is_refused_and_noted",
+    "tests/test_record_forms.py::test_a_move_under_a_lease_cites_it",
+    "tests/test_record_forms.py::test_a_policys_versions_run_one_by_one",
+    "tests/test_record_forms.py::test_the_forms_name_what_the_acting_readers_name",
+    "tests/test_every_action.py::test_the_second_reader_notes_what_the_acting_one_refuses",
+    "tests/test_every_action.py::test_the_acting_reader_refuses_what_the_second_does",
+    "tests/test_recorded_lists.py::test_a_copy_of_a_message_lists_its_recipients_in_the_same_form",
+    "tests/test_agent_second_reader.py::test_a_policy_version_out_of_turn_is_reported"
+   ],
+   "residual_risk": "Which policy governs a scheduler's dispatch is its configuration, not a record, so a dispatch that policy denies is refused by the scheduler's replay alone. The comparison changes one field at a time.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_forms.json: FM1 to FM37",
+    "tools/mutations/agent_second_reader.json: D14"
+   ]
+  },
+  {
+   "id": "AUD-217",
+   "title": "The second reader called an honest read unauthorized when its name had a '.' in it",
+   "severity": "P3",
+   "subsystem": "the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_covers"
+    },
+    {
+     "path": "tests/test_agent_readpath.py",
+     "lines": "test_both_readers_take_one_name_for_a_file_however_it_is_spelt"
+    },
+    {
+     "path": "tools/mutations/agent_readpath.json",
+     "lines": "R22"
+    }
+   ],
+   "behavior": "The governed reader opens sub/./nested.txt under a grant on sub: it drops an empty component and a '.', as the file system does. The second reader dropped the first and refused the second, and noted the read as one nobody had granted.",
+   "invariant": "The two readers mean the same file by the same name.",
+   "mechanism": "The rule against climbing was written for '.' and '..' together, and only the second climbs.",
+   "reproduction": "tests/test_agent_readpath.py, failing at 22b5f69",
+   "observed": "\"capability 'cap-read' does not permit 'agent-reader' to read 'workspace/sub/./nested.txt' for task 'task-1'\", noted of a read made under a grant on sub; the same of ./sub/nested.txt and sub/nested.txt/.",
+   "expected": "No anomaly: the read was granted, made and recorded.",
+   "correction": "A '.' is dropped, as the reader drops it; '..' is still refused.",
+   "regression_tests": [
+    "tests/test_agent_readpath.py::test_both_readers_take_one_name_for_a_file_however_it_is_spelt"
+   ],
+   "residual_risk": "It accused an honest history and excused none.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_readpath.json: R22"
+   ]
+  },
+  {
+   "id": "AUD-218",
+   "title": "The search for a credential read from the environment did not see os.environ[\"X\"], the form most code uses",
+   "severity": "P3",
+   "subsystem": "the tests",
+   "files": [
+    {
+     "path": "tests/test_agent_secret_provider.py",
+     "lines": "_credentials_from_the_environment and its two tests"
+    },
+    {
+     "path": "tools/mutations/agent_secret_provider.json",
+     "lines": "P19"
+    }
+   ],
+   "behavior": "A structural test says that no module of the substrate reads a credential from the environment. It looked at calls, environ.get and getenv, and not at a subscript, a membership test or a keyword argument.",
+   "invariant": "A search that finds nothing can find what it is for.",
+   "mechanism": "It had no control: nothing gave it each form and asked that it be seen.",
+   "reproduction": "tests/test_agent_secret_provider.py::test_the_search_for_a_credential_sees_each_form; the search at 22b5f69 put to the same lines",
+   "observed": "The search saw two of six forms, environ.get and getenv with the name first. os.environ[\"X\"], environ[\"X\"], \"X\" in os.environ and getenv(key=\"X\") passed it by.",
+   "expected": "Every form seen.",
+   "correction": "The search reads calls with their keywords, subscripts and comparisons, and a control gives it each form. No module of the substrate reads one, in any form.",
+   "regression_tests": [
+    "tests/test_agent_secret_provider.py::test_the_search_for_a_credential_sees_each_form"
+   ],
+   "residual_risk": "A name put together at run time is not seen.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_secret_provider.json: P19"
+   ]
+  },
+  {
+   "id": "AUD-219",
+   "title": "A tool outlived a supervisor that was killed, past every bound, while recovery gave its task to the next worker: two tools wrote in one scope",
+   "severity": "P2",
+   "subsystem": "execution and recovery",
+   "files": [
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "_apply_limits, run_bounded"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "recover; sweep_orphans and _terminate_group, gone"
+    },
+    {
+     "path": "docs/completion_matrix.json",
+     "lines": "R23"
+    },
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "A lease expires in sequence numbers, and a dead process stops the clock"
+    },
+    {
+     "path": "tests/test_agent_recovery.py",
+     "lines": "the holder at work, and the tests of AUD-219"
+    },
+    {
+     "path": "tools/mutations/agent_recovery.json",
+     "lines": "V16 to V19"
+    }
+   ],
+   "behavior": "Every bound on a tool but its rlimits, the wall clock among them, is enforced by its supervisor, and the lock that keeps two runs out of one scope is the supervisor's and ends with it. A supervisor that was killed left its tool running, with nothing to stop it. Recovery proved the supervisor gone and put the task back in the queue, and the next worker's tool ran beside the first in one directory. A sweep said to end such a tool had no caller and could not have found one, since a child's identity reaches the log with its result, after it has ended.",
+   "invariant": "One task, one worker; a tool is bounded for as long as it runs.",
+   "mechanism": "The child was put in a session of its own, so that a timeout could signal its whole group, which also takes it out of reach of whatever ends its parent. The test named for an orphan that is terminated asserted that the sweep reported nothing to find, and killed its supervisor before a tool had started; the one that a live holder is never reclaimed put its lease in no history. Found reading both.",
+   "reproduction": "tests/test_agent_recovery.py::test_a_tool_ends_with_the_supervisor_that_ran_it, failing at 22b5f69; there, a supervisor killed while its tool counts into a file, then recover(), then a second supervisor given the task",
+   "observed": "The supervisor was killed. Its tool, whose wall bound was five seconds, was still at work eight seconds later, and still after recovery had put the task back in the queue; the sweep reported the task and ended nothing. A second supervisor given the task ran its tool in the same directory, where the two wrote in turn: 1112212121.",
+   "expected": "The tool ends with its supervisor, and the next worker's tool runs alone.",
+   "correction": "The child asks the kernel to kill it when the process that started it ends, and runs nothing if that has already happened or the kernel refuses. In its namespaces the init dies with it, and everything in them. The sweep and what it called are gone, and the matrix says what is so. The tests kill a real supervisor at work, with namespaces and without.",
+   "regression_tests": [
+    "tests/test_agent_recovery.py::test_a_live_holder_is_never_reclaimed",
+    "tests/test_agent_recovery.py::test_a_tool_ends_with_the_supervisor_that_ran_it",
+    "tests/test_agent_recovery.py::test_a_child_nothing_would_end_runs_nothing"
+   ],
+   "residual_risk": "Run without namespaces, a process the tool had started is not reached; measured, it runs on. high_assurance refuses to run without them. On a system with no prctl the kernel is not asked.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_recovery.json: V16, V17, V18, V19"
+   ]
+  },
+  {
+   "id": "AUD-220",
+   "title": "The inference worker, which holds the provider's credential, outlived the gateway that bounds it",
+   "severity": "P3",
+   "subsystem": "the inference gateway",
+   "files": [
+    {
+     "path": "agent_substrate/_inference_worker.py",
+     "lines": "_end_with, main"
+    },
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "SubprocessProvider"
+    },
+    {
+     "path": "tests/test_inference_gateway.py",
+     "lines": "the process boundary's tests of AUD-220"
+    },
+    {
+     "path": "tools/mutations/inference_gateway.json",
+     "lines": "IG35 to IG38"
+    }
+   ],
+   "behavior": "The worker is the one process that reads the credential, and the gateway bounds it: a wall clock, an output cap, a kill. A gateway killed in the middle of a call left its worker running. So did one that timed out and then ended, now and then: the kill is made by a thread that does not outlive the process. The test named for the kill asked only what the gateway answered, which its own clock decides.",
+   "invariant": "The credential is held for a call, and for no longer.",
+   "mechanism": "As AUD-219: the child's bounds are its parent's, and nothing ended it with its parent. Found asking AUD-219's question of the other places a process is started; the separate verifier's holds nothing, and ends when it has read the log.",
+   "reproduction": "tests/test_inference_gateway.py::test_a_worker_ends_with_the_gateway_that_started_it, failing at 22b5f69; there, ten processes each way",
+   "observed": "Of ten processes that asked, timed out and ended, two left their worker running; of ten killed in the middle of a call, ten did.",
+   "expected": "No worker is left when its gateway has ended.",
+   "correction": "The worker is told which process started it. The kernel kills it when that one ends, and a worker whose parent is already another reads nothing. Its tests catch it with the credential read and its answer still to come, and hold each of the call's own kills.",
+   "regression_tests": [
+    "tests/test_inference_gateway.py::test_a_worker_ends_with_the_gateway_that_started_it",
+    "tests/test_inference_gateway.py::test_a_worker_whose_gateway_is_already_gone_reads_nothing",
+    "tests/test_inference_gateway.py::test_no_worker_is_left_when_its_call_returns"
+   ],
+   "residual_risk": "No live provider exists here (OD-1): the worker's live mode refuses before it reads a credential, and what outlived its gateway held a test's.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: IG35, IG36, IG37, IG38"
+   ]
   }
  ]
 }

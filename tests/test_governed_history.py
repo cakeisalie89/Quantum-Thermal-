@@ -198,9 +198,9 @@ def test_a_governed_history_reads_nothing_without_its_own_roots(tmp_path,
     assert not report.ok and events == []
     assert any(GOVERNED in p for p in report.problems), report.problems
     # every reader that folds the history refuses it, the second reader too
-    with pytest.raises(Exception):
+    with pytest.raises(ChainBroken, match=GOVERNED):
         AuthorityStore(log).load()
-    with pytest.raises(ChainBroken):
+    with pytest.raises(ChainBroken, match=GOVERNED):
         reconstruct(h.open(**kw[opened]))
 
 
@@ -296,7 +296,7 @@ def test_a_registry_substituted_after_the_fact_reads_nothing(tmp_path):
         "g-x", "mallory", R.PROMOTER, ("kind:*",)))
     cps = CheckpointStore(tmp_path / "checkpoints")
     blobs = EvidenceStore(tmp_path / "blobs")
-    with pytest.raises(Exception):
+    with pytest.raises(ChainBroken, match="the role registry it declares"):
         AuthorityStore.load_from(h.open(roles=other), cps, blobs=blobs)
     assert _state(AuthorityStore.load_from(h.open(), cps, blobs=blobs)) \
         == "PROMOTED"

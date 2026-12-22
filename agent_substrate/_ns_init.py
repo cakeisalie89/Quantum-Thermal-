@@ -25,11 +25,13 @@ itself. The executor reads it, so a signal death is still a signal death.
 WHAT IT CONFINES (D-2026-157). With ``--confine MODE POLICY`` the forked
 child restricts itself with Landlock before it executes the tool, so the
 tool and everything it starts can open only what POLICY grants, and proves
-it by failing to open a probe path the policy does not grant. It reports
-``confined ...`` first. If confinement cannot be put in force, MODE
-decides: ``research`` reports ``unconfined REASON`` and runs the tool, so
-the record says so; ``high_assurance`` reports ``refused REASON`` and does
-not run it.
+it by failing to open, and to truncate, a probe path the policy does not
+grant. It reports ``confined ...`` first. If confinement cannot be put in
+force, MODE decides: ``research`` reports ``unconfined REASON`` and runs the
+tool, so the record says so; ``high_assurance`` reports ``refused REASON``
+and does not run it. So with a kernel whose Landlock does not reach
+truncation: ``research`` reports ``gap REASON`` after ``confined ...``, and
+``high_assurance`` refuses.
 
 Standard library only, started with -I -S: nothing on the host's path or
 in the tool's environment decides how this runs.
@@ -73,12 +75,14 @@ class ConfinementError(Exception):
     """Confinement was asked for and is not in force."""
 
 
-def _landlock(policy: dict) -> str:
+def _landlock(policy: dict) -> tuple:
     """Restrict this process and its descendants to ``policy``, then prove
-    it: a path the policy does not grant must be refused to open.
+    it: a path the policy does not grant must be refused to open, and to
+    truncate.
 
     ``policy`` is ``{"read": [...], "list": [...], "write": [...],
-    "probe": path}``. Returns what is in force, or raises
+    "probe": path}``. Returns what is in force and what it was seen to leave
+    open, which is ``""`` where the kernel refused both; or raises
     :class:`ConfinementError` -- and the caller then does not run the tool.
     """
     import ctypes
@@ -140,13 +144,28 @@ def _landlock(policy: dict) -> str:
     try:
         fd = os.open(probe, os.O_RDONLY | os.O_CLOEXEC)
     except PermissionError:
-        return f"landlock abi {abi}"
+        pass
     except OSError as exc:
         raise ConfinementError(f"the probe could not be tried: {exc}")
-    os.close(fd)
-    raise ConfinementError(
-        f"{probe} was readable after restriction: the confinement this run "
-        "would report is not in force")
+    else:
+        os.close(fd)
+        raise ConfinementError(
+            f"{probe} was readable after restriction: the confinement this "
+            "run would report is not in force")
+    # AND A TRUNCATION, WHICH OPENS NOTHING. truncate(2) takes a path, and
+    # Landlock handles it only since ABI 3 (Linux 6.2): before, a tool whose
+    # every open outside its scope was refused could still empty the file
+    # (AUD-215). Cut to the length it has, the probe keeps its bytes
+    # whatever the kernel answers.
+    try:
+        os.truncate(probe, os.stat(probe).st_size)
+    except PermissionError:
+        return f"landlock abi {abi}", ""
+    except OSError as exc:
+        raise ConfinementError(f"the probe could not be tried: {exc}")
+    return f"landlock abi {abi}", (
+        "a file outside the policy can be truncated by its path, which "
+        "Landlock restricts only since ABI 3 (Linux 6.2)")
 
 
 def _report(fd: int, line: str) -> None:
@@ -178,8 +197,12 @@ def main(argv: list) -> int:
             # other. Reported on the status descriptor, which exec closes.
             mode, policy = confine
             try:
-                _report(status_fd,
-                        f"confined {_landlock(json.loads(policy))}")
+                applied, gap = _landlock(json.loads(policy))
+                if gap and mode == "high_assurance":
+                    raise ConfinementError(gap)
+                _report(status_fd, f"confined {applied}")
+                if gap:
+                    _report(status_fd, f"gap {gap}")
             except (ConfinementError, ValueError) as exc:
                 if mode == "high_assurance":
                     _report(status_fd, f"refused {exc}")

@@ -853,7 +853,7 @@ def test_a_refused_transition_writes_nothing(tmp_path):
     store.create(record_id="r1", kind="claim", proposer="p1")
     before = log.verify().count
 
-    with pytest.raises((TransitionError, Exception)):
+    with pytest.raises(TransitionError, match="no edge PROPOSED -> PROMOTED"):
         store.transition(record_id="r1", dst=State.PROMOTED, actor="p1",
                          role=Role.PROMOTER)
     assert EventLog(tmp_path / "log.jsonl").verify().count == before

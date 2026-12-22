@@ -124,8 +124,8 @@ def test_a_published_rule_with_a_dict_is_refused_by_both_readers(tmp_path):
         PO.PolicyStore(log).load()
     out = reconstruct_subsystems(log)
     assert not out.policies.get("p"), out.policies
-    assert any("actions are not a list" in a for a in out.anomalies), (
-        out.anomalies)
+    assert any("rule 'r' has actions {'act': 1}" in a
+               for a in out.anomalies), out.anomalies
 
 
 def _register(tmp_path, svc: dict) -> EventLog:
@@ -179,7 +179,7 @@ def test_a_published_rule_with_a_string_is_noted_by_the_second_reader(
         PO.PolicyStore(log).load()
     out = reconstruct_subsystems(log)
     assert not out.policies.get("p"), out.policies
-    assert any("roles are not a list" in a for a in out.anomalies), (
+    assert any("rule 'r' has roles '*'" in a for a in out.anomalies), (
         out.anomalies)
 
 
@@ -270,6 +270,23 @@ def test_a_message_whose_recipients_are_not_a_list_of_ids_is_refused(
     out = reconstruct_subsystems(log)
     assert "m1" not in out.messages, out.messages.get("m1")
     assert any("m1" in a for a in out.anomalies), out.anomalies
+
+
+@pytest.mark.parametrize("delivered", ["p-1", {"p-1": 1}, [5], [""]],
+                         ids=repr)
+def test_a_copy_of_a_message_lists_its_recipients_in_the_same_form(
+        tmp_path, delivered):
+    """AUD-216: the second reader passed a redelivery on what it repeats, and
+    never read who it says received it; the directory reads every copy."""
+    log = EventLog(tmp_path / "log.jsonl")
+    for rec in (MSG, {**MSG, "delivered_to": delivered}):
+        log.append(actor="p-1", action=A.ACT_MESSAGE, target="t",
+                   payload={"message": rec})
+    with pytest.raises(A.MessageError, match="delivered_to"):
+        A.AgentDirectory(log).load()
+    noted = reconstruct_subsystems(log).anomalies
+    assert [a for a in noted if a.startswith("seq 1:") and "'m1' lists" in a], (
+        noted)
 
 
 def test_a_message_with_its_recipients_listed_is_read_by_both(tmp_path):

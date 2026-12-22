@@ -67,6 +67,7 @@ different thing from this module retrying.
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import fcntl
 import fnmatch
 import hashlib
@@ -239,7 +240,9 @@ def confinement_policy(*, cwd: Path, writable_scope: tuple,
     Everything else is refused at ``open``: the rest of the working tree,
     the host's configuration, other users' files, other mounts. ``probe`` is
     a path none of this grants; the confinement is shown to be in force by
-    the shim failing to open it.
+    the shim failing to open it, and to truncate it by its path, which opens
+    nothing (AUD-215). A file's mode, owner, times and extended attributes
+    are changed by calls Landlock does not restrict.
 
     Landlock only grants. A supervisor store that lies beneath the writable
     scope -- an authority log kept inside the workspace -- is reachable by
@@ -491,6 +494,10 @@ def count_user_tasks() -> int:
     return count
 
 
+#: prctl(2): have the kernel signal this process when its parent ends.
+_PR_SET_PDEATHSIG = 1
+
+
 def _apply_limits(limits: Limits):
     """Return a preexec_fn that puts the child in its own session and caps it.
 
@@ -498,13 +505,28 @@ def _apply_limits(limits: Limits):
     take a lock. ``setsid`` first: without a process group of its own, killing
     the child leaves its children running, and an orphaned grandchild holding
     the output file is exactly the leak that makes timeouts unreliable.
+
+    Then its supervisor's end is made its own (AUD-219). Every bound but the
+    rlimits is the supervisor's to enforce, and one that was killed left its
+    tool running past them, in a scope recovery had given to the next worker.
+    The kernel kills the child when this process ends, however it ends; the
+    namespace's init dies with ``unshare --kill-child``, and everything in the
+    namespace with it. Run without namespaces, it is the tool alone.
     """
     # Measured in the PARENT: /proc cannot be scanned between fork and exec
     # without allocating, and preexec_fn must not allocate.
     nproc = count_user_tasks() + limits.additional_tasks
+    supervisor = os.getpid()
+    prctl = getattr(ctypes.CDLL(None), "prctl", None)
 
     def _preexec() -> None:                       # pragma: no cover - in child
         os.setsid()
+        asked = prctl is None or prctl(
+            _PR_SET_PDEATHSIG, int(signal.SIGKILL), 0, 0, 0) == 0
+        if not asked or os.getppid() != supervisor:
+            # The kernel will not say so, or it had ended before being asked.
+            os.write(2, b"not run: nothing would end it with its supervisor\n")
+            os._exit(1)
         resource.setrlimit(resource.RLIMIT_CPU,
                            (limits.cpu_seconds, limits.cpu_seconds))
         resource.setrlimit(resource.RLIMIT_AS,
@@ -839,7 +861,8 @@ def run_bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits,
     the first inventory to the last, and another run in the same scope
     waits. The lock is advisory (``flock`` on the directory, so no file
     appears in the scope), taken in a fixed order, and released when its
-    holder exits, however it exits.
+    holder exits, however it exits. The tool ends with it: one that did not
+    wrote on beside the next run in the scope the lock had freed (AUD-219).
     """
     with scopes_held(Path(cwd), spec.writable_scope):
         return _bounded(argv, spec=spec, cwd=cwd, limits=limits, env=env,
@@ -983,15 +1006,13 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                 os.close(status_w)
                 status_w = None
 
-            # Recorded the moment it exists, so a supervisor that dies in
-            # the next statement still leaves the child's identity behind.
-            #
             # The full identity, not a bare pid. A pid alone cannot answer
-            # "is that still the process I started" -- pids are reused, and
-            # a later supervisor acting on a reused one would signal an
-            # innocent program. Boot id and start time are what make the
-            # number mean something after the process that recorded it is
-            # gone. See agent_substrate.hostid.
+            # "is that still the process I started" -- pids are reused.
+            # Boot id and start time are what make the number mean something
+            # after the process that recorded it is gone. See
+            # agent_substrate.hostid. It reaches the log with the run's
+            # result, after the child has ended: a supervisor that dies
+            # leaves no word of its child, and none running (AUD-219).
             child = identify(proc.pid)
             base["pid"] = child.pid
             base["pgid"] = child.pgid
@@ -1077,6 +1098,8 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                 word, _, rest = line.partition(" ")
                 if word == "confined":
                     filesystem["applied"] = rest
+                elif word == "gap":
+                    filesystem["gap"] = rest
                 elif word in ("unconfined", "refused"):
                     filesystem["detail"] = rest
                     if word == "refused":

@@ -991,7 +991,8 @@ class _Meddling(Notifier):
 
     def escalation_raised(self, escalation):
         self.directory.answer(escalation_id=escalation.escalation_id,
-                              answered_by="the-sink", answer="yes",
+                              answered_by="the-sink",
+                              answer=escalation.options[0],
                               reason="I decided")
 
 
@@ -1053,21 +1054,27 @@ def test_a_sink_cannot_answer_the_escalation_it_is_handed(tmp_path):
     The kind check is what stops it: the sink is not a HUMAN principal, and
     an escalation exists precisely because the decision was not the
     software's to make. The attempt is swallowed as a delivery failure, and
-    the escalation stays OPEN.
+    the escalation stays OPEN. The sink is registered, and answers what was
+    asked, so that nothing else does: it was neither, and the check could be
+    taken out unnoticed here (AUD-211).
     """
     log = EventLog(tmp_path / "log.jsonl")
     d = AgentDirectory(log).load()
     d.notifier = _Meddling(d)
-    d.register(identity(agent_id="a1", instance_id="a1-1",
-                        kind=PrincipalKind.AGENT,
-                        roles={AgentRole.PROPOSER}), by="system")
+    for name in ("a1-1", "the-sink"):
+        d.register(identity(agent_id=name, instance_id=name,
+                            kind=PrincipalKind.AGENT,
+                            roles={AgentRole.PROPOSER}), by="system")
 
     esc = d.escalate(escalation_id="e1", task_id="t1", raised_by="a1-1",
                      question="q?", options=("a", "b"))
 
     assert esc.state is EscalationState.OPEN
     assert d.escalation("e1").state is EscalationState.OPEN
-    assert d.undelivered() and d.undelivered()[0][0] == "e1"
+    ((told, why),) = d.undelivered()
+    assert told == "e1" and "is a AGENT principal and may not answer" in why
+    # Refused before it is written: after, no directory could load this log.
+    assert "agent.escalation.answer" not in [ev.action for ev in log.read()]
 
 
 def test_the_stream_notifier_writes_something_an_operator_can_see(tmp_path):

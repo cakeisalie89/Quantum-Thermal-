@@ -188,7 +188,7 @@
     "tests/test_agent_audit.py (task chains, authority-record chains, policy decisions, and the provenance holes each can hide)",
     "tests/test_agent_crash_recovery.py, test_agent_concurrency.py, test_agent_long_horizon.py (what survives a kill, a race, and a restart)",
     "tests/test_agent_performance.py, test_agent_fuzz.py (asymptotic guards and a committed fuzz regression corpus)",
-    "tests/test_agent_hostile_campaign.py (ONE hostile agent, sixteen escalating attempts against one shared log, then what the whole history shows; it found the replay re-authorizing against a starting state the writer supplied)",
+    "tests/test_agent_hostile_campaign.py (ONE hostile agent, 24 attempts against one shared log, then what the whole history shows; it found the replay re-authorizing against a starting state the writer supplied)",
     "tests/test_agent_readpath.py (the read boundary attacked at the open: traversal, symlinks at every position, FIFOs, sockets, devices, hard-link aliases, driven races between authorization and open, and capability scope)",
     "tests/test_agent_governed_tasks.py (THE PRODUCTION CALLER, end to end)",
     "Snakefile :: rule governed_tasks (the governed run is part of the build; a provenance gap, an unjoinable policy decision or a gapped authority record fails it)"

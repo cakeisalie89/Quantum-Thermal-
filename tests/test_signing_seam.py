@@ -37,7 +37,9 @@ if str(ROOT) not in sys.path:
 from agent_substrate import principals as pr  # noqa: E402
 from agent_substrate import roles as R  # noqa: E402
 from agent_substrate.checkpoint import CheckpointStore  # noqa: E402
-from agent_substrate.events import EventLog, EventLogError  # noqa: E402
+from agent_substrate.events import (  # noqa: E402
+    ChainBroken, EventLog, EventLogError,
+)
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.reconstruct import reconstruct  # noqa: E402
 from agent_substrate.authority import Role, State, TransitionError  # noqa: E402
@@ -225,7 +227,7 @@ def test_an_authenticated_history_is_checkpointed_and_restored(tmp_path):
     restored = AuthorityStore.load_from(g.open(), cps, blobs=blobs)
     assert restored.get("r1").state is State.PROMOTED
     # and still through the gate: no role registry, nothing restored
-    with pytest.raises(Exception):
+    with pytest.raises(ChainBroken, match="the role registry it declares"):
         AuthorityStore.load_from(
             EventLog(g.path, authenticator=pr.Authenticator(g.att, g.keys)),
             cps, blobs=blobs)

@@ -145,26 +145,26 @@
   {
    "@id": "authorities.json",
    "@type": "File",
-   "contentSize": "19341",
+   "contentSize": "19325",
    "description": "which module owns which concept",
    "name": "authorities.json",
-   "sha256": "616641b4986fd6d73a13e2ec0a8c34ff5c9e94f8f0481069526ab10964edc9db"
+   "sha256": "c5fa86c7d43040ebd79193bab2aa21520d5ed3b0ee0c6decdbe94d8ff221c02e"
   },
   {
    "@id": "docs/completion_matrix.json",
    "@type": "File",
-   "contentSize": "256347",
+   "contentSize": "256500",
    "description": "the completion matrix",
    "name": "completion_matrix.json",
-   "sha256": "8642a701a0abcd0736dcadf957c7e03a11019940f08da1f558c6939b05bff41e"
+   "sha256": "39c4bde4a3b3432afdaf6af486fa9c83275150c24bf81352d2bb289309f79009"
   },
   {
    "@id": "docs/equivalence_contracts.json",
    "@type": "File",
-   "contentSize": "4349",
+   "contentSize": "4579",
    "description": "scientific equivalence contracts by model output",
    "name": "equivalence_contracts.json",
-   "sha256": "baa94612ae820ba4de5c07c1431c52a65667a6507de789c937c894d4a6aa9b13"
+   "sha256": "b1c2415e1004fe4197c6740f185e87f366d57e258ccbf4a3508904c220611715"
   },
   {
    "@id": "docs/harness_contract.json",
@@ -177,10 +177,10 @@
   {
    "@id": "docs/harness_status.json",
    "@type": "File",
-   "contentSize": "19909",
+   "contentSize": "20081",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "00fb410106676072a1bdea5abb85be8bee8af6a52cf7ea3183a7f7764db4ff6e"
+   "sha256": "da608550f1c2feed94f08cbdd8c2dc3c45d09a64fb98e2b57aed79aab5593b67"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -204,7 +204,7 @@
    "contentSize": "2935",
    "description": "the repository content audit of the current tree",
    "name": "repo_content_audit.json",
-   "sha256": "42e8da009be93c6534b2913d47e1f1aec79cb11a4d284d19efe195e05a10ac51"
+   "sha256": "c99c4fea80c5f0be4a22831dd0306935cfcd2193b708f8d7673cb33c24f501e8"
   },
   {
    "@id": "docs/repository_inventory.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "131131",
+   "contentSize": "132021",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"

@@ -597,7 +597,7 @@ def service(*, service_id: str, hosts, operations, quota_per_task: int,
                 f"service {service_id!r}: operations must be "
                 f"ServiceOperation, got {op!r}")
         method = _lower_str(op.method, "method", fold=False).upper()
-        if not op.path.startswith("/"):
+        if not isinstance(op.path, str) or not op.path.startswith("/"):
             raise NetworkError(
                 f"service {service_id!r}: operation path {op.path!r} must "
                 "start with '/'; a relative prefix matches by accident")

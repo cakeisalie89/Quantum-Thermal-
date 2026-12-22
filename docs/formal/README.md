@@ -101,6 +101,18 @@ kill every one of them.
   (`apply_invalidation`) that a crash cuts short is reported by the audit, not
   finished. The model covers the task-origin protocol only.
 
+- **The model's re-verification is wider than the store's.**
+  `Invalidation.tla` lets any STALE record be verified again, and its
+  comment says that nothing in the store asks about its origin. The store
+  does ask, of a scientific result: admission refuses one whose own run or
+  check no longer stands VERIFIED. It asks nothing about what a record
+  depends on, so a record that rested on the withdrawn one can be verified
+  again, and the next settle makes it STALE again
+  (`tests/test_scientific_invalidation.py`). The model assumes less of the
+  store than it does, which is the safe side. The comment is left as it was
+  checked: the record names each specification's digest, and an edited one
+  has to be run again (AUD-213).
+
 The deterministic simulations (Assurance A, `tests/test_simulation_*.py`)
 found a real defect before any of this ran. The gateway's dispatch writer
 checked a copy of the dispatch rule that left out "already dispatched", so a

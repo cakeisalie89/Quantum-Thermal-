@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_substrate.canonical import digest_bytes  # noqa: E402
-from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.events import ChainBroken, EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
     ACT_TASK_TRANSITION, SUBMITTER_ID, VERIFIER_ID, WORKER_ID,
@@ -342,7 +342,7 @@ def test_the_projection_refuses_a_broken_log(gov):
     rec["payload"]["note"] = "tampered"
     lines[1] = json.dumps(rec, sort_keys=True, separators=(",", ":"))
     gov.log.path.write_text("\n".join(lines) + "\n")
-    with pytest.raises(Exception):
+    with pytest.raises(ChainBroken, match="seq 1: .*record was altered"):
         gov.projection().get(run.task_id)
 
 

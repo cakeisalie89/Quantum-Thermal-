@@ -6,7 +6,7 @@
    "id": "filesystem",
    "enforcement": "KERNEL",
    "mechanism": "A Landlock ruleset applied inside the tool's namespaces by agent_substrate/_ns_init.py: reads only the interpreter, its packages and the granted read paths; writes only the ToolSpec's writable scope. confine='high_assurance' refuses to run the tool where Landlock cannot be applied; 'research' runs unconfined and records why.",
-   "does_not_cover": "Landlock does not restrict every operation (ioctl, some metadata); it constrains paths, not what a granted path contains. There is no mount namespace: the tool sees the host's filesystem tree, restricted.",
+   "does_not_cover": "The mode, owner, times and extended attributes of a file: no Landlock restricts them, and a tool can change them on any file its user owns, inside its scope or not. Truncation by path before Linux 6.2 (Landlock ABI 3): high_assurance refuses to run a tool there, and research records the gap. ioctl on anything but a device, and what a granted path contains. There is no mount namespace: the tool sees the host's filesystem tree, restricted.",
    "deployment_requirement": "RUN-3: the deployment runs tools/confinement_probe.py under its own identity and attests the result."
   },
   {

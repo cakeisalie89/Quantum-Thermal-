@@ -9,6 +9,12 @@ root the operator names, outside the repository, never from the environment.
 PROTOCOL. One JSON object on stdin, ``{"request", "attempt", "prompt_b64"}``,
 and one on stdout, ``{"status", "body_b64", "usage", "claimed", "error"}``.
 
+BOUND. The wall clock and the output cap are the gateway's, and it kills this
+process past either. A gateway that ended first keeps neither, and left a
+worker holding the credential with nothing to end it (AUD-220). So the worker
+is told which process started it: the kernel kills it when that one ends, and
+a worker whose parent is already another reads nothing.
+
 MODES.
 
 ``live``
@@ -25,14 +31,28 @@ from __future__ import annotations
 
 import argparse
 import base64
+import ctypes
 import json
 import os
+import signal
 import stat
 import sys
 import time
 
 MAX_SECRET_BYTES = 64 * 1024
 EXIT_BLOCKED = 3
+EXIT_PARENT_GONE = 4
+PR_SET_PDEATHSIG = 1
+
+
+def _end_with(parent: int) -> bool:
+    """Have the kernel kill this process when the one that started it ends.
+    False when that one had already ended, or the kernel would not."""
+    prctl = getattr(ctypes.CDLL(None), "prctl", None)
+    if prctl is not None and prctl(
+            PR_SET_PDEATHSIG, int(signal.SIGKILL), 0, 0, 0) != 0:
+        return False
+    return os.getppid() == parent
 
 
 def _read_secret(root: str, secret_id: str) -> str:
@@ -61,10 +81,13 @@ def _reply(status: str, body: bytes = b"", usage=None, claimed=None,
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", required=True, choices=("live", "fixture"))
+    ap.add_argument("--parent", required=True, type=int)
     ap.add_argument("--secret-root")
     ap.add_argument("--secret-id")
     ap.add_argument("--fixture")
     args = ap.parse_args(argv)
+    if not _end_with(args.parent):
+        return EXIT_PARENT_GONE
     msg = json.loads(sys.stdin.read())
     if args.mode == "live":
         _reply("ERROR", error="EXTERNALLY_BLOCKED: no provider has been "

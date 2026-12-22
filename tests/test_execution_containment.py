@@ -23,8 +23,9 @@ unprivileged namespaces, the isolated cases are SKIPPED with that reason:
 kernel containment is then a deployment requirement, not a property of
 this code.
 
-NOT CONTAINED HERE, stated as tests so it cannot be forgotten: filesystem
-reads (no mount namespace or LSM policy), and GPU or disk-space quotas.
+Filesystem reads were not contained when this was written; since D-2026-157
+Landlock refuses them (below, and tests/test_filesystem_confinement.py). NOT
+CONTAINED: GPU and disk-space quotas.
 """
 from __future__ import annotations
 
@@ -262,7 +263,7 @@ def test_the_callers_environment_does_not_reach_the_tool(tmp_path,
     assert "do-not-leak" not in r.stdout_excerpt
 
 
-# ---- not contained here: stated so it is not forgotten ---------------------------
+# ---- the filesystem: refused by the kernel since D-2026-157 ----------------------
 
 def test_filesystem_reads_outside_the_grant_are_refused(tmp_path):
     """Finding R-3, measured at b9b2187: a tool read /etc/hostname and

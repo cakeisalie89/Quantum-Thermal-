@@ -16,8 +16,8 @@
   {
    "name": "RS2_a_withdrawn_hypothesis_can_be_built_on",
    "path": "agent_substrate/research.py",
-   "find": "            if not self.current(dep):\n                raise ResearchError(\n                    f\"seq {ev.seq}: {hid!r} depends on",
-   "replace": "            if False:\n                raise ResearchError(\n                    f\"seq {ev.seq}: {hid!r} depends on",
+   "find": "            if not self.current(_key(dep, \"hypothesis.depends_on\")):\n",
+   "replace": "            if False:\n",
    "rationale": "a retraction would be undone by citing what it retracted"
   },
   {
@@ -282,8 +282,8 @@
   {
    "name": "RS26_assignees_are_not_checked",
    "path": "agent_substrate/research.py",
-   "find": "            if not isinstance(who, list) or not who or \\\n                    len(set(who)) != len(who):",
-   "replace": "            if False:",
+   "find": "            if not isinstance(who, list) or not who or \\\n                    len({_id(a, \"objective.assignees\") for a in who}) \\\n                    != len(who):\n",
+   "replace": "            if False:\n",
    "rationale": "E: an objective is assigned to an empty or repeated list"
   },
   {
@@ -401,8 +401,8 @@
   {
    "name": "RS37_a_step_is_recorded_twice",
    "path": "agent_substrate/research.py",
-   "find": "        if isinstance(n, bool) or n != len(steps) + 1:\n",
-   "replace": "        if isinstance(n, bool) or n > len(steps) + 1:\n",
+   "find": "        if n != len(steps) + 1:\n",
+   "replace": "        if n > len(steps) + 1:\n",
    "rationale": "AUD-199. a second record of a step replaces the first, and what the step did is whichever came last"
   },
   {

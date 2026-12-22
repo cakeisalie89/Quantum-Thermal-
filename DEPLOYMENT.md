@@ -136,14 +136,22 @@ Everything else is refused by the kernel when it is opened. That includes
 the host's configuration, other users' files, other mounts, and a symbolic
 link from inside the scope to outside it.
 
-The init then tries to open a probe path that nothing grants. If the open
-succeeds, the confinement is not in force, whatever the ruleset said.
+The init then tries to open a probe path that nothing grants, and to
+truncate it to the length it has. If either succeeds, the confinement is not
+in force, whatever the ruleset said.
+
+Landlock leaves two kinds of change open. Truncating a file by its path is
+restricted only since Linux 6.2 (Landlock ABI 3). A file's mode, owner,
+times and extended attributes are restricted by no version: a tool can
+change them on any file its user owns.
 
 `Limits.confine` chooses what happens when confinement cannot be put in
-force: no namespaces, no Landlock, or a probe that opened.
+force: no namespaces, no Landlock, a kernel that does not restrict
+truncation, or a probe that opened.
 
 * `research` (the default) runs the tool and records it as unconfined, with
-  the reason.
+  the reason. Where only truncation is open, the record says that beside the
+  confinement it got.
 * `high_assurance` does not run the tool.
 
 Neither mode downgrades without saying so in

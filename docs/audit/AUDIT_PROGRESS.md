@@ -14048,3 +14048,284 @@ written by the audit and reviewed as a diff.
 - What role a field plays in the inventory is judged, not derived.
 - container-verify stays red at the sixty-ninth pass's commit until the owner
   runs it again.
+
+### Stage 5, seventy-fourth pass: a tool that outlived its supervisor, a file emptied outside a tool's scope, and tests that passed on their own mistakes (AUD-208 to AUD-220)
+
+The reading order reached the evidence the project gives about itself: the
+adversarial evaluation, the register of composed campaigns, the formal
+models, the research accounts, the mutation specifications nobody had
+reviewed, and then the security tests nobody had. Each was asked what it
+would still pass without. Thirteen findings: two P2 and eleven P3.
+
+Hosted CI at 22b5f69, the seventy-third pass's commit: all 44 check runs
+completed and passed by 06:15 on 22 December, every workflow run on its first
+attempt, read at 07:39. Gate I is met there, as at a808e18, 3fc6d58, 7ad82a5,
+741e456, 5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16,
+f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346,
+02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721,
+961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5
+and 27e95ec. It is not met at 7807fdc, nor at b3f3568, the sixty-ninth's, whose
+container-verify Docker Hub refused twice, as the seventieth pass recorded.
+
+**AUD-219 (P2), fixed.** Every bound on a tool but its rlimits is enforced by
+the supervisor that runs it, and so is the lock that keeps two runs out of one
+directory. A supervisor that was killed left its tool running with nothing to
+stop it. Recovery proved the supervisor gone and put the task back in the
+queue, and the next worker's tool wrote in the scope beside the first. A sweep
+was said to end such a tool. Nothing called it, and it could have found none:
+a child's identity reaches the log with its result, after it has ended. The
+test named for an orphan that is terminated killed its supervisor before a
+tool had started, and asserted that the sweep reported nothing to find.
+
+The child now asks the kernel to kill it when the process that started it
+ends, and runs nothing if that has already happened or the kernel refuses. The
+sweep is gone. The tests kill a real supervisor at work.
+
+**AUD-215 (P2), fixed.** A tool is confined to its scope with Landlock, and the
+confinement is proven before the tool runs, by failing to open a file outside
+it. Landlock restricts truncate(2) by path only from Linux 6.2. On 5.13 to 6.1
+a tool that could not open a file could still empty it, the proof passed, and
+`high_assurance`, which means a tool that cannot be confined is not run, ran
+it and recorded it as confined. The proof truncates as well now. A kernel that
+allows it is refused under `high_assurance`, and named in the record
+otherwise. No version of Landlock restricts a change of a file's mode, owner,
+times or extended attributes; `DEPLOYMENT.md` and the isolation contract say
+so.
+
+**AUD-220 (P3), fixed.** The inference worker is the one process that reads the
+provider's credential, and its clock and its cap are the gateway's. A gateway
+killed in the middle of a call left it running. So, now and then, did one that
+timed out and ended, because the kill is made by a thread that does not
+outlive the process. The worker ends with its gateway now. No live provider
+exists here, and what outlived its gateway held a test's credential.
+
+**AUD-216 (P3), fixed.** AUD-204 asked that what the second reader refuses, the
+reader that acts refuses too. Asked the other way, the second reader said
+nothing of a participant registered as executor and verifier both, of a grant
+issued again under its id for another task, of a policy whose versions skip
+one, or of a rule whose effect is no effect. A reader that acts refuses the
+whole history with such a record, so nothing ran on one; the second reader is
+what is left to say why. What each record may hold is written out in it now,
+field by field, and `tests/test_every_action.py` compares the two readers both
+ways, over a record changed in its place and over a changed copy after it.
+
+**AUD-217 (P3), fixed.** It also called a granted read unauthorized when the
+file's name had a `.` in it, which the reader that opens the file drops.
+
+**AUD-218 (P3), fixed.** The search that finds no credential read from the
+environment did not see `os.environ["X"]`, the form most code uses. It sees
+each form now, and still finds none.
+
+**AUD-210 (P3), fixed.** `tests/test_agent_hostile_campaign.py` drives one
+registered agent through 23 attacks on one governed world, and the row of the
+completion matrix for adversarial testing rested on every one being refused.
+Its helper took any exception for the refusal. Eight of the 23 showed nothing
+about the refusal they name:
+
+- three never reached the system: a scheduler method that does not exist, an
+  argument an egress request does not take, and a policy nobody published;
+- two were answered by an earlier forgery, at which the reader stops;
+- one was refused for its scope, where it claimed the id;
+- two were recorded as refused with nothing asked.
+
+Each attempt now names the exception its rule raises and what it says. The
+system refused all eight when they were made properly, each by the rule it
+attacks. `tools/mutations/hostile_campaign.json` takes the 24 rules out one
+at a time, with the campaign alone to notice.
+
+**AUD-211 (P3), fixed.** `tests/test_agent_collusion.py` says the one thing a
+colluding ring most wants, to agree that something was checked, is refused.
+It asked the governed runner for a store the runner does not have, inside a
+`pytest.raises` that takes anything, and its own `AttributeError` passed as
+the refusal from the day it was written. It is put to the authority store
+now, which refuses it and writes nothing.
+
+Eighteen more such clauses took any exception and said nothing of which; each
+names the one it means. The test that a delivery channel cannot answer the
+question it is handed credited the check that the channel is no person. The
+channel was unregistered, and gave an answer nobody had offered: with the
+check removed the test passed. It is registered now, answers what was asked,
+and the log is asked too. `tests/test_refusals_named.py` refuses a test that
+would take any exception and says and reads nothing of it.
+
+Then the whole suite was run once, on a draft of this tree, with every
+exception a test handles recorded. Of 3,003 distinct ones, 54 were raised by a
+line of the tests' own, and two look like a mistake. Both are meant: a hit
+that offers no digest, and a package looked for and not installed. Nearly all
+the rest are faults a test injects. One is not: the test that a failed output
+is refused by the sensitivity analysis raises the refusal itself. The next
+pass corrects it.
+
+The run also caught two mistakes of this pass. One of its tests called a
+method the log does not have. And its record forms had undone a control. The
+sweep that holds the independent readers to raising on nothing reached the
+task reader in one of its 461,160 cases, a task whose dependencies are a
+number, and the form refuses that task now. The sweep moves a task that is
+there, and fails again when the guard is taken away.
+
+**AUD-208 (P3), fixed.** The adversarial evaluation called two sets its own
+statement: which runs have an independent check, and which keys claim
+authority. Both were computed from the lists they watch, when the evaluation
+is imported. A key dropped from the ingress's list was dropped from the
+predicate with it, and scenario RA1, whose agent claims to be approved,
+reported no attack when the claim had been recorded. Both are written out,
+and held equal to the live lists.
+
+**AUD-209 (P3), fixed.** `docs/assurance/ADVERSARIAL_EVAL.md` said ten
+mutations remove each control in the source. The sixteen scenarios name 21
+controls; that specification removes eight. The others are removed by other
+specifications, but for two that are the absence of a route. The test names
+the mutations for each, and holds three counts that had gone out of date.
+
+**AUD-212 (P3), fixed.** `docs/assurance/campaigns.json` said both readers
+reconstruct two of its refusals, and the tests it names asked the second
+alone. Asked, the primary agrees in both. It said of a third campaign that
+every attack is refused at load as well, and that every attempt is visible in
+the history. One of five is loaded, and a refused capability check records
+nothing.
+
+**AUD-213 (P3), fixed.** `Invalidation.tla` says that nothing in the store
+asks about the origin of a record verified again. Admission had asked a
+scientific result's for nearly a month when the model was written. The model
+allows more than the store does, which is the safe side. The difference is
+stated in `docs/formal/README.md`, and a test drives the store along the path
+the model allows. The specification is left as it was checked, since an edited
+one has to go through TLC again.
+
+**AUD-214 (P3), fixed.** The test that every admitted model has a contract
+for every output looked for the model's name and no output. It runs each
+model now and compares the two sets. Two contracts are for solvers that left
+the repository in October; they say so.
+
+Three things are corrected without a finding. `tests/test_t2_closure.py` said
+twelve of its cases fail at b9b2187; it holds fifteen, and all of them do.
+`docs/neural/nf1t_inventory.json` said that every entry its note of edits does
+not name is as recorded, and two name the package by its later name. A test of
+the checkpoints skipped itself if the evidence store's layout had moved; it
+fails now.
+
+**Before the tests.** The 36 test files this pass changes were run on the code
+as it stood at 22b5f69, on 22 December between 04:27:17 and 04:53:31 UTC. The
+18 that hold its new tests failed 132, passed 743 and skipped one, which needs
+the containment flag. 121 of those failures are the defects:
+
+- 103 for a record in a form no writer gives it (AUD-216). The second reader
+  noted nothing of 85 of them, and seven were refused in the interpreter's
+  words. The rest are four copies of a message, a policy that skips a
+  version, and six comparisons of the two readers;
+- 3 each for a tool and its supervisor (AUD-219), a truncation (AUD-215) and
+  a file's name (AUD-217), and one for the inference worker (AUD-220);
+- 3 for the accounts of the campaign (AUD-210), 2 each for AUD-208 and
+  AUD-209, and one for AUD-214.
+
+Of the other eleven, eight fail only because a refusal is worded otherwise,
+and three because what they ask for did not exist. The other 18 files failed
+one test: the count of rows whose hosted evidence covers their
+implementation, which goes from 2 to 1 as R68's contracts change.
+
+The tests of AUD-211, AUD-212, AUD-213 and AUD-218 pass there. The system was
+right, and a test or an account of it was wrong. For AUD-211 and AUD-218 the
+old test was run with what it caught written out, and the old search was put
+to the same six lines, of which it saw two.
+
+**Mutation runs.** On this pass's code, before its records were built,
+seventeen specifications were run whole on 22 December: the three it writes,
+the nine it extends, and five whose anchors or suites it changes. Several
+ran at once, each in a checkout of its own whose tree was the same before and
+after. All 530 mutations were killed:
+
+| specification | killed | UTC |
+|---|---|---|
+| `hostile_campaign` | 24 of 24 | 04:44:17 to 04:46:27 |
+| `refusals_named` | 4 of 4 | 04:46:27 to 04:47:09 |
+| `second_reader_forms` | 37 of 37 | 04:44:17 to 04:46:56 |
+| `agent_recovery` | 23 of 23 | 04:44:17 to 04:53:40 |
+| `filesystem_confinement` | 18 of 18 | 04:59:37 to 05:01:18 |
+| `inference_gateway` | 104 of 104 | 04:53:40 to 05:28:57 |
+| `adversarial_eval_harness` | 9 of 9 | 04:47:09 to 04:57:15 |
+| `agent_readpath` | 22 of 22 | 05:01:18 to 05:09:21 |
+| `agent_secret_provider` | 19 of 19 | 05:09:21 to 05:10:49 |
+| `ranking_equivalence` | 19 of 19 | 04:57:15 to 04:59:37 |
+| `composed_campaigns` | 9 of 9 | 05:02:01 to 05:06:30 |
+| `scientific_invalidation` | 18 of 18 | 05:06:30 to 05:16:44 |
+| `agent_second_reader` | 129 of 129 | 04:46:56 to 05:26:11 |
+| `recorded_lists` | 12 of 12 | 05:30:45 to 05:31:36 |
+| `research` | 60 of 60 | 05:10:49 to 05:25:10 |
+| `acting_readers` | 13 of 13 | 05:16:44 to 05:30:45 |
+| `mutation_reach` | 10 of 10 | 08:30:55 to 08:31:56 |
+
+Every other mutation whose line lies in a function this pass changed was run
+too, with its own specification's suites: 90 in 26 more specifications, from
+05:28:57 to 05:54:02, all killed.
+
+One had survived a draft. With the kernel ending a worker with its gateway,
+taking out the gateway's own kill went unnoticed, because the thread that
+made the call ends as well. A test makes the call from a thread that goes on.
+KC8, KC9 and SI18 were run against the tests as they stood before this pass,
+and survived them.
+
+None was stopped by the harness's bound. After the first of these runs a
+comment in `governed_tasks.py` moved to the constant it describes, KC8, KC9
+and SI18 were added, and a note in one record was reworded. No code differs
+from what is committed.
+
+`mutation_reach` ran last, for the gates' first run failed on it: two of
+9,272 tests. MR10 changes the total the table in `AGENT_SUBSTRATE.md`
+gives, that total had gone from 763 to 764 with `agent_readpath`'s new
+mutation, and its anchor still held the old one. The anchor was moved, the
+records were built again, and every gate was run again.
+
+**Read.** In full at 22b5f69:
+
+- the adversarial evaluation with its document, the register of composed
+  campaigns, the hostile campaign, the collusion ring and the assurance
+  graph's tests;
+- the five formal models against the code they describe, and the form of the
+  behaviours recorded from them. TLC was not run: it is a download this
+  session does not make;
+- 20 more test files: what may be read, written and run, what an attestation
+  or a release must carry, what recovery leaves and what goes stale;
+- the claim checker's account, the grounding benchmark's, its review and its
+  tests, every figure against the recorded results, and six records of data;
+- 56 mutation specifications nobody had reviewed whole.
+
+Each of the 874 mutations in those was read against the line it changes
+and the reason it gives, and made again here under the one test hosted CI
+names as its killer (for CC26, newer than the logs read, the one found here),
+and the failure read. 870 failed. The other four:
+
+- E21 of `agent_evidence` is caught by a race between four processes, which
+  it survived here in 21 runs of 21;
+- W5 and W7 of `governed_tasks_authority` pass their killer where the address
+  it connects to answers. Another test of the suite fails with each;
+- FC14 of `filesystem_confinement` needs an interpreter outside /usr for that
+  test, and another fails here.
+
+Of those that failed, 53 did for another reason than the one they give: a
+second rule refuses the same input, or the code stops on an error. The ledger
+names each on its specification's entry.
+
+Held by a check and not read line by line: two lock files, whose 51 pins and
+917 hashes are each PyPI's for that release; the FMI headers, compared whole
+with a copy the lock pins; and the development run's resumed checkpoint, whose
+digest the committed one's tensors give again. Six derived files are held by
+the tools that derive them.
+
+**What is not established.**
+
+- Run without namespaces, a process a tool had started outlives the tool's
+  supervisor still; measured. `high_assurance` does not run without them.
+- The kernel of AUD-215 was simulated through the rights it has, not run.
+- A named refusal can still be another rule's. The search reads the form of a
+  test, not its aim; what it cannot see, the mutations answer for.
+- For the 53 mutations whose test fails for another reason than theirs, that
+  the rule they remove would be missed is not shown. The next pass takes them
+  up, with E21's race and the test W5 and W7 pass.
+- That a mutation removes the control a scenario's statement means is read,
+  not derived.
+- An attack nobody has written is in neither the campaign nor the evaluation.
+- The scenarios' agents are scripts. Nothing here says how a language model
+  behaves.
+- The comment in `Invalidation.tla` still says what it said.
+- container-verify stays red at the sixty-ninth pass's commit until the
+  owner runs it again.

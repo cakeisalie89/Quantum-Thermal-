@@ -43,13 +43,17 @@ import test_inference_gateway as G  # noqa: E402
 
 from agent_substrate import authority as A  # noqa: E402
 from agent_substrate import inference as I  # noqa: E402
-from agent_substrate.authority import Role, State  # noqa: E402
+from agent_substrate.authority import (  # noqa: E402
+    Role, State, TransitionError,
+)
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.invalidation import INVALIDATABLE, plan_from  # noqa: E402
 from agent_substrate.policy import (Effect, PolicyStore, document,  # noqa: E402
                                     rule)
 from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
-from agent_substrate.store import AuthorityStore  # noqa: E402
+from agent_substrate.store import (  # noqa: E402
+    AuthorityStore, StoreError,
+)
 
 _spec = importlib.util.spec_from_file_location(
     "formal_check", ROOT / "tools" / "formal_check.py")
@@ -264,6 +268,16 @@ def test_authority_behaviours_of_the_model_are_the_store_s(tmp_path, trace):
     assert reconstruct_subsystems(w.log).anomalies == []
 
 
+#: What the store says to each broken variant's step: the rule it dropped.
+#: Any exception was taken for the refusal, and one of them is this file's
+#: own, for an action it does not map (AUD-211).
+_STORE_REFUSES = {
+    "self_verify": "I4: 'a1' proposed r and may not also perform",
+    "review_promotes": "no edge UNDER_REVIEW -> PROMOTED",
+    "withdrawn_policy": "policy 'promote' was withdrawn",
+}
+
+
 @pytest.mark.parametrize("row", _negative("AuthorityPromotion"),
                          ids=lambda r: r["variant"])
 def test_the_store_refuses_each_broken_variant_s_counterexample(tmp_path,
@@ -272,7 +286,8 @@ def test_the_store_refuses_each_broken_variant_s_counterexample(tmp_path,
     for i, st in enumerate(row["trace"][1:], 1):
         try:
             w.step(st["last"])
-        except Exception:                      # noqa: BLE001 - any refusal
+        except (StoreError, TransitionError) as exc:
+            assert _STORE_REFUSES[row["variant"]] in str(exc)
             assert w.state() == row["trace"][i - 1]["state"]
             return
     pytest.fail(f"{row['variant']}: the store let the whole counterexample "
