@@ -94,7 +94,7 @@
       "path": "scientific/models/surface_adsorption.py",
       "find": "    nonfinite = sum(1 for v in values if not math.isfinite(v))\n",
       "replace": "    nonfinite = 0\n",
-      "rationale": "accept NaN: a non-finite inventory is published as a result"
+      "rationale": "a non-finite inventory ends the run in an exception, where every output should say FAILED"
     },
     {
       "name": "SA14_the_closed_form_spans_one_window",

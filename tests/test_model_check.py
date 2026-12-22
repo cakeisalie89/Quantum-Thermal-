@@ -88,22 +88,25 @@ def test_a_direct_edge_into_promoted_is_caught(mc):
     assert any("I1" in p for p in problems), problems
 
 
-def test_a_route_to_promotion_that_skips_review_is_caught(mc):
+@pytest.mark.parametrize("src, says", [
+    (A.State.PROPOSED, "without ever being UNDER_REVIEW"),
+    (A.State.STALE, "I3: a path from STALE reaches PROMOTED without "
+                    "UNDER_REVIEW")])
+def test_a_route_to_promotion_that_skips_review_is_caught(mc, src, says):
     """The part no edge check can see, and the reason the search is over
     paths.
 
-    A STALE -> VERIFIED edge satisfies every edge-level rule: PROMOTED is
-    still entered only from VERIFIED, terminality is intact, the evidence is
-    there. What it does is let a record that was invalidated become
-    canonical again without anybody looking at it, and only a path notices.
+    An edge straight into VERIFIED satisfies every edge-level rule: PROMOTED
+    is still entered only from VERIFIED, terminality is intact, the evidence
+    is there. From PROPOSED it makes canonical a record nobody looked at;
+    from STALE, one that was invalidated. Only a path notices either.
     """
     graph = mc.authority_graph()
-    graph[(A.State.PROPOSED, A.State.VERIFIED)] = [
+    graph[(src, A.State.VERIFIED)] = [
         {"role": A.Role.VERIFIER, "same_actor": False,
          "evidence": frozenset({"verification_report"})}]
     problems = mc.check_authority(graph)
-    assert any("without ever being UNDER_REVIEW" in p
-               for p in problems), problems
+    assert problems and all(says in p for p in problems), problems
     assert not any(p.startswith("I1:") for p in problems), (
         "this must be caught by the PATH check and not by an edge check, or "
         "it is not testing what it says: " + str(problems))
@@ -177,17 +180,32 @@ def test_an_unreachable_state_is_caught(mc):
                for p in problems), problems
 
 
-def test_an_empty_graph_is_a_failure_and_not_a_clean_sheet():
+@pytest.mark.parametrize("which, check, says", [
+    ("authority_graph", "check_authority", "authority transition(s)"),
+    ("scheduler_graph", "check_scheduler", "scheduler transition(s)")])
+def test_a_graph_that_lost_an_edge_is_a_failure_and_not_a_clean_sheet(
+        mc, monkeypatch, capsys, which, check, says):
     """THE anti-vacuity check.
 
-    Every invariant is "no path does X", and no path does anything in an
-    empty graph. A derivation that stopped reaching the gate would otherwise
-    report the best result in the file.
+    Every invariant is "no path does X", and a graph with fewer edges has
+    fewer paths. An empty one is seen by its unreachable states; one that
+    lost an edge with another way round is not, and a derivation that
+    stopped reaching the gate there would report the best result in the
+    file. The tool is run on such a graph, and on the whole one.
     """
-    src = TOOL.read_text(encoding="utf-8")
-    assert "would otherwise report a clean sheet" in src
-    assert "if len(auth) < len(A.EDGES):" in src
-    assert "if len(sched) < len(S.EDGES):" in src
+    whole = getattr(mc, which)()
+    lost = next(g for e in whole
+                if not getattr(mc, check)(
+                    g := {k: v for k, v in whole.items() if k != e}))
+    monkeypatch.setattr(sys, "argv", [str(TOOL)])
+    monkeypatch.setattr(mc, which, lambda: lost)
+    assert mc.main() == 1
+    out = capsys.readouterr().out
+    assert f"derived only {len(lost)} {says}" in out, out
+    assert "every path invariant holds" not in out
+    monkeypatch.setattr(mc, which, lambda: whole)
+    assert mc.main() == 0
+    assert "every path invariant holds" in capsys.readouterr().out
 
 
 def test_the_path_search_refuses_a_truncated_answer(mc):

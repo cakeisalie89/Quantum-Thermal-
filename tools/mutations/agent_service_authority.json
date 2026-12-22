@@ -27,8 +27,8 @@
     {
       "name": "V4_a_refused_call_spends_the_budget",
       "path": "agent_substrate/netauth.py",
-      "find": "            if self._held_request(ev) and p[\"service_id\"]:",
-      "replace": "            self._held_request(ev)\n            if p[\"service_id\"]:",
+      "find": "            spends = self._held_request(ev)\n",
+      "replace": "            self._held_request(ev)\n            spends = True\n",
       "rationale": "a mistake costs a task the calls it never made, and a caller that gets the path wrong once loses its whole budget"
     },
     {

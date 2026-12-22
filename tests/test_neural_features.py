@@ -142,6 +142,17 @@ def test_a_missing_value_is_explicit_and_carries_no_number():
     assert np.all(tk["values"][0, j] == 0)
 
 
+def test_infinity_is_refused_where_no_bound_would_refuse_it():
+    s = F.FeatureSchema("open", (F.FeatureSpec("a", "K"),),
+                        (F.TargetSpec("y", "1"),))
+    n = F.Normalization.fit(s, [{"a": 0.0}, {"a": 1.0}],
+                            [{"y": 0.0}, {"y": 1.0}], split_digest="0" * 64)
+    F.tokenize(s, n, [{"a": 1e300}])                                # control
+    for bad in (float("inf"), -float("inf")):
+        with pytest.raises(F.MalformedInput, match="not a finite value"):
+            F.tokenize(s, n, [{"a": bad}])
+
+
 def test_missing_where_the_schema_requires_a_value_is_refused():
     with pytest.raises(F.SchemaMismatch, match="required"):
         F.tokenize(SCHEMA, norm(), [rec(t=None)])
@@ -260,9 +271,9 @@ def test_a_violation_is_recorded_and_the_prediction_is_not_touched():
               "sticking": 0.5}
     pred = {"admitted_fluence": 1e17, "final_coverage": 1.2,
             "final_inventory": 2e18, "impingement_flux": float("nan")}
-    snapshot = dict(pred)
+    snapshot = {k: repr(v) for k, v in pred.items()}    # NaN equals no NaN
     rep = C.evaluate(cons, [("s1", inputs, pred)])
-    assert pred == snapshot or math.isnan(pred["impingement_flux"])
+    assert {k: repr(v) for k, v in pred.items()} == snapshot
     got = {k: v["violations"] for k, v in rep["constraints"].items()}
     assert got["coverage_bounded"] == 1
     assert got["inventory_within_capacity"] == 1

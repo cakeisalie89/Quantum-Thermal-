@@ -750,10 +750,13 @@ class SecretStore(DecidedWriter):
         self._set_fold_anchor(report)
         return self
 
-    def apply(self, ev) -> bool:
-        """Fold one event in. True when it was a secret-grant event."""
-        self._folded(ev)
-        if self._role_view is not None and ev.action in ROLE_ACTIONS:
+    def apply(self, ev, *, commit: bool = True) -> bool:
+        """Fold one event in. True when it was a secret-grant event. Without
+        ``commit`` it is judged and nothing is folded."""
+        if commit:
+            self._folded(ev)
+        if (commit and self._role_view is not None
+                and ev.action in ROLE_ACTIONS):
             try:
                 self._role_view.fold(ev)
             except RoleError as exc:
@@ -774,6 +777,8 @@ class SecretStore(DecidedWriter):
                     f"{desc!r}, and was provisioned from {first!r}; one id "
                     "resolving to two credentials is two secrets under one "
                     "name")
+            if not commit:
+                return False
             self._provisioned.setdefault(sid, desc)
             self._at_seq = max(self._at_seq, ev.seq)
             return False
@@ -781,7 +786,8 @@ class SecretStore(DecidedWriter):
             why = actions.unknown_refusal(ev)
             if why is not None:
                 raise SecretError(why)
-            self._at_seq = max(self._at_seq, ev.seq)
+            if commit:
+                self._at_seq = max(self._at_seq, ev.seq)
             return False
         p = ev.payload
         if p.get("revoke"):
@@ -797,6 +803,8 @@ class SecretStore(DecidedWriter):
                     f"{gid!r}, granted by {granter!r}. A grant is withdrawn "
                     "by whoever made it -- checked HERE now, and not only by "
                     "the independent reader")
+            if not commit:
+                return True
             self._revoked.add(gid)
             self._at_seq = ev.seq
             return True
@@ -818,7 +826,8 @@ class SecretStore(DecidedWriter):
                     f"seq {ev.seq}: secret grant {g.grant_id!r} is issued "
                     "again with different terms; the grant in force would be "
                     "replaced by one nobody reviewed")
-            self._at_seq = ev.seq
+            if commit:
+                self._at_seq = ev.seq
             return True
         if g.issued_seq != ev.seq:
             # WHERE a grant starts is the log's to say. One appended at seq
@@ -834,6 +843,8 @@ class SecretStore(DecidedWriter):
                 raise SecretError(
                     f"seq {ev.seq}: {ev.actor!r} issued secret grant "
                     f"{g.grant_id!r}: {refusal[0]}: {refusal[1]}")
+        if not commit:
+            return True
         self._grants[g.grant_id] = g
         self._granted_by[g.grant_id] = ev.actor
         self._at_seq = ev.seq
@@ -891,8 +902,14 @@ class SecretStore(DecidedWriter):
         _check_secret_bytes(secret_id, buf)
         self._values[secret_id] = buf
         if self.log is not None:
-            desc = provider.describe()
+            # Whatever keeps the record from being written, the value goes.
+            # Only a SecretError dropped it: one whose record the log refused
+            # or could not write stayed in this process, usable under any
+            # grant for its id with nothing recorded of where it came from,
+            # and was refused as already registered when it was asked for
+            # again (AUD-230).
             try:
+                desc = provider.describe()
                 # The description is about to be written to the log, and the
                 # redactor can only answer this question with the value in
                 # hand -- so the value is registered first and dropped again
@@ -900,7 +917,7 @@ class SecretStore(DecidedWriter):
                 # the credential is not hypothetical: a URL with the token
                 # in it is the ordinary way people configure these.
                 self.assert_clean(desc, what="provider description")
-            except SecretError:
+            except BaseException:
                 self.forget(secret_id)
                 raise
 
@@ -919,7 +936,7 @@ class SecretStore(DecidedWriter):
 
             try:
                 self._append_decided(decide)
-            except SecretError:
+            except BaseException:
                 self.forget(secret_id)
                 raise
         return SecretRef(secret_id)

@@ -176,8 +176,8 @@
     {
       "name": "G25_a_grant_may_be_revoked_by_anyone",
       "path": "agent_substrate/capability.py",
-      "find": "            self._authorize_revoke(ev, cap_id)\n            self._revoked.add(cap_id)",
-      "replace": "            self._revoked.add(cap_id)",
+      "find": "            self._authorize_revoke(ev, cap_id)\n            if not commit:\n",
+      "replace": "            if not commit:\n",
       "rationale": "minting was guarded and withdrawing was not, so one appended line takes away authority somebody else granted -- and every later check agrees the grant is gone, because a revocation is exactly as durable as a mint"
     },
     {
@@ -196,10 +196,10 @@
     },
     {
       "name": "G28_a_refused_mint_is_written_before_it_is_refused",
-      "path": "agent_substrate/capability.py",
-      "find": "            self._authorize_mint(_Draft(c.issued_seq, actor), c)\n",
-      "replace": "            pass\n",
-      "rationale": "AUD-014. The write path leaves the mint rule to the fold after the append: a non-root mint is durable before it is refused, and every later load of the log refuses the whole history"
+      "path": "agent_substrate/events.py",
+      "find": "        ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+      "replace": "        ev = self.log.append_decided(under_lock)\n",
+      "rationale": "AUD-014. nothing asks who may mint before the record is written: a mint by an actor who is not the root is durable before it is refused, and every later load of the log refuses the whole history"
     },
     {
       "name": "G29_a_delegation_decides_on_the_ledger_it_last_read",
@@ -221,6 +221,27 @@
       "find": "                      issued_seq=self._folded_through + 1)",
       "replace": "                      issued_seq=self.log.verify().head_seq + 1)",
       "rationale": "AUD-095. delegate() reads and verifies the whole log once per call, for a stamp issue() makes again under the lock"
+    },
+    {
+      "name": "D25_a_refused_first_grant_leaves_its_root",
+      "path": "agent_substrate/capability.py",
+      "find": "            if first_grant is not None:\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-225: a first request that is refused makes its asker the only actor who may mint on the log"
+    },
+    {
+      "name": "D26_the_log_is_not_asked_about_the_first_grant",
+      "path": "agent_substrate/capability.py",
+      "find": "            self.log.draft(seq - 1, \"0\" * 64, actor=actor, action=ACT_ISSUE,\n                           target=c.task_id, payload=payload)\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-225: a first request the log takes no record of, too large or with a number it cannot write, leaves its asker the root"
+    },
+    {
+      "name": "D27_a_root_is_not_judged_before_it_is_written",
+      "path": "agent_substrate/capability.py",
+      "find": "            ev = self.log.append_decided(decide, judge=self._judge)\n",
+      "replace": "            ev = self.log.append_decided(decide)\n",
+      "rationale": "AUD-229: a root record that names no issuer is written, and every load of the log refuses it from then on"
     }
   ]
 }

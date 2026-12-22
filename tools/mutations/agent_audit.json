@@ -5,7 +5,8 @@
     "tests/test_agent_audit.py",
     "tests/test_agent_hostile_campaign.py",
     "tests/test_agent_substrate.py",
-    "tests/test_agent_substrate_isolation.py"
+    "tests/test_agent_substrate_isolation.py",
+    "tests/test_agent_readers_never_raise.py"
   ],
   "mutations": [
     {
@@ -68,7 +69,7 @@
       "name": "A9_impossible_edge_accepted",
       "path": "agent_substrate/audit.py",
       "find": "            if edge is None:",
-      "replace": "            if edge is not None and False:",
+      "replace": "            if edge is None:\n                continue\n            if edge is None:",
       "rationale": "PROPOSED -> PROMOTED, an edge check() has never had, is reported as legitimate"
     },
     {
@@ -103,7 +104,7 @@
       "name": "A14_unrecorded_dependency_not_reported",
       "path": "agent_substrate/audit.py",
       "find": "                if w is None:",
-      "replace": "                if w is None and False:",
+      "replace": "                if w is None:\n                    continue\n                if w is None:",
       "rationale": "a PROMOTED record depending on something the history never created reads as complete"
     },
     {
@@ -131,14 +132,14 @@
       "name": "A18_unpublished_policy_digest_accepted",
       "path": "agent_substrate/audit.py",
       "find": "        elif not match:",
-      "replace": "        elif False:",
+      "replace": "        elif not match:\n            pass\n        elif not match:",
       "rationale": "a decision citing a policy digest nobody published -- the tampering signature -- joins clean"
     },
     {
       "name": "A19_decision_under_no_policy_accepted",
       "path": "agent_substrate/audit.py",
       "find": "        if not published:",
-      "replace": "        if False:",
+      "replace": "        if not published:\n            pass\n        elif not published:",
       "rationale": "a decision under a policy this log never published reports as fully explained"
     },
     {
@@ -266,6 +267,41 @@
       "find": "            if p.get(\"tool_id\") != tool_id:\n                continue",
       "replace": "            if False:\n                continue",
       "rationale": "'which tasks used this tool' answers with every task, which is a confident answer about the wrong thing"
+    },
+    {
+      "name": "Q11_a_value_of_another_kind_is_read",
+      "path": "agent_substrate/audit.py",
+      "find": "        if not _is(value, kind):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-231: one id that is a list ends the sweep over every task, and what it had not reached goes unsaid"
+    },
+    {
+      "name": "Q12_what_was_left_out_is_not_said",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev.seq in self.misread)\n",
+      "replace": "            if False)\n",
+      "rationale": "AUD-231: the auditor answers over what it could read, and calls the history complete"
+    },
+    {
+      "name": "Q13_a_duration_no_float_holds_is_printed",
+      "path": "agent_substrate/audit.py",
+      "find": "                and not isinstance(value, bool) and abs(value) < 1e300)\n",
+      "replace": "                and not isinstance(value, bool))\n",
+      "rationale": "AUD-231: a run whose length is an integer of 400 digits ends the sweep"
+    },
+    {
+      "name": "Q14_a_record_in_a_record_is_read_as_it_comes",
+      "path": "agent_substrate/audit.py",
+      "find": "        elif name in _WITHIN:\n",
+      "replace": "        elif False:\n",
+      "rationale": "AUD-231: a decision whose request is a list ends every query over decisions"
+    },
+    {
+      "name": "Q15_a_task_named_by_a_list_is_not_audited",
+      "path": "agent_substrate/audit.py",
+      "find": "                tid = ev.target\n",
+      "replace": "                tid = None\n",
+      "rationale": "AUD-231: a task whose one record names it by a list is in no answer"
     }
   ]
 }

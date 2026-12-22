@@ -14329,3 +14329,367 @@ the tools that derive them.
 - The comment in `Invalidation.tla` still says what it said.
 - container-verify stays red at the sixty-ninth pass's commit until the
   owner runs it again.
+
+### Stage 5, seventy-fifth pass: a record its own ledger could not read again, tests that could not fail, and the last unread files (AUD-221 to AUD-234)
+
+The last files of the pull request nobody had read were 41 test files and
+their one fixture, the fuzz corpus's account and ten of its cases, the stack
+registry, the grounding benchmark's results and 363 deletions. The pass before
+had also named 53 mutations whose tests fail for another reason than the one
+stated. Each test was asked what it would still pass without, and where the
+answer was "the rule it is named for", the rule was broken and the test run.
+One test that asked too little led to AUD-225, and asking what else that code
+could be made to do led to AUD-229. Fourteen findings: one P1, one P2 and
+twelve P3.
+
+Hosted CI at de82206, the seventy-fourth pass's commit: 43 of the 44 check
+runs completed and passed by 11:41 on 22 December, every workflow run on its
+first attempt, read at 13:43. The other, container-verify, was ended by its
+own limit of 90 minutes after 55% of its suite, with nothing failed (AUD-234).
+Gate I is not met there. It is met at 22b5f69, a808e18, 3fc6d58, 7ad82a5,
+741e456, 5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16,
+f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346,
+02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721,
+961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb,
+8da72a5 and 27e95ec. Nor is it met at 7807fdc, or at b3f3568, the
+sixty-ninth's, whose container-verify Docker Hub refused twice, as the
+seventieth pass recorded.
+
+**AUD-229, fixed (P1).** A ledger decides a record, writes it, and folds it
+with the reducer that every load uses. What the reducer refused, it refused
+once the record was durable: the caller got the refusal, and from then on
+nobody could open that history as that ledger. An agent with no roles did it
+in one call. So did a policy whose expiry is a whole number, a service with no
+hosts, a memory whose confidence is a number, a binding to a job whose id is
+no text, and a first capability asked for by nobody. AUD-014, AUD-051 and
+AUD-204 had each closed this where it was found, and each had said that the
+other writers were not swept. The test this pass adds makes each write of
+twelve ledgers again with one argument at a time made odd. On the commit
+before, over six of them, 56 of 1,256 calls left a record that no load of its
+ledger takes, and ten more left one that only the independent reader refuses.
+The log now puts the exact record to the ledger's own reducer, under the
+writer lock, before a byte of it is written, and writes nothing it refuses.
+Two writers do not ask theirs yet, the authority store and the proposal
+ingress: they state its rules themselves, and no write of the store's was
+found that its reader refuses. Whether a write is judged and then fails, or is
+refused, the ledger holds what the log holds.
+
+**AUD-231, fixed (P2).** The auditor raised on a record whose field holds a
+value of another kind: over one governed run's history of 34 records, with
+each value replaced in turn by five of other kinds, 21 fields made some query
+raise. A task id that is a list ended its sweep over every task, with whatever
+it had not reached unsaid. It reads each field by the kind its writer gives it
+now, and names what it left out as a gap. **AUD-232, fixed (P3).** Such a
+record could be written: a job handed out under a task id that is a list was
+taken by the scheduler and by the second reader.
+
+**AUD-230, fixed (P3).** A secret's value is registered and then its
+provisioning recorded. When the log, a signer or the disk kept the record from
+being written, the value stayed: usable, with nothing recorded of where it
+came from, and refused as a duplicate when it was asked for again. AUD-229's
+test found it. It asks each ledger what it still holds of a write that failed.
+
+**AUD-224, fixed.** A record's evidence may carry a key its transition does
+not require. If the value is a digest it has to be stored, because whoever
+reads the record takes it for evidence; anything else is a note. A digest is
+spelled in lower case, so 64 digits in upper case were a note: a record became
+`VERIFIED` citing, beside its report, content nobody holds. A memory entry
+could derive from it as well. Both now ask whether the value reads as a
+digest, in either case.
+
+**AUD-225, fixed.** The first grant on a log makes its actor the only one who
+may mint there. The record that says so was written before the grant was
+judged, so a first request that was refused, because it had expired, named a
+parent nobody had granted or was more than the log takes, still made its asker
+the root, and everyone else's requests were refused after it. A test said that
+nothing was written, and asked whether the log still began as it had. The
+grant is judged first now, at the position it would take.
+
+**AUD-228, fixed.** `verify_release.py` left with the retired programme. It
+had been through every shape of hostile document, one by one, and its account
+said why: a traceback is not a verification result. The verifier written since
+took up its bounds and not its shapes. A candidate's index, provenance or
+manifest nested past reading, or with a list where an object belongs, ended it
+in a traceback; a manifest that lists a file twice, a provenance that names a
+subject twice and an index that states no digest were accepted. In a signed
+run the documents are authenticated before they are read, so only their signer
+could have written one. Every document is read by one function now, and
+refused by name.
+
+**AUD-223, fixed.** "'..' and '.' segments are refused rather than
+normalised", said the corpus's rule about names, and it asked the parts of a
+path, from which `.` has been dropped. `./doc.md` and `docs//x.md` were
+indexed, and a passage quoted from them cited a path the allowlist does not
+list. What a name lands on is judged separately, so no text outside the corpus
+was read.
+
+**AUD-221, fixed.** Three things the executor does were held by an absence
+nothing could have filled. The count of processes a tool leaves behind asked a
+shell for that shell's own children: with five tools left running on purpose
+it read the same. That a refused input never starts, and that a killed tool's
+group ends with it, were each shown by a marker file that was not there, at a
+place where a tool has been able to write nothing since its files were
+confined. The executor did both things. Breaking them, the tests of the pass
+before noticed nothing, and these do.
+
+**AUD-222, fixed.** Eight more rules were held by a test that did not ask
+about them:
+
+- the bytes a record cites are stored before the record: the loop looked for a
+  digest on the one transition that carries none, and never asserted;
+- a key registered in the log authenticates nothing: asked with an append
+  nobody had signed;
+- an output that says `FAILED` is not ranked: the test raised the refusal
+  itself;
+- a prediction outside its constraint is reported as it was: compared with
+  itself, or accepted because one value had been NaN from the start;
+- the network guard stands around both of a run's calls: one call's refusal
+  was taken for both (two rules);
+- a metadata file is written under a name of its own: seen only when two
+  processes meet, which on this host they did not in 20 runs;
+- a checker's empty graph is a failure: the test searched the checker's
+  source.
+
+**AUD-226, fixed.** Of the 53 mutations, fourteen were changed so that what
+they state can be seen: twelve took a refusal away by crashing where it stood
+and leave a silence there now, and two follow a link the code does not follow.
+Twenty-three got a case that only the rule they remove refuses. Sixteen got
+the reason their test shows. Each was made again alone, and fails for the
+reason it gives.
+
+**AUD-227, fixed.** The stack registry said that every element writes only
+under `verification/` and that none can admit a result. The RO-Crate builder
+and the supply chain write elsewhere, by design, and the authority substrate
+is an element, whose work is admission. The statements name what they are true
+of now. The workflow's last rule reported that every rule had written only
+under `verification/`; what it checks is that no tracked file changed, and it
+says that.
+
+**AUD-233, fixed.** Three guards fit the slope of an operation's time over
+sizes 16 times apart and fail at 1.45. One test shows that the fit can see a
+quadratic, and its sizes were four times apart: beside other work the
+quadratic came out at 1.43, and the step failed with nothing wrong. Fitted 20
+times each on this host, the old control fell to 1.45 or below never on an
+idle machine, once beside 8 busy processes and five times beside 16, its
+lowest 1.24. One as wide as the guards never did, its lowest 1.70. The control
+spans what the guards span now, and the ceiling is where it was.
+
+**AUD-234, fixed.** container-verify runs the whole suite inside the declared
+image, and had 90 minutes for it. At de82206 it drew a runner about three
+times slower than usual at every stage, building the image and collecting the
+tests as much as running them, and was ended at 55% of its suite with nothing
+failed. The mutation shards were as close to their limit: the longest took 117
+to 127 of its 150 minutes in each of the last eight pushes, on ordinary
+runners. The limits are 210 and 330 minutes now, each with what was measured
+beside it, and the shards are weighed again by that commit's two runs.
+
+**The deletions.** This pull request deletes 384 files, 363 of them never
+looked at in this audit. Each was checked for what named it and for what its
+removal took away. Nothing in the tree imports one. Outside the records of the
+removal, three live files name five of them, two by design, and the third is
+corrected. Nine were moved or written again, and each was compared with what
+took its place. One of their tests has no successor: that the USD reader says
+`UNAVAILABLE` where its library is not installed. It does say so, and a test
+of it is still to be written. Of the 50 deleted tests, 38 hold the retired
+programme's own subjects, eleven the release's trust and its workflows, and
+one the stack's elements. The eleven were compared with what holds the same
+today, which is how AUD-228 was found. The deleted bytes were searched for the
+shapes of credentials; the one hit is the example key AWS publishes, in a
+test.
+
+**The grounding benchmark.** Its committed results were recomputed whole from
+the tool: 118 seeds, the confirmatory run, eight sensitivity settings and four
+long horizons, on 22 December from 08:36 to 08:58 UTC. All thirteen parts came
+out the same, and so did the file's schema and its statement that no real
+model was run.
+
+**Before the tests.** The 53 test files this pass changes were run on the code
+as it stood at de82206, on 22 December between 14:00 and 15:28 UTC. They
+failed 73, passed 2,291 and skipped 7. 67 of the failures are the defects:
+
+- 20 for documents the release verifier crashed on or accepted (AUD-228);
+- 16 for a job's ids and reasons (AUD-232) and 6 for the auditor (AUD-231);
+- 8 for records that their own ledger, or the second reader, refuses
+  (AUD-229);
+- 7 for a secret whose provisioning was not recorded (AUD-230) and 5 for a
+  first grant that was refused (AUD-225);
+- 3 for a name in the corpus (AUD-223) and 2 for a digest in upper case
+  (AUD-224).
+
+Of the other six, four say that the manifest there does not list these tests,
+and two name what this pass moved: the function that parses a record's line,
+and how often the policy store calls its reducer. That commit's auditor does
+not say what it could not read, and the sweep took it as nothing.
+
+The tests of AUD-221, AUD-222, AUD-226 and AUD-233 pass there. The system was
+right, and a test or a stated reason was not. For AUD-221 and AUD-222 each
+rule was broken at de82206, and the tests of that commit did not notice.
+
+**Mutation runs.** Seventy-five specifications were run whole on this pass's
+code on 22 December, several at once, each in a checkout of its own whose tree
+was the same before and after. The code was being finished meanwhile, and the
+last column says which state of it a run had. The first two differ in the new
+test, its specification and two mutations that replaced a line by nothing,
+which the harness refused. After the second, two duplicate checks went and the
+tests below changed. The fourth adds the derived files, a comment and one
+audit test. The fifth asks one test for more, as below, and gives two
+mutations better reasons. After it only documents changed, and one declaration
+that the type checker reads. In the runs listed, all 1,972 mutations were
+killed:
+
+| specification | killed | UTC | state |
+|---|---|---|---|
+| `acting_readers` | 13 of 13 | 13:55:51 to 14:09:02 | 3 |
+| `actor_authentication` | 19 of 19 | 10:21:31 to 10:22:50 | 2 |
+| `agent_actions` | 6 of 6 | 15:10:45 to 15:14:15 | 4 |
+| `agent_agents` | 60 of 60 | 13:55:51 to 14:02:03 | 3 |
+| `agent_audit` | 42 of 42 | 10:13:27 to 10:27:49 | 2 |
+| `agent_checkpoint` | 86 of 86 | 14:22:19 to 14:37:33 | 4 |
+| `agent_delegation` | 34 of 34 | 14:06:54 to 14:09:00 | 3 |
+| `agent_evidence` | 26 of 26 | 14:17:25 to 14:23:51 | 3 |
+| `agent_execution` | 67 of 67 | 10:38:38 to 10:56:17 | 2 |
+| `agent_fault_injection` | 11 of 11 | 15:14:53 to 15:15:59 | 4 |
+| `agent_idempotency` | 29 of 29 | 14:44:52 to 14:55:30 | 4 |
+| `agent_incremental` | 27 of 27 | 10:43:00 to 10:45:08 | 2 |
+| `agent_job_graph` | 6 of 6 | 15:02:24 to 15:06:56 | 4 |
+| `agent_memory_context` | 97 of 97 | 13:55:51 to 14:12:46 | 3 |
+| `agent_netauth` | 61 of 61 | 09:57:56 to 10:01:38 | 2 |
+| `agent_policy` | 32 of 32 | 15:13:30 to 15:15:16 | 4 |
+| `agent_readpath` | 22 of 22 | 10:27:49 to 10:34:19 | 2 |
+| `agent_recovery` | 23 of 23 | 14:47:05 to 14:55:54 | 4 |
+| `agent_scheduler` | 79 of 79 | 14:37:28 to 14:54:08 | 4 |
+| `agent_secret_provider` | 20 of 20 | 09:43:20 to 09:44:13 | 1 |
+| `agent_service_authority` | 14 of 14 | 10:17:28 to 10:21:31 | 2 |
+| `agent_substrate` | 69 of 69 | 14:22:11 to 14:44:52 | 4 |
+| `agent_tasks` | 33 of 33 | 10:09:50 to 10:34:57 | 2 |
+| `agent_toctou` | 9 of 9 | 14:12:46 to 14:14:52 | 3 |
+| `audit_ledger` | 2 of 2 | 15:16:29 to 15:16:48 | 4 |
+| `authenticated_history` | 27 of 27 | 15:11:13 to 15:13:30 | 4 |
+| `authorities_registry` | 4 of 4 | 15:16:28 to 15:16:38 | 4 |
+| `authority_result_rules` | 35 of 35 | 15:01:21 to 15:06:49 | 4 |
+| `backend_probe` | 35 of 35 | 15:05:57 to 15:11:13 | 4 |
+| `claim_check` | 26 of 26 | 10:34:19 to 10:36:46 | 2 |
+| `composed_campaigns` | 9 of 9 | 15:01:48 to 15:05:57 | 4 |
+| `container` | 10 of 10 | 15:16:04 to 15:16:28 | 4 |
+| `corpus_allowlist` | 13 of 13 | 15:15:55 to 15:16:29 | 4 |
+| `decided_appends` | 14 of 14 | 14:02:03 to 14:06:54 | 3 |
+| `documents_by_digest` | 9 of 9 | 09:46:36 to 09:47:14 | 1 |
+| `egress_perimeter` | 25 of 25 | 14:17:55 to 14:19:28 | 3 |
+| `enforcement_asserts` | 6 of 6 | 15:15:59 to 15:16:30 | 4 |
+| `execution_containment` | 10 of 10 | 14:48:37 to 14:55:22 | 4 |
+| `freshness` | 41 of 41 | 15:06:45 to 15:10:48 | 4 |
+| `fuzz_readers` | 6 of 6 | 14:54:09 to 15:01:25 | 4 |
+| `generic_consistency` | 16 of 16 | 15:10:28 to 15:13:21 | 4 |
+| `governed_breadth` | 17 of 17 | 15:01:25 to 15:06:45 | 4 |
+| `governed_model` | 7 of 7 | 15:06:49 to 15:10:28 | 4 |
+| `governed_model_reuse` | 21 of 21 | 14:23:54 to 14:37:28 | 4 |
+| `governed_tasks_authority` | 21 of 21 | 15:28:41 to 15:33:24 | 5 |
+| `history_time` | 21 of 21 | 10:40:46 to 10:43:00 | 2 |
+| `json_nesting` | 35 of 35 | 15:06:56 to 15:10:44 | 4 |
+| `manifest` | 7 of 7 | 15:15:23 to 15:16:14 | 4 |
+| `model_check` | 9 of 9 | 10:49:56 to 10:50:40 | 2 |
+| `mutation_reach` | 10 of 10 | 14:20:33 to 14:21:27 | 3 |
+| `mutation_shards` | 12 of 12 | 15:15:11 to 15:16:04 | 4 |
+| `neural_routing` | 14 of 14 | 14:37:34 to 14:48:37 | 4 |
+| `neural_tokens` | 21 of 21 | 10:45:08 to 10:47:20 | 2 |
+| `own_reader` | 18 of 18 | 13:55:51 to 14:05:13 | 3 |
+| `performance_counters` | 5 of 5 | 15:23:04 to 15:27:19 | 5 |
+| `performance_measurement` | 5 of 5 | 15:17:18 to 15:23:04 | 5 |
+| `performance_telemetry` | 5 of 5 | 15:16:14 to 15:16:29 | 4 |
+| `policy_binding` | 29 of 29 | 14:13:03 to 14:17:25 | 3 |
+| `raised_answered` | 10 of 10 | 15:13:22 to 15:15:10 | 4 |
+| `ranking_equivalence` | 20 of 20 | 10:36:46 to 10:38:38 | 2 |
+| `recorded_egress` | 42 of 42 | 14:14:52 to 14:17:55 | 3 |
+| `repo_contract` | 23 of 23 | 15:10:49 to 15:13:22 | 4 |
+| `research` | 60 of 60 | 14:28:23 to 14:41:23 | 4 |
+| `research_science` | 15 of 15 | 14:55:54 to 15:01:20 | 4 |
+| `role_authority` | 87 of 87 | 14:05:13 to 14:13:03 | 3 |
+| `scheduler_replay_rules` | 38 of 38 | 09:44:13 to 09:46:36 | 1 |
+| `scientific_interfaces` | 34 of 34 | 10:41:30 to 10:43:47 | 2 |
+| `second_reader_audit_actions` | 27 of 27 | 14:55:23 to 15:01:48 | 4 |
+| `signed_append_lifecycle` | 34 of 34 | 10:10:41 to 10:13:27 | 2 |
+| `supply_chain` | 56 of 56 | 10:22:56 to 10:49:14 | 2 |
+| `surface_adsorption` | 30 of 30 | 14:55:30 to 15:02:23 | 4 |
+| `t2_closure` | 42 of 42 | 14:09:02 to 14:20:33 | 3 |
+| `task_execution_phase` | 10 of 10 | 15:14:15 to 15:15:22 | 4 |
+| `type_confusion` | 10 of 10 | 15:15:16 to 15:15:55 | 4 |
+| `workflow_generic` | 4 of 4 | 15:13:22 to 15:14:52 | 4 |
+
+Every other mutation whose line lies in a function this pass changed was run
+too, with its own specification's suites: 111 in sixteen more specifications,
+all killed.
+
+**Survivors.** Twenty-eight mutations survived their first run on this pass's
+code, 27 of them for one cause. The log now puts a record to the ledger's
+reader before writing it, and that reader refuses what a writer's own check
+used to refuse alone. A test that asked only for a refusal passed with the
+writer's check gone.
+
+- Two checks asked what the reader asks, in the same words: who may mint a
+  capability, and whether an instance may claim in a role. Both are gone. G28
+  takes the reader's question away now, and A28 went, since M40 holds its
+  rule.
+- Twenty were real: the writer says what is wrong with the request, where the
+  reader speaks of a record at a position the log does not have. Their tests
+  ask for the writer's words now.
+- Five did something no test had asked for, and are asked now: an id that is a
+  list is refused by name (AR12, AR13), a grant made by hand is written in the
+  form its store reads (DA10, DA11), and an authority with no log keeps a
+  contract to its first terms (TC17).
+
+The last is AUD-223's own. An absolute path has an empty first segment, so the
+rule about names refuses it too, and the test of the rule about absolute paths
+passed with that rule gone (R1). It asks for that rule's words now.
+
+Every mutation this pass adds or changes was made again alone and its first
+failure read against its stated reason.
+
+**Read.** Every file of the pull request has a disposition now. In full at
+22b5f69: the 41 test files and their fixture, each asked what it would still
+pass without; the fuzz corpus's account and its ten cases; and the stack
+registry, against every path and command it names, with a dry run of its six
+workflow targets. In full at the merge base: the three deleted documents on
+release trust, on release policy and on resilience. The grounding benchmark's
+results were recomputed. The other 360 deletions were checked for what named
+them and what their removal took away. Three of them were compared line by
+line with the files that took over their work, and the rest were not read line
+by line.
+
+**Found and not fixed here.** Once this pass's code was done, reading for the
+next one showed more, and the next pass takes it up. Three gaps are in what is
+asked about a secret, measured on this code. The egress check asks whether a
+request's body carries a registered secret, and does not ask it of the URL. A
+secret in the path is allowed to a host that no secret grant names, and
+`parse_target` drops the query without saying so. Where the body does carry
+one, any secret grant that names the host lets it go: one over another secret,
+one held by another actor, and one that has expired. The redactor, by which
+that check and the context builder decide, misses a secret that holds a slash
+once Python's `quote` has encoded it, one encoded in base64 together with
+other text, and any secret in a `bytearray` or a set.
+
+Two writers do not put a record to their own reader, as said under AUD-229.
+And some documents say what is not so. The stack page and the completion
+matrix name finite elements and a time scheme that the FEniCSx check does not
+use. In 28 places the matrix says that nothing fuzzes or compares what
+something does. The defect ledger still lists as open ten findings whose
+hosted runs have long been green.
+
+**What is not established.**
+
+- A file read in full was read once, by one reader. That every file of the
+  pull request now has a disposition says what was looked at, not that nothing
+  was missed.
+- 87 files were read in part, and 20 binaries and the data files checked by
+  other means; the ledger says for each which parts and which means.
+- The sweep behind AUD-229 makes one argument odd at a time, over one call of
+  each write, by values of the kinds it lists. Six writes are named in the
+  test and not made there. A history that already holds a record its ledger
+  refuses stays as it is: nothing removes one.
+- The reasons compared in AUD-226 are those of the specifications whose tests
+  had been matched with their mutations; a specification written later is
+  compared when it is written.
+- No test holds a time limit. A shard on a runner three times slower than the
+  ones measured would take about 270 of its 330 minutes.
+- container-verify stays red at the sixty-ninth pass's commit and at the
+  seventy-fourth's until the owner runs it again, and at the second its limit
+  is still 90 minutes.

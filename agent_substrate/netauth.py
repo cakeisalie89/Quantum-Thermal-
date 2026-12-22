@@ -93,7 +93,7 @@ from pathlib import PurePosixPath
 from . import actions
 from .secrets import check_egress_composition
 
-from .canonical import digest
+from .canonical import digest, is_digest
 from .events import DecidedWriter, projection_load
 from .roles import ACTIONS as ROLE_ACTIONS
 from .roles import (EGRESS_ISSUER, RoleError, RoleRefused, RoleView,
@@ -1064,9 +1064,13 @@ class NetworkAuthority(DecidedWriter):
         if not self._position_pinned:
             self._at_seq = max(self._at_seq, self._folded_through)
 
-    def apply(self, ev) -> bool:
-        self._folded(ev)
-        if self._role_view is not None and ev.action in ROLE_ACTIONS:
+    def apply(self, ev, *, commit: bool = True) -> bool:
+        """Fold one event, or refuse it. True when it was this authority's.
+        Without ``commit`` it is judged and nothing is folded."""
+        if commit:
+            self._folded(ev)
+        if (commit and self._role_view is not None
+                and ev.action in ROLE_ACTIONS):
             try:
                 self._role_view.fold(ev)
             except RoleError as exc:
@@ -1113,8 +1117,9 @@ class NetworkAuthority(DecidedWriter):
                         raise NetworkError(
                             f"seq {ev.seq}: {ev.actor!r} registered service "
                             f"{svc.service_id!r}: {exc}") from exc
-            self._services[svc.service_id] = svc
-            self._at_seq = ev.seq
+            if commit:
+                self._services[svc.service_id] = svc
+                self._at_seq = ev.seq
             return True
         if ev.action == ACT_NET_REQUEST:
             # QUOTA IS COUNTED FROM THE LOG. A counter this object owned
@@ -1123,7 +1128,10 @@ class NetworkAuthority(DecidedWriter):
             # records that spend it: an allowed request is decided again
             # where it stands, not taken at its word (AUD-202).
             p = ev.payload
-            if self._held_request(ev) and p["service_id"]:
+            spends = self._held_request(ev)
+            if not commit:
+                return True
+            if spends and p["service_id"]:
                 key = (p["service_id"], p["task_id"])
                 self._service_calls[key] = self._service_calls.get(key, 0) + 1
             self._at_seq = ev.seq
@@ -1137,6 +1145,8 @@ class NetworkAuthority(DecidedWriter):
                     raise NetworkError(f"seq {ev.seq}: a revocation names no "
                                        "egress grant")
                 self._authorize_revoke(ev, gid)
+                if not commit:
+                    return True
                 self._revoked.add(gid)
             else:
                 rec = p.get("grant")
@@ -1170,7 +1180,8 @@ class NetworkAuthority(DecidedWriter):
                             f"seq {ev.seq}: egress grant {g.grant_id!r} was "
                             "issued twice with different terms; the second "
                             "record would replace authority already in force")
-                    self._at_seq = ev.seq       # a replay of the same grant
+                    if commit:
+                        self._at_seq = ev.seq   # a replay of the same grant
                     return True
                 if g.issued_seq != ev.seq:
                     # The digest binds the CONTENT of the grant, which
@@ -1189,6 +1200,8 @@ class NetworkAuthority(DecidedWriter):
                         raise NetworkError(
                             f"seq {ev.seq}: {ev.actor!r} issued egress grant "
                             f"{g.grant_id!r}: {exc}") from exc
+                if not commit:
+                    return True
                 self._grants[g.grant_id] = g
                 # WHO granted it. Kept beside the grant rather than inside
                 # it so the grant's digest -- its identity -- does not
@@ -1754,7 +1767,18 @@ class NetworkAuthority(DecidedWriter):
     def record_result(self, req: NetworkRequest, *, actor: str,
                       outcome: str, status: int | None = None,
                       response_digest: str | None = None) -> None:
-        """Record what happened, by classification rather than by content."""
+        """Record what happened, by classification rather than by content.
+
+        Whether anybody allowed it is not asked: a response to egress nobody
+        authorized is a fact to keep, and the independent reader says what
+        it is. That the response is named by digest is asked. Its text was
+        written where its digest belongs, which is content, and a record
+        that reader refuses (AUD-229).
+        """
+        if response_digest is not None and not is_digest(response_digest):
+            raise NetworkError(
+                "a response is recorded by its digest; what was given is not "
+                "one, and what it said is not kept here")
         self.log.append(
             actor=actor, action=ACT_NET_RESULT, target=req.task_id,
             payload={"target": req.target.to_record(), "outcome": outcome,

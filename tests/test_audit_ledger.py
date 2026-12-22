@@ -200,8 +200,9 @@ def _ledger_coverage(doc: dict) -> dict:
         return {Path(e["path"]).stem for e in mods if e["status"] == status}
 
     return {"files": len(doc["entries"]),
-            "table": dict(collections.Counter(
-                e["status"] for e in doc["entries"])),
+            # stated when it is none as well: a row left out says nothing
+            "table": {"NOT_REVIEWED": 0, **collections.Counter(
+                e["status"] for e in doc["entries"])},
             "modules": (len(mods), len(read("REVIEWED_IN_FULL"))
                         + len(read("REVIEWED_IN_PART"))),
             "in full": read("REVIEWED_IN_FULL"),

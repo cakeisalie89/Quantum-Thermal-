@@ -235,6 +235,13 @@
       "find": "    if registry is None:\n        registry = getattr(getattr(log, \"authenticator\", None), \"registry\",\n                           None)\n",
       "replace": "    if True:\n        registry = getattr(getattr(log, \"authenticator\", None), \"registry\",\n                           None)\n",
       "rationale": "an explicit registry is overridden by whatever the log happens to authenticate with"
+    },
+    {
+      "name": "KW7_a_key_the_log_registers_is_believed",
+      "path": "agent_substrate/principals.py",
+      "find": "    committed = {ev.hash for ev in events}\n",
+      "replace": "    for e in events:\n        if isinstance(e.payload, dict) and \"registry\" in e.payload:\n            registry = KeyRegistry(list({k.key_id: k for k in (\n                *registry._keys.values(),\n                *KeyRegistry.from_document(e.payload[\"registry\"],\n                                           allow_test_keys=True)\n                ._keys.values())}.values()), allow_test_keys=True)\n    committed = {ev.hash for ev in events}\n",
+      "rationale": "whoever writes the log chooses the keys it is authenticated by"
     }
   ]
 }

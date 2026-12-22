@@ -36,7 +36,8 @@ from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_model import GovernedModelRuns  # noqa: E402
 from agent_substrate.netauth import (  # noqa: E402
-    NetworkAuthority, NetworkRequest, grant as net_grant, parse_target,
+    grant as net_grant, NetworkAuthority, NetworkError, NetworkRequest,
+    parse_target,
 )
 from agent_substrate.secrets import (  # noqa: E402
     MappingSecretProvider, SecretRef, SecretStore, grant as secret_grant,
@@ -301,8 +302,15 @@ def test_a_response_digest_must_be_a_digest(network):
     req = _net_req()
     a = NetworkAuthority(network)
     a.record(req, a.authorize(req), actor=ACTOR)
-    a.record_result(req, actor=ACTOR, outcome="OK",
-                    response_digest="the response body")
+    before = network.path.read_bytes()
+    with pytest.raises(NetworkError, match="recorded by its digest"):
+        a.record_result(req, actor=ACTOR, outcome="OK",
+                        response_digest="the response body")
+    assert network.path.read_bytes() == before
+    network.append(actor=ACTOR, action="network.result", target=req.task_id,
+                   payload={"target": req.target.to_record(), "outcome": "OK",
+                            "status": None,
+                            "response_digest": "the response body"})
     found = rc.reconstruct_subsystems(network).anomalies
     assert len(found) == 1 and "not a digest" in found[0], found
 

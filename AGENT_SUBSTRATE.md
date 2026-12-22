@@ -155,23 +155,23 @@ specifications:
 | Matrix | Spec | Mutations |
 |---|---|---:|
 | Shared-log action ownership: FOREIGN is skipped, UNKNOWN is refused | `tools/mutations/agent_actions.json` | 6 |
-| Several agents: identity that cannot be borrowed, a human that cannot be simulated | `tools/mutations/agent_agents.json` | 61 |
-| Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 37 |
+| Several agents: identity that cannot be borrowed, a human that cannot be simulated | `tools/mutations/agent_agents.json` | 60 |
+| Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 42 |
 | Checkpointing, incremental verification, and the projection snapshot | `tools/mutations/agent_checkpoint.json` | 86 |
-| Evidence store, and the authority gate wired to it | `tools/mutations/agent_evidence.json` | 24 |
-| Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 65 |
-| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 96 |
+| Evidence store, and the authority gate wired to it | `tools/mutations/agent_evidence.json` | 26 |
+| Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 67 |
+| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 97 |
 | Network authority: default deny, label-wise hosts, pinned addresses | `tools/mutations/agent_netauth.json` | 61 |
 | Governed reads: confinement at the open, and who may perform one | `tools/mutations/agent_readpath.json` | 22 |
 | Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 32 |
 | Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 79 |
 | Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 37 |
 | Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 69 |
-| Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 32 |
+| Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 33 |
 | The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
-| workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 20 |
+| workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 21 |
 
-**764 mutations across these 16 matrices**, each count the number its
+**775 mutations across these 16 matrices**, each count the number its
 specification declares, as `tests/test_mutation_reach.py` holds. Other
 specifications mutate this layer too, and
 `.github/workflows/agent-substrate.yml` runs every specification in
@@ -280,6 +280,16 @@ guard. `tests/test_agent_collusion.py` is that case, written out.
 
 - **A retracted memory note could be un-retracted.** A statement its author
   had withdrawn, presented as current again, in the store that feeds context.
+
+- **A ledger wrote what it could not read again** (AUD-229). Each writer asked
+  what somebody had thought to ask, wrote the record and folded it; what the
+  reducer then refused was already durable, and every load refused it from
+  then on. An agent with no roles was enough. The reducer is asked before the
+  record's bytes are written now, under the writer lock, and
+  `tests/test_own_reader.py` makes the writes of twelve ledgers with one
+  argument at a time wrong, and names those it does not make. The authority
+  store, one of the twelve, and the proposal ingress do not ask theirs yet:
+  their writers state its rules themselves.
 
 `scheduler.apply` and `reconstruct` already did it correctly, which is where
 the corrected shape came from rather than being invented.
@@ -609,9 +619,11 @@ both write paths apply the event they just appended — so only versions
 published at or before `ev.seq` have been folded when the re-check runs.
 
 That is a fact about the CALL SITES rather than about the expression, so the
-call sites are what the test asserts: three of them, in `load`, `publish` and
-`decide_and_record`. Add a caller that folds out of order and the test fails,
-and the mutation becomes meaningful again and belongs back in the spec. The
+call sites are what the test asserts: five of them, in `load`, in the two
+branches of `_fold_new`, and in `_append_decided`, which judges the record it
+is about to write at the head and folds it once it is written. Add a caller
+that folds out of order and the test fails, and the mutation becomes
+meaningful again and belongs back in the spec. The
 non-retroactivity property itself is P4's, which mutates `in_force_at`
 internally and is killed.
 

@@ -297,8 +297,39 @@ def test_a_grant_the_stamp_moves_past_its_expiry_is_refused_unwritten(
                        match="before it was issued"):
         issue_it()
     assert [e for e in log.read() if e.action in grants] == []
-    assert log.path.read_bytes().startswith(before)
+    assert log.path.read_bytes() == before
     replay()
+
+
+@pytest.mark.parametrize("store", ["egress", "secret"])
+def test_a_grant_made_by_hand_is_written_in_the_form_its_store_reads(
+        tmp_path, store):
+    """A grant's constructor sorts what it lists; one built past it need
+    not. issue() rebuilds the grant at its stamp by the constructor replay
+    uses, so what it writes is what a load reads. Without that the store's
+    own reader refuses the record, and a good grant with it."""
+    from dataclasses import replace
+    log = EventLog(tmp_path / "log.jsonl")
+    if store == "egress":
+        from agent_substrate.netauth import NetworkAuthority, grant
+        ledger, listed = NetworkAuthority(log).load(), "hosts"
+        g = grant(grant_id="g1", subject="w", task_id="t1", tool_id="fetch",
+                  schemes=("https",), hosts=("a.example.com",
+                                             "b.example.com"),
+                  ports=(443,), methods=("GET",))
+        again = lambda: NetworkAuthority(log).load()       # noqa: E731
+    else:
+        from agent_substrate.secrets import SecretStore, grant
+        ledger, listed = SecretStore(log).load(), "purposes"
+        ledger.register("api-token", "hunter2-super-secret-token-value")
+        g = grant(grant_id="g1", subject="w", task_id="t1", tool_id="fetch",
+                  secret_id="api-token", purposes=("call-api", "sign"))
+        again = lambda: SecretStore(log).load()            # noqa: E731
+    kept = getattr(g, listed)
+    by_hand = replace(g, **{listed: kept[::-1]})
+    assert getattr(by_hand, listed) != kept, "the two orders are one"
+    assert getattr(ledger.issue(by_hand, actor="owner"), listed) == kept
+    assert getattr(again()._grants["g1"], listed) == kept
 
 
 def test_a_one_action_grant_lives_from_where_it_is_stamped(tmp_path):

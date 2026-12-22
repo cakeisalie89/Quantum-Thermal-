@@ -26,7 +26,7 @@
    "path": "agent_substrate/agents.py",
    "find": "            if not ident.is_active(self._folded_through + 1):",
    "replace": "            if False:",
-   "rationale": "D-2026-147: the write path lets a principal retired meanwhile answer; the replay refuses it, and the log stops loading"
+   "rationale": "D-2026-147. a principal retired meanwhile answers: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "T4_a_second_registration_is_written",
@@ -61,7 +61,7 @@
    "path": "agent_substrate/memory.py",
    "find": "            if status is not cur.status and status not in allowed:",
    "replace": "            if False:",
-   "rationale": "D-2026-147: a supersede racing a retraction is written; the replay refuses RETRACTED -> SUPERSEDED"
+   "rationale": "D-2026-147. a supersede lands on a retraction made meanwhile: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "T9_the_cascade_moves_an_entry_withdrawn_meanwhile",

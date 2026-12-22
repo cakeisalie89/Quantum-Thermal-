@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,6 +17,7 @@ from scientific import ranking as RK
 from scientific import sensitivity as S
 from scientific.models.thermal_rc2 import ThermalRC2Model
 from scientific.quantity import Quantity, ResolutionClass
+from scientific.result import Output, OutputStatus
 
 EPS = sys.float_info.epsilon
 FIXED = {"C1_J_K": 500.0, "C2_J_K": 2000.0, "G12_W_K": 5.0, "G2a_W_K": 2.0,
@@ -143,13 +145,44 @@ def test_no_parameters_is_refused():
         S.cross_check(_synthetic(_parabola), {})
 
 
-def test_a_failed_output_is_refused_not_ranked():
-    m = ThermalRC2Model()
-    resp = S.model_response(m, "T1", FIXED)
+class _FailsWhere:
+    """The RC network, with T1 FAILED where ``bad`` says so; evaluated
+    through ``evaluate_outputs``, or by a model that has only ``run``."""
 
-    def bad(p):
-        raise S.SensitivityRefused("T1 is FAILED: non-finite closed form")
-    broken = S.Response(resp.model, resp.implementation_digest, "T1", "K",
-                        bad)
-    with pytest.raises(S.SensitivityRefused, match="FAILED"):
-        S.oat(broken, {"Q_W": 10.0}, 0.1)
+    def __init__(self, bad, fast):
+        self.real, self.bad = ThermalRC2Model(), bad
+        self.model_id = self.real.model_id
+        self.model_version = self.real.model_version
+        self.implementation_digest = self.real.implementation_digest
+        if fast:
+            self.evaluate_outputs = self.evaluated
+
+    def evaluated(self, params):
+        p, outs, inv = self.real.evaluate_outputs(params)
+        if self.bad(params):
+            outs = [Output("T1", OutputStatus.FAILED,
+                           reason="non-finite closed form")
+                    if o.name == "T1" else o for o in outs]
+        return p, outs, inv
+
+    def run(self, params):
+        outs = {o.name: o for o in self.evaluated(params)[1]}
+        return SimpleNamespace(output=outs.__getitem__)
+
+
+@pytest.mark.parametrize("fast", [True, False])
+def test_a_failed_output_is_refused_not_ranked(fast):
+    """Where the analysis starts, and at a point it moves to. The model's
+    output is FAILED and the analysis refuses it by name; the test raised
+    the refusal itself until it was asked where the rule is."""
+    says = "T1 is FAILED: non-finite closed form"
+    base = {k: FIXED[k] for k in VARIED}
+    with pytest.raises(S.SensitivityRefused, match=says):
+        S.model_response(_FailsWhere(lambda p: True, fast), "T1", FIXED)
+    moved = S.model_response(_FailsWhere(
+        lambda p: p["Q_W"] != FIXED["Q_W"], fast), "T1", FIXED)
+    with pytest.raises(S.SensitivityRefused, match=says):
+        S.oat(moved, base, 0.1)
+    # CONTROL: nothing FAILED, the same model is ranked
+    whole = S.model_response(_FailsWhere(lambda p: False, fast), "T1", FIXED)
+    assert S.oat(whole, base, 0.1)["tiers"][0].keys == ("Q_W",)

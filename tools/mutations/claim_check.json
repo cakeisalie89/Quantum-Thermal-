@@ -71,8 +71,8 @@
   {
    "name": "CC10_an_opinion_is_established",
    "path": "agent_substrate/claim_check.py",
-   "find": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\":\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE,",
-   "replace": "    if verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\":\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE,",
+   "find": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\":\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used))",
+   "replace": "    if verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\":\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used or cites))",
    "rationale": "6.3: a checker's SUPPORTED is granted the property"
   },
   {
@@ -87,7 +87,7 @@
    "path": "agent_substrate/claim_check.py",
    "find": "        if not evidence.contains(dg):",
    "replace": "        if not evidence.contains(dg, verify=False):",
-   "rationale": "6.3: bytes changed on disk after observation still count as cited"
+   "rationale": "6.3: bytes changed on disk after observation end the check in an exception, and the claim gets no verdict"
   },
   {
    "name": "CC13_a_citation_to_nothing_is_intact",

@@ -96,7 +96,7 @@
    "path": "agent_substrate/policy.py",
    "find": "            if actor != self._owner[policy_id]:",
    "replace": "            if False:",
-   "rationale": "D-2026-148: a principal other than the owner withdraws a policy"
+   "rationale": "D-2026-148. another than the owner withdraws a policy: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "PB14_the_replay_accepts_anyones_withdrawal",
@@ -124,7 +124,7 @@
    "path": "agent_substrate/policy.py",
    "find": "            if doc.policy_id in self._withdrawn:\n                raise PolicyError(\n                    f\"{doc.policy_id!r} was withdrawn; ",
    "replace": "            if False:\n                raise PolicyError(\n                    f\"{doc.policy_id!r} was withdrawn; ",
-   "rationale": "D-2026-148: the owner, or anyone, republishes a withdrawn id"
+   "rationale": "D-2026-148. a withdrawn policy is published again: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "PB18_expiry_is_outside_the_digest",
@@ -180,7 +180,7 @@
    "path": "agent_substrate/policy.py",
    "find": "            if owner is not None and actor != owner:\n",
    "replace": "            if False:\n",
-   "rationale": "AUD-015. A principal other than the owner publishes the next version of the owner's policy, and its rules and expiry govern every decision and bound promotion after it"
+   "rationale": "AUD-015. another than the owner publishes a policy's next version: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "PB26_the_replay_accepts_anyones_later_version",

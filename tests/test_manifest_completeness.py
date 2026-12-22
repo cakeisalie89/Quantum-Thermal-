@@ -204,14 +204,6 @@ def test_widening_the_exclusion_list_cannot_hide_a_gap():
         "final_manifest.json", "manifest_hash.txt"}
 
 
-if __name__ == "__main__":
-    ns = dict(globals())
-    for _n, _f in ns.items():
-        if _n.startswith("test_") and callable(_f):
-            _f()
-    print("RESULT: manifest completeness holds under mutation")
-
-
 def test_repository_manifest_is_in_sync():
     """The generator's own --check over the real tree. Byte-sensitive by
     design -- the manifest hashes the generator too -- which is why it lives
@@ -219,3 +211,11 @@ def test_repository_manifest_is_in_sync():
     result = subprocess.run([sys.executable, "generate_manifest.py", "--check"],
                             cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+if __name__ == "__main__":
+    ns = dict(globals())
+    for _n, _f in ns.items():
+        if _n.startswith("test_") and callable(_f):
+            _f()
+    print("RESULT: manifest completeness holds under mutation")

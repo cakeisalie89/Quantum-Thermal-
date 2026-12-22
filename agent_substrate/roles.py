@@ -636,14 +636,16 @@ class RoleView:
             return "a revocation says why"
         return None
 
-    def fold(self, ev) -> bool:
+    def fold(self, ev, *, commit: bool = True) -> bool:
         """Fold one event. True when it was a role record. Raises
         :class:`RoleError` on one these rules refuse: presence in the log
-        is not authority."""
+        is not authority. Without ``commit`` nothing is folded."""
         if ev.action == ACT_DELEGATE:
             why = self.delegation_refusal(ev.actor, ev.payload, ev.seq)
             if why is not None:
                 raise RoleError(f"seq {ev.seq}: {why}")
+            if not commit:
+                return True
             p = ev.payload
             self.delegations[p["delegation_id"]] = Delegation(
                 delegation_id=p["delegation_id"], parent=p["parent"],
@@ -655,6 +657,8 @@ class RoleView:
             why = self.revocation_refusal(ev.actor, ev.payload, ev.seq)
             if why is not None:
                 raise RoleError(f"seq {ev.seq}: {why}")
+            if not commit:
+                return True
             did = ev.payload["delegation_id"]
             self.delegations[did] = replace(self.delegations[did],
                                             revoked_at_seq=ev.seq)
@@ -719,9 +723,12 @@ class RoleDelegations(DecidedWriter):
         self._set_fold_anchor(report)
         return self
 
-    def apply(self, ev) -> bool:
-        self._folded(ev)
-        if self.view.fold(ev):
+    def apply(self, ev, *, commit: bool = True) -> bool:
+        """Fold one event, or refuse it. Without ``commit`` it is judged and
+        nothing is folded."""
+        if commit:
+            self._folded(ev)
+        if self.view.fold(ev, commit=commit):
             return True
         why = actions.unknown_refusal(ev)
         if why is not None:

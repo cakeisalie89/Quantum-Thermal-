@@ -90,14 +90,14 @@
    "path": "agent_substrate/agents.py",
    "find": "        escalation_from_record(esc.to_record())\n",
    "replace": "        pass\n",
-   "rationale": "AUD-204. an escalation with no id is appended, and no directory loads the history again"
+   "rationale": "AUD-204. an escalation whose id is a list ends in a TypeError from the lookup, not in a refusal that says what is wrong"
   },
   {
    "name": "AR13_claim_writes_what_its_replay_refuses",
    "path": "agent_substrate/agents.py",
    "find": "        if not claim_id or not all(isinstance(v, str) for v in (\n                claim_id, task_id, subject)):\n",
    "replace": "        if False:\n",
-   "rationale": "AUD-204. a claim with no id is appended, as it was, and no directory loads the history again"
+   "rationale": "AUD-204. a claim whose id is a list ends in a TypeError from the lookup, not in a refusal that says what is wrong"
   }
  ]
 }

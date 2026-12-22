@@ -425,7 +425,7 @@ def _revoking(**change):
 
 @pytest.mark.parametrize("change, kind", [
     ({"revoked_at_seq": 3, "revocation_reason": "retired"}, pr.KEY_REVOKED),
-    ({"revoked_at_seq": 3, "revocation_reason": "stolen",
+    ({"revoked_at_seq": 4, "revocation_reason": "stolen",
       "compromised_from_seq": 3}, pr.KEY_COMPROMISED),
     ({"valid_until_seq": 2}, pr.KEY_EXPIRED),
 ])
@@ -590,7 +590,10 @@ def test_an_ill_typed_registry_entry_is_refused_not_crashed(entry_change):
 
 def test_a_registry_in_the_log_is_not_a_registry(tmp_path):
     """The history cannot choose what authenticates it: a key 'registered'
-    in the log's own events authenticates nothing."""
+    in the log's own events authenticates nothing. Its holder signs, and is
+    refused at the write; and what a writer that believed the log's registry
+    signed and wrote is refused at the read. (This asked with a record
+    nobody signed, which any required history refuses.)"""
     log, att = _started(tmp_path)
     mallory = pr.test_identity("mallory")
     pr.signed_append(log, att, ALICE, action="record.create", target="reg",
@@ -598,12 +601,19 @@ def test_a_registry_in_the_log_is_not_a_registry(tmp_path):
                               "proposer": "alice",
                               "registry": _registry(
                                   mallory.registered()).to_document()})
-    raw = EventLog(tmp_path / "log.jsonl")
-    raw.authenticator = pr.Authenticator(att, _registry())
-    raw._profile = None
-    with pytest.raises(EventLogError):
-        raw.append(actor="mallory", action="record.create", target="m",
-                   payload={"record_id": "m", "kind": "k",
-                            "proposer": "mallory"})
-    report, _ = _read(tmp_path)
-    assert report.ok
+    before = (log.path.read_bytes(), att.path.read_bytes())
+    with pytest.raises(pr.AuthenticationError, match=pr.UNKNOWN_KEY):
+        _put(log, att, 9, signer=mallory)
+    assert (log.path.read_bytes(), att.path.read_bytes()) == before
+    report, events = _read(tmp_path)
+    assert report.ok, report.problems
+
+    theirs = _registry(OWNER.registered(), ALICE.registered(),
+                       mallory.registered())
+    believed, att2 = _open(tmp_path, theirs)
+    _put(believed, att2, 9, signer=mallory)
+    assert _read(tmp_path, theirs)[0].ok            # what they would accept
+    report, after = _read(tmp_path)
+    assert any(pr.NO_KEY in p and "'mallory'" in p
+               for p in report.problems), report.problems
+    assert [e.hash for e in after] == [e.hash for e in events]

@@ -209,6 +209,18 @@ def test_control_a_decision_that_still_holds_is_recorded_allowed(tmp_path):
         "registrar", TASK) == 1
 
 
+def test_an_authority_with_no_log_keeps_the_contract_it_has():
+    """With no log there is no record, and no reader to put it to: the
+    writer's own check is all that keeps a contract in force from being
+    replaced by another under its id."""
+    a = NetworkAuthority()
+    a.register_service(_service(2), actor="scheduler")
+    a.register_service(_service(2), actor="scheduler")   # the same terms
+    with pytest.raises(NetworkError, match="already registered with"):
+        a.register_service(_service(3), actor="scheduler")
+    assert a.service("registrar").quota_per_task == 2
+
+
 def test_a_conflicting_registration_from_a_stale_view_is_refused(tmp_path):
     """Measured: appended, and every later load() refused the history."""
     p = _log(tmp_path)
@@ -299,7 +311,8 @@ def test_one_secret_id_is_provisioned_from_one_source(tmp_path):
     b = SecretStore(EventLog(p)).load()
     a.provision(MappingSecretProvider({"tok": "value-one"}, source="vault-a"),
                 "tok")
-    with pytest.raises(SecretError, match="provisioned from"):
+    # in the writer's words, not of a record the log does not have (AUD-229)
+    with pytest.raises(SecretError, match="^secret 'tok' was provisioned"):
         b.provision(MappingSecretProvider({"tok": "value-two"},
                                           source="vault-b"), "tok")
     assert "tok" not in b.secret_ids()

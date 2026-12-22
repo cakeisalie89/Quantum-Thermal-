@@ -210,11 +210,76 @@ def _digest_or_none(obj) -> str | None:
         return None
 
 
+#: What this index reads of a record, and the kind each is when its writer
+#: writes it.
+_READ_AS: dict = {
+    "task_id": str, "record_id": str, "src": str, "dst": str, "state": str,
+    "executed_by": str, "policy_id": str, "policy_digest": str,
+    "capability_id": str, "tool_id": str, "depends_on": list,
+    "evidence": dict, "artifacts": dict, "decision": dict, "request": dict,
+    "document": dict, "capability": dict, "duration_s": float}
+#: The records inside a record whose fields are read as well.
+_WITHIN = frozenset({"decision", "document", "capability"})
+_KIND_NAMES = {str: "text", list: "a list of text", dict: "an object",
+               float: "a number of seconds"}
+
+
+def _is(value, kind) -> bool:
+    """Whether ``value`` is of the kind a field is written in."""
+    if kind is list:
+        return isinstance(value, list) and all(
+            isinstance(v, str) for v in value)
+    if kind is float:
+        # Printed as a float, which an integer of 400 digits is not.
+        return (isinstance(value, (int, float))
+                and not isinstance(value, bool) and abs(value) < 1e300)
+    return isinstance(value, kind)
+
+
+def _as_written(payload) -> tuple:
+    """``(what a payload says in the kinds its fields are written in,
+    [what was left out])``.
+
+    A value of another kind raised out of whatever query met it: an id that
+    is a list cannot be a key, a number has no items. The sweep over every
+    task ended there, with whatever it had not reached unsaid (AUD-231).
+    Left out here, the query answers over the rest, and what was left out is
+    a gap in the answer. An id may be absent, and is then written null."""
+    if not isinstance(payload, dict):
+        return {}, ["the record's content is no object"]
+    said, left = dict(payload), []
+    for name in payload.keys() & _READ_AS.keys():
+        value, kind = payload[name], _READ_AS[name]
+        if value is None and kind is str:
+            continue
+        if not _is(value, kind):
+            del said[name]
+            left.append(f"{name} {str(value)[:60]!r} is not "
+                        f"{_KIND_NAMES[kind]}")
+        elif name in _WITHIN:
+            said[name], within = _as_written(value)
+            left += [f"{name}'s {w}" for w in within]
+    return said, sorted(left)
+
+
 class AuditIndex:
-    """A queryable view over a verified log."""
+    """A queryable view over a verified log.
+
+    No query here raises on what a record says: see :func:`_as_written`. The
+    records themselves are handed back as they are, by :meth:`timeline`,
+    :meth:`emit` and the range queries.
+    """
 
     def __init__(self, events):
         self.events = list(events)
+        #: seq -> what its record holds in a form its writer does not write,
+        #: which every explanation of its subject repeats as a gap.
+        self.misread: dict = {}
+        self._said: dict = {}
+        for ev in self.events:
+            said, left = _as_written(ev.payload)
+            if left:
+                self._said[ev.seq], self.misread[ev.seq] = said, tuple(left)
         #: ``(lo, hi)`` when this index covers only part of the log, else
         #: None. Carried so an answer over a slice can say it is one.
         self.window: tuple | None = None
@@ -260,6 +325,17 @@ class AuditIndex:
         idx = cls(kept)
         idx.window = (lo, hi)
         return idx
+
+    def _says(self, ev) -> dict:
+        """What ``ev`` says, in the kinds its fields are written in."""
+        return self._said.get(ev.seq, ev.payload)
+
+    def _misread_gaps(self, events) -> tuple:
+        return tuple(
+            f"seq {ev.seq}: a {ev.action} record in a form its writer does "
+            f"not write: {'; '.join(self.misread[ev.seq])}. It is read as "
+            "saying nothing there" for ev in events
+            if ev.seq in self.misread)
 
     def window_note(self) -> str:
         """"" for a full index; a sentence naming the window otherwise.
@@ -317,7 +393,7 @@ class AuditIndex:
         """
         out: dict = {}
         for ev in self.events:
-            p = ev.payload if isinstance(ev.payload, dict) else {}
+            p = self._says(ev)
             cited = (p.get("capability_id")
                      or (p.get("capability") or {}).get("capability_id")
                      if isinstance(p.get("capability"), dict)
@@ -344,7 +420,7 @@ class AuditIndex:
         """Every task one actor appears in, with the actions it took there."""
         out: dict = {}
         for ev in self._by_actor.get(actor, ()):
-            p = ev.payload if isinstance(ev.payload, dict) else {}
+            p = self._says(ev)
             tid = p.get("task_id") or ev.target
             out.setdefault(tid, set()).add(ev.action)
         return tuple(sorted((tid, tuple(sorted(acts)))
@@ -354,7 +430,7 @@ class AuditIndex:
         """Every execution of one tool, across every task."""
         out = []
         for ev in self.events:
-            p = ev.payload if isinstance(ev.payload, dict) else {}
+            p = self._says(ev)
             if p.get("tool_id") != tool_id:
                 continue
             out.append(Step(
@@ -387,7 +463,7 @@ class AuditIndex:
         transitions: list = []
         for ev in events:
             seen_actions.add(ev.action)
-            p = ev.payload
+            p = self._says(ev)
             if ev.action == "task.create":
                 summary = (f"created for tool {p.get('tool_id')!r}, inputs "
                            f"{str(p.get('inputs_digest'))[:12]}")
@@ -451,6 +527,8 @@ class AuditIndex:
                           transitions)
         gaps += self._execution_count_gaps(task_id, steps)
         gaps += self._execution_phase_gaps(task_id, steps)
+        gaps += self._misread_gaps(ev for ev in events
+                                   if ev.action not in _RECORD_ACTIONS)
         actors = tuple(sorted({s.actor for s in steps}))
         return Explanation(task_id, outcome, tuple(steps), gaps, actors)
 
@@ -573,8 +651,8 @@ class AuditIndex:
     def records(self) -> tuple:
         """Every authority record id the history mentions."""
         return tuple(sorted(
-            {ev.payload.get("record_id") for ev in self.events
-             if ev.action in _RECORD_ACTIONS and ev.payload.get("record_id")}))
+            {self._says(ev).get("record_id") or ev.target
+             for ev in self.events if ev.action in _RECORD_ACTIONS}))
 
     def _record_walks(self) -> dict:
         """record_id -> (proposer, final state name, declared dependencies).
@@ -585,7 +663,7 @@ class AuditIndex:
         """
         walks: dict = {}
         for ev in self.events:
-            p = ev.payload
+            p = self._says(ev)
             rid = p.get("record_id")
             if not rid:
                 continue
@@ -635,7 +713,7 @@ class AuditIndex:
         # forger writes, the shape _gaps already refuses for tasks.
         forged: list = []
         for ev in events:
-            p = ev.payload
+            p = self._says(ev)
             if ev.action == ACT_RECORD_CREATE:
                 if created:
                     forged.append(
@@ -686,7 +764,7 @@ class AuditIndex:
 
         gaps = tuple(forged) + self._record_gaps(
             record_id, outcome, steps, created=created, proposer=proposer,
-            depends_on=depends_on)
+            depends_on=depends_on) + self._misread_gaps(events)
         actors = tuple(sorted({s.actor for s in steps}))
         return Explanation(record_id, outcome, tuple(steps), gaps, actors)
 
@@ -787,7 +865,7 @@ class AuditIndex:
         for ev in self.events:
             if ev.action != ACT_POLICY_DECISION:
                 continue
-            d = ev.payload.get("decision") or {}
+            d = self._says(ev).get("decision") or {}
             req = d.get("request") or {}
             if subject is not None and req.get("subject") != subject:
                 continue
@@ -806,7 +884,8 @@ class AuditIndex:
                 f"{req.get('subject')!r} under "
                 f"{d.get('policy_id')}@{d.get('version')} "
                 f"[{d.get('rule_id') or 'no rule'}]: {d.get('reason')}",
-                {**d, "decision_digest": ev.payload.get("decision_digest")}))
+                {**d, "decision_digest":
+                 self._says(ev).get("decision_digest")}))
         return tuple(out)
 
     def denials(self, **filters) -> tuple:
@@ -825,11 +904,11 @@ class AuditIndex:
         for ev in self.events:
             if ev.action != ACT_POLICY_PUBLISH:
                 continue
-            doc = ev.payload.get("document") or {}
+            doc = self._says(ev).get("document") or {}
             if doc.get("policy_id") != policy_id:
                 continue
             out.append((ev.seq, doc.get("version"),
-                        ev.payload.get("policy_digest")))
+                        self._says(ev).get("policy_digest") or ""))
         return tuple(out)
 
     def explain_decision(self, at_seq: int) -> Explanation:
@@ -846,26 +925,29 @@ class AuditIndex:
         if ev is None:
             return Explanation(f"decision@{at_seq}", "UNKNOWN", (),
                                (f"no policy decision at seq {at_seq}",), ())
-        d = ev.payload.get("decision") or {}
+        d = self._says(ev).get("decision") or {}
+        made = (ev.payload or {}).get("decision")
         steps = [s for s in self.decisions() if s.seq == at_seq]
-        gaps = []
+        gaps = [*self._misread_gaps([ev])]
         # A DECISION AND A DOCUMENT, EACH BY ITS OWN DIGEST (AUD-187). The
         # join below matched the digest a decision cites to the digest a
         # publication states, and neither statement was asked what it
         # hashes to: a publication stating one digest over a document that
         # hashes to another, cited by a decision, explained that decision
         # as complete. The policy store refuses both.
-        if ev.payload.get("decision_digest") != _digest_or_none(
-                {k: v for k, v in d.items() if k != "at_seq"}):
+        if (ev.payload or {}).get("decision_digest") != _digest_or_none(
+                {k: v for k, v in made.items() if k != "at_seq"}
+                if isinstance(made, dict) else made):
             gaps.append(
                 "the decision's stated digest is not its content's: what "
                 "is recorded is not what was decided")
         published = self.policy_versions(d.get("policy_id") or "")
-        match = [(seq, ver, dg) for seq, ver, dg in published
-                 if dg == d.get("policy_digest")]
+        cited = d.get("policy_digest")
+        match = [(seq, ver, dg) for seq, ver, dg in published if dg == cited]
         for seq, ver, dg in published:
-            if dg == d.get("policy_digest"):
+            if dg == cited:
                 doc_ev = next(e for e in self.events if e.seq == seq)
+                gaps += self._misread_gaps([doc_ev])
                 held = _digest_or_none(
                     (doc_ev.payload or {}).get("document"))
                 if held != dg:
@@ -899,7 +981,7 @@ class AuditIndex:
                 f"{match[0][1]}")
         withdrawn = next(
             (e for e in self.events if e.action == ACT_POLICY_WITHDRAW
-             and (e.payload or {}).get("policy_id") == d.get("policy_id")
+             and self._says(e).get("policy_id") == d.get("policy_id")
              and e.seq < at_seq), None)
         if withdrawn is not None:
             gaps.append(
@@ -927,10 +1009,10 @@ class AuditIndex:
         for ev in self.events:
             if ev.action != "task.evidence":
                 continue
-            for rel, dg in (ev.payload.get("artifacts") or {}).items():
+            p = self._says(ev)
+            for rel, dg in (p.get("artifacts") or {}).items():
                 if dg == digest:
-                    out.append((ev.payload.get("task_id", ev.target), rel,
-                                ev.seq))
+                    out.append((p.get("task_id") or ev.target, rel, ev.seq))
         return tuple(sorted(out))
 
     def timeline(self) -> tuple:
@@ -1024,7 +1106,10 @@ class AuditIndex:
         seen = set()
         out = []
         for ev in self.events:
-            tid = ev.payload.get("task_id")
+            tid = self._says(ev).get("task_id")
+            if not tid and "task_id" in (ev.payload or {}) \
+                    and ev.seq in self.misread:
+                tid = ev.target
             if tid and tid not in seen:
                 seen.add(tid)
                 out.append(self.explain_task(tid))

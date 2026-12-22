@@ -21,24 +21,31 @@ claim that can be checked:
 | **DEFERRED** | Deliberately not built. The contract is recorded so later work is implementation, not redesign. |
 | **RESOLVED** | Decided by a measured rule: each candidate explicitly adopted or rejected, the decision committed and re-derived on a hosted runner; nothing is in force beyond what the decision says. |
 
-Five invariants hold for every element, and are enforced in code rather than
-asked for in prose:
+Five invariants hold for the elements the harness integrates, and are
+enforced in code rather than asked for in prose. The generic scientific
+layer, the authority substrate and the proposal ingress are listed below as
+elements too; they are what the others are integrated into.
 
 1. **Additive.** No scientific model imports an integration, and no
    integration's output is a model input.
-2. **Workspace-only writes.** Every writer routes its output through
-   `scientific/workspace.py`, which permits exactly one subtree,
-   `verification/stage10`, and refuses the repository root, the tracked
-   tree, a path outside the repository and a symlink that resolves out.
-3. **No authority effect.** `authority_effect = NONE` everywhere. No element
-   can admit or promote a result, and none may emit a record claiming a
-   measurement.
+2. **Workspace-only writes.** Every governed tool, and every scientific
+   runner it launches, routes its output through `scientific/workspace.py`,
+   which permits exactly one subtree, `verification/stage10`, and refuses
+   the repository root, the tracked tree, a path outside the repository and
+   a symlink that resolves out. The workflow's rules write under the same
+   subtree. Two elements write elsewhere, when somebody runs them: the
+   RO-Crate builder writes the tracked crate, and the supply chain writes
+   its candidate where it is told.
+3. **No authority effect.** `authority_effect = NONE` everywhere: being on
+   this ladder confers none. No integration can admit or promote a result,
+   and none may emit a record claiming a measurement; admission is the
+   authority substrate's to decide.
 4. **Fail-closed optionality.** An absent optional package reports
    `availability = UNAVAILABLE`; absence is never recorded as a pass and
    nothing substitutes a different numerical result.
-5. **Deterministic bytes.** Every artifact is reproducible byte-for-byte from
-   the same inputs on the same numerical backend: fixed float formatting,
-   sorted keys, no timestamps, no host paths, LF endings.
+5. **Deterministic bytes.** Every governed artifact is reproducible
+   byte-for-byte from the same inputs on the same numerical backend: fixed
+   float formatting, sorted keys, no timestamps, no host paths, LF endings.
 
 Verification for the whole workflow: `snakemake --cores 1`, whose final rule
 re-checks every entry in `final_manifest.json` and asserts the tracked tree

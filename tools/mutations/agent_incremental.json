@@ -93,7 +93,7 @@
       "name": "N13_a_log_that_ends_below_the_position_is_folded_onto",
       "path": "agent_substrate/events.py",
       "find": "    if through - start >= len(events):",
-      "replace": "    if False:",
+      "replace": "    if through - start >= len(events):\n        return\n    if through - start >= len(events):",
       "rationale": "AUD-006. A log restored to before what the projection folded is not refused, and the projection keeps records the log does not hold"
     },
     {

@@ -90,6 +90,62 @@ def _repack(c: Path, edit) -> None:
     _resum(c)
 
 
+#: Read by a recursive parser, each of these runs it out of stack.
+_DEEP = b'{"a":' * 100_000 + b"1" + b"}" * 100_000
+
+
+def _document(name, change):
+    """Artifact ``name`` changed as a document, with the sums, the index and
+    the provenance following."""
+    def edit(c: Path) -> None:
+        if isinstance(change, bytes):
+            raw = change
+        else:
+            doc = json.loads((c / name).read_text())
+            change(doc)
+            raw = json.dumps(doc).encode()
+        (c / name).write_bytes(raw)
+        _restate(c, keep=name)
+    return edit
+
+
+def _manifest(change):
+    """The archived manifest changed, with everything above it following."""
+    def edit(c: Path) -> None:
+        with zipfile.ZipFile(c / "source.zip") as zf:
+            members = {i.filename: zf.read(i) for i in zf.infolist()}
+        raw = members["final_manifest.json"]
+        members["final_manifest.json"] = change if isinstance(
+            change, bytes) else json.dumps(change(json.loads(raw))).encode()
+        members["manifest_hash.txt"] = (
+            f"sha256: {OV._sha(members['final_manifest.json'])}\n".encode())
+        with zipfile.ZipFile(c / "source.zip", "w",
+                             zipfile.ZIP_DEFLATED) as zf:
+            for n, b in sorted(members.items()):
+                zf.writestr(zipfile.ZipInfo(n, date_time=SC.ZIP_TIME), b)
+        idx = json.loads((c / "index.json").read_text())
+        idx["final_manifest_sha256"] = OV._sha(members["final_manifest.json"])
+        (c / "index.json").write_text(json.dumps(idx))
+        _restate(c)
+    return edit
+
+
+def _restate(c: Path, keep: str = "") -> None:
+    """The provenance's and the index's digests, and the sums, over what the
+    candidate now holds; ``keep`` is left as the test wrote it."""
+    if keep != "provenance.intoto.json":
+        prov = json.loads((c / "provenance.intoto.json").read_text())
+        for s in prov["subject"]:
+            s["digest"]["sha256"] = OV._sha((c / s["name"]).read_bytes())
+        (c / "provenance.intoto.json").write_text(json.dumps(prov))
+    if keep != "index.json":
+        idx = json.loads((c / "index.json").read_text())
+        for n in idx["artifacts"]:
+            idx["artifacts"][n] = OV._sha((c / n).read_bytes())
+        (c / "index.json").write_text(json.dumps(idx))
+    _resum(c)
+
+
 def _verify(c: Path, **kw):
     return OV.verify_bundle(c, OV.load_policy(CI_POLICY), mode=kw.pop(
         "mode", "digests"), **kw)
@@ -396,6 +452,97 @@ def test_a_policy_supplied_by_the_bundle_is_refused(rc, tmp_path):
     shutil.copy(CI_POLICY, c / "policy.json")
     with pytest.raises(OV.Refused, match="inside the bundle"):
         OV.load_policy(c / "policy.json", bundle_dir=c)
+
+
+@pytest.mark.parametrize("names, both", [
+    (("docs", "docs/x.md"), "docs"), (("a.b", "a", "a/b/c", "a-b"), "a"),
+    (("d/e/f", "d/e"), "d/e")])
+def test_a_member_that_is_a_file_and_a_directory_is_refused(names, both):
+    """AUD-228. Whoever extracts it keeps one or the other. The names between
+    the two in plain order (a-b, a.b) must not hide them."""
+    assert set(OV.read_archive(_zip_with({"a.b": b"", "a-b": b"",
+                                          "a/b": b""}))) == {"a.b", "a-b",
+                                                             "a/b"}
+    with pytest.raises(OV.Refused, match=f"names '{both}' as a file and as "
+                                         "a directory"):
+        OV.read_archive(_zip_with({n: b"" for n in names}))
+
+
+def _twice(files):
+    """The first file listed twice, wrongly and then rightly."""
+    return [{**files[0], "sha256": "0" * 64}, *files]
+
+
+@pytest.mark.parametrize("edit, why", [
+    (_document("index.json", _DEEP), "index.json is nested too deeply"),
+    (_document("provenance.intoto.json", _DEEP),
+     "provenance is nested too deeply"),
+    (_document("sbom.cdx.json", _DEEP), "sbom is nested too deeply"),
+    (_manifest(_DEEP), "the archived manifest is nested too deeply"),
+    (_manifest(lambda d: [1]), "the archived manifest is not a JSON object"),
+    (_manifest(lambda d: {**d, "files": 3}), "entries that each name one"),
+    (_manifest(lambda d: {**d, "files": ["x"]}), "that each name one"),
+    (_manifest(lambda d: {**d, "files": [{}]}), "that each name one"),
+    (_manifest(lambda d: {**d, "files": [{"filename": ["x"]}]}),
+     "that each name one"),
+    (_manifest(lambda d: {**d, "files": _twice(d["files"])}),
+     "lists a file more than once"),
+    (_document("index.json", lambda d: d.update(artifacts=[1])),
+     "does not state the digests"),
+    (_document("index.json", lambda d: d.update(artifacts={})),
+     "does not state the digests"),
+    (_document("index.json", lambda d: d["artifacts"].pop("sbom.cdx.json")),
+     "does not state the digests"),
+    (_document("provenance.intoto.json", lambda d: d["predicate"][
+        "buildDefinition"].update(externalParameters=[1])),
+     "lacks a required field"),
+    (_document("provenance.intoto.json", lambda d: d["subject"].insert(
+        0, {"name": "source.zip", "digest": {"sha256": "0" * 64}})),
+     "names a subject more than once"),
+])
+def test_a_document_that_says_nothing_or_two_things_is_refused_by_name(
+        rc, tmp_path, edit, why):
+    """AUD-228. The verifier this one replaced refused every such document,
+    and said which. Here each is consistent in every digest above it, so
+    what refuses it is its shape; without that a candidate ended the
+    verifier in a traceback, or was accepted by whichever of its two
+    statements a parser happened to keep."""
+    c = _copy(rc, tmp_path)
+    _restate(c)
+    _verify(c)                                                    # control
+    edit(c)
+    with pytest.raises(OV.Refused, match=why):
+        _verify(c)
+
+
+def test_a_name_given_twice_is_refused_wherever_it_stands(rc, tmp_path):
+    """The parser keeps the last: an index claiming an SLSA level first and
+    none after it was read as claiming none, and a policy naming two refs as
+    naming the second."""
+    c = _copy(rc, tmp_path)
+    raw = (c / "index.json").read_text().lstrip()
+    (c / "index.json").write_text(
+        '{"slsa_level_claimed": "SLSA_BUILD_LEVEL_3", ' + raw[1:])
+    _resum(c)
+    with pytest.raises(OV.Refused, match="names 'slsa_level_claimed' twice"):
+        _verify(c)
+    policy = tmp_path / "policy.json"
+    policy.write_text('{"ref": "refs/tags/v1", '
+                      + CI_POLICY.read_text().lstrip()[1:])
+    with pytest.raises(OV.Refused, match="policy names 'ref' twice"):
+        OV.load_policy(policy)
+    policy.write_bytes(_DEEP)
+    with pytest.raises(OV.Refused, match="policy is nested too deeply"):
+        OV.load_policy(policy)
+
+
+def test_declarations_nested_past_reading_are_refused(rc, tmp_path):
+    """uv.lock is TOML, and its parser recurses as well."""
+    c = _copy(rc, tmp_path)
+    _repack(c, lambda m: {**m, "uv.lock": b"a = " + b"[" * 100_000
+                          + b"]" * 100_000})
+    with pytest.raises(OV.Refused, match="declarations do not parse"):
+        _verify(c)
 
 
 def test_a_provenance_naming_another_builder_is_refused(rc, tmp_path):

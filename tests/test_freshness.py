@@ -12,7 +12,9 @@ Then the directive's attacks: clock changes, missing re-observations,
 delayed and future-dated data, source replacement, contradictory
 measurements, and records a writer without the rules appended -- each
 refused by the ledger's replay AND noted by the second reader, each with a
-control that differs only in what is under test.
+control that differs only in what is under test. One is the ledger's alone:
+a time a reading's bundle does not give, since the second reader is given
+the log and not the bundles.
 
 The measurements here are FIXTURES: bundles written by the test, of a
 source named ``probe-1``. Nothing here was measured.

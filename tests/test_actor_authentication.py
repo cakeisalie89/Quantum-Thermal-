@@ -147,8 +147,10 @@ def test_a_genuine_history_authenticates(tmp_path):
 def test_actor_substitution_is_refused(tmp_path):
     """bob's record renamed to mallory's -- a registered principal -- and the
     history re-chained. The chain verifies; bob's attestation, moved to the
-    new hash, names a key of bob's. And the rename moved every later hash,
-    so alice's record after it no longer carries her signature either."""
+    new hash, names a key of bob's, and so does the one bob then signs over
+    the new hash himself: that signature verifies, so only WHOSE key it is
+    refuses it. And the rename moved every later hash, so alice's record
+    after it no longer carries her signature either."""
     log, att = _history(tmp_path)
     old = {ev.seq: ev.hash for ev in _events(log)}
     forged = _rewrite(tmp_path, log, lambda ev: {"actor": "mallory"}
@@ -159,6 +161,9 @@ def test_actor_substitution_is_refused(tmp_path):
     for seq, h in old.items():
         for a in by_hash[h]:
             moved.add({**a, "event_hash": new[seq]})
+    moved.add({"seq": 1, "event_hash": new[1], "key_id": BOB.key_id,
+               "sig": ed25519.sign(BOB.secret, pr.DOMAIN
+                                   + new[1].encode()).hex()})
     report = pr.authenticate(_events(forged), moved, REGISTRY)
     assert {(s, k) for s, k, _ in report.findings} == {
         (1, pr.WRONG_PRINCIPAL), (2, pr.BAD_SIGNATURE)}

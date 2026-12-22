@@ -37,15 +37,22 @@ def _governed() -> list:
 
 
 def _excluded_by(pattern: str, name: str) -> bool:
-    if pattern.endswith("/"):
-        return name.startswith(pattern)
-    if "**" in pattern:
-        base = pattern.split("**")[0]
-        return name.startswith(base) and fnmatch.fnmatch(
-            name, pattern.replace("**", "*"))
-    if pattern.startswith("*"):
-        return fnmatch.fnmatch(name, pattern)
-    return name == pattern or name.startswith(pattern + "/")
+    """Whether a line of ``.dockerignore`` leaves ``name`` out, as Docker
+    reads it: a path from the context's root, with or without a slash at
+    either end; `*` and `?` within one part of it, `**` over any number of
+    parts; and a directory with all it holds. An exception (`!`) would need
+    the lines in order. None is used, and one is refused here rather than
+    misread."""
+    assert not pattern.startswith("!"), pattern
+
+    def match(ps, ns) -> bool:
+        if not ps:
+            return True                  # what is above it is left out
+        if ps[0] == "**":
+            return any(match(ps[1:], ns[i:]) for i in range(len(ns) + 1))
+        return bool(ns) and fnmatch.fnmatchcase(ns[0], ps[0]) and match(
+            ps[1:], ns[1:])
+    return match(pattern.strip("/").split("/"), name.split("/"))
 
 
 def test_dockerignore_hides_no_manifest_governed_file():
@@ -85,3 +92,14 @@ def test_the_check_would_notice_a_reintroduced_exclusion():
     assert _excluded_by("docs/neural/dev/", sample)
     assert _excluded_by("*.json", "final_manifest.json")
     assert not _excluded_by("verification/", sample)
+    for pattern, name, left_out in (
+            ("docs/*.json", "docs/a.json", True),
+            ("docs/*.json", "docs/neural/a.json", False),
+            ("/docs", "docs/a.json", True),
+            ("*.json", "docs/a.json", False),
+            ("**/*.json", "docs/neural/a.json", True),
+            ("**/*.json", "a.json", True),
+            ("docs/**/a.json", "docs/a.json", True),
+            ("docs/neura?", "docs/neural/dev/a.json", True),
+            ("doc", "docs/a.json", False)):
+        assert _excluded_by(pattern, name) is left_out, (pattern, name)

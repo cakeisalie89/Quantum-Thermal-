@@ -514,10 +514,11 @@ def test_the_reducer_is_only_ever_reached_in_log_order():
     That is a fact about the CALL SITES, not about the expression -- so the
     call sites are what this asserts. Since D-2026-148 they are load(), the
     two branches of _fold_new (each folds only records after the last one
-    folded, in sequence order) and _append_decided (the record just
-    written at the head, after that fold): four sites, all in log order. Add an out-of-order caller and the two
-    stop agreeing, this test fails, and the mutation becomes meaningful
-    again and belongs back in the spec.
+    folded, in sequence order) and _append_decided: the record about to be
+    written at the head, judged there and not folded (AUD-229), and the same
+    record once it is written. Five sites, all in log order. Add an
+    out-of-order caller and the two stop agreeing, this test fails, and the
+    mutation becomes meaningful again and belongs back in the spec.
 
     The non-retroactivity property itself is tested by P4, which mutates
     ``in_force_at`` internally and is killed.
@@ -532,8 +533,8 @@ def test_the_reducer_is_only_ever_reached_in_log_order():
              and n.func.attr == "apply"
              and isinstance(n.func.value, ast.Name)
              and n.func.value.id == "self"]
-    assert len(calls) == 4, (
-        f"policy.py now has {len(calls)} self.apply call sites, not 4; the "
+    assert len(calls) == 5, (
+        f"policy.py now has {len(calls)} self.apply call sites, not 5; the "
         "equivalence argument above covers exactly load(), the fold and the "
         "decided append, and a new one may fold events out of order")
 

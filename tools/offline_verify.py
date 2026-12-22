@@ -172,9 +172,33 @@ def read_bounded(p: Path, cap: int, what: str) -> bytes:
     return data
 
 
+class _NamedTwice(ValueError):
+    pass
+
+
+def _once(pairs: list) -> dict:
+    """A JSON object each of whose names stands once. A parser keeps the
+    last of two and another reader may keep the first, so a document that
+    names one thing twice says two things."""
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise _NamedTwice(repr(k)[:80])
+        out[k] = v
+    return out
+
+
 def _json(raw: bytes, what: str) -> dict:
+    """A document that can be read as one object, or the refusal that says
+    why not. Every document of a candidate is read here (AUD-228): a parser
+    that runs out of stack, like a field of another shape, ended the
+    verifier in a traceback, which is no answer about the release."""
     try:
-        doc = json.loads(raw.decode("utf-8"))
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_once)
+    except RecursionError:
+        raise Refused(f"{what} is nested too deeply to be read") from None
+    except _NamedTwice as exc:
+        raise Refused(f"{what} names {exc} twice in one object") from None
     except (UnicodeDecodeError, ValueError) as exc:
         raise Refused(f"{what} is not JSON: {exc}") from None
     if not isinstance(doc, dict):
@@ -339,6 +363,14 @@ def read_archive(data: bytes) -> dict:
             raise Refused(f"source.zip member {n} holds {len(b)} bytes but "
                           f"declares {i.file_size}")
         members[n] = b
+    # A file that is also another member's directory. Sorted with the slash
+    # before every other character, one stands right before what is under it.
+    order = sorted(n.replace("/", "\0") for n in members)
+    for a, b_ in zip(order, order[1:]):
+        if b_.startswith(a + "\0"):
+            path = a.replace("\0", "/")[:80]
+            raise Refused(f"source.zip names {path!r} as a file and as a "
+                          "directory; no tree holds both")
     return members
 
 
@@ -425,16 +457,25 @@ def archive_against_manifest(members: dict, index: dict) -> str:
                       f"says {index.get('files_in_source_zip')}")
     try:
         man_raw = members["final_manifest.json"]
-        doc = json.loads(man_raw)
         hash_txt = members["manifest_hash.txt"].decode("utf-8")
     except (KeyError, ValueError) as exc:
         raise Refused(f"source.zip carries no readable manifest: "
                       f"{exc}") from None
+    doc = _json(man_raw, "the archived manifest")
     detached = hash_txt.splitlines()[0] if hash_txt else ""
     if detached != f"sha256: {_sha(man_raw)}":
         raise Refused("manifest_hash.txt in source.zip is not the hash of "
                       "the final_manifest.json beside it")
-    entries = {e["filename"]: e for e in doc.get("files", [])}
+    files = doc.get("files")
+    if not isinstance(files, list) or not all(
+            isinstance(e, dict) and isinstance(e.get("filename"), str)
+            for e in files):
+        raise Refused("the archived manifest's files are not a list of "
+                      "entries that each name one")
+    entries = {e["filename"]: e for e in files}
+    if len(entries) != len(files):
+        raise Refused("the archived manifest lists a file more than once; "
+                      "which entry describes it is not decided by the bytes")
     if not entries:
         raise Refused("the archived manifest lists no files; a manifest of "
                       "nothing agrees with any archive")
@@ -588,14 +629,18 @@ def verify_bundle(d: Path, policy: dict, *, mode: str,
         raise Refused("the provenance is not an in-toto v1 statement with "
                       "an SLSA provenance v1 predicate")
     try:
+        named = [s["name"] for s in prov["subject"]]
         subjects = {s["name"]: s["digest"]["sha256"] for s in prov["subject"]}
         bdef = prov["predicate"]["buildDefinition"]
         deps = bdef["resolvedDependencies"]
         ext = bdef["externalParameters"]
         commit = deps[0]["digest"]["gitCommit"]
+        builder = (ext["repository"], ext["workflow"], ext["ref"])
     except (KeyError, TypeError, IndexError) as exc:
         raise Refused(f"the provenance lacks a required field: {exc}") \
             from None
+    if len(named) != len(subjects):
+        raise Refused("the provenance names a subject more than once")
     if set(subjects) != {"source.zip", "sbom.cdx.json"}:
         raise Refused(f"provenance subjects are {sorted(subjects)}")
     for n in ("source.zip", "sbom.cdx.json"):
@@ -604,12 +649,16 @@ def verify_bundle(d: Path, policy: dict, *, mode: str,
     if not _HEX40.match(str(index.get("source_commit", ""))) or \
             commit != index["source_commit"]:
         raise Refused("the provenance's source commit is not the index's")
-    for n, digest in (index.get("artifacts") or {}).items():
+    stated = index.get("artifacts")
+    if not isinstance(stated, dict) or \
+            set(stated) != set(ARTIFACTS) - {"index.json"}:
+        raise Refused("the index does not state the digests of the three "
+                      "artifacts beside it")
+    for n, digest in stated.items():
         if listed.get(n) != digest:
             raise Refused(f"index digest of {n} is not the signed digest")
-    if (ext.get("repository"), ext.get("workflow"), ext.get("ref")) != (
-            policy["source_repository"], policy["workflow_path"],
-            policy["ref"]):
+    if builder != (policy["source_repository"], policy["workflow_path"],
+                   policy["ref"]):
         raise Refused("the provenance names a different builder than the "
                       "policy")
     if index.get("slsa_level_claimed") is not None:
@@ -623,7 +672,7 @@ def verify_bundle(d: Path, policy: dict, *, mode: str,
     try:
         want = sbom_from(declared)
     except (KeyError, TypeError, ValueError, AttributeError,
-            UnicodeDecodeError) as exc:
+            UnicodeDecodeError, RecursionError) as exc:
         raise Refused(f"the release's own dependency declarations do not "
                       f"parse: {exc}") from None
     probs = sbom_problems(_json(blobs["sbom.cdx.json"], "sbom"), want)

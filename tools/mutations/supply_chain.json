@@ -75,7 +75,7 @@
    "path": "tools/offline_verify.py",
    "find": "        if not isinstance(v, str) or not v or \"*\" in v or \"PENDING\" in v:\n",
    "replace": "        if not isinstance(v, str) or not v:\n",
-   "rationale": "a wildcard signer identity verifies anyone's signature"
+   "rationale": "a policy that holds a pattern where it must name one value is loaded, as long as its fields agree on the pattern"
   },
   {
    "name": "SC11_any_issuer_is_accepted",
@@ -145,7 +145,7 @@
    "path": "tools/offline_verify.py",
    "find": "    if not entries:\n        raise Refused(",
    "replace": "    if False:\n        raise Refused(",
-   "rationale": "D-2026-127: without a checkout, an archive holding only the detached files verifies -- every per-file comparison passes over zero files"
+   "rationale": "D-2026-127: an archive holding only the detached files is refused for the RO-Crate it lacks, and nothing says that its manifest lists no file"
   },
   {
    "name": "SC21_a_digest_run_claims_a_signature",
@@ -159,13 +159,13 @@
    "path": "tools/supply_chain.py",
    "find": "    if mode == \"digests\":\n        raise Refused(\"a digest-only",
    "replace": "    if False:\n        raise Refused(\"a digest-only",
-   "rationale": "D-2026-143: the release gate runs a verification that authenticates nothing"
+   "rationale": "D-2026-143: the release gate runs a verification that authenticates nothing, and answers where it should refuse"
   },
   {
    "name": "SC23_a_ci_policy_authorizes_a_release",
    "path": "tools/offline_verify.py",
-   "find": "        if not is_release_policy(policy):\n            levels[\"RELEASE_AUTHORIZED\"]",
-   "replace": "        if False:\n            levels[\"RELEASE_AUTHORIZED\"]",
+   "find": "                NOT_ESTABLISHED, \"the policy is CI_VALIDATION_ONLY: its \"",
+   "replace": "                ESTABLISHED, \"the policy is CI_VALIDATION_ONLY: its \"",
    "rationale": "D-2026-143: the CI validation signer's signature admits a release"
   },
   {
@@ -262,8 +262,8 @@
   {
    "name": "SC37_the_provenance_may_name_another_builder",
    "path": "tools/offline_verify.py",
-   "find": "    if (ext.get(\"repository\"), ext.get(\"workflow\"), ext.get(\"ref\")) != (",
-   "replace": "    if False and (ext.get(\"repository\"), ext.get(\"workflow\"), ext.get(\"ref\")) != (",
+   "find": "    if builder != (policy[\"source_repository\"], policy[\"workflow_path\"],\n                   policy[\"ref\"]):\n",
+   "replace": "    if False:\n",
    "rationale": "D-2026-144: the provenance's builder is never compared with the policy's"
   },
   {
@@ -339,8 +339,8 @@
   {
    "name": "SC48_an_artifact_link_is_followed",
    "path": "tools/offline_verify.py",
-   "find": "    if stat.S_ISLNK(st.st_mode):",
-   "replace": "    if False:",
+   "find": "        st = p.lstat()\n",
+   "replace": "        st = p.stat()\n",
    "rationale": "D-2026-144: an artifact that is a symbolic link is read through it"
   },
   {
@@ -349,6 +349,55 @@
    "find": "NON_RELEASE_WORKFLOWS = CI_VALIDATION_WORKFLOWS | AGENT_WORKFLOWS",
    "replace": "NON_RELEASE_WORKFLOWS = CI_VALIDATION_WORKFLOWS",
    "rationale": "D-2026-146: a release policy may name the AI agent's workflow, so the identity that proposes can also release"
+  },
+  {
+   "name": "SC50_a_name_given_twice_is_read_as_its_last",
+   "path": "tools/offline_verify.py",
+   "find": "json.loads(raw.decode(\"utf-8\"), object_pairs_hook=_once)",
+   "replace": "json.loads(raw.decode(\"utf-8\"))",
+   "rationale": "AUD-228: an index that claims an SLSA level and then none is read as claiming none, and a policy naming two refs as naming the second"
+  },
+  {
+   "name": "SC51_a_document_nested_past_reading_is_no_refusal",
+   "path": "tools/offline_verify.py",
+   "find": "    except RecursionError:\n        raise Refused(f\"{what} is nested too deeply to be read\") from None\n",
+   "replace": "    except RecursionError:\n        raise\n",
+   "rationale": "AUD-228: the verifier ends in a traceback, which says nothing of the release"
+  },
+  {
+   "name": "SC52_a_file_may_be_listed_twice",
+   "path": "tools/offline_verify.py",
+   "find": "    if len(entries) != len(files):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-228: a manifest that lists a file twice is held to its last entry, whatever the first says"
+  },
+  {
+   "name": "SC53_manifest_entries_of_any_shape_are_read",
+   "path": "tools/offline_verify.py",
+   "find": "    if not isinstance(files, list) or not all(\n            isinstance(e, dict) and isinstance(e.get(\"filename\"), str)\n            for e in files):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-228: a manifest whose files are no list of entries ends the verifier in a traceback"
+  },
+  {
+   "name": "SC54_a_subject_may_be_named_twice",
+   "path": "tools/offline_verify.py",
+   "find": "    if len(named) != len(subjects):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-228: a provenance that names a subject twice is held to its last digest, whatever the first says"
+  },
+  {
+   "name": "SC55_the_index_need_not_state_a_digest",
+   "path": "tools/offline_verify.py",
+   "find": "    if not isinstance(stated, dict) or \\\n            set(stated) != set(ARTIFACTS) - {\"index.json\"}:\n",
+   "replace": "    stated = stated if isinstance(stated, dict) else {}\n    if False:\n",
+   "rationale": "AUD-228: an index that states no digest agrees with every artifact"
+  },
+  {
+   "name": "SC56_a_file_may_be_a_directory_too",
+   "path": "tools/offline_verify.py",
+   "find": "        if b_.startswith(a + \"\\0\"):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-228: an archive names one path as a file and as a directory, and what it extracts to depends on the tool"
   }
  ]
 }

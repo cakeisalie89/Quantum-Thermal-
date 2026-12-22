@@ -609,9 +609,11 @@ def test_the_ready_queue_counter_can_see_a_quadratic(tmp_path, monkeypatch):
 
 
 # ---- the evidence store --------------------------------------------------
-# THE SECOND AND LAST TIMED GUARD. EvidenceStore.get resolves a digest to
-# bytes; it verifies nothing and hashes nothing, so there is no work unit to
-# count and no honest conversion (D-2026-46). Timed, and named as residue.
+# What a lookup asks of the filesystem is counted: descriptors opened, and
+# directory entries listed. What one name costs inside a directory the
+# filesystem holds is its own work and not this code's, and only that is
+# still timed (the last guard of this section). A read hashes the blob it
+# returns, whose size does not depend on how many others there are.
 class _Listing:
     """``os.scandir``'s result, materialised so its entries can be counted
     and still iterated, with or without ``with``."""
@@ -806,12 +808,37 @@ def test_evidence_writes_do_not_leak_descriptors_or_temp_files(tmp_path):
     assert not leftovers, f"temporary files were left behind: {leftovers}"
 
 
+def _children_and(groups=()) -> set:
+    """The processes this one started and has not waited for, and any still
+    running in ``groups``, whoever their parent is now. One that has ended
+    there and is not its parent's yet is init's to reap, not ours. Read from
+    /proc, not from `ps`, which the container image does not ship."""
+    out = set()
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            raw = stat.read_text()
+        except OSError:
+            continue                    # it ended while the scan was running
+        state, ppid, pgrp = raw[raw.rindex(")") + 2:].split()[:3]
+        if int(ppid) == os.getpid() or (int(pgrp) in groups
+                                        and state != "Z"):
+            out.add(int(raw.split(" ", 1)[0]))
+    return out
+
+
 def test_the_governed_executor_leaves_no_child_processes(tmp_path):
-    """A bounded execution that leaks a child has not bounded anything."""
-    before = subprocess.run(
-        ["sh", "-c", "ps -o pid= --ppid $$ 2>/dev/null | wc -l"],
-        capture_output=True, text=True).stdout.strip()
-    from agent_substrate.execution import Executor, Limits
+    """A bounded execution that leaks a child has not bounded anything.
+
+    This counted the children of the shell it asked with (`$$` in an
+    ``sh -c`` is that shell), which are the same two whatever the executor
+    leaves behind. It counts this process's own now, and whatever is left in
+    the group of a run. The run that matters is one stopped at its bound
+    with a process of its own started: in namespaces the init takes that
+    with it, and without them only the group's signal does. A child that is
+    left is seen."""
+    if not Path("/proc/self/stat").exists():    # pragma: no cover - platform
+        pytest.skip("/proc is not available here")
+    from agent_substrate.execution import Executor, Limits, Outcome
     from agent_substrate.tools import Determinism, Field_, Registry, SideEffect
     from agent_substrate.tools import ToolSpec
     from agent_substrate.capability import Action, CapabilitySet, issue
@@ -826,17 +853,34 @@ def test_the_governed_executor_leaves_no_child_processes(tmp_path):
                 scope=("verification/stage10",), issued_seq=0)
     caps = CapabilitySet(issued={"c1": cap}, at_seq=0)
     executor = Executor(registry, workspace=tmp_path)
-    for _ in range(3):
-        executor.run(tool_id="perf.noop", actor="w", task_id="t1",
-                     capability_id="c1", capabilities=caps, inputs={"x": "1"},
-                     argv=[sys.executable, "-c", "pass"], cwd=tmp_path,
-                     limits=Limits(wall_seconds=10.0),
-                     env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
-    after = subprocess.run(
-        ["sh", "-c", "ps -o pid= --ppid $$ 2>/dev/null | wc -l"],
-        capture_output=True, text=True).stdout.strip()
-    assert after == before, (
-        f"child process count went from {before} to {after}")
+    before, groups = _children_and(), set()
+    stuck = ("import subprocess, sys, time; subprocess.Popen([sys.executable, "
+             "'-c', 'import time; time.sleep(60)']); time.sleep(60)")
+    for code, bound, isolate, outcome in (
+            ("pass", 10.0, True, Outcome.COMPLETED),
+            (stuck, 1.0, True, Outcome.TIMED_OUT),
+            (stuck, 1.0, False, Outcome.TIMED_OUT)):
+        r = executor.run(
+            tool_id="perf.noop", actor="w", task_id="t1", capability_id="c1",
+            capabilities=caps, inputs={"x": "1"},
+            argv=[sys.executable, "-c", code], cwd=tmp_path,
+            limits=Limits(wall_seconds=bound, isolate=isolate),
+            env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
+        assert r.outcome is outcome, r.reason
+        groups.add(r.pgid)
+    # the signal is sent; what it ends takes a moment to be gone
+    until = time.monotonic() + 5.0
+    while left := _children_and(groups) - before:
+        if time.monotonic() >= until:
+            break
+        time.sleep(0.05)
+    assert left == set(), f"processes the runs left behind: {sorted(left)}"
+    # CONTROL: one that is left is seen, ended or not
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    try:
+        assert child.pid in _children_and() - before
+    finally:
+        child.wait()
 
 
 # ---- shape, not just a ceiling -------------------------------------------
@@ -920,8 +964,11 @@ def test_the_exponent_fit_can_actually_see_a_quadratic(tmp_path):
 
     # Smaller sizes than the real guards use: n^2 at 1600 is 2.5 million
     # inner steps per call, and the point here is the SHAPE of the fit, not
-    # the magnitude.
-    sizes, times = _curve(quadratic, sizes=(60, 120, 240))
+    # the magnitude. The SPREAD is theirs, 16x. At 4x, (60, 120, 240), a
+    # machine that was busy while the smallest was timed fitted this to
+    # n^1.43 (AUD-233): over twice the range, the same interference moves
+    # the slope half as far.
+    sizes, times = _curve(quadratic, sizes=(60, 240, 960))
     exp = _exponent(sizes, times)
     assert exp > EXPONENT_CEILING, (
         f"a genuinely quadratic operation fitted n^{exp:.2f}; the fit "
@@ -991,6 +1038,7 @@ def test_one_governed_operation_does_not_get_slower_as_the_history_grows(
     # regression this test exists for.
     short = cycle_cost(50)
     long = cycle_cost(1200)
+    assert short > 0, "the operations re-hashed nothing: a count of nothing"
     _record("governed_operation_vs_history", long / short if short else 1, 1.0,
             DETERMINISTIC)
     assert long == short, (
@@ -1081,17 +1129,71 @@ def test_the_latest_recorded_observation_is_under_its_ceiling():
             "a failing run is a history of the wrong system")
 
 
-def test_the_recorder_refuses_to_record_nothing():
+def _recorder(tmp_path, monkeypatch, ran, wrote):
+    """The recorder's main() with the suite it starts stood in for: one that
+    exits ``ran`` and writes ``wrote``. Returns its status and the history
+    it was to append to."""
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import performance_baseline as PB
+
+    history = tmp_path / "baseline.json"
+    history.write_bytes(BASELINE.read_bytes())
+    monkeypatch.setattr(PB, "ROOT", tmp_path)
+    monkeypatch.setattr(PB, "BASELINE", history)
+
+    def suite(argv, *, env, **kw):
+        if wrote is not None:
+            Path(env["HARNESS_PERF_OUT"]).write_text(wrote)
+        return subprocess.CompletedProcess(argv, ran, "", "")
+
+    monkeypatch.setattr(PB.subprocess, "run", suite)
+    monkeypatch.setattr(sys, "argv", ["performance_baseline.py", "--record"])
+    try:
+        return PB.main(), history
+    except SystemExit as exc:
+        return exc.code, history
+
+
+#: What a guard publishes, under its ceiling.
+_MEASURED = json.dumps({"guard": "probe", "value": 1.0, "ceiling": 2.0,
+                        "kind": "ENVIRONMENT_SENSITIVE_TIMING"}) + "\n"
+
+
+@pytest.mark.parametrize("ran, wrote, says", [
+    (1, _MEASURED, "did not pass"), (0, None, "recorded nothing"),
+    (0, "", "no guard published a measurement")])
+def test_the_recorder_refuses_to_record_nothing(tmp_path, monkeypatch, capsys,
+                                                ran, wrote, says):
     """The anti-vacuity check on the recorder itself.
 
     A tool that ran the suite, collected no measurements and wrote an empty
     history would report success and leave a file that proves nothing. This
     repository already carries that defect once, in a verifier that
     compared zero files and printed IDENTICAL.
+
+    One suite failed after its guards had published numbers, one passed and
+    wrote no file, and one passed and wrote an empty one. Each time the
+    recorder ends with an error and the history is not touched. This
+    searched the tool's source for two words until it was asked to do it.
     """
-    src = (ROOT / "tools" / "performance_baseline.py").read_text(
-        encoding="utf-8")
-    assert "recorded nothing" in src and "vacuous" in src
+    status, history = _recorder(tmp_path, monkeypatch, ran, wrote)
+    assert status not in (0, None)
+    assert says in f"{status} {capsys.readouterr().err}"
+    assert history.read_bytes() == BASELINE.read_bytes()
+
+
+def test_the_recorder_records_what_a_suite_that_passed_published(
+        tmp_path, monkeypatch, capsys):
+    """CONTROL for the refusals above: the same number, from a suite that
+    passed, is appended to the history."""
+    status, history = _recorder(tmp_path, monkeypatch, 0, _MEASURED)
+    assert status in (0, None), capsys.readouterr()
+    before, after = json.loads(BASELINE.read_text()), json.loads(
+        history.read_text())
+    assert set(after["guards"]) - set(before["guards"]) == {"probe"}
+    (seen,) = after["guards"].pop("probe")["observations"]
+    assert seen["value"] == 1.0
+    assert after == before
 
 
 # ---------------------------------------------------------------------------

@@ -25,11 +25,11 @@ THE QUESTIONS, ASKED AT EVERY PREFIX
 
 THE PART THIS DOES NOT CLOSE
 
-A crash between the execution record and the COMPLETED transition still
-leaves the task EXECUTING. That is recoverable -- the lease lapses and the
-scheduler requeues the work -- but it is not automatic, and no test here
-makes it so. The gap is real and stays in the matrix; what this file removes
-is the excuse that nobody knows which prefixes produce it.
+A crash between the execution record and the COMPLETED transition leaves the
+task EXECUTING, and the log alone does not move it. What does is recovery:
+``recover()`` puts it back in the queue once its supervisor is shown to be
+gone (tests/test_agent_recovery.py), or its lease lapses. What this file
+adds is which prefixes produce it.
 """
 from __future__ import annotations
 
@@ -64,9 +64,8 @@ RECOVERY = {
     TaskState.QUEUED: "the scheduler dispatches it again",
     TaskState.LEASED: "the lease lapses and reconcile returns it to READY",
     TaskState.EXECUTING: (
-        "the lease lapses and reconcile requeues the WORK. The task record "
-        "stays EXECUTING until something moves it, which is the gap R39 "
-        "still carries"),
+        "recover() requeues it once its supervisor is shown to be gone, or "
+        "the lease lapses and reconcile does"),
     TaskState.COMPLETED: "a verifier picks it up; the bytes are already cited",
     TaskState.VERIFIED: "nothing to do",
     TaskState.REJECTED: "nothing to do; the inputs were refused",
@@ -88,8 +87,22 @@ def finished():
     if base.exists():
         shutil.rmtree(base)
     base.mkdir(parents=True)
-    gov = GovernedTasks(root=ROOT, log=EventLog(base / "log.jsonl"),
-                          evidence=EvidenceStore(base / "evidence"))
+    log = EventLog(base / "log.jsonl")
+    stored: dict = {}                      # digest -> records then in the log
+
+    class Noting(EvidenceStore):
+        def put(self, content, **kw):
+            dg = super().put(content, **kw)
+            stored.setdefault(dg, len(log.read()))
+            return dg
+
+        def put_file(self, path, **kw):
+            dg = super().put_file(path, **kw)
+            stored.setdefault(dg, len(log.read()))
+            return dg
+
+    gov = GovernedTasks(root=ROOT, log=log,
+                          evidence=Noting(base / "evidence"))
     gov.out_rel = f"{WS}/out"
     run = gov.run(tool_id="stage10.emit_artifact",
                   inputs={"out_dir": gov.out_rel, "name": "a.json",
@@ -99,7 +112,7 @@ def finished():
     assert run.state is TaskState.VERIFIED
     lines = (base / "log.jsonl").read_text(encoding="utf-8").splitlines()
     yield {"gov": gov, "run": run, "lines": lines, "base": base,
-           "evidence": base / "evidence"}
+           "evidence": base / "evidence", "stored": stored}
     if base.exists():
         shutil.rmtree(base)
 
@@ -206,30 +219,45 @@ def test_no_prefix_yields_a_verified_task_without_its_evidence(finished,
                     "record in the history")
 
 
-def test_no_prefix_cites_bytes_it_has_not_recorded(finished, tmp_path):
-    """Evidence is cited by content. A citation must follow its capture."""
-    for n in _boundaries(finished):
-        gov = _prefix_world(finished, n, tmp_path)
-        captured: set = set()
-        for ev in gov.log.read():
-            if ev.action == "task.evidence":
-                captured.update((ev.payload.get("artifacts") or {}).values())
-            if ev.action == "task.transition":
-                dg = ev.payload.get("result_digest")
-                if dg and ev.payload.get("dst") == TaskState.VERIFIED.value:
-                    assert dg in captured or gov.evidence.contains(dg), (
-                        f"prefix {n}: a verification cites {dg[:12]} before "
-                        "anything recorded it")
+def test_no_prefix_cites_bytes_it_has_not_recorded(finished):
+    """Evidence is cited by content. A citation must follow its capture, and
+    the capture must follow the bytes: whatever record a crash stops at, no
+    record before it names what is not there.
+
+    The order of the records is every prefix's, so it is read once. This
+    looked for a result's digest on the VERIFIED transition, which carries
+    none, and asserted nothing.
+    """
+    results, captured, cited = {}, set(), []
+    for ev in finished["gov"].log.read():
+        p = ev.payload or {}
+        if ev.action == "task.execution":
+            results[p["task_id"]] = p["result_digest"]
+        elif ev.action == "task.evidence":
+            for rel, dg in p["artifacts"].items():
+                assert finished["stored"].get(dg, ev.seq + 1) <= ev.seq, (
+                    f"seq {ev.seq} records {rel} before its bytes are stored")
+                captured.add(dg)
+        elif ev.action == "task.transition" and p.get("result_digest"):
+            assert results.get(p["task_id"]) == p["result_digest"], (
+                f"seq {ev.seq} cites a result no execution record holds")
+            cited.append(p["dst"])
+        elif ev.action in ("file.read", "memory.write"):
+            of = p.get("entry", {}).get("derived_from") or [
+                p["result"]["digest"]]
+            assert set(of) <= captured, (
+                f"seq {ev.seq} ({ev.action}) cites bytes nothing captured")
+            cited.append(ev.action)
+    assert sorted(cited) == ["COMPLETED", "file.read", "memory.write"], cited
 
 
 def test_a_prefix_that_stops_mid_execution_is_recoverable_not_stuck(finished,
                                                                     tmp_path):
-    """The named gap, pinned to the prefixes that actually produce it.
+    """The named state, pinned to the prefixes that actually produce it.
 
-    R39 still carries "a crash between the execution record and the COMPLETED
-    transition leaves the task EXECUTING". This says WHICH prefixes do that
-    and confirms the state is one the lease machinery can act on -- rather
-    than leaving the claim as prose nobody checked.
+    A crash between the execution record and the COMPLETED transition leaves
+    the task EXECUTING. This says WHICH prefixes do that and confirms the
+    state is one recovery can act on: a lease, and whose it is.
     """
     executing = []
     for n in _boundaries(finished):

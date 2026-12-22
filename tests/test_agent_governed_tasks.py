@@ -997,33 +997,34 @@ def test_execution_runs_inside_the_network_guard(gov, monkeypatch):
     one. That is the whole of what this guard covers: the real tool runs as a
     subprocess, the patch does not exist there, and nothing in the kernel
     bounds applied to it restricts networking -- see
-    test_a_bounded_child_is_NOT_prevented_from_using_the_network.
+    test_the_rlimits_alone_do_not_keep_a_child_from_the_network.
+
+    A governed run calls the executor twice, to run the tool and to run it
+    again under verification, each inside a guard of its own, and each call
+    is asked for its own refusal. One used to stand for both. The address is
+    one that answers here, so a connection nothing refused is seen to be made.
     """
     import socket
 
     from agent_substrate.execution import Executor
     from agent_substrate.netauth import GuardedConnection
 
-    attempted = {}
+    met = []
     real_run = Executor.run
+    with socket.create_server(("127.0.0.1", 0)) as listening:
+        def probing_run(self, **kw):
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                try:
+                    s.connect(listening.getsockname())
+                    met.append("connected")
+                except GuardedConnection as exc:
+                    met.append(str(exc))
+            return real_run(self, **kw)
 
-    def probing_run(self, **kw):
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        try:
-            s.connect(("93.184.216.34", 443))
-        except GuardedConnection as exc:
-            attempted["refused"] = str(exc)
-        finally:
-            s.close()
-        return real_run(self, **kw)
-
-    monkeypatch.setattr(Executor, "run", probing_run)
-    run = _run(gov)
+        monkeypatch.setattr(Executor, "run", probing_run)
+        run = _run(gov)
     assert run.state is TaskState.VERIFIED
-    assert "refused" in attempted, (
-        "a connection opened during execution was not refused; the guard is "
-        "not on the path")
-    assert "not authorized" in attempted["refused"]
+    assert len(met) == 2 and all("not authorized" in m for m in met), met
 
 
 def test_the_bootstrap_is_idempotent_across_runs(gov):

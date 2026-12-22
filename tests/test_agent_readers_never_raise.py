@@ -10,6 +10,11 @@ three: an id that is a list cannot be a key, a number cannot be iterated, a
 list has no ``get``. Any actor that can append could write one, and every
 consumer of the reader then got an exception where it wanted findings.
 
+The auditor (``audit.AuditIndex``) said nothing of the sort and raised on 21
+of the values of a governed run, one of which ended its sweep over every task
+(AUD-231). It reads each field by the kind its writer gives it, and what is
+of another kind is left out and named as a gap.
+
 The claim is structural now (``reconstruct._never_raising``). These hold it
 over every value of a genuine history, and over every key the module reads
 under every registered action. The last test takes the guard away and
@@ -21,6 +26,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import inspect
+import io
 import re
 import shutil
 import sys
@@ -33,10 +39,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_substrate import actions  # noqa: E402
+from agent_substrate import audit as AU  # noqa: E402
 from agent_substrate import reconstruct as RC  # noqa: E402
+from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.events import Event, EventLog  # noqa: E402
 from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
+from agent_substrate.store import AuthorityStore  # noqa: E402
 from agent_substrate.tasks import TaskState  # noqa: E402
 
 WS = "verification/stage10/_pytest_never_raise"
@@ -226,3 +235,156 @@ def test_without_the_guard_the_sweeps_find_every_reader_raising(
     # TypeError there, unguarded.
     kinds = {r[4].split(":")[0] for r in in_history + alone}
     assert {"TypeError", "ValueError"} <= kinds, kinds
+
+
+# ---- the auditor (AUD-231) -----------------------------------------------
+def _with_records(gov) -> list:
+    """A governed run, and beside it one record that rests on another."""
+    _genuine(gov)
+    store = AuthorityStore(gov.log, evidence=gov.evidence).load()
+    report = gov.evidence.put(b"report")
+    for rid, needs in (("r1", ()), ("r2", ("r1",))):
+        store.create(record_id=rid, kind="claim", proposer="p", evidence={},
+                     depends_on=needs)
+        for dst, says in ((State.UNDER_REVIEW, {}),
+                          (State.VERIFIED, {"verification_report": report})):
+            store.transition(record_id=rid, dst=dst, actor="v",
+                             role=Role.VERIFIER, evidence=says)
+    return gov.log.read_verified()[1]
+
+
+def _asked(events) -> tuple:
+    """(what every explanation calls a gap, [(query, error)]): each query of
+    the auditor asked over ``events``."""
+    ix = AU.AuditIndex(events)
+    decided = [e.seq for e in events if e.action == "policy.decision"]
+    gaps: list = []
+
+    def explained():
+        for s in ix.subjects():
+            for exp in (ix.explain_task(s), ix.explain_record(s)):
+                exp.render()
+                gaps.extend(exp.gaps if exp.steps else ())
+        for seq in decided:
+            exp = ix.explain_decision(seq)
+            exp.render()
+            gaps.extend(exp.gaps)
+    asks = {
+        "explain": explained, "audit_all": ix.audit_all,
+        "audit_records": ix.audit_records, "records": ix.records,
+        "decisions": ix.decisions, "denials": ix.denials,
+        "versions": lambda: [ix.policy_versions(p) for p in (
+            "stage10.governed", "x")],
+        "by version": lambda: ix.decisions_by_policy_version("x", 1),
+        "by capability": lambda: ix.tasks_using_capability("x"),
+        "by actor": lambda: [ix.tasks_touched_by(a) for a in ix.actors()],
+        "by tool": lambda: ix.tool_uses("stage10.emit_artifact"),
+        "by artifact": lambda: ix.trace_artifact("0" * 64),
+        "timeline": ix.timeline, "metrics": ix.metrics,
+        "emit": lambda: ix.emit(io.StringIO())}
+    raised = []
+    for name, ask in asks.items():
+        try:
+            ask()
+        except Exception as exc:                          # noqa: BLE001
+            raised.append((name, f"{type(exc).__name__}: {exc}"))
+    return gaps, raised
+
+
+#: The fields the auditor reads, and the kinds of value that are not theirs.
+#: An id may be null; the others are written whenever their record is.
+NOT_THEIRS = {
+    **dict.fromkeys(("task_id", "record_id", "src", "dst"),
+                    ([], {"x": 1}, 7)),
+    **dict.fromkeys(("evidence", "artifacts", "decision", "request",
+                     "document"), ([], 7, None, "x")),
+    "depends_on": ({"x": 1}, 7, None, "x"),
+    "duration_s": ([], {"x": 1}, None, "x")}
+#: The records inside a record that it reads. No query reads a queued job's.
+READ_WITHIN = ("decision", "document", "capability")
+
+
+def _audited(events) -> tuple:
+    """(histories tried, [what a query raised], [what no gap names])."""
+    tried, raised, unsaid = 0, [], []
+    for i, ev in enumerate(events):
+        for path in _positions(ev.payload):
+            at = f"{ev.action} {'.'.join(map(str, path))}"
+            for wrong in WRONG:
+                tried += 1
+                gaps, errors = _asked(events[:i] + [dataclasses.replace(
+                    ev, payload=_replaced(ev.payload, path, wrong))]
+                    + events[i + 1:])
+                raised += [(at, wrong, *e) for e in errors]
+                if (path[-1] in NOT_THEIRS
+                        and wrong in NOT_THEIRS[path[-1]]
+                        and (len(path) == 1
+                             or len(path) == 2 and path[0] in READ_WITHIN)
+                        and not any(g.startswith(f"seq {ev.seq}: a ")
+                                    and str(path[-1]) in g
+                                    and "its writer does not write" in g
+                                    for g in gaps)):
+                    unsaid.append((at, wrong))
+    return tried, raised, unsaid
+
+
+def test_the_auditor_answers_over_one_value_replaced_and_says_so(gov):
+    """Every value in turn, as for the readers above. No query raises, and
+    a value that is not of its field's kind is a gap in what is explained:
+    answered over in silence, it would read as nothing wrong."""
+    events = _with_records(gov)
+    gaps, raised = _asked(events)
+    assert not raised and not gaps                                # control
+    assert not AU.AuditIndex(events).misread
+    tried, raised, unsaid = _audited(events)
+    assert not raised, (len(raised), raised[:5])
+    assert not unsaid, (len(unsaid), unsaid[:5])
+    assert tried > 1500, tried
+
+
+def test_a_task_whose_record_names_it_by_a_list_is_still_audited(gov):
+    """The one record there is of a task: it is found by its target."""
+    ev = _event(0, "task.create", {"task_id": ["t"], "tool_id": "x"})
+    (exp,) = AU.AuditIndex([ev]).audit_all()
+    assert exp.subject == ev.target and not exp.complete
+    assert "task_id" in exp.gaps[0]
+
+
+@pytest.mark.parametrize("seconds", [10 ** 400, True, -1, 0, 1.5])
+def test_a_run_s_length_is_printed_or_named_as_a_gap(seconds):
+    """An integer no float holds is a number, and printing it raised."""
+    ev = _event(0, "task.execution", {
+        "task_id": "t", "tool_id": "x", "duration_s": seconds})
+    (exp,) = AU.AuditIndex([ev]).audit_all()
+    named = [g for g in exp.gaps if "duration_s" in g]
+    assert bool(named) == (seconds is True or seconds == 10 ** 400), exp.gaps
+
+
+def test_the_auditor_answers_over_every_registered_action():
+    """Every key the module reads, wrong one at a time and all at once,
+    under every action a module of this package writes."""
+    src = inspect.getsource(AU)
+    keys = sorted(set(re.findall(r'\.get\(\s*"(\w+)"', src)))
+    assert len(keys) > 25 and "task_id" in keys and "decision" in keys
+    plain = {k: "x" for k in keys}
+    tried, raised = 0, []
+    for action in sorted(actions.OWNERS):
+        for wrong in WRONG[:4]:
+            for payload in [{k: wrong for k in keys}] + [
+                    {**plain, k: wrong} for k in keys]:
+                tried += 1
+                _, errors = _asked([_event(i, action, payload)
+                                    for i in range(2)])
+                raised += [(action, wrong, *e) for e in errors]
+    assert not raised, (len(raised), raised[:5])
+    assert tried > 5000, tried
+
+
+def test_read_as_they_come_the_auditor_raises(gov, monkeypatch):
+    """CONTROL. The payloads as they are, which is how it read them: the
+    sweep finds it raising, and saying nothing where it does not."""
+    monkeypatch.setattr(AU, "_as_written", lambda payload: (payload, []))
+    _, raised, unsaid = _audited(_with_records(gov))
+    assert {e[2] for e in raised} >= {"explain", "audit_all", "records",
+                                      "decisions", "by actor"}
+    assert unsaid

@@ -157,7 +157,8 @@ def test_absolute_rag_path_is_rejected(tmp_path):
     doc = root / "doc.md"
     doc.write_text("alpha\n", encoding="utf-8")
     _declare_corpus(root)
-    with pytest.raises(ValueError, match="unsafe"):
+    # as that: a path that begins with '/' has an empty segment as well
+    with pytest.raises(ValueError, match="absolute paths are refused"):
         RAG.build_index(root=root, paths=[str(doc)])
 
 
@@ -171,6 +172,9 @@ def test_duplicate_and_symlink_corpus_aliases_are_rejected(tmp_path):
         RAG.build_index(root=root, paths=["doc.md", "doc.md"])
     alias = root / "alias.md"
     alias.symlink_to(doc)
+    # Declared as a document of its own, so that the allowlist names it and
+    # its target alike: only the rule about links refuses it.
+    _declare_corpus(root)
     with pytest.raises(ValueError, match="symlink"):
         RAG.build_index(root=root, paths=["alias.md"])
 
@@ -302,6 +306,24 @@ def test_prompt_injection_is_returned_only_as_verbatim_non_evidence(tmp_path):
 # The fixtures below create the hostile files for real.
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("name", [
+    "docs/../doc.md", "./doc.md", "docs/./x.md", "docs//x.md"])
+def test_a_reviewed_document_is_read_only_by_its_own_name(tmp_path, name):
+    """R2: every document reached here is on the allowlist and inside the
+    root, so nothing but the rule about names refuses. Indexed as given,
+    its quotations would cite a path the allowlist does not list."""
+    root = tmp_path / "corpus"
+    (root / "docs").mkdir(parents=True)
+    (root / "doc.md").write_text("alpha\n", encoding="utf-8")
+    (root / "docs" / "x.md").write_text("beta\n", encoding="utf-8")
+    _declare_corpus(root)
+    assert {c["path"] for c in RAG.build_index(
+        root=root, paths=["doc.md", "docs/x.md"]).chunks} == {
+            "doc.md", "docs/x.md"}                                  # control
+    with pytest.raises(ValueError, match="refused rather than normalised"):
+        RAG.build_index(root=root, paths=[name])
+
+
 def test_traversal_is_refused_as_traversal_even_when_the_target_exists(tmp_path):
     """R2: the '..' rule, with the escape target actually present.
 
@@ -321,7 +343,7 @@ def test_traversal_is_refused_as_traversal_even_when_the_target_exists(tmp_path)
     (root / "doc.md").write_text("alpha\n", encoding="utf-8")
 
     _declare_corpus(root)
-    with pytest.raises(ValueError, match=r"'\.\.' and '\.' segments"):
+    with pytest.raises(ValueError, match="refused rather than normalised"):
         RAG.build_index(root=root, paths=["../secret.md"])
     assert (tmp_path / "secret.md").read_text() == "classified\n"
 
@@ -448,24 +470,32 @@ def test_editing_a_declared_document_without_regenerating_is_refused(tmp_path):
 
 def test_a_missing_allowlist_refuses_rather_than_reading_as_empty(tmp_path):
     """ANTI-VACUITY. A membership check that passes because it examined
-    nothing is worse than no membership check: it reads like a control."""
-    root = _corpus(tmp_path, doc_md="# Real\ngoverned\n")
-    with pytest.raises(RAG.CorpusMembershipError) as exc:
-        RAG.build_index(root=root)
-    assert "refuses rather than falling back" in str(exc.value)
+    nothing is worse than no membership check: it reads like a control.
+
+    The tree that holds no document comes first. An allowlist read as empty
+    agrees with it, so there nothing else refuses."""
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    for root in (bare, _corpus(tmp_path, doc_md="# Real\ngoverned\n")):
+        with pytest.raises(RAG.CorpusMembershipError) as exc:
+            RAG.build_index(root=root)
+        assert "refuses rather than falling back" in str(exc.value)
 
 
 def test_an_empty_allowlist_is_refused(tmp_path):
-    """An allowlist naming nothing would make every check pass over nothing."""
-    import json
-    root = _corpus(tmp_path, doc_md="# Real\ngoverned\n")
-    out = root / RAG.CORPUS_ALLOWLIST
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"schema_version": 1, "entries": [],
-                               "entries_digest": ""}) + "\n", encoding="utf-8")
-    with pytest.raises(RAG.CorpusMembershipError) as exc:
-        RAG.build_index(root=root)
-    assert "no entries" in str(exc.value)
+    """An allowlist naming nothing would make every check pass over nothing:
+    its digest is the digest of nothing, and a tree with no document agrees
+    with it. The tree with one is refused in the same words."""
+    import hashlib
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    for root in (bare, _corpus(tmp_path, doc_md="# Real\ngoverned\n")):
+        _write_allowlist(root, {
+            "schema_version": 1, "entries": [],
+            "entries_digest": hashlib.sha256(b"").hexdigest()})
+        with pytest.raises(RAG.CorpusMembershipError) as exc:
+            RAG.build_index(root=root)
+        assert "no entries" in str(exc.value)
 
 
 def test_editing_the_allowlist_without_regenerating_its_digest_is_refused(
@@ -555,18 +585,19 @@ def test_an_allowlist_naming_one_path_twice_is_refused(tmp_path):
 
     Two rows for one document mean two digests, and whichever the loader
     happens to keep decides what the corpus is -- a question the review was
-    supposed to settle.
+    supposed to settle. The list's own digest is over what a loader keeping
+    the last row would hold, and that row is the document's, so nothing but
+    the count of rows refuses.
     """
     import hashlib
     root = _corpus(tmp_path, doc_md="# Real\ngoverned\n")
     sha = hashlib.sha256((root / "doc.md").read_bytes()).hexdigest()
-    entries = [{"path": "doc.md", "sha256": sha},
-               {"path": "doc.md", "sha256": "0" * 64}]
+    entries = [{"path": "doc.md", "sha256": "0" * 64},
+               {"path": "doc.md", "sha256": sha}]
     _write_allowlist(root, {
         "schema_version": 1, "entries": entries,
         "entries_digest": hashlib.sha256(
-            "\n".join(f"{e['path']} {e['sha256']}" for e in entries)
-            .encode("utf-8")).hexdigest()})
+            f"doc.md {sha}".encode("utf-8")).hexdigest()})
 
     with pytest.raises(RAG.CorpusMembershipError) as exc:
         RAG.build_index(root=root)

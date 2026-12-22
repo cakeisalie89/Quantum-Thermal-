@@ -18,6 +18,7 @@ later, inside the run, at the one call that needed the missing one.
 """
 from __future__ import annotations
 
+import errno
 import os
 import sys
 from pathlib import Path
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.events import EventLog, EventLogError  # noqa: E402
 from agent_substrate.secrets import (  # noqa: E402
     ACT_SECRET_PROVISION, MAX_SECRET_BYTES, MIN_SECRET_LEN,
     FileSecretProvider, MappingSecretProvider, ProviderError,
@@ -318,6 +319,61 @@ def test_a_provider_description_containing_the_value_is_refused(
     assert VALUE not in body
     assert not [e for e in log.read() if e.action == ACT_SECRET_PROVISION], (
         "a refused provisioning must leave no provenance behind either")
+
+
+class _Signer:
+    """Refuses the records named in ``at``, counted from 1: it holds no key
+    for them."""
+
+    def __init__(self, at):
+        self.at, self.asked = at, 0
+
+    def prepare(self, _log, ev):
+        self.asked += 1
+        if self.asked in self.at:
+            raise EventLogError(f"no key for {ev.actor!r}")
+
+
+@pytest.mark.parametrize("fails", [
+    "the log refuses the record", "the signer holds no key",
+    "the write fails", "the provider cannot say what it is"])
+def test_a_value_whose_provisioning_is_not_recorded_is_not_kept(
+        secret_dir, log, monkeypatch, fails):
+    """AUD-230. Whatever stopped the record, and not only a refusal of this
+    store's own: the value stayed, usable with nothing in the log to say
+    where it came from, and could not be asked for again."""
+    store, actor = SecretStore(log), "deployment"
+    provider = FileSecretProvider(secret_dir)
+    with monkeypatch.context() as m:
+        if fails == "the log refuses the record":
+            actor = 3
+        elif fails == "the signer holds no key":
+            m.setattr(log, "signing", _Signer({1}))
+        elif fails == "the write fails":
+            def full(_fd):
+                raise OSError(errno.ENOSPC, "no space left on device")
+            m.setattr("agent_substrate.events.os.fsync", full)
+        else:
+            def dumb(self):
+                raise RuntimeError("cannot say")
+            m.setattr(FileSecretProvider, "describe", dumb)
+        with pytest.raises((EventLogError, OSError, RuntimeError)):
+            store.provision(provider, "api-token", actor=actor)
+    assert store.secret_ids() == ()
+    assert not store.redactor().contains_secret(VALUE)
+    store.provision(provider, "api-token")                    # and again
+    assert store.secret_ids() == ("api-token",)
+
+
+def test_provision_all_keeps_none_when_the_log_takes_no_record_of_one(
+        secret_dir, log):
+    """The one that failed is not among those already loaded, and stayed."""
+    store = SecretStore(log)
+    log.signing = _Signer({2})
+    with pytest.raises(EventLogError, match="no key"):
+        store.provision_all(FileSecretProvider(secret_dir),
+                            ["api-token", "db-password"])
+    assert store.secret_ids() == ()
 
 
 def test_provisioning_twice_is_refused_before_the_value_is_read(secret_dir):

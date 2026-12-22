@@ -138,6 +138,13 @@
    "find": "basis (thermal_1d.py); the energy residual is excluded as noise and its invariant is required instead. The model left this repository in 36b4fd1;",
    "replace": "basis (thermal_1d.py); the energy residual is excluded as noise and its invariant is required instead;",
    "rationale": "AUD-214. a contract cites a solver that is not here, and says nothing of it"
+  },
+  {
+   "name": "SE3_a_failed_output_is_not_refused",
+   "path": "scientific/sensitivity.py",
+   "find": "        if o.quantity is None:\n",
+   "replace": "        if False:\n",
+   "rationale": "an output that says FAILED is asked for its value, and nothing names the output or why it failed"
   }
  ]
 }

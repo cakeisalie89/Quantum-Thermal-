@@ -137,18 +137,18 @@
     "File",
     "SoftwareSourceCode"
    ],
-   "contentSize": "40790",
+   "contentSize": "40903",
    "description": "the governed scientific workflow (Snakemake); its default target runs the harness end to end",
    "name": "Snakefile",
-   "sha256": "980f2bf5f168e4bb102712e5efb798b3b9b8cbd9e7af4cf28649cf532b9e633d"
+   "sha256": "0d9a806b6cb6dc305192542766f7abacb93b43f7cc61bb6c4f63cb972205f8dc"
   },
   {
    "@id": "authorities.json",
    "@type": "File",
-   "contentSize": "19325",
+   "contentSize": "19332",
    "description": "which module owns which concept",
    "name": "authorities.json",
-   "sha256": "c5fa86c7d43040ebd79193bab2aa21520d5ed3b0ee0c6decdbe94d8ff221c02e"
+   "sha256": "c1b034e4c44e9981ea5363b3439a7609a9fae0ae36894a865b298b8db1436e3f"
   },
   {
    "@id": "docs/completion_matrix.json",
@@ -156,7 +156,7 @@
    "contentSize": "256500",
    "description": "the completion matrix",
    "name": "completion_matrix.json",
-   "sha256": "39c4bde4a3b3432afdaf6af486fa9c83275150c24bf81352d2bb289309f79009"
+   "sha256": "20db669663211b4335fad9617fbecc984c7577afa804ef577eda8206636b5158"
   },
   {
    "@id": "docs/equivalence_contracts.json",
@@ -180,7 +180,7 @@
    "contentSize": "20081",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "da608550f1c2feed94f08cbdd8c2dc3c45d09a64fb98e2b57aed79aab5593b67"
+   "sha256": "463f49fa9e6c8b4430bfae58260bdbf7f17d6c80bba7f2b58a65361c1b4093b0"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -204,7 +204,7 @@
    "contentSize": "2935",
    "description": "the repository content audit of the current tree",
    "name": "repo_content_audit.json",
-   "sha256": "c99c4fea80c5f0be4a22831dd0306935cfcd2193b708f8d7673cb33c24f501e8"
+   "sha256": "cda9b86c7d22f7de7f97f4b1e7480b27660fd0f704ff73cdbae1effe9d354454"
   },
   {
    "@id": "docs/repository_inventory.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "132021",
+   "contentSize": "132368",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"
@@ -262,10 +262,10 @@
   {
    "@id": "stack.json",
    "@type": "File",
-   "contentSize": "15111",
+   "contentSize": "15382",
    "description": "software stack registry: what is in use and how it is checked",
    "name": "stack.json",
-   "sha256": "56082b0fa9eaf03890c3f5eeed4e0738982d25d5dd70572ee75b349aa68578e0"
+   "sha256": "3c7c9ac7ac95505d6fbb2806628c42b3d193aca0e6617f2726c72cccdd302e52"
   },
   {
    "@id": "tools/harness_demo.py",

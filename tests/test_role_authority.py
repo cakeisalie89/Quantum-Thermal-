@@ -365,7 +365,10 @@ def test_a_delegation_outside_the_rules_is_refused_and_not_written(
     args = dict(actor="vic", delegation_id="d1", parent="g-vic",
                 principal="xena", scope=["kind:note"])
     args.update(kw)
-    with pytest.raises(R.RoleError, match=match):
+    # in the writer's words, here and in the tests below: the ledger's reader
+    # asks the same of the record before it is written (AUD-229), and would
+    # tell the caller of one at a seq the log does not have
+    with pytest.raises(R.RoleError, match="^(?!seq ).*" + match):
         ledger.delegate(**args)
     assert log.path.read_bytes() == before
 
@@ -551,7 +554,7 @@ def test_a_revoked_delegation_authorizes_nothing_after_it(tmp_path):
     store.create(record_id="r2", kind="note", proposer="alice")
     store.transition(record_id="r1", dst=State.UNDER_REVIEW, actor="walt",
                      role=Role.VERIFIER)
-    with pytest.raises(R.RoleError, match="withdrawn by whoever made it"):
+    with pytest.raises(R.RoleError, match="^'walt' revokes delegation 'd1'"):
         ledger.revoke(actor="walt", delegation_id="d1", reason="mine now")
     ledger.revoke(actor="vic", delegation_id="d1", reason="rotation")
     with pytest.raises(TransitionError) as exc:
@@ -662,9 +665,9 @@ def _doc(pid="p1", version=1, **kw):
 def test_only_a_policy_owner_publishes_and_a_forgery_does_not_load(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
     store = PolicyStore(log, roles=_reg()).load()
-    with pytest.raises(PolicyError, match=R.NOT_GRANTED):
+    with pytest.raises(PolicyError, match="^" + R.NOT_GRANTED):
         store.publish(_doc(), actor="mallory")
-    with pytest.raises(PolicyError, match=R.OUT_OF_SCOPE):
+    with pytest.raises(PolicyError, match="^" + R.OUT_OF_SCOPE):
         store.publish(_doc("p2"), actor="owner")
     store.publish(_doc(), actor="owner")                 # control
     forged = _doc("p2")
@@ -697,9 +700,9 @@ def test_only_a_secret_issuer_grants_a_secret(tmp_path):
     store = SecretStore(log, roles=_reg()).load()
     store.register("db", "s3cret-value")
     store.register("ops", "other-value")
-    with pytest.raises(SecretError, match=R.NOT_GRANTED):
+    with pytest.raises(SecretError, match="^" + R.NOT_GRANTED):
         store.issue(_secret_grant(), actor="mallory")
-    with pytest.raises(SecretError, match=R.OUT_OF_SCOPE):
+    with pytest.raises(SecretError, match="^" + R.OUT_OF_SCOPE):
         store.issue(_secret_grant("sg2", "ops"), actor="sam")
     store.issue(_secret_grant(), actor="sam")            # control
     forged = _secret_grant("sg3", "ops")
@@ -728,9 +731,9 @@ def _egress(gid="eg1", hosts=("api.example.org",)) -> EgressGrant:
 def test_only_an_egress_issuer_grants_egress_and_only_to_its_hosts(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
     auth = NetworkAuthority(log, roles=_reg()).load()
-    with pytest.raises(NetworkError, match=R.NOT_GRANTED):
+    with pytest.raises(NetworkError, match="^" + R.NOT_GRANTED):
         auth.issue(_egress(), actor="mallory")
-    with pytest.raises(NetworkError, match=R.OUT_OF_SCOPE):
+    with pytest.raises(NetworkError, match="^" + R.OUT_OF_SCOPE):
         auth.issue(_egress("eg2", ("api.example.org", "evil.example.com")),
                    actor="eve")
     with pytest.raises(NetworkError, match="no hosts permits nothing"):

@@ -43,7 +43,7 @@
       "path": "agent_substrate/scheduler.py",
       "find": "        if cur.state is not JobState.DISPATCHED:\n            raise JobTransitionError(\n                f\"seq {ev.seq}: {cur.job_id!r} is {cur.state.value}; only a \"",
       "replace": "        if False:\n            raise JobTransitionError(\n                f\"seq {ev.seq}: {cur.job_id!r} is {cur.state.value}; only a \"",
-      "rationale": "a queued or finished job acquires a lease deadline, so lease_is_live starts answering about work nobody is doing"
+      "rationale": "a job that is not dispatched holds no lease, and the refusal then speaks of who holds it and not of a job that has none to renew"
     },
     {
       "name": "L7_a_requeued_job_keeps_its_renewal_count",

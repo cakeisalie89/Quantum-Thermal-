@@ -263,8 +263,9 @@ class IdempotencyLedger:
                 self._folded_through, self._folded_hash = ev.seq, ev.hash
         return self
 
-    def apply(self, ev) -> bool:
-        """Fold one event in. True when it was an idempotency event."""
+    def apply(self, ev, *, commit: bool = True) -> bool:
+        """Fold one event in. True when it was an idempotency event. Without
+        ``commit`` it is judged and nothing is folded (AUD-229)."""
         require_known(ev.action, mine=MINE, where=f"seq {ev.seq}")
         if ev.action != ACT_BIND:
             return False
@@ -282,7 +283,8 @@ class IdempotencyLedger:
                 # Byte-identical: a retried append of a binding already in
                 # force. Its position is the FIRST record's, which was
                 # checked when THAT one was read.
-                self._at_seq = ev.seq
+                if commit:
+                    self._at_seq = ev.seq
                 return True
             raise IdempotencyError(
                 f"seq {ev.seq}: idempotency key {binding.key!r} for tool "
@@ -305,8 +307,9 @@ class IdempotencyLedger:
                 "position backdates the moment a duplicate would first have "
                 "been caught.")
 
-        self._bindings[scope] = binding
-        self._at_seq = ev.seq
+        if commit:
+            self._bindings[scope] = binding
+            self._at_seq = ev.seq
         return True
 
     # ---- reads ---------------------------------------------------------
@@ -362,7 +365,8 @@ class IdempotencyLedger:
                     "payload": payload}
 
         try:
-            ev = self.log.append_decided(decide)
+            ev = self.log.append_decided(
+                decide, judge=lambda ev: self.apply(ev, commit=False))
         except _AlreadyBound as bound:
             existing = bound.binding
             if existing.request_digest != request_digest:

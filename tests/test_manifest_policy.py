@@ -189,20 +189,26 @@ def test_check_mode_detects_a_tracked_but_unlisted_file(fixture_repo):
 
 def test_check_mode_detects_a_listed_but_untracked_file(fixture_repo):
     """The other direction: a manifest that names a file the repository no
-    longer carries describes a tree that does not exist."""
+    longer carries describes a tree that does not exist. The file is ignored
+    once it leaves the index, so the report of untracked files is silent."""
+    (fixture_repo / ".gitignore").write_text("beta.csv\n")
+    _git(fixture_repo, "add", ".gitignore")
     _run_generator(fixture_repo)
     _git(fixture_repo, "rm", "--cached", "-q", "beta.csv")
     result = _run_generator(fixture_repo, "--check")
     assert result.returncode == 1
     assert "listed but not tracked: beta.csv" in result.stderr
+    assert "untracked and not ignored" not in result.stderr
 
 
 def test_check_mode_detects_changed_bytes(fixture_repo):
+    """An edit that keeps the size: only the hash can tell."""
     _run_generator(fixture_repo)
-    (fixture_repo / "alpha.py").write_text("alpha modified\n")
+    (fixture_repo / "alpha.py").write_text("ALPHA\n")
     result = _run_generator(fixture_repo, "--check")
     assert result.returncode == 1
     assert "sha256 mismatch: alpha.py" in result.stderr
+    assert "size mismatch" not in result.stderr
 
 
 def test_check_mode_detects_a_broken_detached_hash(fixture_repo):

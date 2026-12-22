@@ -45,7 +45,7 @@
    "path": "agent_substrate/netauth.py",
    "find": "                        self._require_registrar(actor, svc, head_seq + 1)\n",
    "replace": "                        pass\n",
-   "rationale": "an actor holding no egress authority over a host puts a contract for it in force"
+   "rationale": "an actor with no egress authority over a host contracts it: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "NP7_wildcards_overlap_only_when_identical",

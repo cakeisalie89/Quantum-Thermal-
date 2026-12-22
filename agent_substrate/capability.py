@@ -569,15 +569,6 @@ def digest_is_consistent(cap: Capability, claimed: str) -> bool:
     return is_digest(claimed) and cap.digest() == claimed
 
 
-@dataclass(frozen=True)
-class _Draft:
-    """The position and actor of a record not yet written, as far as
-    :meth:`CapabilityLedger._authorize_mint` reads one."""
-
-    seq: int
-    actor: str
-
-
 class _RootExists(Exception):
     """Raised inside a decided append: a root is already in the log."""
 
@@ -629,9 +620,11 @@ class CapabilityLedger(DecidedWriter):
         self._set_fold_anchor(report)
         return self
 
-    def apply(self, ev) -> bool:
-        """Fold one event in. True when it was a capability event."""
-        self._folded(ev)
+    def apply(self, ev, *, commit: bool = True) -> bool:
+        """Fold one event in. True when it was a capability event. Without
+        ``commit`` it is judged and nothing is folded."""
+        if commit:
+            self._folded(ev)
         if ev.action == ACT_ROOT:
             issuer = ev.payload.get("issuer")
             if not isinstance(issuer, str) or not issuer:
@@ -653,6 +646,8 @@ class CapabilityLedger(DecidedWriter):
                     f"{self._root!r} already is. A log with two roots has no "
                     "root: every grant would be mintable by whichever one "
                     "the reader happened to consult")
+            if not commit:
+                return True
             self._root = issuer
             self._root_seq = ev.seq
             self._at_seq = ev.seq
@@ -670,7 +665,8 @@ class CapabilityLedger(DecidedWriter):
                 # Byte-identical: a replay of a grant already in force, which
                 # a retried append can legitimately produce. Its start is the
                 # FIRST record's, and that one was checked when it was read.
-                self._at_seq = ev.seq
+                if commit:
+                    self._at_seq = ev.seq
                 return True
             if cap.issued_seq != ev.seq:
                 # WHERE a grant starts is the log's to say, not the record's.
@@ -685,6 +681,8 @@ class CapabilityLedger(DecidedWriter):
                     "its own start could be backdated over anything already "
                     "done.")
             self._authorize_mint(ev, cap)
+            if not commit:
+                return True
             self._issued[cap.capability_id] = cap
             # WHO granted it. Kept beside the grant rather than inside it,
             # because body() defines the capability's digest and its identity
@@ -698,6 +696,8 @@ class CapabilityLedger(DecidedWriter):
                 raise CapabilityError(
                     f"seq {ev.seq}: revocation names no capability")
             self._authorize_revoke(ev, cap_id)
+            if not commit:
+                return True
             self._revoked.add(cap_id)
         else:
             why = actions.unknown_refusal(ev)
@@ -858,12 +858,18 @@ class CapabilityLedger(DecidedWriter):
         return tuple(sorted(self._revoked))
 
     # ---- writes --------------------------------------------------------
-    def anoint(self, *, actor: str) -> str:
+    def anoint(self, *, actor: str, first_grant=None) -> str:
         """Record ``actor`` as this log's root issuer. Once, ever.
 
         Idempotent for the same actor so a bootstrap that runs twice is not a
         failure; a DIFFERENT actor is refused, because a log with two roots
         has no root.
+
+        ``first_grant`` is :meth:`issue`'s: asked under this lock with the
+        position the grant behind the root would take, it raises what that
+        grant would be refused for. The root went in first and the grant was
+        judged after it, so a request that was refused still left its asker
+        the one actor who may mint on this log (AUD-225).
         """
         if self._root is not None:
             if self._root != actor:
@@ -880,16 +886,18 @@ class CapabilityLedger(DecidedWriter):
             report.raise_if_bad()
             if any(ev.action == ACT_ROOT for ev in events):
                 raise _RootExists()
+            if first_grant is not None:
+                first_grant(head_seq + 2)
             return {"actor": actor, "action": ACT_ROOT, "target": actor,
                     "payload": {"issuer": actor}}
 
         try:
-            ev = self.log.append_decided(decide)
+            ev = self.log.append_decided(decide, judge=self._judge)
         except _RootExists:
             # Somebody else established it first: what it is now is the
             # log's answer, read the way any replay reads it.
             self.load()
-            return self.anoint(actor=actor)
+            return self.anoint(actor=actor, first_grant=first_grant)
         self.apply(ev)
         return actor
 
@@ -911,13 +919,7 @@ class CapabilityLedger(DecidedWriter):
                 or isinstance(lifetime_seqs, bool) or lifetime_seqs < 1):
             raise CapabilityError(
                 f"lifetime_seqs must be a positive int, got {lifetime_seqs!r}")
-        if self._root is None:
-            # TRUST ON FIRST USE, WRITTEN DOWN. The first mint establishes
-            # the root, as its own event, before the grant. Doing it here
-            # rather than requiring a separate bootstrap call is what keeps
-            # the rule enforceable: a caller cannot forget to establish a
-            # root and leave the log in the state where anyone may mint.
-            self.anoint(actor=actor)
+
         # Stamped, not accepted: the position a grant starts at is the log's
         # to decide, and a caller that could choose it could backdate one.
         #
@@ -935,6 +937,40 @@ class CapabilityLedger(DecidedWriter):
         # an earlier head; such a grant was never valid, replay refuses it on
         # every load, and appending it would leave a log nobody can open.
         # Refused here, under the lock, nothing is written.
+        def stamped(seq: int) -> tuple:
+            c = replace(cap, issued_seq=seq)
+            if lifetime_seqs is not None:
+                c = replace(c, expires_after_seq=c.issued_seq
+                            + lifetime_seqs - 1)
+            payload = {"task_id": c.task_id, **c.body()}
+            try:
+                capability_from_record(payload)
+            except CapabilityError as exc:
+                raise CapabilityError(
+                    f"{c.capability_id!r} cannot be granted at seq "
+                    f"{c.issued_seq}: {exc}. The log moved "
+                    f"{c.issued_seq - cap.issued_seq} position(s) past the "
+                    "start the caller computed") from exc
+            return c, payload
+
+        def first_grant(seq: int) -> None:
+            if cap.parent_id:
+                raise BadDelegation(
+                    f"capability {cap.capability_id!r} is delegated from "
+                    f"{cap.parent_id!r}, and nothing has been granted on "
+                    "this log")
+            c, payload = stamped(seq)
+            self.log.draft(seq - 1, "0" * 64, actor=actor, action=ACT_ISSUE,
+                           target=c.task_id, payload=payload)
+
+        if self._root is None:
+            # TRUST ON FIRST USE, WRITTEN DOWN. The first mint establishes
+            # the root, as its own event, before the grant. Doing it here
+            # rather than requiring a separate bootstrap call is what keeps
+            # the rule enforceable: a caller cannot forget to establish a
+            # root and leave the log in the state where anyone may mint.
+            self.anoint(actor=actor, first_grant=first_grant)
+
         def decide(head_seq: int) -> dict:
             # Against the log as it is now (D-2026-156): an id another
             # process issued since this ledger loaded is stamped at another
@@ -953,24 +989,9 @@ class CapabilityLedger(DecidedWriter):
                 raise CapabilityRevoked(
                     f"capability {cap.parent_id!r} was revoked; a revoked "
                     "grant cannot be the source of a new one")
-            c = replace(cap, issued_seq=head_seq + 1)
-            if lifetime_seqs is not None:
-                c = replace(c, expires_after_seq=c.issued_seq
-                            + lifetime_seqs - 1)
-            payload = {"task_id": c.task_id, **c.body()}
-            try:
-                capability_from_record(payload)
-            except CapabilityError as exc:
-                raise CapabilityError(
-                    f"{c.capability_id!r} cannot be granted at seq "
-                    f"{c.issued_seq}: {exc}. The log moved "
-                    f"{c.issued_seq - cap.issued_seq} position(s) past the "
-                    "start the caller computed") from exc
-            # WHO MAY MINT, decided before the record exists (AUD-014). The
-            # fold after the append asks the same question; a record it
-            # refused was already durable, and every later load of the log
-            # refused the whole history.
-            self._authorize_mint(_Draft(c.issued_seq, actor), c)
+            # Who may mint (AUD-014) is asked of the record itself, before
+            # it is written: _judge puts it to apply(), which refuses it.
+            c, payload = stamped(head_seq + 1)
             return {"actor": actor, "action": ACT_ISSUE, "target": c.task_id,
                     "payload": payload}
 

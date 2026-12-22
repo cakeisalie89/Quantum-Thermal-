@@ -94,17 +94,19 @@ def test_only_the_owner_withdraws_and_only_once(tmp_path):
     still loads, with the policy as it was. (Found by mutation PB13 and
     PB17: with the write-path check deleted, the record was appended and
     only the replay of it raised -- the same message, and a log nobody
-    could load.)"""
+    could load. The store's reader is asked before the append now (AUD-229),
+    and what these checks add is a refusal of the call: the reader's would
+    tell the owner of a record the log does not have.)"""
     log = _log(tmp_path)
     ps = PolicyStore(log).load()
     ps.publish(_doc(), actor="owner")
-    with pytest.raises(PolicyError, match="its owner"):
+    with pytest.raises(PolicyError, match="^'mallory' may not withdraw"):
         ps.withdraw("promote", actor="mallory", reason="mine now")
     assert PolicyStore(log).load().in_force("promote").version == 1
     ps.withdraw("promote", actor="owner", reason="done")
     with pytest.raises(PolicyNotInForce, match="already"):
         ps.withdraw("promote", actor="owner", reason="again")
-    with pytest.raises(PolicyError, match="not republished"):
+    with pytest.raises(PolicyError, match="^'promote' was withdrawn; a"):
         ps.publish(_doc(version=2), actor="owner")
     reloaded = PolicyStore(log).load()
     assert reloaded.versions("promote")[-1][1] == 1
@@ -120,7 +122,7 @@ def test_only_the_owner_publishes_a_later_version(tmp_path):
     ps = PolicyStore(log).load()
     ps.publish(_doc(), actor="owner")
     before = (tmp_path / "log.jsonl").read_bytes()
-    with pytest.raises(PolicyError, match="its owner"):
+    with pytest.raises(PolicyError, match="^'mallory' may not publish"):
         ps.publish(_doc(version=2), actor="mallory")
     assert (tmp_path / "log.jsonl").read_bytes() == before
     ps.publish(_doc(version=2), actor="owner")          # the control
@@ -207,7 +209,9 @@ def test_a_decision_recorded_under_a_withdrawn_policy_is_refused_on_replay(
 def test_the_second_reader_restates_the_policy_a_decision_cites(
         tmp_path, forge, why):
     """D-2026-168: the second reader held decisions without asking whether
-    the policy they cite was in force; it restates that now."""
+    the policy they cite was in force; it restates that now. The decision's
+    own digest is stated over what it says, so nothing else is wrong."""
+    from agent_substrate.canonical import digest
     from agent_substrate.policy import PolicyRequest
     from agent_substrate.reconstruct import reconstruct_subsystems
     log = _log(tmp_path)
@@ -225,9 +229,10 @@ def test_the_second_reader_restates_the_policy_a_decision_cites(
     else:
         rec["policy_digest"] = "e" * 64
     log.append(actor="carol", action="policy.decision", target="r1",
-               payload={"decision": rec, "decision_digest": good.digest()})
+               payload={"decision": rec, "decision_digest": digest(
+                   {k: v for k, v in rec.items() if k != "at_seq"})})
     found = reconstruct_subsystems(log).anomalies
-    assert any(why in a for a in found), found
+    assert len(found) == 1 and why in found[0], found
 
 
 # ---- the binding: write path -------------------------------------------------

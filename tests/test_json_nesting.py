@@ -489,7 +489,7 @@ def test_the_fuzzer_is_seeded_with_nesting_at_each_file_beside_a_log():
 #: around it catches, and why that is so. Anything else found unguarded is
 #: a failure of the test below, and so is an entry here nothing matches.
 UNGUARDED = {
-    ("events.py", "_write_event"):
+    ("events.py", "draft"):
         "parses the bytes it has just encoded, of a payload already held "
         "to the bound",
     ("proposals.py", "parse"):

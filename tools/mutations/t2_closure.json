@@ -39,8 +39,8 @@
     {
       "name": "TC5_the_mixin_decides_outside_the_lock",
       "path": "agent_substrate/events.py",
-      "find": "        ev = self.log.append_decided(under_lock)\n        self.apply(ev)\n        return ev\n",
-      "replace": "        ev = self.log.append(**under_lock(self.log.verify().head_seq))\n        self.apply(ev)\n        return ev\n",
+      "find": "        ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+      "replace": "        ev = self.log.append(**under_lock(self.log.verify().head_seq))\n",
       "rationale": "the capability, egress and secret writers re-read and decide, then append without the lock: another writer lands in the gap"
     },
     {
@@ -125,7 +125,7 @@
       "path": "agent_substrate/netauth.py",
       "find": "            if existing is not None and existing.digest() != svc.digest():\n                raise NetworkError(\n                    f\"service {svc.service_id!r} is already registered with \"",
       "replace": "            if False:\n                raise NetworkError(\n                    f\"service {svc.service_id!r} is already registered with \"",
-      "rationale": "a stale registration rewrites a service contract; every later load refuses the history (measured at b9b2187)"
+      "rationale": "in an authority that keeps no log, where nobody else is asked, a contract in force is replaced by another under its id"
     },
     {
       "name": "TC18_an_egress_grant_id_is_reused",
@@ -153,7 +153,7 @@
       "path": "agent_substrate/secrets.py",
       "find": "                if first is not None and first != desc:\n                    raise SecretError(",
       "replace": "                if False:\n                    raise SecretError(",
-      "rationale": "one secret id loaded from two providers; which value a grant reveals depends on the process"
+      "rationale": "one secret id is provisioned from two sources: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
     },
     {
       "name": "TC22_a_secret_grant_is_revoked_twice",

@@ -83,6 +83,15 @@ def _index(gov, files, name="index.json"):
                            "files": files})
 
 
+def _refused_by_the_tool(run, status, says):
+    """The run failed, and on the TOOL's refusal: its exit status, and its
+    words. A child that could not start, or a file its confinement kept from
+    it, ends a run short of VERIFIED just as well."""
+    assert run.state is TaskState.FAILED, run.state
+    assert run.reason.startswith(f"exited with status {status}\n"), run.reason
+    assert says in run.reason, run.reason
+
+
 def _declared(gov, run, name):
     """The run's DECLARED output, not whatever the sweep collected first.
 
@@ -169,8 +178,7 @@ def test_re_execution_of_the_index_tool_is_a_real_comparison(gov):
 def test_a_missing_input_file_fails_the_run_rather_than_indexing_nothing(gov):
     """A genuine failure mode. The first tool has none reachable from here."""
     run = _index(gov, _seed(gov) + [f"{gov.out_rel}/absent.json"])
-    assert run.state is not TaskState.VERIFIED
-    assert run.state in (TaskState.FAILED, TaskState.TIMED_OUT), run.state
+    _refused_by_the_tool(run, 4, "no such file to index")
 
 
 def test_an_empty_file_list_is_refused_rather_than_indexing_zero_files(gov):
@@ -179,6 +187,7 @@ def test_an_empty_file_list_is_refused_rather_than_indexing_zero_files(gov):
     assert run.state is not TaskState.VERIFIED, (
         "a zero-file index reached VERIFIED; vacuous success is the one "
         "failure this repository has already shipped once")
+    _refused_by_the_tool(run, 2, "files must be a non-empty list")
 
 
 def test_a_runner_built_the_way_the_workflow_builds_one_re_executes(request):
@@ -279,6 +288,7 @@ def test_the_index_tool_refuses_to_hash_anything_outside_the_workspace(
         f"a governed run hashed {target}, which is outside the workspace; "
         "a digest of a canonical output inside a provenance chain reads as "
         "the substrate having mediated it")
+    _refused_by_the_tool(run, 3, f"refusing to index {target}")
 
 
 def test_a_symlink_out_of_the_workspace_is_refused_by_the_read_guard(gov):
@@ -290,6 +300,7 @@ def test_a_symlink_out_of_the_workspace_is_refused_by_the_read_guard(gov):
         assert run.state is not TaskState.VERIFIED, (
             "a symlink inside the workspace resolved to a canonical file and "
             "was hashed under its workspace name")
+        _refused_by_the_tool(run, 3, "refusing to index")
     finally:
         link.unlink(missing_ok=True)
 

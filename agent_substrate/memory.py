@@ -67,7 +67,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 
 from . import actions
-from .canonical import digest, is_digest
+from .canonical import digest, reads_as_digest
 from .events import (
     EventLogError, projection_fold, projection_load, require_extends,
 )
@@ -347,17 +347,22 @@ class MemoryStore:
         they had loaded, both writes were appended, and every later load()
         refused the history ("written twice"). The rules the replay applies
         are decided here against the history the record is appended onto,
-        so the loser is refused before anything is written."""
+        so the loser is refused before anything is written. The record is
+        then put to :meth:`apply` before its bytes are written, which refuses
+        what no ``decide`` asked about (AUD-229)."""
         def under_lock(head_seq):
             self._fold_new()
             return decide()
 
-        ev = self.log.append_decided(under_lock)
+        ev = self.log.append_decided(
+            under_lock, judge=lambda ev: self.apply(ev, commit=False))
         self.apply(ev)
         return ev
 
-    def apply(self, ev) -> bool:
-        if ev.seq > self._folded_through:
+    def apply(self, ev, *, commit: bool = True) -> bool:
+        """Fold one event, or refuse it. True when it was this store's.
+        Without ``commit`` it is judged and nothing is folded."""
+        if commit and ev.seq > self._folded_through:
             self._folded_through, self._folded_hash = ev.seq, ev.hash
         p = ev.payload
         if ev.action == ACT_MEMORY_WRITE:
@@ -401,6 +406,8 @@ class MemoryStore:
                     f"{entry.author!r} as its author and was appended by "
                     f"{ev.actor!r}; a memory is written in its author's own "
                     "name or not at all")
+            if not commit:
+                return True
             entry = replace(entry, created_seq=ev.seq, updated_seq=ev.seq)
             self._entries[entry.memory_id] = entry
             for src in entry.derived_from:
@@ -479,6 +486,8 @@ class MemoryStore:
             why = self._move_refusal(cur, dst, p)
             if why is not None:
                 raise MemoryError_(f"seq {ev.seq}: {why}")
+            if not commit:
+                return True
             self._entries[mid] = replace(
                 cur, status=dst,
                 status_reason=p.get("reason", ""),
@@ -496,6 +505,8 @@ class MemoryStore:
                     f"seq {ev.seq}: an invalidation from {ev.actor!r} names "
                     f"source {src!r} with reason {reason!r}; a record this "
                     "store cannot read is refused rather than projected")
+            if not commit:
+                return True
             self._invalidated.add(src)
         else:
             if actions.owner(ev.action) is None:
@@ -683,7 +694,7 @@ class MemoryStore:
                 f"memory entry is over the {MAX_ENTRY_BYTES}-byte bound")
         derived_from = tuple(dict.fromkeys(derived_from))
         for src in derived_from:
-            if is_digest(src) and self.evidence is not None:
+            if reads_as_digest(src) and self.evidence is not None:
                 if not self.evidence.contains(src):
                     raise MemoryError_(
                         f"memory {memory_id!r} claims to derive from "

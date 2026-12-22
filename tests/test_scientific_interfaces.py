@@ -364,14 +364,14 @@ def test_shared_components_must_be_stated_as_limitations():
 
 def test_converged_is_not_experimentally_validated():
     with pytest.raises(VerificationError, match="not experimentally"):
+        _vr(check_type=CheckType.COMPARISON_WITH_MEASUREMENT,
+            establishes=Establishes.EXPERIMENTAL_VALIDATION,
+            observations=(("s", K.SIMULATION_RESULT),))
+    with pytest.raises(VerificationError, match="not experimentally"):
         _vr(establishes=Establishes.EXPERIMENTAL_VALIDATION)
     with pytest.raises(VerificationError, match="only a comparison"):
         _vr(establishes=Establishes.EXPERIMENTAL_VALIDATION,
             observations=(("r", K.RAW_OBSERVATION),))
-    with pytest.raises(VerificationError, match="not experimentally"):
-        _vr(check_type=CheckType.COMPARISON_WITH_MEASUREMENT,
-            establishes=Establishes.EXPERIMENTAL_VALIDATION,
-            observations=(("s", K.SIMULATION_RESULT),))
     _vr(check_type=CheckType.COMPARISON_WITH_MEASUREMENT,
         establishes=Establishes.EXPERIMENTAL_VALIDATION,
         observations=(("r", K.RAW_OBSERVATION),))                   # control
@@ -391,6 +391,9 @@ def test_a_calibration_is_not_a_validation():
 
 
 def test_a_verdict_needs_a_measurement():
+    """With no threshold either, nothing later asks for the measurement."""
+    with pytest.raises(VerificationError, match="nothing measured"):
+        _vr(measured=None, threshold=None)
     with pytest.raises(VerificationError, match="nothing measured"):
         _vr(measured=None)
     _vr(measured=None, status=Status.NOT_RUN, threshold=None)       # control

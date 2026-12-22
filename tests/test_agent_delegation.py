@@ -26,12 +26,15 @@ ROOT = str(Path(__file__).resolve().parent.parent)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from agent_substrate.canonical import CanonicalizationError  # noqa: E402
 from agent_substrate.capability import (  # noqa: E402
     ACT_ISSUE, ACT_REVOKE, ACT_ROOT, MAX_DELEGATION_DEPTH, Action,
     BadDelegation, CapabilityError, CapabilityExpired, CapabilityLedger,
     CapabilityRevoked, CapabilityUnknown, NotTheIssuer, Request, issue,
 )
-from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.events import (  # noqa: E402
+    EventLog, MalformedEvent,
+)
 from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
 
 SCOPE = ("verification/stage10",)
@@ -99,6 +102,56 @@ def test_a_refused_mint_never_reaches_the_log(tmp_path):
                  actor="agent-1")
     assert CapabilityLedger(EventLog(tmp_path / "caps.jsonl")).load(
         ).issued_ids() == ("c1", "c4", "c5")
+
+
+@pytest.mark.parametrize("asked, digits, says", [
+    (dict(expires_after_seq=2), None, "before it was issued"),
+    (dict(parent_id="c0"), None, "nothing has been granted"),
+    (dict(scope=("x" * 4_300_000,)), None, "above the"),
+    ({}, 5000, "not canonically serializable")])
+def test_a_refused_first_grant_leaves_no_root(tmp_path, asked, digits, says):
+    """AUD-225. The root went in before the first grant was judged, so a
+    first request that was refused, for having expired before it could be
+    granted, for a parent nobody had granted, or because the log takes no
+    such record, still made its asker the only actor who may mint on this
+    log. Nothing is written, and whoever asks for a grant that stands is
+    the root."""
+    log, led = _ledger(tmp_path)
+    for i in range(3):              # somebody else's records come first
+        log.append(actor="system", action="policy.decision", target=f"n{i}",
+                   payload={"decision": {"allowed": True}, "request": {},
+                            "policy_id": "x"})
+    before = log.path.read_bytes()
+    with pytest.raises((CapabilityError, MalformedEvent,
+                        CanonicalizationError), match=says):
+        led.issue(_cap(**asked), actor="mallory",
+                  lifetime_seqs=None if digits is None else 10 ** digits)
+    assert log.path.read_bytes() == before
+    assert led.root_issuer() is None
+    led.issue(_cap(), actor="control-plane")
+    assert led.root_issuer() == "control-plane"
+    assert CapabilityLedger(EventLog(log.path)).load().issued_ids() == (
+        "c1",)
+
+
+def test_a_root_with_no_name_is_refused_and_not_written(tmp_path):
+    """AUD-229. The root record names its issuer, and one that names nobody
+    is refused by every reader that folds it. Asked for with no actor, it
+    was written first and refused after: from then on nobody could load the
+    log's grants, or record another."""
+    log, led = _ledger(tmp_path)
+    log.append(actor="system", action="policy.decision", target="n",
+               payload={"decision": {"allowed": True}, "request": {},
+                        "policy_id": "x"})
+    before = log.path.read_bytes()
+    for ask in (lambda: led.issue(_cap(), actor=""),
+                lambda: led.anoint(actor="")):
+        with pytest.raises(CapabilityError, match="names no issuer"):
+            ask()
+    assert log.path.read_bytes() == before
+    led.issue(_cap(), actor="control-plane")
+    assert CapabilityLedger(EventLog(log.path)).load().root_issuer() == (
+        "control-plane")
 
 
 def test_a_forged_grant_appended_directly_fails_at_load(tmp_path):

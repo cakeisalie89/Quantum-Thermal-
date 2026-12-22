@@ -474,6 +474,10 @@ class ResearchLedger(DecidedWriter):
         return self
 
     # ---- the fold -------------------------------------------------------
+    def _judge(self, ev) -> None:
+        """Nothing more to ask: every writer here has run the rule its record
+        is folded by, with ``commit`` false, in its ``decide``."""
+
     def apply(self, ev) -> bool:
         self._folded(ev)
         self._latest_wall = judged_at(self._latest_wall, ev.wall_time)

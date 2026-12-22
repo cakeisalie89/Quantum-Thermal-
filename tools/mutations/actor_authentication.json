@@ -23,15 +23,15 @@
       "name": "AA3_an_unregistered_key_is_believed",
       "path": "agent_substrate/principals.py",
       "find": "            if key is None:\n                why.append((UNKNOWN_KEY,",
-      "replace": "            if False:\n                why.append((UNKNOWN_KEY,",
-      "rationale": "a key nobody registered is looked up as though it were"
+      "replace": "            if key is None:\n                authenticated = True\n                break\n            if key is None:\n                why.append((UNKNOWN_KEY,",
+      "rationale": "a key nobody registered vouches for the actor the event names"
     },
     {
       "name": "AA4_any_registered_key_speaks_for_anyone",
       "path": "agent_substrate/principals.py",
       "find": "            elif key.principal != ev.actor:\n",
       "replace": "            elif False:\n",
-      "rationale": "actor substitution and a wrong key: bob's key vouches for alice's event"
+      "rationale": "actor substitution and a wrong key: bob signs, with his own registered key, an event that names somebody else"
     },
     {
       "name": "AA5_the_signature_is_not_checked",

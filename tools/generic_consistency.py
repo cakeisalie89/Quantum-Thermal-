@@ -25,7 +25,7 @@ It answers, for one event log and its evidence store:
   been produced by older code.
 
 What it does not answer yet, and where that lives today: signatures, SBOM
-and release contents (``verify_release.py``); manifest completeness
+and release contents (``tools/offline_verify.py``); manifest completeness
 (``generate_manifest.py --check``). It establishes consistency of the record,
 not correctness of the science: a complete, admitted history over an
 inadequate model is still complete and admitted.

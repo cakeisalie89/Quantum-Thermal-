@@ -101,7 +101,7 @@ def test_an_answer_by_a_principal_retired_meanwhile_is_refused(tmp_path):
     _directory(p)
     a, b = _two_views(p)
     a.retire("h2", by="h1", reason="left the project")
-    with pytest.raises(EscalationError, match="retired"):
+    with pytest.raises(EscalationError, match="^'h2' was retired after seq"):
         b.answer(escalation_id="e1", answered_by="h2", answer="no",
                  reason="reject")
     AgentDirectory(EventLog(p)).load()
@@ -182,7 +182,7 @@ def test_a_supersede_against_a_retraction_made_meanwhile_is_refused(
     b = MemoryStore(EventLog(p)).load()
     b.remember(memory_id="new", text="y", author="w1")
     a.retract("old", actor="w1", reason="wrong")
-    with pytest.raises(MemoryError_, match="RETRACTED and may not move"):
+    with pytest.raises(MemoryError_, match="^'old' is RETRACTED and may not"):
         b.supersede(old_id="old", new_id="new", actor="w1", reason="better")
     m = MemoryStore(EventLog(p)).load()
     assert m.get("old").status is MemoryStatus.RETRACTED

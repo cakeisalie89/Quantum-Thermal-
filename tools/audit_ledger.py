@@ -298,7 +298,10 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                "tools/mutations/refusals_named.json",
                # The form of each record, in the second reader (AUD-216).
                "tests/test_record_forms.py",
-               "tools/mutations/second_reader_forms.json")
+               "tools/mutations/second_reader_forms.json",
+               # What a ledger writes, its own reader takes (AUD-229).
+               "tests/test_own_reader.py",
+               "tools/mutations/own_reader.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

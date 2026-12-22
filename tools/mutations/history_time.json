@@ -17,8 +17,8 @@
   {
    "name": "HT2_the_policy_store_does_not_track_the_history_s_time",
    "path": "agent_substrate/policy.py",
-   "find": "        self._latest_wall = judged_at(self._latest_wall, ev.wall_time)\n        if self._role_view is not None and ev.action in ROLE_ACTIONS:",
-   "replace": "        if self._role_view is not None and ev.action in ROLE_ACTIONS:",
+   "find": "            self._latest_wall = judged_at(self._latest_wall, ev.wall_time)\n        if (commit and self._role_view is not None\n",
+   "replace": "        if (commit and self._role_view is not None\n",
    "rationale": "D-2026-168: the policy store's replay and writes judge expiry by one clock reading"
   },
   {
@@ -151,7 +151,7 @@
    "name": "HT21_the_second_reader_ignores_an_unpublished_decision_policy",
    "path": "agent_substrate/reconstruct.py",
    "find": "    if not versions:\n        _note(out, ev, f\"a decision under {pid!r}, which nothing published\")",
-   "replace": "    if False:\n        _note(out, ev, f\"a decision under {pid!r}, which nothing published\")",
+   "replace": "    if not versions:\n        pass",
    "rationale": "D-2026-168: the second reader holds a decision under a policy nobody published"
   }
  ]

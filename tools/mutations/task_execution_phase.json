@@ -10,7 +10,7 @@
       "path": "agent_substrate/tasks.py",
       "find": "    if task.state is not TaskState.EXECUTING:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: an execution record",
       "replace": "    if False:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: an execution record",
-      "rationale": "the production projection folds an execution record after the verdict, renaming the executor of judged work"
+      "rationale": "the production projection folds an execution record the lease's holder writes before the work starts or after its outcome; after the verdict it is refused only because nobody holds the lease"
     },
     {
       "name": "EP2_production_accepts_leased",
@@ -38,7 +38,7 @@
       "path": "agent_substrate/reconstruct.py",
       "find": "                if cur[\"state\"] != _TASK_EXECUTING:\n",
       "replace": "                if False:\n",
-      "rationale": "the second reader folds an out-of-phase record and agrees with a defective primary"
+      "rationale": "the second reader folds a record the lease's holder writes outside EXECUTING, and agrees with a defective primary"
     },
     {
       "name": "EP6_reconstruction_accepts_any_writer",
@@ -59,14 +59,14 @@
       "path": "agent_substrate/audit.py",
       "find": "        gaps += self._execution_phase_gaps(task_id, steps)\n",
       "replace": "        gaps += ()\n",
-      "rationale": "the auditor is silent about an execution record the lifecycle has no place for"
+      "rationale": "the auditor does not say when an execution record was written: it counts a second one, and a single one before the work starts goes unreported"
     },
     {
       "name": "EP9_auditor_phase_gap_accepts_any_phase",
       "path": "agent_substrate/audit.py",
       "find": "            elif s.action == \"task.execution\" and state != \"EXECUTING\":\n",
       "replace": "            elif False:\n",
-      "rationale": "the gap's own test is disabled"
+      "rationale": "the gap's own test is disabled, and no record is reported for the phase it was written in"
     },
     {
       "name": "EP10_auditor_executor_is_the_last_record",

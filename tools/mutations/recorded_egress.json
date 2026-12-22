@@ -297,7 +297,7 @@
    "path": "agent_substrate/netauth.py",
    "find": "        if decision.allowed:\n            # A Target made by hand",
    "replace": "        if False:\n            # A Target made by hand",
-   "rationale": "a request made by hand is recorded, and no authority loads the history again"
+   "rationale": "a request made by hand is refused as a record at a seq the log does not have, not as the malformed target it is"
   }
  ]
 }

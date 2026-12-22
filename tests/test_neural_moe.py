@@ -171,8 +171,11 @@ def test_the_auxiliary_loss_is_the_switch_formula():
     want = 8 * np.sum(f * probs.mean(axis=0))
     assert np.isclose(float(st["aux_loss"]), want, rtol=1e-5)
     # perfectly uniform routing scores 1
-    flat = network.route(jnp.zeros((64, 8)), h, jnp.ones(48, bool), c)
+    even = {**p, "router": jnp.zeros((64, 8))}
+    flat = network.route(even["router"], h, jnp.ones(48, bool), c)
     assert np.allclose(np.asarray(flat["probs"]), 1 / 8)
+    _, st = network.moe(even, h, jnp.ones(48, bool), c)
+    assert np.isclose(float(st["aux_loss"]), 1.0, rtol=1e-6)
 
 
 def test_only_selected_experts_receive_gradient():

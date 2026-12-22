@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 709,
+   "ADDED": 711,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 259,
-   "MEDIUM": 396
+   "LOW": 260,
+   "MEDIUM": 397
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 171,
+   "assurance": 172,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 234,
+   "tests": 235,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 741
+  "files": 743
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -181,7 +181,9 @@
    "verification": {
     "findings": [],
     "mutation_specs": [],
-    "tests": []
+    "tests": [
+     "tests/test_manifest_policy.py"
+    ]
    }
   },
   {
@@ -199,6 +201,7 @@
     "tests": [
      "tests/test_agent_authority_boundaries.py",
      "tests/test_agent_collusion.py",
+     "tests/test_agent_execution.py",
      "tests/test_agent_hostile_campaign.py",
      "tests/test_agent_retrieval.py",
      "tests/test_agent_substrate_isolation.py",
@@ -656,6 +659,7 @@
      "tests/test_neural_provenance.py",
      "tests/test_no_enforcing_asserts.py",
      "tests/test_noninterference.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_concurrency.py",
@@ -816,6 +820,7 @@
      "tools/mutations/agent_toctou.json",
      "tools/mutations/hostile_campaign.json",
      "tools/mutations/multi_agent_research.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/raised_answered.json",
      "tools/mutations/recorded_lists.json",
      "tools/mutations/t2_closure.json",
@@ -841,6 +846,7 @@
      "tests/test_every_action.py",
      "tests/test_gate_b_acceptance.py",
      "tests/test_hostile_composition.py",
+     "tests/test_own_reader.py",
      "tests/test_proposal_crash_recovery.py",
      "tests/test_proposal_ingress.py",
      "tests/test_record_forms.py",
@@ -917,11 +923,13 @@
      "tests/test_agent_idempotency.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_agent_performance.py",
+     "tests/test_agent_readers_never_raise.py",
      "tests/test_agent_separate_verify.py",
      "tests/test_agent_snapshot_coherence.py",
      "tests/test_authenticated_history.py",
      "tests/test_completion_matrix.py",
      "tests/test_documents_by_digest.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_task_execution_phase.py"
     ]
@@ -957,6 +965,7 @@
      "tests/test_agent_fault_injection.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_agent_memory.py",
+     "tests/test_agent_readers_never_raise.py",
      "tests/test_agent_result_rules.py",
      "tests/test_agent_second_reader.py",
      "tests/test_agent_separate_verify.py",
@@ -983,6 +992,7 @@
      "tests/test_model_check.py",
      "tests/test_neural_provenance.py",
      "tests/test_no_enforcing_asserts.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_proposal_crash_recovery.py",
      "tests/test_proposal_ingress.py",
@@ -1027,6 +1037,7 @@
      "tests/test_agent_context.py",
      "tests/test_agent_crash_recovery.py",
      "tests/test_agent_cross_process.py",
+     "tests/test_agent_delegation.py",
      "tests/test_agent_differential.py",
      "tests/test_agent_evidence.py",
      "tests/test_agent_execution.py",
@@ -1063,6 +1074,8 @@
      "tests/test_inference_gateway.py",
      "tests/test_inference_second_reader.py",
      "tests/test_json_nesting.py",
+     "tests/test_own_reader.py",
+     "tests/test_policy_binding.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_ingress.py",
      "tests/test_record_forms.py",
@@ -1098,6 +1111,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
      "tools/mutations/hostile_campaign.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/type_confusion.json",
      "tools/mutations/unknown_actions.json"
@@ -1127,6 +1141,7 @@
      "tests/test_generated_mutations.py",
      "tests/test_inference_concurrency.py",
      "tests/test_inference_gateway.py",
+     "tests/test_own_reader.py",
      "tests/test_proposal_concurrency.py",
      "tests/test_record_forms.py",
      "tests/test_refused_fold.py",
@@ -1171,6 +1186,7 @@
      "tests/test_governed_history.py",
      "tests/test_history_time.py",
      "tests/test_json_nesting.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_proposal_concurrency.py",
      "tests/test_proposal_crash_recovery.py",
@@ -1271,6 +1287,7 @@
     "mutation_specs": [
      "tools/mutations/agent_checkpoint.json",
      "tools/mutations/agent_cross_process.json",
+     "tools/mutations/agent_delegation.json",
      "tools/mutations/agent_fault_injection.json",
      "tools/mutations/agent_incremental.json",
      "tools/mutations/agent_recovery.json",
@@ -1281,6 +1298,7 @@
      "tools/mutations/governed_history.json",
      "tools/mutations/history_time.json",
      "tools/mutations/json_nesting.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/signed_append_lifecycle.json",
      "tools/mutations/signing_seam.json",
      "tools/mutations/t2_closure.json",
@@ -1362,6 +1380,7 @@
      "tests/test_memory_trust.py",
      "tests/test_neural_provenance.py",
      "tests/test_noninterference.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_concurrency.py",
@@ -1474,6 +1493,7 @@
      "tests/test_json_nesting.py",
      "tests/test_memory_trust.py",
      "tests/test_neural_provenance.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_proposal_concurrency.py",
      "tests/test_proposal_crash_recovery.py",
@@ -1743,7 +1763,8 @@
      "tools/mutations/agent_incremental.json",
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
-     "tools/mutations/hostile_campaign.json"
+     "tools/mutations/hostile_campaign.json",
+     "tools/mutations/own_reader.json"
     ],
     "tests": [
      "tests/test_agent_hostile_campaign.py",
@@ -1755,6 +1776,7 @@
      "tests/test_decided_appends.py",
      "tests/test_every_action.py",
      "tests/test_integration_demo.py",
+     "tests/test_own_reader.py",
      "tests/test_refused_fold.py"
     ]
    }
@@ -1790,6 +1812,7 @@
      "tests/test_integration_demo.py",
      "tests/test_json_nesting.py",
      "tests/test_noninterference.py",
+     "tests/test_own_reader.py",
      "tests/test_research_loop.py",
      "tests/test_research_science.py",
      "tests/test_simulation_gateway.py",
@@ -1881,6 +1904,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/agent_toctou.json",
      "tools/mutations/memory_trust.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/t2_closure.json"
     ],
     "tests": [
@@ -1898,6 +1922,7 @@
      "tests/test_every_action.py",
      "tests/test_grounding_bench.py",
      "tests/test_memory_trust.py",
+     "tests/test_own_reader.py",
      "tests/test_prov_export.py",
      "tests/test_record_forms.py",
      "tests/test_refused_fold.py",
@@ -1951,6 +1976,7 @@
      "tools/mutations/documents_by_digest.json",
      "tools/mutations/egress_perimeter.json",
      "tools/mutations/hostile_campaign.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/recorded_egress.json",
      "tools/mutations/recorded_lists.json",
      "tools/mutations/role_authority.json",
@@ -1974,6 +2000,7 @@
      "tests/test_egress_perimeter.py",
      "tests/test_every_action.py",
      "tests/test_governed_history.py",
+     "tests/test_own_reader.py",
      "tests/test_proposal_concurrency.py",
      "tests/test_record_forms.py",
      "tests/test_recorded_egress.py",
@@ -2007,6 +2034,7 @@
      "tools/mutations/documents_by_digest.json",
      "tools/mutations/history_time.json",
      "tools/mutations/hostile_campaign.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/policy_binding.json",
      "tools/mutations/policy_semantics.json",
      "tools/mutations/recorded_lists.json",
@@ -2050,6 +2078,7 @@
      "tests/test_inference_concurrency.py",
      "tests/test_inference_gateway.py",
      "tests/test_integration_demo.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_crash_recovery.py",
@@ -2341,6 +2370,7 @@
      "tests/test_memory_trust.py",
      "tests/test_neural_provenance.py",
      "tests/test_noninterference.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_policy_semantics.py",
      "tests/test_proposal_concurrency.py",
@@ -2409,6 +2439,7 @@
      "tests/test_integration_demo.py",
      "tests/test_json_nesting.py",
      "tests/test_noninterference.py",
+     "tests/test_own_reader.py",
      "tests/test_prov_export.py",
      "tests/test_rc_counterfactuals.py",
      "tests/test_record_forms.py",
@@ -2485,6 +2516,7 @@
     "findings": [],
     "mutation_specs": [
      "tools/mutations/governed_history.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/role_authority.json",
      "tools/mutations/unknown_actions.json"
     ],
@@ -2496,6 +2528,7 @@
      "tests/test_every_action.py",
      "tests/test_governed_history.py",
      "tests/test_governed_research_run.py",
+     "tests/test_own_reader.py",
      "tests/test_role_authority.py",
      "tests/test_separate_reads_governed.py",
      "tests/test_signing_seam.py",
@@ -2570,6 +2603,7 @@
      "tests/test_every_action.py",
      "tests/test_generated_mutations.py",
      "tests/test_model_check.py",
+     "tests/test_own_reader.py",
      "tests/test_record_forms.py",
      "tests/test_refused_fold.py",
      "tests/test_scheduler_replay_rules.py",
@@ -2594,6 +2628,7 @@
      "tools/mutations/agent_secrets.json",
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/role_authority.json",
      "tools/mutations/second_reader_rules.json",
      "tools/mutations/t2_closure.json",
@@ -2611,6 +2646,7 @@
      "tests/test_decided_appends.py",
      "tests/test_every_action.py",
      "tests/test_governed_history.py",
+     "tests/test_own_reader.py",
      "tests/test_refused_fold.py",
      "tests/test_role_authority.py",
      "tests/test_second_reader_audit_actions.py",
@@ -2712,6 +2748,7 @@
      "tests/test_agent_incremental.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_agent_performance.py",
+     "tests/test_agent_readers_never_raise.py",
      "tests/test_agent_result_rules.py",
      "tests/test_agent_second_reader.py",
      "tests/test_agent_separate_verify.py",
@@ -2742,6 +2779,7 @@
      "tests/test_neural_provenance.py",
      "tests/test_no_enforcing_asserts.py",
      "tests/test_noninterference.py",
+     "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_proposal_concurrency.py",
      "tests/test_proposal_crash_recovery.py",
@@ -2917,7 +2955,6 @@
      "tools/mutations/mutation_reach.json"
     ],
     "tests": [
-     "tests/test_agent_execution.py",
      "tests/test_agent_hostile_campaign.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_authorities_registry.py",
@@ -3684,7 +3721,8 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
-     "tests/test_claim_hygiene.py"
+     "tests/test_claim_hygiene.py",
+     "tests/test_research_science.py"
     ]
    }
   },
@@ -3701,7 +3739,8 @@
     "tests": [
      "tests/test_audit_ledger.py",
      "tests/test_claim_hygiene.py",
-     "tests/test_model_evidence.py"
+     "tests/test_model_evidence.py",
+     "tests/test_research_science.py"
     ]
    }
   },
@@ -5469,6 +5508,7 @@
      "tests/test_ranking_equivalence.py",
      "tests/test_scientific_integrations.py",
      "tests/test_scientific_interfaces.py",
+     "tests/test_sensitivity_cross_check.py",
      "tests/test_surface_adsorption.py"
     ]
    }
@@ -5603,6 +5643,7 @@
      "tests/test_neural_provenance.py",
      "tests/test_neural_training.py",
      "tests/test_no_enforcing_asserts.py",
+     "tests/test_research_science.py",
      "tests/test_scientific_integrations.py",
      "tests/test_typecheck_scope.py"
     ]
@@ -5672,7 +5713,8 @@
     ],
     "tests": [
      "tests/test_claim_hygiene.py",
-     "tests/test_neural_meta.py"
+     "tests/test_neural_meta.py",
+     "tests/test_research_science.py"
     ]
    }
   },
@@ -7073,6 +7115,8 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
+     "tests/test_agent_atomicity.py",
+     "tests/test_agent_execution.py",
      "tests/test_agent_substrate_isolation.py"
     ]
    }
@@ -7914,6 +7958,7 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
+     "tests/test_agent_execution.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_filesystem_confinement.py"
     ]
@@ -8785,6 +8830,23 @@
   {
    "change": "ADDED",
    "path": "tests/test_op_costs.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": [
+     "tests/test_agent_substrate_isolation.py"
+    ]
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/test_own_reader.py",
    "risk": "LOW",
    "runtime_dependencies": [
     "pytest"
@@ -12121,6 +12183,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tools/mutations/own_reader.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tools/mutations/performance_counters.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
@@ -12979,7 +13054,8 @@
      "tests/test_container_workflow_contract.py",
      "tests/test_neural_boundary.py",
      "tests/test_neural_evidence.py",
-     "tests/test_repo_inventory.py"
+     "tests/test_repo_inventory.py",
+     "tests/test_research_science.py"
     ]
    }
   },
@@ -13050,6 +13126,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/performance_measurement.json",
      "tools/mutations/performance_telemetry.json"
     ],
     "tests": [

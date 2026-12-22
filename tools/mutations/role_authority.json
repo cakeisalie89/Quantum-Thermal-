@@ -164,7 +164,7 @@
    "path": "agent_substrate/policy.py",
    "find": "            if self._role_view is not None:\n                try:\n                    self._role_view.require(\n                        actor, POLICY_OWNER,",
    "replace": "            if False:\n                try:\n                    self._role_view.require(\n                        actor, POLICY_OWNER,",
-   "rationale": "AUD-011: live, anyone publishes a policy"
+   "rationale": "AUD-011. an actor with no POLICY_OWNER grant publishes a policy: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "RA24_any_policy_publisher_on_replay",
@@ -178,7 +178,7 @@
    "path": "agent_substrate/secrets.py",
    "find": "            if self._role_view is not None:\n                try:\n                    self._role_view.require(\n                        actor, SECRET_ISSUER,",
    "replace": "            if False:\n                try:\n                    self._role_view.require(\n                        actor, SECRET_ISSUER,",
-   "rationale": "AUD-017: live, anyone grants a secret"
+   "rationale": "AUD-017. an actor with no SECRET_ISSUER grant grants a secret: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "RA26_any_secret_issuer_on_replay",
@@ -192,7 +192,7 @@
    "path": "agent_substrate/netauth.py",
    "find": "                if self._role_view is not None:\n                    try:\n                        self._require_issuer(actor, s, head_seq + 1)",
    "replace": "                if False:\n                    try:\n                        self._require_issuer(actor, s, head_seq + 1)",
-   "rationale": "AUD-017: live, anyone grants egress"
+   "rationale": "AUD-017. an actor with no EGRESS_ISSUER grant grants egress: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "RA28_any_egress_issuer_on_replay",
@@ -605,14 +605,14 @@
    "path": "agent_substrate/roles.py",
    "find": "            why = self.view.delegation_refusal(actor, payload, head_seq + 1)\n            if why is not None:\n                raise RoleError(why)\n",
    "replace": "            why = self.view.delegation_refusal(actor, payload, head_seq + 1)\n",
-   "rationale": "AUD-195. a delegation the rules refuse is written"
+   "rationale": "AUD-195. a delegation the rules refuse: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   },
   {
    "name": "RF34_a_refused_revocation_written",
    "path": "agent_substrate/roles.py",
    "find": "            why = self.view.revocation_refusal(actor, payload, head_seq + 1)\n            if why is not None:\n                raise RoleError(why)\n",
    "replace": "            why = self.view.revocation_refusal(actor, payload, head_seq + 1)\n",
-   "rationale": "AUD-195. a revocation the rules refuse is written"
+   "rationale": "AUD-195. a delegation withdrawn by another than its maker: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
   }
  ]
 }

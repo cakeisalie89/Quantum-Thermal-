@@ -21,6 +21,7 @@ violable, which is exactly as much as it sounds like.
 """
 from __future__ import annotations
 
+import itertools
 import os
 import sys
 
@@ -163,26 +164,30 @@ def test_completion_requires_a_real_digest(bad):
                  task)
 
 
-@given(src=task_states, dst=task_states, role=task_roles)
-@settings(max_examples=500, deadline=None)
-def test_every_permitted_task_move_is_a_declared_edge(src, dst, role):
-    """The converse direction: nothing is permitted that the table lacks.
+def test_the_permitted_task_moves_are_the_declared_edges():
+    """Both directions, over every pair of states and every role: nothing is
+    permitted that the table lacks, and what it declares is permitted.
 
     A gate that permits a move the table does not describe is a gate whose
-    behaviour cannot be reviewed by reading the table.
+    behaviour cannot be reviewed by reading the table. Sampled, a gate that
+    permitted nothing at all held the first of the two.
     """
-    task = _task(src, executed_by="w",
-                 lease=Lease(lease_id="L1", holder="a", granted_seq=0,
-                             expires_after_seq=10_000))
-    try:
-        edge = tk.check(
-            TaskTransition(task_id="t1", src=src, dst=dst, actor="a",
-                           role=role, at_seq=1, lease_id="L1",
-                           result_digest=DIG), task)
-    except (TaskTransitionError, LeaseError):
-        return
-    assert tk.find_edge(src, dst) is edge
-    assert role in edge.roles
+    permitted = set()
+    for src, dst, role in itertools.product(TaskState, TaskState, TaskRole):
+        task = _task(src, executed_by="w",
+                     lease=Lease(lease_id="L1", holder="a", granted_seq=0,
+                                 expires_after_seq=10_000))
+        try:
+            edge = tk.check(
+                TaskTransition(task_id="t1", src=src, dst=dst, actor="a",
+                               role=role, at_seq=1, lease_id="L1",
+                               result_digest=DIG), task)
+        except (TaskTransitionError, LeaseError):
+            continue
+        assert tk.find_edge(src, dst) is edge
+        permitted.add((src, dst, role))
+    assert permitted == {(e.src, e.dst, r) for e in tk.EDGES
+                         for r in e.roles}
 
 
 # ---------------------------------------------------------------------------
@@ -196,14 +201,16 @@ def test_no_job_leaves_a_sealed_state(src, dst):
         sch.check_edge(src, dst, "j1")
 
 
-@given(src=job_states, dst=job_states)
-@settings(max_examples=400, deadline=None)
-def test_every_permitted_job_move_is_a_declared_edge(src, dst):
-    try:
-        edge = sch.check_edge(src, dst, "j1")
-    except sch.JobTransitionError:
-        return
-    assert sch.find_edge(src, dst) is edge
+def test_the_permitted_job_moves_are_the_declared_edges():
+    permitted = set()
+    for src, dst in itertools.product(JobState, JobState):
+        try:
+            edge = sch.check_edge(src, dst, "j1")
+        except sch.JobTransitionError:
+            continue
+        assert sch.find_edge(src, dst) is edge
+        permitted.add((src, dst))
+    assert permitted == {(e.src, e.dst) for e in sch.EDGES}
 
 
 @given(a=st.integers(min_value=1, max_value=64),

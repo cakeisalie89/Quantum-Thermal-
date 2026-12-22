@@ -605,18 +605,23 @@ class AgentDirectory:
         load() refused the history, because the second answer rewrites a
         decision already recorded. ``decide`` runs after the fold, with the
         lock held, so the loser of a race is refused before anything is
-        written. It returns the append keywords, or raises.
+        written. It returns the append keywords, or raises. The record is
+        then put to :meth:`apply` before its bytes are written, which refuses
+        what no ``decide`` asked about (AUD-229).
         """
         def under_lock(head_seq):
             self._fold_new()
             return decide()
 
-        ev = self.log.append_decided(under_lock)
+        ev = self.log.append_decided(
+            under_lock, judge=lambda ev: self.apply(ev, commit=False))
         self.apply(ev)
         return ev
 
-    def apply(self, ev) -> bool:
-        if ev.seq > self._folded_through:
+    def apply(self, ev, *, commit: bool = True) -> bool:
+        """Fold one event, or refuse it. True when it was this directory's.
+        Without ``commit`` it is judged and nothing is folded."""
+        if commit and ev.seq > self._folded_through:
             self._folded_through, self._folded_hash = ev.seq, ev.hash
         p = ev.payload
         if ev.action == ACT_AGENT_REGISTER:
@@ -653,6 +658,8 @@ class AgentDirectory:
                     f"registered by {claimed_by!r}, but it was appended by "
                     f"{ev.actor!r}. Who admitted a principal is the log's to "
                     "say, not the record's.")
+            if not commit:
+                return True
             self._identities[ident.instance_id] = replace(
                 ident, registered_by=ev.actor, registered_seq=ev.seq)
         elif ev.action == ACT_AGENT_RETIRE:
@@ -673,6 +680,8 @@ class AgentDirectory:
             # wrong problem, and the message an operator reads would name
             # authority when the actual fault is a name that does not exist.
             self._check_may_retire(iid, by=ev.actor, seq=ev.seq)
+            if not commit:
+                return True
             self._identities[iid] = replace(self._identities[iid],
                                             retired_seq=ev.seq)
         elif ev.action == ACT_MESSAGE:
@@ -712,6 +721,8 @@ class AgentDirectory:
                         f"already sent and this record differs: {why}. A "
                         "redelivery repeats a message; a record reusing an "
                         "id to say something else is a rewrite")
+                return True
+            if not commit:
                 return True
             self._messages[msg.message_id] = replace(msg, sent_seq=ev.seq)
         elif ev.action == ACT_CLAIM:
@@ -761,6 +772,8 @@ class AgentDirectory:
             if claim.claim_id in self._claims:
                 raise ConflictError(
                     f"seq {ev.seq}: claim {claim.claim_id!r} recorded twice")
+            if not commit:
+                return True
             self._claims[claim.claim_id] = claim
         elif ev.action == ACT_ESCALATION:
             rec = p.get("escalation")
@@ -817,6 +830,8 @@ class AgentDirectory:
                 raise EscalationError(
                     f"seq {ev.seq}: escalation {esc.escalation_id!r} raised "
                     "twice")
+            if not commit:
+                return True
             self._escalations[esc.escalation_id] = replace(
                 esc, raised_seq=ev.seq)
         elif ev.action == ACT_ESCALATION_ANSWER:
@@ -872,6 +887,8 @@ class AgentDirectory:
                         f"seq {ev.seq}: escalation {eid!r} was raised by "
                         f"{cur.raised_by!r}; {ev.actor!r} may not withdraw "
                         "it")
+                if not commit:
+                    return True
                 self._escalations[eid] = replace(
                     cur, state=dst, answer_reason=p.get("reason", ""),
                     answered_seq=ev.seq)
@@ -932,6 +949,8 @@ class AgentDirectory:
                     f"seq {ev.seq}: answer {p.get('answer')!r} is not one of "
                     f"{list(cur.options)}; an answer that cannot be checked "
                     "against what was asked is a note, not a decision")
+            if not commit:
+                return True
             self._escalations[eid] = replace(
                 cur, state=dst,
                 answer=p.get("answer"), answered_by=answered_by,
@@ -1103,6 +1122,10 @@ class AgentDirectory:
             raise MessageError(
                 "a message body is carried by digest; a bus that stored "
                 "bodies would be a second copy of everything anyone said")
+        if not isinstance(subject, str):
+            # A list was sent, and the second reader refuses it (AUD-229).
+            raise MessageError(f"a message's subject is text, not "
+                               f"{type(subject).__name__}")
         if len(subject) > MAX_MESSAGE_SUBJECT:
             raise MessageError(
                 f"subject is {len(subject)} chars, above "
@@ -1197,7 +1220,8 @@ class AgentDirectory:
                 f"text; got {claim_id!r}, {task_id!r} and {subject!r}")
 
         def decide():
-            self.require(by_instance, role)
+            # Whether the instance may act in this role is asked of the
+            # record itself before it is written, by apply().
             if claim_id in self._claims:
                 raise ConflictError(f"claim {claim_id!r} is already recorded")
             return {"actor": by_instance, "action": ACT_CLAIM,

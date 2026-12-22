@@ -256,6 +256,20 @@
    "find": "    reach = {\"SUCCEEDED\"}\n",
    "replace": "    reach = set()\n",
    "rationale": "the second reader refuses a job waiting on one that can still succeed"
+  },
+  {
+   "name": "SK37_a_transition_s_ids_are_anything",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if not isinstance(payload.get(name), (str, type(None))):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-232: a job is handed out under a task id that is a list, and whatever keys by task raises on the history"
+  },
+  {
+   "name": "SK38_the_second_reader_takes_any_id",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if p.get(name) is not None and not isinstance(p[name], str):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-232: the second reader agrees with a record the scheduler refuses"
   }
  ]
 }

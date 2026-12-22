@@ -414,24 +414,31 @@ def test_self_promotion_in_a_log_is_flagged(tmp_path):
         exp.gaps
 
 
-def test_promotion_without_a_policy_is_a_gap(tmp_path):
+#: Every step from PROPOSED to PROMOTED: src, dst, role, actor.
+TO_PROMOTED = (("PROPOSED", "UNDER_REVIEW", "VERIFIER", "bob"),
+               ("UNDER_REVIEW", "VERIFIED", "VERIFIER", "bob"),
+               ("VERIFIED", "PROMOTED", "PROMOTER", "carol"))
+
+
+@pytest.mark.parametrize("named, gaps", [({"policy_id": ""}, 1), ({}, 2)])
+def test_promotion_without_a_policy_is_a_gap(tmp_path, named, gaps):
+    """The evidence check reads which keys a transition carries, so it sees
+    a promotion with no ``policy_id`` too, and one whose ``policy_id`` is
+    blank only this rule sees."""
     log = EventLog(tmp_path / "forged.jsonl")
     log.append(actor="alice", action="record.create", target="r1",
                payload={"record_id": "r1", "kind": "claim",
                         "proposer": "alice", "state": "PROPOSED",
                         "evidence": {}, "depends_on": [], "policy_id": None})
-    for src, dst, role, actor in (("PROPOSED", "UNDER_REVIEW", "VERIFIER",
-                                   "bob"),
-                                  ("UNDER_REVIEW", "VERIFIED", "VERIFIER",
-                                   "bob"),
-                                  ("VERIFIED", "PROMOTED", "PROMOTER",
-                                   "carol")):
+    for src, dst, role, actor in TO_PROMOTED:
         log.append(actor=actor, action="record.transition", target="r1",
                    payload={"record_id": "r1", "src": src, "dst": dst,
                             "role": role, "policy_id": None,
-                            "evidence": {"verification_report": "a" * 64}})
+                            "evidence": {"verification_report": "a" * 64,
+                                         **named}})
     exp = AuditIndex.from_log(log).explain_record("r1")
     assert any("names no policy (I5)" in g for g in exp.gaps), exp.gaps
+    assert len(exp.gaps) == gaps, exp.gaps
 
 
 def test_a_transition_missing_its_required_evidence_is_a_gap(tmp_path):
@@ -501,14 +508,24 @@ def test_running_the_cascade_closes_that_gap(tmp_path):
 
 
 def test_a_dependency_on_something_unrecorded_is_a_gap(tmp_path):
+    """The record reached PROMOTED by every step there is, so what it rests
+    on is the only thing wrong."""
     log = EventLog(tmp_path / "forged.jsonl")
     log.append(actor="alice", action="record.create", target="r1",
                payload={"record_id": "r1", "kind": "claim",
-                        "proposer": "alice", "state": "PROMOTED",
+                        "proposer": "alice", "state": "PROPOSED",
                         "evidence": {}, "depends_on": ["ghost"],
                         "policy_id": "p1"})
+    for src, dst, role, actor in TO_PROMOTED:
+        log.append(actor=actor, action="record.transition", target="r1",
+                   payload={"record_id": "r1", "src": src, "dst": dst,
+                            "role": role, "policy_id": "p1",
+                            "evidence": {"verification_report": "a" * 64,
+                                         "policy_id": "p1"}})
     exp = AuditIndex.from_log(log).explain_record("r1")
-    assert any("never created" in g for g in exp.gaps), exp.gaps
+    assert exp.outcome == "PROMOTED" and not exp.complete
+    (gap,) = exp.gaps
+    assert "never created" in gap
 
 
 def test_transitions_without_a_creation_record_are_a_gap(tmp_path):
@@ -713,8 +730,11 @@ def test_a_decision_is_joined_to_the_document_that_made_it(tmp_path):
 def test_a_decision_citing_an_unpublished_policy_digest_is_a_gap(tmp_path):
     """Two documents with one id and version but different content.
 
-    That is a tampering signature, and only the digest distinguishes them.
+    That is a tampering signature, and only the digest distinguishes them:
+    the decision's own digest is stated over what the record now says.
     """
+    from agent_substrate.canonical import digest
+
     log, store, doc, PolicyRequest = _policy_world(tmp_path)
     d = store.decide_and_record(
         "p1", PolicyRequest(action="delete", subject="alice", role="WORKER",
@@ -724,7 +744,10 @@ def test_a_decision_citing_an_unpublished_policy_digest_is_a_gap(tmp_path):
     kept = [json.loads(line) for line in log.path.read_text().splitlines()]
     for rec in kept:
         if rec["action"] == "policy.decision":
-            rec["payload"]["decision"]["policy_digest"] = "f" * 64
+            made = rec["payload"]["decision"]
+            made["policy_digest"] = "f" * 64
+            rec["payload"]["decision_digest"] = digest(
+                {k: v for k, v in made.items() if k != "at_seq"})
     forged = EventLog(log.path.parent / "forged.jsonl")
     for rec in kept:
         forged.append(actor=rec["actor"], action=rec["action"],
@@ -732,24 +755,26 @@ def test_a_decision_citing_an_unpublished_policy_digest_is_a_gap(tmp_path):
 
     exp = AuditIndex.from_log(forged).explain_decision(d.at_seq)
     assert not exp.complete
-    assert any("tampering signature" in g for g in exp.gaps), exp.gaps
+    (gap,) = exp.gaps
+    assert "tampering signature" in gap
 
 
 def test_a_decision_under_a_policy_this_log_never_published_is_a_gap(tmp_path):
+    from agent_substrate.canonical import digest
+
     log = EventLog(tmp_path / "orphan.jsonl")
+    made = {"allowed": True, "policy_id": "ghost", "version": 1,
+            "policy_digest": "a" * 64, "rule_id": "r", "effect": "ALLOW",
+            "request": {"subject": "a", "action": "read",
+                        "resource": "doc-1"},
+            "reason": "because"}
     ev = log.append(actor="a", action="policy.decision", target="doc-1",
-                    payload={"decision": {"allowed": True, "policy_id": "ghost",
-                                          "version": 1,
-                                          "policy_digest": "a" * 64,
-                                          "rule_id": "r", "effect": "ALLOW",
-                                          "request": {"subject": "a",
-                                                      "action": "read",
-                                                      "resource": "doc-1"},
-                                          "reason": "because"},
-                             "decision_digest": "b" * 64})
+                    payload={"decision": made, "decision_digest":
+                             digest(made)})
     exp = AuditIndex.from_log(log).explain_decision(ev.seq)
     assert not exp.complete
-    assert any("never published" in g for g in exp.gaps), exp.gaps
+    (gap,) = exp.gaps
+    assert "never published" in gap
 
 
 def test_an_absent_decision_is_reported_not_invented(tmp_path):

@@ -256,6 +256,30 @@ def test_concurrent_inserts_of_the_same_content_agree(tmp_path):
     assert store.verify_store().ok
 
 
+def test_a_second_writer_inside_the_first_ones_metadata_write(
+        tmp_path, monkeypatch):
+    """The race above, made to happen. Four processes started together may
+    never meet in it, and then a shared temporary name goes unnoticed. The
+    first writer is stopped with its temporary file open, and a second
+    stores the same bytes from start to finish: with one name for both, the
+    second renames the first's file away, and the first's rename fails."""
+    from agent_substrate import evidence
+    first, second = (EvidenceStore(tmp_path / "evidence") for _ in range(2))
+    content = b"the same bytes from both writers"
+    real, met = evidence.json.dump, []
+
+    def dump(rec, fh, **kw):
+        if not met:
+            met.append(None)
+            met.append(second.put(content))
+        return real(rec, fh, **kw)
+
+    monkeypatch.setattr(evidence.json, "dump", dump)
+    assert first.put(content) == met[1]
+    assert second.get(met[1]) == content and second.info(met[1]).first_seen
+    assert first.verify_store().ok
+
+
 def test_concurrent_inserts_of_different_content_all_survive(tmp_path):
     path = tmp_path / "evidence"
     args = [(str(path), f"writer {t} content", 3) for t in range(4)]

@@ -5,6 +5,7 @@ telemetry; nothing unclassed, nothing vacuous, nothing appended to a
 retired series."""
 from __future__ import annotations
 
+import ast
 import sys
 from pathlib import Path
 
@@ -43,11 +44,23 @@ def test_telemetry_classes_every_measurement():
 
 
 def test_the_committed_history_holds_only_timing_and_retires_with_reason():
+    """Which guards publish a clock's reading and which a count is read from
+    the calls that publish them."""
+    kinds: dict = {}
+    suite = ast.parse((ROOT / PB.SUITE).read_text(encoding="utf-8"))
+    for n in ast.walk(suite):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) \
+                and n.func.id == "_record":
+            kind = n.args[3].id if len(n.args) > 3 else "TIMING"
+            kinds.setdefault(kind, set()).add(n.args[0].value)
+    assert set(kinds) == {"TIMING", "DETERMINISTIC"}
     doc = PB._load()
-    assert "governed_operation_vs_history" in doc["retired"]
-    assert "governed_operation_vs_history" not in doc["guards"]
+    assert set(doc["guards"]) == kinds["TIMING"]
     for g in doc["guards"].values():
         assert g["observations"]
+    assert "governed_operation_vs_history" in doc["retired"]
+    for name, r in doc["retired"].items():
+        assert name in kinds["DETERMINISTIC"] and r["reason"].strip(), name
 
 
 @pytest.mark.parametrize("value, ceiling, kind, flagged", [

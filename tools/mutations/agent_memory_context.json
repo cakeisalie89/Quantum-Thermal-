@@ -501,7 +501,7 @@
       "path": "agent_substrate/memory.py",
       "find": "            why = self._move_refusal(cur, status, payload)\n            if why is not None:\n                raise MemoryError_(why)\n",
       "replace": "            why = None\n",
-      "rationale": "AUD-043: _set_status appends a record its own replay refuses, and the log is unloadable after"
+      "rationale": "AUD-043. a move of an entry that replay refuses: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
     },
     {
       "name": "Y32_replay_takes_any_move_the_edge_allows",
@@ -677,6 +677,13 @@
       "find": "        from .evidence import UnknownEvidence, require_resolvable\n",
       "replace": "        from .evidence import UnknownEvidence, require_resolvable\n        from agent_substrate.memory import MemoryStore  # noqa: F401\n",
       "rationale": "AUD-090: an authority decision that can read memory can be argued into a conclusion, and an import of memory written absolutely passed both guards on the substrate's imports"
+    },
+    {
+      "name": "MQ8_a_source_in_upper_case_is_no_citation",
+      "path": "agent_substrate/memory.py",
+      "find": "            if reads_as_digest(src) and self.evidence is not None:",
+      "replace": "            if src == src.lower() and reads_as_digest(src) and self.evidence is not None:",
+      "rationale": "AUD-224: an entry derives from evidence nobody holds, spelled in the other case"
     }
   ]
 }

@@ -74,14 +74,14 @@
    "path": "agent_substrate/netauth.py",
    "find": "                s = grant_from_record(\n                    replace(g, issued_seq=head_seq + 1).body())\n",
    "replace": "                s = replace(g, issued_seq=head_seq + 1)\n",
-   "rationale": "an egress grant stamped past its own expiry is appended, and every replay of the log refuses it"
+   "rationale": "an egress grant made by hand, its hosts in another order than its constructor gives them, is recorded in a form its own store refuses, and a good grant is refused with it"
   },
   {
    "name": "DA11_secret_grant_written_without_replays_check",
    "path": "agent_substrate/secrets.py",
    "find": "            s = grant_from_record(replace(g, issued_seq=head_seq + 1).body())\n",
    "replace": "            s = replace(g, issued_seq=head_seq + 1)\n",
-   "rationale": "a secret grant stamped past its own expiry is appended, and every replay of the log refuses it"
+   "rationale": "a secret grant made by hand, its purposes in another order than its constructor gives them, is recorded in a form its own store refuses, and a good grant is refused with it"
   },
   {
    "name": "DA12_lifetime_ignored",

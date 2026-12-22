@@ -1,6 +1,6 @@
 {
   "title": "Several agents: identity that cannot be borrowed, a human that cannot be simulated",
-  "note": "Two clusters. A1-A6 attack identity and separation: an instance acting in a role it does not hold, or taking a second role that defeats the separation the first one created. A7-A14 attack the human boundary, which is the sharpest thing in this module -- an escalation exists because the decision was not an agent's to make, so A9 (any principal may answer) and A10 (an agent may register a human) each hand the agent the authority the escalation was protecting against. A15-A20 attack message provenance and conflict resolution, where the failure is quieter: a redelivery that rewrites what was said, or a disagreement settled by whichever arrived last.",
+  "note": "Two clusters. A1-A6 attack identity and separation: an instance acting in a role it does not hold, or taking a second role that defeats the separation the first one created. A7-A14 attack the human boundary, which is the sharpest thing in this module -- an escalation exists because the decision was not an agent's to make, so A9 (any principal may answer) and A10 (an agent may register a human) each hand the agent the authority the escalation was protecting against. A15-A20 attack message provenance and conflict resolution, where the failure is quieter: a redelivery that rewrites what was said, or a disagreement settled by whichever arrived last. A28 went with the second statement of its rule: whether an instance may claim in a role is asked of the claim's record before it is written (AUD-229), and M40 takes that away.",
   "suites": [
     "tests/test_agent_agents.py",
     "tests/test_agent_idempotency.py"
@@ -67,7 +67,7 @@
       "path": "agent_substrate/agents.py",
       "find": "            if ident.kind is not PrincipalKind.HUMAN:\n                raise EscalationError(\n                    f\"{answered_by!r} is a {ident.kind.value} principal and \"",
       "replace": "            if False:\n                raise EscalationError(\n                    f\"{answered_by!r} is a {ident.kind.value} principal and \"",
-      "rationale": "an agent answers the question that existed because the decision was not an agent's to make (the WRITE path; A31 covers the same rule on replay, where it was missing entirely); anchor moved by D-2026-147, when the write path's checks moved under the writer lock"
+      "rationale": "an agent answers an escalation: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have. A31 is the rule itself, where the record is read"
     },
     {
       "name": "A10_an_agent_may_register_a_human",
@@ -81,21 +81,21 @@
       "path": "agent_substrate/agents.py",
       "find": "        if answered_by == esc.raised_by:",
       "replace": "        if False:",
-      "rationale": "raising a question and answering it is asking nobody"
+      "rationale": "the asker answers its own escalation: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
     },
     {
       "name": "A12_any_answer_is_accepted",
       "path": "agent_substrate/agents.py",
       "find": "        if answer not in esc.options:",
       "replace": "        if False:",
-      "rationale": "an answer that cannot be checked against what was asked is a conversation, not a decision"
+      "rationale": "an answer that was not offered: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
     },
     {
       "name": "A13_an_answered_escalation_can_be_answered_again",
       "path": "agent_substrate/agents.py",
       "find": "            if esc.state is not EscalationState.OPEN:\n                raise EscalationError(\n                    f\"escalation {escalation_id!r} is {esc.state.value}; \"",
       "replace": "            if False:\n                raise EscalationError(\n                    f\"escalation {escalation_id!r} is {esc.state.value}; \"",
-      "rationale": "a recorded decision is rewritten afterwards; anchor moved by D-2026-147, when the write path's checks moved under the writer lock"
+      "rationale": "an escalation answered already is answered again: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
     },
     {
       "name": "A14_an_open_escalation_stops_blocking",
@@ -123,7 +123,7 @@
       "path": "agent_substrate/agents.py",
       "find": "        if esc.raised_by != by:",
       "replace": "        if False:",
-      "rationale": "a question is withdrawn by the party it was about"
+      "rationale": "an escalation is withdrawn by another than its asker: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
     },
     {
       "name": "A18_redelivery_may_rewrite_a_message",
@@ -193,14 +193,7 @@
       "path": "agent_substrate/agents.py",
       "find": "        if not is_digest(value_digest):\n            raise ConflictError(",
       "replace": "        if False:\n            raise ConflictError(",
-      "rationale": "two claims are compared as prose, so agreement depends on wording"
-    },
-    {
-      "name": "A28_claims_need_no_role",
-      "path": "agent_substrate/agents.py",
-      "find": "        def decide():\n            self.require(by_instance, role)\n",
-      "replace": "        def decide():\n",
-      "rationale": "an instance claims in a role it does not hold, and PREFER_ROLE then obeys it; anchor moved by D-2026-147, when the write path's checks moved under the writer lock"
+      "rationale": "a claim names its value in prose: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
     },
     {
       "name": "A29_duplicate_registration_widens_roles",

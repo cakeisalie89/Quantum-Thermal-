@@ -2651,6 +2651,7 @@ _JOB_FIELDS = frozenset({
     "reason"})
 _JOB_WHOLE = ("lease_expires_after_seq", "backoff_until_seq", "attempts",
               "lease_renewals")
+_JOB_TEXT = ("lease_id", "lease_holder", "task_id", "last_failure", "reason")
 
 _MEMORY_FIELDS = frozenset({
     "memory_id", "text", "author", "derived_from", "confidence", "status",
@@ -3352,6 +3353,11 @@ def _sub_job_transition(ev, p: dict, out) -> None:
         if name in p and not _grant_int(p[name]):
             _note(out, ev, f"job {jid!r} records {name} {p[name]!r:.80}; a "
                            "position or a count is a whole number")
+            return
+    for name in _JOB_TEXT:
+        if p.get(name) is not None and not isinstance(p[name], str):
+            _note(out, ev, f"job {jid!r} records {name} {p[name]!r:.80}; an "
+                           "id or a reason is text")
             return
 
     # WHO IS ALLOWED TO SAY THIS, AND WHAT MAY IT SAY ABOUT THE BUDGET.

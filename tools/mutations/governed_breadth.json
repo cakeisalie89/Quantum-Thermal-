@@ -32,7 +32,7 @@
       "path": "agent_substrate/_index_tool.py",
       "find": "            target = WS.assert_in_workspace(rel, what=\"reads\")",
       "replace": "            target = (WS.repo_root() / rel).resolve()",
-      "rationale": "a governed run hashes any path the caller names, so final_manifest.json and /etc/passwd both land in a provenance chain as things a governed run read"
+      "rationale": "the tool hashes any path its caller names: run directly it hashes final_manifest.json, and in a governed run only its confinement keeps the file from it, so the run ends on that and not on the tool's refusal"
     },
     {
       "name": "G5_the_read_guard_reports_the_failure_as_success",

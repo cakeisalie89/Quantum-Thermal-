@@ -145,6 +145,13 @@
    "find": "                valid[i, j] = missing\n                continue\n",
    "replace": "                valid[i, j] = missing\n                vals[i, j] = (1.0, 1.0, 0.0, 0.0)\n                continue\n",
    "rationale": "an absent value encoded as if measured"
+  },
+  {
+   "name": "NT21_a_violating_prediction_is_clipped_once_counted",
+   "path": "scientific_ai/neural/constraints.py",
+   "find": "    for rec in out.values():\n        rec[\"violation_rate\"]",
+   "replace": "    for _sid, _inputs, pred in rows:\n        pred.update({k: min(v, 1.0) for k, v in pred.items()})\n    for rec in out.values():\n        rec[\"violation_rate\"]",
+   "rationale": "the violation is counted and the prediction then made to satisfy the constraint, so what is reported is not what was predicted"
   }
  ]
 }

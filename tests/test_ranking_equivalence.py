@@ -130,6 +130,12 @@ def test_a_pair_one_method_leaves_tied_is_not_a_disagreement():
 
 
 def test_comparing_different_key_sets_or_one_key_is_refused():
+    """The first pair differs by a key only the second ranking has: walking
+    the first one's keys would compare the rest and never mention it."""
+    with pytest.raises(RK.RankingRefused, match="different keys"):
+        RK.compare("a", RK.tiers([_r("p", 1.0), _r("q", 2.0)]),
+                   "b", RK.tiers([_r("p", 1.0), _r("q", 2.0),
+                                  _r("z", 3.0)]))
     with pytest.raises(RK.RankingRefused, match="different keys"):
         RK.compare("a", RK.tiers([_r("p", 1.0), _r("q", 2.0)]),
                    "b", RK.tiers([_r("p", 1.0), _r("z", 2.0)]))

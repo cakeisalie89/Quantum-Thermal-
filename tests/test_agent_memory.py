@@ -88,8 +88,12 @@ def test_refusing_as_evidence_names_what_went_wrong(mem):
 
 # ---- provenance ----------------------------------------------------------
 def test_an_entry_citing_evidence_that_does_not_exist_is_refused(mem):
-    with pytest.raises(MemoryError_, match="does not resolve"):
-        _remember(mem, derived_from=(digest({"invented": True}),))
+    """In either case (AUD-224): spelled in upper case it was taken for the
+    name of a source that is not evidence, and written."""
+    invented = digest({"invented": True})
+    for spelled in (invented, invented.upper()):
+        with pytest.raises(MemoryError_, match="does not resolve"):
+            _remember(mem, derived_from=(spelled,))
 
 
 def test_an_entry_may_cite_evidence_that_does_exist(mem):
@@ -872,10 +876,10 @@ def test_the_write_path_refuses_the_move_replay_refuses(mem):
     record its own replay refuses -- and the refusal costs the log
     nothing."""
     _two(mem)
-    with pytest.raises(MemoryError_, match="only its author's SUPERSEDED"):
+    with pytest.raises(MemoryError_, match="^a move of 'm1' to STALE names"):
         mem._set_status("m1", MemoryStatus.STALE, actor="mallory",
                         reason="outdated", superseded_by="m2")
-    with pytest.raises(MemoryError_, match="nothing it rests on"):
+    with pytest.raises(MemoryError_, match="^'m1' is moved to STALE"):
         mem._set_status("m1", MemoryStatus.STALE, actor="mallory",
                         reason="outdated")
     assert [ev.action for ev in mem.log.read()] == [ACT_MEMORY_WRITE] * 2
@@ -1181,7 +1185,7 @@ def test_each_edge_the_lifecycle_does_not_have_is_refused_by_both(tmp_path,
         m.invalidate_source(dg, actor="system", reason="the move's premise")
     _remember(m, "other", author="alice", text="a later note")
     before = path.read_bytes()
-    with pytest.raises(MemoryError_, match="may not move"):
+    with pytest.raises(MemoryError_, match="^'m' is [A-Z]+ and may not move"):
         m._set_status("m", MemoryStatus(dst), actor="alice", reason="r",
                       superseded_by="other" if dst == "SUPERSEDED" else None)
     assert path.read_bytes() == before

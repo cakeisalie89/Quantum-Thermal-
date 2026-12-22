@@ -358,11 +358,15 @@ def _validate_corpus_paths(root: Path, rels: list) -> list:
             raise ValueError(
                 f"unsafe corpus path {rel!r}: absolute paths are refused so "
                 "the corpus root is the only thing that decides what is in it")
-        parts = PurePosixPath(rel).parts
-        if any(part in ("..", ".") for part in parts):
+        # The name as it was WRITTEN. PurePosixPath drops '.' and empty
+        # segments, so asking its parts for a '.' found none: './doc.md' and
+        # 'docs//x.md' were indexed, and quoted, under names the allowlist
+        # does not list (AUD-223).
+        parts = tuple(rel.split("/"))
+        if any(part in ("..", ".", "") for part in parts):
             raise ValueError(
-                f"unsafe corpus path {rel!r}: '..' and '.' segments are "
-                "refused rather than normalised")
+                f"unsafe corpus path {rel!r}: '..', '.' and empty segments "
+                "are refused rather than normalised")
         if any(part in EXCLUDED_DIRS for part in parts):
             raise ValueError(
                 f"corpus path {rel!r} lies under an excluded directory; these "

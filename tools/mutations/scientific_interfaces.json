@@ -233,9 +233,9 @@
     {
       "name": "VR8_a_record_of_any_fields_is_read",
       "path": "scientific/verification.py",
-      "find": "        if not isinstance(rec, dict) or set(rec) not in (\n                keys, keys | {\"agreement\"}):\n",
-      "replace": "        if not isinstance(rec, dict):\n",
-      "rationale": "a verification record with fields no VerificationResult has is read as one"
+      "find": "        if not isinstance(rec, dict) or set(rec) not in (\n                keys, keys | {\"agreement\"}):\n            raise VerificationError(\"verification record keys differ\")\n",
+      "replace": "        rec = {k: v for k, v in rec.items() if k in keys | {\"agreement\"}}\n",
+      "rationale": "a verification record with a field no VerificationResult has is read as one, and the field is dropped unseen"
     },
     {
       "name": "VR9_a_malformed_agreement_record_is_read",

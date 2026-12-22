@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
-from .canonical import digest_bytes, is_digest
+from .canonical import digest_bytes, is_digest, reads_as_digest
 from .safeio import (
     NotARegularFile,
     ReadRoot,
@@ -537,8 +537,8 @@ def require_resolvable(evidence: dict, resolve, *,
     backed by something other than :class:`EvidenceStore` -- a remote store, a
     cache, a union of both.
 
-    A value is treated as a citation exactly when it is syntactically a
-    digest. Non-digest values are annotations and are not resolved: the
+    A value is treated as a citation exactly when it reads as a digest, in
+    either case. Other values are annotations and are not resolved: the
     alternative is to demand that free-text notes name blobs. Keys in
     ``skip`` are identities rather than content references -- ``policy_id``
     names a policy, it is not a digest of one.
@@ -548,7 +548,7 @@ def require_resolvable(evidence: dict, resolve, *,
         if key in skip:
             continue
         val = evidence[key]
-        if not is_digest(val):
+        if not reads_as_digest(val):
             continue
         if not resolve(val):
             unresolved.append(key)

@@ -234,6 +234,13 @@
       "find": "                if p[\"submitter\"] != ev.actor:\n                    raise TaskTransitionError(",
       "replace": "                if False:\n                    raise TaskTransitionError(",
       "rationale": "the submitter is what the policy gate was evaluated against and what every later attribution question reads back; without the comparison it is a name the record chose for itself"
+    },
+    {
+      "name": "G27_a_runs_bytes_are_recorded_before_they_are_stored",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            artifacts[rel] = self.evidence.put_file(\n                path, media_type=\"application/octet-stream\")\n        self.log.append(actor=CAPTURER, action=ACT_EVIDENCE, target=task_id,\n                        payload={\"task_id\": task_id,\n                                 \"artifacts\": dict(sorted(artifacts.items()))})\n",
+      "replace": "            with ReadRoot(self.root) as held:\n                artifacts[rel] = held.read(rel).digest\n        self.log.append(actor=CAPTURER, action=ACT_EVIDENCE, target=task_id,\n                        payload={\"task_id\": task_id,\n                                 \"artifacts\": dict(sorted(artifacts.items()))})\n        for rel in artifacts:\n            self.evidence.put_file(self.root / rel,\n                                   media_type=\"application/octet-stream\")\n",
+      "rationale": "a crash between the two leaves a history citing bytes the store never held"
     }
   ]
 }

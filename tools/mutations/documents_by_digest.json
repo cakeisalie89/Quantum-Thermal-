@@ -57,8 +57,8 @@
     {
       "name": "DD8_the_audit_takes_a_stated_decision_digest",
       "path": "agent_substrate/audit.py",
-      "find": "        if ev.payload.get(\"decision_digest\") != _digest_or_none(\n",
-      "replace": "        if False and ev.payload.get(\"decision_digest\") != _digest_or_none(\n",
+      "find": "        if (ev.payload or {}).get(\"decision_digest\") != _digest_or_none(\n",
+      "replace": "        if False and (ev.payload or {}).get(\"decision_digest\") != _digest_or_none(\n",
       "rationale": "AUD-187. a decision whose content hashes to another digest is explained as complete"
     },
     {

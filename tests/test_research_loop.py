@@ -277,7 +277,9 @@ def test_a_kind_with_no_tool_contract_executes_nothing():
         "summary": "relax the gate"}), max_steps=2)
     try:
         report = w.controller().run("slab-q")
-        assert [s.outcome for s in report.steps] == ["REFUSED", "REFUSED"]
+        assert [(s.outcome, s.detail) for s in report.steps] == 2 * [
+            ("REFUSED", "CODE_PATCH maps to no tool contract in the "
+                        "research loop")]
         assert report.status == "EXHAUSTED"
         assert w.executions() == {}
     finally:
@@ -373,6 +375,8 @@ def test_an_agent_cannot_conclude_on_an_undecided_hypothesis():
         report = w.controller().run("slab-q")
         assert [s.outcome for s in report.steps][1:] == ["REFUSED",
                                                           "REFUSED"]
+        assert all("a conclusion rests on one current, decided hypothesis"
+                   in s.detail for s in report.steps[1:]), report.steps
         assert report.status == "EXHAUSTED"
     finally:
         w.clean()

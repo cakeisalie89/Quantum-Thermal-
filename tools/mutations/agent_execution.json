@@ -318,7 +318,7 @@
     {
       "name": "X23_the_ledger_takes_the_start_from_its_caller",
       "path": "agent_substrate/capability.py",
-      "find": "            c = replace(cap, issued_seq=head_seq + 1)",
+      "find": "            c = replace(cap, issued_seq=seq)",
       "replace": "            c = cap",
       "rationale": "the write path stops stamping, so the position a grant begins at becomes the caller's to choose"
     },
@@ -461,6 +461,20 @@
       "find": "    if isinstance(issued_wall_time, bool) \\\n            or not isinstance(issued_wall_time, (int, float)) \\\n",
       "replace": "    if False \\\n",
       "rationale": "AUD-039: a capability record whose issued_wall_time is a string, a list or a boolean is not refused as malformed, and raises or is taken as a number"
+    },
+    {
+      "name": "X66_only_the_process_is_signalled_and_not_its_group",
+      "path": "agent_substrate/execution.py",
+      "find": "            os.killpg(pgid, sig)\n",
+      "replace": "            os.kill(proc.pid, sig)\n",
+      "rationale": "a tool that is timed out or cancelled leaves the children it started running"
+    },
+    {
+      "name": "X67_a_tool_runs_on_inputs_its_contract_rejects",
+      "path": "agent_substrate/execution.py",
+      "find": "        spec.validate_inputs(inputs)\n        # Resolved AFTER validation and BEFORE the run",
+      "replace": "        try:\n            spec.validate_inputs(inputs)\n        except ToolContractViolation:\n            run_bounded(argv, spec=spec, cwd=Path(cwd or self.workspace),\n                        limits=limits or Limits(wall_seconds=spec.timeout_s),\n                        env=env)\n            raise\n        # Resolved AFTER validation and BEFORE the run",
+      "rationale": "the refusal comes after the tool has run on what its contract rejects"
     }
   ]
 }

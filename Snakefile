@@ -167,7 +167,9 @@ rule tree_untouched:
         rep = {"entries": len(man["files"]), "mismatches": len(bad),
                "mismatch_names": bad,
                "detached_hash_ok": stored == _sha("final_manifest.json"),
-               "note": "every rule wrote only under verification/"}
+               "note": "no rule changed a tracked file; a file written "
+                       "outside verification/ and not tracked is not looked "
+                       "for"}
         Path(output[0]).write_text(json.dumps(rep, indent=1, sort_keys=True))
         require(not bad and rep["detached_hash_ok"], rep)
 

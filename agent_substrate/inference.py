@@ -814,6 +814,10 @@ class InferenceGateway(DecidedWriter):
         self._set_fold_anchor(report)
         return self
 
+    def _judge(self, ev) -> None:
+        """Nothing more to ask: every writer here has run the rule its record
+        is folded by, with ``commit`` false, in its ``decide``."""
+
     def apply(self, ev) -> bool:
         """Fold one event. True when it was an inference record."""
         self._folded(ev)

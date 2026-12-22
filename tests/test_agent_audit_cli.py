@@ -100,11 +100,23 @@ def _run(log_path, *argv, capsys=None):
     return CLI.main([str(log_path), *argv])
 
 
+#: Every command the tool has: the last two name what they ask about, which
+#: _asked fills in from the history.
 ALL_COMMANDS = [
     ("verify",), ("subjects",), ("actors",), ("gaps",), ("replay",),
     ("decisions",), ("decisions", "--all"), ("decisions", "--denied"),
-    ("timeline",),
+    ("timeline",), ("explain", "THE TASK"), ("decision", "THE DECISION"),
 ]
+
+
+def _asked(gov, run, argv) -> tuple:
+    seq = next(e.seq for e in gov.log.read() if e.action == "policy.decision")
+    return tuple({"THE TASK": run.task_id, "THE DECISION": str(seq)}.get(a, a)
+                 for a in argv)
+
+
+def test_every_command_is_asked_about():
+    assert {argv[0] for argv in ALL_COMMANDS} == set(CLI.COMMANDS)
 
 
 # --- it answers ------------------------------------------------------------
@@ -112,9 +124,13 @@ ALL_COMMANDS = [
 @pytest.mark.parametrize("argv", ALL_COMMANDS)
 def test_every_command_answers_on_a_real_governed_history(governed, argv,
                                                           capsys):
-    gov, _ = governed
-    assert _run(gov.log.path, *argv) == CLI.OK, argv
-    assert capsys.readouterr().out, f"{argv} printed nothing"
+    gov, run = governed
+    assert _run(gov.log.path, *_asked(gov, run, argv)) == CLI.OK, argv
+    out = capsys.readouterr().out
+    if argv == ("decisions", "--denied"):
+        assert not out.strip(), "nothing was denied in this history"
+    else:
+        assert out.strip(), f"{argv} printed nothing"
 
 
 def test_explain_renders_the_chain_of_a_verified_task(governed, capsys):
@@ -151,7 +167,12 @@ def test_decisions_names_the_rule_that_decided(governed, capsys):
     gov, _ = governed
     assert _run(gov.log.path, "decisions", "--all") == CLI.OK
     out = capsys.readouterr().out
-    assert "ALLOW" in out and "stage10.governed@1" in out
+    decided = [e.payload["decision"] for e in gov.log.read()
+               if e.action == "policy.decision"]
+    assert decided and all(
+        f"ALLOW {d['request']['action']} on " in out and
+        f"under stage10.governed@1 [{d['rule_id']}]" in out
+        for d in decided), out
 
 
 # --- it reports findings in the EXIT STATUS --------------------------------
@@ -185,7 +206,9 @@ def test_a_broken_chain_is_a_finding_from_every_command(governed, capsys):
     A traceback and a finding are read very differently by whoever is on
     call, and only one of them is this tool working.
     """
-    gov, _ = governed
+    gov, run = governed
+    commands = [_asked(gov, run, argv) for argv in ALL_COMMANDS
+                if argv != ("verify",)]
     lines = gov.log.path.read_text().splitlines()
     rec = json.loads(lines[1])
     rec["payload"]["note"] = "tampered"
@@ -194,7 +217,7 @@ def test_a_broken_chain_is_a_finding_from_every_command(governed, capsys):
 
     assert _run(gov.log.path, "verify") == CLI.FINDING
     assert "BROKEN" in capsys.readouterr().out
-    for argv in (("gaps",), ("subjects",), ("replay",), ("timeline",)):
+    for argv in commands:
         assert _run(gov.log.path, *argv) == CLI.FINDING, argv
         assert "does not verify" in capsys.readouterr().err
 
@@ -221,9 +244,9 @@ def test_no_command_modifies_the_log(governed, argv):
     is not certain what they are doing, and the cost of being wrong here is
     the evidence.
     """
-    gov, _ = governed
+    gov, run = governed
     before = hashlib.sha256(gov.log.path.read_bytes()).hexdigest()
-    _run(gov.log.path, *argv)
+    assert _run(gov.log.path, *_asked(gov, run, argv)) == CLI.OK
     after = hashlib.sha256(gov.log.path.read_bytes()).hexdigest()
     assert before == after, f"{argv} modified the log"
 
@@ -235,8 +258,8 @@ def test_the_auditor_writes_nothing_anywhere_beneath_the_log(governed):
     base = gov.log.path.parent
     before = {p: p.stat().st_mtime_ns for p in sorted(base.rglob("*"))
               if p.is_file()}
-    for argv in ALL_COMMANDS + [("explain", run.task_id)]:
-        _run(gov.log.path, *argv)
+    for argv in ALL_COMMANDS:
+        _run(gov.log.path, *_asked(gov, run, argv))
     after = {p: p.stat().st_mtime_ns for p in sorted(base.rglob("*"))
              if p.is_file()}
     assert set(after) == set(before), (
@@ -246,10 +269,10 @@ def test_the_auditor_writes_nothing_anywhere_beneath_the_log(governed):
 
 
 def test_the_auditor_appends_no_event_of_its_own(governed):
-    gov, _ = governed
+    gov, run = governed
     n_before = gov.log.verify().count
     for argv in ALL_COMMANDS:
-        _run(gov.log.path, *argv)
+        _run(gov.log.path, *_asked(gov, run, argv))
     assert gov.log.verify().count == n_before
 
 
@@ -284,8 +307,10 @@ def test_the_workflow_runs_the_auditor_over_the_governed_run():
     """
     wf = (ROOT / ".github" / "workflows" / "agent-substrate.yml").read_text(
         encoding="utf-8")
-    assert "tools/audit_log.py" in wf, (
-        "the read-only auditor is not run by CI, so nothing keeps it working")
-    assert "task_log.jsonl" in wf, (
-        "CI must run the auditor over the governed run's real log, not a "
-        "fixture built for it")
+    steps = [s for s in wf.split("\n      - ")
+             if "LOG=verification/stage10/governed/task_log.jsonl\n" in s]
+    assert len(steps) == 1, "no one step reads the governed run's own log"
+    asked = {ln.split('"$LOG"', 1)[1].split()[0]
+             for ln in steps[0].splitlines()
+             if ln.strip().startswith("uv run python tools/audit_log.py ")}
+    assert asked == {"verify", "gaps", "replay", "decisions"}, asked

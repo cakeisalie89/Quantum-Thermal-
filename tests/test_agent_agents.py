@@ -332,7 +332,7 @@ def test_prefer_role_needs_the_role_it_prefers(dir_):
 
 
 def test_a_claim_names_its_value_by_digest(dir_):
-    with pytest.raises(ConflictError, match="by digest"):
+    with pytest.raises(ConflictError, match="^a claim names its value by"):
         dir_.claim(claim_id="c", task_id="t1", subject="result",
                    value_digest="the answer is 42", by_instance="p1",
                    role=AgentRole.PROPOSER)
@@ -364,7 +364,10 @@ def test_no_agent_may_answer_an_escalation_whatever_its_roles(dir_):
                            kind=PrincipalKind.AGENT,
                            roles={AgentRole.REVIEWER}), by="system")
     _escalate(dir_)
-    with pytest.raises(EscalationError, match="AGENT principal"):
+    # In the writer's own words, here and below: the directory's reader asks
+    # the same of the record before it is written (AUD-229), and would tell
+    # the caller of one at a seq the log does not have.
+    with pytest.raises(EscalationError, match="^'r1' is a AGENT principal"):
         dir_.answer(escalation_id="e1", answered_by="r1", answer="yes",
                     reason="looks fine to me")
     assert dir_.escalation("e1").state is EscalationState.OPEN
@@ -404,7 +407,7 @@ def test_a_human_answer_is_recorded_with_its_reason(dir_):
 def test_the_asker_may_not_answer_even_if_it_is_human(dir_):
     _human(dir_, "h1")
     _escalate(dir_, raised_by="h1")
-    with pytest.raises(EscalationError, match="may not also"):
+    with pytest.raises(EscalationError, match="^'h1' raised this escalation"):
         dir_.answer(escalation_id="e1", answered_by="h1", answer="yes",
                     reason="mine")
 
@@ -412,7 +415,7 @@ def test_the_asker_may_not_answer_even_if_it_is_human(dir_):
 def test_an_answer_must_be_one_of_the_offered_options(dir_):
     _human(dir_)
     _escalate(dir_)
-    with pytest.raises(EscalationError, match="not one of"):
+    with pytest.raises(EscalationError, match="^answer 'maybe' is not one of"):
         dir_.answer(escalation_id="e1", answered_by="h1", answer="maybe",
                     reason="hedging")
 
@@ -430,7 +433,7 @@ def test_an_escalation_cannot_be_answered_twice(dir_):
     _escalate(dir_)
     dir_.answer(escalation_id="e1", answered_by="h1", answer="yes",
                 reason="ok")
-    with pytest.raises(EscalationError, match="ANSWERED"):
+    with pytest.raises(EscalationError, match="^escalation 'e1' is ANSWERED"):
         dir_.answer(escalation_id="e1", answered_by="h1", answer="no",
                     reason="changed my mind")
 
@@ -443,7 +446,7 @@ def test_an_escalation_with_one_option_is_a_notification(dir_):
 def test_only_the_asker_may_withdraw(dir_):
     _human(dir_)
     _escalate(dir_)
-    with pytest.raises(EscalationError, match="may not withdraw"):
+    with pytest.raises(EscalationError, match="^escalation 'e1' was raised"):
         dir_.withdraw(escalation_id="e1", by="h1", reason="not needed")
     out = dir_.withdraw(escalation_id="e1", by="p1", reason="resolved itself")
     assert out.state is EscalationState.WITHDRAWN
@@ -764,7 +767,7 @@ def test_a_non_human_that_is_not_the_asker_still_cannot_answer(tmp_path):
                raised_by="bot", options=("yes", "no"))
     before = len(list(log.read()))
 
-    with pytest.raises(EscalationError, match="AGENT principal"):
+    with pytest.raises(EscalationError, match="^'bot2' is a AGENT principal"):
         d.answer(escalation_id="e1", answered_by="bot2", answer="yes",
                  reason="I hold REVIEWER")
     assert len(list(log.read())) == before, (
@@ -1274,7 +1277,7 @@ def test_a_retired_human_cannot_admit_a_new_human(tmp_path):
 
 def test_a_retired_human_cannot_answer_an_escalation(tmp_path):
     log, d = _retired_human(tmp_path)
-    with pytest.raises(EscalationError, match="was retired after seq"):
+    with pytest.raises(EscalationError, match="^'person' was retired after"):
         d.answer(escalation_id="e1", answered_by="person", answer="yes",
                  reason="from beyond retirement")
 
@@ -1409,7 +1412,7 @@ def test_replay_refuses_an_escalation_escalate_would_not_raise(
 
 @pytest.mark.parametrize("over", [
     dict(escalation_id=""), dict(escalation_id=None), dict(escalation_id=7),
-    dict(question=7), dict(question=" ")])
+    dict(escalation_id=["e1"]), dict(question=7), dict(question=" ")])
 def test_escalate_writes_nothing_its_replay_refuses(tmp_path, over):
     """AUD-204. The record would be in the log for good, and no directory
     could load past it."""
@@ -1424,7 +1427,8 @@ def test_escalate_writes_nothing_its_replay_refuses(tmp_path, over):
 
 
 @pytest.mark.parametrize("over", [
-    dict(claim_id=""), dict(claim_id=None), dict(subject=7),
+    dict(claim_id=""), dict(claim_id=None), dict(claim_id=["c1"]),
+    dict(subject=7),
     dict(subject=None), dict(value_digest="the answer is 42")])
 def test_claim_writes_nothing_its_replay_refuses(tmp_path, over):
     """AUD-204. It wrote a claim with no id, and one about no text, and

@@ -11,8 +11,8 @@
  },
  "invariants": [
   "additive: no scientific model imports an integration, and no integration's output is a model input",
-  "workspace-only: every writer refuses to write outside verification/ (scientific/workspace.py)",
-  "no authority effect: authority_effect = NONE for every element; none may admit or promote a result",
+  "workspace-only: every governed tool, and every scientific runner it launches, refuses to write outside verification/ (scientific/workspace.py); the workflow's rules write there too, while the RO-Crate builder writes the tracked crate and the supply chain writes its candidate where it is told",
+  "no authority effect: authority_effect = NONE, so being listed here confers none; no integration may admit or promote a result, which the authority substrate alone decides",
   "fail-closed optionality: an absent optional dependency reports UNAVAILABLE and nothing is recorded as a pass",
   "deterministic bytes: every governed artifact is reproducible byte-for-byte from the same inputs on the same backend"
  ],

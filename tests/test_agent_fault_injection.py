@@ -36,6 +36,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -146,7 +147,8 @@ def _run_until_killed(tmp_path, boundary):
     seen = []
     try:
         deadline = time.monotonic() + 60
-        while time.monotonic() < deadline:
+        while select.select([proc.stdout], [], [],
+                            max(0.0, deadline - time.monotonic()))[0]:
             line = proc.stdout.readline()
             if not line:
                 break

@@ -186,6 +186,17 @@ def test_a_source_member_not_in_the_commit_is_refused(rc, tmp_path):
         SC.verify(c, SC.load_policy(POLICY), mode="digests")
 
 
+def test_a_file_the_commits_own_manifest_omits_is_missed(rc, monkeypatch):
+    """A commit may track a file its manifest does not list. An archive
+    without it agrees with that manifest, and every member it has is the
+    commit's: only the two sets, compared, say that it is not the tree."""
+    tracked = SC.commit_files
+    monkeypatch.setattr(SC, "commit_files", lambda commit, cwd:
+                        tracked(commit, cwd=cwd) | {"late.py"})
+    with pytest.raises(SC.Refused, match=r"missing \['late\.py'\]"):
+        SC.verify(rc, SC.load_policy(POLICY), mode="digests")
+
+
 def test_an_archive_that_lost_a_tracked_file_is_refused(rc, tmp_path):
     """D-2026-127. Each member was compared with the commit, and nothing
     compared the commit with the members: an archive missing
@@ -244,7 +255,8 @@ def test_the_unforged_archive_describes_itself_without_a_checkout(rc):
 
 def test_a_member_named_twice_is_refused(rc, tmp_path):
     """Both copies can match the commit's blob; which one is the release is
-    then decided by the extractor, not by the bytes that were signed."""
+    then decided by the extractor, not by the bytes that were signed. The
+    index counts the names, as a reader that keeps one of each would."""
     c = tmp_path / "rc"
     shutil.copytree(rc, c)
     src = c / "source.zip"
@@ -262,7 +274,6 @@ def test_a_member_named_twice_is_refused(rc, tmp_path):
             s["digest"]["sha256"] = SC._sha(src.read_bytes())
     (c / "provenance.intoto.json").write_text(json.dumps(prov))
     idx = json.loads((c / "index.json").read_text())
-    idx["files_in_source_zip"] += 1
     for n in ("source.zip", "provenance.intoto.json"):
         idx["artifacts"][n] = SC._sha((c / n).read_bytes())
     (c / "index.json").write_text(json.dumps(idx))
@@ -270,6 +281,23 @@ def test_a_member_named_twice_is_refused(rc, tmp_path):
         f"{SC._sha((c / n).read_bytes())}  {n}\n" for n in SC.ARTIFACTS))
     with pytest.raises(SC.Refused, match="more than once"):
         SC.verify(c, SC.load_policy(POLICY), mode="digests", repo=None)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("source_repository", "https://github.com/*/*"),
+    ("workflow_path", "PENDING")])
+def test_a_pattern_every_field_agrees_on_is_still_refused(tmp_path, field,
+                                                          value):
+    """The signer identity is derived from the other three fields, pattern
+    and all, so it agrees with them: only the rule about values refuses."""
+    p = json.loads(POLICY.read_text())
+    p[field] = value
+    p["signer_identity"] = (f"{p['source_repository']}/{p['workflow_path']}"
+                            f"@{p['ref']}")
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps(p))
+    with pytest.raises(SC.Refused, match="is not an exact value"):
+        SC.load_policy(f)
 
 
 @pytest.mark.parametrize("field, value, why", [

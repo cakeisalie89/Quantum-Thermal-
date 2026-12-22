@@ -116,7 +116,7 @@
       "path": "agent_substrate/governed_model.py",
       "find": "        if gr.state is not TaskState.VERIFIED:\n            raise ModelRunRefused(f\"the identity task was",
       "replace": "        if False:\n            raise ModelRunRefused(f\"the identity task was",
-      "rationale": "an identity task that failed is read as if it had succeeded"
+      "rationale": "an identity task that failed after its output was captured is read as if it had succeeded"
     },
     {
       "name": "GR17_identity_over_unvalidated_parameters",

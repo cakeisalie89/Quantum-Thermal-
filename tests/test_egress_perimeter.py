@@ -263,9 +263,10 @@ def _written_around(log, svc, actor):
 
 def test_only_an_egress_issuer_over_its_hosts_contracts_a_host(tmp_path):
     log, a = _governed(tmp_path)
-    with pytest.raises(NetworkError, match=R.NOT_GRANTED):
+    # in the writer's words, not of a record the log does not have (AUD-229)
+    with pytest.raises(NetworkError, match="^" + R.NOT_GRANTED):
         a.register_service(_svc(), actor="mallory")
-    with pytest.raises(NetworkError, match=R.OUT_OF_SCOPE):
+    with pytest.raises(NetworkError, match="^" + R.OUT_OF_SCOPE):
         a.register_service(_svc(), actor="ivy")
     a.register_service(_svc(), actor="eve")                 # the control
     a.register_service(_svc(sid="other", hosts=("other.example.org",)),

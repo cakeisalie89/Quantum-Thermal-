@@ -97,14 +97,18 @@ def release_rc(tmp_path_factory):
 
 # ---- digest-only never admits ---------------------------------------------
 
-def test_a_digest_only_report_never_admits_a_release(rc):
+def test_a_digest_only_report_never_admits_a_release(rc, release_rc):
     rep = SC.verify(rc, SC.load_policy(CI_POLICY), mode="digests")
     assert rep["release_authorized"] is False
     assert "accepted" not in rep
     assert rep["levels"]["SIGNATURE_VERIFIED"]["status"] == OV.NOT_CHECKED
-    with pytest.raises(SC.Refused, match="digest-only verification never "
-                                         "admits"):
-        SC.admit(rc, CI_POLICY, mode="digests", trust_config=None)
+    # A release policy that neither the bundle nor this checkout supplies,
+    # so that nothing but the mode is wrong; then the one anyone could edit.
+    out, policy, tc = release_rc
+    for bundle, pol, trust in ((out, policy, tc), (rc, CI_POLICY, None)):
+        with pytest.raises(SC.Refused, match="digest-only verification "
+                                             "never admits"):
+            SC.admit(bundle, pol, mode="digests", trust_config=trust)
 
 
 def test_the_portable_cli_says_a_digest_run_is_not_signed(rc, tmp_path):

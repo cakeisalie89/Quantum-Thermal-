@@ -40,28 +40,28 @@
       "path": "agent_substrate/rag_index.py",
       "find": "        if PurePosixPath(rel).is_absolute() or Path(rel).is_absolute():",
       "replace": "        if False:",
-      "rationale": "the corpus root stops deciding what is in the corpus"
+      "rationale": "an absolute path is refused for its empty first segment, which does not say that the root alone decides what is in the corpus"
     },
     {
       "name": "R2_path_traversal_accepted",
       "path": "agent_substrate/rag_index.py",
-      "find": "        if any(part in (\"..\", \".\") for part in parts):",
+      "find": "        if any(part in (\"..\", \".\", \"\") for part in parts):",
       "replace": "        if False:",
-      "rationale": "'..' escapes the corpus root and reads files retrieval was never given"
+      "rationale": "a reviewed document is indexed, and quoted, under a name the allowlist does not list ('docs/../doc.md'); what lands outside the root the rules after this one refuse"
     },
     {
       "name": "R3_excluded_dirs_ignored",
       "path": "agent_substrate/rag_index.py",
       "find": "        if any(part in EXCLUDED_DIRS for part in parts):",
       "replace": "        if False:",
-      "rationale": "generated, untracked and non-governed trees enter retrieval wearing a governed label"
+      "rationale": "a document in an excluded tree is refused only as unreviewed, which invites its review into the allowlist"
     },
     {
       "name": "R4_non_document_suffix_accepted",
       "path": "agent_substrate/rag_index.py",
       "find": "        if not rel.endswith(CORPUS_SUFFIXES):",
       "replace": "        if False:",
-      "rationale": "arbitrary file types are indexed as governed text documents"
+      "rationale": "a file of another type is refused only as unreviewed, which invites its review into the allowlist"
     },
     {
       "name": "R5_corpus_symlink_followed",
@@ -82,7 +82,7 @@
       "path": "agent_substrate/rag_index.py",
       "find": "        if resolved != root_resolved and root_resolved not in resolved.parents:",
       "replace": "        if False:",
-      "rationale": "a path resolving outside the corpus root is indexed anyway"
+      "rationale": "a path that resolves outside the corpus root is refused in pathlib's words, which name no rule of the corpus"
     },
     {
       "name": "R8_serialized_index_trusted_verbatim",
@@ -145,7 +145,14 @@
       "path": "agent_substrate/rag_index.py",
       "find": "        if landed != parts and any(part in EXCLUDED_DIRS for part in landed):\n",
       "replace": "        if False:\n",
-      "rationale": "D-2026-141: `alias -> .git` inside the root reads an excluded tree under a name that is not"
+      "rationale": "D-2026-141: a document reached through a link into an excluded tree is refused only as unreviewed, which invites its review into the allowlist"
+    },
+    {
+      "name": "R13_a_dot_segment_is_read_away",
+      "path": "agent_substrate/rag_index.py",
+      "find": "        parts = tuple(rel.split(\"/\"))\n",
+      "replace": "        parts = PurePosixPath(rel).parts\n",
+      "rationale": "AUD-223: './doc.md' and 'docs//x.md' are indexed, and quoted, under names the allowlist does not list"
     }
   ]
 }

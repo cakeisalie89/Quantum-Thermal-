@@ -164,6 +164,8 @@ def _lifecycle(tmp_path, *, execution_at: str, executor: str = "w",
         execution(executor)
     tr("EXECUTING", "COMPLETED", "WORKER", "w", lease_id="L1",
        result_digest=dg)
+    if execution_at == "COMPLETED":
+        execution(executor)
     tr("COMPLETED", "VERIFIED", "VERIFIER", verifier)
     if late is not None:
         execution(late)
@@ -188,11 +190,12 @@ def test_by_the_holder_in_executing_both_readers_accept(tmp_path):
     assert compare_tasks(live, recon) == ()
 
 
-@pytest.mark.parametrize("phase", ["QUEUED", "LEASED"])
-def test_before_executing_both_readers_refuse(tmp_path, phase):
-    """Before the task is running there is nothing to have run. Recorded
-    by the eventual holder, even: a record ahead of EXECUTING would name the
-    executor of work that has not started."""
+@pytest.mark.parametrize("phase", ["QUEUED", "LEASED", "COMPLETED"])
+def test_outside_executing_every_reader_refuses_the_holder(tmp_path, phase):
+    """Before the task is running there is nothing to have run, and once its
+    outcome is recorded there is nothing left to run. Recorded by the lease's
+    holder, even: LEASED and COMPLETED are where the holder rule has nothing
+    to say. One record, so the auditor's count of them has nothing either."""
     log, tid = _lifecycle(tmp_path, execution_at=phase)
     with pytest.raises(TaskTransitionError, match=f"while it is {phase}"):
         _projection(tmp_path, log)
@@ -203,6 +206,9 @@ def test_before_executing_both_readers_refuse(tmp_path, phase):
     # executor to differ from is refused for that honest reason.
     assert recon.tasks[tid]["executed_by"] is None
     assert recon.verified_ids() == ()
+    gaps = AuditIndex.from_log(log).explain_task(tid).gaps
+    assert any(f"execution record by 'w' while {tid} was {phase!r}" in g
+               for g in gaps), gaps
 
 
 def test_by_anyone_but_the_holder_both_readers_refuse(tmp_path):

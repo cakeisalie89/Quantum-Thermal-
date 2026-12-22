@@ -50,7 +50,7 @@
    "path": "agent_substrate/safeio.py",
    "find": "        if st.st_size > max_bytes:",
    "replace": "        if False:",
-   "rationale": "an oversized blob is read without bound, so a citation becomes a way to exhaust memory"
+   "rationale": "an oversized blob is read up to the bound before it is refused, and the refusal says that it grew while being read"
   },
   {
    "name": "E7_contains_skips_verification",
@@ -62,8 +62,8 @@
   {
    "name": "E8_put_file_follows_symlink",
    "path": "agent_substrate/evidence.py",
-   "find": "        if stat.S_ISLNK(st.st_mode):\n            raise EvidenceError(",
-   "replace": "        if False:\n            raise EvidenceError(",
+   "find": "        st = p.lstat()          # lstat: do not follow a symlink to decide\n",
+   "replace": "        st = p.stat()\n",
    "rationale": "the bytes of an unrelated file would be stored under a name the caller chose"
   },
   {
@@ -78,7 +78,7 @@
    "path": "agent_substrate/evidence.py",
    "find": "        if st.st_size > self.max_blob_bytes:\n            raise EvidenceTooLarge(\n                f\"{p} is",
    "replace": "        if False:\n            raise EvidenceTooLarge(\n                f\"{p} is",
-   "rationale": "an oversized file would be read entirely into memory before being refused"
+   "rationale": "an oversized file is read up to the bound before it is refused, and the refusal says that it grew while being read"
   },
   {
    "name": "E11_info_size_from_sidecar",
@@ -113,7 +113,7 @@
    "path": "agent_substrate/evidence.py",
    "find": "        if not isinstance(content, (bytes, bytearray)):",
    "replace": "        if False:",
-   "rationale": "a digest would be taken over an undefined byte sequence"
+   "rationale": "a number or a list of numbers is stored as bytes nobody chose, and cited by their digest"
   },
   {
    "name": "E16_verify_store_ignores_stray_names",
@@ -177,6 +177,20 @@
    "find": "                        and _finite(fs):\n",
    "replace": "                        and True:\n",
    "rationale": "AUD-039: a sidecar first_seen no float holds raises OverflowError out of info(), and NaN or infinity is reported as a time, where a field that cannot be used is ignored"
+  },
+  {
+   "name": "E25_the_first_reading_counts_nothing",
+   "path": "agent_substrate/evidence.py",
+   "find": "                if total > self.max_blob_bytes:\n",
+   "replace": "                if False:\n",
+   "rationale": "a file that grew after it was measured is read and hashed whole before the second pass refuses it"
+  },
+  {
+   "name": "E26_a_digest_in_upper_case_is_a_note",
+   "path": "agent_substrate/evidence.py",
+   "find": "        if not reads_as_digest(val):\n",
+   "replace": "        if not is_digest(val):\n",
+   "rationale": "AUD-224: a digest nobody stored stands in a record beside the ones that were resolved, spelled in the other case"
   }
  ]
 }

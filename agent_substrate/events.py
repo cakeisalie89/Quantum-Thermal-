@@ -114,7 +114,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 try:                                    # POSIX advisory locking
     import fcntl
@@ -1662,7 +1662,8 @@ class EventLog:
         """
         return self._anchor
 
-    def append_decided(self, decide, *, before_write=None) -> "Event":
+    def append_decided(self, decide, *, before_write=None,
+                       judge=None) -> "Event":
         """Decide and record under ONE lock. The read-decide-write primitive.
 
         ``decide`` is called with the verified head sequence, while the
@@ -1692,6 +1693,12 @@ class EventLog:
         ``decide`` MUST NOT APPEND. It runs with the lock held, and this lock
         is not reentrant: an append inside it waits for itself until the
         lock timeout. Reading the log is fine and is the point.
+
+        ``judge``, when given, is called with the exact record, under the
+        same lock, before its attestation is prepared and before its bytes
+        are written. What it raises propagates, and nothing is written. It
+        is how a ledger puts the record to the reducer that will read it
+        (AUD-229).
         """
         with self.exclusive():
             report = self._checked_head()
@@ -1706,7 +1713,7 @@ class EventLog:
                 target=kwargs["target"], payload=kwargs.get("payload"),
                 event_id=kwargs.get("event_id"),
                 wall_time=kwargs.get("wall_time"),
-                before_write=before_write)
+                before_write=before_write, judge=judge)
             self._anchor = new_anchor
             self._appends_since_full = (
                 0 if report.prefix_verified else self._appends_since_full + 1)
@@ -1748,23 +1755,18 @@ class EventLog:
             self._anchor = out[1]
             return out
 
-    def _write_event(self, head_seq: int, head_hash: str, *, actor: str,
-                     action: str, target: str, payload: dict | None,
-                     event_id: str | None, wall_time: float | None,
-                     before_write=None) -> tuple:
-        """Build, bound-check and durably write one record. One writer."""
+    @staticmethod
+    def draft(head_seq: int, head_hash: str, *, actor: str, action: str,
+              target: str, payload: dict | None,
+              event_id: str | None = None,
+              wall_time: float | None = None) -> tuple:
+        """The record an append onto this head would write, and its line, or
+        the refusal of it. Nothing is written: a writer whose one request
+        takes two records asks for the second before it writes the first
+        (AUD-225)."""
         import uuid
 
-        if before_write is None and self.signing is not None:
-            before_write = functools.partial(self.signing.prepare, self)
         payload = dict(payload or {})
-        if action == ACT_SECURITY_PROFILE and (
-                head_seq != -1 or _declaration_problem(payload) is not None):
-            raise EventLogError(
-                "a security profile is declared once, as a history's first "
-                "event, and must be one of " + ", ".join(sorted(PROFILES))
-                + ("" if head_seq != -1 else
-                   f": {_declaration_problem(payload)}"))
         body: dict[str, Any] = {
             "seq": head_seq + 1,
             "event_id": event_id or uuid.uuid4().hex,
@@ -1811,6 +1813,26 @@ class EventLog:
             _parse_line(line, "this event")
         except MalformedEvent as exc:
             raise MalformedEvent(f"refusing to write {exc}") from None
+        return ev, line
+
+    def _write_event(self, head_seq: int, head_hash: str, *, actor: str,
+                     action: str, target: str, payload: dict | None,
+                     event_id: str | None, wall_time: float | None,
+                     before_write=None, judge=None) -> tuple:
+        """Build, bound-check and durably write one record. One writer."""
+        if before_write is None and self.signing is not None:
+            before_write = functools.partial(self.signing.prepare, self)
+        payload = dict(payload or {})
+        if action == ACT_SECURITY_PROFILE and (
+                head_seq != -1 or _declaration_problem(payload) is not None):
+            raise EventLogError(
+                "a security profile is declared once, as a history's first "
+                "event, and must be one of " + ", ".join(sorted(PROFILES))
+                + ("" if head_seq != -1 else
+                   f": {_declaration_problem(payload)}"))
+        ev, line = self.draft(
+            head_seq, head_hash, actor=actor, action=action, target=target,
+            payload=payload, event_id=event_id, wall_time=wall_time)
         # A REQUIRED history is written only with its attestation prepared
         # FIRST: an unsigned record would be durable and unauthenticated,
         # and every read after it would fail closed. Refused here, before
@@ -1841,6 +1863,8 @@ class EventLog:
                 f"this history ({named}) is written only with the record's "
                 "attestation prepared before it (a log opened with "
                 "signing=, or agent_substrate.principals.signed_append)")
+        if judge is not None:
+            judge(ev)
         if before_write is not None:
             before_write(ev)
 
@@ -2018,11 +2042,12 @@ class DecidedWriter:
     D-2026-156. The agent directory and the memory store carry their own
     copies of this (D-2026-147); the capability ledger, the egress authority
     and the secret store share this one. A subclass has ``log``, an
-    ``apply(ev)`` that calls :meth:`_folded` with each event, and a
+    ``apply(ev)`` that calls :meth:`_folded` with each event and that, asked
+    with ``commit=False``, refuses what it refuses and folds nothing, and a
     ``load()`` that calls :meth:`_reset_fold` before folding and
     :meth:`_set_fold_anchor` after.
 
-    Two things it gives a writer:
+    Three things it gives a writer:
 
     * :meth:`_fold_new` folds what OTHER writers appended since this
       projection last read -- O(new) from an anchor, or one verified read when
@@ -2034,6 +2059,11 @@ class DecidedWriter:
       between the decision and its record, so the loser of a race is refused
       before anything is written instead of leaving a history every later
       load refuses.
+    * :meth:`_judge` puts the record itself to the reducer that will read
+      it, before its bytes are written. ``decide`` asks what it was written
+      to ask; an identity with no roles, or a policy whose expiry is a whole
+      number, passed it, was written, and was then refused by the fold here
+      and by every load after it (AUD-229).
 
     A fold that raised is remembered (:func:`projection_fold`): every later
     fold and decision raises it until ``load()``, which a subclass decorates
@@ -2093,12 +2123,16 @@ class DecidedWriter:
             self._fold_new()
             return decide(head_seq)
 
-        ev = self.log.append_decided(under_lock)
+        ev = self.log.append_decided(under_lock, judge=self._judge)
         self.apply(ev)
         return ev
 
-    # The subclass's reducer; declared for the type checker.
-    log: "EventLog"
+    def _judge(self, ev) -> None:
+        """What this ledger's reducer would raise for a record not written
+        yet. Nothing is folded."""
+        self.apply(ev, commit=False)
 
-    def apply(self, ev) -> bool:                     # pragma: no cover
-        raise NotImplementedError
+    # The subclass's, declared for the type checker: its log, and its reducer.
+    # One that answers _judge itself takes no ``commit``.
+    log: "EventLog"
+    apply: "Callable[..., bool]"

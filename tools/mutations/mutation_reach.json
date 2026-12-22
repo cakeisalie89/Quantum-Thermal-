@@ -64,14 +64,14 @@
     {
       "name": "MR9_a_matrix_counted_as_it_once_was",
       "path": "AGENT_SUBSTRATE.md",
-      "find": "`tools/mutations/agent_agents.json` | 61 |",
+      "find": "`tools/mutations/agent_agents.json` | 60 |",
       "replace": "`tools/mutations/agent_agents.json` | 35 |",
       "rationale": "AUD-190. the table states a count its specification no longer declares"
     },
     {
       "name": "MR10_the_total_as_it_once_was",
       "path": "AGENT_SUBSTRATE.md",
-      "find": "**764 mutations across these 16 matrices**",
+      "find": "**775 mutations across these 16 matrices**",
       "replace": "**429 mutations across these 16 matrices**",
       "rationale": "AUD-190. the table's total is not the sum of what its specifications declare"
     }

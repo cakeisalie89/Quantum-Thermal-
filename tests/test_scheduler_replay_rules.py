@@ -204,6 +204,40 @@ def test_an_enqueue_naming_something_by_a_non_id_is_refused(tmp_path, fields,
         _fresh(log).load()
 
 
+@pytest.mark.parametrize("field", ["lease_id", "lease_holder", "task_id",
+                                   "last_failure", "reason"])
+@pytest.mark.parametrize("value", [["t"], 7, {"t": 1}])
+def test_a_transition_s_ids_and_reasons_are_text_in_both_readers(
+        tmp_path, field, value):
+    """AUD-232. A job handed out under a task id that is a list was taken by
+    both, and the auditor, which keys its answers by task, raised on it."""
+    log, s = _world(tmp_path)
+    _ready(s, "j")
+    s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=5,
+               task_id="t")
+    assert not _second(log).anomalies                              # control
+    log.append(actor="w", action="scheduler.transition", target="j",
+               payload={"job_id": "j", "src": "DISPATCHED",
+                        "dst": "SUCCEEDED", "reason": "done", field: value})
+    words = f"records {field} {value!r}; an id or a reason is text"
+    with pytest.raises(SchedulerError, match=re.escape(words)):
+        _fresh(log).load()
+    sub = _second(log)
+    assert [a for a in sub.anomalies if words in a], sub.anomalies
+    assert sub.jobs["j"]["state"] == "DISPATCHED"
+
+
+def test_a_job_is_not_handed_out_under_a_task_that_is_a_list(tmp_path):
+    """The writer's side of it: refused before anything is written."""
+    log, s = _world(tmp_path)
+    _ready(s, "j")
+    before = log.path.read_bytes()
+    with pytest.raises(SchedulerError, match="an id or a reason is text"):
+        s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=5,
+                   task_id=["t"])
+    assert log.path.read_bytes() == before
+
+
 def test_the_writer_refuses_an_idempotency_key_that_is_not_a_str(tmp_path):
     _, s = _world(tmp_path)
     with pytest.raises(SchedulerError, match="idempotency_key must be a str"):

@@ -169,7 +169,9 @@ def test_the_context_is_the_bundle_s_and_the_record_s(concluded):
         e.actor for e in w.events() if e.action == "record.transition"
         and e.target == rec and e.payload["dst"] == "VERIFIED")
     assert by["VERIFIED"]["by"] != by["PROPOSED"]["by"]
-    assert ctx["invalidation"]["standing"] in ("FRESH", "HISTORICAL")
+    # no freshness policy is recorded for the model, so nothing is claimed
+    # of its result now, only of when it was computed
+    assert ctx["invalidation"]["standing"] == "HISTORICAL"
 
 
 def _verified_report(w, record_id) -> tuple:
@@ -295,8 +297,8 @@ def test_a_model_saying_the_run_succeeded_admits_nothing(monkeypatch):
 
 def test_the_nf1t_roadmap_is_a_plan_and_agrees_with_the_evidence():
     """Gate F: the training roadmap is kept apart from training evidence.
-    It restates what the evidence says, cites no claim, and nothing that
-    decides a claim cites it."""
+    It restates what the evidence says, and nothing that states or decides a
+    claim cites it."""
     text = (ROOT / "docs" / "neural" / "ROADMAP.md").read_text("utf-8")
     status = json.loads((ROOT / "docs" / "neural" /
                          "current_status.json").read_text("utf-8"))
@@ -306,8 +308,9 @@ def test_the_nf1t_roadmap_is_a_plan_and_agrees_with_the_evidence():
     assert f"{flag['trainable_parameters']:,}" in text
     assert f"{dev['trainable_parameters']:,}" in text
     assert "This is a plan, not evidence" in text
-    assert "ROADMAP" not in (ROOT / "docs" / "neural" /
-                             "claims.json").read_text("utf-8")
+    for cites in ("docs/neural/claims.json", "docs/neural/current_status.json",
+                  "scientific_ai/neural/claims.py", "tools/neural.py"):
+        assert "ROADMAP" not in (ROOT / cites).read_text("utf-8"), cites
     # nothing the research loop may run is learned
     assert not any("moe" in m or "learned" in m or "nf1t" in m
                    for m in L.CHECKS)

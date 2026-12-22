@@ -25,9 +25,9 @@ if str(ROOT) not in sys.path:
 from agent_substrate import reconstruct as rc  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.netauth import (  # noqa: E402
-    ACT_NET_REQUEST, MAX_URL_LEN, AddressClass, NetworkAuthority,
-    NetworkError, NetworkRequest, ServiceOperation, classify_address, grant,
-    parse_target, service,
+    ACT_NET_REQUEST, MAX_URL_LEN, AddressClass, MalformedTarget,
+    NetworkAuthority, NetworkError, NetworkRequest, ServiceOperation,
+    classify_address, grant, parse_target, service,
 )
 
 ACTOR, TASK, TOOL = "agent-1", "task-1", "fetch"
@@ -417,7 +417,8 @@ def test_a_request_in_a_form_replay_refuses_is_not_recorded(tmp_path, over):
                                  **over))
     decision, before = a.authorize(req), len(a.log.read())
     assert decision.allowed, decision.reason
-    with pytest.raises(NetworkError):
+    # as the target it is, not as a record the log does not have (AUD-229)
+    with pytest.raises(MalformedTarget):
         a.record(req, decision, actor=ACTOR)
     assert len(a.log.read()) == before
     _primary(a)

@@ -705,26 +705,32 @@ class PolicyStore:
     def _append_decided(self, decide):
         """Decide against the history the record is appended onto, under
         the writer lock (D-2026-147, D-2026-148): two publishers of one next
-        version, or a decision racing a withdrawal, otherwise both write."""
+        version, or a decision racing a withdrawal, otherwise both write.
+        The record is then put to :meth:`apply` before its bytes are written,
+        which refuses what no ``decide`` asked about (AUD-229)."""
         def under_lock(head_seq):
             self._fold_new()
             return decide()
 
-        ev = self.log.append_decided(under_lock)
+        ev = self.log.append_decided(
+            under_lock, judge=lambda ev: self.apply(ev, commit=False))
         self.apply(ev)
         return ev
 
-    def apply(self, ev) -> bool:
+    def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event in. Returns True when it was a policy event.
 
         Returns rather than raising on a foreign action, because this store is
         one reducer among several over a shared log and must not claim that
-        another subsystem's event is unknown.
+        another subsystem's event is unknown. Without ``commit`` a policy
+        event is judged and nothing is folded.
         """
-        if ev.seq > self._folded_through:
-            self._folded_through, self._folded_hash = ev.seq, ev.hash
-        self._latest_wall = judged_at(self._latest_wall, ev.wall_time)
-        if self._role_view is not None and ev.action in ROLE_ACTIONS:
+        if commit:
+            if ev.seq > self._folded_through:
+                self._folded_through, self._folded_hash = ev.seq, ev.hash
+            self._latest_wall = judged_at(self._latest_wall, ev.wall_time)
+        if (commit and self._role_view is not None
+                and ev.action in ROLE_ACTIONS):
             try:
                 self._role_view.fold(ev)
             except RoleError as exc:
@@ -751,7 +757,7 @@ class PolicyStore:
                     f"seq {ev.seq}: {doc.policy_id!r} was withdrawn at seq "
                     f"{self._withdrawn[doc.policy_id][0]}; a withdrawn policy "
                     "is not republished under the same id")
-            history = self._published.setdefault(doc.policy_id, [])
+            history = self._published.get(doc.policy_id, [])
             expected = history[-1][1].version + 1 if history else 1
             if doc.version != expected:
                 raise PolicyVersionError(
@@ -774,26 +780,33 @@ class PolicyStore:
                         f"seq {ev.seq}: {ev.actor!r} published version "
                         f"{doc.version} of {doc.policy_id!r}: {refusal[0]}: "
                         f"{refusal[1]}")
-            history.append((ev.seq, doc))
+            if not commit:
+                return True
+            self._published.setdefault(doc.policy_id, []).append(
+                (ev.seq, doc))
             self._owner.setdefault(doc.policy_id, ev.actor)
             self._loaded_through = ev.seq
             return True
         if ev.action == ACT_POLICY_WITHDRAW:
-            self._recheck_withdrawal(ev)
-            self._loaded_through = ev.seq
+            withdrawn = self._recheck_withdrawal(ev)
+            if commit:
+                self._withdrawn[ev.payload["policy_id"]] = withdrawn
+                self._loaded_through = ev.seq
             return True
         if ev.action == ACT_POLICY_DECISION:
             self._recheck_decision(ev)
-            self._loaded_through = ev.seq
+            if commit:
+                self._loaded_through = ev.seq
             return True
         why = actions.unknown_refusal(ev)
         if why is not None:
             raise PolicyError(why)
         return False
 
-    def _recheck_withdrawal(self, ev) -> None:
+    def _recheck_withdrawal(self, ev) -> tuple:
         """Re-authorize a withdrawal on replay: the policy exists, is not
-        already withdrawn, and the withdrawer is its owner."""
+        already withdrawn, and the withdrawer is its owner. What is to be
+        kept of it: when, by whom and why."""
         p = ev.payload if isinstance(ev.payload, dict) else {}
         pid = p.get("policy_id")
         if pid not in self._published:
@@ -809,7 +822,7 @@ class PolicyStore:
                 f"seq {ev.seq}: {ev.actor!r} withdrew {pid!r}, which "
                 f"{self._owner[pid]!r} published; a policy is withdrawn by "
                 "its owner")
-        self._withdrawn[pid] = (ev.seq, ev.actor, str(p.get("reason", "")))
+        return (ev.seq, ev.actor, str(p.get("reason", "")))
 
     def _recheck_decision(self, ev) -> None:
         """Re-derive a recorded verdict from the rules that were in force.

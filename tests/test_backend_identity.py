@@ -55,6 +55,7 @@ def test_the_native_build_is_read_by_its_installed_bytes_too():
 def test_a_library_replaced_after_installation_changes_the_identity(
         monkeypatch):
     before = ri.native_record("numpy")
+    identity = environment_digest(environment_record())
     real = ri._installed_sha256
     victim = []
 
@@ -72,6 +73,8 @@ def test_a_library_replaced_after_installation_changes_the_identity(
         "not see it")
     assert after["installed_sha256"] != before["installed_sha256"]
     assert len(after["modified"]) == 1
+    victim.clear()
+    assert environment_digest(environment_record()) != identity
 
 
 def test_an_unreadable_native_file_is_unresolved_not_skipped(monkeypatch):

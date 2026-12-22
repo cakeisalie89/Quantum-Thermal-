@@ -22,8 +22,8 @@ if ROOT not in sys.path:
 from agent_substrate.capability import (  # noqa: E402
     Action, Capability, CapabilityDenied, CapabilityError,
     CapabilityExpired, CapabilityNotYetIssued, CapabilityRevoked,
-    CapabilitySet, CapabilityUnknown, Request, capability_from_record,
-    digest_is_consistent, issue,
+    CapabilitySet, CapabilityUnknown, NotTheIssuer, Request,
+    capability_from_record, digest_is_consistent, issue,
 )
 from agent_substrate import execution as X  # noqa: E402
 from agent_substrate.execution import (  # noqa: E402
@@ -76,6 +76,17 @@ def _run(env, argv, **kw):
     return env["ex"].run(tool_id="probe", actor="agent-1", task_id="t1",
                          capability_id="c1", capabilities=env["caps"],
                          argv=argv, **kw)
+
+
+def _in_scope(ws, name):
+    """A file the tool may write: one under its declared scope.
+
+    A tool is confined to that scope (D-2026-157). Told to write anywhere
+    else it is refused, so a marker placed there is absent whether or not
+    the tool ran, and its absence says nothing."""
+    d = Path(ws) / SCOPE[0]
+    d.mkdir(parents=True, exist_ok=True)
+    return d / name
 
 
 # --- capabilities are bounded grants, not flags -----------------------------
@@ -205,11 +216,13 @@ def test_a_capability_digest_is_not_a_bearer_token(env):
     forged = Capability(**{**cap.__dict__, "subject": "attacker"})
     assert forged.digest() != cap.digest(), "fields must bind the digest"
     # Recomputing a digest for the forged grant does not make it usable: the
-    # check consults the issued set, never the digest.
+    # check consults the issued set, never the digest. Neither the digest
+    # nor the real grant's id carries the forged subject past it.
+    req = Request("attacker", Action.EXECUTE_TOOL, "t1", "probe")
     with pytest.raises(CapabilityUnknown):
-        env["caps"].check("whatever", Request("attacker",
-                                              Action.EXECUTE_TOOL, "t1",
-                                              "probe"))
+        env["caps"].check(forged.digest(), req)
+    with pytest.raises(CapabilityDenied, match="not 'attacker'"):
+        env["caps"].check(forged.capability_id, req)
 
 
 def test_a_grant_round_trips_through_its_log_record(env):
@@ -356,11 +369,11 @@ def test_a_run_inside_its_bound_still_completes(env):
 
 def test_cancellation_before_start_means_the_process_never_starts(env, tmp_path):
     """A cancellation that cannot prevent the work is not a cancellation."""
-    marker = tmp_path / "ran"
+    marker = _in_scope(tmp_path, "ran")
+    argv = [PY, "-c", f"open({str(marker)!r},'w').write('x')"]
     tok = CancellationToken()
     tok.cancel("operator stopped it")
-    r = _run(env, [PY, "-c", f"open({str(marker)!r},'w').write('x')"],
-             cancel=tok)
+    r = _run(env, argv, cancel=tok)
     assert r.outcome is Outcome.CANCELLED and not r.succeeded
     # Nothing was started, so nothing is recorded as started. The marker
     # alone cannot tell "never started" from "started, then killed before
@@ -371,6 +384,8 @@ def test_cancellation_before_start_means_the_process_never_starts(env, tmp_path)
         f"a process was started for a run cancelled before it began: "
         f"{r.child_process}")
     assert not marker.exists(), "the cancelled process ran anyway"
+    # CONTROL: not cancelled, the same run leaves it
+    assert _run(env, argv).outcome is Outcome.COMPLETED and marker.exists()
 
 
 def test_cancellation_during_a_run_stops_it(env):
@@ -491,25 +506,35 @@ def test_the_child_is_recorded_by_identity_and_not_by_pid_alone(env):
     assert ident.machine_id == rec["machine_id"]
 
 
-def test_a_child_process_group_is_killed_with_its_parent(env, tmp_path):
+@pytest.mark.parametrize("isolate", [True, False])
+def test_a_child_process_group_is_killed_with_its_parent(env, tmp_path,
+                                                         isolate):
     """Otherwise an orphaned grandchild outlives the timeout that killed it.
 
-    The grandchild writes a marker on a delay. If the process GROUP is not
-    signalled, it survives its parent and the marker appears after the run
-    has been declared timed out.
+    The grandchild writes a marker when it is told to, and it is told once
+    the run has been stopped. If the process GROUP is not signalled, it
+    survives its parent and the marker appears. In namespaces their init
+    takes it along whoever is signalled; without them only the group does.
     """
-    marker = tmp_path / "orphan"
-    script = (
-        "import subprocess, sys, time;"
-        f"subprocess.Popen([sys.executable,'-c',"
-        f"\"import time; time.sleep(3); open({str(marker)!r},'w').write('x')\"]);"
-        "time.sleep(30)"
-    )
-    r = _run(env, [PY, "-c", script], limits=Limits(wall_seconds=1.0))
+    go, marker = _in_scope(tmp_path, "go"), _in_scope(tmp_path, "orphan")
+    grandchild = ("import os, time\n"
+                  f"while not os.path.exists({str(go)!r}):\n"
+                  "    time.sleep(0.02)\n"
+                  f"open({str(marker)!r}, 'w').write('x')\n")
+    argv = [PY, "-c", "import subprocess, sys\n"
+                      "p = subprocess.Popen([sys.executable, '-c', "
+                      f"{grandchild!r}])\n"
+                      "print('started', flush=True); p.wait()\n"]
+    r = _run(env, argv, limits=Limits(wall_seconds=2.0, isolate=isolate))
     assert r.outcome is Outcome.TIMED_OUT
-    time.sleep(5)
+    assert r.stdout_bytes, "stopped before the grandchild was started"
+    go.touch()
+    time.sleep(1.0)
     assert not marker.exists(), (
         "an orphaned grandchild outlived the timeout that killed its parent")
+    # CONTROL: told to while its parent waits for it, the grandchild writes
+    r = _run(env, argv, limits=Limits(wall_seconds=20.0, isolate=isolate))
+    assert r.outcome is Outcome.COMPLETED and marker.exists(), r.reason
 
 
 def test_the_success_set_is_defined_once(env):
@@ -533,12 +558,29 @@ def test_every_result_carries_enough_to_judge_it(env):
     assert rec["determinism"] == Determinism.BYTE_IDENTICAL.value
 
 
-def test_run_bounded_leaves_no_temporary_files_behind(env, tmp_path):
+def test_run_bounded_leaves_no_temporary_files_behind(env, tmp_path,
+                                                      monkeypatch):
+    """Neither where the tool runs nor where temporary files go: the run is
+    given a directory for its output and the tool's own, one the tool was
+    seen to use."""
+    import tempfile
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(elsewhere))
     before = set(p.name for p in tmp_path.iterdir())
-    run_bounded([PY, "-c", "print(1)"], spec=env["spec"], cwd=tmp_path,
-                limits=Limits(wall_seconds=5.0), env={"PATH": "/usr/bin:/bin"})
+    r = run_bounded([PY, "-c", "import tempfile; "
+                               "print(tempfile.mkstemp()[1])"],
+                    spec=env["spec"], cwd=tmp_path,
+                    limits=Limits(wall_seconds=20.0),
+                    env={"PATH": "/usr/bin:/bin"})
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    made = Path(r.stdout_excerpt.strip())
+    if namespace_isolation()[0]:
+        assert tmp_path in made.parents, made
+        assert not made.exists()
     after = set(p.name for p in tmp_path.iterdir())
     assert after == before, f"left behind: {sorted(after - before)}"
+    assert list(elsewhere.iterdir()) == []
 
 
 @pytest.mark.parametrize("isolate", [True, False])
@@ -572,12 +614,16 @@ def test_invalid_inputs_are_refused_before_the_process_starts(env, tmp_path):
     Removing the call from ``Executor.run`` survived the matrix for exactly
     that reason. The marker file is what makes this a real check: it proves
     the tool did not run, rather than that an exception happened somewhere.
+    It stands where the tool may write, and the same run on inputs the
+    contract takes leaves it there.
     """
-    marker = tmp_path / "should-not-exist"
+    marker = _in_scope(tmp_path, "should-not-exist")
+    argv = [PY, "-c", f"open({str(marker)!r},'w').write('x')"]
     with pytest.raises(ToolContractViolation, match="expected int"):
-        _run(env, [PY, "-c", f"open({str(marker)!r},'w').write('x')"],
-             inputs={"n": "not-an-int"})
+        _run(env, argv, inputs={"n": "not-an-int"})
     assert not marker.exists(), "a tool ran on inputs its contract rejects"
+    r = _run(env, argv, inputs={"n": 1})
+    assert r.outcome is Outcome.COMPLETED and marker.exists(), r.reason
 
 
 def test_the_executor_never_signals_its_own_process_group(env, tmp_path):
@@ -907,17 +953,22 @@ def test_a_record_that_names_its_own_start_is_refused_on_replay(tmp_path):
 
 
 def test_the_ledger_records_who_granted_each_capability(tmp_path):
-    """Attribution, and deliberately NOT authorization.
+    """Attribution: the actor a grant is attributable to, which is strictly
+    more than the log position it appeared at.
 
-    Nothing in this build constrains who may issue a grant -- there is no
-    issuer authority, and this is stated rather than implied. What an auditor
-    gets is the actor the grant is attributable to, which is strictly more
-    than the log position it appeared at.
+    Who MAY issue is another question, and since the log holds a root it has
+    an answer: the root issuer alone, or the holder of the grant a
+    delegation narrows. Neither says the named actor is who it claims to be
+    (AGENT_SUBSTRATE.md).
     """
     log, ledger = _ledger(tmp_path)
     ledger.issue(_cap(), actor="scheduler")
     assert ledger.issuer_of("c1") == "scheduler"
     assert ledger.issuer_of("never-issued") is None
+    before = log.path.read_bytes()
+    with pytest.raises(NotTheIssuer, match="root issuer"):
+        ledger.issue(_cap(capability_id="c2"), actor="mallory")
+    assert ledger.issuer_of("c2") is None and log.path.read_bytes() == before
 
 
 # --- the child's identity, and the bound that is not the wall clock ---------
@@ -970,16 +1021,14 @@ def test_no_idle_bound_configured_leaves_the_old_behaviour(env):
     assert r.limits["idle_seconds"] == 0.0
 
 
-def test_the_childs_identity_is_recorded_for_a_supervisor_that_dies(env):
-    """Recovery by lease expiry reclaims the WORK, not the PROCESS.
+def test_the_childs_pid_and_group_are_in_the_record_of_its_run(env):
+    """Which process a result came from, for whoever reads the log later.
 
-    A supervisor that dies mid-run leaves a child nothing else can name.
-    The pid and process-group id are recorded the moment the child exists,
-    so a later operator can at least look for the group and signal it.
-
-    They are DIAGNOSTIC and the record says so: a pid means something only
-    on the host that produced it and only until it is reused, which is why
-    the run's start time sits beside it.
+    They are DIAGNOSTIC: a pid means something only on the host that
+    produced it and only until it is reused, which is why the run's start
+    time sits beside it. They reach the log with the result, after the child
+    has ended. A supervisor that dies leaves no record of its child and none
+    running: the kernel ends it (AUD-219, tests/test_agent_recovery.py).
     """
     r = run_bounded([PY, "-c", "pass"], spec=_spec(), cwd=env["ws"],
                     limits=Limits(wall_seconds=10.0),
@@ -1340,53 +1389,41 @@ def test_the_declaration_is_part_of_the_contract_digest():
 
 
 # --------------------------------------------------------------------------
-# The containment boundary, pinned by asserting what is NOT true.
+# What the rlimits do, and what they do not.
 #
-# The completion report and the authority record both said a VERIFIED task
+# The completion report and the authority record once said a VERIFIED task
 # "ran under kernel-enforced bounds with no network authority". Both halves
-# are true separately and the sentence reads as containment, which there is
-# none of: the bounds are rlimits (CPU, address space, output size, process
-# count, core dumps) and not one of them restricts networking.
+# were true separately and the sentence read as containment, which the
+# bounds are none of: they are rlimits (CPU, address space, output size,
+# process count, core dumps) and not one of them restricts networking.
 #
-# This test asserts the boundary EXISTS. If somebody later adds a network
-# namespace, a seccomp filter or anything else that genuinely contains a
-# child, this test fails -- and whoever added it has to come here, see the
-# claims that were written to match the old reality, and update them
-# deliberately rather than leaving prose that has quietly become true for
-# reasons nobody recorded.
+# What does is the network namespace a run is given where the host allows
+# one (D-2026-149; tests/test_execution_containment.py). The test here said
+# it would fail when one was added, and it did not: it asked whether a tool
+# may bind a socket of its own, which it may in either case. It asks now
+# whether the tool reaches a listener of this process, in the runs that have
+# no namespace, whose record says so.
 # --------------------------------------------------------------------------
 
-def test_a_bounded_child_is_NOT_prevented_from_using_the_network(tmp_path):
-    """A stated boundary, not a wish. See docs/SESSION_REPORT.md.
-
-    Local sockets only: the question is whether the child has the syscalls,
-    not whether this host has connectivity, and a test that needed a remote
-    peer would fail for reasons that have nothing to do with the claim.
-    """
-    import textwrap
+def test_the_rlimits_alone_do_not_keep_a_child_from_the_network(tmp_path):
+    """A stated boundary, not a wish. Without namespaces -- a host that
+    refuses them, or a caller that asks for none -- nothing in the kernel
+    stands between the tool and the network, and the run says it had none.
+    The listener is this process's own, so no connectivity is assumed."""
+    import socket
     (tmp_path / "out").mkdir()
     spec = _spec(tool_id="netprobe", writable_scope=("out",), timeout_s=20.0)
-    prog = textwrap.dedent("""
-        import socket
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.bind(("127.0.0.1", 0))
-        s.listen(1)
-        print("BOUND", s.getsockname()[0])
-        s.close()
-    """)
-    r = run_bounded([PY, "-c", prog], spec=spec, cwd=tmp_path,
-                    limits=Limits(wall_seconds=20.0),
-                    env={"PATH": "/usr/bin:/bin"})
-
-    assert r.outcome is Outcome.COMPLETED and r.exit_status == 0, (
-        f"the probe itself failed ({r.outcome}, {r.reason}); this test says "
-        "nothing until the child runs")
-    assert "BOUND 127.0.0.1" in r.stdout_excerpt, (
-        "a child under these bounds could NOT open a socket. If that is now "
-        "deliberate -- a namespace, a seccomp filter, anything real -- then "
-        "the containment boundary recorded in docs/SESSION_REPORT.md, "
-        "authorities.json and run_bounded's docstring is out of date and "
-        "must be updated to say what is actually enforced")
+    with socket.create_server(("127.0.0.1", 0)) as listening:
+        prog = ("import socket\n"
+                "s = socket.create_connection("
+                f"{listening.getsockname()!r}, timeout=5)\n"
+                "print('CONNECTED')\n")
+        r = run_bounded([PY, "-c", prog], spec=spec, cwd=tmp_path,
+                        limits=Limits(wall_seconds=20.0, isolate=False),
+                        env={"PATH": "/usr/bin:/bin"})
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    assert r.stdout_excerpt == "CONNECTED\n"
+    assert r.isolation["namespaces"] == []
 
 
 def test_the_bounds_that_ARE_enforced_are_the_ones_claimed(tmp_path):
@@ -1395,19 +1432,28 @@ def test_the_bounds_that_ARE_enforced_are_the_ones_claimed(tmp_path):
     A boundary test that only asserted an absence would pass in a build
     where nothing was enforced at all. This one shows the address-space
     bound biting, so 'the kernel enforces these and not networking' is a
-    statement about two things that were both checked.
+    statement about two things that were both checked. The interpreter
+    starts under the bound and the allocation is what it refuses; under a
+    larger one the same program allocates.
     """
     import textwrap
     (tmp_path / "out").mkdir()
     spec = _spec(tool_id="memprobe", writable_scope=("out",), timeout_s=20.0)
     prog = textwrap.dedent("""
-        b = bytearray(512 * 1024 * 1024)
-        print("ALLOCATED", len(b))
+        print("STARTED", flush=True)
+        try:
+            b = bytearray(512 * 1024 * 1024)
+        except MemoryError:
+            print("REFUSED")
+        else:
+            print("ALLOCATED")
     """)
-    r = run_bounded([PY, "-c", prog], spec=spec, cwd=tmp_path,
-                    limits=Limits(wall_seconds=20.0,
-                                  address_space_bytes=64 * 1024 * 1024),
-                    env={"PATH": "/usr/bin:/bin"})
-    assert "ALLOCATED" not in (r.stdout_excerpt or ""), (
-        "the address-space rlimit did not bite; the bounds this executor "
-        "claims to enforce are not being applied")
+    for bound, said in ((256, "STARTED\nREFUSED\n"),
+                        (2048, "STARTED\nALLOCATED\n")):
+        r = run_bounded([PY, "-c", prog], spec=spec, cwd=tmp_path,
+                        limits=Limits(wall_seconds=20.0,
+                                      address_space_bytes=bound * 1024 ** 2),
+                        env={"PATH": "/usr/bin:/bin"})
+        assert r.stdout_excerpt == said, (
+            f"under {bound} MiB of address space: {r.outcome}, {r.reason}, "
+            f"{r.stderr_excerpt[-300:]}")

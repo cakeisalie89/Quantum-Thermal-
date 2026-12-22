@@ -31,7 +31,7 @@
       "path": "agent_substrate/rag_index.py",
       "find": "        raw = path.read_text(encoding=\"utf-8\")\n    except OSError as exc:\n        raise CorpusMembershipError(",
       "replace": "        raw = path.read_text(encoding=\"utf-8\")\n    except OSError as exc:\n        return {}\n        raise CorpusMembershipError(",
-      "rationale": "VACUOUS SUCCESS: deleting the allowlist disables the check, so the weakest attack is also the cheapest"
+      "rationale": "VACUOUS SUCCESS: a deleted allowlist reads as an empty one, and a tree that holds no document passes with nothing reviewed"
     },
     {
       "name": "C5_an_empty_allowlist_is_accepted",
@@ -73,7 +73,7 @@
       "path": "agent_substrate/rag_index.py",
       "find": "        if not isinstance(sha, str) or len(sha) != 64:",
       "replace": "        if not isinstance(sha, str) and False:",
-      "rationale": "membership without content becomes name-equality, which is what the allowlist replaced"
+      "rationale": "an entry with no digest is refused as a document whose bytes changed, which sends the reader to the document and not to the list"
     },
     {
       "name": "C11_tooling_state_becomes_governed_text",

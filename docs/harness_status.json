@@ -6,7 +6,7 @@
   },
   "repository_content": {
    "committed_report_current": true,
-   "files": 741,
+   "files": 743,
    "findings": 0,
    "ok": true
   },
@@ -21,11 +21,11 @@
   }
  },
  "derived_from": {
-  "docs/completion_matrix.json": "39c4bde4a3b3432afdaf6af486fa9c83275150c24bf81352d2bb289309f79009",
+  "docs/completion_matrix.json": "20db669663211b4335fad9617fbecc984c7577afa804ef577eda8206636b5158",
   "docs/harness_contract.json": "18e7d4ceecbd82facfe3ca711fe3298fe722afd49a4791fedb267830f523a94f",
   "docs/neural/claims.json": "2a68b01a96751124897e37a65ae0fb7b2ab2c9c480f85a764685dc99216ada87",
   "docs/neural/current_status.json": "a8916cc24d9b1d05fd8a9222a29e8c27321230e84d6063c7039f4df13526ae68",
-  "stack.json": "56082b0fa9eaf03890c3f5eeed4e0738982d25d5dd70572ee75b349aa68578e0"
+  "stack.json": "3c7c9ac7ac95505d6fbb2806628c42b3d193aca0e6617f2726c72cccdd302e52"
  },
  "facts": {
   "flagship_architecture_as_declared": {

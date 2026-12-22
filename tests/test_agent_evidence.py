@@ -234,9 +234,15 @@ def test_an_oversized_blob_already_on_disk_is_refused_on_read(tmp_path):
         small.get(dg)
 
 
-def test_a_non_bytes_payload_is_refused_with_an_actionable_message(store):
+@pytest.mark.parametrize("payload", [3, [104, 105], {"result": "verified"},
+                                     "verified", None])
+def test_a_non_bytes_payload_is_refused_with_an_actionable_message(store,
+                                                                   payload):
+    """``bytes(3)`` is three zero bytes and ``bytes([104, 105])`` is "hi":
+    without the rule those two are stored, as bytes nobody chose."""
     with pytest.raises(EvidenceError, match="canonicalize"):
-        store.put({"result": "verified"})
+        store.put(payload)
+    assert list(store.list_digests()) == []
 
 
 # --- put_file --------------------------------------------------------------
@@ -468,6 +474,34 @@ def test_require_resolvable_takes_a_predicate_not_a_store():
         require_resolvable({"bad": "e" * 64}, resolver)
 
 
+def test_a_digest_in_upper_case_is_no_note(tmp_path):
+    """AUD-224. Under a key no edge requires, a value that is no digest is
+    left alone, and a digest spelled in upper case is no digest. So one that
+    named nothing stood in a VERIFIED record beside the report that did, and
+    a reader of that record takes it for a second one. It is refused as the
+    citation it reads as, also where the lower-case one is stored: the store
+    holds nothing under that name. A note stays a note."""
+    ev = EvidenceStore(tmp_path / "e")
+    s = AuthorityStore(EventLog(tmp_path / "log.jsonl"), evidence=ev).load()
+    basis, report = ev.put(b"basis"), ev.put(REPORT)
+    s.create(record_id="r1", kind="claim", proposer="p",
+             evidence={"basis": basis})
+    s.transition(record_id="r1", dst=State.UNDER_REVIEW, actor="v",
+                 role=Role.VERIFIER)
+    for spelled in ("D" * 64, "aB" * 32, basis.upper()):
+        with pytest.raises(TransitionError, match="cited but not stored"):
+            s.transition(record_id="r1", dst=State.VERIFIED, actor="v",
+                         role=Role.VERIFIER,
+                         evidence={"verification_report": report,
+                                   "independent_review": spelled})
+    assert s.get("r1").state is State.UNDER_REVIEW
+    rec = s.transition(record_id="r1", dst=State.VERIFIED, actor="v",
+                       role=Role.VERIFIER,
+                       evidence={"verification_report": report,
+                                 "independent_review": "read twice"})
+    assert rec.evidence["independent_review"] == "read twice"
+
+
 # --- integration with the authority store -----------------------------------
 
 def test_a_record_cannot_be_created_citing_evidence_that_does_not_exist(
@@ -692,6 +726,34 @@ def test_an_oversized_blob_is_diagnosed_before_it_is_read(tmp_path):
         s.get(dg)
     assert "is 200 bytes, over the 32-byte bound" in str(exc.value)
     assert "grew" not in str(exc.value)
+
+
+def test_a_file_that_grows_after_it_was_measured_is_not_hashed_whole(
+        tmp_path, monkeypatch):
+    """The first reading counts its bytes. A file that was small when it
+    was measured and grows before it is opened is refused there, and is not
+    opened again: the second pass refuses it too, after the first has read
+    and hashed all of it."""
+    bound = 1024
+    st = EvidenceStore(tmp_path / "ev", max_blob_bytes=bound)
+    src = tmp_path / "src.bin"
+    src.write_bytes(b"a" * 100)
+    real_open = Path.open
+    opens: list = []
+
+    def growing_open(self, *a, **k):
+        if self == src:
+            opens.append(1)
+            if len(opens) == 1:
+                with real_open(self, "ab") as fh:
+                    fh.write(b"b" * (50 * bound))
+        return real_open(self, *a, **k)
+
+    monkeypatch.setattr(Path, "open", growing_open)
+    with pytest.raises(EvidenceTooLarge, match="while being read"):
+        st.put_file(src)
+    assert len(opens) == 1
+
 
 def test_a_file_that_grows_between_the_passes_is_read_within_the_bound(
         tmp_path, monkeypatch):

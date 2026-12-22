@@ -232,11 +232,26 @@ def test_a_direct_store_transition_cannot_bypass_the_content_rule(world):
                                          fail.report_sha256})
 
 
-def test_a_failed_run_is_never_proposed(world):
+def test_a_failed_run_is_never_proposed(world, monkeypatch):
     """With reuse on, invalid parameters stop at the identity task; with it
-    off, at the model run. Either way nothing is proposed."""
+    off, at the model run. Either way nothing is proposed. And an identity
+    task that failed after its output was captured, as one whose captured
+    bytes are not the ones it declared does, is a failed one too: its
+    artifact is there to be read, and only its state says not to."""
     g, _, _, _, _ = world
     before = set(g.authority.all_records())
+    ran = g.gov.run
+
+    def drifted(**kw):
+        return dataclasses.replace(ran(**kw), state=TaskState.FAILED,
+                                   reason="the captured bytes differ")
+
+    with monkeypatch.context() as m:
+        m.setattr(g.gov, "run", drifted)
+        with pytest.raises(ModelRunRefused, match="identity task was FAILED: "
+                                                  "the captured bytes"):
+            g.identity(**MODEL, parameters=PARAMS,
+                       out_dir=f"{WS}/shared/drifted")
     with pytest.raises(ModelRunRefused, match="identity task was"):
         g.propose(**MODEL, parameters=INVALID,
                   out_dir=f"{WS}/shared/badrun-reuse")

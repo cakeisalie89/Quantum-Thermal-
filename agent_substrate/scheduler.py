@@ -1934,6 +1934,14 @@ def reauthorize_job_edge(job: Job, dst: JobState, payload: dict, *,
             raise JobTransitionError(
                 f"seq {seq}: {job.job_id!r} records {name} "
                 f"{payload[name]!r}; a position or a count is an int")
+    # AND AN ID OR A REASON IS TEXT (AUD-232). A job handed out under a task
+    # id that is a list was written, and folded by both readers; the auditor,
+    # which keys its answers by task, raised on it.
+    for name in _TEXT_FIELDS:
+        if not isinstance(payload.get(name), (str, type(None))):
+            raise JobTransitionError(
+                f"seq {seq}: {job.job_id!r} records {name} "
+                f"{payload[name]!r}; an id or a reason is text")
     # The write path decides at head_seq and the record it writes lands at
     # head_seq + 1. Evaluating liveness at ``seq`` would therefore refuse a
     # report that ``report`` had just accepted, at exactly the boundary seq.
@@ -2044,6 +2052,9 @@ def reauthorize_job_edge(job: Job, dst: JobState, payload: dict, *,
 #: The transition fields that are positions or counts (AUD-071).
 _WHOLE_FIELDS = ("lease_expires_after_seq", "backoff_until_seq", "attempts",
                  "lease_renewals")
+#: The transition fields that are ids or reasons (AUD-232).
+_TEXT_FIELDS = ("lease_id", "lease_holder", "task_id", "last_failure",
+                "reason")
 
 
 def _whole(value) -> bool:

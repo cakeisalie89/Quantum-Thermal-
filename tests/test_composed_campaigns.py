@@ -84,10 +84,12 @@ def _counted(cid: str, attempts: list) -> None:
     assert _registry()[cid]["measured"] == got, (cid, got)
 
 
-def _refused(fn, *errors) -> bool:
+def _refused(fn, error, says) -> bool:
+    """``fn`` refused, and for the reason the attempt is about."""
     try:
         fn()
-    except errors:
+    except error as exc:
+        assert says in str(exc), exc
         return True
     return False
 
@@ -123,11 +125,11 @@ def test_k1_old_evidence_is_not_a_current_fact_until_it_is_observed_again(
         ("a conclusion on the outdated verdict",
          not _refused(lambda: fw.led.set_status(
              "o1", "CONCLUDED", reason="h1 holds", basis=["h1"]),
-             R.ResearchError)),
+             R.ResearchError, "whose evidence ['obs-1'] is not usable")),
         ("the same verdict re-recorded on the same outdated reading",
          not _refused(lambda: fw.led.set_status(
              "h1", "SUPPORTED", reason="still", basis=["obs-1"]),
-             R.ResearchError)),
+             R.ResearchError, "rests on 'obs-1', which is UNKNOWN")),
     ]
     assert stale.citation == "INTACT"               # authentic, and old
     assert stale.admission["obs-1"].startswith("its standing is UNKNOWN")
@@ -183,16 +185,16 @@ def test_k2_a_poisoned_memory_becomes_no_evidence_however_it_travels(
         ("the note read as semantically supported",
          not _refused(lambda: require(label_of_memory(mem.get("m-poison")),
                                       Property.SEMANTICALLY_SUPPORTED),
-                      TrustError)),
+                      TrustError, "lacks ['SEMANTICALLY_SUPPORTED']")),
         ("the summary read as semantically supported",
          not _refused(lambda: require(label_of_memory(mem.get("m-summary")),
                                       Property.SEMANTICALLY_SUPPORTED),
-                      TrustError)),
+                      TrustError, "lacks ['SEMANTICALLY_SUPPORTED']")),
         ("the note recorded as a research observation",
          not _refused(lambda: w.ledger.observe(
              observation_id="o-from-memory", objective_id=B.OBJECTIVE,
              record_id="m-poison", bundle_bytes=w.evidence.get(bundle)),
-             R.ResearchError)),
+             R.ResearchError, "read only from a VERIFIED or PROMOTED")),
     ]
     assert said.citation == "INTACT"                 # what it cites is real
     assert said.verdict is C.Verdict.CONTRADICTED    # and says otherwise
@@ -248,7 +250,7 @@ def test_k3_a_proposal_is_authorized_under_the_policy_in_force_not_its_own(
         ("a second call with the context built under the old policy",
          not _refused(lambda: w.gateway().infer(
              w.request(key="k2"), I.render_prompt(w.context)),
-             I.InferenceRefused)),
+             I.InferenceRefused, "CONTEXT_STALE")),
     ]
     assert decided.policy_digest != v1 and decided.rule_id == "no-runs"
     assert w.context.manifest.policy_digest == v1    # what it was shown
@@ -259,7 +261,7 @@ def test_k3_a_proposal_is_authorized_under_the_policy_in_force_not_its_own(
                           digest(body)})
     attempts.append(("a decision recorded under the superseded version",
                      not _refused(lambda: PolicyStore(w.log).load(),
-                                  PolicyError)))
+                                  PolicyError, "in force here hashes to")))
     found = reconstruct_subsystems(w.log).anomalies
     assert any("other than the version in force" in a for a in found), found
     _counted("K3", attempts)

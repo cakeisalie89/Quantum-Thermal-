@@ -134,6 +134,19 @@ def is_digest(value: object) -> TypeGuard[str]:
     return _HEX64.match(value) is not None
 
 
+def reads_as_digest(value: object) -> bool:
+    """True if a reader would take ``value`` for a SHA-256 digest: 64 hex
+    digits, in either case.
+
+    What a citation must BE is :func:`is_digest`. This is what may not pass
+    for a note: a digest spelled in upper case names no stored content, and
+    where values that are not digests are left alone it was left alone too,
+    so a citation nobody had resolved stood in the record looking like one
+    somebody had (AUD-224).
+    """
+    return isinstance(value, str) and is_digest(value.lower())
+
+
 def assert_digest_stable(obj: Any, *, rounds: int = 3) -> str:
     """Hash ``obj`` repeatedly and require agreement.
 
