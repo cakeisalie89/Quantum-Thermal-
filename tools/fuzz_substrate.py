@@ -826,6 +826,8 @@ READERS = {
     "netauth.py:parse_target": "url",
     "netauth.py:service_from_record": "service_contract",
     "netauth.py:grant_from_record": "egress_grant",
+    "netauth.py:request_from_record": "egress_request",
+    "netauth.py:target_from_record": "egress_request",
     "policy.py:document_from_record": "policy",
     "principals.py:KeyRegistry.from_bytes": "key_registry",
     "principals.py:KeyRegistry.from_document": "key_registry",
@@ -863,6 +865,7 @@ def _targets() -> dict:
     from agent_substrate.archive import ZERO_DIGEST, ArchiveError, Segment
     from agent_substrate.hostid import ProcessIdentity
     from agent_substrate.idempotency import IdempotencyError
+    from agent_substrate.netauth import request_from_record
     from agent_substrate.netauth import service_from_record
     from agent_substrate.projection import ReducerIdentity
     from agent_substrate.roles import SCHEMA as ROLE_SCHEMA
@@ -1043,6 +1046,19 @@ def _targets() -> dict:
                                                      "path": "/v1"}],
                                      "quota_per_task": 5,
                                      "description": ""})]),
+        # A request read back from an egress record, and the destination in
+        # it, before replay decides it again (AUD-202).
+        "egress_request": (_record_target(request_from_record),
+                           (NetworkError,) + common,
+                           [_seed({"actor": "w", "task_id": "t1",
+                                   "tool_id": "x",
+                                   "target": {"scheme": "https",
+                                              "host": "api.example.com",
+                                              "port": 443, "path": "/v1",
+                                              "method": "GET",
+                                              "direction": "EGRESS",
+                                              "literal_address": None},
+                                   "resolved_address": None})]),
         "idempotency_binding": (_binding, (IdempotencyError,) + common,
                                 [_seed({"key": "k", "tool_id": "t",
                                         "request_digest": "a" * 64,

@@ -92,8 +92,8 @@
     {
       "name": "AR13_a_refused_request_opens_egress",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    if not p.get(\"allowed\") or not isinstance(req, dict):\n        return\n    key = (ev.actor,",
-      "replace": "    if not isinstance(req, dict):\n        return\n    key = (ev.actor,",
+      "find": "    if not allowed:\n        return False\n",
+      "replace": "    if not allowed:\n        return True\n",
       "rationale": "a refused request is answered as though it had been allowed"
     },
     {

@@ -251,6 +251,29 @@ guard. `tests/test_agent_collusion.py` is that case, written out.
   assigned the record's own fields, so one appended line recorded a decision
   no human made, by the party that raised the question.
 
+  Its other door stayed open until the audit found it (AUD-201). The record
+  that *raises* a question has the fields an answer fills, and the directory
+  took them as written: an agent appended one, in its own name, raised already
+  `ANSWERED` with a person named as the answerer, and `compensate()` ran an
+  external undo on it. It was the authority store's mistake again: the second
+  reader had always refused the record, with a test and a mutation of its own,
+  and nothing had asked the directory. `tests/test_every_action.py` now
+  changes each field of each kind of record that carries authority, and
+  requires the acting reader to refuse whatever the second one does.
+
+- **A recorded egress request was taken at its word** (AUD-202). The network
+  authority decides a request under the lock and writes what it decided, and
+  its replay counted any record that said it was allowed: by anybody, in
+  anybody's name, to a host no grant covered. An allowed request is decided
+  again where it stands, by both readers.
+
+- **A URL was judged as one parser reads it and fetched by another** (AUD-206,
+  AUD-207). A backslash inside a host ends it for `requests` and not for
+  `urlsplit`, so a grant on `*.allowed.example` covered a request that went to
+  another host; and a grant on `/v1` covered `/v1/%2e%2e/admin`. A host is now
+  made of a name's characters, and a path that climbs on any common reading is
+  under no prefix.
+
 - **A retracted memory note could be un-retracted.** A statement its author
   had withdrawn, presented as current again, in the store that feeds context.
 

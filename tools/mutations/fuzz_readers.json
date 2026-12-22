@@ -1,6 +1,6 @@
 {
   "title": "Every record reader held to the fuzz target that reaches it",
-  "note": "AUD-188 (pass BO). FR1 takes a reader out of the map, so it goes unfuzzed with nothing failing; FR2 names the wrong target for it; FR3 takes its target out of the harness; FR4 leaves a target in place that never calls the reader named for it.",
+  "note": "AUD-188 (pass BO). FR1 takes a reader out of the map, so it goes unfuzzed with nothing failing; FR2 names the wrong target for it; FR3 takes its target out of the harness; FR4 leaves a target in place that never calls the reader named for it. FR5 puts back the count R50's row gave until pass BU, and FR6 runs a campaign a tenth of the one it states.",
   "suites": [
     "tests/test_agent_fuzz.py"
   ],
@@ -32,6 +32,20 @@
       "find": "    return binding_from_record(rec, actor=\"fuzz\", seq=1)\n",
       "replace": "    return rec\n",
       "rationale": "AUD-188. a target fuzzes nothing of the reader named for it"
+    },
+    {
+      "name": "FR5_the_row_counts_the_targets_there_were",
+      "path": "docs/completion_matrix.json",
+      "find": "tools/fuzz_substrate.py: 46 targets, 4000 cases in CI",
+      "replace": "tools/fuzz_substrate.py: 23 targets, 4000 cases in CI",
+      "rationale": "R50's row understates the harness it describes, and nothing counts"
+    },
+    {
+      "name": "FR6_the_campaign_is_cut_and_the_row_is_not",
+      "path": ".github/workflows/agent-substrate.yml",
+      "find": "tools/fuzz_substrate.py --cases 4000 \\\n",
+      "replace": "tools/fuzz_substrate.py --cases 400 \\\n",
+      "rationale": "CI runs a tenth of the campaign the row says it runs"
     }
   ]
 }

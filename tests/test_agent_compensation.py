@@ -238,6 +238,61 @@ def test_a_compensation_will_not_run_on_an_unanswered_escalation(
     assert not [e for e in gov.log.read() if e.action == ACT_COMPENSATION]
 
 
+def test_an_answer_nobody_gave_authorizes_no_compensation(gov, monkeypatch):
+    """AUD-201. The undo ran, reported as decided by a person, on one record
+    the submitting agent appended in its own name: an escalation raised
+    already ANSWERED. The person had written nothing."""
+    from agent_substrate.agents import EscalationError
+    run = _timed_out_run(gov, monkeypatch)
+    who = _human(gov)
+    gov.log.append(
+        actor="stage10-submitter", action="agent.escalation",
+        target=run.task_id, payload={"escalation": {
+            "escalation_id": "esc-born", "task_id": run.task_id,
+            "question": "compensate?", "raised_by": "stage10-submitter",
+            "state": "ANSWERED", "options": ["COMPENSATE", "ACCEPT_AS_DONE"],
+            "answer": "COMPENSATE", "answered_by": who,
+            "answer_reason": "go ahead", "raised_seq": -1,
+            "answered_seq": -1}})
+    ran = []
+    monkeypatch.setattr(type(gov.executor), "run",
+                        lambda self, **kw: ran.append(kw["tool_id"]))
+    with pytest.raises(EscalationError,
+                       match="raising a question is not answering it"):
+        gov.compensate(task_id=run.task_id, escalation_id="esc-born")
+    assert not ran, "an external undo ran on an answer nobody gave"
+    acts = [e.action for e in gov.log.read()]
+    assert "task.compensation.authorize" not in acts
+    assert ACT_COMPENSATION not in acts
+
+
+@pytest.mark.parametrize("cited, why", [
+    ("esc-nobody-raised", "nobody had raised and answered"),
+    (None, "nobody had raised and answered"),      # answered, but later
+])
+def test_an_undo_is_authorized_by_an_answer_already_given(
+        gov, monkeypatch, cited, why):
+    """AUD-204. The projection passed over an escalation the directory did
+    not hold, as one it could not say; and read an answer given later as one
+    given before. The second reader refused both."""
+    from agent_substrate.tasks import TaskTransitionError
+    run = _timed_out_run(gov, monkeypatch)
+    who = _human(gov)
+    gov.log.append(
+        actor="system", action="task.compensation.authorize",
+        target=run.task_id, payload={
+            "task_id": run.task_id,
+            "authorized_by_escalation": cited or run.escalation_id,
+            "answered_by": who, "compensated_tool": "stage10.emit_artifact",
+            "compensating_tool": "stage10.revoke_artifact",
+            "contract_digest": "0" * 64})
+    if cited is None:
+        gov.agents.answer(escalation_id=run.escalation_id, answered_by=who,
+                          answer="COMPENSATE", reason="revoke it")
+    with pytest.raises(TaskTransitionError, match=why):
+        gov.projection()
+
+
 def test_a_compensation_will_not_run_when_the_answer_was_not_COMPENSATE(
         gov, monkeypatch):
     """Anti-vacuity: the answer has to MEAN something."""

@@ -1783,6 +1783,9 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                              f"tool:{tool_id}", seq)
     tasks: dict = {}
     bindings: dict = {}
+    #: job id -> (the task it was last handed out for, where), for the one
+    #: thing this replay reads of the queue: whom a job's close names
+    handed: dict = {}
     owned = {"task.create", "task.transition", "task.execution",
              "task.evidence", "idempotency.bind", "task.reexecution",
              "task.separate_verification"}
@@ -1806,6 +1809,10 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 out.unauthorized.append(f"seq {ev.seq}: {why}; not applied")
             out.foreign_events += 1
             continue
+        if action == "scheduler.transition":
+            why = _job_judge(ev, ev.payload, tasks, handed)
+            if why is not None:
+                out.anomalies.append(f"seq {ev.seq}: {why}")
         if action not in owned:
             kind = actions.classify(action, mine=owned)
             if kind == actions.UNKNOWN:
@@ -2046,6 +2053,9 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
             # Requeued or finished work holds nothing: a lease that outlives
             # the work it owned is a lease somebody else has to wait out.
             cur["lease"] = None
+        if cur["state"] == _TASK_COMPLETED:
+            # A verdict: the only ways out of COMPLETED are a verifier's.
+            cur["verdict"] = (ev.seq, ev.actor, dst)
         cur["state"] = p["dst"]
         cur["revision"] += 1
         cur["updated_seq"] = ev.seq
@@ -2062,6 +2072,34 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
     out.tasks = tasks
     out.bindings = bindings
     return out
+
+
+def _job_judge(ev, p: dict, tasks: dict, handed: dict) -> "str | None":
+    """Why a job's close names a judge this history does not hold, or None.
+
+    A governed job is closed by its lease holder, and ``closed_by`` names the
+    verifier on whose verdict: a copy of what the task's own record says, for
+    whoever reads the queue alone. No reader compared it, so a worker could
+    close its job as judged by anybody (AUD-203). It is the writer itself, or
+    who gave the job's task its verdict since the job was handed out, and the
+    job succeeded exactly when that verdict was VERIFIED.
+    """
+    jid, dst = p.get("job_id"), p.get("dst")
+    if not isinstance(jid, str):
+        return None                          # the subsystem replay says so
+    if dst == "DISPATCHED":
+        handed[jid] = (p.get("task_id"), ev.seq)
+    judge = p.get("closed_by")
+    if judge is None or judge == ev.actor:
+        return None
+    task_id, since = handed.get(jid, (None, ev.seq))
+    task = tasks.get(task_id) if isinstance(task_id, str) else None
+    at, by, verdict = (task or {}).get("verdict") or (-1, None, None)
+    if by == judge and at > since and \
+            (dst == "SUCCEEDED") == (verdict == _TASK_VERIFIED):
+        return None
+    return (f"job {jid!r} is closed as {dst} on the word of {judge!r}, who "
+            f"gave its task {task_id!r} no such verdict")
 
 
 @dataclass
@@ -2417,9 +2455,9 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
                     [f"egress:{h}" for h in hosts or []] or ["egress:*"])):
                 _sub_service(ev, p, out)
         elif a == "network.request":
-            _sub_service_call(ev, p, out)
-            _sub_egress_use(ev, p, out)
-            _sub_net_request_seen(ev, p, out)
+            if _sub_egress_use(ev, p, out):
+                _sub_service_call(ev, p, out)
+                _sub_net_request_seen(ev, p, out)
         elif a == "network.result":
             _sub_network_result(ev, p, out)
         elif a == "agent.message":
@@ -2664,38 +2702,222 @@ def _sub_file_read(ev, p: dict, out) -> None:
     out.reads += 1
 
 
-def _sub_egress_use(ev, p: dict, out) -> None:
-    """An ALLOWED request names the grant that allowed it; was that grant in
-    force at the position the request was recorded? (D-2026-156)
+#: What an egress request's record carries, restated (AUD-202): the payload
+#: record() writes, the request in it, and the request's target.
+_NET_RECORD = frozenset({"request", "decision", "service_id", "task_id",
+                         "allowed"})
+_NET_REQUEST = frozenset({"actor", "task_id", "tool_id", "target",
+                          "resolved_address"})
+_NET_TARGET = frozenset({"scheme", "host", "port", "path", "method",
+                         "direction", "literal_address"})
+
+
+def _sub_egress_use(ev, p: dict, out) -> bool:
+    """Whether a recorded egress request was a call its grant covers.
 
     This reader held every egress grant -- issued where, revoked where,
-    expiring where -- and consulted none of it for a use. A request recorded
-    as allowed after its grant's revocation read as ordinary traffic.
+    expiring where -- and consulted none of it for a use: a request recorded
+    as allowed after its grant's revocation read as ordinary traffic
+    (D-2026-156). Then it asked only whether the grant was in force
+    (AUD-202): a request by another actor, or to a host, by a method, for a
+    tool or a task the grant never covered, still read as ordinary traffic.
+    A use is asked here what the authority asked when it allowed it, as a
+    read and a secret's use are.
     """
-    if not p.get("allowed"):
-        return
-    raw = p.get("decision")
-    decision = raw if isinstance(raw, dict) else {}
-    gid = decision.get("grant_id")
+    req, decision = p.get("request"), p.get("decision")
+    allowed = p.get("allowed")
+    if not isinstance(req, dict) or not isinstance(decision, dict) or \
+            not isinstance(allowed, bool) or set(p) != _NET_RECORD:
+        _note(out, ev, "network.request is not a request, the decision on it "
+                       "and whether it was allowed")
+        return False
+    if req.get("actor") != ev.actor:
+        _note(out, ev, f"an egress request by {req.get('actor')!r} was "
+                       f"appended by {ev.actor!r}; the requester is who "
+                       "recorded it")
+        return False
+    if p["task_id"] != req.get("task_id") or ev.target != p["task_id"]:
+        _note(out, ev, f"an egress request for task {req.get('task_id')!r} "
+                       f"is recorded against {p['task_id']!r}")
+        return False
+    if (decision.get("allowed") is not allowed
+            or decision.get("service_id") != p["service_id"]
+            or not _same_json(decision.get("request"), req)):
+        _note(out, ev, "an egress request is recorded with a decision that "
+                       "is not on it, or is not the one stated")
+        return False
+    if not allowed:
+        return False
+    raw = decision.get("grant_id")
+    gid = raw if isinstance(raw, str) else None
     g = out.net_grants.get(gid)
     if g is None:
-        _note(out, ev, f"an egress request was allowed under grant {gid!r}, "
+        _note(out, ev, f"an egress request was allowed under grant {raw!r}, "
                        "which this log never issued")
-        return
+        return False
     why = _sub_grant_live({**g, "expires_after_seq":
                            (g.get("body") or {}).get("expires_after_seq")},
                           ev.seq)
     if why:
         _note(out, ev, f"egress grant {gid!r} {why}, and a request under it "
                        "was recorded as allowed")
+        return False
+    why = _sub_request_unread(req)
+    if why:
+        _note(out, ev, f"an allowed egress request {why}")
+        return False
+    outside = _sub_egress_outside(g["body"], req)
+    if outside:
+        _note(out, ev, f"egress grant {gid!r} does not cover this request "
+                       f"({', '.join(outside)})")
+        return False
+    t = req["target"]
+    svc = next((s for s in out.services.values()
+                if any(_sub_host_under(h, t["host"]) for h in s["hosts"])),
+               None)
+    if svc is not None and not _sub_contracted(svc, t):
+        _note(out, ev, f"service {svc['service_id']!r} has no contracted "
+                       f"operation {t['method']} {t['path']!r}, and a "
+                       "request for it was recorded as allowed")
+        return False
+    addr = req["resolved_address"] or t["literal_address"]
+    stated = {k: v for k, v in decision.items() if k != "reason"}
+    if not _same_json(stated, {
+            "allowed": True, "grant_id": gid, "grant_digest": g["digest"],
+            "request": req, "pinned_addresses": g["body"]["addresses"],
+            "authorized_host": t["host"], "authorized_port": t["port"],
+            "authorized_scheme": t["scheme"], "authorized_address": addr,
+            "address_mode": "UNPINNED_ACCEPTED" if addr is None else "PINNED",
+            "service_id": svc and svc["service_id"],
+            "service_digest": svc and svc["digest"]}):
+        _note(out, ev, f"an allowed egress request under {gid!r} states "
+                       "other terms than its grant and its contract give")
+        return False
+    return True
+
+
+def _same_json(a, b) -> bool:
+    """Whether two recorded values are one JSON text: True is not 1 here,
+    as it is under Python's equality."""
+    try:
+        return _sci_json_digest(a) == _sci_json_digest(b)
+    except (TypeError, ValueError):
+        return False
+
+
+def _sub_request_unread(req: dict) -> str:
+    """Why the authority would not read ``req`` as a request it was asked;
+    empty when it would: every field of its kind, and the target in the form
+    the parse of a URL leaves one in."""
+    t = req.get("target")
+    if set(req) != _NET_REQUEST or not isinstance(t, dict) or \
+            set(t) != _NET_TARGET:
+        return "does not carry a request's fields and a target's"
+    if not all(isinstance(req[k], str) and req[k]
+               for k in ("actor", "task_id", "tool_id")):
+        return "names no actor, no task or no tool"
+    if not isinstance(req["resolved_address"], (str, type(None))):
+        return "resolved its host to something other than an address"
+    host, port, path = t["host"], t["port"], t["path"]
+    if not all(isinstance(v, str) and v
+               for v in (t["scheme"], host, path, t["method"])):
+        return "names no scheme, host, path or method"
+    literal = _grant_ipv4(host) or _grant_ipv6(host)
+    if t["literal_address"] != (host if literal else None):
+        return "does not say whether its host is an address"
+    if not literal and not all(x and _HOST_LETTERS.issuperset(x)
+                               for x in host.removesuffix(".").split(".")):
+        return f"names {host!r}, which is no host name"
+    if host != host.lower() or len(host) > 253 or path[0] != "/" or any(
+            c in v for v in (host, path) for c in "?#\t\r\n"):
+        return "names its host or its path in a form no URL parses to"
+    if not _grant_int(port) or not 1 <= port <= 65535:
+        return f"names port {port!r}"
+    shown = "" if (t["scheme"], port) in (("https", 443), ("http", 80)) \
+        else f":{port}"
+    if len(f"{t['scheme']}://{host}{shown}{path}") + 2 * (":" in host) > 8192:
+        return "is for a URL longer than any the authority reads"
+    return ""
+
+
+#: A host name's characters: what else a URL's host may hold, two clients
+#: read apart (AUD-206).
+_HOST_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-_")
+
+
+def _sub_climbs(path: str) -> bool:
+    """Whether a path has a ``..`` segment on the readings the authority
+    refuses (AUD-207): as written; with its escapes decoded until none is
+    left; a backslash as a slash; and a segment as what precedes its ``;``."""
+    seen = ""
+    while path != seen:
+        seen, (head, *rest) = path, path.split("%")
+        path = head + "".join(
+            chr(int(x[:2], 16)) + x[2:]
+            if len(x) > 1 and _GRANT_HEX.issuperset(x[:2]) else "%" + x
+            for x in rest)
+    return any(x.split(";")[0] == ".."
+               for x in path.replace("\\", "/").split("/"))
+
+
+def _sub_host_under(pattern: str, host: str) -> bool:
+    """Whether ``host`` is the name ``pattern`` gives or, after ``*.``, one
+    strictly below it: labels compared from the right, never text."""
+    want, have = pattern.split("."), host.rstrip(".").lower().split(".")
+    if want[0] != "*":
+        return have == want
+    return len(have) >= len(want) and have[1 - len(want):] == want[1:]
+
+
+def _sub_path_under(prefix: str, path: str) -> bool:
+    """Whether ``path`` is ``prefix`` or below it, by component; a path that
+    climbs, on any reading, is under nothing, and two leading slashes are not
+    one."""
+    def parts(p: str) -> list:
+        root = "//" if p.startswith("//") and p[2:3] != "/" else "/"
+        return [root] + [x for x in p.split("/") if x not in ("", ".")]
+    want, have = parts(prefix), parts(path)
+    return have[:len(want)] == want and not _sub_climbs(path)
+
+
+def _sub_contracted(svc: dict, t: dict) -> bool:
+    """Whether a service's contract has the operation a target asks for."""
+    ops = (op.split(" ", 1) for op in svc["operations"])
+    return any(m == t["method"] and _sub_path_under(prefix, t["path"])
+               for m, prefix in ops)
+
+
+def _sub_egress_outside(g: dict, req: dict) -> list:
+    """What of a request its grant does not cover, by name; empty when it
+    covers all of it."""
+    t = req["target"]
+    addr = req["resolved_address"] or t["literal_address"]
+    if addr is None:
+        # Nothing resolved to compare: a pin is not satisfied by that.
+        there = not g["addresses"]
+    else:
+        there = (_grant_ip(addr)
+                 and _sub_address_class(addr) in g["address_classes"]
+                 and (not g["addresses"] or addr in g["addresses"]))
+    return [name for name, ok in (
+        ("subject", g["subject"] == req["actor"]),
+        ("task", g["task_id"] == req["task_id"]),
+        ("tool", g["tool_id"] == req["tool_id"]),
+        ("direction", g["direction"] == t["direction"]),
+        ("scheme", t["scheme"] in g["schemes"]),
+        ("host", any(_sub_host_under(h, t["host"]) for h in g["hosts"])),
+        ("port", t["port"] in g["ports"]),
+        ("method", t["method"] in g["methods"]),
+        ("path", not g["paths"] or any(_sub_path_under(x, t["path"])
+                                       for x in g["paths"])),
+        ("address", there),
+    ) if not ok]
 
 
 def _sub_net_request_seen(ev, p: dict, out) -> None:
-    """Remember an ALLOWED egress, so its result has something to answer."""
-    req = p.get("request")
-    if not p.get("allowed") or not isinstance(req, dict):
-        return
-    key = (ev.actor, p.get("task_id"), _sub_target_key(req.get("target")))
+    """Remember an egress that stands (:func:`_sub_egress_use`), so its
+    result has something to answer."""
+    key = (ev.actor, p["task_id"], _sub_target_key(p["request"]["target"]))
     out.egress_open[key] = out.egress_open.get(key, 0) + 1
 
 
@@ -3661,12 +3883,20 @@ def _sub_escalation(ev, p: dict, out) -> None:
                        "that cannot be checked against what was asked is a "
                        "conversation, not a decision")
         return
-    if not str(esc.get("question") or "").strip():
+    if not isinstance(esc.get("question"), str) or \
+            not esc["question"].strip():
         _note(out, ev, f"escalation {eid!r} asks nothing")
         return
-    if esc.get("answer") is not None or esc.get("answered_by") is not None:
+    if esc.get("answer") is not None or esc.get("answered_by") is not None \
+            or esc.get("answer_reason") or esc.get("answered_seq", -1) != -1:
         _note(out, ev, f"escalation {eid!r} is raised already carrying an "
                        "answer")
+        return
+    if ev.actor not in out.agents:
+        # Restated with the primary (AUD-201): escalate() asks the directory
+        # for the raiser, and this reader took a question from anybody.
+        _note(out, ev, f"escalation {eid!r} is raised by {ev.actor!r}, "
+                       "which this log never registered")
         return
     out.escalations[eid] = {
         "escalation_id": eid, "task_id": esc.get("task_id"),
@@ -4305,6 +4535,64 @@ def _grant_ip(a) -> bool:
         _grant_ipv4(a) or _grant_ipv6(a))
 
 
+def _ip_number(a: str) -> tuple:
+    """An address literal, which ``_grant_ip`` has taken, as its width and
+    its number."""
+    if _grant_ipv4(a):
+        n = 0
+        for octet in a.split("."):
+            n = n * 256 + int(octet)
+        return 32, n
+    halves = []
+    for half in (a.partition("%")[0].split("::") + [""])[:2]:
+        groups: list = []
+        for g in half.split(":") if half else []:
+            if "." in g:                    # an IPv4 address in the last two
+                last = _ip_number(g)[1]
+                groups += [last >> 16, last & 0xFFFF]
+            else:
+                groups.append(int(g, 16))
+        halves.append(groups)
+    n = 0
+    for g in halves[0] + [0] * (8 - len(halves[0]) - len(halves[1])) \
+            + halves[1]:
+        n = n << 16 | g
+    return 128, n
+
+
+#: What an address is, by the first range that holds it: the IANA
+#: special-purpose registries, read by hand rather than through the flags
+#: the authority asks its interpreter for. An IPv4 address no range holds is
+#: PUBLIC, and so is an IPv6 one inside 2000::/3; any other is SPECIAL,
+#: allocated to nobody.
+_ADDRESS_RANGES = tuple(
+    (kind, _ip_number(net)[0], _ip_number(net)[1], int(size))
+    for kind, nets in (
+        ("SPECIAL", "0.0.0.0/32 224.0.0.0/4 ::/128 ff00::/8"),
+        ("LOOPBACK", "127.0.0.0/8 ::1/128"),
+        ("PUBLIC", "192.0.0.9/32 192.0.0.10/32 2001:1::1/128 2001:1::2/128 "
+                   "2001:3::/32 2001:4:112::/48 2001:20::/28 2001:30::/28"),
+        ("PRIVATE", "0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 "
+                    "172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.168.0.0/16 "
+                    "198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 "
+                    "240.0.0.0/4 64:ff9b:1::/48 100::/64 2001::/23 "
+                    "2001:db8::/32 2002::/16 3fff::/20 fc00::/7 fe80::/10 "
+                    "fec0::/10"),
+        ("PUBLIC", "0.0.0.0/0 2000::/3"),
+        ("SPECIAL", "::/0"))
+    for net, _, size in (x.partition("/") for x in nets.split()))
+
+
+def _sub_address_class(addr: str) -> str:
+    """What kind of address ``addr`` is; an IPv4 address carried in IPv6 is
+    the IPv4 address a connection to it reaches (AUD-057)."""
+    width, n = _ip_number(addr)
+    if width == 128 and n >> 32 == 0xFFFF:
+        width, n = 32, n & 0xFFFFFFFF
+    return next(kind for kind, w, net, size in _ADDRESS_RANGES
+                if w == width and n >> (w - size) == net >> (w - size))
+
+
 def _grant_unreadable(body: dict, what: str) -> "str | None":
     """Why the store would not take ``body`` as a grant in its own form, or
     None: each store's grant_from_record and grant() restated, and the form
@@ -4522,11 +4810,12 @@ def _sub_service_call(ev, p: dict, out) -> None:
 
     Counted here rather than trusted from the primary, so a budget the
     scheduler believes is spent and one the log actually shows are two
-    numbers that can be compared. Only ALLOWED calls count: a refusal cost
-    the caller nothing and must not cost it a call it never made.
+    numbers that can be compared. Asked only of a call that stands
+    (:func:`_sub_egress_use`): a refusal cost the caller nothing and must not
+    cost it a call it never made.
     """
-    sid, task = p.get("service_id"), p.get("task_id")
-    if not sid or not p.get("allowed"):
+    sid, task = p["service_id"], p["task_id"]
+    if not sid:
         return
     key = f"{sid}/{task}"
     cur = out.service_calls.get(key, 0)

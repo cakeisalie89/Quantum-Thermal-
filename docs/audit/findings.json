@@ -6763,6 +6763,252 @@
    "mutations": [
     "tools/mutations/formal.json: FC14"
    ]
+  },
+  {
+   "id": "AUD-201",
+   "title": "One record an agent appended in its own name, an escalation raised already ANSWERED, stood as a person's decision in the agent directory, and a compensation ran an external undo on it",
+   "severity": "P0",
+   "subsystem": "agent directory, compensations",
+   "files": [
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "AgentDirectory.apply, the agent.escalation branch; escalation_from_record"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_escalation"
+    }
+   ],
+   "behavior": "An escalation is a question only a person may answer. The record that raises one has the fields an answer fills: state, answer, answered_by, answer_reason and answered_seq. escalate() writes them empty. The directory's replay held the raiser to the event's actor and the options to their form, and folded the rest as written. So one agent.escalation record, raised ANSWERED with the answer its writer wanted and a person named as the answerer, read back as that person's decision. Every check on an answer, that the answerer wrote it, is registered, active, a HUMAN and not the raiser, is in the branch that reads an answer, and no answer was ever recorded. GovernedTasks.compensate asks the directory whether the escalation is ANSWERED COMPENSATE, and ran the tool's external undo. The record is in the agent's own name, so a history in which every actor signs its records takes it signed. Rated P0 by the scale: an authority bypass with an unauthorized external effect. Nothing is deployed.",
+   "invariant": "An escalation is answered only by a record its answerer wrote. The module's own claim: no arrangement of roles substitutes for a person.",
+   "mechanism": "D-2026-04 closed the answer's side of the replay and D-2026-11 the raiser's name; nothing asked what else the raising record may say. The second reader refused the record from the day it was given escalations, with a test and a mutation (R30) of its own, and no test asked the directory. AUD-043 closed the same door in the memory store. The authority store's defect of the same shape is told in AGENT_SUBSTRATE.md, with its lesson: a second reader is a detector, not a substitute for the first being right. Found by asking the identity inventory's entries which record fields name somebody.",
+   "reproduction": "tests/test_agent_compensation.py::test_an_answer_nobody_gave_authorizes_no_compensation, failing at a808e18",
+   "observed": "At a808e18, on 21 December at 22:52 UTC: stage10-submitter appended one agent.escalation, state ANSWERED, answer COMPENSATE, answered_by operator-1. compensate() ran stage10.revoke_artifact and reported answered_by operator-1. The log held no agent.escalation.answer and no event by operator-1. The second reader noted the escalation, the authorization and the compensation, after the effect.",
+   "expected": "The directory refuses the record, and with it the history; nothing runs.",
+   "correction": "The directory's replay refuses an escalation raised in any state but OPEN, or carrying an answer, an answerer, a reason or a position; one raised by an instance it does not hold; and one that asks nothing. The second reader now also asks the raiser's registration, the reason and the position.",
+   "regression_tests": [
+    "tests/test_agent_compensation.py::test_an_answer_nobody_gave_authorizes_no_compensation",
+    "tests/test_agent_agents.py::test_replay_refuses_an_escalation_raised_already_answered",
+    "tests/test_agent_agents.py::test_replay_refuses_an_escalation_escalate_would_not_raise",
+    "tests/test_every_action.py::test_the_acting_reader_refuses_what_the_second_does"
+   ],
+   "residual_risk": "Actors are names, or the keys a registry holds for them: a person's answer is a record under that person's name, and who controls the name is the deployment's. A history holding such a record is refused whole, as every forged record is, so one stops the directory until it is dealt with.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/raised_answered.json: RA1 to RA10"
+   ]
+  },
+  {
+   "id": "AUD-202",
+   "title": "A recorded egress request was held to nothing but its grant being in force: an allowed call by anybody, in anybody's name, to a host no grant covered, read back clean and spent the budget",
+   "severity": "P2",
+   "subsystem": "network authority, second reader",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "NetworkAuthority.apply, _held_request, record; request_from_record, target_from_record"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_egress_use and what it asks"
+    }
+   ],
+   "behavior": "NetworkAuthority.record decides a request again under the writer lock and writes the request with its decision. The authority's replay counted any record saying allowed against its task's budget, whoever wrote it and whatever it said. The second reader asked whether the grant the decision cites was in force, and nothing else: not that the grant covers the actor, the task, the tool, the host, the method, the path or the address, as it asks of a read and of a secret's use. record() itself took an actor other than the request's, a decision on another request, and wrote the caller's decision object rather than the one it had just made.",
+   "invariant": "What an audit reads as an authorized egress is one the grant and the contract authorized, by whoever made it.",
+   "mechanism": "The use was given one question, D-2026-156's, when the grants were given all of theirs. The identity inventory called the requester a SUBJECT checked against the grant, which is true of the write path only.",
+   "reproduction": "tests/test_recorded_egress.py, failing at a808e18",
+   "observed": "At a808e18, at 22:40 UTC on 21 December: ten forgeries of one honest record, each alone on its own log, were each folded by the authority and read clean by the second reader: by another actor; in another's name; to a host, by a method, for a tool and for a task the grant does not cover; a decision on another request; a call spent on another task; a refusal recorded as allowed; and another grant's digest.",
+   "expected": "Each refused by both readers, for the rule it breaks.",
+   "correction": "The authority's replay reads the request back from its record, asks that it is its writer's, for the task it is recorded under and the one the decision is on, and decides an allowed one again at its own position; every stated term must be the one that decision gives. The second reader restates the grant's every dimension, the contract, the target's form and the address registries, the last from a table of its own. record() refuses another's name, another request's decision and a request its replay would refuse, and writes the decision made under the lock.",
+   "regression_tests": [
+    "tests/test_recorded_egress.py::test_a_forged_allowed_request_is_refused_by_both_readers",
+    "tests/test_recorded_egress.py::test_a_request_appended_by_another_actor_is_refused",
+    "tests/test_recorded_egress.py::test_a_call_past_the_budget_is_refused_by_both_readers",
+    "tests/test_recorded_egress.py::test_nobody_records_another_s_request",
+    "tests/test_recorded_egress.py::test_a_request_in_a_form_replay_refuses_is_not_recorded",
+    "tests/test_recorded_egress.py::test_both_readers_take_and_refuse_the_same_records"
+   ],
+   "residual_risk": "The two readers answered alike on 18,000 records made outside the suite and 600 in it; the pool they are drawn from is written by hand. The authority mediates cooperating code: an egress nobody records is not seen.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/recorded_egress.json: RE1 to RE38, RE41 and RE42"
+   ]
+  },
+  {
+   "id": "AUD-203",
+   "title": "The identity inventory, which says it holds every identity-bearing field, missed twelve, and no reader compared one of them, the judge a job's close names",
+   "severity": "P3",
+   "subsystem": "identity inventory, second reader",
+   "files": [
+    {
+     "path": "docs/identity_inventory.json",
+     "lines": "the twelve actions named below"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_job_judge, reconstruct_tasks"
+    },
+    {
+     "path": "tools/identity_inventory.py",
+     "lines": "the claim in its first line"
+    }
+   ],
+   "behavior": "docs/identity_inventory.json classifies who each durable action's fields name, because a sweep made by reading had missed two. Its actions are checked against the code; its fields were listed by reading. It said a read carries no identity, where request.actor is who it is attributed to, and a job's transition none, where lease_holder and closed_by name two. It had no entry for the agent an instance is of, whom a message reached, an escalation's answerer, the requester an egress decision repeats, the subjects of a policy's rules, an objective's assignees, a job's holder at enqueue, a task lease's holder or a proposal's source, and gave a decision's subject under a path no record has. closed_by names the verifier on whose verdict a worker closes its job, a copy of what the task's record says, and neither reader compared the two.",
+   "invariant": "Every field that names a principal is classified, and a copy of an identity agrees with its source: the inventory's own rules.",
+   "mechanism": "Completeness was checked for actions, which the code names, and not for fields, which only a record shows.",
+   "reproduction": "tests/test_every_action.py and tests/test_closed_by.py, failing at a808e18",
+   "observed": "Recorded by value over 23 of the substrate's test files on 21 December, from 22:37 to 22:40 UTC: 55 of the 56 actions, and the fields above, but for the three an honest record leaves empty, holding the name of an actor or of a registered principal. A job closed as judged by operator-1, who judged nothing, read clean.",
+   "expected": "Each field listed with its role; a close naming a judge with no such verdict noted.",
+   "correction": "The inventory lists them. tests/test_every_action.py writes one record of every durable action by its own writer and searches each payload for the names of whoever acts or is registered in its history, both ways: a field that holds one is listed, and a listed path is one a record carries. The second reader's task replay holds closed_by to the verdict given on the job's task since it was handed out. The scheduler is below the tasks and cannot.",
+   "regression_tests": [
+    "tests/test_every_action.py::test_every_field_that_names_a_principal_is_in_the_inventory",
+    "tests/test_every_action.py::test_every_field_the_inventory_names_is_one_a_record_carries",
+    "tests/test_every_action.py::test_there_is_a_record_of_every_durable_action",
+    "tests/test_closed_by.py::test_a_job_is_closed_on_nobody_elses_word"
+   ],
+   "residual_risk": "The search sees a field that holds a name in the one record written of each action, or of the composed demonstration's; one filled only elsewhere is not seen. What role a field plays is judged, not derived. A queue used without tasks whose jobs name a judge is noted too: no record there is the judge's.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/acting_readers.json: AR6 to AR11"
+   ]
+  },
+  {
+   "id": "AUD-204",
+   "title": "Four more records the second reader refuses were taken by the readers that act: an undo authorized by an escalation nobody raised, or answered only later, among them",
+   "severity": "P2",
+   "subsystem": "task projection, agent directory",
+   "files": [
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "_project, the compensation authorization and the executor's claim"
+    },
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "the agent.claim branch; escalation_from_record"
+    }
+   ],
+   "behavior": "After AUD-201, a record of each shape of each kind that 22 of the substrate's test files write, 251 records in all, was changed one field at a time and put to both readers. Of the records the inventory says change what anyone may do, the acting readers took four things the second one refuses. The task projection took a compensation authorized by an escalation the directory does not hold, passed over as one it could not say, and one recorded before the answer it cites, which consumes that answer when it comes. It took an empty executor as no claim. The directory took a claim whose value is prose, which claim() refuses, and an escalation with no id. And claim() itself wrote a claim with no id, or about a subject that is no text, which its own replay refuses: one such call, and nothing could load that history again.",
+   "invariant": "What the second reader refuses of a record that carries authority, the reader that acts on it refuses too, and its writer does not write.",
+   "mechanism": "Each acting reader was tested against the forgeries its author thought of, and compared with the second one only on histories both take.",
+   "reproduction": "tests/test_every_action.py and tests/test_agent_compensation.py, failing at a808e18",
+   "observed": "At a808e18, from 22:58 to 23:00 UTC on 21 December: 43,749 changed records, of which the acting reader took 2,388 the second one refuses. Those of AUD-201, AUD-202 and this finding aside, they are records no authority is read from without another check (captures of evidence, checkpoint anchors, reads, secret uses, messages, network results, re-executions and separate verifications), or leave out what the writer's default is. At 23:31 claim(claim_id=None) appended its record, and the directory refused the history from then on.",
+   "expected": "Refused by both.",
+   "correction": "The projection reads the directory up to the authorization's own position, and refuses one whose escalation it does not hold or that was answered after it. An empty executor is a claim. A claim's value is a digest, and an escalation has an id. claim(), escalate() and the egress authority's record() ask what their replay asks before anything is written. tests/test_every_action.py makes the comparison for each kind of record that carries authority, with the differences that are no hole written down, and why.",
+   "regression_tests": [
+    "tests/test_every_action.py::test_the_acting_reader_refuses_what_the_second_does",
+    "tests/test_agent_compensation.py::test_an_undo_is_authorized_by_an_answer_already_given",
+    "tests/test_agent_agents.py::test_claim_writes_nothing_its_replay_refuses",
+    "tests/test_agent_agents.py::test_escalate_writes_nothing_its_replay_refuses"
+   ],
+   "residual_risk": "One field at a time, over one record of each kind: a forgery of two fields that agree with each other, as the egress records needed (AUD-202), is looked for there alone. Three writers were asked for a record their replay refuses, not every one. The directory still takes a message whose body is no digest, or that answers one never sent, which send() refuses; it carries no authority. The same comparison found 962 records the second reader takes and an acting one refuses, malformed forms it does not restate; they are not closed by this pass.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/acting_readers.json: AR1 to AR5, AR12 and AR13"
+   ]
+  },
+  {
+   "id": "AUD-205",
+   "title": "The egress classifier called a site-local IPv6 address PUBLIC",
+   "severity": "P3",
+   "subsystem": "network authority",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "classify_address"
+    }
+   ],
+   "behavior": "A grant permits PUBLIC addresses only by default. fec0::/10, the site-local range that unique-local addresses replaced, is neither private nor link-local to the standard library, and is global to it, so the classifier called it PUBLIC: a grant for public addresses covered a request resolved into an inside network that still uses it. AUD-057's class; rated below it because the range has been deprecated since 2004.",
+   "invariant": "PUBLIC means globally reachable.",
+   "mechanism": "The interpreter names site-local by a flag of its own, which the classifier did not ask. Found writing the second reader's table of the registries, which has the range.",
+   "reproduction": "tests/test_egress_perimeter.py::test_an_address_is_classified_by_where_it_reaches[fec0::1-PRIVATE], failing at a808e18",
+   "observed": "PUBLIC on CPython 3.11.18, 3.12.3, 3.12.13 and 3.13.18, at 23:04 UTC on 21 December.",
+   "expected": "PRIVATE.",
+   "correction": "classify_address asks is_site_local. The second reader classes an address by its own table of the registries.",
+   "regression_tests": [
+    "tests/test_egress_perimeter.py::test_an_address_is_classified_by_where_it_reaches",
+    "tests/test_recorded_egress.py::test_both_readers_class_an_address_alike"
+   ],
+   "residual_risk": "The classes are the interpreter's flags in the authority and a written table in the second reader; where the registries change, the two may differ, and the difference is noted as a finding.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/recorded_egress.json: RE39, RE40"
+   ]
+  },
+  {
+   "id": "AUD-206",
+   "title": "A backslash in a host passed a wildcard egress grant, and the client that made the request went to another host",
+   "severity": "P1",
+   "subsystem": "network authority, second reader",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "parse_target"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_request_unread"
+    }
+   ],
+   "behavior": "An egress grant names its hosts, a name exactly or a wildcard over the names below one. parse_target takes the host urlsplit gives it, and asked only that there was one. urlsplit ends a host at a slash, a question mark or a hash sign. The URL standard and urllib3 end it at a backslash too. So https://evil.test\\.example.com/ is a name below example.com to the authority, which allowed it under a grant on *.example.com, and a request to evil.test from requests. The socket guard behind the decision compares names, and by then the client has resolved its own: where the grant accepts an unpinned address, the guard sees a public address on the port it authorized and lets it through. The record names a host nobody contacted. An encoded slash in a host is the same gap to any client that decodes it, as curl 7.80.0 to 7.83.0 did (CVE-2022-27780); curl 8.5.0 refuses both hosts. Rated P1: the scale puts a security-boundary violation at P0, and nothing here makes a request through this parse yet: outside its module only the fuzzer calls it, and live inference is not provisioned. A deployment that did, with a wildcard grant and requests, had no host allowlist.",
+   "invariant": "The destination an egress decision names is the one the request goes to, whichever client makes it.",
+   "mechanism": "parse_target says each refusal is a documented way past a check that reads the string differently from the client that will make the request, and refused the ones its author listed: userinfo, no host, no port, a bad port. What a host is made of was not asked. Found asking of the host what AUD-207 had just shown of the path.",
+   "reproduction": "tests/test_egress_perimeter.py::test_a_host_two_clients_read_apart_is_refused, failing at a808e18",
+   "observed": "At a808e18, on 21 December at 23:27 UTC, on loopback, localhost standing for a host the grant does not name: under a grant for *.example.com alone, with the guard on and the decision given to it, requests 2.34.2 (urllib3 2.7.0) sent the request for http://localhost\\.example.com/x to localhost, which answered it. The authority allowed all sixteen of the hosts the test names.",
+   "expected": "The URL refused, before any grant is asked.",
+   "correction": "A host is an address, or labels of ASCII letters, digits, hyphens and underscores, none of them empty, with at most one trailing dot. A name outside ASCII is written as the A-label it resolves by, since what a client makes of it depends on its version of IDNA. The second reader states the same rule for a recorded request, and the bound on a URL's length, which it had not.",
+   "regression_tests": [
+    "tests/test_egress_perimeter.py::test_a_host_two_clients_read_apart_is_refused",
+    "tests/test_egress_perimeter.py::test_a_url_the_parse_takes_has_one_host",
+    "tests/test_recorded_egress.py::test_a_forged_allowed_request_is_refused_by_both_readers",
+    "tests/test_recorded_egress.py::test_a_url_past_the_bound_is_refused_by_both_readers"
+   ],
+   "residual_risk": "A history in which such a request was recorded as allowed is refused from here on, as is one that names a host outside ASCII. A grant naming such a host still loads, and covers nothing. Nothing makes a caller send the URL it had judged: the authority mediates cooperating code, and the guard sees an address and a port.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/egress_perimeter.json: NP15 and NP16",
+    "tools/mutations/recorded_egress.json: RE38"
+   ]
+  },
+  {
+   "id": "AUD-207",
+   "title": "An escaped .. climbed out of the path an egress grant or a service contract names",
+   "severity": "P2",
+   "subsystem": "network authority, second reader",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "EgressGrant.covers_path, Service.permits"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_path_under"
+    }
+   ],
+   "behavior": "A grant's path prefix is matched by component, and a path with a .. in it is under no prefix, because /v1 is a parent of /v1/../admin. Only the two dots were looked for. /v1/%2e%2e/admin is the same path by RFC 3986. requests sends it as /v1/../admin, and the URL standard makes it /admin before anything is sent. It was a name like any other, so a grant on /v1 covered it, and so did a contract for GET /v1. So were a slash or a backslash escaped beside the dots, either escaped twice, a backslash written as one, and ..;, which Tomcat reads as .. once it has dropped the parameters. A test says a grant on /v1 must not be widened by an encoded traversal, and its four paths leave out the one that widens it.",
+   "invariant": "A path under a grant's prefix stays under it, however it is read.",
+   "mechanism": "The path was compared as written, which is the reading of the one party that does not serve it.",
+   "reproduction": "tests/test_egress_perimeter.py::test_a_path_that_climbs_on_some_reading_is_under_no_prefix, failing at a808e18",
+   "observed": "At a808e18, on 22 December at 02:42 UTC: of the seventeen paths the test names, a grant on /v1 and a contract for it each took the fifteen that are not written with a literal /../.",
+   "expected": "Refused by the grant, the contract and the second reader.",
+   "correction": "A path climbs if any segment is .. as written, or once its escapes are decoded until none is left, a backslash is read as a slash, and a segment's parameters are dropped. The second reader decodes with code of its own. A test resolves several hundred covered paths, made at random, with the standard library on each of those readings, and asks that each stays under its prefix.",
+   "regression_tests": [
+    "tests/test_egress_perimeter.py::test_a_path_that_climbs_on_some_reading_is_under_no_prefix",
+    "tests/test_egress_perimeter.py::test_a_covered_path_stays_under_its_prefix_however_it_is_read",
+    "tests/test_recorded_egress.py::test_a_path_that_climbs_is_covered_by_nothing"
+   ],
+   "residual_risk": "The readings are the ones named. A server with another, an overlong UTF-8 dot or a name cut at a null byte, is not covered. A grant with no path covers them all, as it says.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/egress_perimeter.json: NP17 to NP25",
+    "tools/mutations/recorded_egress.json: RE35"
+   ]
   }
  ]
 }

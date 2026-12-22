@@ -1585,7 +1585,8 @@ class Scheduler:
         # re-checks ownership from the record's own actor and the holder is
         # who the write path just checked. A different judging actor (the
         # verifier, on the governed path) is carried as a payload field: it
-        # is a fact about the decision, not the authority for the move.
+        # is a fact about the decision, not the authority for the move. The
+        # second reader holds it to the verdict it copies (AUD-203).
         who = actor or worker
         if failure is None:
             return self.transition(job_id=job_id, dst=JobState.SUCCEEDED,

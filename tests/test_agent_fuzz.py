@@ -185,6 +185,25 @@ def test_each_target_reaches_the_reader_named_for_it(fuzz, monkeypatch,
     assert calls, f"{fuzz.READERS[reader]!r}'s seed never reached {reader}"
 
 
+def test_the_matrix_row_counts_the_targets_and_the_cases_there_are(fuzz):
+    """R50's row says how many targets there are, twice, and how many cases CI
+    runs, twice. AUD-188 brought one of the four up to date: the row still
+    said 23 targets, of 45, and 2000 cases, of the 4000 CI had run since
+    D-2026-192."""
+    import re
+    rows = json.loads((ROOT / "docs" / "completion_matrix.json").read_text(
+        encoding="utf-8"))["rows"]
+    row, = [r for r in rows if r["id"] == "R50"]
+    workflow = (ROOT / ".github" / "workflows" /
+                "agent-substrate.yml").read_text(encoding="utf-8")
+    cases, = re.findall(
+        r"tools/fuzz_substrate\.py --cases (\d+)", workflow)
+    said = json.dumps(row)
+    assert re.findall(r"(\d+) targets", said) == [
+        str(len(fuzz._targets()))] * 2
+    assert re.findall(r"(\d+) cases in CI", said) == [cases] * 2
+
+
 # ---- the harness's own guarantees ---------------------------------------
 def test_a_refusal_is_not_a_finding(fuzz):
     """The distinction the whole harness rests on."""

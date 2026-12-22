@@ -27,8 +27,8 @@
     {
       "name": "V4_a_refused_call_spends_the_budget",
       "path": "agent_substrate/netauth.py",
-      "find": "            if sid and p.get(\"allowed\"):",
-      "replace": "            if sid:",
+      "find": "            if self._held_request(ev) and p[\"service_id\"]:",
+      "replace": "            self._held_request(ev)\n            if p[\"service_id\"]:",
       "rationale": "a mistake costs a task the calls it never made, and a caller that gets the path wrong once loses its whole budget"
     },
     {
@@ -83,8 +83,8 @@
     {
       "name": "V12_the_second_reader_does_not_count_the_budget",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    if not sid or not p.get(\"allowed\"):\n        return",
-      "replace": "    if True:\n        return",
+      "find": "    if not sid:\n        return\n    key = f\"{sid}/{task}\"",
+      "replace": "    if True:\n        return\n    key = f\"{sid}/{task}\"",
       "rationale": "the budget the scheduler believes is spent and the one the log shows stop being two numbers that can be compared"
     },
     {

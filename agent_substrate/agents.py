@@ -486,10 +486,16 @@ def escalation_from_record(rec: dict) -> Escalation:
             f"escalation record carries unknown fields {sorted(unknown)}; "
             "refusing to project an escalation this version does not fully "
             "understand")
-    # What escalate() refuses, refused on replay (AUD-181): options that are
-    # not a list of names, and fewer than two of them. tuple() made
-    # "approve" seven options, a dict its keys, and an answer was then
-    # checked against those.
+    # What escalate() refuses, refused on replay (AUD-181): a question that
+    # asks nothing, options that are not a list of names, and fewer than two
+    # of them. tuple() made "approve" seven options, a dict its keys, and an
+    # answer was then checked against those.
+    if not isinstance(rec.get("escalation_id"), str) or \
+            not rec["escalation_id"]:
+        raise EscalationError("escalation record names no escalation_id")
+    if not isinstance(rec.get("question"), str) or \
+            not rec["question"].strip():
+        raise EscalationError("escalation record asks nothing")
     options = rec.get("options", [])
     if not isinstance(options, (list, tuple)) or not all(
             isinstance(o, str) and o for o in options):
@@ -739,6 +745,14 @@ class AgentDirectory:
                     f"{p.get('role')!r}, which is no role this directory "
                     "knows") from None
             self.require(ev.actor, role, at_seq=ev.seq)
+            if not p["claim_id"] or not is_digest(p["value_digest"]):
+                # claim() refuses prose for a value: two claims are compared
+                # by digest, and resolve() read this one as a value nobody
+                # else could agree with (AUD-204).
+                raise ConflictError(
+                    f"seq {ev.seq}: claim {p['claim_id']!r} names its value "
+                    f"as {p['value_digest']!r}; a claim has a name, and "
+                    "names its value by digest")
             claim = Claim(claim_id=p["claim_id"], task_id=p["task_id"],
                           subject=p["subject"],
                           value_digest=p["value_digest"],
@@ -774,6 +788,31 @@ class AgentDirectory:
                     f"{ev.actor!r}; an escalation is attributed to whoever "
                     "raised it, and the payload may repeat that but not "
                     "establish it")
+            # RAISING A QUESTION IS NOT ANSWERING IT (AUD-201).
+            #
+            # The record has the fields an answer fills, and they were folded
+            # as written. One record, appended by an agent in its own name,
+            # raised ANSWERED with the answer it wanted and a person named as
+            # having given it, was that person's decision here -- past every
+            # check the answer branch below makes, because no answer was ever
+            # recorded -- and compensate() ran an external undo on it. An
+            # escalation is raised OPEN and unanswered, as escalate() writes
+            # it, and moves only by an answer or a withdrawal.
+            if (esc.state is not EscalationState.OPEN
+                    or esc.answer is not None or esc.answered_by is not None
+                    or esc.answer_reason or esc.answered_seq != -1):
+                raise EscalationError(
+                    f"seq {ev.seq}: escalation {esc.escalation_id!r} is "
+                    f"raised {esc.state.value}, answered {esc.answer!r} by "
+                    f"{esc.answered_by!r}; raising a question is not "
+                    "answering it, and a person answers in a record of "
+                    "their own")
+            if esc.raised_by not in self._identities:
+                raise EscalationError(
+                    f"seq {ev.seq}: escalation {esc.escalation_id!r} is "
+                    f"raised by {esc.raised_by!r}, which was never "
+                    "registered; an instance that is not in the log did not "
+                    "ask anything")
             if esc.escalation_id in self._escalations:
                 raise EscalationError(
                     f"seq {ev.seq}: escalation {esc.escalation_id!r} raised "
@@ -1150,6 +1189,12 @@ class AgentDirectory:
             raise ConflictError(
                 "a claim names its value by digest, so two claims can be "
                 "compared without comparing prose")
+        if not claim_id or not all(isinstance(v, str) for v in (
+                claim_id, task_id, subject)):
+            # Written, it left a history no directory could load (AUD-204).
+            raise ConflictError(
+                "a claim has a name, a task and a subject, each of them "
+                f"text; got {claim_id!r}, {task_id!r} and {subject!r}")
 
         def decide():
             self.require(by_instance, role)
@@ -1263,7 +1308,7 @@ class AgentDirectory:
         reported by :meth:`undelivered`, so "nobody was told" is a question
         with an answer.
         """
-        if not question.strip():
+        if not isinstance(question, str) or not question.strip():
             raise EscalationError("an escalation must ask something")
         if not isinstance(options, (list, tuple)) or not all(
                 isinstance(o, str) and o for o in options):
@@ -1281,6 +1326,9 @@ class AgentDirectory:
         esc = Escalation(escalation_id=escalation_id, task_id=task_id,
                          question=question, raised_by=raised_by,
                          options=opts)
+        # What replay refuses is refused before it is written: after, it is a
+        # record this directory can never be loaded past (AUD-204).
+        escalation_from_record(esc.to_record())
 
         def decide():
             self.get(raised_by)

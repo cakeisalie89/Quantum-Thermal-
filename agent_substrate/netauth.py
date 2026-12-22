@@ -43,6 +43,15 @@ right-anchored, and ``*.example.com`` covers strict subdomains WITHOUT
 covering the apex. Granting the apex and granting its subdomains are separate
 decisions, so making one is not silently making the other.
 
+A URL IS JUDGED AS EVERY CLIENT READS IT, OR REFUSED
+
+What is judged here is parsed again by whatever makes the request, and where
+two parsers part, the one judged was not the one made. A host is made of a
+name's characters, because a backslash inside it ends it for ``requests`` and
+not for ``urlsplit`` (AUD-206). A path that climbs once its escapes are
+decoded is under no prefix, because ``%2e%2e`` is ``..`` to most of what will
+read it (AUD-207).
+
 PORTS AND SCHEMES ARE EXPLICIT
 
 A URL with no port means the scheme's default port, which is a decision, so it
@@ -116,6 +125,11 @@ METHODS = SAFE_METHODS | MUTATING_METHODS
 MAX_HOST_LEN = 253
 MAX_URL_LEN = 8192
 
+#: What a host name is made of, lowercased. ``urlsplit`` hands back more: it
+#: ends a host at ``/``, ``?`` or ``#``, and leaves a backslash, a percent
+#: sign or a space inside one.
+HOST_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-_")
+
 #: A service registration larger than this is refused, for the same reason a
 #: policy document is bounded: a contract nobody can read is not a contract.
 MAX_SERVICE_OPERATIONS = 128
@@ -175,7 +189,9 @@ def classify_address(addr: str) -> AddressClass:
     means globally reachable. An address that is none of the classes above
     and still not global -- the shared address space 100.64.0.0/10, which
     carriers, clouds and overlay networks use inside their own perimeter --
-    is PRIVATE, as the classes say it is (AUD-057).
+    is PRIVATE, as the classes say it is (AUD-057). So is a site-local one,
+    fec0::/10, unique-local's deprecated predecessor, which no interpreter's
+    flags but its own call anything but global (AUD-205).
     """
     ip = ipaddress.ip_address(addr)
     mapped = getattr(ip, "ipv4_mapped", None)
@@ -187,7 +203,8 @@ def classify_address(addr: str) -> AddressClass:
         return AddressClass.LOOPBACK
     if ip.is_multicast:
         return AddressClass.SPECIAL
-    if ip.is_link_local or ip.is_private:
+    if ip.is_link_local or ip.is_private or \
+            getattr(ip, "is_site_local", False):
         return AddressClass.PRIVATE
     if ip.is_reserved:
         return AddressClass.SPECIAL
@@ -203,6 +220,30 @@ def _labels(host: str) -> tuple:
     same name to a resolver and different strings to a comparison.
     """
     return tuple(host.rstrip(".").lower().split("."))
+
+
+def _is_host_name(host: str) -> bool:
+    """Whether every client reads ``host`` as the one name (AUD-206): labels
+    of ASCII letters, digits, ``-`` and ``_``, none of them empty, and at most
+    one trailing dot. A name outside ASCII is whatever its client's version of
+    IDNA makes of it, so it is written as the A-label it resolves by."""
+    return all(label and HOST_CHARS.issuperset(label)
+               for label in host.removesuffix(".").split("."))
+
+
+def path_climbs(path: str) -> bool:
+    """Whether ``path`` has a ``..`` segment to anything likely to read it.
+
+    As it is written, and as a client or the far side reads it before it
+    routes: its escapes decoded, again while they nest; a backslash taken for
+    a slash; a segment's parameters, after a ``;``, dropped. ``%2e`` is ``.``
+    by RFC 3986, and ``requests`` sends it as one (AUD-207).
+    """
+    seen = ""
+    while path != seen:
+        seen, path = path, urllib.parse.unquote(path)
+    return any(part.partition(";")[0] == ".."
+               for part in path.replace("\\", "/").split("/"))
 
 
 def host_matches(pattern: str, host: str) -> bool:
@@ -284,6 +325,9 @@ def parse_target(url: str, *, method: str = "GET") -> Target:
       * ``https://example.com@evil.com/`` -- userinfo makes the AUTHORITY look
         like the allowed host to a careless reader while the connection goes
         to ``evil.com``;
+      * ``https://evil.com\\.example.com/`` -- a name under ``example.com``
+        here, and ``evil.com`` to ``requests``, which ends a host at a
+        backslash (AUD-206); so is any host with a character no name has;
       * a missing or empty host, so ``host_matches`` has nothing to match;
       * a non-integer or out-of-range port;
       * a scheme this module has no default port for and that was not given
@@ -343,10 +387,43 @@ def parse_target(url: str, *, method: str = "GET") -> Target:
         literal = host
     except ValueError:
         pass
+    if literal is None and not _is_host_name(host):
+        raise MalformedTarget(
+            f"host {host!r} is no name every client reads alike: a name is "
+            "letters, digits, '-' and '_' between single dots, and one "
+            "outside ASCII is written as the A-label it resolves by")
 
     path = parts.path or "/"
     return Target(scheme=scheme, host=host.lower(), port=int(port), path=path,
                   method=method, literal_address=literal)
+
+
+def target_from_record(rec) -> Target:
+    """A target read back from its record, or a refusal (AUD-202).
+
+    Parsed again from the URL its fields spell, and held to the record that
+    parse writes: a host, a port or a path in a form :func:`parse_target`
+    never gives is refused here rather than matched against a grant.
+    """
+    if not isinstance(rec, dict) or set(rec) != set(
+            Target.__dataclass_fields__):
+        raise MalformedTarget("target record does not carry the fields a "
+                              "target has")
+    scheme, host, port, path = (rec["scheme"], rec["host"], rec["port"],
+                                rec["path"])
+    if not all(isinstance(v, str) for v in (scheme, host, path)) or \
+            isinstance(port, bool) or not isinstance(port, int):
+        raise MalformedTarget("target record's fields are not a target's")
+    # A default port is left out, as the URL may have: spelt out, it would
+    # make a URL at MAX_URL_LEN one the parse refuses.
+    at = "" if DEFAULT_PORTS.get(scheme) == port else f":{port}"
+    name = f"[{host}]" if ":" in host else host
+    target = parse_target(f"{scheme}://{name}{at}{path}",
+                          method=rec["method"])
+    if digest(target.to_record()) != digest(rec):
+        raise MalformedTarget("target record is not in the form the parse "
+                              "writes one in")
+    return target
 
 
 def _normalise_hosts(hosts) -> tuple:
@@ -486,7 +563,7 @@ class Service:
                 target = PurePosixPath(path or "/")
             except (TypeError, ValueError):
                 continue
-            if ".." in target.parts:
+            if path_climbs(path or "/"):
                 continue
             if target == a or a in target.parents:
                 return ""
@@ -625,8 +702,10 @@ class EgressGrant:
         # reading, so both readings stay within the grant. ".." is the one
         # that climbs OUT, and PurePosixPath keeps it, which is why the
         # component-prefix test below is not sufficient on its own:
-        # "/v1" is genuinely among the parents of "/v1/../admin".
-        if ".." in target.parts:
+        # "/v1" is genuinely among the parents of "/v1/../admin". And it
+        # keeps "%2e%2e" as a name like any other, which it is to nothing
+        # that will read the path next (AUD-207).
+        if path_climbs(path or "/"):
             return False
         for allowed in self.paths:
             a = PurePosixPath(allowed)
@@ -834,6 +913,23 @@ class NetworkRequest:
                 "resolved_address": self.resolved_address}
 
 
+def request_from_record(rec) -> NetworkRequest:
+    """A request read back from its record, or a refusal (AUD-202)."""
+    if not isinstance(rec, dict) or set(rec) != set(
+            NetworkRequest.__dataclass_fields__):
+        raise NetworkError("request record does not carry the fields a "
+                           "request has")
+    for name in ("actor", "task_id", "tool_id"):
+        if not isinstance(rec[name], str) or not rec[name]:
+            raise NetworkError(f"request record's {name} is no non-empty str")
+    address = rec["resolved_address"]
+    if address is not None and not isinstance(address, str):
+        raise NetworkError("request record's resolved_address is no str")
+    return NetworkRequest(
+        actor=rec["actor"], task_id=rec["task_id"], tool_id=rec["tool_id"],
+        target=target_from_record(rec["target"]), resolved_address=address)
+
+
 @dataclass(frozen=True)
 class NetworkDecision:
     """Why egress was permitted or refused, in a form that outlives it."""
@@ -1023,11 +1119,12 @@ class NetworkAuthority(DecidedWriter):
         if ev.action == ACT_NET_REQUEST:
             # QUOTA IS COUNTED FROM THE LOG. A counter this object owned
             # would reset on restart, which is the one moment a task most
-            # needs its budget to be the one it had before.
+            # needs its budget to be the one it had before. And counted from
+            # records that spend it: an allowed request is decided again
+            # where it stands, not taken at its word (AUD-202).
             p = ev.payload
-            sid, task = p.get("service_id"), p.get("task_id")
-            if sid and p.get("allowed"):
-                key = (sid, task)
+            if self._held_request(ev) and p["service_id"]:
+                key = (p["service_id"], p["task_id"])
                 self._service_calls[key] = self._service_calls.get(key, 0) + 1
             self._at_seq = ev.seq
             return True
@@ -1108,6 +1205,77 @@ class NetworkAuthority(DecidedWriter):
         if why is not None:
             raise NetworkError(why)
         return False
+
+    def _held_request(self, ev) -> bool:
+        """Whether a recorded request was a call: True for an allowed one,
+        False for a refusal, and a raise for a record :meth:`record` would
+        not have written (AUD-202).
+
+        ``record`` decides under the lock and writes what it decided. A
+        record appended around it was folded as it came: anybody's, in
+        anybody's name, for a host its grant never covered or a task other
+        than the one that asked, and it spent that task's budget.
+        """
+        p = ev.payload
+        req, dec = p.get("request"), p.get("decision")
+        allowed = p.get("allowed")
+        if not isinstance(req, dict) or not isinstance(dec, dict) or \
+                not isinstance(allowed, bool):
+            raise NetworkError(
+                f"seq {ev.seq}: an egress record carries no request, no "
+                "decision, or does not say whether it was allowed")
+        if set(p) != {"request", "decision", "service_id", "task_id",
+                      "allowed"}:
+            raise NetworkError(
+                f"seq {ev.seq}: an egress record carries {sorted(p)}, which "
+                "are not the fields record() writes")
+        if req.get("actor") != ev.actor:
+            raise NetworkError(
+                f"seq {ev.seq}: an egress request by {req.get('actor')!r} "
+                f"was appended by {ev.actor!r}; a request is recorded by "
+                "whoever makes it")
+        if not ev.target == p.get("task_id") == req.get("task_id"):
+            raise NetworkError(
+                f"seq {ev.seq}: an egress request made for task "
+                f"{req.get('task_id')!r} is recorded under "
+                f"{p.get('task_id')!r}; a call is spent by the task it was "
+                "made for")
+        if dec.get("allowed") is not allowed or \
+                dec.get("service_id") != p.get("service_id") or \
+                digest(dec.get("request")) != digest(req):
+            raise NetworkError(
+                f"seq {ev.seq}: the decision recorded with an egress request "
+                "is not the decision on it")
+        if not allowed:
+            return False                    # a refusal spends nothing
+        gid = dec.get("grant_id")
+        if not isinstance(gid, str):
+            raise NetworkError(f"seq {ev.seq}: an allowed egress request "
+                               "names no grant")
+        here, self._at_seq = self._at_seq, ev.seq
+        try:
+            fresh = self._decide(request_from_record(req), grant_id=gid)
+        except NetworkError as exc:
+            raise NetworkError(f"seq {ev.seq}: {exc}") from exc
+        finally:
+            self._at_seq = here
+        if not fresh.allowed:
+            raise NetworkError(
+                f"seq {ev.seq}: an egress request is recorded as allowed, "
+                f"and it is not: {fresh.reason}")
+        # The reason is prose, and may be worded otherwise by another
+        # version; every other field is what the grant and the contract give.
+        held = fresh.to_record()
+        other = sorted(k for k in held.keys() | dec.keys()
+                       if k != "reason" and (
+                           k not in held or k not in dec
+                           or digest(held[k]) != digest(dec[k])))
+        if other:
+            raise NetworkError(
+                f"seq {ev.seq}: an allowed egress request states "
+                f"{', '.join(other)} other than its grant and its contract "
+                "give")
+        return True
 
     # ---- service reads -------------------------------------------------
     def service_for(self, host: str) -> "Service | None":
@@ -1469,7 +1637,8 @@ class NetworkAuthority(DecidedWriter):
                            f"{list(g.methods)}, not {t.method!r}{extra}")
         if not g.covers_path(t.path):
             return False, (f"egress grant {gid!r} does not cover path "
-                           f"{t.path!r}; its prefixes are {list(g.paths)}")
+                           f"{t.path!r}; its prefixes are {list(g.paths)}, "
+                           "and a path that climbs is under none")
         addr = req.resolved_address or t.literal_address
         if addr is None:
             # AN ABSENT RESOLUTION IS NOT A SATISFIED PIN.
@@ -1521,7 +1690,23 @@ class NetworkAuthority(DecidedWriter):
         Records identity and destination, never payloads or headers: an audit
         trail that carries request bodies is a second copy of every secret the
         request contained.
+
+        By whoever makes the request, about the request it is given: a record
+        in another's name, or carrying the decision on another request, is
+        one no replay takes, so it is refused before it is written (AUD-202).
         """
+        if actor != req.actor:
+            raise NetworkError(
+                f"{actor!r} may not record the egress request of "
+                f"{req.actor!r}; a request is recorded by whoever makes it")
+        if decision.request != req.to_record():
+            raise NetworkError(
+                "the decision given is on another request than the one it "
+                "would be recorded with")
+        if decision.allowed:
+            # A Target made by hand may hold what no parse gives, and replay
+            # refuses it: refused first, or this history loads no more.
+            request_from_record(req.to_record())
         if self.log is None:
             return decision
         recorded: dict = {}
@@ -1546,8 +1731,7 @@ class NetworkAuthority(DecidedWriter):
                 finally:
                     if self._position_pinned:
                         self._at_seq = saved
-                if not fresh.allowed:
-                    final = fresh
+                final = fresh
             recorded["decision"] = final
             return {"actor": actor, "action": ACT_NET_REQUEST,
                     "target": req.task_id,

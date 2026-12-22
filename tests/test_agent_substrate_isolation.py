@@ -322,6 +322,14 @@ ALLOWED_IMPORTERS = {
     # decision read by their digests, in the form their writers write,
     # by the stores, the second reader and the audit index.
     "tests/test_documents_by_digest.py",
+    # AUD-202, AUD-205: a recorded egress request held by both readers to
+    # its writer, its decision and its grant.
+    "tests/test_recorded_egress.py",
+    # AUD-203, AUD-204: one record of every durable action, whose names it
+    # carries, and what each of its two readers refuses of it.
+    "tests/test_every_action.py",
+    # AUD-203: the judge a job's close names, held to the task's verdicts.
+    "tests/test_closed_by.py",
 }
 
 #: THE FILE SET THIS CHECK ASKS ABOUT, and why it is not "tracked".

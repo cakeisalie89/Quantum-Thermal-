@@ -175,7 +175,7 @@
     {
       "name": "G15_disagreeing_executor_claim_accepted",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "                if claimed_by and claimed_by != task.executed_by:",
+      "find": "                if claimed_by is not None and \\\n                        claimed_by != task.executed_by:",
       "replace": "                if False:",
       "rationale": "a transition may name an executor the execution record contradicts, and nothing reports the disagreement"
     },
@@ -189,7 +189,7 @@
     {
       "name": "G17_a_task_with_no_execution_record_may_name_its_executor",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "                if claimed_by and claimed_by != task.executed_by:",
+      "find": "                if claimed_by is not None and \\\n                        claimed_by != task.executed_by:",
       "replace": "                if (claimed_by and task.executed_by\n                        and claimed_by != task.executed_by):",
       "rationale": "restores the half the first fix left open: omit the execution record and the claim is unopposed, so one actor completes and verifies its own work"
     },

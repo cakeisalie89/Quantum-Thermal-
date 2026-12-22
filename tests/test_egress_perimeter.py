@@ -24,12 +24,22 @@ No test here makes a connection. Where the socket guard is exercised, the
 name resolves to the address under test and ``socket.socket.connect`` is
 replaced before the guard keeps it as the original: a connection the guard
 lets through is recorded, not made.
+
+AUD-206, AUD-207. The URL judged is parsed again by whatever makes the
+request. A backslash inside a host ends it for ``requests`` and stays in it
+for ``urlsplit``, so a wildcard grant covered a request to another host; and
+an escaped ``..`` was a name like any other, so a grant on ``/v1`` covered
+``/v1/%2e%2e/admin``.
 """
 from __future__ import annotations
 
+import posixpath
+import random
+import re
 import socket
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
@@ -37,13 +47,14 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate import reconstruct as RC  # noqa: E402
 from agent_substrate import roles as R  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.netauth import (  # noqa: E402
     ACT_NET_GRANT, ACT_SERVICE_REGISTER, AddressClass, EgressGrant,
-    GuardedConnection, NetworkAuthority, NetworkError, NetworkRequest,
-    ServiceOperation, classify_address, grant, parse_target, service,
-    socket_guard)
+    GuardedConnection, MalformedTarget, NetworkAuthority, NetworkError,
+    NetworkRequest, ServiceOperation, classify_address, grant, parse_target,
+    service, socket_guard)
 from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
 
 ACTOR, TASK, TOOL = "worker", "t1", "tool"
@@ -68,6 +79,9 @@ HOST = "api.example.org"
     ("127.0.0.1", "LOOPBACK"),
     ("10.0.0.1", "PRIVATE"),
     ("0.0.0.0", "SPECIAL"),
+    ("fec0::1", "PRIVATE"),                 # AUD-205: site-local
+    ("feff:ffff::1", "PRIVATE"),
+    ("2606:2800:220:1::1", "PUBLIC"),
 ])
 def test_an_address_is_classified_by_where_it_reaches(addr, cls):
     assert classify_address(addr).value == cls
@@ -316,3 +330,129 @@ def test_one_host_one_contract_holds_with_no_role_registry(tmp_path):
     local.register_service(_svc(), actor="anyone")
     with pytest.raises(NetworkError, match="decided by one contract"):
         local.register_service(_svc(sid="aa"), actor="anyone")
+
+
+# -------------------------------- AUD-206, AUD-207: one URL, two readings
+def _allowed(url, **over):
+    """Whether an authority whose one grant is on ``*.allowed.test``, under
+    ``/v1``, allows a request to ``url``."""
+    kw = dict(grant_id="g", subject=ACTOR, task_id=TASK, tool_id=TOOL,
+              schemes=("https",), hosts=("*.allowed.test",), ports=(443,),
+              methods=("GET",), paths=("/v1",))
+    a = NetworkAuthority(None)
+    a.issue(grant(**{**kw, **over}), actor="owner")
+    return a.authorize(NetworkRequest(actor=ACTOR, task_id=TASK, tool_id=TOOL,
+                                      target=parse_target(url))).allowed
+
+
+#: To ``urlsplit`` each is a name below allowed.test. requests ends the first
+#: at its backslash, as the URL standard does, and goes to evil.test; curl
+#: 7.80.0 to 7.83.0 decoded the second and did the same (CVE-2022-27780). No
+#: resolver holds the rest, and what a client makes of one is the client's.
+APART = ["evil.test\\.allowed.test", "evil.test%2f.allowed.test",
+         "evil.test%5c.allowed.test", "evil.test%23.allowed.test",
+         "evil.test%00.allowed.test", "evil.test\x00.allowed.test",
+         "evil.test .allowed.test", "evil.test;.allowed.test",
+         "evil.test,.allowed.test", "evil.test|.allowed.test",
+         "evil.test\x7f.allowed.test", ".allowed.test", "a..allowed.test",
+         "a.allowed.test..", "\u00e4.allowed.test",
+         "evil.test\uff3c.allowed.test"]
+
+
+@pytest.mark.parametrize("host", APART)
+def test_a_host_two_clients_read_apart_is_refused(host):
+    with pytest.raises(MalformedTarget, match="no name every client reads"):
+        _allowed(f"https://{host}/v1")
+
+
+@pytest.mark.parametrize("host", ["a.allowed.test", "A-1_b.Allowed.TEST.",
+                                  "xn--4ca.allowed.test"])
+def test_control_a_host_name_is_taken(host):
+    assert _allowed(f"https://{host}/v1")
+
+
+@pytest.mark.parametrize("host", ["10.0.0.7", "[::1]", "[fe80::1%25eth0]"])
+def test_control_an_address_is_no_name_and_is_taken(host):
+    assert parse_target(f"https://{host}/v1").literal_address
+
+
+def test_a_url_the_parse_takes_has_one_host():
+    """Read again by a client that ends a host where RFC 3986 and the URL
+    standard between them do, and by one that decodes it first."""
+    rng, taken = random.Random(206), 0
+    parts = ["evil.test", "a", "allowed", "test", ".", ".", ".", "\\", "%2f",
+             "%5C", "%", " ", "@", ":", "#", "?", "/", ";", "-", "_", "\t",
+             "\u3002", "\uff0f", "[", "]", "443"]
+    for _ in range(4000):
+        host = "".join(rng.choices(parts, k=rng.randint(1, 5)))
+        url = f"https://{host}.allowed.test/v1"
+        try:
+            target = parse_target(url)
+        except MalformedTarget:
+            continue
+        taken += 1
+        for read in (url, unquote(url)):
+            there = re.match(r"https://([^\\/?#]*)",
+                             read.replace("\t", "")).group(1)
+            assert there.lower().split(":")[0] == target.host, (url, target)
+    assert taken > 300, taken
+
+
+#: Under /v1 as written, and above it to something: once decoded, as RFC 3986
+#: has %2e and requests sends it, or as nginx reads %2F; decoded twice; with
+#: a backslash for a slash, as browsers read one; or with a segment's
+#: parameters dropped, as Tomcat drops them.
+CLIMBS = ["/v1/../admin", "/v1/..", "/v1/%2e%2e/admin", "/v1/%2E%2e/admin",
+          "/v1/.%2e/admin", "/v1/%2e./admin", "/v1/x/%2e%2e/%2e%2e/admin",
+          "/v1/..%2fadmin", "/v1/x%2F..%2f..%2fadmin", "/v1/%252e%252e/admin",
+          "/v1/%25252e%25252e%25252fadmin", "/v1/..\\admin",
+          "/v1/x\\..\\..\\admin", "/v1/%5c..%5cadmin", "/v1/..;/admin",
+          "/v1/..;a=b/admin", "/v1/..%3b/admin"]
+STAYS = ["/v1", "/v1/", "/v1/x", "/v1/%2e/x", "/v1/a%20b", "/v1/.../x",
+         "/v1/..x/y", "/v1/x..", "/v1/a;b=..", "/v1/50%25", "/v1/%zz",
+         "/v1/x%2fy", "/v1/%E4%BD%A0", "/v1/x%", "/v1/%2"]
+
+
+def _under(path) -> tuple:
+    """What a grant on /v1, a contract for it and the second reader say."""
+    g = grant(grant_id="g", subject=ACTOR, task_id=TASK, tool_id=TOOL,
+              schemes=("https",), hosts=(HOST,), ports=(443,),
+              methods=("GET",), paths=("/v1",))
+    s = service(service_id="s", hosts=(HOST,), quota_per_task=1,
+                operations=(ServiceOperation("GET", "/v1"),))
+    return (g.covers_path(path), not s.permits("GET", path),
+            RC._sub_path_under("/v1", path))
+
+
+@pytest.mark.parametrize("path", CLIMBS)
+def test_a_path_that_climbs_on_some_reading_is_under_no_prefix(path):
+    assert _under(path) == (False, False, False)
+    assert not _allowed(f"https://a.allowed.test{path}")
+
+
+@pytest.mark.parametrize("path", STAYS)
+def test_control_a_path_that_climbs_on_none_is_under_its_prefix(path):
+    assert _under(path) == (True, True, True)
+
+
+def test_a_covered_path_stays_under_its_prefix_however_it_is_read():
+    """Each way of reading it resolved by the standard library, which the
+    rule does not ask; and the three that match paths agree on every one."""
+    rng, covered = random.Random(207), 0
+    parts = ["/", "/", "/", "..", ".", "%2e", "%2E", "%2f", "%5c", "%25",
+             "2e", "25", "\\", ";", "%3b", "x", "v1", "%", "%c0%ae"]
+    for _ in range(6000):
+        path = "/v1" + "".join(rng.choices(parts, k=rng.randint(1, 8)))
+        said = _under(path)
+        assert len(set(said)) == 1, (path, said)
+        if not said[0]:
+            continue
+        covered += 1
+        for _ in range(9):                  # 8 parts nest no deeper
+            for read in (path, path.replace("\\", "/")):
+                for seen in (read, re.sub(r";[^/]*", "", read)):
+                    there = posixpath.normpath(seen)
+                    assert there == "/v1" or there.startswith("/v1/"), (
+                        path, there)
+            path = unquote(path)
+    assert covered > 300, covered

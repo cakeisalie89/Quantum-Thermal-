@@ -1346,6 +1346,92 @@ def test_replay_refuses_an_escalation_raised_in_somebody_elses_name(
         AgentDirectory(log).load()
 
 
+ALREADY_ANSWERED = {
+    "answered by a person who said nothing": dict(
+        state="ANSWERED", answer="yes", answered_by="H",
+        answer_reason="go ahead", answered_seq=3),
+    "in the state alone": dict(state="ANSWERED"),
+    "withdrawn": dict(state="WITHDRAWN"),
+    "in the answer alone": dict(answer="yes"),
+    "in the answerer alone": dict(answered_by="H"),
+    "in the reason alone": dict(answer_reason="go ahead"),
+    "in the position alone": dict(answered_seq=3),
+}
+
+
+@pytest.mark.parametrize("how", ALREADY_ANSWERED)
+def test_replay_refuses_an_escalation_raised_already_answered(tmp_path, how):
+    """AUD-201. No arrangement of roles substitutes for a person, and one
+    record did: raised in the agent's own name, already ANSWERED, with a
+    person named as the answerer. Every check on an answer is in the branch
+    that reads one, and none was recorded. Both readers are asked; only the
+    second refused it."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    log, _ = _abh(tmp_path)
+    log.append(actor="A", action=ACT_ESCALATION, target="t1",
+               payload={"escalation": _esc_record(raised_by="A",
+                                                  **ALREADY_ANSWERED[how])})
+    with pytest.raises(EscalationError,
+                       match="raising a question is not answering it"):
+        AgentDirectory(log).load()
+    found = reconstruct_subsystems(log)
+    assert any("not answering it" in a or "already carrying an answer" in a
+               for a in found.anomalies), found.anomalies
+    assert not found.escalations
+
+
+@pytest.mark.parametrize("over,actor,why,noted", [
+    (dict(raised_by="ghost"), "ghost", "was never registered",
+     "this log never registered"),
+    (dict(question="  "), "A", "asks nothing", "asks nothing"),
+    (dict(question=None), "A", "asks nothing", "asks nothing"),
+])
+def test_replay_refuses_an_escalation_escalate_would_not_raise(
+        tmp_path, over, actor, why, noted):
+    """AUD-201. What escalate() refuses of the raiser and the question."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    log, d = _abh(tmp_path)
+    log.append(actor=actor, action=ACT_ESCALATION, target="t1",
+               payload={"escalation": _esc_record(
+                   **{"raised_by": "A", **over})})
+    with pytest.raises(EscalationError, match=why):
+        AgentDirectory(log).load()
+    found = reconstruct_subsystems(log).anomalies
+    assert any(noted in a for a in found), found
+
+
+@pytest.mark.parametrize("over", [
+    dict(escalation_id=""), dict(escalation_id=None), dict(escalation_id=7),
+    dict(question=7), dict(question=" ")])
+def test_escalate_writes_nothing_its_replay_refuses(tmp_path, over):
+    """AUD-204. The record would be in the log for good, and no directory
+    could load past it."""
+    log, d = _abh(tmp_path)
+    before = len(log.read())
+    with pytest.raises(EscalationError):
+        d.escalate(**{"escalation_id": "e1", "task_id": "t1",
+                      "question": "widen it?", "raised_by": "A",
+                      "options": ("yes", "no"), **over})
+    assert len(log.read()) == before
+    AgentDirectory(log).load()
+
+
+@pytest.mark.parametrize("over", [
+    dict(claim_id=""), dict(claim_id=None), dict(subject=7),
+    dict(subject=None), dict(value_digest="the answer is 42")])
+def test_claim_writes_nothing_its_replay_refuses(tmp_path, over):
+    """AUD-204. It wrote a claim with no id, and one about no text, and
+    left a history nothing could load."""
+    log, d = _abh(tmp_path)
+    before = len(log.read())
+    with pytest.raises(ConflictError):
+        d.claim(**{"claim_id": "c1", "task_id": "t1", "subject": "answer",
+                   "value_digest": "a" * 64, "by_instance": "A",
+                   "role": AgentRole.PROPOSER, **over})
+    assert len(log.read()) == before
+    AgentDirectory(log).load()
+
+
 def test_an_escalation_raised_by_its_own_actor_still_replays(tmp_path):
     """Anti-vacuity: the ordinary path is untouched."""
     log, d = _abh(tmp_path)

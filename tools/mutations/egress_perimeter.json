@@ -1,6 +1,6 @@
 {
  "title": "The egress perimeter: what an address is, who may contract a host, and a malformed record refused in the reducer's own words",
- "note": "AUD-057 to AUD-059. An address is classified as what a connection to it reaches, and PUBLIC means globally reachable (NP1, NP2). A contract for a host is put in force only by an egress issuer over every host it claims, and one host is decided by one contract, in the primary (NP3 to NP8) and the second reader (NP9 to NP11). The reducer refuses a malformed grant, revocation or service record in its own words (NP12 to NP14). tests/test_egress_perimeter.py holds each.",
+ "note": "AUD-057 to AUD-059, AUD-206 and AUD-207. An address is classified as what a connection to it reaches, and PUBLIC means globally reachable (NP1, NP2). A contract for a host is put in force only by an egress issuer over every host it claims, and one host is decided by one contract, in the primary (NP3 to NP8) and the second reader (NP9 to NP11). The reducer refuses a malformed grant, revocation or service record in its own words (NP12 to NP14). A URL's host is a name every client reads as one (NP15, NP16), and a path that climbs on any common reading is under no prefix, in the authority (NP17 to NP21) and the second reader (NP22 to NP25). tests/test_egress_perimeter.py holds each.",
  "suites": [
   "tests/test_egress_perimeter.py"
  ],
@@ -102,6 +102,83 @@
    "find": "            if not isinstance(rec, dict):\n                # in this reducer's own words, not a KeyError (AUD-058)\n",
    "replace": "            if False:\n                # in this reducer's own words, not a KeyError (AUD-058)\n",
    "rationale": "a service record carrying no service is refused without its position, by the record builder's words"
+  },
+  {
+   "name": "NP15_a_host_is_whatever_urlsplit_hands_back",
+   "path": "agent_substrate/netauth.py",
+   "find": "    if literal is None and not _is_host_name(host):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-206. a grant on *.allowed.test covers a URL requests sends to evil.test"
+  },
+  {
+   "name": "NP16_an_empty_label_is_a_name",
+   "path": "agent_substrate/netauth.py",
+   "find": "    return all(label and HOST_CHARS.issuperset(label)\n",
+   "replace": "    return all(HOST_CHARS.issuperset(label)\n",
+   "rationale": ".allowed.test is below the wildcard, and is its apex to a client that drops the dot"
+  },
+  {
+   "name": "NP17_a_grant_s_path_is_asked_as_written",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if path_climbs(path or \"/\"):\n            return False\n",
+   "replace": "        if \"..\" in target.parts:\n            return False\n",
+   "rationale": "AUD-207. a grant on /v1 covers /v1/%2e%2e/admin, as it did"
+  },
+  {
+   "name": "NP18_a_contract_s_path_is_asked_as_written",
+   "path": "agent_substrate/netauth.py",
+   "find": "            if path_climbs(path or \"/\"):\n                continue\n",
+   "replace": "            if \"..\" in target.parts:\n                continue\n",
+   "rationale": "AUD-207. a contract for GET /v1 takes /v1/%2e%2e/admin, as it did"
+  },
+  {
+   "name": "NP19_a_path_is_decoded_once",
+   "path": "agent_substrate/netauth.py",
+   "find": "    while path != seen:\n        seen, path = path, urllib.parse.unquote(path)\n",
+   "replace": "    path = urllib.parse.unquote(path)\n",
+   "rationale": "%252e%252e climbs past the second thing that decodes it"
+  },
+  {
+   "name": "NP20_a_backslash_is_no_slash",
+   "path": "agent_substrate/netauth.py",
+   "find": "               for part in path.replace(\"\\\\\", \"/\").split(\"/\"))\n",
+   "replace": "               for part in path.split(\"/\"))\n",
+   "rationale": "a browser and IIS read a backslash as a slash"
+  },
+  {
+   "name": "NP21_a_segment_s_parameters_are_its_name",
+   "path": "agent_substrate/netauth.py",
+   "find": "    return any(part.partition(\";\")[0] == \"..\"\n",
+   "replace": "    return any(part == \"..\"\n",
+   "rationale": "Tomcat drops what follows the semicolon, and climbs"
+  },
+  {
+   "name": "NP22_the_second_reader_decodes_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    seen = \"\"\n    while path != seen:\n        seen, (head, *rest) = path, path.split(\"%\")\n",
+   "replace": "    seen = path\n    while path != seen:\n        seen, (head, *rest) = path, path.split(\"%\")\n",
+   "rationale": "the second reader covers what the authority refuses"
+  },
+  {
+   "name": "NP23_the_second_reader_decodes_once",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    seen = \"\"\n    while path != seen:\n        seen, (head, *rest) = path, path.split(\"%\")\n",
+   "replace": "    for _ in (1,):\n        head, *rest = path.split(\"%\")\n",
+   "rationale": "the second reader covers a path escaped twice"
+  },
+  {
+   "name": "NP24_the_second_reader_s_backslash_is_no_slash",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "               for x in path.replace(\"\\\\\", \"/\").split(\"/\"))\n",
+   "replace": "               for x in path.split(\"/\"))\n",
+   "rationale": "the second reader covers a path a backslash climbs out of"
+  },
+  {
+   "name": "NP25_the_second_reader_keeps_a_segment_s_parameters",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return any(x.split(\";\")[0] == \"..\"\n",
+   "replace": "    return any(x == \"..\"\n",
+   "rationale": "the second reader covers a path that climbs once its parameters go"
   }
  ]
 }

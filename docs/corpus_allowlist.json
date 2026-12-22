@@ -2,11 +2,11 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "132ae6e52f5bd32ff6581126a352706c37696ff5527b125b0f86391ef293e10b",
+  "entries_digest": "72e22da1623d0fd423a3f8b4c4332cf5c602caeaee393dd7ca10d2e4b24630e3",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
-      "sha256": "52d6d1bf76650030839b4962bb9ba0bc29f1c792ce53321c4953a4db00ac3d00"
+      "sha256": "1463d805141bb5a6107348e021bd04e8eb09f562aa2d2d9b6d0afb97595b80df"
     },
     {
       "path": "ARCHITECTURE.md",
@@ -26,7 +26,7 @@
     },
     {
       "path": "HARNESS_STATUS.md",
-      "sha256": "57f7d04b4ac5d487cbd05e42cf8deb273ef8a96cf2fc991d0a87a418076fb213"
+      "sha256": "599bbc991da00213261cb6dadf81cdb264377b5cab1917e9108e3f81f7c4c9e1"
     },
     {
       "path": "HDF5_DATA_MODEL.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "08314acf497940e7c4ac6d075603bc71b190173d9a4c7c5a8d9f965f769eec15"
+      "sha256": "962c570a1a46b8fa43d4c3ac7ff1d2b44e74a18754431ae988f306976f03721d"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "e8017f7ce87f1b1c8aa0794dc1007946251ab6d13e59134ad77fd65b194ad9e8"
+      "sha256": "7ae151d11c46ec9ff180f1c1b883b594b7b2d54d55ca62153477871c281090c0"
     },
     {
       "path": "docs/formal/README.md",

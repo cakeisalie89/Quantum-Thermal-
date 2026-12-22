@@ -45,6 +45,11 @@
           "replay": "EscalationError unless raised_by == ev.actor",
           "regression_test": "test_replay_refuses_an_escalation_raised_in_somebody_elses_name",
           "note": "D-2026-11. The raiser may not answer, so a forged raiser also denies the named party the ability to answer"
+        },
+        {
+          "name": "escalation.answered_by",
+          "role": "SUBJECT",
+          "note": "who answered: nobody, in the record that raises the question. Both readers refuse one that names somebody (AUD-201); the answer is agent.escalation.answer's"
         }
       ],
       "note": "",
@@ -86,6 +91,11 @@
           "name": "message.recipient_agent",
           "role": "RECIPIENT",
           "note": "who it is addressed to; legitimately not the actor, and part of what message_id names"
+        },
+        {
+          "name": "message.delivered_to",
+          "role": "RECIPIENT",
+          "note": "the instances a message reached; send() writes it empty, and nothing reads it back as delivery"
         }
       ],
       "note": "Independently reconstructed as of follow-up A (tranche 4): _sub_message restates the primary's sender binding and redelivery immutability, and adds what send() refuses and replay did not ask -- a body carried as a digest, a bounded subject, a reply to a message that was sent.",
@@ -109,6 +119,11 @@
           "name": "identity.instance_id",
           "role": "SUBJECT",
           "note": "the principal being admitted, never the registrar"
+        },
+        {
+          "name": "identity.agent_id",
+          "role": "SUBJECT",
+          "note": "the software the principal is an instance of: two instances of one agent are not independent of each other"
         }
       ],
       "note": "",
@@ -236,9 +251,12 @@
       "independent_reader": "YES",
       "fields": [
         {
-          "name": "-",
-          "role": "NONE",
-          "note": "the READER is ev.actor; the payload names paths and digests"
+          "name": "request.actor",
+          "role": "ACTOR",
+          "write_path": "GovernedReader._entry appends with actor=request.actor",
+          "replay": "_sub_file_read notes request.actor != ev.actor; no reducer folds a read",
+          "regression_test": "test_a_governed_read_its_writer_could_not_have_recorded",
+          "note": "the reader, whose capability is what permitted the read"
         }
       ],
       "note": "Independently reconstructed as of follow-up A (tranche 4): _sub_file_read requires an allowed read to cite a capability this log issued, live at that seq, held by the reader, for READ_PATHS, confined to the request's task and covering root/resource -- and a refused read to carry no result.",
@@ -333,8 +351,16 @@
       "fields": [
         {
           "name": "request.actor",
-          "role": "SUBJECT",
-          "note": "the requester, checked against the grant's subject by _covers rather than trusted as the writer"
+          "role": "ACTOR",
+          "write_path": "record() refuses an actor other than request.actor",
+          "replay": "NetworkError unless request.actor == ev.actor; _sub_egress_use notes it too",
+          "regression_test": "test_a_request_appended_by_another_actor_is_refused",
+          "note": "the requester, whose grant is what permitted the call (AUD-202)"
+        },
+        {
+          "name": "decision.request.actor",
+          "role": "DIAGNOSTIC_DUPLICATE",
+          "note": "the request the decision is on, held equal to the request whole by both readers (AUD-202)"
         }
       ],
       "note": "",
@@ -377,7 +403,7 @@
       "independent_reader": "YES",
       "fields": [
         {
-          "name": "decision.subject",
+          "name": "decision.request.subject",
           "role": "SUBJECT",
           "note": "who the decision was about; the DECIDER is the policy engine and the writer is ev.actor"
         }
@@ -392,9 +418,9 @@
       "independent_reader": "YES",
       "fields": [
         {
-          "name": "-",
-          "role": "NONE",
-          "note": "the document and its digest"
+          "name": "document.rules.subjects",
+          "role": "SUBJECT",
+          "note": "who each rule applies to, by name or '*'; the PUBLISHER is ev.actor, who must own the policy"
         }
       ],
       "note": "",
@@ -481,6 +507,11 @@
           "replay": "refused unless job.submitter == ev.actor",
           "regression_test": "test_a_job_naming_a_submitter_it_is_not_is_refused",
           "note": "compared to ev.actor in the reducer; the write path binds them"
+        },
+        {
+          "name": "job.lease_holder",
+          "role": "SUBJECT",
+          "note": "who holds the job: nobody, when it is enqueued. Both readers refuse one that names somebody"
         }
       ],
       "note": "",
@@ -523,9 +554,14 @@
       "independent_reader": "YES",
       "fields": [
         {
-          "name": "-",
-          "role": "NONE",
-          "note": "ownership is decided from ev.actor against the lease holder (D-2026-01); lease_holder in the payload may only be SET on the hand-out edge"
+          "name": "lease_holder",
+          "role": "SUBJECT",
+          "note": "the worker the job is handed to, which only the hand-out edge may name; an outcome is the holder's own, decided from ev.actor (D-2026-01)"
+        },
+        {
+          "name": "closed_by",
+          "role": "DIAGNOSTIC_DUPLICATE",
+          "note": "on whose verdict the holder closes the job: itself, or the verifier the task's own transition names. The authority is that verdict, and the second reader compares them (AUD-203); the scheduler is below the tasks and cannot"
         }
       ],
       "note": "",
@@ -694,6 +730,11 @@
           "name": "executed_by",
           "role": "DIAGNOSTIC_DUPLICATE",
           "note": "bound to REPLAYED STATE, not to the header: the executor comes from the execution record, and separation of duties is checked against it. bound to replayed state, which is stronger than the header"
+        },
+        {
+          "name": "lease.holder",
+          "role": "SUBJECT",
+          "note": "the worker the task is leased to; every edge that needs the lease requires it to be ev.actor"
         }
       ],
       "note": "",
@@ -732,6 +773,11 @@
           "name": "envelope.agent_id",
           "role": "SUBJECT",
           "note": "the agent the proposal comes from; the submitter of any governed run it leads to, never the actor of the receipt and never authority"
+        },
+        {
+          "name": "envelope.source",
+          "role": "SUBJECT",
+          "note": "the adapter, provider and model the envelope says produced it; recorded, never read as authority"
         }
       ],
       "note": "Independently reconstructed: _sub_proposal restates the envelope's closed field set, its one authority value, its content-addressed id, the receipt digest and the authority-bearing keys a proposal may not carry, without importing the ingress.",
@@ -820,6 +866,11 @@
           "replay": "ResearchError unless owner == ev.actor; _sub_research notes it too",
           "regression_test": "test_an_objective_is_its_owner_s_question",
           "note": "an objective is its owner's question"
+        },
+        {
+          "name": "objective.assignees",
+          "role": "SUBJECT",
+          "note": "the agents the owner lets propose hypotheses under it, where it names any; held on write and by both readers"
         }
       ],
       "note": "Gate C. Independently reconstructed by _sub_research.",

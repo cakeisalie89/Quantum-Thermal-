@@ -144,8 +144,8 @@
     {
       "name": "TC20_an_egress_request_is_recorded_as_first_decided",
       "path": "agent_substrate/netauth.py",
-      "find": "                if not fresh.allowed:",
-      "replace": "                if False:",
+      "find": "                final = fresh\n",
+      "replace": "                final = decision\n",
       "rationale": "a request allowed against a stale view is recorded allowed after the grant was revoked or the budget spent"
     },
     {

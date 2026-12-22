@@ -13802,3 +13802,249 @@ mutations were written by the audit and reviewed as a diff.
   says it can be stale, and how to reconcile it.
 - container-verify stays red at the sixty-ninth pass's commit until the
   owner runs it again.
+
+### Stage 5, seventy-third pass: what the readers that act take, held to what the second reader refuses; and a URL held to what will fetch it (AUD-201 to AUD-207)
+
+This pass came out of the reading order. Reading
+`docs/identity_inventory.json` for the next one, which says it lists every
+record field that names somebody, its claim was asked by value instead of by
+eye: twelve fields were missing. One of them was the name of whoever answered
+an escalation, in the record that *raises* it. That led to AUD-201, the
+audit's second P0, so this pass is published first. Seven findings.
+
+Hosted CI at a808e18, the seventy-second pass's commit: all 44 check runs
+completed and passed by 00:55 on 22 December, every workflow run on its
+first attempt, read at 02:39. Gate I is met there, as at 3fc6d58, 7ad82a5,
+741e456, 5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16,
+f63b41e, 7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346,
+02c7966, 396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721,
+961077d, 9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb,
+8da72a5 and 27e95ec. It is not met at 7807fdc, nor at b3f3568, the
+sixty-ninth's, whose container-verify Docker Hub refused twice, as the
+seventieth pass recorded.
+
+**AUD-201 (P0), fixed.** An escalation is a question only a person may
+answer. The record that raises one has the fields an answer fills, which
+`escalate()` writes empty: its state, the answer, the answerer, the reason
+and the position. The agent directory's replay held the raiser to the
+record's actor and folded the rest as written. Every check on an answer is in
+the branch that reads an answer, and no answer was ever recorded.
+
+At a808e18, on 21 December from 22:52:08 to 22:52:10 UTC, an agent appended
+one `agent.escalation` in its own name, raised already ANSWERED, the answer
+COMPENSATE and `operator-1` named as having given it. `compensate()` ran the
+tool's external undo and reported that `operator-1` had authorized it. The
+log held no answer, and no event by `operator-1`. The second reader noted the
+record, and then the authorization and the undo: it reads after the effect.
+
+The second reader had always refused such a record, with a test and a
+mutation of its own, and no test asked the directory. AUD-043 had closed the
+same door in the memory store. The directory now refuses an escalation raised
+in any state but OPEN or carrying anything an answer fills, one raised by an
+instance it does not hold, and one that asks nothing.
+
+**AUD-202 (P2), fixed.** `NetworkAuthority.record` decides an egress request
+again under the lock and writes what it decided. The authority's replay then
+counted any record that said it was allowed, and the second reader asked only
+whether the grant it cited was in force. At a808e18, ten forgeries of one
+honest record each read back clean in both: by another actor, in another's
+name, to a host, by a method, for a tool and for a task the grant does not
+cover, with the decision on another request, spent on another task, a refusal
+recorded as allowed, and under another grant's digest.
+
+Both readers now read the request back from its record. They ask that it is
+its writer's, for the task it is recorded under and the one the decision is
+on. The authority decides an allowed one again at its own position, and every
+term the record states must be the one that decision gives. The second reader
+restates the grant's every dimension, the contract, the form of a target and
+the address registries, the last from a table of its own.
+
+**AUD-203 (P3), fixed.** The identity inventory's actions are checked against
+the code; its fields were listed by reading. Every payload written by 23 of
+the substrate's test files was searched for the name of an actor or of a
+registered principal, on 21 December from 22:37 to 22:40 UTC. Twelve fields
+that hold one were not listed, and a thirteenth was listed under a path no
+record has.
+
+One of the twelve, `closed_by`, names the verifier on whose word a worker
+closes its job. It is a copy of what the task's own record says, and nothing
+compared the two: a job closed as judged by `operator-1`, who judged nothing,
+read clean. The second reader now holds it to the verdict given since the job
+was handed out. `tests/test_every_action.py` writes one record of every
+durable action and searches each for names, both ways: a field that holds one
+is listed, and a listed path is one a record carries.
+
+**AUD-204 (P2), fixed.** After AUD-201 the question was what else the readers
+that act take and the second one refuses. One record of each shape of each
+kind that 22 of the substrate's test files write, 251 of them, was changed
+one field at a time and put to both: 43,749 changed records. Of those the
+inventory says change what anyone may do, four more were taken:
+
+- a compensation authorized by an escalation nobody had raised;
+- one recorded before the answer it cites, which used that answer up when it
+  came;
+- an empty name for a task's executor, read as none;
+- a claim whose value is prose, or an escalation with no id.
+
+Each is refused now, and the comparison is a test. It turned on this pass's
+own change too. A reader made stricter than its writer leaves a history
+nothing can load: `escalate()`, `claim()` and the egress authority's
+`record()` could each write what their replay now refuses, and `claim()`
+already could at a808e18. The three ask what their replay asks before
+anything is written.
+
+**AUD-205 (P3), fixed.** Writing the second reader's address table showed
+that `classify_address` called `fec0::/10` PUBLIC, on each of the four
+interpreters here. It is the site-local range, deprecated since 2004. The
+interpreter names it by a flag the classifier did not ask.
+
+**AUD-206 (P1), fixed.** Reading the egress authority's own tests to record
+what they had not asked, every host in them was made of a name's characters.
+`urlsplit` ends a host at a slash, a question mark or a hash sign. The URL
+standard, which browsers and Node follow, and urllib3 end it at a backslash
+as well. So `https://evil.test\.example.com/` was a name below `example.com`
+to the authority, and a request to `evil.test` from requests. curl 8.5.0
+refuses that host.
+
+At a808e18, on 21 December at 23:27 UTC, on loopback, a grant for
+`*.example.com` alone allowed `http://localhost\.example.com/x`, and requests
+2.34.2 sent it to `localhost`, with the socket guard on and given the
+decision. The guard compares names, and by then the client has resolved its
+own. The record would have named a host nobody contacted. It is held at P1
+because nothing here makes a request through this parse yet.
+
+A host is now an address, or labels of ASCII letters, digits, hyphens and
+underscores. A name outside ASCII is written as the A-label it resolves by.
+
+**AUD-207 (P2), fixed.** A path with a `..` in it is under no grant's prefix.
+Only the two dots were looked for. `/v1/%2e%2e/admin` is the same path by RFC
+3986. requests sends it as `/v1/../admin`, and the URL standard makes it
+`/admin` before anything is sent. A grant on `/v1` covered it, and so did a
+contract for `GET /v1`. A test says such a grant must not be widened by an
+encoded traversal, and its four paths leave out the one that widens it. A
+path climbs now if a segment is `..` as written, or once its escapes are
+decoded until none is left, a backslash is read as a slash and a segment's
+parameters are dropped. A test resolves several hundred covered paths, made
+at random, with the standard library on each of those readings.
+
+**AUD-188's rule, and its row.** A reader of a recorded form must have a
+fuzz target that reaches it, which AUD-188 made a test. The test refused this
+pass's first final tree: the two readers AUD-202 adds, of a recorded request
+and of its destination, had none. One target reaches both now, and 6,000
+cases of it found nothing. R50's row, which AUD-188 had corrected, counted 45
+targets in one place and 23 in another. It gave the campaign CI runs as 2,000
+cases, which D-2026-192 had made 4,000. It gives what there is now, 46 and
+4,000, and a test holds it to that.
+
+**What this changes for a history already written.** One that holds such a
+record is refused whole by the authority that reads it, as every forged
+record is. The histories of up to 90 records that the same 22 test files
+write at a808e18, 2,616 of them, were put to both versions on 22 December
+from 02:48:35 to 02:49:12 UTC. The 1,910 that the directory, the egress
+authority, the task projection and the second reader's two replays all took
+cleanly before are taken cleanly now.
+
+**Before the tests.** At a808e18, this pass's tests were run on the code as it
+stood, on 22 December from 03:05:23 to 03:05:36 UTC. The six files that hold
+them failed 178 tests, passed 202 and skipped 2, which need IPv6. 87 of the
+failures say only that a function did not exist: the second reader's address
+table (42) and path rule (33), and the reader of a recorded target (12). The
+other 91 fail for the defects:
+
+- 3 for a compensation nobody authorized, one of them the external undo of
+  AUD-201, and 7 for an escalation raised already answered;
+- 38 for a recorded egress, 20 of them forgeries both readers took;
+- 10 for the inventory, the judge a job's close names and an empty executor;
+- 3 for what the comparison of the two readers finds, and 11 for an
+  escalation or a claim its writer or its replay should refuse;
+- 17 for a host two clients read apart, and 2 for a site-local address.
+
+The tests of AUD-207 ask the second reader's path rule first, so they are
+among the 87. Asked directly, the grant and the contract each covered 15 of
+their 17 climbing paths, all but the two written with a literal `..`. The two
+tests of a service's budget whose hand-made records the authority now writes
+pass on both. A seventh file, `tests/test_agent_fuzz.py`, was run there from
+03:16:07 to 03:16:56 and failed one of its 67, the test that counts R50's
+row.
+
+**Mutation runs.** On this pass's code, before its records were built,
+thirteen specifications were run whole on 22 December: the three it writes,
+the two it extends, and eight whose code, suite or anchors it changes. Several
+ran at once, each in a checkout of its own whose tree was the same before and
+after. All 335 mutations were killed:
+
+| specification | killed | UTC |
+|---|---|---|
+| `raised_answered` | 10 of 10 | 02:55:24 to 02:56:46 |
+| `recorded_egress` | 42 of 42 | 02:46:16 to 02:48:11 |
+| `acting_readers` | 13 of 13 | 03:00:46 to 03:05:08 |
+| `t2_closure` | 42 of 42 | 02:46:16 to 02:55:24 |
+| `agent_service_authority` | 14 of 14 | 02:46:16 to 02:49:09 |
+| `second_reader_audit_actions` | 27 of 27 | 02:46:16 to 02:49:57 |
+| `egress_perimeter` | 25 of 25 | 02:48:11 to 02:49:14 |
+| `agent_netauth` | 61 of 61 | 02:49:09 to 02:51:58 |
+| `agent_compensation` | 15 of 15 | 02:49:57 to 02:53:03 |
+| `agent_directory_records` | 9 of 9 | 02:56:46 to 02:57:08 |
+| `agent_agents` | 61 of 61 | 03:00:46 to 03:05:03 |
+| `fuzz_readers` | 6 of 6 | 03:16:07 to 03:19:50 |
+| `fuzz_harness` | 10 of 10 | 03:16:07 to 03:24:33 |
+
+A pass that makes one reader stricter can leave another check with nothing to
+do, and its mutation then survives. So every other mutation whose line lies
+in a function this pass changed was run too, with its own specification's
+suites: 83 in 19 more specifications, from 02:49:14 to 03:20:09, all killed.
+
+Three had survived this pass's earlier drafts:
+
+- its own `AR5`, an empty executor read as none, for which a test was
+  missing;
+- `AR13` of `second_reader_audit_actions`, a refused request that opens an
+  egress: the line it removed had become redundant, and was taken out;
+- `A27` of `agent_agents`, a claim whose value is prose. The replay now
+  raises what the writer raised, after the record is written, so the writer's
+  own check could go unseen. A test asks the log.
+
+None was stopped by the harness's bound. The runs were made as the pass was
+finished: `agent_agents` and `acting_readers` after that last test and a
+comment were added, those that mutate the fuzzer after its new target was,
+and the rest before. Nothing else differs from the code committed.
+
+**Read.** In full at a808e18:
+
+- the identity inventory (965 lines);
+- the tests of the agent directory (1,483 lines), the compensations (485),
+  the egress authority (1,888), the T2 closure (380) and the second reader's
+  audit actions (553);
+- the specifications `agent_agents` (437 lines), `agent_compensation` (114),
+  `agent_netauth` (436), `agent_service_authority` (105),
+  `second_reader_audit_actions` (198) and `t2_closure` (306).
+
+In part, against them: the replays and writers named above in `agents.py`,
+`netauth.py`, `governed_tasks.py` and `reconstruct.py`; the scheduler's
+close; the substrate's account of its escalation gate; and the defect
+ledger's D-2026-04 and D-2026-11, the two earlier repairs of the record
+AUD-201 is about. The corrections, the new tests and the mutations were
+written by the audit and reviewed as a diff.
+
+**What is not established.**
+
+- Actors are names, or the keys a registry holds for them. A person's answer
+  is a record under that person's name, and who controls the name is the
+  deployment's.
+- The comparison changes one field at a time, over one record of each kind.
+  A forgery of several fields that agree with each other was looked for in
+  the egress records alone, where the two readers answered alike on 18,000
+  made outside the suite.
+- The same comparison found 962 changed records the second reader takes and
+  an acting one refuses, malformed forms it does not restate. They are not
+  closed.
+- Three writers were asked for a record their replay refuses, not every one.
+- The directory still takes a message whose body is no digest, or that
+  answers one never sent. A message carries no authority, and the second
+  reader notes both.
+- The readings of a URL are the ones named. A server with another, an
+  overlong UTF-8 dot or a name cut at a null byte, is not covered; and
+  nothing makes a caller send the URL it had judged.
+- What role a field plays in the inventory is judged, not derived.
+- container-verify stays red at the sixty-ninth pass's commit until the owner
+  runs it again.

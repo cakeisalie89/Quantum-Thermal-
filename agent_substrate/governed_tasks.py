@@ -846,7 +846,8 @@ class GovernedTasks:
                 # nothing records who ran this, so nothing can be
                 # independent of them.
                 claimed_by = p.get("executed_by")
-                if claimed_by and claimed_by != task.executed_by:
+                if claimed_by is not None and \
+                        claimed_by != task.executed_by:
                     raise TaskTransitionError(
                         f"seq {ev.seq}: the record names {claimed_by!r} as "
                         f"the executor of {task.task_id!r}, but the execution "
@@ -912,14 +913,22 @@ class GovernedTasks:
                         "cite an escalation and a task this history holds")
                 self._check_compensation_answerer(ev, p)
                 # THE ANSWER IS THE AUTHORITY: one that did not say
-                # COMPENSATE, about this task, authorizes no undo. Looked up
-                # in the directory as the answerer check above is, and
-                # refused only where the directory can say.
+                # COMPENSATE, about this task, authorizes no undo -- nor
+                # does one nobody has given yet, or an escalation nobody
+                # raised, which was passed over here as one the directory
+                # could not say (AUD-204). It can: it is read up to here.
+                if self.agents._folded_through < ev.seq:
+                    self.agents._fold_new()
                 try:
                     esc = self.agents.escalation(eid)
-                except Exception:
+                except AgentError:
                     esc = None
-                if esc is not None and (
+                if esc is None or esc.answered_seq > ev.seq:
+                    raise TaskTransitionError(
+                        f"seq {ev.seq}: a compensation of {tid!r} is "
+                        f"authorized by escalation {eid!r}, which nobody "
+                        "had raised and answered when it was recorded")
+                if (
                         esc.task_id != tid
                         or esc.state is not EscalationState.ANSWERED
                         or esc.answer != "COMPENSATE"):

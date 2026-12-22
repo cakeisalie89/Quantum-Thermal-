@@ -280,7 +280,16 @@ AUDIT_PATHS = ("docs/audit/*", "tools/audit_ledger.py",
                # the evidence it cites (AUD-196, AUD-198): the tests and
                # their mutations.
                "tests/test_tranche_h_report.py",
-               "tools/mutations/tranche_h_account.json")
+               "tools/mutations/tranche_h_account.json",
+               # A question raised already answered (AUD-201); recorded
+               # egress (AUD-202, AUD-205); whose name a record carries
+               # and what the acting readers take (AUD-203, AUD-204).
+               "tools/mutations/raised_answered.json",
+               "tests/test_recorded_egress.py",
+               "tools/mutations/recorded_egress.json",
+               "tests/test_every_action.py",
+               "tests/test_closed_by.py",
+               "tools/mutations/acting_readers.json")
 
 #: (glob, kind). First match wins.
 KINDS = (

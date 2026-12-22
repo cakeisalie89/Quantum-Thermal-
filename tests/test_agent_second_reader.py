@@ -514,16 +514,31 @@ def test_the_second_reader_refuses_a_re_registration_with_new_terms(gov):
     assert recon.services["registrar"]["quota_per_task"] == 2
 
 
+def _call_service(gov, times, method="POST"):
+    """The registrar called ``times`` times by worker ``w``, each call
+    decided and recorded by the authority; the last record's payload."""
+    from agent_substrate.netauth import NetworkRequest, grant, parse_target
+    gov.network.issue(
+        grant(grant_id="g-w", subject="w", task_id="t1", tool_id="fetch",
+              schemes=("https",), hosts=("api.example.com",), ports=(443,),
+              methods=("GET", "POST")), actor="scheduler")
+    req = NetworkRequest(
+        actor="w", task_id="t1", tool_id="fetch",
+        target=parse_target("https://api.example.com/v1/records",
+                            method=method))
+    for _ in range(times):
+        gov.network.record(req, gov.network.authorize(req), actor="w")
+    return gov.log.read()[-1].payload
+
+
 def test_the_second_reader_counts_the_budget_and_notices_it_passed(gov):
     """Counted from the log, so a budget the scheduler believes is spent and
     one the log actually shows are two numbers that can be compared."""
     from agent_substrate.netauth import ACT_NET_REQUEST
     _register_service(gov)
-    for _ in range(3):
-        gov.log.append(actor="w", action=ACT_NET_REQUEST, target="t1",
-                       payload={"service_id": "registrar", "task_id": "t1",
-                                "allowed": True, "request": {},
-                                "decision": {}})
+    spent = _call_service(gov, 2)
+    gov.log.append(actor="w", action=ACT_NET_REQUEST, target="t1",
+                   payload=spent)                       # a third, around it
     recon = reconstruct_subsystems(gov.log)
     assert recon.service_calls["registrar/t1"] == 3
     assert any("past its 2-call budget" in a for a in recon.anomalies), \
@@ -533,16 +548,13 @@ def test_the_second_reader_counts_the_budget_and_notices_it_passed(gov):
 def test_a_refused_call_does_not_count_against_the_budget(gov):
     """ANTI-VACUITY. If every recorded request counted, the budget would be
     spent by attempts that never happened."""
-    from agent_substrate.netauth import ACT_NET_REQUEST
     _register_service(gov)
-    for _ in range(5):
-        gov.log.append(actor="w", action=ACT_NET_REQUEST, target="t1",
-                       payload={"service_id": "registrar", "task_id": "t1",
-                                "allowed": False, "request": {},
-                                "decision": {}})
+    refused = _call_service(gov, 5, method="GET")       # not contracted
+    assert refused["allowed"] is False
+    assert refused["service_id"] == "registrar"
     recon = reconstruct_subsystems(gov.log)
     assert recon.service_calls.get("registrar/t1", 0) == 0
-    assert not [a for a in recon.anomalies if "budget" in a]
+    assert not recon.anomalies, recon.anomalies
 
 
 # --------------------------------------------------------------------------

@@ -99,7 +99,7 @@
     {
       "name": "W14_traversing_path_accepted",
       "path": "agent_substrate/netauth.py",
-      "find": "        if \"..\" in target.parts:\n            return False",
+      "find": "        if path_climbs(path or \"/\"):\n            return False",
       "replace": "        if False:\n            return False",
       "rationale": "a path that climbs out of the granted prefix is accepted"
     },
