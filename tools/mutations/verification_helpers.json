@@ -1,0 +1,45 @@
+{
+  "title": "The verification helpers: tools/verify.sh and tools/generated_mutations.py",
+  "note": "AUD-161 and AUD-162. The helpers a verification is run through: tools/verify.sh, which reports a command's real exit, and tools/generated_mutations.py, which writes mutations the ordinary harness runs. VH1 puts back the helper's exit 0 for no command at all (AUD-161). GM1 emits the anchor without the newline it was counted with, GM2 a replacement that joins its line to the next, GM3 offers a line written twice, and GM4 writes a set the harness would refuse (AUD-162).",
+  "suites": [
+    "tests/test_generated_mutations.py",
+    "tests/test_workflow_exit_checks.py"
+  ],
+  "mutations": [
+    {
+      "name": "VH1_no_command_is_a_pass_again",
+      "path": "tools/verify.sh",
+      "find": "if [ \"$#\" -eq 0 ]; then\n",
+      "replace": "if false; then\n",
+      "rationale": "AUD-161. given no command, the helper runs nothing and reports exit 0, the line it prints for a verification that passed"
+    },
+    {
+      "name": "GM1_the_anchor_loses_its_newline",
+      "path": "tools/generated_mutations.py",
+      "find": "            \"find\": find,\n",
+      "replace": "            \"find\": line,\n",
+      "rationale": "AUD-162. the anchor is counted with its newline and emitted without, so a line inside a longer one goes out as an anchor the harness counts twice"
+    },
+    {
+      "name": "GM2_the_replacement_loses_its_newline",
+      "path": "tools/generated_mutations.py",
+      "find": "            \"replace\": replace,\n",
+      "replace": "            \"replace\": mutated,\n",
+      "rationale": "AUD-162. the replacement drops the newline its anchor carries, joining the mutated line to the next"
+    },
+    {
+      "name": "GM3_a_line_written_twice_is_offered",
+      "path": "tools/generated_mutations.py",
+      "find": "        if src.count(find) != 1:\n",
+      "replace": "        if src.count(find) < 1:\n",
+      "rationale": "AUD-162. a line that is not unique is offered as an anchor, one the harness refuses"
+    },
+    {
+      "name": "GM4_a_set_the_harness_would_refuse_is_written",
+      "path": "tools/generated_mutations.py",
+      "find": "    if drift:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-162. the tool writes a set with an anchor that does not match its module once, and the harness reports ANCHOR DRIFT after the fact"
+    }
+  ]
+}

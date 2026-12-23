@@ -1,0 +1,93 @@
+{
+  "title": "The learned-model evidence: what verify derives again",
+  "note": "AUD-138. tools/neural.py verify re-derives the committed learned-model evidence and compares it, the CI step. It never derived again the family table the status's scale ladder renders, nor the development member's meta report the claims read, and held the flagship's meta report to its counts and result alone; the family table's trained flags were written by hand. NE1 to NE6 attack the three comparisons, what the comparison of a meta report leaves out, and the trained flags derived from the evidence. AUD-140: verify held the dataset manifest to its samples' digest alone; NE7 to NE9 attack the comparison of what the manifest states that its samples decide, its leakage report and its split counts. AUD-142: verify held each model manifest to its claim status; NE10 to NE12 attack its comparison of the rest with a fresh build of the configuration.",
+  "suites": [
+    "tests/test_neural_evidence.py"
+  ],
+  "mutations": [
+    {
+      "name": "NE1_the_family_table_is_not_derived_again",
+      "path": "tools/neural.py",
+      "find": "    need(read_json(F[\"family\"]) == family_document(ev),\n",
+      "replace": "    need(True or read_json(F[\"family\"]) == family_document(ev),\n",
+      "rationale": "AUD-138. a family table saying a rung no run trained was trained reaches the status's scale ladder, and verify passes"
+    },
+    {
+      "name": "NE2_the_development_meta_report_is_not_compared",
+      "path": "tools/neural.py",
+      "find": "    need(meta_as_derived(read_json(F[\"dev_meta\"]))\n",
+      "replace": "    need(True or meta_as_derived(read_json(F[\"dev_meta\"]))\n",
+      "rationale": "AUD-138. a development meta report whose trace no fresh validation gives meta-validates the architecture, and verify passes"
+    },
+    {
+      "name": "NE3_the_flagship_meta_report_is_not_compared",
+      "path": "tools/neural.py",
+      "find": "    need(meta_as_derived(read_json(F[\"flagship_meta\"]))\n",
+      "replace": "    need(True or meta_as_derived(read_json(F[\"flagship_meta\"]))\n",
+      "rationale": "AUD-138. a flagship meta report whose trace no fresh validation gives meta-validates the flagship, and verify passes"
+    },
+    {
+      "name": "NE4_the_trace_is_left_out_as_if_the_host_measured_it",
+      "path": "tools/neural.py",
+      "find": "    out.pop(\"framework\", None)\n",
+      "replace": "    out.pop(\"framework\", None)\n    out.pop(\"forward\", None)\n",
+      "rationale": "AUD-138. the forward trace is dropped from the comparison with the framework versions, and a report of shapes the configuration does not give is taken as derived"
+    },
+    {
+      "name": "NE5_the_development_member_is_trained_by_hand",
+      "path": "tools/neural.py",
+      "find": "            \"trained\": trained_here(dev, ev)},\n",
+      "replace": "            \"trained\": True},\n",
+      "rationale": "AUD-138. the family table says the development member was trained over evidence that holds no run of it"
+    },
+    {
+      "name": "NE6_every_rung_is_untrained_by_hand",
+      "path": "tools/neural.py",
+      "find": "            \"trained\": trained_here(cfg, ev)})\n",
+      "replace": "            \"trained\": False})\n",
+      "rationale": "AUD-138. the family table says the 50m rung was not trained over evidence holding a completed run of it at its own count"
+    },
+    {
+      "name": "NE7_the_dataset_manifest_is_held_to_its_digest_alone",
+      "path": "tools/neural.py",
+      "find": "    need(not moved, \"the dataset manifest does not follow from its samples (\"\n",
+      "replace": "    need(True or not moved, \"the dataset manifest does not follow from its samples (\"\n",
+      "rationale": "AUD-140. a dataset manifest stating split counts its samples do not have reaches the status, and verify passes"
+    },
+    {
+      "name": "NE8_the_leakage_report_is_not_compared",
+      "path": "tools/neural.py",
+      "find": "    moved = sorted(k for k in derived\n",
+      "replace": "    moved = sorted(k for k in derived if k != \"leakage\"\n",
+      "rationale": "AUD-140. a leakage report with a check dropped passes as the dataset's"
+    },
+    {
+      "name": "NE9_the_split_counts_are_not_compared",
+      "path": "tools/neural.py",
+      "find": "    moved = sorted(k for k in derived\n",
+      "replace": "    moved = sorted(k for k in derived if k != \"splits\"\n",
+      "rationale": "AUD-140. split counts the samples do not have pass, and the status renders them"
+    },
+    {
+      "name": "NE10_the_flagship_manifest_is_held_to_its_claims_alone",
+      "path": "tools/neural.py",
+      "find": "    need(not moved, \"the flagship manifest does not follow from its \"\n",
+      "replace": "    need(True or not moved, \"the flagship manifest does not follow from its \"\n",
+      "rationale": "AUD-142. a flagship manifest stating layers its configuration does not have reaches the status, and verify passes"
+    },
+    {
+      "name": "NE11_the_development_manifest_is_held_to_its_claims_alone",
+      "path": "tools/neural.py",
+      "find": "    need(not dmoved, \"the development manifest does not follow from its \"\n",
+      "replace": "    need(True or not dmoved, \"the development manifest does not follow from its \"\n",
+      "rationale": "AUD-142. a development manifest stating a parameter count its configuration does not give reaches the status, and verify passes"
+    },
+    {
+      "name": "NE12_no_field_moves",
+      "path": "tools/neural.py",
+      "find": "                  if k != \"claim_status\" and fresh.get(k) != committed.get(k))\n",
+      "replace": "                  if False)\n",
+      "rationale": "AUD-142. no field of a committed manifest is compared, in verify or in rederive"
+    }
+  ]
+}

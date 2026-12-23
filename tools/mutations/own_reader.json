@@ -1,0 +1,165 @@
+{
+ "title": "What a ledger writes, its own reader takes",
+ "note": "AUD-229 (pass BX). OR1 to OR6 stop asking a ledger's reducer about the record before it is written; OR7 and OR8 are two writers' refusals of what the second reader refuses; OR9 to OR17 fold the record that is only judged, which a write that then fails leaves behind; OR18 gives a ledger a write that is neither made nor named. OR19 to OR22 (AUD-246, pass BY) ask the same of the authority store and the proposal ingress.",
+ "suites": [
+  "tests/test_own_reader.py",
+  "tests/test_second_reader_audit_actions.py",
+  "tests/test_proposal_ingress.py"
+ ],
+ "mutations": [
+  {
+   "name": "OR1_the_log_asks_no_judge",
+   "path": "agent_substrate/events.py",
+   "find": "        if judge is not None:\n            judge(ev)\n",
+   "replace": "        if False:\n            judge(ev)\n",
+   "rationale": "AUD-229. a record its own reader refuses is written, and no load of the log takes it again: whatever the ledger, nothing is asked of the record"
+  },
+  {
+   "name": "OR2_the_shared_ledger_asks_no_judge",
+   "path": "agent_substrate/events.py",
+   "find": "        ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+   "replace": "        ev = self.log.append_decided(under_lock)\n",
+   "rationale": "AUD-229. a record its own reader refuses is written, and no load of the log takes it again: a capability delegated from a name under which nothing was granted, and after it a service with no hosts"
+  },
+  {
+   "name": "OR3_the_agent_directory_asks_no_judge",
+   "path": "agent_substrate/agents.py",
+   "find": "            under_lock, judge=lambda ev: self.apply(ev, commit=False))\n",
+   "replace": "            under_lock)\n",
+   "rationale": "AUD-229. a record its own reader refuses is written, and no load of the log takes it again: an identity with no roles"
+  },
+  {
+   "name": "OR4_the_memory_store_asks_no_judge",
+   "path": "agent_substrate/memory.py",
+   "find": "            under_lock, judge=lambda ev: self.apply(ev, commit=False))\n",
+   "replace": "            under_lock)\n",
+   "rationale": "AUD-229. a record its own reader refuses is written, and no load of the log takes it again: a memory whose confidence is a number"
+  },
+  {
+   "name": "OR5_the_policy_store_asks_no_judge",
+   "path": "agent_substrate/policy.py",
+   "find": "            under_lock, judge=lambda ev: self.apply(ev, commit=False))\n",
+   "replace": "            under_lock)\n",
+   "rationale": "AUD-229. a record its own reader refuses is written, and no load of the log takes it again: a policy whose expiry is a whole number"
+  },
+  {
+   "name": "OR6_the_idempotency_ledger_asks_no_judge",
+   "path": "agent_substrate/idempotency.py",
+   "find": "                decide, judge=lambda ev: self.apply(ev, commit=False))\n",
+   "replace": "                decide)\n",
+   "rationale": "AUD-229. a record its own reader refuses is written, and no load of the log takes it again: a binding to a job whose id is no text"
+  },
+  {
+   "name": "OR7_a_message_takes_a_subject_that_is_no_text",
+   "path": "agent_substrate/agents.py",
+   "find": "        if not isinstance(subject, str):\n            # A list was sent",
+   "replace": "        if False:\n            # A list was sent",
+   "rationale": "AUD-229. a list is sent as a message's subject, and the second reader refuses the record"
+  },
+  {
+   "name": "OR8_a_response_is_recorded_by_what_it_said",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if response_digest is not None and not is_digest(response_digest):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-229. what a service answered is written where its digest belongs, and the second reader refuses the record"
+  },
+  {
+   "name": "OR9_the_agent_directory_folds_what_it_judges",
+   "path": "agent_substrate/agents.py",
+   "find": "        if commit and ev.seq > self._folded_through:\n",
+   "replace": "        if ev.seq > self._folded_through:\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: the directory has read past the log's end, and refuses its next write"
+  },
+  {
+   "name": "OR10_the_memory_store_folds_what_it_judges",
+   "path": "agent_substrate/memory.py",
+   "find": "        if commit and ev.seq > self._folded_through:\n",
+   "replace": "        if ev.seq > self._folded_through:\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: the store has read past the log's end, and refuses its next write"
+  },
+  {
+   "name": "OR11_the_policy_store_folds_what_it_judges",
+   "path": "agent_substrate/policy.py",
+   "find": "        if commit:\n            if ev.seq > self._folded_through:\n",
+   "replace": "        if True:\n            if ev.seq > self._folded_through:\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: the store has read past the log's end, and refuses its next write"
+  },
+  {
+   "name": "OR12_the_capability_ledger_folds_what_it_judges",
+   "path": "agent_substrate/capability.py",
+   "find": "        if commit:\n            self._folded(ev)\n",
+   "replace": "        if True:\n            self._folded(ev)\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: the ledger has read past the log's end, and refuses its next write"
+  },
+  {
+   "name": "OR13_the_egress_authority_folds_what_it_judges",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if commit:\n            self._folded(ev)\n",
+   "replace": "        if True:\n            self._folded(ev)\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: the authority has read past the log's end, and refuses its next write"
+  },
+  {
+   "name": "OR14_the_secret_store_folds_what_it_judges",
+   "path": "agent_substrate/secrets.py",
+   "find": "        if commit:\n            self._folded(ev)\n",
+   "replace": "        if True:\n            self._folded(ev)\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: the store has read past the log's end, and refuses its next write"
+  },
+  {
+   "name": "OR15_the_role_ledger_folds_what_it_judges",
+   "path": "agent_substrate/roles.py",
+   "find": "        if commit:\n            self._folded(ev)\n",
+   "replace": "        if True:\n            self._folded(ev)\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: the ledger has read past the log's end, and refuses its next write"
+  },
+  {
+   "name": "OR16_the_idempotency_ledger_folds_what_it_judges",
+   "path": "agent_substrate/idempotency.py",
+   "find": "        if commit:\n            self._bindings[scope] = binding\n",
+   "replace": "        if True:\n            self._bindings[scope] = binding\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: a key is bound to a task the log does not name"
+  },
+  {
+   "name": "OR17_a_judged_root_is_the_root",
+   "path": "agent_substrate/capability.py",
+   "find": "                    \"the reader happened to consult\")\n            if not commit:\n                return True\n",
+   "replace": "                    \"the reader happened to consult\")\n",
+   "rationale": "AUD-229. a record that is judged and then not written stays in the ledger: its asker is the root issuer here, and of no log"
+  },
+  {
+   "name": "OR18_a_ledger_gains_a_write_nobody_asks_about",
+   "path": "agent_substrate/policy.py",
+   "find": "    def withdrawn(self, policy_id: str) -> tuple | None:\n",
+   "replace": "    def note(self, text: str) -> None:\n        self.log.append(actor=\"owner\", action=\"policy.note\", target=\"n\",\n                        payload={\"text\": text})\n\n    def withdrawn(self, policy_id: str) -> tuple | None:\n",
+   "rationale": "AUD-229. a ledger has a write that was never put to its own reader, and nothing says which it is"
+  },
+  {
+   "name": "OR19_the_authority_store_asks_no_judge",
+   "path": "agent_substrate/store.py",
+   "find": "            ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+   "replace": "            ev = self.log.append_decided(under_lock)\n",
+   "rationale": "AUD-246. what a writer of the authority store forgot to ask is written, and no load of the log takes it: a second create of one id"
+  },
+  {
+   "name": "OR20_a_judged_record_spends_its_key",
+   "path": "agent_substrate/store.py",
+   "find": "        trial._records = cast(dict, ChainMap({}, self._records))\n        trial._applied_keys = cast(dict, ChainMap({}, self._applied_keys))\n",
+   "replace": "        trial._records = cast(dict, ChainMap({}, self._records))\n",
+   "rationale": "AUD-246. a record that was refused, or never written, leaves its idempotency key spent, and the write that should have it is answered as a retry"
+  },
+  {
+   "name": "OR21_the_ingress_asks_no_judge",
+   "path": "agent_substrate/proposals.py",
+   "find": "            ev = self.log.append_decided(decide, judge=lambda ev: (\n                _fold_receipts([ev], ChainMap({}, self._received))))\n",
+   "replace": "            ev = self.log.append_decided(decide)\n",
+   "rationale": "AUD-246. a receipt no reader of receipts takes is written, and every ingress refuses the log from then on"
+  },
+  {
+   "name": "OR22_a_judged_receipt_is_held",
+   "path": "agent_substrate/proposals.py",
+   "find": "                _fold_receipts([ev], ChainMap({}, self._received))))\n",
+   "replace": "                _fold_receipts([ev], self._received)))\n",
+   "rationale": "AUD-246. a receipt whose write then fails is held as received, and the proposal is answered as a duplicate of nothing"
+  }
+ ]
+}

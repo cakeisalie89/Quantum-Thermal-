@@ -1,0 +1,44 @@
+{
+ "title": "A timing measurement is the operation, not one interruption of it (D-2026-132)",
+ "note": "PM1: one batch, as before the repair -- the largest point of a curve is then a single call, and an interrupted call decides the fitted exponent.",
+ "suites": [
+  "tests/test_agent_performance.py"
+ ],
+ "mutations": [
+  {
+   "name": "PM1_single_batch",
+   "path": "tests/test_agent_performance.py",
+   "find": "BATCHES = 3\n",
+   "replace": "BATCHES = 1\n",
+   "rationale": "the pre-repair measurement: one batch, so one interrupted call at the largest size decides the shape"
+  },
+  {
+   "name": "PM2_an_empty_file_is_a_measurement",
+   "path": "tools/performance_baseline.py",
+   "find": "    if not seen:\n        print(\"no guard published a measurement\", file=sys.stderr)\n        return 1\n",
+   "replace": "    if False:\n        return 1\n",
+   "rationale": "a run in which no guard published anything is recorded as a baseline"
+  },
+  {
+   "name": "PM3_a_suite_that_failed_is_recorded",
+   "path": "tools/performance_baseline.py",
+   "find": "        if proc.returncode != 0:\n",
+   "replace": "        if False:\n",
+   "rationale": "the numbers of a run whose guards failed become the baseline"
+  },
+  {
+   "name": "PM4_no_file_reads_as_no_measurements",
+   "path": "tools/performance_baseline.py",
+   "find": "        if not out.is_file():\n            raise SystemExit(\n",
+   "replace": "        if not out.is_file():\n            return []\n            raise SystemExit(\n",
+   "rationale": "a suite that passed and wrote no file is refused as one whose guards published nothing, and nobody is told that the output went missing"
+  },
+  {
+   "name": "PM5_every_shape_fits_as_a_line",
+   "path": "tests/test_agent_performance.py",
+   "find": "    return num / den\n",
+   "replace": "    return 1.0\n",
+   "rationale": "the fit cannot tell n from n^2, and every guard on a shape passes whatever the code does"
+  }
+ ]
+}

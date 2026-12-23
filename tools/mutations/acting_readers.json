@@ -1,0 +1,103 @@
+{
+ "title": "What the second reader refuses, the acting reader refuses; and whose name a record carries",
+ "note": "AUD-203 and AUD-204 (pass BU). AR1 to AR5 are the acting readers' refusals the second reader alone had; AR6 to AR9 the comparison of a job's judge with its task's; AR10 and AR11 put back two of the inventory's omissions; AR12 and AR13 are two writers' refusals of what their replay refuses.",
+ "suites": [
+  "tests/test_every_action.py",
+  "tests/test_closed_by.py",
+  "tests/test_agent_compensation.py",
+  "tests/test_agent_agents.py"
+ ],
+ "mutations": [
+  {
+   "name": "AR1_a_claim_names_its_value_in_prose",
+   "path": "agent_substrate/agents.py",
+   "find": "            if not p[\"claim_id\"] or not is_digest(p[\"value_digest\"]):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-204. replay takes the claim claim() refuses, which no other claim can agree with"
+  },
+  {
+   "name": "AR2_a_question_needs_no_name",
+   "path": "agent_substrate/agents.py",
+   "find": "    if not isinstance(rec.get(\"escalation_id\"), str) or \\\n            not rec[\"escalation_id\"]:\n",
+   "replace": "    if False:\n",
+   "rationale": "an escalation nobody can answer is raised under no id"
+  },
+  {
+   "name": "AR3_an_undo_cites_an_escalation_nobody_raised",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                if esc is None or esc.answered_seq > ev.seq:\n                    raise TaskTransitionError(\n                        f\"seq {ev.seq}: a compensation of {tid!r} is \"\n                        f\"authorized by escalation {eid!r}, which nobody \"\n                        \"had raised and answered when it was recorded\")\n                if (\n",
+   "replace": "                if esc is not None and (\n",
+   "rationale": "AUD-204. the authorization is passed over as one the directory cannot say"
+  },
+  {
+   "name": "AR4_an_undo_is_authorized_by_a_later_answer",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                if esc is None or esc.answered_seq > ev.seq:\n",
+   "replace": "                if esc is None:\n",
+   "rationale": "an authorization recorded first is made good by the answer that came after it"
+  },
+  {
+   "name": "AR5_an_empty_executor_is_no_claim",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                if claimed_by is not None and \\\n",
+   "replace": "                if claimed_by and \\\n",
+   "rationale": "a completion names an empty executor and is taken as naming none"
+  },
+  {
+   "name": "AR6_nobody_compares_a_job_s_judge",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if judge is None or judge == ev.actor:\n        return None\n",
+   "replace": "    if True:\n        return None\n",
+   "rationale": "AUD-203. a worker closes its own job as judged by anybody"
+  },
+  {
+   "name": "AR7_any_verdict_ever_given_closes_a_job",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if by == judge and at > since and \\\n",
+   "replace": "    if by == judge and \\\n",
+   "rationale": "a verdict on an earlier attempt closes a later one"
+  },
+  {
+   "name": "AR8_the_verdict_need_not_be_the_one_claimed",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            (dst == \"SUCCEEDED\") == (verdict == _TASK_VERIFIED):\n",
+   "replace": "            True:\n",
+   "rationale": "a job is failed on a verdict that verified its task"
+  },
+  {
+   "name": "AR9_whoever_judged_will_do",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if by == judge and at > since and \\\n",
+   "replace": "    if by is not None and at > since and \\\n",
+   "rationale": "a job judged by one verifier is closed in another's name"
+  },
+  {
+   "name": "AR10_the_requester_of_a_read_is_not_listed",
+   "path": "docs/identity_inventory.json",
+   "find": "\"name\": \"request.actor\",\n          \"role\": \"ACTOR\",\n          \"write_path\": \"GovernedReader._entry",
+   "replace": "\"name\": \"request.purpose\",\n          \"role\": \"ACTOR\",\n          \"write_path\": \"GovernedReader._entry",
+   "rationale": "AUD-203. the inventory names every identity-bearing field but the one a read is attributed by"
+  },
+  {
+   "name": "AR11_the_decisions_subject_is_listed_where_none_is",
+   "path": "docs/identity_inventory.json",
+   "find": "\"name\": \"decision.request.subject\"",
+   "replace": "\"name\": \"decision.subject\"",
+   "rationale": "a field is classified under a path no record carries"
+  },
+  {
+   "name": "AR12_escalate_writes_what_its_replay_refuses",
+   "path": "agent_substrate/agents.py",
+   "find": "        escalation_from_record(esc.to_record())\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-204. an escalation whose id is a list ends in a TypeError from the lookup, not in a refusal that says what is wrong"
+  },
+  {
+   "name": "AR13_claim_writes_what_its_replay_refuses",
+   "path": "agent_substrate/agents.py",
+   "find": "        if not claim_id or not all(isinstance(v, str) for v in (\n                claim_id, task_id, subject)):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-204. a claim whose id is a list ends in a TypeError from the lookup, not in a refusal that says what is wrong"
+  }
+ ]
+}

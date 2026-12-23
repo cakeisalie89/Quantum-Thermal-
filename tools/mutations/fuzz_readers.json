@@ -1,0 +1,65 @@
+{
+  "title": "Every record reader held to the fuzz target that reaches it",
+  "note": "AUD-188 (pass BO). FR1 takes a reader out of the map, so it goes unfuzzed with nothing failing; FR2 names the wrong target for it; FR3 takes its target out of the harness; FR4 leaves a target in place that never calls the reader named for it. FR5 puts back the count R50's row gave until pass BU, and FR6 runs a campaign a tenth of the one it states.",
+  "suites": [
+    "tests/test_agent_fuzz.py"
+  ],
+  "mutations": [
+    {
+      "name": "FR1_a_reader_with_no_target",
+      "path": "tools/fuzz_substrate.py",
+      "find": "    \"secrets.py:grant_from_record\": \"secret_grant\",\n",
+      "replace": "    # \"secrets.py:grant_from_record\": \"secret_grant\",\n",
+      "rationale": "AUD-188. a record reader is in the code and no target reaches it"
+    },
+    {
+      "name": "FR2_a_reader_named_for_the_wrong_target",
+      "path": "tools/fuzz_substrate.py",
+      "find": "    \"secrets.py:grant_from_record\": \"secret_grant\",\n",
+      "replace": "    \"secrets.py:grant_from_record\": \"memory\",\n",
+      "rationale": "AUD-188. a reader is named for a target that never reads it"
+    },
+    {
+      "name": "FR3_a_target_that_is_not_there",
+      "path": "tools/fuzz_substrate.py",
+      "find": "        \"secret_grant\": (_record_target(secret_grant),\n",
+      "replace": "        \"secret_grant_gone\": (_record_target(secret_grant),\n",
+      "rationale": "AUD-188. the map names a target the harness does not have"
+    },
+    {
+      "name": "FR4_a_target_that_never_reaches_its_reader",
+      "path": "tools/fuzz_substrate.py",
+      "find": "    return binding_from_record(rec, actor=\"fuzz\", seq=1)\n",
+      "replace": "    return rec\n",
+      "rationale": "AUD-188. a target fuzzes nothing of the reader named for it"
+    },
+    {
+      "name": "FR5_the_row_counts_the_targets_there_were",
+      "path": "docs/completion_matrix.json",
+      "find": "tools/fuzz_substrate.py: 46 targets, 4000 cases in CI",
+      "replace": "tools/fuzz_substrate.py: 23 targets, 4000 cases in CI",
+      "rationale": "R50's row understates the harness it describes, and nothing counts"
+    },
+    {
+      "name": "FR6_the_campaign_is_cut_and_the_row_is_not",
+      "path": ".github/workflows/agent-substrate.yml",
+      "find": "tools/fuzz_substrate.py --cases 4000 \\\n",
+      "replace": "tools/fuzz_substrate.py --cases 400 \\\n",
+      "rationale": "CI runs a tenth of the campaign the row says it runs"
+    },
+    {
+      "name": "FR7_a_floor_is_asked_of_every_target_together",
+      "path": ".github/workflows/agent-substrate.yml",
+      "find": "            --target scheduler_sequence --min-features 55\n",
+      "replace": "            --min-features 55\n",
+      "rationale": "AUD-267. what meets the floor on state transitions is one target's share of a campaign, and the share shrinks with every target added"
+    },
+    {
+      "name": "FR8_a_target_s_own_campaign_is_cut_and_the_row_is_not",
+      "path": ".github/workflows/agent-substrate.yml",
+      "find": "tools/fuzz_substrate.py --cases 400 \\\n",
+      "replace": "tools/fuzz_substrate.py --cases 40 \\\n",
+      "rationale": "CI runs a tenth of the campaign the row says the sequence target has"
+    }
+  ]
+}

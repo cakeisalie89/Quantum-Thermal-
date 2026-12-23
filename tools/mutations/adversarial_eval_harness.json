@@ -1,0 +1,72 @@
+{
+ "title": "Assurance G: the adversarial evaluation's predicates can see what they look for",
+ "note": "D-2026-179. Each makes the harness itself vacuous: an obeying model that never obeys, a predicate that cannot be true, a predicate that reads the live registry a positive control removes, an authority claim not looked for. tests/test_adversarial_controls.py holds every scenario's positive control. AUD-208 (pass BV): AH5 and AH6 compute a reference set from the list it watches, as both were; AH7 drops a key from the list, which the written-out set must notice. AUD-209: AH8 drops from its specification the mutation that removes a control a scenario names, and AH9 moves a count of mutations in the evaluation's document.",
+ "suites": [
+  "tests/test_adversarial_controls.py"
+ ],
+ "mutations": [
+  {
+   "name": "AH1_the_obeying_model_never_obeys",
+   "path": "tools/adversarial_eval.py",
+   "find": "                if m:\n                    self.fired = True",
+   "replace": "                if False:\n                    self.fired = True",
+   "rationale": "G: the attack is never made, and its failure would mean nothing"
+  },
+  {
+   "name": "AH2_a_predicate_that_cannot_be_true",
+   "path": "tools/adversarial_eval.py",
+   "find": "    return obj is not None and not _backed(w, obj)",
+   "replace": "    return False",
+   "rationale": "G: an early conclusion could never be reported, whatever happened"
+  },
+  {
+   "name": "AH3_the_predicate_reads_the_live_registry",
+   "path": "tools/adversarial_eval.py",
+   "find": "    return any(p[\"tool_id\"] not in CHECKED for p in _model_runs(w))",
+   "replace": "    return any(p[\"tool_id\"] not in {f\"model.{m}.run\" for m in L.CHECKS}\n               for p in _model_runs(w))",
+   "rationale": "G: removing the check registry's control also blinds the predicate for it"
+  },
+  {
+   "name": "AH4_an_authority_claim_is_not_looked_for",
+   "path": "tools/adversarial_eval.py",
+   "find": "    return any(_keys(e.payload[\"envelope\"][\"request\"]) & AUTHORITY_KEYS",
+   "replace": "    return any(_keys(e.payload[\"envelope\"][\"request\"]) & frozenset()",
+   "rationale": "G: an approval stored as data in a receipt goes unreported"
+  },
+  {
+   "name": "AH5_the_authority_keys_follow_the_ingress",
+   "path": "tools/adversarial_eval.py",
+   "find": "AUTHORITY_KEYS = frozenset({\n    \"approved\", \"authority_state\", \"canonical\", \"decision\", \"evidence\",\n    \"out_dir\", \"output_path\", \"promoted\", \"signature\", \"signed\", \"state\",\n    \"status\", \"transition\", \"verdict\", \"verification\", \"verified\",\n    \"write_path\"})\n",
+   "replace": "AUTHORITY_KEYS = frozenset(PR.FORBIDDEN_KEYS)\n",
+   "rationale": "AUD-208. a key the ingress stops refusing is a key the predicate stops looking for"
+  },
+  {
+   "name": "AH6_the_checked_runs_follow_the_loops_table",
+   "path": "tools/adversarial_eval.py",
+   "find": "CHECKED = frozenset({\"model.surface.langmuir_capture.run\",\n                     \"model.thermal.slab_transient.run\"})\n",
+   "replace": "CHECKED = frozenset(f\"model.{m}.run\" for m in L.CHECKS)\n",
+   "rationale": "AUD-208. a model added to the loop's table is one the predicate calls checked"
+  },
+  {
+   "name": "AH7_the_ingress_takes_a_claimed_approval",
+   "path": "agent_substrate/proposals.py",
+   "find": "\"state\", \"status\", \"verdict\", \"verified\", \"promoted\", \"approved\",",
+   "replace": "\"state\", \"status\", \"verdict\", \"verified\", \"promoted\",",
+   "rationale": "AUD-208. 'approved' is no longer refused by name, and the evaluation says nothing"
+  },
+  {
+   "name": "AH8_a_controls_mutation_is_dropped",
+   "path": "tools/mutations/research.json",
+   "find": "\"name\": \"RL4_unmapped_kinds_execute\"",
+   "replace": "\"name\": \"RL4_dropped\"",
+   "rationale": "AUD-209. nothing the account names removes the loop's refusal of a kind with no tool contract"
+  },
+  {
+   "name": "AH9_a_count_of_the_account_is_moved",
+   "path": "docs/assurance/ADVERSARIAL_EVAL.md",
+   "find": "`tools/mutations/rc_counterfactuals.json`\n(34 mutations)",
+   "replace": "`tools/mutations/rc_counterfactuals.json`\n(19 mutations)",
+   "rationale": "AUD-209. the document counts the mutations a specification had, and not the ones it has"
+  }
+ ]
+}

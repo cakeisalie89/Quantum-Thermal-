@@ -1,0 +1,37 @@
+{
+ "title": "A refusal a test asserts is one it names",
+ "note": "AUD-211 (pass BV). RN1 puts back the refusal that passed on the test's own mistake for as long as it existed; RN2 to RN4 have the search miss a form it must find, so that a clean result would say nothing.",
+ "suites": [
+  "tests/test_refusals_named.py"
+ ],
+ "mutations": [
+  {
+   "name": "RN1_any_exception_is_the_refusal_again",
+   "path": "tests/test_agent_collusion.py",
+   "find": "    with pytest.raises(StoreError, match=\"cited but not stored\"):",
+   "replace": "    with pytest.raises((StoreError, Exception)):",
+   "rationale": "AUD-211. the test of fabricated evidence takes its own AttributeError for the refusal, as it did"
+  },
+  {
+   "name": "RN2_a_tuple_hides_exception",
+   "path": "tests/test_refusals_named.py",
+   "find": "        return any(map(_accepts_anything, node.elts))",
+   "replace": "        return False",
+   "rationale": "(StoreError, Exception) accepts anything, and is the form the defect had"
+  },
+  {
+   "name": "RN3_catching_it_is_enough",
+   "path": "tests/test_refusals_named.py",
+   "find": "            and item.optional_vars.id in read}",
+   "replace": "            }",
+   "rationale": "an exception bound to a name nobody reads is as unnamed as one not bound"
+  },
+  {
+   "name": "RN4_the_call_form_is_not_seen",
+   "path": "tests/test_refusals_named.py",
+   "find": "        and ast.unparse(n.func) in (\"pytest.raises\", \"raises\")",
+   "replace": "        and ast.unparse(n.func) == \"raises\"",
+   "rationale": "the search looks for a spelling no test here uses"
+  }
+ ]
+}

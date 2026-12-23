@@ -1,0 +1,198 @@
+{
+  "title": "An authority record read in the form its writers write it",
+  "note": "AUD-184 and AUD-185 (pass BM). AF1 to AF4 take the store's checks out of its replay of a create's and a dependency record's list, of a self-dependency and of evidence: the dict read as its keys, the string as its characters, the record depending on itself, the pairs read as a mapping. AF5 to AF10 take out the replay's checks of a record's id, kind and policy, a move's policy and stale reason, and an idempotency key. AF11 to AF19 take them out of create(), transition() and add_dependency(); the tests ask that nothing reached the log, since the replay would refuse the record after it was written. AF20 lets the shared list reader take any iterable; AF21 drops the learned-model ledger's check. AF22 to AF27 drop the second reader's restatements.",
+  "suites": [
+    "tests/test_authority_record_forms.py"
+  ],
+  "mutations": [
+    {
+      "name": "AF1_a_create_reads_any_iterable_as_its_dependencies",
+      "path": "agent_substrate/store.py",
+      "find": "            deps = _record_ids(p.get(\"depends_on\", []),\n                               f\"seq {ev.seq}: {rid!r}'s dependencies\")\n",
+      "replace": "            deps = tuple(p.get(\"depends_on\", []))\n",
+      "rationale": "AUD-184. a create's dependencies given as a dict are its keys, and 'ab' the records 'a' and 'b'"
+    },
+    {
+      "name": "AF2_a_dependency_record_reads_any_iterable",
+      "path": "agent_substrate/store.py",
+      "find": "            deps = _record_ids(p[\"depends_on\"],\n                               f\"seq {ev.seq}: {rid!r}'s new dependencies\")\n",
+      "replace": "            deps = tuple(p[\"depends_on\"])\n",
+      "rationale": "AUD-184. a dependency record's dict is its keys and its string its characters, as the second reader refuses"
+    },
+    {
+      "name": "AF3_a_record_may_depend_on_itself",
+      "path": "agent_substrate/store.py",
+      "find": "                if dep == rid:\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-184. a record made to depend on itself is replayed, which add_dependency() refuses"
+    },
+    {
+      "name": "AF4_evidence_pairs_are_a_mapping",
+      "path": "agent_substrate/store.py",
+      "find": "            if not isinstance(evidence, dict):\n                # dict() made a list of pairs a mapping",
+      "replace": "            if False:\n                # dict() made a list of pairs a mapping",
+      "rationale": "AUD-184. evidence given as a list of pairs is replayed as a mapping, which the second reader refuses"
+    },
+    {
+      "name": "AF5_a_record_is_named_by_anything",
+      "path": "agent_substrate/store.py",
+      "find": "            if not isinstance(rid, str) or not rid:\n                raise StoreError(\n                    f\"seq {ev.seq}: a create names the record",
+      "replace": "            if False:\n                raise StoreError(\n                    f\"seq {ev.seq}: a create names the record",
+      "rationale": "AUD-185. a record named by a number is held, and the snapshot, the state digest and the comparison raise TypeError"
+    },
+    {
+      "name": "AF6_a_kind_is_anything",
+      "path": "agent_substrate/store.py",
+      "find": "            if not isinstance(p[\"kind\"], str) or not p[\"kind\"]:\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-185. a kind that is a number, a list or empty is held"
+    },
+    {
+      "name": "AF7_a_create_names_any_policy",
+      "path": "agent_substrate/store.py",
+      "find": "            _require_policy_id(p.get(\"policy_id\"), f\"seq {ev.seq}: {rid!r}\")\n            self._records[rid] = Record(",
+      "replace": "            self._records[rid] = Record(",
+      "rationale": "AUD-185. a create naming the policy 5, a list or '' is held"
+    },
+    {
+      "name": "AF8_a_move_names_any_policy",
+      "path": "agent_substrate/store.py",
+      "find": "            # (AUD-185), as transition() writes them.\n            _require_policy_id(p.get(\"policy_id\"), f\"seq {ev.seq}: {rid!r}\")\n",
+      "replace": "            # (AUD-185), as transition() writes them.\n",
+      "rationale": "AUD-185. a move naming the policy 5 is held, and passes I5's question whether a policy is named"
+    },
+    {
+      "name": "AF9_a_stale_reason_is_anything",
+      "path": "agent_substrate/store.py",
+      "find": "            if reason is not None and not isinstance(reason, str):\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-185. a stale reason that is a number is held"
+    },
+    {
+      "name": "AF10_a_replayed_key_is_anything",
+      "path": "agent_substrate/store.py",
+      "find": "        if key is not None and not isinstance(key, str):\n            # A key is a string or nothing",
+      "replace": "        if False:\n            # A key is a string or nothing",
+      "rationale": "AUD-185. a key that is a number is held beside the strings, and the snapshot raises TypeError"
+    },
+    {
+      "name": "AF11_create_names_a_record_anything",
+      "path": "agent_substrate/store.py",
+      "find": "        if not isinstance(record_id, str) or not record_id:\n            raise StoreError(\n                f\"a record id is a non-empty string",
+      "replace": "        if False:\n            raise StoreError(\n                f\"a record id is a non-empty string",
+      "rationale": "AUD-185. a record named '' is refused as one the log cannot hold, and its caller is not told what a record id is (the store's own reader refuses the record before it is written, AUD-246)"
+    },
+    {
+      "name": "AF12_create_gives_any_kind",
+      "path": "agent_substrate/store.py",
+      "find": "        if not isinstance(kind, str) or not kind:\n            raise StoreError(\n                f\"{record_id!r}: a kind is",
+      "replace": "        if False:\n            raise StoreError(\n                f\"{record_id!r}: a kind is",
+      "rationale": "AUD-185. a kind that is a number is refused as a record the log cannot hold, and its caller is not told what a kind is (the store's own reader refuses the record before it is written, AUD-246)"
+    },
+    {
+      "name": "AF13_create_names_any_policy",
+      "path": "agent_substrate/store.py",
+      "find": "        _require_policy_id(policy_id, repr(record_id))\n        _require_key(idempotency_key)\n        depends_on = _record_ids(",
+      "replace": "        _require_key(idempotency_key)\n        depends_on = _record_ids(",
+      "rationale": "AUD-185. create() given the policy 5 is refused as a record the log cannot hold, and not for the policy it was given (the store's own reader refuses the record before it is written, AUD-246)"
+    },
+    {
+      "name": "AF14_create_takes_any_key",
+      "path": "agent_substrate/store.py",
+      "find": "        _require_key(idempotency_key)\n        depends_on = _record_ids(",
+      "replace": "        depends_on = _record_ids(",
+      "rationale": "AUD-185. create() given a key that is a number is refused as a record the log cannot hold, and not for the key it was given (the store's own reader refuses the record before it is written, AUD-246)"
+    },
+    {
+      "name": "AF15_create_iterates_its_dependencies",
+      "path": "agent_substrate/store.py",
+      "find": "        depends_on = _record_ids(depends_on, f\"{record_id!r}'s dependencies\")\n",
+      "replace": "        depends_on = depends_on\n",
+      "rationale": "AUD-184. create() reads 'ab' as 'a' and 'b', a dict as its keys, and records an iterator as no dependency"
+    },
+    {
+      "name": "AF16_transition_names_any_policy",
+      "path": "agent_substrate/store.py",
+      "find": "        # The form the replay reads (AUD-185).\n        _require_policy_id(policy_id, repr(record_id))\n",
+      "replace": "        # The form the replay reads (AUD-185).\n",
+      "rationale": "AUD-185. transition() given the policy 5 is refused as a record the log cannot hold, and not for the policy it was given (the store's own reader refuses the record before it is written, AUD-246)"
+    },
+    {
+      "name": "AF17_transition_gives_any_reason",
+      "path": "agent_substrate/store.py",
+      "find": "        if stale_reason is not None and not isinstance(stale_reason, str):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-185. transition() given a stale reason that is a number is refused as a record the log cannot hold, and not for the reason it was given (the store's own reader refuses the record before it is written, AUD-246)"
+    },
+    {
+      "name": "AF18_transition_takes_any_key",
+      "path": "agent_substrate/store.py",
+      "find": "                f\"{type(stale_reason).__name__}\")\n        _require_key(idempotency_key)\n",
+      "replace": "                f\"{type(stale_reason).__name__}\")\n",
+      "rationale": "AUD-185. transition() given a key that is a number is refused as a record the log cannot hold, and not for the key it was given (the store's own reader refuses the record before it is written, AUD-246)"
+    },
+    {
+      "name": "AF19_add_dependency_iterates_its_dependencies",
+      "path": "agent_substrate/store.py",
+      "find": "        depends_on = _record_ids(depends_on,\n                                 f\"{record_id!r}'s new dependencies\")\n",
+      "replace": "        depends_on = depends_on\n",
+      "rationale": "AUD-184. add_dependency() reads a dict as its keys and records an iterator as no dependency"
+    },
+    {
+      "name": "AF20_any_iterable_is_a_list_of_record_ids",
+      "path": "agent_substrate/store.py",
+      "find": "    if not isinstance(value, (list, tuple)):\n        raise StoreError(\n            f\"{what} are a list of record ids",
+      "replace": "    if False:\n        raise StoreError(\n            f\"{what} are a list of record ids",
+      "rationale": "AUD-184. every reader and writer of a dependency list takes a string, a dict or an iterator"
+    },
+    {
+      "name": "AF21_the_learned_ledger_takes_an_iterator",
+      "path": "agent_substrate/learned_lifecycle.py",
+      "find": "        if not isinstance(depends_on, (list, tuple)):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-184. register() spends an iterator on its links and creates the record depending on nothing"
+    },
+    {
+      "name": "AF22_the_second_reader_holds_any_record_id",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(rid, str) or not rid:\n        # Restated, AUD-185",
+      "replace": "    if False:\n        # Restated, AUD-185",
+      "rationale": "AUD-185. the second reader holds a record named by a number, which the store refuses"
+    },
+    {
+      "name": "AF23_the_second_reader_holds_any_kind",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(kind, str) or not kind:\n        return f\"is of kind",
+      "replace": "    if False:\n        return f\"is of kind",
+      "rationale": "AUD-185. the second reader holds a record of kind 5, or of none"
+    },
+    {
+      "name": "AF24_the_second_reader_holds_any_policy",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if pid is not None and (not isinstance(pid, str) or not pid):\n        return f\"names the policy",
+      "replace": "    if False:\n        return f\"names the policy",
+      "rationale": "AUD-185. the second reader holds a create naming the policy 5"
+    },
+    {
+      "name": "AF25_the_second_reader_takes_any_key",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if (action in _AUTHORITY_ACTIONS and key is not None\n",
+      "replace": "        if (False and key is not None\n",
+      "rationale": "AUD-185. the second reader applies a record whose key the store refuses"
+    },
+    {
+      "name": "AF26_the_second_reader_moves_on_any_policy_or_reason",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if (pid is not None and (not isinstance(pid, str) or not pid)) \\\n                    or (why is not None and not isinstance(why, str)):\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-185. the second reader applies a move naming the policy 5 or giving the stale reason 5"
+    },
+    {
+      "name": "AF27_the_second_reader_takes_a_self_dependency",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if isinstance(deps, list) and rid in deps:\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-184. the second reader applies a dependency of a record on itself"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "title": "The audit ledger: what it takes as regenerated",
+  "note": "AUD-141. tools/audit_ledger.py takes the files in DERIVED as regenerated, so that no disposition binds to their content. Its entry for the learned-model status named docs/neural/evidence/current_status.json, which no commit has held, where tools/neural.py status writes docs/neural/current_status.json. AL1 restores the path that named nothing; AL2 lets a regenerated file take a status bound to its content.",
+  "suites": [
+    "tests/test_audit_ledger.py"
+  ],
+  "mutations": [
+    {
+      "name": "AL1_a_regenerated_file_named_where_none_is",
+      "path": "tools/audit_ledger.py",
+      "find": "    \"docs/neural/current_status.json\": (\"tools/neural.py status\",\n",
+      "replace": "    \"docs/neural/evidence/current_status.json\": (\"tools/neural.py status\",\n",
+      "rationale": "AUD-141. the ledger's entry for the status JSON names a path no commit holds, and the file it writes is taken for one a disposition binds"
+    },
+    {
+      "name": "AL2_a_regenerated_file_may_be_bound",
+      "path": "tools/audit_ledger.py",
+      "find": "    return _is_audit(path) or path in DERIVED\n",
+      "replace": "    return _is_audit(path)\n",
+      "rationale": "AUD-141. a file regenerated on every tree change takes a status bound to content it does not keep"
+    }
+  ]
+}

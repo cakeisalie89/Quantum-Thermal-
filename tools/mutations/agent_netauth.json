@@ -1,0 +1,611 @@
+{
+  "title": "Network authority: default deny, label-wise hosts, pinned addresses",
+  "note": "An egress allowlist is bypassed by strings, not by exploits. Most of these mutations turn one careful comparison into a careless one -- label matching into string matching, an explicit port into an assumed one, a safe method into any method -- and each turns a specific grant into a general one. W1 is the sharpest: with no grant the answer must be no, and a default-allow here is indistinguishable from having no network authority at all. E45-E51 attack the request->decision->socket composition. The three they replace attacked pinned_ports, a field that no longer exists: it carried the GRANT's port set on a DECISION, which is the bearer-token shape itself, so the fix retired the field rather than guarding it.",
+  "suites": [
+    "tests/test_agent_netauth.py"
+  ],
+  "mutations": [
+    {
+      "name": "W1_no_grant_means_allow",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if not candidates:\n            return NetworkDecision(\n                False, \"no egress grant exists; the default is no network\",",
+      "replace": "        if not candidates:\n            return NetworkDecision(\n                True, \"no egress grant exists; the default is no network\",",
+      "rationale": "with no grant the answer becomes yes, which is the same as having no network authority"
+    },
+    {
+      "name": "W2_uncovered_request_allowed",
+      "path": "agent_substrate/netauth.py",
+      "find": "        return NetworkDecision(False, last, request=rec)",
+      "replace": "        return NetworkDecision(True, last, request=rec)",
+      "rationale": "a request no grant covers is permitted anyway"
+    },
+    {
+      "name": "W3_host_matching_becomes_a_suffix_compare",
+      "path": "agent_substrate/netauth.py",
+      "find": "    return h == p",
+      "replace": "    return host.rstrip(\".\").lower().endswith(pattern.lower())",
+      "rationale": "'evil-api.example.com' passes an allowlist for 'api.example.com'"
+    },
+    {
+      "name": "W4_wildcard_covers_the_apex",
+      "path": "agent_substrate/netauth.py",
+      "find": "        return len(h) > len(stem) and h[-len(stem):] == stem",
+      "replace": "        return len(h) >= len(stem) and h[-len(stem):] == stem",
+      "rationale": "granting subdomains silently grants the apex too"
+    },
+    {
+      "name": "W5_bare_wildcard_host_accepted",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if h == \"*\":",
+      "replace": "        if False:",
+      "rationale": "a single character grants the entire internet"
+    },
+    {
+      "name": "W6_userinfo_confusion_allowed",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if \"@\" in (parts.netloc or \"\"):",
+      "replace": "    if False:",
+      "rationale": "'https://allowed.example@evil.test/' reads as the allowed host and connects elsewhere"
+    },
+    {
+      "name": "W7_missing_port_defaults_silently",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if port is None:\n            raise MalformedTarget(\n                f\"scheme {scheme!r} has no default port here and the URL \"",
+      "replace": "        if port is None:\n            port = 443\n        if False:\n            raise MalformedTarget(\n                f\"scheme {scheme!r} has no default port here and the URL \"",
+      "rationale": "an unknown scheme is silently treated as if it were https"
+    },
+    {
+      "name": "W8_port_not_checked",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if t.port not in g.ports:",
+      "replace": "        if False:",
+      "rationale": "a grant for 443 covers every port on the host"
+    },
+    {
+      "name": "W9_scheme_not_checked",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if t.scheme not in g.schemes:",
+      "replace": "        if False:",
+      "rationale": "a grant for https covers plaintext http, which was the point of naming https"
+    },
+    {
+      "name": "W10_method_not_checked",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if t.method not in g.methods:",
+      "replace": "        if False:",
+      "rationale": "a read-only grant performs writes on the far side"
+    },
+    {
+      "name": "W11_unknown_method_assumed_safe",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if method not in METHODS:",
+      "replace": "    if False:",
+      "rationale": "a method this layer cannot classify passes as if it were a GET"
+    },
+    {
+      "name": "W12_path_scope_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if not g.covers_path(t.path):",
+      "replace": "        if False:",
+      "rationale": "a grant scoped to /v1 reaches /admin"
+    },
+    {
+      "name": "W13_path_prefix_becomes_a_string_compare",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if target == a or a in target.parents:\n                return True\n        return False",
+      "replace": "            if str(target).startswith(str(a)):\n                return True\n        return False",
+      "rationale": "path scope becomes a raw string prefix, so a grant for '/v1' also covers '/v1secrets' -- a different path that merely starts with the same characters"
+    },
+    {
+      "name": "W14_traversing_path_accepted",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if path_climbs(path or \"/\"):\n            return False",
+      "replace": "        if False:\n            return False",
+      "rationale": "a path that climbs out of the granted prefix is accepted"
+    },
+    {
+      "name": "W15_subject_not_checked",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if g.subject != req.actor:",
+      "replace": "        if False:",
+      "rationale": "a grant becomes a bearer token any actor can present"
+    },
+    {
+      "name": "W16_task_binding_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if g.task_id != req.task_id:",
+      "replace": "        if False:",
+      "rationale": "a component is tricked into reaching the network on another task's behalf"
+    },
+    {
+      "name": "W17_tool_binding_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if g.tool_id != req.tool_id:",
+      "replace": "        if False:",
+      "rationale": "the grant issued for a schema fetch authorizes any tool"
+    },
+    {
+      "name": "W18_expiry_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if (g.expires_after_seq != NEVER_EXPIRES\n                and self._at_seq > g.expires_after_seq):",
+      "replace": "        if False:",
+      "rationale": "an expired grant keeps working"
+    },
+    {
+      "name": "W19_revocation_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if gid in self._revoked:",
+      "replace": "        if False:",
+      "rationale": "a withdrawn grant still authorizes egress"
+    },
+    {
+      "name": "W20_address_class_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if cls.value not in g.address_classes:",
+      "replace": "            if False:",
+      "rationale": "a public-internet grant reaches loopback and the cloud metadata endpoint"
+    },
+    {
+      "name": "W21_pinned_addresses_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if g.addresses and addr not in g.addresses:",
+      "replace": "            if False:",
+      "rationale": "a name whose answer changed between the check and the connect is accepted"
+    },
+    {
+      "name": "W22_unspecified_address_classed_as_private",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if ip.is_unspecified:\n        return AddressClass.SPECIAL",
+      "replace": "    if False:\n        return AddressClass.SPECIAL",
+      "rationale": "0.0.0.0 is classed as private, so a grant permitting private ranges covers it"
+    },
+    {
+      "name": "W23_socket_guard_allows_unpinned",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if g is not None and not g.allow_unpinned_addresses:",
+      "replace": "        if False:",
+      "rationale": "the resolve-then-connect window is left open without anyone having accepted it"
+    },
+    {
+      "name": "W24_socket_guard_ignores_the_pin",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if host != allowed.authorized_address:",
+      "replace": "            if False:",
+      "rationale": "the socket layer stops checking the address the connection actually goes to. Anchor repaired when the comparison moved from the grant's pin SET to the one resolution this decision was issued for -- the same rule, at the rewritten condition, and E48 attacks which value it compares against"
+    },
+    {
+      "name": "W25_socket_guard_permits_unauthorized_connects",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if not decision.allowed:\n            raise GuardedConnection(\n                f\"connect to {host}:{port} was not authorized: \"",
+      "replace": "        if False:\n            raise GuardedConnection(\n                f\"connect to {host}:{port} was not authorized: \"",
+      "rationale": "a dependency that phones home is no longer stopped"
+    },
+    {
+      "name": "W26_socket_guard_not_removed",
+      "path": "agent_substrate/netauth.py",
+      "find": "        _install(original, original_ex, original_to, original_msg)",
+      "replace": "        pass",
+      "rationale": "the guard stays installed after the block ends, so every later connection in the process is judged by a grant that is no longer in scope"
+    },
+    {
+      "name": "W27_unclassifiable_address_waved_through",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if isinstance(address, (bytes, str)):",
+      "replace": "    if False:",
+      "rationale": "a UNIX-domain connect passes a guard that cannot reason about it"
+    },
+    {
+      "name": "W28_grant_digest_not_verified",
+      "path": "agent_substrate/netauth.py",
+      "find": "                if claimed != g.digest():",
+      "replace": "                if False:",
+      "rationale": "a rewritten grant passes as the one whose digest was recorded"
+    },
+    {
+      "name": "W29_unknown_grant_fields_projected",
+      "path": "agent_substrate/netauth.py",
+      "find": "    unknown = set(rec) - known\n    if unknown:\n        raise NetworkError(\n            f\"grant record carries unknown fields {sorted(unknown)};",
+      "replace": "    unknown = set(rec) - known\n    if False:\n        raise NetworkError(\n            f\"grant record carries unknown fields {sorted(unknown)};",
+      "rationale": "a grant written by a newer version is projected with fields this reader drops"
+    },
+    {
+      "name": "W30_grant_id_reuse_allowed",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if g.grant_id in self._grants:",
+      "replace": "        if False:",
+      "rationale": "two different grants become indistinguishable in the log"
+    },
+    {
+      "name": "W31_denied_decision_does_not_raise",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if not self.allowed:\n            raise NetworkDenied(self.reason)",
+      "replace": "        if False:\n            raise NetworkDenied(self.reason)",
+      "rationale": "raise_if_denied stops refusing; every caller relying on it fails open"
+    },
+    {
+      "name": "W32_denials_not_recorded",
+      "path": "agent_substrate/netauth.py",
+      "find": "                    \"payload\": {\"request\": final.request,\n                                \"decision\": final.to_record(),\n",
+      "replace": "                    \"payload\": {\"request\": {},\n                                \"decision\": {},\n",
+      "rationale": "a refusal is recorded without what was attempted, which the authority's own reader refuses before it is written, so nothing of the attempt is kept (AUD-229)"
+    },
+    {
+      "name": "W33_empty_path_prefix_list_denies_nothing_visibly",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if not self.paths:\n            return True",
+      "replace": "        if True:\n            return True",
+      "rationale": "path scoping is disabled entirely while the field still appears in the grant"
+    },
+    {
+      "name": "W34_oversized_url_accepted",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if len(url) > MAX_URL_LEN:",
+      "replace": "    if False:",
+      "rationale": "an unbounded destination string is parsed rather than refused"
+    },
+    {
+      "name": "W35_hostless_url_accepted",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if not host:\n        raise MalformedTarget(\"target URL has no host\")",
+      "replace": "    if False:\n        raise MalformedTarget(\"target URL has no host\")",
+      "rationale": "a URL with no host reaches host matching with nothing to match"
+    },
+    {
+      "name": "E36_egress_grant_covers_traffic_that_predates_it",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if self._at_seq < g.issued_seq:",
+      "replace": "        if False:",
+      "rationale": "a grant written afterwards answers 'was this egress permitted at the time' with yes"
+    },
+    {
+      "name": "E37_a_backdated_egress_grant_is_accepted",
+      "path": "agent_substrate/netauth.py",
+      "find": "                if g.issued_seq != ev.seq:",
+      "replace": "                if False:",
+      "rationale": "the digest binds the body including the start it names, so a self-consistent backdated grant loads clean"
+    },
+    {
+      "name": "E38_a_second_grant_under_one_id_replaces_the_first",
+      "path": "agent_substrate/netauth.py",
+      "find": "                    if existing.digest() != g.digest():",
+      "replace": "                    if False:",
+      "rationale": "a record naming a live grant_id with wider hosts silently widens authority already in force"
+    },
+    {
+      "name": "E39_the_authority_takes_the_start_from_its_caller",
+      "path": "agent_substrate/netauth.py",
+      "find": "                    replace(g, issued_seq=head_seq + 1).body())\n",
+      "replace": "                    g.body())\n",
+      "rationale": "the caller chooses where its own egress grant begins"
+    },
+    {
+      "name": "E40_the_egress_body_is_not_checked_for_secrets",
+      "path": "agent_substrate/netauth.py",
+      "find": "                refusal = _refuse_secret_pairing(decision, req, body,\n                                                 secrets)\n                return refusal if refusal is not None else decision",
+      "replace": "                return decision",
+      "rationale": "two individually correct grants compose into exfiltration and nothing in the request path asks"
+    },
+    {
+      "name": "E41_a_body_carrying_a_secret_is_waved_through",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if not loose:\n        return None",
+      "replace": "    if True:\n        return None",
+      "rationale": "the value-based detection runs and its answer is discarded"
+    },
+    {
+      "name": "E42_an_unavailable_secret_store_becomes_permission",
+      "path": "agent_substrate/netauth.py",
+      "find": "        return replace(decision, allowed=False, reason=_UNASKED)",
+      "replace": "        return None",
+      "rationale": "a body the store cannot be asked about is sent, which is the fail-open direction"
+    },
+    {
+      "name": "E43_an_egress_grant_may_be_revoked_by_anyone",
+      "path": "agent_substrate/netauth.py",
+      "find": "                self._authorize_revoke(ev, gid)\n                if not commit:\n",
+      "replace": "                if not commit:\n",
+      "rationale": "egress authority is what a task's network access rests on; an unrelated actor revoking it fails the task closed on somebody else's say-so"
+    },
+    {
+      "name": "E44_the_granter_is_not_recorded_so_nothing_can_be_checked",
+      "path": "agent_substrate/netauth.py",
+      "find": "                self._granted_by[g.grant_id] = ev.actor",
+      "replace": "                self._granted_by[g.grant_id] = None",
+      "rationale": "the revocation rule has nothing to compare against, so it refuses everything -- the fail-closed direction, and still wrong: an honest granter can no longer withdraw its own grant"
+    },
+    {
+      "name": "E45_the_decision_carries_the_grants_ports_not_the_requests",
+      "path": "agent_substrate/netauth.py",
+      "find": "                    authorized_port=tgt.port,",
+      "replace": "                    authorized_port=(g.ports[0] if g.ports else -1),",
+      "rationale": "restores the bearer-token shape at its source: the decision describes the grant rather than the operation, so an authorization issued for one port is spendable on another the grant happens to permit"
+    },
+    {
+      "name": "E46_the_guard_does_not_check_the_authorized_port",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if port != allowed.authorized_port:",
+      "replace": "        if False:",
+      "rationale": "the one dimension a socket can always observe goes unchecked, and any port reaches the authorized address"
+    },
+    {
+      "name": "E48_the_decision_forgets_which_address_it_resolved_to",
+      "path": "agent_substrate/netauth.py",
+      "find": "                    authorized_address=addr,",
+      "replace": "                    authorized_address=(g.addresses[0] if g.addresses else addr),",
+      "rationale": "the decision points at the grant's first pin instead of the resolution it was issued for, so a decision covers any address the grant pins"
+    },
+    {
+      "name": "E49_an_unresolved_request_may_satisfy_a_pin",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if g.addresses:\n                return False, (\n                    f\"egress grant {gid!r} pins {list(g.addresses)} and this \"",
+      "replace": "            if False:\n                return False, (\n                    f\"egress grant {gid!r} pins {list(g.addresses)} and this \"",
+      "rationale": "restores the one-keyword bypass: omitting resolved_address skipped the pinning check entirely, and skipping a check is not passing it"
+    },
+    {
+      "name": "E50_the_socket_does_not_classify_an_unclassified_address",
+      "path": "agent_substrate/netauth.py",
+      "find": "                if cls is not None and cls.value not in g.address_classes:",
+      "replace": "                if False:",
+      "rationale": "a granted NAME that resolves to loopback or a private range reaches it, because the authorization could not classify what it had not resolved and the layer that could did not try"
+    },
+    {
+      "name": "E51_unpinned_becomes_any_hostname_on_an_allowed_port",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if _maybe_ip(host) is None and host != allowed.authorized_host:",
+      "replace": "        if False:",
+      "rationale": "waiving address pinning waives knowing which address a name resolves to; without this it also waives which name was asked for, and any host in the grant answers for any other"
+    },
+    {
+      "name": "E52_an_unpinned_name_skips_the_address_class",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if g is not None and _maybe_ip(host) is None:",
+      "replace": "        if False:",
+      "rationale": "restores the defect exactly: the class check above answers only for a target that is already an IP, so with this branch gone an unpinned NAME -- the case the whole mode exists for -- reaches whatever it resolves to, and a PUBLIC-only grant reaches loopback"
+    },
+    {
+      "name": "E53_a_forbidden_class_is_reported_but_not_refused",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if candidate is None:\n                raise GuardedConnection(\n                    f\"connect to {host}:{port} {refusal} \"\n                    f\"(grant {allowed.grant_id!r})\")\n",
+      "replace": "            if candidate is None:\n                return address\n",
+      "rationale": "resolves and classifies, then connects anyway. The diagnostic would still name the class, which is the shape of a check that reports rather than enforces"
+    },
+    {
+      "name": "E54_the_name_is_handed_back_to_a_second_resolver",
+      "path": "agent_substrate/netauth.py",
+      "find": "            return candidate.sockaddr",
+      "replace": "            return address",
+      "rationale": "classifies one resolution and connects using the NAME, so the OS resolves again. A second resolution is a second answer, which is the rebinding window -- opened by the check written to close it"
+    },
+    {
+      "name": "E55_a_permitted_class_is_not_required_to_match",
+      "path": "agent_substrate/netauth.py",
+      "find": "    in_class = [c for c in candidates if c.address_class in classes]",
+      "replace": "    in_class = list(candidates)",
+      "rationale": "every resolved address becomes permitted, so the grant's address_classes stop bounding anything while the code still looks like it classifies"
+    },
+    {
+      "name": "E56_the_socket_family_is_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if sock.family != self.family:\n            return False",
+      "replace": "        if False:\n            return False",
+      "rationale": "THE hosted regression, restored: a permitted address class does not make an endpoint usable. On a dual-stack host an AF_INET socket is handed the IPv6 answer and raises TypeError -- a crash where a decision belongs"
+    },
+    {
+      "name": "E57_the_first_permitted_candidate_wins_regardless_of_usability",
+      "path": "agent_substrate/netauth.py",
+      "find": "    usable = [c for c in in_class if c.usable_by(sock)]",
+      "replace": "    usable = list(in_class)",
+      "rationale": "selects on class alone and calls the result usable, which is the same defect one layer up from E56 and survives any test that only ever resolves one family"
+    },
+    {
+      "name": "E58_the_socket_type_is_ignored",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if _base_socktype(sock.type) != _base_socktype(self.socktype):\n            return False",
+      "replace": "        if False:\n            return False",
+      "rationale": "a datagram socket accepts a stream endpoint's metadata; the guard would be mediating one protocol using another protocol's resolution"
+    },
+    {
+      "name": "E59_socket_type_flags_defeat_compatibility",
+      "path": "agent_substrate/netauth.py",
+      "find": "    return int(value) & ~_TYPE_FLAGS",
+      "replace": "    return int(value)",
+      "rationale": "SOCK_NONBLOCK/SOCK_CLOEXEC describe HOW a socket behaves, not WHAT it is. Comparing a flagged type by equality refuses every non-blocking socket -- a fail-closed bug that looks like security and would be found only by a caller that uses one"
+    },
+    {
+      "name": "E60_an_implicit_protocol_stops_being_compatible",
+      "path": "agent_substrate/netauth.py",
+      "find": "        return sock.proto == 0 or self.proto == 0 or sock.proto == self.proto",
+      "replace": "        return sock.proto == self.proto",
+      "rationale": "socket.socket(AF_INET, SOCK_STREAM).proto is 0 while getaddrinfo reports IPPROTO_TCP, so this refuses ordinary sockets. The mirror of E58: too strict rather than too loose, and equally wrong"
+    },
+    {
+      "name": "E61_resolution_ignores_the_sockets_type",
+      "path": "agent_substrate/netauth.py",
+      "find": "    infos = socket.getaddrinfo(host, port, socket.AF_UNSPEC,\n                               _base_socktype(sock.type), sock.proto)",
+      "replace": "    infos = socket.getaddrinfo(host, port, socket.AF_UNSPEC,\n                               socket.SOCK_STREAM, socket.IPPROTO_TCP)",
+      "rationale": "resolves every socket as TCP. A UDP operation would then be governed by metadata describing a different protocol"
+    },
+    {
+      "name": "E62_connect_ex_skips_the_shared_decision_path",
+      "path": "agent_substrate/netauth.py",
+      "find": "    def guarded_connect_ex(self, address):\n        return original_ex(self, _check(self, address))",
+      "replace": "    def guarded_connect_ex(self, address):\n        return original_ex(self, address)",
+      "rationale": "the two entry points differ only in how they report failure; they must not differ in what they permit"
+    },
+    {
+      "name": "E63_a_secret_in_the_path_is_not_asked_about",
+      "path": "agent_substrate/netauth.py",
+      "find": "shown = [k for k in (\"host\", \"path\") if redactor",
+      "replace": "shown = [k for k in (\"host\",) if redactor",
+      "rationale": "a request is allowed with a credential in its path, and recorded with it"
+    },
+    {
+      "name": "E64_a_secret_in_the_host_is_not_asked_about",
+      "path": "agent_substrate/netauth.py",
+      "find": "shown = [k for k in (\"host\", \"path\") if redactor",
+      "replace": "shown = [k for k in (\"path\",) if redactor",
+      "rationale": "a credential leaves in the name that is looked up"
+    },
+    {
+      "name": "E65_a_host_is_asked_about_in_its_own_case_alone",
+      "path": "agent_substrate/netauth.py",
+      "find": "any_case=k == \"host\")]",
+      "replace": "any_case=False)]",
+      "rationale": "a name is lower case once it is parsed, so a credential with a capital in it is not found there"
+    },
+    {
+      "name": "E66_a_refusal_keeps_the_value_it_was_for",
+      "path": "agent_substrate/netauth.py",
+      "find": "**rec, \"target\": _withhold(rec[\"target\"], shown)})",
+      "replace": "**rec, \"target\": rec[\"target\"]})",
+      "rationale": "the refusal, and the record of it, carry the credential"
+    },
+    {
+      "name": "E67_an_address_withheld_as_the_host_is_kept_beside_it",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if \"host\" in places:\n        said[\"literal_address\"] = None",
+      "replace": "    if False:\n        said[\"literal_address\"] = None",
+      "rationale": "a host that is an address is in the record twice, and is withheld once"
+    },
+    {
+      "name": "E68_a_request_nobody_could_ask_about_is_written_down",
+      "path": "agent_substrate/netauth.py",
+      "find": "        shown, why = [\"host\", \"path\"], _UNASKED",
+      "replace": "        return None",
+      "rationale": "with a store that cannot answer, the refusal keeps a host and a path nobody asked about"
+    },
+    {
+      "name": "E69_the_request_is_recorded_as_it_was_asked",
+      "path": "agent_substrate/netauth.py",
+      "find": "\"payload\": {\"request\": final.request,",
+      "replace": "\"payload\": {\"request\": req.to_record(),",
+      "rationale": "the decision has the place withheld and the record beside it has not, which the authority's own reader refuses before it is written, so the attempt is not on the record"
+    },
+    {
+      "name": "E70_a_withheld_form_is_taken_for_any_request",
+      "path": "agent_substrate/netauth.py",
+      "find": "                          if target.get(k) == WITHHELD])} == recorded",
+      "replace": "                          if target.get(k) == WITHHELD])} is not recorded",
+      "rationale": "a refusal is recorded with a request it was not made on"
+    },
+    {
+      "name": "E71_an_allowed_request_may_have_a_place_withheld",
+      "path": "agent_substrate/netauth.py",
+      "find": "                not decision.allowed and _withheld(asked, decision.request)):",
+      "replace": "                _withheld(asked, decision.request)):",
+      "rationale": "a decision made by hand is taken as made on a request it does not name"
+    },
+    {
+      "name": "E72_the_query_is_dropped",
+      "path": "agent_substrate/netauth.py",
+      "find": "    query = parts.query\n",
+      "replace": "    query = \"\"\n",
+      "rationale": "the decision is on a request without the query that is sent, and nothing asks what it carries"
+    },
+    {
+      "name": "E73_the_query_is_not_asked_about",
+      "path": "agent_substrate/netauth.py",
+      "find": "            (\"query\", target.query), (\"body\", body)) if sent is not None\n",
+      "replace": "            (\"body\", body),) if sent is not None\n",
+      "rationale": "a credential in the query is sent wherever the grants reach"
+    },
+    {
+      "name": "E74_the_query_is_recorded_as_text",
+      "path": "agent_substrate/netauth.py",
+      "find": "            rec[\"has_query\"] = True",
+      "replace": "            rec[\"has_query\"] = self.query",
+      "rationale": "a request's record holds what its query says, and no reader of requests takes the record back"
+    },
+    {
+      "name": "E75_a_query_nobody_can_read_is_clean",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if target.has_query and not target.query:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-235. a request read back from its record is allowed with a query nobody asked about"
+    },
+    {
+      "name": "E76_a_query_is_left_out_of_the_record",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if self.query and self.has_query is not True:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-235. a target made by hand is asked about with its query and recorded as if it had none"
+    },
+    {
+      "name": "E77_a_grant_over_another_secret_lets_this_one_out",
+      "path": "agent_substrate/secrets.py",
+      "find": "secret_id=secret_id, actor=actor,\n                    task_id=task_id, tool_id=tool_id,\n                    purpose=egress_purpose(host))",
+      "replace": "secret_id=self._grants[grant_id].secret_id, actor=actor,\n                    task_id=task_id, tool_id=tool_id,\n                    purpose=egress_purpose(host))",
+      "rationale": "AUD-247. one grant that names a host lets every secret go to it"
+    },
+    {
+      "name": "E78_another_actors_grant_lets_a_secret_out",
+      "path": "agent_substrate/secrets.py",
+      "find": "secret_id=secret_id, actor=actor,\n                    task_id=task_id, tool_id=tool_id,\n                    purpose=egress_purpose(host))",
+      "replace": "secret_id=secret_id, actor=self._grants[grant_id].subject,\n                    task_id=task_id, tool_id=tool_id,\n                    purpose=egress_purpose(host))",
+      "rationale": "AUD-247. a secret is sent under a grant its sender does not hold"
+    },
+    {
+      "name": "E79_another_tasks_grant_lets_a_secret_out",
+      "path": "agent_substrate/secrets.py",
+      "find": "secret_id=secret_id, actor=actor,\n                    task_id=task_id, tool_id=tool_id,\n                    purpose=egress_purpose(host))",
+      "replace": "secret_id=secret_id, actor=actor,\n                    task_id=self._grants[grant_id].task_id, tool_id=tool_id,\n                    purpose=egress_purpose(host))",
+      "rationale": "AUD-247. a grant confined to one task lets the secret go from another"
+    },
+    {
+      "name": "E80_another_tools_grant_lets_a_secret_out",
+      "path": "agent_substrate/secrets.py",
+      "find": "secret_id=secret_id, actor=actor,\n                    task_id=task_id, tool_id=tool_id,\n                    purpose=egress_purpose(host))",
+      "replace": "secret_id=secret_id, actor=actor,\n                    task_id=task_id, tool_id=self._grants[grant_id].tool_id,\n                    purpose=egress_purpose(host))",
+      "rationale": "AUD-247. a grant for one tool lets another send the secret"
+    },
+    {
+      "name": "E81_one_paired_secret_takes_the_others_along",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if not loose:\n        return None",
+      "replace": "    if not loose or len(loose) < len(carried):\n        return None",
+      "rationale": "AUD-247. a body with one secret that may go to the host carries any other there"
+    },
+    {
+      "name": "E82_a_pair_is_asked_of_what_the_store_last_read",
+      "path": "agent_substrate/secrets.py",
+      "find": "        if self.log is not None:\n            self._fold_new()\n        for grant_id in sorted(self._grants):\n",
+      "replace": "        for grant_id in sorted(self._grants):\n",
+      "rationale": "AUD-247. a grant another process has withdrawn still lets its secret go"
+    },
+    {
+      "name": "E83_an_answer_writes_down_what_its_request_withheld",
+      "path": "agent_substrate/netauth.py",
+      "find": "        shown = _refuse_shown_secret(asked, secrets)\n",
+      "replace": "        shown = None\n",
+      "rationale": "AUD-235. the refusal of a request leaves out the path that holds a credential, and the record of its answer has it"
+    },
+    {
+      "name": "E84_a_connection_nobody_decided_is_let_go_at_once",
+      "path": "agent_substrate/netauth.py",
+      "find": "        return _realized(decision, sock, address)\n",
+      "replace": "        return address\n",
+      "rationale": "AUD-250. a dependency that connects by name reaches loopback under a grant that permits public addresses alone"
+    },
+    {
+      "name": "E85_a_datagram_is_not_asked_about",
+      "path": "agent_substrate/netauth.py",
+      "find": "            return original_to(self, data, _check(self, flags))\n        return original_to(self, data, flags, _check(self, address))\n",
+      "replace": "            return original_to(self, data, flags)\n        return original_to(self, data, flags, address)\n",
+      "rationale": "AUD-251. a datagram leaves with no grant at all"
+    },
+    {
+      "name": "E86_a_message_with_an_address_is_not_asked_about",
+      "path": "agent_substrate/netauth.py",
+      "find": "        return original_msg(self, buffers, ancdata, flags,\n                            _check(self, address))\n",
+      "replace": "        return original_msg(self, buffers, ancdata, flags, address)\n",
+      "rationale": "AUD-251. a datagram sent by sendmsg() leaves with no grant at all"
+    },
+    {
+      "name": "E87_a_message_with_no_address_is_asked_about",
+      "path": "agent_substrate/netauth.py",
+      "find": "        if address is None:\n            return original_msg(self, buffers, ancdata, flags)\n",
+      "replace": "        if False:\n            return original_msg(self, buffers, ancdata, flags)\n",
+      "rationale": "a socket pair of the process's own cannot send in a governed run"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+ "schema": "isolation-contract/1",
+ "note": "Assurance I. What each isolation dimension relies on, and whether the kernel, an application rule or nothing enforces it. tools/isolation_contract.py probes it on the host it runs on; a result on a CI runner or a laptop says what that host does, nothing about a deployment.",
+ "dimensions": [
+  {
+   "id": "filesystem",
+   "enforcement": "KERNEL",
+   "mechanism": "A Landlock ruleset applied inside the tool's namespaces by agent_substrate/_ns_init.py: reads only the interpreter, its packages and the granted read paths; writes only the ToolSpec's writable scope. confine='high_assurance' refuses to run the tool where Landlock cannot be applied; 'research' runs unconfined and records why.",
+   "does_not_cover": "The mode, owner, times and extended attributes of a file: no Landlock restricts them, and a tool can change them on any file its user owns, inside its scope or not. What a tool can learn of a file it may not open: that it is there, its size and times, and, by watching a directory it may not list, the names of what changes in it. Truncation by path before Linux 6.2 (Landlock ABI 3): high_assurance refuses to run a tool there, and research records the gap. ioctl on anything but a device, and what a granted path contains. There is no mount namespace: the tool sees the host's filesystem tree, restricted.",
+   "deployment_requirement": "RUN-3: the deployment runs tools/confinement_probe.py under its own identity and attests the result."
+  },
+  {
+   "id": "network",
+   "enforcement": "KERNEL",
+   "mechanism": "A network namespace of the tool's own (unshare --net, when the host allows unprivileged user namespaces): no route to the host's interfaces, loopback included. A seccomp filter refuses a socket of any family but IPv4, IPv6 and netlink, which are the ones a network namespace divides: it holds neither a Unix socket that is a file nor vsock (AUD-252). Where the host refuses namespaces the execution record says so; network access is then governed only by authority (no grant names a network) and the parent's in-process guard, which is not containment.",
+   "does_not_cover": "Egress filtering by destination: there is no network at all, so a tool that needs one cannot have a narrowed one. A pair of connected Unix stream sockets can be made, and reaches nothing but its own two ends; a Unix socket that listens cannot, so what needs one of its own (multiprocessing.Manager, for one) does not run confined. Hosts that refuse user namespaces get no kernel network boundary.",
+   "deployment_requirement": "A deployment that allows tools any network needs its own egress control; none is provided here."
+  },
+  {
+   "id": "namespaces",
+   "enforcement": "KERNEL",
+   "mechanism": "User, PID, network and IPC namespaces via unshare(1) with --kill-child, probed once per process (execution.namespace_isolation) and recorded per run.",
+   "does_not_cover": "Mount, UTS and cgroup namespaces are not entered: the tool shares those with the host. Its IPC namespace is its own, so System V shared memory, semaphores and queues and POSIX queues are too (AUD-254).",
+   "deployment_requirement": "Unprivileged user namespaces enabled on the host, or the high_assurance mode refuses to run tools."
+  },
+  {
+   "id": "syscalls",
+   "enforcement": "KERNEL",
+   "mechanism": "A seccomp filter put in force by agent_substrate/_ns_init.py after Landlock, on x86_64 and aarch64. It names what it refuses, the calls by which a tool would leave that neither a namespace nor Landlock bounds: a socket of a family no network namespace divides, a pair of Unix datagram sockets, the kernel keyring (add_key, request_key, keyctl), io_uring_setup, whose rings make sockets where no filter sees them, and x86_64's x32 numbers for all of these. A call made under another architecture ends the process. confine='high_assurance' refuses to run the tool where the filter cannot be put in force; 'research' runs it and records why (AUD-252, AUD-253).",
+   "does_not_cover": "Kernel attack surface reduction: every other call is allowed. A kernel vulnerability reachable from an unprivileged user namespace is reachable from a tool.",
+   "deployment_requirement": "A deployment running untrusted code needs a filter that names what it allows, or a sandboxing runtime (gVisor or similar). This repository's tools are its own code under typed contracts; model output never becomes code, so none is adopted (D-2026-176)."
+  },
+  {
+   "id": "process_tree",
+   "enforcement": "KERNEL",
+   "mechanism": "The tool is a session and process-group leader (setsid), killed as a group on timeout. Inside its PID namespace every process dies when the namespace's init exits, including one that started a session of its own; unshare's --kill-child takes that init down if unshare alone is killed.",
+   "does_not_cover": "A process the host's own services start on the tool's behalf (there are none here).",
+   "deployment_requirement": "None beyond namespaces."
+  },
+  {
+   "id": "quotas",
+   "enforcement": "KERNEL",
+   "mechanism": "Per-process rlimits set between fork and exec: RLIMIT_CPU, RLIMIT_AS, RLIMIT_FSIZE, RLIMIT_NPROC (additional tasks over current usage), RLIMIT_NOFILE, RLIMIT_CORE=0; a wall-clock and an idle bound enforced by the executor.",
+   "does_not_cover": "Totals across a process tree (rlimits are per process; NPROC is per user), memory actually resident (AS bounds address space), disk use across files (FSIZE bounds each file), and GPUs: there is no GPU quota of any kind. No cgroup is used.",
+   "deployment_requirement": "A deployment needing tree-wide memory, disk or GPU quotas needs cgroups or its scheduler's; none is provided here."
+  },
+  {
+   "id": "credentials",
+   "enforcement": "APPLICATION",
+   "mechanism": "The tool's environment is exactly what the executor passes (env replaces, never extends), so the caller's credentials and tokens are not inherited; a credential file outside the tool's read paths is refused by Landlock, and the kernel keyring a child inherits by the filter (the KERNEL part of this dimension, AUD-253).",
+   "does_not_cover": "A credential deliberately passed in the environment or placed inside a granted path; credentials held by the parent process, which is not confined.",
+   "deployment_requirement": "Production credentials and secret stores are the owner's (O-series); none exist here."
+  },
+  {
+   "id": "audit",
+   "enforcement": "APPLICATION",
+   "mechanism": "Every run records the isolation it actually achieved -- namespaces entered, confinement and filter applied or why not, the mode -- in its ExecutionResult, never assumed from the flags.",
+   "does_not_cover": "Attestation. A record written by the process that ran the tool is not independent evidence of how it ran; CI containment is not production attestation.",
+   "deployment_requirement": "RUN-3's deployment attestation, under the deployment's identity (tools/deployment_evidence.py)."
+  }
+ ],
+ "stronger_isolation": {
+  "gvisor": "NOT_ADOPTED",
+  "reason": "The workload runs this repository's own tools under typed contracts; no model output becomes executable code (an undeclared tool runs nothing: tests/test_agent_hostile_campaign.py::test_01_run_an_undeclared_tool). gVisor would narrow the syscall surface for code this system does not run, at the cost of a runtime the fixture CI path does not have. Revisit if a tool ever executes code it did not ship."
+ }
+}

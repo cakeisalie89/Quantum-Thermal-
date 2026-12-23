@@ -1,0 +1,317 @@
+{
+ "title": "A recorded egress request, held to what allowed it",
+ "note": "AUD-202 (pass BU). RE1 to RE11 are the egress authority's replay, RE12 to RE14 and RE42 its writer, RE15 to RE38 the second reader, which states each rule in its own words, the address registries among them, and RE41 the bound on a URL; RE39 and RE40 are AUD-205. A test puts several hundred records to both readers and asks for one answer.",
+ "suites": [
+  "tests/test_recorded_egress.py"
+ ],
+ "mutations": [
+  {
+   "name": "RE1_an_allowed_record_is_taken_at_its_word",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if not allowed:\n            return False                    # a refusal spends nothing\n",
+   "replace": "        if True:\n            return allowed\n",
+   "rationale": "AUD-202. the replay counts any record that says it was allowed, as it did"
+  },
+  {
+   "name": "RE2_a_request_may_be_in_another_s_name",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if req.get(\"actor\") != ev.actor:\n            raise NetworkError(\n                f\"seq {ev.seq}: an egress request by",
+   "replace": "        if False:\n            raise NetworkError(\n                f\"seq {ev.seq}: an egress request by",
+   "rationale": "a call is attributed to, and covered by the grant of, an actor who did not make it"
+  },
+  {
+   "name": "RE3_a_call_is_spent_on_the_task_the_record_likes",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if not ev.target == p.get(\"task_id\") == req.get(\"task_id\"):",
+   "replace": "        if False:",
+   "rationale": "one task's calls spend another task's budget"
+  },
+  {
+   "name": "RE4_the_decision_may_be_on_another_request",
+   "path": "agent_substrate/netauth.py",
+   "find": "                digest(dec.get(\"request\")) != digest(req):",
+   "replace": "                False:",
+   "rationale": "a request to one host carries the decision that allowed another"
+  },
+  {
+   "name": "RE5_the_verdict_stated_need_not_be_the_decision_s",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if dec.get(\"allowed\") is not allowed or \\\n",
+   "replace": "        if False or \\\n",
+   "rationale": "a decision that refused is recorded beside the word allowed"
+  },
+  {
+   "name": "RE6_a_request_still_refused_today_is_counted",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if not fresh.allowed:\n            raise NetworkError(\n                f\"seq {ev.seq}: an egress request is recorded as allowed, \"",
+   "replace": "        if False:\n            raise NetworkError(\n                f\"seq {ev.seq}: an egress request is recorded as allowed, \"",
+   "rationale": "the replay decides the request again and does not mind the answer"
+  },
+  {
+   "name": "RE7_the_terms_stated_are_not_compared",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if other:\n            raise NetworkError(\n                f\"seq {ev.seq}: an allowed egress request states \"",
+   "replace": "        if False:\n            raise NetworkError(\n                f\"seq {ev.seq}: an allowed egress request states \"",
+   "rationale": "the record says the grant's digest, the host and the address it authorized are other than they are"
+  },
+  {
+   "name": "RE8_the_replay_decides_at_the_head",
+   "path": "agent_substrate/netauth.py",
+   "find": "        here, self._at_seq = self._at_seq, ev.seq\n",
+   "replace": "        here = self._at_seq\n",
+   "rationale": "a request is judged at the position before its record, where a grant that ended there was still in force"
+  },
+  {
+   "name": "RE9_a_target_is_matched_as_it_is_recorded",
+   "path": "agent_substrate/netauth.py",
+   "find": "    if digest(target.to_record()) != digest(rec):\n",
+   "replace": "    if False:\n",
+   "rationale": "a target in a form no URL parses to is matched against a grant"
+  },
+  {
+   "name": "RE10_a_default_port_is_spelt_out",
+   "path": "agent_substrate/netauth.py",
+   "find": "    at = \"\" if DEFAULT_PORTS.get(scheme) == port else f\":{port}\"\n",
+   "replace": "    at = f\":{port}\"\n",
+   "rationale": "a request whose URL was at the length bound cannot be read back, and its history with it"
+  },
+  {
+   "name": "RE11_an_unallowed_word_is_a_refusal",
+   "path": "agent_substrate/netauth.py",
+   "find": "                not isinstance(allowed, bool):\n            raise NetworkError(\n                f\"seq {ev.seq}: an egress record carries no request, no \"",
+   "replace": "                False:\n            raise NetworkError(\n                f\"seq {ev.seq}: an egress record carries no request, no \"",
+   "rationale": "a record that does not say whether it was allowed is read as one that does"
+  },
+  {
+   "name": "RE12_anybody_records_anybody_s_request",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if actor != req.actor:\n",
+   "replace": "        if False:\n",
+   "rationale": "record() writes a request in another's name, which no reader takes, and the history cannot be loaded again"
+  },
+  {
+   "name": "RE13_a_request_is_recorded_with_any_decision",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if decision.request != asked and not (\n                not decision.allowed and _withheld(asked, decision.request)):\n",
+   "replace": "        if False:\n",
+   "rationale": "a request is written beside the decision on another"
+  },
+  {
+   "name": "RE14_the_caller_s_decision_is_recorded",
+   "path": "agent_substrate/netauth.py",
+   "find": "                final = fresh\n",
+   "replace": "                final = fresh if not fresh.allowed else decision\n",
+   "rationale": "what is recorded is the object the caller handed in, not the decision made under the lock"
+  },
+  {
+   "name": "RE15_the_second_reader_takes_another_s_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if req.get(\"actor\") != ev.actor:\n        _note(out, ev, f\"an egress request by",
+   "replace": "    if False:\n        _note(out, ev, f\"an egress request by",
+   "rationale": "an allowed call by one actor in another's name reads clean"
+  },
+  {
+   "name": "RE16_the_second_reader_takes_any_task",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if p[\"task_id\"] != req.get(\"task_id\") or ev.target != p[\"task_id\"]:",
+   "replace": "    if False:",
+   "rationale": "a call spent on a task that did not make it reads clean"
+  },
+  {
+   "name": "RE17_the_second_reader_takes_any_decision",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or not _same_json(decision.get(\"request\"), req)):",
+   "replace": "            or False):",
+   "rationale": "a decision on another request reads as the decision on this one"
+  },
+  {
+   "name": "RE18_the_second_reader_takes_a_refusal_as_allowed",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if (decision.get(\"allowed\") is not allowed\n",
+   "replace": "    if (False\n",
+   "rationale": "a decision that refused reads as one that allowed"
+  },
+  {
+   "name": "RE19_the_second_reader_asks_only_that_a_grant_is_in_force",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if outside:\n        _note(out, ev, f\"egress grant {gid!r} does",
+   "replace": "    if False:\n        _note(out, ev, f\"egress grant {gid!r} does",
+   "rationale": "AUD-202. as it was: a call its grant never covered reads clean"
+  },
+  {
+   "name": "RE20_the_second_reader_forgets_the_contract",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if svc is not None and not _sub_contracted(svc, t):\n",
+   "replace": "    if False:\n",
+   "rationale": "an operation nobody contracted reads clean"
+  },
+  {
+   "name": "RE21_the_second_reader_does_not_compare_the_terms",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        _note(out, ev, f\"an allowed egress request under {gid!r} states \"\n                       \"other terms than its grant and its contract give\")\n        return False\n",
+   "replace": "        pass\n",
+   "rationale": "a record may state another digest, host or address than the grant gives"
+  },
+  {
+   "name": "RE22_a_refused_call_opens_an_egress",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if _sub_egress_use(ev, p, out):\n",
+   "replace": "            if _sub_egress_use(ev, p, out) or True:\n",
+   "rationale": "a result answers a request the reader has just refused, and it spends the budget"
+  },
+  {
+   "name": "RE23_the_subject_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"subject\", g[\"subject\"] == req[\"actor\"]),\n",
+   "replace": "        (\"subject\", True),\n",
+   "rationale": "one actor's grant covers another's request"
+  },
+  {
+   "name": "RE24_the_task_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"task\", g[\"task_id\"] == req[\"task_id\"]),\n",
+   "replace": "        (\"task\", True),\n",
+   "rationale": "a grant confined to a task covers another's"
+  },
+  {
+   "name": "RE25_the_tool_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"tool\", g[\"tool_id\"] == req[\"tool_id\"]),\n",
+   "replace": "        (\"tool\", True),\n",
+   "rationale": "a grant to one tool covers another's request"
+  },
+  {
+   "name": "RE26_the_direction_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"direction\", g[\"direction\"] == t[\"direction\"]),\n",
+   "replace": "        (\"direction\", True),\n",
+   "rationale": "an egress grant covers another direction"
+  },
+  {
+   "name": "RE27_the_scheme_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"scheme\", t[\"scheme\"] in g[\"schemes\"]),\n",
+   "replace": "        (\"scheme\", True),\n",
+   "rationale": "a grant for https covers cleartext http"
+  },
+  {
+   "name": "RE28_the_host_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"host\", any(_sub_host_under(h, t[\"host\"]) for h in g[\"hosts\"])),\n",
+   "replace": "        (\"host\", True),\n",
+   "rationale": "a grant for one host covers every host"
+  },
+  {
+   "name": "RE29_the_port_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"port\", t[\"port\"] in g[\"ports\"]),\n",
+   "replace": "        (\"port\", True),\n",
+   "rationale": "a grant's ports are not asked"
+  },
+  {
+   "name": "RE30_the_method_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"method\", t[\"method\"] in g[\"methods\"]),\n",
+   "replace": "        (\"method\", True),\n",
+   "rationale": "a safe grant covers a mutating call"
+  },
+  {
+   "name": "RE31_the_path_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"path\", not g[\"paths\"] or any(_sub_path_under(x, t[\"path\"])\n                                       for x in g[\"paths\"])),\n",
+   "replace": "        (\"path\", True),\n",
+   "rationale": "a grant under a path covers every path"
+  },
+  {
+   "name": "RE32_the_address_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        (\"address\", there),\n",
+   "replace": "        (\"address\", True),\n",
+   "rationale": "a public grant covers the metadata endpoint"
+  },
+  {
+   "name": "RE33_a_pin_is_met_by_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        there = not g[\"addresses\"]\n",
+   "replace": "        there = True\n",
+   "rationale": "a pinned grant covers a request that resolved nothing"
+  },
+  {
+   "name": "RE34_a_name_below_a_wildcard_is_its_apex",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return len(have) >= len(want) and have[1 - len(want):] == want[1:]",
+   "replace": "    return have[1 - len(want):] == want[1:]",
+   "rationale": "*.cdn.example.com covers cdn.example.com"
+  },
+  {
+   "name": "RE35_a_path_that_climbs_is_under_its_prefix",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return have[:len(want)] == want and not _sub_climbs(path)",
+   "replace": "    return have[:len(want)] == want",
+   "rationale": "a grant under /v1 covers /v1/../admin"
+  },
+  {
+   "name": "RE36_the_carried_address_is_read_as_ipv6",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if width == 128 and n >> 32 == 0xFFFF:\n",
+   "replace": "    if False:\n",
+   "rationale": "an IPv4 address carried in IPv6 is classed as the wrapper"
+  },
+  {
+   "name": "RE37_the_shared_address_space_is_public",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 \"",
+   "replace": "10.0.0.0/8 169.254.0.0/16 \"",
+   "rationale": "AUD-057, in the second reader: 100.64.0.0/10 is public"
+  },
+  {
+   "name": "RE38_a_host_no_url_carries_is_matched",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not literal and not all(x and _HOST_LETTERS.issuperset(x)\n                               for x in host.removesuffix(\".\").split(\".\")):\n",
+   "replace": "    if False:\n",
+   "rationale": "evil/x.cdn.example.com is a name below the wildcard, and so is evil.test followed by a backslash (AUD-206)"
+  },
+  {
+   "name": "RE39_a_site_local_address_is_public",
+   "path": "agent_substrate/netauth.py",
+   "find": "            getattr(ip, \"is_site_local\", False):\n",
+   "replace": "            False:\n",
+   "rationale": "AUD-205. a grant for public addresses reaches fec0::/10, which is inside"
+  },
+  {
+   "name": "RE40_the_second_reader_forgets_site_local",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "fc00::/7 fe80::/10 \"\n                    \"fec0::/10\"),",
+   "replace": "fc00::/7 fe80::/10\"),",
+   "rationale": "the second reader's table has no site-local range"
+  },
+  {
+   "name": "RE41_a_url_of_any_length_is_read",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if len(f\"{t['scheme']}://{host}{shown}{path}\") + 2 * (\":\" in host) > 8192:\n",
+   "replace": "    if False:\n",
+   "rationale": "the second reader takes a request the authority's replay refuses, and decodes a path of any length"
+  },
+  {
+   "name": "RE42_the_writer_records_what_its_replay_refuses",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if decision.allowed:\n            # A Target made by hand",
+   "replace": "        if False:\n            # A Target made by hand",
+   "rationale": "a request made by hand is refused as a record at a seq the log does not have, not as the malformed target it is"
+  },
+  {
+   "name": "RE43_a_query_is_not_read_back",
+   "path": "agent_substrate/netauth.py",
+   "find": "                     has_query=\"has_query\" in rec)\n",
+   "replace": "                     has_query=False)\n",
+   "rationale": "the replay refuses the record of a request that had a query, and the history loads no more"
+  },
+  {
+   "name": "RE44_the_second_reader_takes_anything_said_of_a_query",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if t.get(\"has_query\", True) is not True:",
+   "replace": "    if False:",
+   "rationale": "the second reader takes the record the authority's replay refuses"
+  }
+ ]
+}

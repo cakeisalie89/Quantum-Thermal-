@@ -1,0 +1,358 @@
+"""A record in a form no writer gives it: refused by the reader that acts on
+it, and noted by the second (AUD-216).
+
+The reader that acts refuses such a record and with it the whole history, so
+nothing runs on one. The second reader is what is left to read it with, and
+it said nothing of a participant registered as proposer and verifier both,
+of a grant issued again under its id for another task, or of a policy rule
+whose effect is no effect. Each case below changes one honest record, or
+appends it a second time changed, and asks both readers. The honest records
+are the ones tests/test_every_action.py has each writer make; the field by
+field comparison over every record is there.
+"""
+from __future__ import annotations
+
+import copy
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+for p in (str(ROOT), str(ROOT / "tests")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import test_every_action as EA  # noqa: E402
+import test_research_ledger as RL  # noqa: E402
+from agent_substrate import actions, reconstruct as rc  # noqa: E402
+from agent_substrate.canonical import digest  # noqa: E402
+from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.research import ResearchLedger  # noqa: E402
+
+ACTING = {**EA.ACTING,
+          "research": lambda p: ResearchLedger(EventLog(p)).load()}
+GONE = object()
+D = "a" * 64
+
+
+def _task(log):
+    """A task's life up to its execution, in the form the runner records."""
+    lease = {"lease_id": "L1", "holder": "wes", "granted_seq": 3,
+             "expires_after_seq": 100}
+    log.append(actor="ann", action="task.create", target="t1",
+               payload={"task_id": "t1", "tool_id": "fetch",
+                        "submitter": "ann", "inputs_digest": D,
+                        "depends_on": []})
+    for who, src, dst, role, more in (
+            ("ann", "CREATED", "VALIDATED", "SUBMITTER", {}),
+            ("root", "VALIDATED", "QUEUED", "SCHEDULER", {}),
+            ("wes", "QUEUED", "LEASED", "WORKER", {"lease": lease}),
+            ("wes", "LEASED", "EXECUTING", "WORKER", {"lease_id": "L1"})):
+        log.append(actor=who, action="task.transition", target="t1",
+                   payload={"task_id": "t1", "src": src, "dst": dst,
+                            "role": role, **more})
+
+
+def _inquiry(log):
+    """A question asked, a hypothesis, what was observed, what that decides,
+    and a step of the loop that asked."""
+    w = RL.World(log.path.parent)
+    w.hypothesis("h1")
+    w.verified("rec-1")
+    w.observe("obs-1")
+    w.led.evaluate_hypothesis("h1")
+    w.led.record_step(objective_id="o1", step=1, proposal_id=None,
+                      act="OBSERVE", outcome="DONE")
+
+
+@pytest.fixture(scope="module")
+def histories(tmp_path_factory) -> dict:
+    out = {}
+    for name, write in {**{n: EA.SMALL[n] for n in (
+            "directory", "grants", "egress", "queue", "notes")},
+            "task": _task, "inquiry": _inquiry}.items():
+        path = tmp_path_factory.mktemp(name) / "log.jsonl"
+        write(EventLog(path))
+        out[name] = path
+    return out
+
+
+def _with(payload: dict, changes: dict) -> dict:
+    """``payload`` with each dotted path set to its value, or taken out; a
+    number in a path is a place in a list. A document under a digest is put
+    under the digest it has then, so the rule behind the digest is asked."""
+    new = copy.deepcopy(payload)
+    for path, value in changes.items():
+        keys = [int(k) if k.isdigit() else k for k in path.split(".")]
+        inner = new
+        for k in keys[:-1]:
+            inner = inner[k]
+        if value is GONE:
+            del inner[keys[-1]]
+        else:
+            inner[keys[-1]] = value
+    for body, seal in (("document", "policy_digest"),
+                       ("service", "service_digest")):
+        if seal in new:
+            new[seal] = digest(new[body])
+    return new
+
+
+def _asked(histories, tmp_path, name, action, changes, *, nth=0,
+           again=False):
+    """What the acting reader raises and the second reader notes when the
+    ``nth`` record of ``action`` is changed; or, ``again``, when it stands
+    as it was and a changed copy follows it."""
+    path = histories[name]
+    events, lines = EA._events(path), path.read_bytes().splitlines(True)
+    i = [n for n, e in enumerate(events) if e["action"] == action][nth]
+    e = events[i]
+    at = tmp_path / f"{i}.jsonl"
+    at.write_bytes(b"".join(lines[:i + 1 if again else i]))
+    seq = EventLog(at).append(
+        actor=e["actor"], action=action, target=e["target"],
+        payload=_with(e["payload"], changes), wall_time=e["wall_time"]).seq
+    try:
+        ACTING[actions.owner(action)](at)
+        raised = None
+    except Exception as exc:                    # noqa: BLE001 - returned
+        raised = exc
+    return raised, EA._second(at, seq, None)
+
+
+RULE = {"rule_id": "r", "effect": "ALLOW", "actions": ["a"],
+        "subjects": ["s"], "roles": ["R"], "resources": ["x"], "reason": "",
+        "obligations": []}
+ASKED = {"prediction": dict(RL.PRED), "parameters": {}}
+
+#: (history, action, what is changed, what the second reader says of it)
+CASES = [
+    # an instance
+    ("directory", "agent.register", {"identity.agent_id": ""}, "agent_id"),
+    ("directory", "agent.register", {"identity.kind": "PERSON"}, "kind"),
+    ("directory", "agent.register", {"identity.roles": []}, "roles"),
+    ("directory", "agent.register", {"identity.roles": ["BOSS"]}, "roles"),
+    ("directory", "agent.register", {"identity.zzz": 1}, "'zzz'"),
+    ("directory", "agent.register", {"identity.registered_by": "ann"},
+     "registered by 'ann'"),
+    *[("directory", "agent.register", {"identity.roles": list(pair)},
+       f"both {pair[0]} and {pair[1]}")
+      for pair in (("EXECUTOR", "VERIFIER"), ("PROPOSER", "VERIFIER"),
+                   ("PROPOSER", "REVIEWER"), ("EXECUTOR", "REVIEWER"))],
+    # a claim and a question
+    ("directory", "agent.claim", {"subject": 7}, "subject"),
+    ("directory", "agent.claim", {"task_id": None}, "task_id"),
+    ("directory", "agent.escalation", {"escalation.zzz": 1}, "'zzz'"),
+    ("directory", "agent.escalation", {"escalation.task_id": GONE},
+     "names no task"),
+    # a grant
+    ("grants", "capability.issue", {"subject": ""}, "no subject"),
+    ("grants", "capability.issue", {"task_id": None}, "no task_id"),
+    ("grants", "capability.issue", {"action": "ANYTHING"}, "no action"),
+    ("grants", "capability.issue", {"tool_id": "fetch"}, "names the tool"),
+    ("grants", "capability.issue", {"action": "EXECUTE_TOOL"},
+     "names the tool"),
+    ("grants", "capability.issue", {"issued_seq": True}, "no position"),
+    ("grants", "capability.issue", {"expires_after_seq": None}, "no end"),
+    ("grants", "capability.issue", {"expires_after_seq": 0}, "no end"),
+    ("grants", "capability.issue", {"parent_id": ["cap0"]}, "delegated from"),
+    ("grants", "capability.issue", {"parent_id": "cap1"}, "delegated from"),
+    ("grants", "capability.issue", {"issued_wall_time": "noon"}, "the time"),
+    # a contract
+    ("egress", "network.service", {"service.quota_per_task": 0}, "quota"),
+    ("egress", "network.service", {"service.quota_per_task": True}, "quota"),
+    ("egress", "network.service", {"service.operations": []}, "operations"),
+    ("egress", "network.service", {"service.operations.0.method": "get"},
+     "operations"),
+    ("egress", "network.service", {"service.operations.0.path": "v1"},
+     "operations"),
+    ("egress", "network.service", {"service.operations.0.path": None},
+     "operations"),
+    ("egress", "network.service", {"service.operations": [
+        {"method": "GET", "path": "/v1"}, {"method": "GET", "path": "/v1"}]},
+     "operations"),
+    ("egress", "network.service", {"service.hosts": ["API.example.com"]},
+     "hosts"),
+    ("egress", "network.service", {"service.description": None},
+     "description"),
+    ("egress", "network.service", {"service.zzz": 1}, "'zzz'"),
+    # a policy
+    ("queue", "policy.publish", {"document.policy_id": ""}, "policy_id"),
+    ("queue", "policy.publish", {"document.version": 0}, "version"),
+    ("queue", "policy.publish", {"document.version": True}, "version"),
+    ("queue", "policy.publish", {"document.version": 2}, "version 2 after 0"),
+    ("queue", "policy.publish", {"document.rules": []}, "rules"),
+    ("queue", "policy.publish", {"document.description": GONE},
+     "no description"),
+    ("queue", "policy.publish", {"document.not_after": None}, "not_after"),
+    ("queue", "policy.publish", {"document.zzz": 1}, "'zzz'"),
+    ("queue", "policy.publish", {"document.rules": [{**RULE, "zzz": 1}]},
+     "'zzz'"),
+    ("queue", "policy.publish", {"document.rules": [
+        {**RULE, "effect": "PERHAPS"}]}, "effect"),
+    ("queue", "policy.publish", {"document.rules": [
+        {**RULE, "actions": ["b", "a"]}]}, "actions"),
+    ("queue", "policy.publish", {"document.rules": [
+        {**RULE, "reason": None}]}, "reason"),
+    ("queue", "policy.publish", {"document.rules": [
+        {**RULE, "obligations": ["be_kind"]}]}, "obligations"),
+    ("queue", "policy.publish", {"document.rules": [
+        {**RULE, "effect": "DENY", "obligations": ["single_use"]}]},
+     "allows nothing"),
+    ("queue", "policy.publish", {"document.rules": [RULE, RULE]},
+     "two rules alike"),
+    # a job
+    ("queue", "scheduler.enqueue", {"job.zzz": 1}, "'zzz'"),
+    ("queue", "scheduler.enqueue", {"job.revision": 1}, "revision"),
+    ("queue", "scheduler.enqueue", {"job.work_digest": "A" * 64},
+     "names its work"),
+    ("queue", "scheduler.enqueue", {"job.idempotency_key": 7},
+     "idempotency_key"),
+    ("queue", "scheduler.enqueue", {"job.requires_capability": []},
+     "requires_capability"),
+    ("queue", "scheduler.enqueue", {"job.task_id": 0}, "task_id"),
+    ("queue", "scheduler.transition", {"backoff_until_seq": 1.5},
+     "whole number"),
+    ("queue", "scheduler.transition", {"lease_renewals": "0"},
+     "whole number"),
+    # a note
+    ("notes", "memory.write", {"entry.zzz": 1}, "'zzz'"),
+    ("notes", "memory.write", {"entry.text": GONE}, "no text"),
+    # a task
+    ("task", "task.create", {"depends_on": "t0"}, "dependencies"),
+    ("task", "task.create", {"depends_on": [None]}, "dependencies"),
+    # a question asked, and what answers it
+    *[("inquiry", "research.objective", change, said) for change, said in (
+        ({"objective.zzz": 1}, "'zzz'"),
+        ({"objective.objective_id": "o 1"}, "objective_id"),
+        ({"objective.statement": ""}, "statement"),
+        ({"objective.limits.max_steps": 0}, "limits"),
+        ({"objective.limits.zzz": 1}, "limits"),
+        ({"objective.parent_id": "zzz"}, "no objective"),
+        ({"objective.parent_id": ["o1"]}, "no objective"),
+        ({"objective.assignees": ["a b"]}, "assignees"),
+        ({"objective.question": {**ASKED, "prediction": {
+            **RL.PRED, "op": "="}}}, "question"))],
+    *[("inquiry", "research.hypothesis", change, said) for change, said in (
+        ({"hypothesis.zzz": 1}, "'zzz'"),
+        ({"hypothesis.hypothesis_id": ".h"}, "hypothesis_id"),
+        ({"hypothesis.statement": "x" * 2001}, "statement"),
+        ({"hypothesis.prediction.op": "="}, "prediction"),
+        ({"hypothesis.prediction.value": None}, "prediction"),
+        ({"hypothesis.prediction.unit": ""}, "prediction"),
+        ({"hypothesis.depends_on": None}, "depends_on"),
+        ({"hypothesis.objective_id": ["o1"]}, "could not be read"))],
+    *[("inquiry", "research.observation", change, said) for change, said in (
+        ({"observation.zzz": 1}, "'zzz'"),
+        ({"observation.values": GONE}, "no values"),
+        ({"observation.observation_id": ""}, "observation_id"),
+        ({"observation.objective_id": "zzz"}, "no objective"),
+        ({"observation.model_id": ["m"]}, "model_id"),
+        ({"observation.record_id": ["rec-1"]}, "could not be read"))],
+    *[("inquiry", "research.status", change, said) for change, said in (
+        ({"basis": "obs-1"}, "basis"),
+        ({"basis": [1]}, "basis"),
+        ({"target_id": ["h1"]}, "could not be read"))],
+    *[("inquiry", "research.step", change, said) for change, said in (
+        ({"step.act": GONE}, "no act"),
+        ({"step.step": True}, "step"),
+        ({"step.objective_id": ["o1"]}, "could not be read"))],
+]
+
+
+def _id(case) -> str:
+    name, action, changes, said = case
+    return f"{action}: {', '.join(changes)} ({said})"
+
+
+@pytest.mark.parametrize("case", CASES, ids=map(_id, CASES))
+def test_a_record_no_writer_makes_is_refused_and_noted(histories, tmp_path,
+                                                       case):
+    name, action, changes, said = case
+    raised, noted = _asked(histories, tmp_path, name, action, changes)
+    assert raised is not None, "the reader that acts took it"
+    assert type(raised).__module__.startswith("agent_substrate"), (
+        f"refused in the interpreter's words: {raised!r}")
+    assert noted and said in noted[0], noted
+
+
+@pytest.mark.parametrize("name, action", sorted(
+    {(name, action) for name, action, _, _ in CASES}
+    | {("task", "task.transition")}))
+def test_the_same_record_as_its_writer_made_it_is_taken(histories, tmp_path,
+                                                        name, action):
+    """The control: unchanged, neither reader has a word to say."""
+    n = sum(e["action"] == action for e in EA._events(histories[name]))
+    for nth in range(n):
+        assert _asked(histories, tmp_path, name, action, {}, nth=nth) == (
+            None, [])
+
+
+@pytest.mark.parametrize("changes", [
+    {"task_id": "t2"}, {"subject": "ben"}, {"scope": ["repo"]},
+    {"expires_after_seq": 90}])
+def test_a_grant_issued_again_on_other_terms_is_refused_and_noted(
+        histories, tmp_path, changes):
+    """The task a grant is confined to is one of its terms. Issued again for
+    another one, it read here as the retry of an append."""
+    raised, noted = _asked(histories, tmp_path, "grants", "capability.issue",
+                           changes, again=True)
+    assert "issued twice with different terms" in str(raised)
+    assert noted and "issued twice with different terms" in noted[0]
+
+
+def test_a_grant_issued_again_as_it_was_is_a_retry(histories, tmp_path):
+    assert _asked(histories, tmp_path, "grants", "capability.issue", {},
+                  again=True) == (None, [])
+
+
+@pytest.mark.parametrize("version", [1, 3])
+def test_a_policys_versions_run_one_by_one(histories, tmp_path, version):
+    """Which version governed a point of the log has one answer. The second
+    reader noted one published twice and one from before, and let one skip
+    the version between."""
+    raised, noted = _asked(
+        histories, tmp_path, "queue", "policy.publish",
+        {"document.version": version, "document.description": "another"},
+        again=True)
+    assert type(raised).__name__ == "PolicyVersionError", raised
+    assert noted and f"version {version} after 1" in noted[0], noted
+
+
+@pytest.mark.parametrize("cited", [GONE, None, "", "L2"])
+def test_a_move_under_a_lease_cites_it(histories, tmp_path, cited):
+    """The second reader supplied the lease a record left out, from the task
+    it was about."""
+    raised, noted = _asked(histories, tmp_path, "task", "task.transition",
+                           {"lease_id": cited}, nth=3)
+    assert type(raised).__name__ == "LeaseError", raised
+    assert noted and "lease" in noted[0], noted
+
+
+def test_the_forms_name_what_the_acting_readers_name():
+    """The tables are written out in the second reader, which may not import
+    the modules it checks. Here they are held to them."""
+    from agent_substrate import agents, capability, memory, netauth, policy
+    from agent_substrate import research, scheduler
+    assert set(rc._AGENT_KINDS) == {k.value for k in agents.PrincipalKind}
+    assert {frozenset(p) for p in rc._ROLES_APART} == {
+        frozenset(r.value for r in p) for p in agents.INCOMPATIBLE}
+    assert set(rc._CAPABILITY_ACTIONS) == {a.value for a in capability.Action}
+    assert set(rc._RULE_EFFECTS) == {e.value for e in policy.Effect}
+    assert set(rc._RULE_OBLIGATIONS) == set(policy.OBLIGATIONS)
+    assert rc._MAX_POLICY_RULES == policy.MAX_RULES
+    assert rc._MAX_CONTRACT_OPERATIONS == netauth.MAX_SERVICE_OPERATIONS
+    assert rc._JOB_FIELDS == set(scheduler.Job.__dataclass_fields__)
+    assert set(rc._JOB_WHOLE) == set(scheduler._WHOLE_FIELDS)
+    assert rc._MEMORY_FIELDS == set(memory.MemoryEntry.__dataclass_fields__)
+    assert rc._ESCALATION_FIELDS == set(agents.Escalation.__dataclass_fields__)
+    assert set(rc._PREDICTION_FORM) == research._PREDICTION_KEYS
+    assert set(rc._LIMITS_FORM) == research._LIMIT_KEYS
+    assert set(rc._QUESTION_FORM) == research._QUESTION_KEYS
+    assert set(rc._OBJECTIVE_FORM) == (
+        research._OBJECTIVE_KEYS | research._OBJECTIVE_OPTIONAL)
+    assert set(rc._HYPOTHESIS_FORM) == research._HYPOTHESIS_KEYS
+    assert set(rc._OBSERVATION_FORM) == (
+        research._OBSERVATION_KEYS | research._OBSERVATION_OPTIONAL)
+    assert set(rc._STEP_FORM) == research._STEP_KEYS

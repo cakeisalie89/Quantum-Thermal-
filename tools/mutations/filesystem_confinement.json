@@ -1,0 +1,136 @@
+{
+  "title": "Filesystem confinement: what a confined tool can open, observed",
+  "note": "D-2026-157 (findings R-3, R-4). Each mutation removes one part of the confinement the namespace's init applies with Landlock, the proof that it is in force, the mode that refuses to run without it, or the executor's record of it. The suites observe what the tool could open rather than reading the record. FC16 to FC18 (AUD-215) are against the second proof, a truncation refused: that it is made, that high assurance refuses a kernel that fails it, and that the record says so. The suite runs the init as it runs on a kernel whose Landlock has no right to restrict one.",
+  "suites": [
+    "tests/test_filesystem_confinement.py",
+    "tests/test_confinement_probe.py"
+  ],
+  "mutations": [
+    {
+      "name": "FC1_nothing_is_restricted",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "        if libc.syscall(_SYS_LANDLOCK_RESTRICT_SELF, ctypes.c_int(ruleset),\n                        ctypes.c_uint32(0)) != 0:\n",
+      "replace": "        if False:\n",
+      "rationale": "the ruleset is built and never applied; every open the policy refuses goes through"
+    },
+    {
+      "name": "FC2_the_restriction_is_not_proven",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "    try:\n        fd = os.open(probe, os.O_RDONLY | os.O_CLOEXEC)\n    except PermissionError:\n        pass\n",
+      "replace": "    try:\n        raise PermissionError\n    except PermissionError:\n        pass\n",
+      "rationale": "the record says confined without anything having been refused: a false isolation report"
+    },
+    {
+      "name": "FC3_high_assurance_runs_unconfined",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "                    if mode == \"high_assurance\":\n                        _report(status_fd, f\"refused {exc}\")\n",
+      "replace": "                    if False:\n                        _report(status_fd, f\"refused {exc}\")\n",
+      "rationale": "high assurance downgrades to research when confinement cannot be put in force"
+    },
+    {
+      "name": "FC4_file_rules_carry_directory_rights",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "                    allowed &= _FILE_RIGHTS\n",
+      "replace": "                    allowed = allowed\n",
+      "rationale": "a file grant carries directory rights the kernel refuses, so a granted file fails the ruleset"
+    },
+    {
+      "name": "FC5_reads_are_not_granted",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "_READ_RIGHTS = _EXECUTE | _READ_FILE | _READ_DIR\n",
+      "replace": "_READ_RIGHTS = _EXECUTE | _READ_DIR\n",
+      "rationale": "the interpreter cannot read its own library, so every confined tool fails: a sandbox too narrow to run"
+    },
+    {
+      "name": "FC6_write_scope_is_read_only",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "                  + [(p, handled) for p in policy.get(\"write\", ())])\n",
+      "replace": "                  + [(p, _READ_RIGHTS) for p in policy.get(\"write\", ())])\n",
+      "rationale": "a tool cannot write its declared outputs"
+    },
+    {
+      "name": "FC7_no_namespaces_high_assurance_runs",
+      "path": "agent_substrate/execution.py",
+      "find": "        if limits.confine == \"high_assurance\":\n            shutil.rmtree(out_dir, ignore_errors=True)\n",
+      "replace": "        if False:\n            shutil.rmtree(out_dir, ignore_errors=True)\n",
+      "rationale": "on a host with no namespaces, high assurance runs the tool unconfined"
+    },
+    {
+      "name": "FC8_a_refusal_reads_as_an_exit_status",
+      "path": "agent_substrate/execution.py",
+      "find": "        if refused is not None:\n            # Whatever the status says",
+      "replace": "        if False:\n            # Whatever the status says",
+      "rationale": "a refused run is reported as 'exited with status 126', not as the confinement it was"
+    },
+    {
+      "name": "FC9_the_confinement_is_not_recorded",
+      "path": "agent_substrate/execution.py",
+      "find": "                    filesystem[\"applied\"] = rest\n",
+      "replace": "                    pass\n",
+      "rationale": "the record says nothing was applied when it was; an operator cannot tell confined from not"
+    },
+    {
+      "name": "FC10_the_tool_gets_no_private_tmp",
+      "path": "agent_substrate/execution.py",
+      "find": "        run_env[\"TMPDIR\"] = str(scratch)\n",
+      "replace": "        pass\n",
+      "rationale": "a tool that makes a temporary file fails under confinement"
+    },
+    {
+      "name": "FC11_the_tools_own_packages_are_not_granted",
+      "path": "agent_substrate/execution.py",
+      "find": "                     *_LOADER_QUERY, *packages, *granted],\n",
+      "replace": "                     *_LOADER_QUERY, *granted],\n",
+      "rationale": "a governed tool cannot import its own module"
+    },
+    {
+      "name": "FC12_an_output_widens_the_grant",
+      "path": "agent_substrate/execution.py",
+      "find": "        cwd=Path(cwd), writable_scope=tuple(spec.writable_scope),\n",
+      "replace": "        cwd=Path(cwd), writable_scope=tuple(spec.writable_scope) + tuple(\n            str(Path(rel).parent) for _name, rel, _required in collect),\n",
+      "rationale": "AUD-255: a tool is given the directory of its declared output, wherever an input put it"
+    },
+    {
+      "name": "FC13_discard_is_read_only",
+      "path": "agent_substrate/execution.py",
+      "find": "            + ([str(scratch)] if scratch is not None else []) + [_DISCARD],\n",
+      "replace": "            + ([str(scratch)] if scratch is not None else []),\n",
+      "rationale": "find_library fails inside the confinement and the run identity comes out UNRESOLVED"
+    },
+    {
+      "name": "FC14_the_loader_is_not_granted",
+      "path": "agent_substrate/execution.py",
+      "find": "    return {\"read\": [*interp, *_LIBRARY_DIRS, *_RUNTIME_FILES, _PROC_SELF,\n",
+      "replace": "    return {\"read\": [*interp, *_RUNTIME_FILES, _PROC_SELF,\n",
+      "rationale": "an interpreter installed outside /usr cannot start: the kernel opens its loader for execution, and nothing grants it (found by hosted CI at 5e31ae0)"
+    },
+    {
+      "name": "FC15_the_loader_query_is_not_granted",
+      "path": "agent_substrate/execution.py",
+      "find": "    return {\"read\": [*interp, *_LIBRARY_DIRS, *_RUNTIME_FILES, _PROC_SELF,\n                     *_LOADER_QUERY, *packages, *granted],\n",
+      "replace": "    return {\"read\": [*interp, *_LIBRARY_DIRS, *_RUNTIME_FILES, _PROC_SELF,\n                     *packages, *granted],\n",
+      "rationale": "under an interpreter outside /usr a confined run cannot run /sbin/ldconfig, find_library answers nothing, and the run fingerprints libc and libm UNRESOLVED where the same code unconfined resolves them (found by hosted CI at 3edf855, when the runner image moved the interpreter out of /usr)"
+    },
+    {
+      "name": "FC16_a_truncation_is_not_tried",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "        os.truncate(probe, os.stat(probe).st_size)\n",
+      "replace": "        raise PermissionError\n",
+      "rationale": "AUD-215. a tool may empty a file outside its scope, and the record says it was confined"
+    },
+    {
+      "name": "FC17_high_assurance_runs_with_the_gap",
+      "path": "agent_substrate/_ns_init.py",
+      "find": "                if gap and mode == \"high_assurance\":\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-215. high assurance runs a tool on a kernel that cannot keep it from emptying a file it may not open"
+    },
+    {
+      "name": "FC18_the_gap_is_not_recorded",
+      "path": "agent_substrate/execution.py",
+      "find": "                    filesystem[\"gap\"] = rest\n",
+      "replace": "                    pass\n",
+      "rationale": "AUD-215. a research run's record says confined, and not what the kernel left open"
+    }
+  ]
+}

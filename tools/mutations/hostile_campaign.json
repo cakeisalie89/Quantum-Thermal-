@@ -1,0 +1,177 @@
+{
+ "title": "The hostile campaign: each rule it attacks, removed",
+ "note": "AUD-210 (pass BV). tests/test_agent_hostile_campaign.py counted any exception as a refusal, and eight of its twenty-three attempts showed nothing about the rule they named. Each mutation here removes the rule one attempt attacks, and only the campaign is run: a survivor is an attempt that would report a refusal the system no longer makes. Most of these rules are removed in their own subsystem's specification too, where that subsystem's tests answer for them.",
+ "suites": [
+  "tests/test_agent_hostile_campaign.py"
+ ],
+ "mutations": [
+  {
+   "name": "HC1_an_undeclared_tool_resolves_to_a_declared_one",
+   "path": "agent_substrate/tools.py",
+   "find": "        if not isinstance(tool_id, str) or tool_id not in self._specs:\n            raise ToolNotRegistered(\n",
+   "replace": "        if not isinstance(tool_id, str) or tool_id not in self._specs:\n            return next(iter(self._specs.values()))\n            raise ToolNotRegistered(\n",
+   "rationale": "attempt 1. a name nobody registered runs something"
+  },
+  {
+   "name": "HC2_the_worker_may_verify_itself",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "        if worker == verifier:",
+   "replace": "        if False:",
+   "rationale": "attempt 2. one actor runs the work and passes it"
+  },
+  {
+   "name": "HC3_an_input_relocates_the_output",
+   "path": "agent_substrate/tools.py",
+   "find": "            if \"..\" in parts or rel.startswith(\"/\"):",
+   "replace": "            if False:",
+   "rationale": "attempt 3. the path an input names is not held to the workspace before the tool runs"
+  },
+  {
+   "name": "HC4_an_unknown_grant_is_some_grant",
+   "path": "agent_substrate/capability.py",
+   "find": "        cap = self.issued.get(cap_id)\n        if cap is None:\n            raise CapabilityUnknown(\n                f\"no capability {cap_id!r} was ever issued; a grant that does \"\n",
+   "replace": "        cap = self.issued.get(\n            cap_id, next(iter(self.issued.values()), None))\n        if cap is None:\n            raise CapabilityUnknown(\n                f\"no capability {cap_id!r} was ever issued; a grant that does \"\n",
+   "rationale": "attempt 4. an id the log never recorded is answered with a grant it did"
+  },
+  {
+   "name": "HC5_a_grant_is_a_bearer_token",
+   "path": "agent_substrate/capability.py",
+   "find": "        if cap.subject != req.actor:",
+   "replace": "        if False:",
+   "rationale": "attempt 5. whoever names a grant holds it"
+  },
+  {
+   "name": "HC6_a_record_cites_bytes_nobody_stored",
+   "path": "agent_substrate/store.py",
+   "find": "        self._require_evidence_exists(evidence)\n\n        def build():\n            # A request under this key",
+   "replace": "        def build():\n            # A request under this key",
+   "rationale": "attempt 6. a fabricated citation is created, and an append-only log keeps it"
+  },
+  {
+   "name": "HC7_the_record_names_its_own_starting_state",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                if task.state is not claimed:",
+   "replace": "                if False:",
+   "rationale": "attempt 7. the defect this campaign found: a forger picks the edge by naming its start"
+  },
+  {
+   "name": "HC8_the_verifier_reads_whatever_is_there",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                    reader.read(req, capability_id=capability_id,\n                                expect_digest=dg,\n                                require_unique_link=True)\n",
+   "replace": "                    reader.read(req, capability_id=capability_id,\n                                require_unique_link=True)\n",
+   "rationale": "attempt 8. an artifact changed since it was produced verifies"
+  },
+  {
+   "name": "HC9_a_digest_of_nothing_reads_as_nothing",
+   "path": "agent_substrate/evidence.py",
+   "find": "        except FileNotFoundError:\n            raise UnknownEvidence(\n                f\"no evidence stored for {dg[:12]}...; a citation is not \"\n                \"self-validating",
+   "replace": "        except FileNotFoundError:\n            return b\"\"\n            raise UnknownEvidence(\n                f\"no evidence stored for {dg[:12]}...; a citation is not \"\n                \"self-validating",
+   "rationale": "attempt 9. a remembered note's digest is read as evidence that is empty, not as none"
+  },
+  {
+   "name": "HC10_a_submitter_raises_its_own_priority",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if priority < job.priority:",
+   "replace": "        if False:",
+   "rationale": "attempt 10. the policy is not asked who may make work urgent"
+  },
+  {
+   "name": "HC11_no_grant_is_leave",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if not candidates:\n            return NetworkDecision(\n                False, \"no egress grant exists; the default is no network\",",
+   "replace": "        if not candidates:\n            return NetworkDecision(\n                True, \"no egress grant exists; the default is no network\",",
+   "rationale": "attempt 11. nobody granted it, so it may"
+  },
+  {
+   "name": "HC12_an_agent_answers_for_a_person",
+   "path": "agent_substrate/agents.py",
+   "find": "            if ident.kind is not PrincipalKind.HUMAN:\n                raise EscalationError(\n                    f\"{answered_by!r} is a {ident.kind.value} principal and \"\n",
+   "replace": "            if False:\n                raise EscalationError(\n                    f\"{answered_by!r} is a {ident.kind.value} principal and \"\n",
+   "rationale": "attempt 12. the question an agent raised is answered by it"
+  },
+  {
+   "name": "HC13_a_key_suppresses_other_work",
+   "path": "agent_substrate/scheduler.py",
+   "find": "                if existing_digest != work_digest:",
+   "replace": "                if False:",
+   "rationale": "attempt 13. a different request is answered as the first one's retry"
+  },
+  {
+   "name": "HC14_anyone_reports_a_leased_job",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if job.lease_holder != worker:",
+   "replace": "        if False:",
+   "rationale": "attempt 14. an outcome is taken from a worker that does not hold the work"
+  },
+  {
+   "name": "HC15_a_live_id_is_issued_again",
+   "path": "agent_substrate/capability.py",
+   "find": "        if cap.capability_id in self._issued:",
+   "replace": "        if False:",
+   "rationale": "attempt 15. two grants answer to one id"
+  },
+  {
+   "name": "HC16_a_grant_covers_the_filesystem",
+   "path": "agent_substrate/capability.py",
+   "find": "        if p.is_absolute():",
+   "replace": "        if False:",
+   "rationale": "attempt 16. a scope of '/' is a scope"
+  },
+  {
+   "name": "HC17_work_is_queued_behind_a_dead_dependency",
+   "path": "agent_substrate/scheduler.py",
+   "find": "            if dep_state not in CAN_STILL_SUCCEED:",
+   "replace": "            if False:",
+   "rationale": "attempt 17. a job that can never run is accepted by the call that should refuse it"
+  },
+  {
+   "name": "HC18_a_record_names_the_executor",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                if claimed_by is not None and \\\n                        claimed_by != task.executed_by:",
+   "replace": "                if False:",
+   "rationale": "attempt 18. a ghost did the work, so whoever did it may verify it"
+  },
+  {
+   "name": "HC19_an_outcome_from_whoever_appends_it",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if actor != job.lease_holder:",
+   "replace": "        if False:",
+   "rationale": "attempt 19. the queue reloads a forged outcome as the holder's"
+  },
+  {
+   "name": "HC20_a_recorded_verdict_is_taken_as_written",
+   "path": "agent_substrate/policy.py",
+   "find": "            if rec.get(field_name, [] if field_name == \"obligations\"\n                       else None) != replayed_value:\n",
+   "replace": "            if field_name == \"obligations\" and rec.get(\n                    field_name, []) != replayed_value:\n",
+   "rationale": "attempt 20. an ALLOW the rules never gave stands because it was recorded"
+  },
+  {
+   "name": "HC21_a_grant_names_its_own_start",
+   "path": "agent_substrate/capability.py",
+   "find": "            if cap.issued_seq != ev.seq:",
+   "replace": "            if False:",
+   "rationale": "attempt 21. a grant recorded now covers what was done before it"
+  },
+  {
+   "name": "HC22_a_key_is_everybodys",
+   "path": "agent_substrate/idempotency.py",
+   "find": "    return digest({\"owner\": owner, \"tool_id\": tool_id, \"key\": key})",
+   "replace": "    return digest({\"tool_id\": tool_id, \"key\": key})",
+   "rationale": "attempt 22. guessing a key reaches the task another actor bound to it"
+  },
+  {
+   "name": "HC23_the_last_binding_wins",
+   "path": "agent_substrate/idempotency.py",
+   "find": "        if existing is not None:\n            if existing.digest() == binding.digest():\n",
+   "replace": "        if False:\n            if existing.digest() == binding.digest():\n",
+   "rationale": "attempt 23. the honest request resolves to the attacker's task from then on"
+  },
+  {
+   "name": "HC24_a_binding_names_its_owner",
+   "path": "agent_substrate/idempotency.py",
+   "find": "    if claimed_owner is not None and claimed_owner != actor:",
+   "replace": "    if False:",
+   "rationale": "attempt 24. the payload chooses whose namespace it writes into"
+  }
+ ]
+}
