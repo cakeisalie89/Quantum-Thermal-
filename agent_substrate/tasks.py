@@ -288,6 +288,9 @@ class TaskTransition:
     role: TaskRole
     at_seq: int
     lease_id: str | None = None
+    #: Whom the lease this move records is granted to. Only the move into
+    #: LEASED records one.
+    lease_holder: str | None = None
     executed_by: str | None = None
     result_digest: str | None = None
 
@@ -315,6 +318,30 @@ def check(req: TaskTransition, task: Task) -> TaskEdge:
             f"{req.dst.value}; requires one of "
             f"{sorted(r.value for r in edge.roles)}")
 
+    # WHOSE TASK IT IS, AND NOT ONLY WHAT KIND OF PARTY MOVES IT (AUD-259).
+    #
+    # A role is held by many. Any submitter could cancel, reject or validate
+    # another's task, and any worker could time out a run that somebody else
+    # held the lease of -- which returns the work to the queue while its tool
+    # is still running. A submitter moves what it submitted and a worker what
+    # it holds. The holder need not hold a LIVE lease to say its run timed
+    # out: that is what the log is told when it did not finish.
+    if req.role is TaskRole.SUBMITTER and req.actor != task.submitter:
+        raise TaskTransitionError(
+            f"{req.actor!r} did not submit {req.task_id}, {task.submitter!r} "
+            f"did; a submitter moves its own task, and {req.src.value} -> "
+            f"{req.dst.value} here is somebody else's")
+    if req.role is TaskRole.WORKER and task.lease is not None \
+            and task.lease.holder != req.actor:
+        raise LeaseError(
+            f"lease {task.lease.lease_id!r} is held by "
+            f"{task.lease.holder!r}, not {req.actor!r}")
+    if req.dst is TaskState.LEASED and req.role is TaskRole.WORKER \
+            and req.lease_holder not in (None, req.actor):
+        raise LeaseError(
+            f"{req.actor!r} records a lease held by {req.lease_holder!r}; a "
+            "worker takes work for itself")
+
     if edge.requires_lease:
         lease = task.lease
         if lease is None:
@@ -327,10 +354,6 @@ def check(req: TaskTransition, task: Task) -> TaskEdge:
                 f"({lease.lease_id!r}); a worker reporting on work it "
                 "does not "
                 "own is reporting on work someone else may have redone")
-        if lease.holder != req.actor:
-            raise LeaseError(
-                f"lease {lease.lease_id!r} is held by {lease.holder!r}, not "
-                f"{req.actor!r}")
         if not lease.is_live(req.at_seq):
             raise LeaseError(
                 f"lease {lease.lease_id!r} lapsed after seq "

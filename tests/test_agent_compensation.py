@@ -385,8 +385,9 @@ def test_the_compensation_gets_its_own_grant_not_the_runs(gov, monkeypatch):
 # Files the contract never named
 # --------------------------------------------------------------------------
 
-def _scoped_tool(gov, extra_writes=()):
-    """A tool that writes its declared artifact plus whatever else is asked.
+def _scoped_tool(gov, extra_writes=(), also=""):
+    """A tool that writes its declared artifact plus whatever else is asked,
+    and then does ``also``, with its artifact at ``p``.
 
     The extra writes are the point: the write allowlist permits them, because
     they are inside the tool's own scope, and until now nothing looked at
@@ -404,12 +405,12 @@ def _scoped_tool(gov, extra_writes=()):
         writable_scope=("verification/stage10",), timeout_s=20.0)])
     gov.registry = reg
     gov.executor = type(gov.executor)(reg, workspace=gov.root)
-    if not extra_writes:
+    if not extra_writes and not also:
         return reg
 
     real_run = type(gov.executor).run
-    script = "; ".join(
-        f"open({p!r}, 'w').write('extra')" for p in extra_writes)
+    script = "; ".join([*(
+        f"open({p!r}, 'w').write('extra')" for p in extra_writes), also])
 
     def _also_writes(self, **kw):
         # Same artifact the honest tool writes, plus the extra file. Doing it
@@ -471,6 +472,73 @@ def test_an_honest_run_reports_no_undeclared_writes(gov):
     assert run.state is TaskState.VERIFIED
     recs = [e.payload for e in gov.log.read() if e.action == "task.execution"]
     assert recs[-1]["undeclared_writes"] == []
+
+
+def test_a_file_written_with_its_time_set_back_is_a_write(gov, monkeypatch):
+    """AUD-256. The inventory kept a file's length, its mtime and its inode,
+    and a tool can give a file back all three. It turned the verdict of an
+    earlier run in the same directory, and was VERIFIED."""
+    out_dir = ROOT / gov.out_rel
+    out_dir.mkdir(parents=True, exist_ok=True)
+    verdict = out_dir / "verdict.json"
+    verdict.write_text('{"verdict": "FAIL"}', encoding="utf-8")
+    before = verdict.stat()
+    _reg, patched = _scoped_tool(gov, also=(
+        f"import os; v = {str(verdict)!r}; s = os.stat(v); "
+        "f = open(v, 'r+'); f.write(json.dumps({'verdict': 'PASS'})); "
+        "f.close(); os.utime(v, ns=(s.st_atime_ns, s.st_mtime_ns))"))
+    monkeypatch.setattr(type(gov.executor), "run", patched)
+
+    run = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov))
+
+    after = verdict.stat()
+    assert "PASS" in verdict.read_text(), "the tool did not write"
+    assert (after.st_size, after.st_mtime_ns, after.st_ino) == (
+        before.st_size, before.st_mtime_ns, before.st_ino)
+    assert run.state is TaskState.FAILED, run.reason
+    assert "verdict.json: changed" in run.reason
+
+
+def test_a_link_to_a_directory_is_a_write(gov, monkeypatch):
+    """AUD-256. A link to a file was seen, and one to a directory was not:
+    a way out of the workspace for whoever writes through it next."""
+    link = ROOT / gov.out_rel / "elsewhere"
+    _reg, patched = _scoped_tool(
+        gov, also=f"import os; os.symlink('/etc', {str(link)!r})")
+    monkeypatch.setattr(type(gov.executor), "run", patched)
+
+    run = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov))
+
+    assert link.is_symlink(), "the tool did not make it"
+    assert run.state is TaskState.FAILED, run.reason
+    assert "elsewhere: created" in run.reason
+
+
+@pytest.mark.parametrize("left, said", [
+    ("a link in place of the artifact", "is a symlink"),
+    ("more than the store takes", "exceeds the 8-byte bound")])
+def test_what_cannot_be_captured_fails_the_run(gov, monkeypatch, left, said):
+    """AUD-257. The store refuses both, and raised it out of the run: the
+    tool had its supervisor stop with the task EXECUTING, and the history
+    did not say why."""
+    also = ""
+    if left.startswith("a link"):
+        beside = ROOT / gov.out_rel / "was-here-first.json"
+        beside.parent.mkdir(parents=True, exist_ok=True)
+        beside.write_text("{}", encoding="utf-8")
+        also = f"import os; p.unlink(); os.symlink({str(beside)!r}, p)"
+    else:
+        monkeypatch.setattr(gov.evidence, "max_blob_bytes", 8)
+    _reg, patched = _scoped_tool(gov, also=also or "pass")
+    monkeypatch.setattr(type(gov.executor), "run", patched)
+
+    run = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov))
+
+    assert run.state is TaskState.FAILED, run.reason
+    assert "cannot be captured" in run.reason
+    assert run.artifacts == {}
+    assert gov.projection().get(run.task_id).state is TaskState.FAILED
+    assert gov.scheduler.get(run.job_id).state.value == "FAILED"
 
 
 def test_a_file_that_was_already_there_is_not_a_write(gov):

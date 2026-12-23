@@ -109,6 +109,27 @@
       "find": "    before_inventory = _inventory(Path(cwd), spec.writable_scope)",
       "replace": "    before_inventory = {}",
       "rationale": "every pre-existing file in the scope becomes an undeclared write, so the check fails every run and stops distinguishing anything"
+    },
+    {
+      "name": "X16_a_time_set_back_is_no_change",
+      "path": "agent_substrate/execution.py",
+      "find": "                out[rel] = (st.st_size, st.st_mtime_ns, st.st_ctime_ns,\n                            st.st_ino)\n",
+      "replace": "                out[rel] = (st.st_size, st.st_mtime_ns, st.st_ino)\n",
+      "rationale": "AUD-256: a tool turns another run's result, sets the time back, and is VERIFIED"
+    },
+    {
+      "name": "X17_a_link_to_a_directory_goes_unseen",
+      "path": "agent_substrate/execution.py",
+      "find": "            for name in filenames + [\n                    d for d in dirnames\n                    if os.path.islink(os.path.join(dirpath, d))]:\n",
+      "replace": "            for name in filenames:\n",
+      "rationale": "AUD-256: a link that a tool leaves to a directory is no undeclared write, and nothing says that it left one"
+    },
+    {
+      "name": "X18_what_the_store_refuses_stops_the_supervisor",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        except EvidenceError as exc:\n",
+      "replace": "        except ZeroDivisionError as exc:\n",
+      "rationale": "AUD-257: a link or an oversized file is raised out of the run, and the task stays EXECUTING"
     }
   ]
 }

@@ -36,6 +36,7 @@ same program run twice by an operator who forgot the first was still going.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import multiprocessing as mp
 import os
 import random
@@ -71,8 +72,8 @@ from agent_substrate.events import (  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
 from agent_substrate.scheduler import (  # noqa: E402
-    ACT_JOB_TRANSITION, FailureClass, JobState, JobTransitionError,
-    Scheduler, default_policy,
+    ACT_JOB_TRANSITION, FailureClass, JobState, JobTransitionError, Scheduler,
+    default_policy, reauthorize_job_edge,
 )
 from agent_substrate.store import AuthorityStore  # noqa: E402
 
@@ -1588,15 +1589,21 @@ def _burn_one_attempt(sched, tag):
     sched.catch_up()
 
 
-def test_a_stale_reconcile_decision_cannot_requeue_a_spent_job(tmp_path):
-    """THE hosted failure, made deterministic.
+@pytest.mark.parametrize("max_attempts", [3, 5])
+def test_a_stale_reconcile_decision_cannot_requeue_a_spent_job(tmp_path,
+                                                               max_attempts):
+    """THE hosted failure, made deterministic, and with attempts to spare.
 
     The competing dispatch is injected INSIDE reconcile's write window --
     after the scan chose "requeue", before that choice is written -- because
     that is the window, and a stress test large enough to hit it by luck is
     not a regression test.
+
+    With no attempt left the replay refuses the stale record as well
+    (AUD-265). With some left nothing else does: the job goes back on the word
+    of a lease it no longer held.
     """
-    _log, sched = _budget_world(tmp_path)
+    _log, sched = _budget_world(tmp_path, max_attempts)
     _burn_one_attempt(sched, 0)                       # attempts -> 1
     sched.catch_up()
     sched.dispatch(job_id="j", worker="w1", lease_id="L1", lease_seqs=1)
@@ -1630,86 +1637,96 @@ def test_a_stale_reconcile_decision_cannot_requeue_a_spent_job(tmp_path):
         Scheduler.transition = real
     assert fired, "the interleaving never fired; this test proves nothing"
 
-    job = _reopen(tmp_path).get("j")
-    assert job.attempts <= job.max_attempts, job
-    assert job.state is not JobState.READY, (
-        f"the job is READY at {job.attempts} of {job.max_attempts} "
-        "attempt(s); the next dispatch spends one it does not have")
+    after = _reopen(tmp_path)
+    job = after.get("j")
+    assert (job.state, job.lease_id, job.attempts) == (
+        JobState.DISPATCHED, "L3", 3), (
+        f"{job}: moved on what was decided of lease 'L1'")
+    # and the next one decides against the world as it is
+    after.reconcile(actor="rec-c")
+    job = after.get("j")
+    assert job.state is (JobState.FAILED if max_attempts == 3
+                         else JobState.READY), job
+    assert job.reason.startswith("lease 'L3' lapsed"), job
+
+
+def _spent_and_ready(tmp_path, max_attempts):
+    """``(scheduler, job)``: every attempt spent, the last lease lapsed, and
+    the job READY in this scheduler's projection. The last step is set by
+    hand: no history has made it since AUD-265, whose replay refuses the
+    record that gives such a job back."""
+    _log, sched = _budget_world(tmp_path, max_attempts=max_attempts)
+    for tag in range(max_attempts - 1):
+        _burn_one_attempt(sched, tag)
+    sched.catch_up()
+    sched.dispatch(job_id="j", worker="last", lease_id="Llast", lease_seqs=1)
+    for _ in range(4):
+        sched.log.append(actor="filler", action=FILLER, target="x", payload={})
+    sched.catch_up()
+    job = sched.get("j")
+    assert job.attempts == job.max_attempts == max_attempts, job
+    assert job.state is JobState.DISPATCHED, job
+    ready = dataclasses.replace(job, state=JobState.READY, lease_id="",
+                                lease_holder="", lease_expires_after_seq=-1)
+    sched._jobs["j"] = ready
+    return sched, ready
+
+
+def _hand_back(sched):
+    """The handover a budget-unaware reconciler writes: the lease lapsed,
+    and the job goes back to the queue, its count left alone."""
+    sched.log.append(
+        actor="scheduler", action=ACT_JOB_TRANSITION, target="j",
+        payload={"job_id": "j", "src": "DISPATCHED", "dst": "READY",
+                 "reason": "lease lapsed", "lease_id": "",
+                 "lease_holder": "", "lease_expires_after_seq": -1})
 
 
 def test_dispatch_refuses_a_job_whose_budget_is_already_spent(tmp_path):
     """The WRITE PATH, on its own.
 
     Reaching READY with the budget spent is no longer possible through this
-    scheduler's own reconcile -- that is the point of the first fix -- so the
-    state is built from a DURABLE RECORD instead: a lapsed-lease handover
-    written without the budget rule, which is exactly what an older writer,
-    another implementation, or a hand-edited log produces. Replay accepts it
-    (READY at attempts == max is a legal state; it is the NEXT hand-out that
-    is not), so this test is about dispatch and nothing else.
+    scheduler's own reconcile -- that is the point of the first fix -- nor
+    through a DURABLE RECORD, a lapsed-lease handover written without the
+    budget rule, which is what an older writer, another implementation or a
+    hand-edited log produces: the replay refuses that record (AUD-265). So
+    the state is set by hand, and this test is about dispatch and nothing
+    else.
     """
-    _log, sched = _budget_world(tmp_path, max_attempts=2)
-    _burn_one_attempt(sched, 0)                       # attempts -> 1
-    sched.catch_up()
-    sched.dispatch(job_id="j", worker="w1", lease_id="L1", lease_seqs=1)
-    for _ in range(4):
-        sched.log.append(actor="filler", action=FILLER, target="x", payload={})
-    sched.catch_up()
-    assert sched.get("j").attempts == 2, sched.get("j")
-
-    # The handover a budget-unaware reconciler would have written.
-    sched.log.append(
-        actor="scheduler", action=ACT_JOB_TRANSITION, target="j",
-        payload={"job_id": "j", "src": "DISPATCHED", "dst": "READY",
-                 "reason": "lease lapsed", "lease_id": "",
-                 "lease_holder": "", "lease_expires_after_seq": -1})
-    fresh = _reopen(tmp_path)
-    job = fresh.get("j")
-    assert job.state is JobState.READY and job.attempts == job.max_attempts, job
-
+    sched, _job = _spent_and_ready(tmp_path, max_attempts=2)
+    before = len(sched.log.read())
     with pytest.raises(JobTransitionError, match="already spent"):
-        fresh.dispatch(job_id="j", worker="w9", lease_id="L9", lease_seqs=5)
+        sched.dispatch(job_id="j", worker="w9", lease_id="L9", lease_seqs=5)
+    assert len(sched.log.read()) == before, "the refused hand-out was written"
 
 
 def test_replay_refuses_a_history_that_spends_more_than_its_budget(tmp_path):
-    """The REPLAY, against a record no caller of ours would write.
+    """The REPLAY, against records no caller of ours would write.
 
     The reducer bounded the count's ARITHMETIC -- moves by one, only on the
     hand-out edge -- and never compared the result to the budget, so a forged
     record replayed clean. The write path only stops callers who were not
     attacking.
 
-    The job has to be genuinely READY with its budget spent first, or the
-    forged record is refused by the STATE rule and this passes for the wrong
-    reason. It did exactly that on its first run and left the mutation alive.
+    Two records make such a history: the one that gives a spent job back, and
+    the hand-out after it. The first is refused where it stands (AUD-265). The
+    rule on the second is asked by itself, of a job set READY by hand, or it
+    would be the STATE rule that refused the record and this would pass for
+    the wrong reason. It did exactly that on its first run and left the
+    mutation alive.
     """
-    _log, sched = _budget_world(tmp_path, max_attempts=1)
-    sched.catch_up()
-    sched.dispatch(job_id="j", worker="w0", lease_id="L0", lease_seqs=1)
-    for _ in range(4):
-        sched.log.append(actor="filler", action=FILLER, target="x", payload={})
-    sched.catch_up()
-    assert sched.get("j").attempts == 1, sched.get("j")
+    sched, ready = _spent_and_ready(tmp_path, max_attempts=1)
+    forged = {"job_id": "j", "src": "READY", "dst": "DISPATCHED",
+              "attempts": 2, "lease_id": "LX", "lease_holder": "mallory",
+              "lease_expires_after_seq": 9999}
+    with pytest.raises(JobTransitionError, match="against a budget of 1"):
+        reauthorize_job_edge(ready, JobState.DISPATCHED, forged,
+                             actor="mallory", seq=99)
+    reauthorize_job_edge(dataclasses.replace(ready, max_attempts=2),
+                         JobState.DISPATCHED, forged, actor="mallory", seq=99)
 
-    # The lapsed handover a budget-unaware reconciler writes: legal, and it
-    # leaves the count alone. READY at attempts == max is a legal state; it
-    # is the next hand-out that is not.
-    sched.log.append(
-        actor="scheduler", action=ACT_JOB_TRANSITION, target="j",
-        payload={"job_id": "j", "src": "DISPATCHED", "dst": "READY",
-                 "reason": "lease lapsed", "lease_id": "",
-                 "lease_holder": "", "lease_expires_after_seq": -1})
-    staged = _reopen(tmp_path).get("j")
-    assert staged.state is JobState.READY, staged
-    assert staged.attempts == staged.max_attempts == 1, staged
-
-    # Now the forged hand-out: one attempt past the budget.
-    sched.log.append(
-        actor="mallory", action=ACT_JOB_TRANSITION, target="j",
-        payload={"job_id": "j", "src": "READY", "dst": "DISPATCHED",
-                 "attempts": 2, "lease_id": "LX", "lease_holder": "mallory",
-                 "lease_expires_after_seq": 9999})
-    with pytest.raises(JobTransitionError, match="budget"):
+    _hand_back(sched)
+    with pytest.raises(JobTransitionError, match="1 attempts spent of 1"):
         _reopen(tmp_path)
 
 

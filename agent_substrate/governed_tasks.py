@@ -67,23 +67,22 @@ not inherit a Python monkeypatch. So:
       issued for a governed artifact run, so every such connection is
       refused.
 
-  CHILD / DESCENDANT OS CONTAINMENT -- what this module does NOT have.
-      The tool's own process, and anything it spawns, can open sockets
-      freely. Nothing here prevents that. Only a kernel-level boundary --
-      a network namespace, seccomp, a firewall -- can, and this module
-      neither creates one nor pretends to. See the "kernel layer (NOT
-      provided)" section of :mod:`agent_substrate.netauth`, which has always
-      said so; for a long time this docstring did not, and the comment at the
-      enforcement point below cross-referenced a sentence that was not here.
+  CHILD / DESCENDANT OS CONTAINMENT -- what the guard does NOT give.
+      The guard does not reach the tool's own process, or anything that
+      starts. Only a kernel-level boundary can, and the executor puts one in
+      force where the host allows it: the tool has a network namespace of its
+      own, and a filter refuses it the sockets no namespace holds
+      (:mod:`agent_substrate.execution`). Each run records which it got.
+      Where a host allows neither, a tool can open sockets freely in the
+      ``research`` mode, and ``high_assurance`` does not run it.
 
-``test_the_parent_guard_does_not_bind_the_child`` proves the second half by
-entering this exact guard with no grant and then connecting from a child, so
-the boundary is a measured fact rather than a caveat somebody remembered.
+``test_the_parent_guard_does_not_bind_the_child`` shows what the guard alone
+leaves open, by entering this exact guard with no grant and then connecting
+from a child that has no namespace.
 
 Every one of those is load-bearing: if the policy denies, if readiness fails,
 or if the separation check refuses, the run does not complete and the
-Snakemake rule fails the build. A socket opened by the TOOL is not on that
-list, because nothing in this module would notice it.
+Snakemake rule fails the build.
 
 WHAT IT STILL DOES NOT DO
 
@@ -117,8 +116,8 @@ from . import capability as _cap_actions
 from .capability import Action, CapabilityLedger, issue
 from .context import ACT_CONTEXT_BUILD, ContextBuilder, Tier, record_context
 from .events import Anchor, EventLog, EventLogError
-from .evidence import EvidenceStore
-from .execution import Executor, Limits, Outcome, scopes_held
+from .evidence import EvidenceError, EvidenceStore
+from .execution import Executor, Limits, Outcome, denied, scopes_held
 from .memory import MemoryStore
 from .netauth import NetworkAuthority, socket_guard
 from .roles import EXECUTOR, PROPOSER, VERIFIER as ROLE_VERIFIER
@@ -129,7 +128,7 @@ from .readpath import (
     ReadRequest,
     read_scope,
 )
-from .safeio import ReadRoot, SafeIOError, SourceChanged
+from .safeio import ReadRoot, SafeIOError, SourceChanged, make_beneath
 from .separate_verify import verify_in_separate_process
 from .policy import (Effect, PolicyDocument, PolicyRequest, PolicyStore,
                      document, rule)
@@ -144,7 +143,8 @@ from .tasks import (
     TaskTransitionError, apply_transition, check, check_execution,
 )
 from .tools import (Determinism, Field_, OutputFile, Registry, SideEffect,
-                    ToolError, ToolNotRegistered, ToolSpec)
+                    ToolContractViolation, ToolError, ToolNotRegistered,
+                    ToolSpec)
 
 #: Where governed work is allowed to write. The same subtree the
 #: governed workspace guard permits, so the two agree by construction rather
@@ -284,10 +284,20 @@ def _lease_of(rec, seq: int) -> Lease:
     A lease that is not a mapping of a lease's fields, a list or a str
     among them, is refused by the constructor's own TypeError."""
     try:
-        return Lease(**rec)
+        lease = Lease(**rec)
     except (TypeError, ValueError) as exc:
         raise TaskTransitionError(
             f"seq {seq}: the record's lease is malformed: {exc}") from None
+    for name, kind in (("lease_id", str), ("holder", str),
+                       ("granted_seq", int), ("expires_after_seq", int)):
+        # An end that is a str was read as a lease's, and raised TypeError
+        # out of the projection at the next move that asked whether it had
+        # passed.
+        if not isinstance(getattr(lease, name), kind):
+            raise TaskTransitionError(
+                f"seq {seq}: the record's lease has {name} "
+                f"{getattr(lease, name)!r}, not {kind.__name__}")
+    return lease
 
 
 def governed_policy(version: int = 1) -> PolicyDocument:
@@ -390,14 +400,31 @@ def tool_argv(tool_id: str, inputs: dict, *, modules=None) -> list:
     return [sys.executable, "-m", module, json.dumps(inputs, sort_keys=True)]
 
 
+def output_directory(spec: ToolSpec, inputs: dict) -> str:
+    """Where a governed run's tool puts its outputs, or raise.
+
+    Every governed tool is given its directory in ``out_dir``. The supervisor
+    makes it, and takes what is in it when the tool has ended for what the
+    tool produced. So it is asked about like the outputs themselves: it lies
+    in the scope the contract declares (AUD-255). Before, an input made a
+    directory wherever this process may, and the run was then denied.
+    """
+    spec.resolve_outputs(inputs)
+    out_dir = inputs.get("out_dir")
+    if not isinstance(out_dir, str) or not spec.covers(out_dir):
+        raise ToolContractViolation(
+            f"{spec.tool_id}: out_dir {out_dir!r} is outside the writable "
+            f"scope {list(spec.writable_scope)} the contract declares and "
+            "the tool's capability is asked about")
+    return out_dir
+
+
 def governed_registry() -> Registry:
     """The tools a governed artifact run may invoke. Default-deny by omission.
 
-    Each entry runs a module in a subprocess. They are declared
-    ``NONDETERMINISTIC`` rather than optimistically: these adapters embed
-    nothing time-dependent that we have verified, and claiming byte-identity
-    we have not measured would make a later re-run difference look like
-    tampering when it is only an unproven assumption failing.
+    Each entry runs a module in a subprocess, and declares its output to be
+    byte-identical when it is run again on the same inputs. The verifier runs
+    it again and compares, so the claim is measured at every verification.
     """
     return Registry([
         ToolSpec(
@@ -820,6 +847,7 @@ class GovernedTasks:
                     actor=ev.actor,
                     role=_task_role(p.get("role"), ev.seq), at_seq=ev.seq,
                     lease_id=(lease.lease_id if lease else p.get("lease_id")),
+                    lease_holder=lease.holder if lease else None,
                     executed_by=task.executed_by,
                     result_digest=p.get("result_digest"))
                 # Re-authorize on replay. A transition that would be refused
@@ -1199,6 +1227,7 @@ class GovernedTasks:
             # raised away.
             try:
                 spec.validate_inputs(inputs)
+                output_directory(spec, inputs)
             except Exception as exc:
                 task = self._move(task, TaskState.REJECTED, submitter,
                                   TaskRole.SUBMITTER, note=str(exc))
@@ -1306,8 +1335,6 @@ class GovernedTasks:
         task = self._move(task, TaskState.EXECUTING, worker, TaskRole.WORKER,
                           lease_id=lease.lease_id)
 
-        out_dir = self.root / inputs["out_dir"]
-        out_dir.mkdir(parents=True, exist_ok=True)
         argv = self._argv(tool_id, inputs)
         env = self._tool_environment()
         # No egress grant was issued, so the guard denies every connection
@@ -1322,15 +1349,22 @@ class GovernedTasks:
         # that does not exist is worse than no cross-reference, because it
         # reads as corroboration. The module docstring now states the
         # boundary and a test measures it.
-        with socket_guard(self.network, actor=worker, task_id=task_id,
-                          tool_id=tool_id):
-            result = self.executor.run(
-                tool_id=tool_id, actor=worker, task_id=task_id,
-                capability_id=cap_id, capabilities=caps, inputs=inputs,
-                argv=argv, cwd=self.root,
-                limits=Limits(wall_seconds=spec.timeout_s,
-                              confine=self.confine),
-                env=env, ignore_writes=self._supervisor_paths())
+        try:
+            # asked again here, where the directory is made: a submission
+            # taken up from the log was admitted by whoever admitted it
+            out_dir = self._make_beneath_root(output_directory(spec, inputs))
+        except (ToolContractViolation, SafeIOError, OSError) as exc:
+            result = denied(spec, exc)
+        else:
+            with socket_guard(self.network, actor=worker, task_id=task_id,
+                              tool_id=tool_id):
+                result = self.executor.run(
+                    tool_id=tool_id, actor=worker, task_id=task_id,
+                    capability_id=cap_id, capabilities=caps, inputs=inputs,
+                    argv=argv, cwd=self.root,
+                    limits=Limits(wall_seconds=spec.timeout_s,
+                                  confine=self.confine),
+                    env=env, ignore_writes=self._supervisor_paths())
 
         result_digest = digest(result.to_record())
 
@@ -1431,15 +1465,24 @@ class GovernedTasks:
                                context_digest=context.manifest.digest())
 
         # Capture what the tool produced as CONTENT, not as a claim about it.
-        artifacts = self._capture(out_dir, task_id)
-
-        # Two independent observers of the same bytes: the executor hashed
-        # each declared output when the process ended, and the sweep above
-        # hashed whatever was on disk afterwards. They must agree, and a
-        # disagreement is not a bookkeeping detail -- it means the file
-        # changed between the run and the capture, which is the window an
-        # artifact would be swapped in.
-        drift = self._check_declared_outputs(result, artifacts)
+        #
+        # What the store will not take fails the run (AUD-257). It refuses a
+        # link, whatever is no regular file and what is over its bound, and
+        # raised that out of here: the tool that left one had its supervisor
+        # stop with the task still EXECUTING and nothing said of why.
+        artifacts: dict = {}
+        try:
+            artifacts = self._capture(out_dir, task_id)
+        except EvidenceError as exc:
+            drift = f"what the tool left behind cannot be captured: {exc}"
+        else:
+            # Two independent observers of the same bytes: the executor
+            # hashed each declared output when the process ended, and the
+            # sweep above hashed whatever was on disk afterwards. They must
+            # agree, and a disagreement is not a bookkeeping detail -- it
+            # means the file changed between the run and the capture, which
+            # is the window an artifact would be swapped in.
+            drift = self._check_declared_outputs(result, artifacts)
         if drift:
             # FAILED, not REJECTED, and the task machine is what settled it:
             # REJECTED is reachable only from COMPLETED because it means a
@@ -2469,6 +2512,7 @@ class GovernedTasks:
                 task_id=cur.task_id, src=cur.state, dst=dst, actor=actor,
                 role=role, at_seq=head_seq + 1,
                 lease_id=lease_id or (lease.lease_id if lease else None),
+                lease_holder=lease.holder if lease else None,
                 executed_by=executed_by, result_digest=result_digest)
             check(req, cur)              # raises if the machine forbids it
             if role in _TASK_REGISTRY_ROLES:
@@ -2535,6 +2579,17 @@ class GovernedTasks:
         task = self.projection().get(task_id)
         return self._move(task, TaskState.INVALIDATED, actor,
                           TaskRole.SYSTEM, note=reason)
+
+    def _make_beneath_root(self, rel: str) -> Path:
+        """The directory ``rel`` under this runner's root, made if it is not
+        there. A tool writes in this tree, and a link it left there is
+        refused and not followed out of it."""
+        fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            make_beneath(fd, rel)
+        finally:
+            os.close(fd)
+        return self.root / rel
 
     def _capture(self, out_dir: Path, task_id: str) -> dict:
         """Content-address every file the tool produced, and record it."""
@@ -2650,7 +2705,10 @@ class GovernedTasks:
         held = contextlib.ExitStack()
         held.enter_context(scopes_held(self.root, spec.writable_scope))
         try:
-            scratch.mkdir(parents=True, exist_ok=True)
+            try:
+                self._make_beneath_root(scratch_rel)
+            except (SafeIOError, OSError) as exc:
+                return False, f"there is nowhere to re-execute into: {exc}"
             again = dict(inputs)
             again["out_dir"] = scratch_rel
             argv = self._argv(tool_id, again)

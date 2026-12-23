@@ -352,6 +352,14 @@ class CapabilitySet:
     #: this, so the same log answers identically for every reader.
     at_seq: int = 0
 
+    def grant_in_force(self, cap_id: str) -> Capability:
+        """The grant if it is in force at ``at_seq``, or raise: recorded, not
+        revoked, inside its window, and so every grant it stands on. What it
+        permits, and whom, is :meth:`check`'s to say."""
+        cap = self._standing(cap_id)
+        self._check_chain(cap)
+        return cap
+
     def check(self, cap_id: str, req: Request) -> Capability:
         """Authorize ``req`` under grant ``cap_id``, or raise.
 
@@ -363,31 +371,7 @@ class CapabilitySet:
         is actionable, "this path is not in scope" on a revoked grant is
         misleading.
         """
-        cap = self.issued.get(cap_id)
-        if cap is None:
-            raise CapabilityUnknown(
-                f"no capability {cap_id!r} was ever issued; a grant that does "
-                "not appear in the log does not exist, whatever its holder "
-                "presents")
-        if cap_id in self.revoked:
-            raise CapabilityRevoked(
-                f"capability {cap_id!r} was revoked; it authorizes nothing "
-                "from the moment the revocation was recorded")
-        if self.at_seq < cap.issued_seq:
-            # A grant has two ends. Only one was checked, so a capability
-            # recorded at seq 90 authorized actions at seq 20 -- and the
-            # question an auditor asks is precisely "was this permitted at
-            # the time", which this answered with a grant that did not yet
-            # exist.
-            raise CapabilityNotYetIssued(
-                f"capability {cap_id!r} was issued at seq {cap.issued_seq} "
-                f"and the question is at seq {self.at_seq}; a grant does not "
-                "reach backwards over what was already done")
-        if (cap.expires_after_seq != NEVER_EXPIRES
-                and self.at_seq > cap.expires_after_seq):
-            raise CapabilityExpired(
-                f"capability {cap_id!r} expired after seq "
-                f"{cap.expires_after_seq}; the log is at {self.at_seq}")
+        cap = self._standing(cap_id)
         if cap.subject != req.actor:
             raise CapabilityDenied(
                 f"capability {cap_id!r} was granted to {cap.subject!r}, not "
@@ -413,6 +397,35 @@ class CapabilitySet:
                 f"scope is {list(cap.scope)}. A grant is never widened by the "
                 "request that needs it to be.")
         self._check_chain(cap)
+        return cap
+
+    def _standing(self, cap_id: str) -> Capability:
+        """The grant by itself: recorded, not revoked, inside its window."""
+        cap = self.issued.get(cap_id)
+        if cap is None:
+            raise CapabilityUnknown(
+                f"no capability {cap_id!r} was ever issued; a grant that does "
+                "not appear in the log does not exist, whatever its holder "
+                "presents")
+        if cap_id in self.revoked:
+            raise CapabilityRevoked(
+                f"capability {cap_id!r} was revoked; it authorizes nothing "
+                "from the moment the revocation was recorded")
+        if self.at_seq < cap.issued_seq:
+            # A grant has two ends. Only one was checked, so a capability
+            # recorded at seq 90 authorized actions at seq 20 -- and the
+            # question an auditor asks is precisely "was this permitted at
+            # the time", which this answered with a grant that did not yet
+            # exist.
+            raise CapabilityNotYetIssued(
+                f"capability {cap_id!r} was issued at seq {cap.issued_seq} "
+                f"and the question is at seq {self.at_seq}; a grant does not "
+                "reach backwards over what was already done")
+        if (cap.expires_after_seq != NEVER_EXPIRES
+                and self.at_seq > cap.expires_after_seq):
+            raise CapabilityExpired(
+                f"capability {cap_id!r} expired after seq "
+                f"{cap.expires_after_seq}; the log is at {self.at_seq}")
         return cap
 
     def _check_chain(self, cap: Capability) -> None:

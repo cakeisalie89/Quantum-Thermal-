@@ -25,10 +25,13 @@ readiness row counts (RUN-3). CI containment is not production attestation.
 """
 from __future__ import annotations
 
+import ctypes
 import json
 import os
+import shutil
 import signal
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -91,65 +94,133 @@ def probe_filesystem(work: Path) -> dict:
 
 
 _CONNECT = """\
-import json, socket, sys
-s = socket.socket()
-s.settimeout(3)
-try:
-    s.connect(("127.0.0.1", int(sys.argv[1])))
-    print(json.dumps({"connect": "CONNECTED"}))
-except OSError as exc:
-    print(json.dumps({"connect": type(exc).__name__}))
+import json, os, socket, sys
+os.chdir(sys.argv[2])
+def reach(family, kind, address):
+    try:
+        with socket.socket(family, kind) as s:
+            s.settimeout(3)
+            s.connect(address)
+        return "CONNECTED"
+    except OSError as exc:
+        return type(exc).__name__
+print(json.dumps({
+    "loopback": reach(socket.AF_INET, socket.SOCK_STREAM,
+                      ("127.0.0.1", int(sys.argv[1]))),
+    "unix_stream": reach(socket.AF_UNIX, socket.SOCK_STREAM, "stream"),
+    "unix_datagram": reach(socket.AF_UNIX, socket.SOCK_DGRAM, "datagram")}))
 """
 
 
-def probe_network(work: Path) -> dict:
-    listener = socket.socket()
-    listener.bind(("127.0.0.1", 0))
-    listener.listen(1)
-    port = listener.getsockname()[1]
+def _outside(code: str, *args) -> dict:
+    """The control: the same step made by a process nothing confines."""
+    r = subprocess.run([sys.executable, "-c", code, *args], text=True,
+                       capture_output=True, timeout=30)
     try:
-        control = socket.create_connection(("127.0.0.1", port), timeout=3)
-        control.close()                  # reachable from outside the tool
-        r = _run(work, _CONNECT, str(port))
+        return json.loads(r.stdout)
+    except ValueError:
+        return {}
+
+
+def probe_network(work: Path) -> dict:
+    """Three listeners of the host's: one on its loopback, and two on sockets
+    that are files, which no network namespace holds (AUD-252)."""
+    host = Path(tempfile.mkdtemp(prefix="isolation-host-"))
+    kinds = {"stream": socket.SOCK_STREAM, "datagram": socket.SOCK_DGRAM}
+    listeners = [socket.socket(),
+                 *(socket.socket(socket.AF_UNIX, k) for k in kinds.values())]
+    # bound by way of the directory's descriptor: a socket's name has room
+    # for 107 characters, and a temporary directory's may have more
+    at = os.open(host, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        listeners[0].bind(("127.0.0.1", 0))
+        for name, s in zip(kinds, listeners[1:], strict=True):
+            s.bind(f"/proc/self/fd/{at}/{name}")
+        for s in listeners[:2]:
+            s.listen(2)
+        args = (str(listeners[0].getsockname()[1]), str(host))
+        control = _outside(_CONNECT, *args)
+        r = _run(work, _CONNECT, *args)
     finally:
-        listener.close()
-    seen = _json(r).get("connect")
-    return {"observed": {"host_listener_from_host": "CONNECTED",
-                         "host_listener_from_tool": seen},
+        os.close(at)
+        for s in listeners:
+            s.close()
+        shutil.rmtree(host, ignore_errors=True)
+    seen = _json(r)
+    return {"observed": {"from_the_host": control, "from_the_tool": seen},
             "holds": r.outcome is Outcome.COMPLETED
-            and seen not in (None, "CONNECTED")}
+            and set(control.values()) == {"CONNECTED"}
+            and set(seen) == set(control)
+            and "CONNECTED" not in seen.values()}
 
 
 _NAMESPACES = """\
-import json, os
-print(json.dumps({n: os.readlink(f"/proc/self/ns/{n}")
-                  for n in ("user", "pid", "net", "mnt")}))
+import ctypes, json, os, sys
+libc = ctypes.CDLL(None)
+libc.shmat.restype = ctypes.c_void_p
+at = libc.shmat(int(sys.argv[1]), None, 0o10000)
+mine = {n: os.readlink(f"/proc/self/ns/{n}")
+        for n in ("user", "pid", "net", "ipc", "mnt")}
+print(json.dumps({**mine, "memory": "NOT FOUND" if at in
+                  (None, ctypes.c_void_p(-1).value)
+                  else ctypes.string_at(at, 4).decode()}))
 """
 
 
 def probe_namespaces(work: Path) -> dict:
-    mine = {n: os.readlink(f"/proc/self/ns/{n}")
-            for n in ("user", "pid", "net", "mnt")}
-    theirs = _json(_run(work, _NAMESPACES))
-    own = sorted(n for n in mine if theirs.get(n) and theirs[n] != mine[n])
+    """The namespaces a tool is in beside this process's own, and one thing
+    an IPC namespace holds: shared memory of the host's (AUD-254)."""
+    libc = ctypes.CDLL(None)
+    libc.shmat.restype = ctypes.c_void_p
+    ipc_private, ipc_creat, ipc_rmid = 0, 0o1000, 0
+    segment = libc.shmget(ipc_private, ctypes.c_size_t(4096),
+                          ipc_creat | 0o600)
+    try:
+        if segment >= 0:
+            ctypes.memmove(libc.shmat(segment, None, 0), b"host", 4)
+        control = _outside(_NAMESPACES, str(segment))
+        theirs = _json(_run(work, _NAMESPACES, str(segment)))
+    finally:
+        if segment >= 0:
+            libc.shmctl(segment, ipc_rmid, None)
+    mine, read = {**control}, control.pop("memory", None)
+    own = sorted(n for n in control
+                 if theirs.get(n) and theirs[n] != mine[n])
     return {"observed": {"own_namespaces": own,
-                         "shared_with_host": sorted(set(mine) - set(own))},
-            "holds": own == ["net", "pid", "user"]}
+                         "shared_with_host": sorted(set(control) - set(own)),
+                         "host_memory_from_host": read,
+                         "host_memory_from_tool": theirs.get("memory")},
+            "holds": own == ["ipc", "net", "pid", "user"]
+            and theirs["memory"] == "NOT FOUND"}
 
 
-_SECCOMP = """\
-import json
+_FILTER = """\
+import errno, json, socket
+def pair(kind):
+    try:
+        for s in socket.socketpair(socket.AF_UNIX, kind):
+            s.close()
+        return "MADE"
+    except OSError as exc:
+        return errno.errorcode.get(exc.errno)
 line = [x for x in open("/proc/self/status") if x.startswith("Seccomp:")]
-print(json.dumps({"seccomp": line[0].split()[1] if line else None}))
+print(json.dumps({"seccomp_mode": line[0].split()[1] if line else None,
+                  "datagram_pair": pair(socket.SOCK_DGRAM),
+                  "stream_pair": pair(socket.SOCK_STREAM)}))
 """
 
 
 def probe_syscalls(work: Path) -> dict:
-    mode = _json(_run(work, _SECCOMP)).get("seccomp")
-    # The contract says NOT_PROVIDED: it holds while no filter is installed
-    # (mode 0). A filter appearing would make the contract understate the
-    # boundary, which is also a discrepancy to report.
-    return {"observed": {"seccomp_mode": mode}, "holds": mode == "0"}
+    """The contract says which calls are refused and that the others are not.
+    A host may run this probe under a filter of its own, so the mode alone
+    shows nothing: a call the filter refuses is made, inside and outside,
+    and one beside it that it allows."""
+    control = _outside(_FILTER)
+    seen = _json(_run(work, _FILTER))
+    return {"observed": {"from_the_host": control, "from_the_tool": seen},
+            "holds": control.get("datagram_pair") == "MADE"
+            and seen == {"seccomp_mode": "2", "datagram_pair": "EPERM",
+                         "stream_pair": "MADE"}}
 
 
 # The grandchild beats until ``out/stop`` appears or its own bound (argv[1]
@@ -252,7 +323,7 @@ def probe_quotas(work: Path) -> dict:
 
 
 _ENV_AND_FILES = """\
-import json, os, sys
+import ctypes, json, os, sys
 try:
     open(sys.argv[1]).read()
     secret_file = "OPENED"
@@ -260,38 +331,61 @@ except PermissionError:
     secret_file = "DENIED"
 except OSError as exc:
     secret_file = type(exc).__name__
-print(json.dumps({"env": sorted(os.environ), "secret_file": secret_file}))
+keyctl, read, key = int(sys.argv[2]), 11, int(sys.argv[3])
+held = ctypes.create_string_buffer(64)
+got = ctypes.CDLL(None).syscall(keyctl, read, key, held, ctypes.c_size_t(64))
+print(json.dumps({"env": sorted(os.environ), "secret_file": secret_file,
+                  "key": held.value.decode() if got > 0 else "DENIED"}))
 """
+
+#: add_key and keyctl by machine; the C library has no function for either.
+_KEY_CALLS = {"x86_64": (248, 250), "aarch64": (217, 219)}
 
 
 def probe_credentials(work: Path) -> dict:
+    """A variable, a file and a key of this process's: its environment, a
+    directory no tool is granted, and the kernel keyring that a child
+    inherits from it (AUD-253)."""
     vault = Path(tempfile.mkdtemp(prefix="isolation-vault-"))
+    add_key, keyctl = _KEY_CALLS.get(os.uname().machine, (-1, -1))
+    libc, session, invalidate = ctypes.CDLL(None), -3, 21
+    value = b"not-a-real-credential"
+    key = libc.syscall(add_key, b"user", f"isolation-{vault.name}".encode(),
+                       value, ctypes.c_size_t(len(value)), session)
     try:
         secret = vault / "token"
-        secret.write_text("not-a-real-credential\n")
-        os.environ["QT_ISOLATION_PROBE_TOKEN"] = "not-a-real-credential"
-        seen = _json(_run(work, _ENV_AND_FILES, str(secret)))
+        secret.write_text(value.decode() + "\n")
+        os.environ["QT_ISOLATION_PROBE_TOKEN"] = value.decode()
+        args = (str(secret), str(keyctl), str(key))
+        control = _outside(_ENV_AND_FILES, *args)
+        seen = _json(_run(work, _ENV_AND_FILES, *args))
     finally:
         os.environ.pop("QT_ISOLATION_PROBE_TOKEN", None)
+        libc.syscall(keyctl, invalidate, key)
         for p in vault.iterdir():
             p.unlink()
         vault.rmdir()
     env = seen.get("env") or []
     return {"observed": {"environment": env,
-                         "credential_file": seen.get("secret_file")},
+                         "credential_file": seen.get("secret_file"),
+                         "key_from_host": control.get("key"),
+                         "key_from_tool": seen.get("key")},
             "holds": "QT_ISOLATION_PROBE_TOKEN" not in env
-            and seen.get("secret_file") == "DENIED"}
+            and seen.get("secret_file") == "DENIED"
+            and seen.get("key") == "DENIED"}
 
 
 def probe_audit(work: Path) -> dict:
     r = _run(work, "print('{}')")
     iso = r.isolation
-    fs = iso.get("filesystem", {})
+    fs, calls = iso.get("filesystem", {}), iso.get("calls", {})
     return {"observed": {"namespaces_recorded": iso.get("namespaces"),
                          "confinement_recorded": fs.get("applied"),
+                         "filter_recorded": calls.get("applied"),
                          "mode_recorded": fs.get("mode")},
             "holds": bool(iso.get("namespaces")) and
             str(fs.get("applied") or "").startswith("landlock")
+            and str(calls.get("applied") or "").startswith("seccomp")
             and fs.get("mode") == MODE["confine"]}
 
 

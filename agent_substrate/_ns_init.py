@@ -3,7 +3,7 @@ every process it left behind down with it (D-2026-149).
 
 Started by :func:`agent_substrate.execution.run_bounded` as
 
-    unshare --user --map-root-user --pid --fork --kill-child --net -- \\
+    unshare --user --map-root-user --pid --fork --kill-child --net --ipc -- \\
         python -I -S _ns_init.py STATUS_FD [--confine MODE POLICY] -- TOOL...
 
 WHY A SHIM. The first process in a PID namespace is its init. The kernel
@@ -26,19 +26,23 @@ WHAT IT CONFINES (D-2026-157). With ``--confine MODE POLICY`` the forked
 child restricts itself with Landlock before it executes the tool, so the
 tool and everything it starts can open only what POLICY grants, and proves
 it by failing to open, and to truncate, a probe path the policy does not
-grant. It reports ``confined ...`` first. If confinement cannot be put in
-force, MODE decides: ``research`` reports ``unconfined REASON`` and runs the
-tool, so the record says so; ``high_assurance`` reports ``refused REASON``
-and does not run it. So with a kernel whose Landlock does not reach
-truncation: ``research`` reports ``gap REASON`` after ``confined ...``, and
-``high_assurance`` refuses.
+grant. Then it has the kernel refuse the calls by which a tool would leave
+that neither a namespace nor Landlock bounds (AUD-252), and proves that by
+making each. It reports ``confined ...`` and ``filtered ...`` first. If one of
+them cannot be put in force, MODE decides: ``research`` reports ``unconfined
+REASON`` or ``unfiltered REASON`` and runs the tool, so the record says so;
+``high_assurance`` reports ``refused REASON`` and does not run it. So with a
+kernel whose Landlock does not reach truncation: ``research`` reports ``gap
+REASON`` after ``confined ...``, and ``high_assurance`` refuses.
 
 Standard library only, started with -I -S: nothing on the host's path or
 in the tool's environment decides how this runs.
 """
+import errno
 import json
 import os
 import signal
+import struct
 import sys
 
 _FORWARDED = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
@@ -87,7 +91,6 @@ def _landlock(policy: dict) -> tuple:
     """
     import ctypes
     import stat
-    import struct
 
     libc = ctypes.CDLL(None, use_errno=True)
     libc.syscall.restype = ctypes.c_long
@@ -168,6 +171,138 @@ def _landlock(policy: dict) -> tuple:
         "Landlock restricts only since ABI 3 (Linux 6.2)")
 
 
+# ---- the calls neither a namespace nor Landlock bounds (AUD-252, AUD-253) ---
+#
+# A network namespace bounds the sockets of a network, and Landlock what is
+# opened by its name. Between them a confined tool had three ways left to what
+# is outside it. It connected to a Unix socket of the host that is a file: no
+# namespace holds one, and Landlock restricts who may open a file, not who may
+# connect to it. Behind such sockets are a container engine, a session bus, an
+# agent that signs with the caller's keys. It could make a socket of a family
+# no network namespace divides, vsock for one. And it read what was in the
+# kernel keyring of whoever started it, which a child inherits as it inherits
+# an environment. A seccomp filter refuses the calls that do this. It is put
+# in force after Landlock, in the same child, and like it cannot be shed.
+#
+# A NARROW FILTER, AND NOT A SANDBOX OF ITS OWN. It names what it refuses and
+# allows every other call. It does not make the kernel's surface smaller.
+#
+# seccomp reads the numbers a call is made with and never what they point to,
+# so it cannot tell one address from another. That is why the SOCKET is
+# refused and not the connection, and why a pair of datagram sockets is: each
+# end of one still sends to any address, where a stream's is connected for
+# good. io_uring makes sockets and connections by itself, where no filter sees
+# them, so a ring is refused.
+_PR_SET_SECCOMP, _SECCOMP_MODE_FILTER = 22, 2
+_AF_UNIX, _AF_INET, _AF_INET6, _AF_NETLINK = 1, 2, 10, 16
+_SOCK_STREAM, _SOCK_DGRAM, _SOCK_SEQPACKET = 1, 2, 5
+#: The families whose sockets a network namespace bounds. Netlink is what the
+#: resolver and ``if_nameindex`` ask the kernel by.
+_BOUNDED_FAMILIES = (_AF_INET, _AF_INET6, _AF_NETLINK)
+#: Machine and pointer size -> the architecture a call is recorded under
+#: (AUDIT_ARCH_*), and the numbers of the calls named here.
+_CALLS = {
+    ("x86_64", 8): (0xC000003E, {
+        "socket": 41, "socketpair": 53, "add_key": 248, "request_key": 249,
+        "keyctl": 250, "io_uring_setup": 425}),
+    ("aarch64", 8): (0xC00000B7, {
+        "socket": 198, "socketpair": 199, "add_key": 217, "request_key": 218,
+        "keyctl": 219, "io_uring_setup": 425}),
+}
+_REFUSED = ("add_key", "request_key", "keyctl", "io_uring_setup")
+#: From here up are x86_64's x32 numbers: the same calls by other numbers,
+#: under the same architecture. No other call has a number so high.
+_X32 = 0x40000000
+
+
+def _program(machine: str, pointer: int) -> bytes:
+    """The filter for one architecture, as the kernel reads it: one
+    ``struct sock_filter`` after another, jumps counted forward."""
+    try:
+        arch, call = _CALLS[machine, pointer]
+    except KeyError:
+        raise ConfinementError(
+            f"no call numbers are known here for {machine} with "
+            f"{pointer * 8}-bit pointers, so no filter can be built") from None
+    load, equal, least, mask, end = 0x20, 0x15, 0x35, 0x54, 0x06
+    number, architecture, first, second = 0, 4, 16, 24
+    kill, refuse, allow = 0x80000000, 0x00050000 | errno.EPERM, 0x7FFF0000
+    # (operation, operand, where to go if so, where if not); None: the next
+    steps: list = [
+        (load, architecture), (equal, arch, None, "kill"),
+        (load, number), (least, _X32, "refuse", None),
+        (equal, call["socket"], "socket", None),
+        (equal, call["socketpair"], "pair", None),
+        *((equal, call[name], "refuse", None) for name in _REFUSED),
+        (end, allow),
+        "socket", (load, first),
+        *((equal, family, "allow", None) for family in _BOUNDED_FAMILIES),
+        (end, refuse),
+        "pair", (load, first), (equal, _AF_UNIX, None, "refuse"),
+        # the low four bits are the type; the rest are SOCK_CLOEXEC and
+        # SOCK_NONBLOCK
+        (load, second), (mask, 0xF),
+        (equal, _SOCK_STREAM, "allow", None),
+        (equal, _SOCK_SEQPACKET, "allow", "refuse"),
+        "refuse", (end, refuse), "allow", (end, allow), "kill", (end, kill)]
+    at: dict = {}
+    code: list = []
+    for step in steps:
+        if isinstance(step, str):
+            at[step] = len(code)
+        else:
+            code.append(step)
+    out = b""
+    for here, (op, operand, *jumps) in enumerate(code):
+        yes, no = (0 if j is None else at[j] - here - 1
+                   for j in (jumps or (None, None)))
+        out += struct.pack("=HBBI", op, yes, no, operand)
+    return out
+
+
+def _filter_calls() -> tuple:
+    """Have the kernel refuse those calls to this process and its
+    descendants, then make each and see it refused. Returns what is in force,
+    and ``""`` for what is left open; or raises :class:`ConfinementError`."""
+    import ctypes
+
+    machine = os.uname().machine
+    program = _program(machine, struct.calcsize("P"))
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    held = ctypes.create_string_buffer(program, len(program))
+    prog = ctypes.create_string_buffer(struct.pack(
+        "@HP", len(program) // 8, ctypes.addressof(held)))
+    for what, args in (
+            ("set no_new_privs", (_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)),
+            ("install a seccomp filter",
+             (_PR_SET_SECCOMP, _SECCOMP_MODE_FILTER, prog, 0, 0))):
+        if libc.prctl(*args) != 0:
+            raise ConfinementError(
+                f"cannot {what}: {os.strerror(ctypes.get_errno())}")
+    # THE PROOF, as for Landlock: each way out is tried, and refused by this
+    # filter's own answer. The C library knows the numbers of its own calls,
+    # so the two sockets do not rest on the table above.
+    pair, ring = (ctypes.c_int * 2)(), ctypes.create_string_buffer(120)
+    number = _CALLS[machine, struct.calcsize("P")][1]
+    session = -3                                # KEY_SPEC_SESSION_KEYRING
+    for what, tried in (
+            ("a Unix socket",
+             lambda: libc.socket(_AF_UNIX, _SOCK_STREAM, 0)),
+            ("a pair of Unix datagram sockets",
+             lambda: libc.socketpair(_AF_UNIX, _SOCK_DGRAM, 0, pair)),
+            ("the caller's session keyring",
+             lambda: libc.syscall(number["keyctl"], 0, session, 0)),
+            ("an io_uring", lambda: libc.syscall(
+                number["io_uring_setup"], 1, ring))):
+        ctypes.set_errno(0)
+        if tried() != -1 or ctypes.get_errno() != errno.EPERM:
+            raise ConfinementError(
+                f"{what} could be had after the filter was installed: what "
+                "this run would report is not in force")
+    return f"seccomp on {machine}", ""
+
+
 def _report(fd: int, line: str) -> None:
     os.write(fd, (" ".join(line.split()) + "\n").encode())
 
@@ -194,20 +329,26 @@ def main(argv: list) -> int:
         if confine is not None:
             # IN THE CHILD, before exec: the tool keeps this process id, so
             # the policy's "/proc/self" names the tool's own process and no
-            # other. Reported on the status descriptor, which exec closes.
+            # other. Reported on the status descriptor, which exec closes,
+            # and only once all of it is in force: what a tool that did not
+            # run was confined by is nothing.
             mode, policy = confine
-            try:
-                applied, gap = _landlock(json.loads(policy))
-                if gap and mode == "high_assurance":
-                    raise ConfinementError(gap)
-                _report(status_fd, f"confined {applied}")
-                if gap:
-                    _report(status_fd, f"gap {gap}")
-            except (ConfinementError, ValueError) as exc:
-                if mode == "high_assurance":
-                    _report(status_fd, f"refused {exc}")
-                    os._exit(126)
-                _report(status_fd, f"unconfined {exc}")
+            said = []
+            for word, put in (
+                    ("confined", lambda: _landlock(json.loads(policy))),
+                    ("filtered", _filter_calls)):
+                try:
+                    applied, gap = put()
+                    if gap and mode == "high_assurance":
+                        raise ConfinementError(gap)
+                    said += [f"{word} {applied}"] + [f"gap {gap}"] * bool(gap)
+                except (ConfinementError, ValueError) as exc:
+                    if mode == "high_assurance":
+                        _report(status_fd, f"refused {exc}")
+                        os._exit(126)
+                    said.append(f"un{word} {exc}")
+            for line in said:
+                _report(status_fd, line)
         try:
             os.execvp(tool[0], tool)
         except OSError as exc:

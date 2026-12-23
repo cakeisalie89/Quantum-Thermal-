@@ -1,6 +1,6 @@
 {
  "title": "The scheduler's replay holds what its writer holds, and the second reader restates it",
- "note": "AUD-068 to AUD-071. What enqueue() refuses is refused on replay -- a need that is not a whole, non-negative number of a named resource, a citation that is not a digest, an id that is not a str (SK1 to SK6); one grant of possession, a dispatch's lease or one renewal, reaches at most MAX_LEASE_SEQS (SK7 to SK10); a priority is an int as set_priority writes it (SK11); a malformed record is refused in the reducer's words, at its position (SK12 to SK18); the second reader restates the enqueue, lease and priority rules (SK19 to SK26); an enqueue names no lease end, and writes its lists and its map in the writer's form (SK27 to SK30); the second reader restates the enqueue's lease end and what a job waits on (SK31 to SK36). tests/test_scheduler_replay_rules.py holds each.",
+ "note": "AUD-068 to AUD-071, AUD-265 and AUD-266. What enqueue() refuses is refused on replay -- a need that is not a whole, non-negative number of a named resource, a citation that is not a digest, an id that is not a str (SK1 to SK6); one grant of possession, a dispatch's lease or one renewal, reaches at most MAX_LEASE_SEQS (SK7 to SK10); a priority is an int as set_priority writes it (SK11); a malformed record is refused in the reducer's words, at its position (SK12 to SK18); the second reader restates the enqueue, lease and priority rules (SK19 to SK26); an enqueue names no lease end, and writes its lists and its map in the writer's form (SK27 to SK30); the second reader restates the enqueue's lease end and what a job waits on (SK31 to SK36). What dispatch() and report() refuse is refused on replay, a move carries what its writer writes and an enqueue nothing that only a move sets, in both readers (SK39 to SK48, SK50 to SK61); capacity is asked where the record is written (SK49). tests/test_scheduler_replay_rules.py holds each.",
  "suites": [
   "tests/test_scheduler_replay_rules.py"
  ],
@@ -270,6 +270,167 @@
    "find": "        if p.get(name) is not None and not isinstance(p[name], str):\n",
    "replace": "        if False:\n",
    "rationale": "AUD-232: the second reader agrees with a record the scheduler refuses"
+  },
+  {
+   "name": "SK39_a_job_runs_before_what_it_waits_on",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if behind:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-265: replay takes a job handed out before the one it depends on has succeeded"
+  },
+  {
+   "name": "SK40_a_hand_out_ends_the_backoff",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if ev.seq - 1 < job.backoff_until_seq:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-265: replay takes a job handed out inside its backoff"
+  },
+  {
+   "name": "SK41_a_hand_out_counts_nothing",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    if (job.state is JobState.READY and dst is JobState.DISPATCHED\n            and \"attempts\" not in payload):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-265: a record that names no count is folded, and the budget is never spent"
+  },
+  {
+   "name": "SK42_any_failure_is_retried",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    if kind not in {c.value for c in RETRYABLE}:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-265: a failed verification or a refusal is put back for another try"
+  },
+  {
+   "name": "SK43_a_retry_with_no_attempt_left",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    if job.attempts >= job.max_attempts:\n        raise JobTransitionError(\n            f\"seq {seq}: {job.job_id!r} is put back for a retry with \"\n",
+   "replace": "    if False:\n        raise JobTransitionError(\n            f\"seq {seq}: {job.job_id!r} is put back for a retry with \"\n",
+   "rationale": "AUD-265: a job whose budget is spent waits for a retry it will not get"
+  },
+  {
+   "name": "SK44_a_retry_waits_as_long_as_its_record_says",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    if payload.get(\"backoff_until_seq\") != seq - 1 + wait:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-265: a retry's wait ends at once or never, as its record has it"
+  },
+  {
+   "name": "SK45_a_job_with_nothing_left_goes_back",
+   "path": "agent_substrate/scheduler.py",
+   "find": "            and job.attempts >= job.max_attempts):\n        # Given back",
+   "replace": "            and False):\n        # Given back",
+   "rationale": "AUD-265: a job no worker may run and no move fails stands in the queue for good"
+  },
+  {
+   "name": "SK46_a_move_carries_anything",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    if odd:\n        raise JobTransitionError(\n            f\"seq {seq}: {job.job_id!r} {job.state.value} -> {dst.value} \"\n            f\"carries {odd}",
+   "replace": "    if False:\n        raise JobTransitionError(\n            f\"seq {seq}: {job.job_id!r} {job.state.value} -> {dst.value} \"\n            f\"carries {odd}",
+   "rationale": "AUD-265: a move to READY renames the task a job ran, or sets a backoff that never ends"
+  },
+  {
+   "name": "SK47_an_enqueue_sets_what_a_move_sets",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        odd = [f for f, v in _UNMOVED.items() if getattr(job, f) != v]\n",
+   "replace": "        odd: list = []\n",
+   "rationale": "AUD-265: a job is enqueued inside a backoff that never ends"
+  },
+  {
+   "name": "SK48_the_wait_is_counted_from_before_the_lock",
+   "path": "agent_substrate/scheduler.py",
+   "find": "                backoff_until_seq=lambda: (self._seen_through\n                                           + backoff_for(job.attempts)))\n",
+   "replace": "                backoff_until_seq=at + backoff_for(job.attempts))\n",
+   "rationale": "AUD-265: a report is refused when another party's record lands between its read and its write"
+  },
+  {
+   "name": "SK49_capacity_is_asked_before_the_lock_alone",
+   "path": "agent_substrate/scheduler.py",
+   "find": "            expected_revision=job.revision, holds=room,\n",
+   "replace": "            expected_revision=job.revision,\n",
+   "rationale": "AUD-266: two schedulers each hand out a job for the last slot"
+  },
+  {
+   "name": "SK50_what_a_grant_stands_on_is_not_asked",
+   "path": "agent_substrate/scheduler.py",
+   "find": "                replace(capabilities, at_seq=at_seq).grant_in_force(\n",
+   "replace": "                replace(capabilities, at_seq=at_seq)._standing(\n",
+   "rationale": "AUD-265: a job is handed out on a grant whose source was revoked, and the attempt is spent on a refusal"
+  },
+  {
+   "name": "SK51_a_ready_job_is_not_asked_its_backoff",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if at_seq < job.backoff_until_seq:\n",
+   "replace": "        if job.state is JobState.RETRY_WAIT and \\\n                at_seq < job.backoff_until_seq:\n",
+   "rationale": "AUD-265: readiness says a job marked READY inside its backoff may run, and only the record's own check refuses it"
+  },
+  {
+   "name": "SK52_the_second_reader_counts_no_attempt",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if \"attempts\" not in p or unmet or ev.seq <= cur[\"waits_until\"]:\n",
+   "replace": "        if unmet or ev.seq <= cur[\"waits_until\"]:\n",
+   "rationale": "AUD-265: the second reader takes a hand-out that spends no attempt"
+  },
+  {
+   "name": "SK53_the_second_reader_runs_a_job_too_soon",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if \"attempts\" not in p or unmet or ev.seq <= cur[\"waits_until\"]:\n",
+   "replace": "        if \"attempts\" not in p or ev.seq <= cur[\"waits_until\"]:\n",
+   "rationale": "AUD-265: the second reader takes a job handed out before the one it depends on"
+  },
+  {
+   "name": "SK54_the_second_reader_waits_for_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if \"attempts\" not in p or unmet or ev.seq <= cur[\"waits_until\"]:\n",
+   "replace": "        if \"attempts\" not in p or unmet:\n",
+   "rationale": "AUD-265: the second reader takes a job handed out inside its backoff"
+  },
+  {
+   "name": "SK55_the_second_reader_retries_any_failure",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            str(p.get(\"last_failure\")).partition(\":\")[0] not in _JOB_RETRIED\n            or left < 1 or",
+   "replace": "            left < 1 or",
+   "rationale": "AUD-265: the second reader takes a failed verification put back for another try"
+  },
+  {
+   "name": "SK56_the_second_reader_retries_with_none_left",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or left < 1 or p.get(\"backoff_until_seq\")\n",
+   "replace": "            or p.get(\"backoff_until_seq\")\n",
+   "rationale": "AUD-265: the second reader takes a retry with no attempt left"
+  },
+  {
+   "name": "SK57_the_second_reader_takes_any_wait",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or left < 1 or p.get(\"backoff_until_seq\")\n            != ev.seq - 1 + _job_wait(spent)):\n",
+   "replace": "            or left < 1):\n",
+   "rationale": "AUD-265: the second reader takes a retry's wait as its record has it"
+  },
+  {
+   "name": "SK58_the_second_reader_takes_back_a_spent_job",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if src == \"DISPATCHED\" and dst == \"READY\" and left < 1:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-265: the second reader takes a job back into the queue with no attempt left"
+  },
+  {
+   "name": "SK59_the_second_reader_takes_any_field",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if odd:\n        _note(out, ev, f\"job {jid!r} {src!r} -> {dst!r} carries {odd}, which \"\n",
+   "replace": "    if False:\n        _note(out, ev, f\"job {jid!r} {src!r} -> {dst!r} carries {odd}, which \"\n",
+   "rationale": "AUD-265: the second reader takes a field from a record whose writer does not write it"
+  },
+  {
+   "name": "SK60_the_second_reader_takes_an_enqueue_that_moved",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if moved:\n        _note(out, ev, f\"job {jid!r} is enqueued with {moved} set, which only \"\n",
+   "replace": "    if False:\n        _note(out, ev, f\"job {jid!r} is enqueued with {moved} set, which only \"\n",
+   "rationale": "AUD-265: the second reader takes a job enqueued with what only a move sets"
+  },
+  {
+   "name": "SK61_the_second_reader_knows_another_wait",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return min(1024, 4 << (attempts - 1)) if attempts > 0 else 0\n",
+   "replace": "    return min(1024, 4 * attempts) if attempts > 0 else 0\n",
+   "rationale": "AUD-265: the second reader refuses the third retry of every job"
   }
  ]
 }

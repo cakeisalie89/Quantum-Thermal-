@@ -284,6 +284,8 @@ class MemoryStore:
         self.log = log
         self.evidence = evidence
         self._entries: dict = {}
+        #: Bytes of text the current entries hold: :meth:`live_bytes`.
+        self._live = 0
         #: source digest -> memory_ids derived from it.
         self._by_source: dict = {}
         self._invalidated: set = set()
@@ -299,6 +301,7 @@ class MemoryStore:
         report, events = self.log.read_verified()
         report.raise_if_bad()
         self._entries = {}
+        self._live = 0
         self._by_source = {}
         self._invalidated = set()
         self._folded_through = -1
@@ -406,10 +409,14 @@ class MemoryStore:
                     f"{entry.author!r} as its author and was appended by "
                     f"{ev.actor!r}; a memory is written in its author's own "
                     "name or not at all")
+            try:
+                self._check_write(entry)
+            except MemoryError_ as exc:
+                raise type(exc)(f"seq {ev.seq}: {exc}") from None
             if not commit:
                 return True
             entry = replace(entry, created_seq=ev.seq, updated_seq=ev.seq)
-            self._entries[entry.memory_id] = entry
+            self._put(entry)
             for src in entry.derived_from:
                 self._by_source.setdefault(src, set()).add(entry.memory_id)
             # An entry resting on an already-invalidated source is born
@@ -420,10 +427,10 @@ class MemoryStore:
             # Written after the cascade, the second was born ACTIVE, and
             # nothing later moved it.
             if self._rests_on_invalidated(entry):
-                self._entries[entry.memory_id] = replace(
+                self._put(replace(
                     entry, status=MemoryStatus.STALE,
                     status_reason="rests on an already-invalidated source",
-                    updated_seq=ev.seq)
+                    updated_seq=ev.seq))
         elif ev.action == ACT_MEMORY_STATUS:
             # Refused, not raised: a raw KeyError or ValueError here names no
             # record and escapes every caller that handles a refusal
@@ -488,11 +495,11 @@ class MemoryStore:
                 raise MemoryError_(f"seq {ev.seq}: {why}")
             if not commit:
                 return True
-            self._entries[mid] = replace(
+            self._put(replace(
                 cur, status=dst,
                 status_reason=p.get("reason", ""),
                 superseded_by=p.get("superseded_by", cur.superseded_by),
-                updated_seq=ev.seq)
+                updated_seq=ev.seq))
             if p.get("invalidated_source"):
                 self._invalidated.add(p["invalidated_source"])
         elif ev.action == ACT_MEMORY_INVALIDATE:
@@ -590,15 +597,42 @@ class MemoryStore:
         and must, because the history is the point. What this measures is
         what a reader has to hold and what a recall has to search.
         """
-        return sum(len(e.text.encode("utf-8"))
-                   for e in self._entries.values() if e.is_current)
+        return self._live
 
-    def _check_total(self, memory_id: str, text: str) -> None:
-        """Refuse a write that would put the live store over its bound."""
-        would_be = self.live_bytes() + len(text.encode("utf-8"))
+    def _put(self, entry: MemoryEntry) -> None:
+        """Hold ``entry``, and keep the total of what is live. Added up anew
+        for each record, it would make a replay cost the square of what was
+        ever remembered."""
+        was = self._entries.get(entry.memory_id)
+        if was is not None and was.is_current:
+            self._live -= len(was.text.encode("utf-8"))
+        if entry.is_current:
+            self._live += len(entry.text.encode("utf-8"))
+        self._entries[entry.memory_id] = entry
+
+    def _check_write(self, entry: MemoryEntry) -> None:
+        """Refuse an entry this store does not take: asked by the write path
+        and again by every replay (AUD-262). The bounds were the writer's
+        alone, and they are there for the reader. A record past them, written
+        by anything else, was held in full by everybody who loaded the log.
+        """
+        if not entry.text.strip():
+            raise MemoryError_(
+                "a memory entry must have text; an empty one is a record that "
+                "something was remembered without recording what")
+        size = len(entry.text.encode("utf-8"))
+        if size > MAX_ENTRY_BYTES:
+            raise MemoryError_(
+                f"memory entry is over the {MAX_ENTRY_BYTES}-byte bound")
+        for other in entry.summarizes:
+            if other not in self._entries:
+                raise MemoryError_(
+                    f"memory {entry.memory_id!r} summarizes {other!r}, which "
+                    "does not exist")
+        would_be = self._live + size
         if would_be > MAX_TOTAL_BYTES:
             raise MemoryTooLarge(
-                f"writing {memory_id!r} would put live memory at "
+                f"writing {entry.memory_id!r} would put live memory at "
                 f"{would_be} bytes, over the {MAX_TOTAL_BYTES} bound. The "
                 "per-entry bound stops one large write and permits a million "
                 "small ones, which reaches the same place more slowly: every "
@@ -685,13 +719,9 @@ class MemoryStore:
         """Record something. Refuses citations that do not resolve."""
         if not isinstance(memory_id, str) or not memory_id:
             raise MemoryError_("memory_id must be a non-empty str")
-        if not isinstance(text, str) or not text.strip():
+        if not isinstance(text, str):
             raise MemoryError_(
-                "a memory entry must have text; an empty one is a record that "
-                "something was remembered without recording what")
-        if len(text.encode("utf-8")) > MAX_ENTRY_BYTES:
-            raise MemoryError_(
-                f"memory entry is over the {MAX_ENTRY_BYTES}-byte bound")
+                f"a memory entry's text is a str, not {type(text).__name__}")
         derived_from = tuple(dict.fromkeys(derived_from))
         for src in derived_from:
             if reads_as_digest(src) and self.evidence is not None:
@@ -706,14 +736,9 @@ class MemoryStore:
                             summarizes=tuple(summarizes))
 
         def decide():
-            self._check_total(memory_id, text)
             if memory_id in self._entries:
                 raise MemoryError_(f"memory {memory_id!r} already exists")
-            for other in summarizes:
-                if other not in self._entries:
-                    raise MemoryError_(
-                        f"memory {memory_id!r} summarizes {other!r}, which "
-                        "does not exist")
+            self._check_write(entry)
             return {"actor": author, "action": ACT_MEMORY_WRITE,
                     "target": memory_id,
                     "payload": {"entry": entry.to_record()}}

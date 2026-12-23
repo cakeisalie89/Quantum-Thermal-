@@ -415,7 +415,9 @@ def test_a_forged_decision_naming_a_rule_that_did_not_fire_is_refused(store,
     store.publish(_doc(1, rules=(_rule("r-real"),)), actor="owner")
     doc = store.in_force("p")
     _forge(store, decision=_allow_record(doc, rule_id="r-invented"))
-    with pytest.raises(PolicyError, match="rule_id"):
+    # what the record says and what the rules say, not only that they differ
+    with pytest.raises(PolicyError, match="says rule_id='r-invented' .*"
+                                          "decides 'r-real'"):
         PolicyStore(EventLog(tmp_path / "log.jsonl")).load()
 
 
@@ -723,7 +725,8 @@ def test_a_recorded_allow_that_understates_its_obligations_is_refused(
                         "decision_digest": digest(rec)})
     with pytest.raises(PolicyError) as exc:
         PolicyStore(log).load()
-    assert "obligations" in str(exc.value)
+    assert "the record says obligations=[]" in str(exc.value), exc.value
+    assert "decides ['record_evidence']" in str(exc.value), exc.value
 
 
 def test_a_receipt_is_refused_for_a_denied_decision():
@@ -776,3 +779,46 @@ def test_a_store_that_refused_a_later_record_answers_for_no_position(
         store.at_head()
     with pytest.raises(PolicyVersionError):
         store.in_force_at("p", 0)
+
+
+# ---- a decision is recorded as the rules give it (AUD-261) ----------------
+
+@pytest.mark.parametrize("edit, named", [
+    (None, None),
+    (lambda d: d.update(reason="the owner said so"), "reason"),
+    (lambda d: d.update(version=7), "version"),
+    (lambda d: d.update(approved_by="the owner"), "approved_by"),
+    (lambda d: d.pop("reason"), "reason"),
+    (lambda d: d.update(at_seq=40), "at_seq"),
+    (lambda d: d["request"].update(approved_by="the owner"), "request"),
+    (lambda d: d["request"].pop("attributes"), "request"),
+])
+@pytest.mark.parametrize("verdict", ["ALLOW", "DENY", "no rule"])
+def test_a_decision_says_nothing_the_rules_do_not(tmp_path, verdict, edit,
+                                                  named):
+    """An ALLOW recorded with "the owner said so" for a reason was folded by
+    the store and by the second reader, and an auditor was told it as the
+    policy's word. Each is held to the whole of what the rules give."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    log = EventLog(tmp_path / "log.jsonl")
+    store = PolicyStore(log).load()
+    store.publish(_doc(rules=(
+        _rule("with-a-reason", reason="because"),
+        _rule("without", effect=Effect.DENY, actions=("forbidden",)))),
+        actor="owner")
+    action = {"ALLOW": "act", "DENY": "forbidden"}.get(verdict, "other")
+    made = store.evaluate("p", _req(action=action))
+    record = json.loads(json.dumps(made.to_record()))
+    if edit is not None:
+        edit(record)
+    body = {k: v for k, v in record.items() if k != "at_seq"}
+    log.append(actor="mallory", action=ACT_POLICY_DECISION, target="res",
+               payload={"decision": record, "decision_digest": digest(body)})
+    noted = reconstruct_subsystems(log).anomalies
+    if edit is None:
+        PolicyStore(log).load()
+        assert noted == []
+        return
+    with pytest.raises(PolicyError, match=f"differs in .*{named}"):
+        PolicyStore(log).load()
+    assert len(noted) == 1 and named in noted[0], noted

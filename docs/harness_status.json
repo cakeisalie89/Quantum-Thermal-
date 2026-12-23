@@ -21,7 +21,7 @@
   }
  },
  "derived_from": {
-  "docs/completion_matrix.json": "1434793fecaa2bb8b2190ad9cb9915c8b184d22640d7cf5b7c6970dca040c8d7",
+  "docs/completion_matrix.json": "9ec1b2a0656dc0111e3e1fd14692fddac420052e6285c74a9e92ee1bb205cf7a",
   "docs/harness_contract.json": "18e7d4ceecbd82facfe3ca711fe3298fe722afd49a4791fedb267830f523a94f",
   "docs/neural/claims.json": "2a68b01a96751124897e37a65ae0fb7b2ab2c9c480f85a764685dc99216ada87",
   "docs/neural/current_status.json": "a8916cc24d9b1d05fd8a9222a29e8c27321230e84d6063c7039f4df13526ae68",

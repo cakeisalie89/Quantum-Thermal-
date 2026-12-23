@@ -52,7 +52,7 @@ rather than a web:
 | `idempotency.py` | durable request identity, scoped to (owner, tool, key) so a guessed string reaches nothing |
 | `readpath.py` | who may read what: default-deny, capability-checked, every attempt recorded |
 | `tools.py` | tool contracts and a default-deny registry |
-| `execution.py` | kernel-bounded execution; a timeout is not a success. When the host allows unprivileged namespaces a tool runs in its own user, PID and network namespaces, and each run records the isolation it actually got (D-2026-149). One run at a time in a writable scope: a run holds its scope directories from its first inventory to its last, so a concurrent run is never charged with another's writes (D-2026-185) |
+| `execution.py` | kernel-bounded execution; a timeout is not a success. When the host allows unprivileged namespaces a tool runs in its own user, PID, network and IPC namespaces, and each run records the isolation it actually got (D-2026-149). One run at a time in a writable scope: a run holds its scope directories from its first inventory to its last, so a concurrent run is never charged with another's writes (D-2026-185) |
 | `_ns_init.py` | PID 1 of a tool's namespaces: runs the tool as an ordinary process, reports its exit or signal through a pipe, and its exit takes every process left in the namespace with it |
 | `checkpoint.py` | a cached verification result, never a second truth |
 | `proposals.py` | the AI proposal ingress: a proposal is a content-addressed envelope with a closed schema, received NON_AUTHORITATIVE (`proposal.receive`, idempotent by id) and submittable only as a governed model run whose result starts PROPOSED; it reads the log through `read_verified` and refuses what it cannot verify, and it can reach no authority of its own -- a proposer cannot even take its own claim into review (D-2026-105) |
@@ -159,19 +159,19 @@ specifications:
 | Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 43 |
 | Checkpointing, incremental verification, and the projection snapshot | `tools/mutations/agent_checkpoint.json` | 86 |
 | Evidence store, and the authority gate wired to it | `tools/mutations/agent_evidence.json` | 26 |
-| Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 67 |
-| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 100 |
+| Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 73 |
+| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 104 |
 | Network authority: default deny, label-wise hosts, pinned addresses | `tools/mutations/agent_netauth.json` | 86 |
 | Governed reads: confinement at the open, and who may perform one | `tools/mutations/agent_readpath.json` | 22 |
-| Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 32 |
-| Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 79 |
+| Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 34 |
+| Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 81 |
 | Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 63 |
-| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 69 |
-| Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 33 |
+| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 71 |
+| Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 40 |
 | The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
 | workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 21 |
 
-**830 mutations across these 16 matrices**, each count the number its
+**853 mutations across these 16 matrices**, each count the number its
 specification declares, as `tests/test_mutation_reach.py` holds. Other
 specifications mutate this layer too, and
 `.github/workflows/agent-substrate.yml` runs every specification in
@@ -281,6 +281,29 @@ The audit has found more since:
   it now, as a connection under a given decision always was. And the guard
   asked about connections only: a datagram needs none, and left with no grant
   at all. `sendto` and `sendmsg` are asked about too.
+
+- **A role was asked for, and not whose the task was** (AUD-259). Any
+  submitter could cancel or reject another's task. Any worker could time out a
+  run whose lease somebody else held, which puts the work back in the queue
+  while its tool is still running. Both readers took it: they had the same
+  table of roles, and nothing beside it. A submitter moves what it submitted
+  now, and a worker what it holds.
+
+- **Three more refusals lived on the write path alone** (AUD-260, AUD-261,
+  AUD-262). A cancel that the scheduling policy had refused was folded once it
+  was written. So was a policy decision giving a reason that no rule gives, and
+  a memory entry past the bounds its store sets for whoever loads it. Each is
+  asked again on replay. And a read is recorded under the root it was made
+  from, where it was recorded under whichever its caller named (AUD-258).
+
+- **The queue's replay asked less than the queue** (AUD-265). `dispatch`
+  refuses a job whose dependencies have not succeeded, whose backoff is running
+  or whose attempts are spent. `report` never puts a failed verification back
+  for another try. A record of any of these was folded, and so was a field that
+  no writer of that move writes. Each is asked again on replay now. Two things
+  the writers did not ask either: `mark_ready` ended a job's backoff, and two
+  schedulers that each found the last slot free both handed out work for it
+  (AUD-266). Capacity is asked once more under the lock.
 
 - **A ledger wrote what it could not read again** (AUD-229). Each writer asked
   what somebody had thought to ask, wrote the record and folded it; what the
@@ -946,14 +969,32 @@ The group is not the tree. A grandchild that calls `setsid()` itself leaves
 the group, and outlived the timeout (D-2026-149). Where the host allows
 unprivileged user namespaces, the tool therefore runs in its own PID
 namespace under `_ns_init.py`, whose exit kills every process in it, and in
-its own network namespace, where there is nothing to connect to, not even the
-host's loopback. Where the host does not allow them, the run says so in
+its own network namespace, where no address answers, not even the host's
+loopback. Where the host does not allow them, the run says so in
 `ExecutionResult.isolation` and the bounds are the group and the rlimits
 alone. In its namespaces the tool opens only what a Landlock policy grants it
 (D-2026-157), where the kernel has Landlock. Where it does not, or has one that
 does not reach truncation (AUD-215), `research` runs the tool and the record
 says so, and `high_assurance` refuses. What Landlock never covers is in
 `DEPLOYMENT.md`.
+
+"Nothing to connect to" was said here of the network namespace, and it is not
+so of a socket that is a file. A confined tool connected to a process of the
+host by one (AUD-252), read a key in the keyring it inherited (AUD-253), and
+wrote a host process's shared memory (AUD-254). The last is a namespace's to
+bound, and the tool has one of its own now. The others are in none, and
+Landlock restricts neither, so a seccomp filter refuses the calls, under the
+same two modes.
+
+A tool writes its declared scope and nothing else, and the scope is what its
+capability is asked about, what is locked while it runs and what is
+inventoried before and after. A declared output was outside all of that
+(AUD-255). Its place may come from an input, the tool was given the whole
+directory the input named, and a run turned another run's verdict there with
+nobody asked and nothing noticed. An output outside the scope is refused
+before the run now. The inventory asked for a file's length, its time and its
+inode, all of which a tool can give back. It asks for the ctime too, which
+only the kernel sets (AUD-256).
 
 Output is capped with `RLIMIT_FSIZE` on real files rather than by a counter on
 a pipe. A counter caps what you *keep*; the kernel caps what is *produced*, and

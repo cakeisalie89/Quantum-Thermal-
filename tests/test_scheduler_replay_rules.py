@@ -24,11 +24,15 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import reconstruct as rc  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
+from agent_substrate.capability import (  # noqa: E402
+    Action, CapabilitySet, issue,
+)
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
 from agent_substrate.scheduler import (  # noqa: E402
-    MAX_DEPENDENCIES, MAX_LEASE_SEQS, MAX_PRIORITY, Job, JobState,
-    JobTransitionError, Scheduler, SchedulerError, default_policy,
+    MAX_DEPENDENCIES, MAX_LEASE_SEQS, MAX_PRIORITY, CapacityError,
+    FailureClass, Job, JobState, JobTransitionError, Scheduler,
+    SchedulerError, backoff_for, default_policy,
 )
 
 
@@ -434,3 +438,279 @@ def test_a_raise_the_policy_allows_replays_in_both_readers(tmp_path):
     assert _fresh(log).load().get("p").priority == 0
     sub = _second(log)
     assert sub.jobs["p"]["priority"] == 0 and not sub.anomalies
+
+
+# ---- AUD-265: what dispatch() and report() refuse, and what a move carries -
+def _move_record(log: EventLog, job: str, src: str, dst: str, *,
+                 actor: str = "sched", **more) -> None:
+    log.append(actor=actor, action="scheduler.transition", target=job,
+               payload={"job_id": job, "src": src, "dst": dst,
+                        "reason": "r", **more})
+
+
+def _head(log: EventLog) -> int:
+    return log.head().seq
+
+
+def _refused_by_both(log: EventLog, job: str, state: str, first: str,
+                     second: str) -> None:
+    """``job`` is still in ``state`` for the second reader, and the first
+    does not load the history."""
+    with pytest.raises(SchedulerError, match=re.escape(first)):
+        _fresh(log).load()
+    sub = _second(log)
+    assert sub.jobs[job]["state"] == state
+    (said,) = sub.anomalies
+    assert f"job {job!r}" in said and second in said, said
+
+
+def _hand_out(log: EventLog, job: str, **more) -> None:
+    _move_record(log, job, "READY", "DISPATCHED", lease_id="L",
+                 lease_holder="w", task_id="t", lease_renewals=0,
+                 lease_expires_after_seq=_head(log) + 50, **more)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("attempts", True), ("attempts", 1.0), ("attempts", "1"),
+    ("lease_renewals", False), ("lease_renewals", 0.0),
+    ("lease_renewals", "0"), ("lease_expires_after_seq", 40.0),
+    ("lease_expires_after_seq", "40")])
+def test_a_hand_out_counts_in_whole_numbers(tmp_path, field, value):
+    """AUD-071, on the move that writes these. A record of another move is
+    refused for carrying them at all (AUD-265), and so says nothing of what
+    they may be. Each of these is a number the record may hold, in a form its
+    writer never gives it."""
+    log, s = _world(tmp_path)
+    _ready(s, "j")
+    hand = {"lease_id": "L", "lease_holder": "w", "task_id": "t",
+            "lease_renewals": 0, "lease_expires_after_seq": 40,
+            "attempts": 1}
+    before = log.path.read_bytes()
+    _move_record(log, "j", "READY", "DISPATCHED", **{**hand, field: value})
+    with pytest.raises(SchedulerError, match=f"records {field} "):
+        _fresh(log).load()
+    asked = EventLog(tmp_path / "as-its-writer-gives-it.jsonl")
+    asked.path.write_bytes(before)
+    _move_record(asked, "j", "READY", "DISPATCHED", **hand)
+    assert _fresh(asked).load().get("j").attempts == 1
+
+
+def test_no_job_is_handed_out_before_what_it_waits_on(tmp_path):
+    log, s = _world(tmp_path)
+    s.enqueue(job_id="a", work_digest=digest({"w": "a"}), submitter="owner")
+    s.enqueue(job_id="b", work_digest=digest({"w": "b"}), submitter="owner",
+              depends_on=("a",))
+    s.mark_ready("b")
+    with pytest.raises(JobTransitionError, match="waiting on a"):
+        s.dispatch(job_id="b", worker="w", lease_id="L", lease_seqs=50)
+    _hand_out(log, "b", attempts=1)
+    _refused_by_both(log, "b", "READY", "is handed out before ['a']",
+                     "['a'] not done")
+
+
+def _retrying(tmp_path, attempts: int = 3):
+    log, s = _world(tmp_path)
+    s.enqueue(job_id="j", work_digest=digest({"w": "j"}), submitter="owner",
+              max_attempts=attempts)
+    s.reconcile()
+    s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=500)
+    return log, s
+
+
+def test_a_job_marked_ready_still_waits_out_its_backoff(tmp_path):
+    """mark_ready() moved it, and dispatch() asked the backoff of a job in
+    RETRY_WAIT alone, so it was handed out at once."""
+    log, s = _retrying(tmp_path)
+    s.report(job_id="j", worker="w", failure=FailureClass.TIMEOUT)
+    end = s.get("j").backoff_until_seq
+    assert end == s.at_seq() - 1 + backoff_for(1)
+    s.mark_ready("j")
+    with pytest.raises(JobTransitionError, match=f"backing off until seq "
+                                                 f"{end}"):
+        s.dispatch(job_id="j", worker="w", lease_id="M", lease_seqs=50)
+    # taken back until it may run, as any job whose precondition fails is
+    (moved,) = s.reconcile()
+    assert moved.state is JobState.WAITING
+    s.mark_ready("j")
+    assert _head(log) == end                       # so the next lands past it
+    assert s.dispatch(job_id="j", worker="w", lease_id="M",
+                      lease_seqs=50).attempts == 2
+    assert _fresh(log).load().get("j").attempts == 2
+    assert not _second(log).anomalies
+
+
+def test_a_hand_out_inside_the_backoff_is_refused_by_both_readers(tmp_path):
+    log, s = _retrying(tmp_path)
+    s.report(job_id="j", worker="w", failure=FailureClass.TIMEOUT)
+    end = s.get("j").backoff_until_seq
+    s.mark_ready("j")
+    _hand_out(log, "j", attempts=2)
+    assert _head(log) - 1 < end
+    _refused_by_both(log, "j", "READY", f"before its backoff ends at seq "
+                                        f"{end}", f"a wait until seq {end}")
+
+
+def test_a_hand_out_that_counts_no_attempt_is_refused(tmp_path):
+    """The count a record names is held to one more than the last. One that
+    named none was folded, so a budget of one was never spent."""
+    log, s = _world(tmp_path)
+    _ready(s, "j")
+    _hand_out(log, "j")
+    _refused_by_both(log, "j", "READY", "the record counts no attempt",
+                     "with no attempt counted")
+
+
+@pytest.mark.parametrize("failure, ends, attempts, first, second", [
+    ("VERIFICATION_FAILED: rejected", 0, 3, "after 'VERIFICATION_FAILED: "
+     "rejected'; only", "after 'VERIFICATION_FAILED: rejected'"),
+    ("POLICY_DENIED", 0, 3, "after 'POLICY_DENIED'; only",
+     "after 'POLICY_DENIED'"),
+    (None, 0, 3, "after None; only", "after None"),
+    ("TIMEOUT", 0, 1, "with 1 attempts spent of 1", "with 0 attempts left"),
+    ("TIMEOUT", 1, 3, "waits for its retry until seq", "until seq"),
+    ("TIMEOUT", -1, 3, "waits for its retry until seq", "until seq"),
+    ("TIMEOUT", 10 ** 15, 3, "waits for its retry until seq", "until seq"),
+], ids=["a failed verification", "a policy refusal", "no failure named",
+        "no attempt left", "a position late", "a position early", "never"])
+def test_a_retry_report_does_not_write_is_refused_by_both_readers(
+        tmp_path, failure, ends, attempts, first, second):
+    """A failed verification put back for another try is how a pass is
+    eventually obtained, and a retry's wait was whatever its record said."""
+    log, _ = _retrying(tmp_path, attempts)
+    _move_record(log, "j", "DISPATCHED", "RETRY_WAIT", actor="w",
+                 last_failure=failure, lease_id="", lease_holder="",
+                 lease_expires_after_seq=-1,
+                 backoff_until_seq=_head(log) + backoff_for(1) + ends)
+    _refused_by_both(log, "j", "DISPATCHED", first, second)
+
+
+@pytest.mark.parametrize("failure", [FailureClass.TIMEOUT,
+                                     FailureClass.TRANSIENT,
+                                     FailureClass.RESOURCE_EXHAUSTED])
+def test_a_retry_report_writes_replays_in_both_readers(tmp_path, failure):
+    """The control, with a record of another party's landing between the read
+    report() decides on and its write: the wait ends where the record says it
+    does, counted from the record."""
+    log, s = _retrying(tmp_path)
+    real = s._append_decided
+
+    def late(decide):
+        log.append(actor="other", action="record.create", target="r",
+                   payload={})
+        return real(decide)
+    s._append_decided = late
+    job = s.report(job_id="j", worker="w", failure=failure, detail="slow")
+    assert job.backoff_until_seq == job.updated_seq - 1 + backoff_for(1)
+    assert _fresh(log).load().get("j").state is JobState.RETRY_WAIT
+    assert not _second(log).anomalies
+
+
+def test_both_readers_know_the_same_wait():
+    assert [rc._job_wait(n) for n in range(24)] == \
+        [backoff_for(n) for n in range(24)]
+
+
+def test_a_job_with_no_attempt_left_does_not_go_back_to_the_queue(tmp_path):
+    """No move leads from READY to FAILED, so it stood in the queue for good:
+    dispatch() refuses it, and reconcile() could not give it up."""
+    log, s = _world(tmp_path)
+    s.enqueue(job_id="j", work_digest=digest({"w": "j"}), submitter="owner",
+              max_attempts=1)
+    s.reconcile()
+    s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=1)
+    for i in range(3):
+        log.append(actor="other", action="record.create", target=f"r{i}",
+                   payload={})
+    before = log.path.read_bytes()
+    with pytest.raises(JobTransitionError, match="with none left has failed"):
+        s.transition(job_id="j", dst=JobState.READY, actor="sched")
+    assert log.path.read_bytes() == before
+    copy = EventLog(tmp_path / "copy.jsonl")
+    copy.path.write_bytes(before)
+    _move_record(copy, "j", "DISPATCHED", "READY")
+    _refused_by_both(copy, "j", "DISPATCHED", "with none left has failed",
+                     "with no attempt left")
+    (gave_up,) = s.reconcile()
+    assert gave_up.state is JobState.FAILED
+
+
+@pytest.mark.parametrize("dst, more", [
+    ("READY", {"task_id": "another"}), ("READY", {"last_failure": "x"}),
+    ("READY", {"backoff_until_seq": 10 ** 9}),
+    ("READY", {"lease_expires_after_seq": 9}),
+    ("READY", {"lease_renewals": 0}), ("READY", {"closed_by": "v"}),
+    ("CANCELLED", {"attempts": 0}), ("BLOCKED", {"closed_by": "v"}),
+    ("BLOCKED", {"approved": True})])
+def test_a_move_carries_only_what_its_writer_writes(tmp_path, dst, more):
+    """Each field was folded from whichever record had it: a move to READY
+    could rename the task a job ran, or set a backoff that never ends."""
+    log, s = _world(tmp_path)
+    s.enqueue(job_id="j", work_digest=digest({"w": "j"}), submitter="owner")
+    _move_record(log, "j", "WAITING", dst, **more)
+    (named,) = more
+    _refused_by_both(log, "j", "WAITING",
+                     f"WAITING -> {dst} carries {[named]}",
+                     f"carries {[named]}")
+
+
+@pytest.mark.parametrize("field, value", [
+    ("backoff_until_seq", 10 ** 9), ("backoff_until_seq", "x"),
+    ("lease_renewals", 16), ("last_failure", "TIMEOUT"),
+    ("enqueued_seq", 0), ("updated_seq", 0), ("reason", "the owner's")])
+def test_an_enqueue_sets_nothing_that_only_a_move_sets(tmp_path, field,
+                                                       value):
+    log, _ = _world(tmp_path)
+    _enqueue_record(log, "forged", **{field: value})
+    with pytest.raises(SchedulerError,
+                       match=re.escape(f"is enqueued with {[field]} set")):
+        _fresh(log).load()
+    sub = _second(log)
+    assert "forged" not in sub.jobs
+    assert [a for a in sub.anomalies if f"with {[field]} set" in a]
+
+
+def test_a_job_does_not_run_on_a_grant_whose_source_is_revoked(tmp_path):
+    """readiness() asked whether the grant itself was revoked. The check the
+    run then makes asks every grant it stands on, so the attempt was spent."""
+    log, s = _world(tmp_path)
+    s.enqueue(job_id="j", work_digest=digest({"w": "j"}), submitter="owner",
+              requires_capability="leaf")
+    kw = dict(action=Action.WRITE_PATHS, task_id="t", scope=("d",))
+    grants = {"root": issue(capability_id="root", subject="a", issued_seq=0,
+                            **kw),
+              "leaf": issue(capability_id="leaf", subject="b", issued_seq=1,
+                            parent_id="root", **kw)}
+    at = s.at_seq()
+
+    def asked(at_seq=at, **more):
+        return s.readiness(s.get("j"), at_seq=at_seq, capabilities=(
+            CapabilitySet(issued=grants, at_seq=at, **more)))
+    assert asked().ready
+    lost = asked(revoked=frozenset({"root"}))
+    assert lost.fatal and "derives from 'root', which was revoked" in \
+        lost.reason
+    early = asked(at_seq=0)
+    assert early.fatal and "issued at seq 1" in early.reason
+
+
+# ---- AUD-266: capacity is asked where the record is written ---------------
+def test_two_schedulers_hand_out_the_last_slot_once(tmp_path):
+    """Each found it free and each handed out a job for it."""
+    log, a = _world(tmp_path, capacity=1)
+    for name in ("one", "two"):
+        a.enqueue(job_id=name, work_digest=digest({"w": name}),
+                  submitter="owner", resources={"slots": 1})
+    a.reconcile()
+    b = _fresh(log, capacity=1).load()
+    real = a._append_decided
+
+    def late(decide):
+        a._append_decided = real
+        b.dispatch(job_id="two", worker="wb", lease_id="Lb", lease_seqs=50)
+        return real(decide)
+    a._append_decided = late
+    with pytest.raises(CapacityError, match="above capacity {'slots': 1}"):
+        a.dispatch(job_id="one", worker="wa", lease_id="La", lease_seqs=50)
+    now = _fresh(log, capacity=1).load()
+    assert now.in_flight_resources() == {"slots": 1}
+    assert now.get("one").state is JobState.READY

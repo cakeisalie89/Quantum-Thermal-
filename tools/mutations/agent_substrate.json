@@ -71,7 +71,7 @@
       "path": "agent_substrate/authority.py",
       "find": "    if req.role not in edge.roles:",
       "replace": "    if False:",
-      "rationale": "an automatic SYSTEM actor could promote a claim with no human or agent promoter"
+      "rationale": "whoever is not the proposer may make a move under any role, and an automatic SYSTEM actor promotes a claim with no human or agent promoter"
     },
     {
       "name": "M10_allow_self_verification",
@@ -85,7 +85,7 @@
       "path": "agent_substrate/authority.py",
       "find": "    if missing:",
       "replace": "    if False:",
-      "rationale": "I6: missing evidence would be diagnosed as malformed evidence, sending the caller after a value they never supplied"
+      "rationale": "I6: missing evidence is reported as evidence the record carried already (I3), sending the caller after a report that was never there"
     },
     {
       "name": "M12_accept_non_digest_evidence",
@@ -176,7 +176,7 @@
       "path": "agent_substrate/events.py",
       "find": "        if fcntl is None:                       # pragma: no cover - non-POSIX\n            raise EventLogError(",
       "replace": "        if False:\n            raise EventLogError(",
-      "rationale": "a platform without advisory locking silently gets the unlocked append that corrupts the chain"
+      "rationale": "a platform without advisory locking is not told so: the append ends in an AttributeError where the lock is taken"
     },
     {
       "name": "M25_task_replay_trusts_the_records_src",
@@ -492,6 +492,20 @@
       "find": "            # from a state the record has left.\n            if idempotency_key and idempotency_key in self._applied_keys:\n                raise _KeyApplied()\n",
       "replace": "            # from a state the record has left.\n",
       "rationale": "AUD-098. transition() does not ask the key under the writer lock: a retry racing the request it repeats is refused as a move from a state the record has left"
+    },
+    {
+      "name": "M77_a_directory_is_made_through_a_link",
+      "path": "agent_substrate/safeio.py",
+      "find": "            cur = _openat(cur, part,\n                          os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,\n",
+      "replace": "            cur = _openat(cur, part,\n                          os.O_RDONLY | os.O_DIRECTORY,\n",
+      "rationale": "AUD-255: a directory is made wherever a planted link points, by the process that is not confined"
+    },
+    {
+      "name": "M78_a_read_goes_by_the_root_its_request_names",
+      "path": "agent_substrate/readpath.py",
+      "find": "        if req.root_id != self.root_id:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-258: a read of one root is recorded as a read of another"
     }
   ]
 }

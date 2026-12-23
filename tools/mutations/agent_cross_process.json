@@ -66,7 +66,7 @@
       "path": "agent_substrate/scheduler.py",
       "find": "            return move(expected_revision=job.revision, **kw)",
       "replace": "            return move(**kw)",
-      "rationale": "restores the hosted failure exactly: the give-up vs requeue choice is made from the scan and written later, so a job dispatched in between is requeued with its budget already spent and the next hand-out exceeds it"
+      "rationale": "a requeue decided on one lease's lapse is written after the job was handed out again: it goes back on the word of a lease it no longer held (with no attempt left the replay refuses the record itself, AUD-265)"
     },
     {
       "name": "X11_dispatch_hands_out_an_attempt_the_budget_does_not_have",

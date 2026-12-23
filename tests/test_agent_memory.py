@@ -1433,3 +1433,64 @@ def test_a_lifecycle_written_by_several_writers_agrees_everywhere(
         _w_agrees(tmp_path_factory.mktemp("lifecycle"), ops)
 
     run()
+
+
+# ---- what the writer refuses, its replay refuses (AUD-262) ----------------
+
+def _written(log, mid, **over):
+    """An entry straight into the log, in the form its writer writes."""
+    entry = MemoryEntry(**{**dict(memory_id=mid, text="a note",
+                                  author="agent-1"), **over})
+    log.append(actor=entry.author, action=ACT_MEMORY_WRITE, target=mid,
+               payload={"entry": entry.to_record()})
+
+
+@pytest.mark.parametrize("over, refused", [
+    ({}, None),
+    ({"text": "x" * MAX_ENTRY_BYTES}, None),
+    ({"text": "x" * (MAX_ENTRY_BYTES + 1)}, "over the 16384-byte bound"),
+    ({"text": "\u00e9" * (MAX_ENTRY_BYTES // 2 + 1)}, "over the 16384-byte"),
+    ({"text": " \n"}, "must have text"),
+    ({"summarizes": ("nobody-wrote-it",)}, "summarizes 'nobody-wrote-it'"),
+])
+def test_an_entry_its_writer_refuses_is_refused_on_replay(tmp_path, over,
+                                                          refused):
+    """The bounds are there for whoever loads the log, and were asked of the
+    writer alone: a record past them was held in full by every reader."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    log = EventLog(tmp_path / "log.jsonl")
+    _written(log, "m1", **over)
+    noted = reconstruct_subsystems(log).anomalies
+    if refused is None:
+        assert MemoryStore(log).load().get("m1").is_current
+        assert noted == []
+        return
+    with pytest.raises(MemoryError_, match=refused):
+        MemoryStore(log).load()
+    assert len(noted) == 1 and "its store writes no such entry" in noted[0]
+
+
+def test_the_bound_on_what_is_live_holds_on_replay(tmp_path, monkeypatch):
+    """Over the entries that are current: a retraction frees its bytes, in
+    both readers, and an entry born stale takes none."""
+    from agent_substrate import memory, reconstruct
+    monkeypatch.setattr(memory, "MAX_TOTAL_BYTES", 100)
+    monkeypatch.setattr(reconstruct, "_MEMORY_MAX_LIVE", 100)
+    log = EventLog(tmp_path / "log.jsonl")
+    store = MemoryStore(log).load()
+    store.invalidate_source("gone", actor="agent-1", reason="withdrawn")
+    _written(log, "stale", text="s" * 90, derived_from=("gone",))
+    _written(log, "kept", text="k" * 60)
+    _written(log, "dropped", text="d" * 40)
+    held = MemoryStore(log).load()
+    assert held.live_bytes() == 100
+    held.retract("dropped", actor="agent-1", reason="wrong")
+    _written(log, "after", text="a" * 40)
+    assert MemoryStore(log).load().live_bytes() == 100
+    seen = reconstruct.reconstruct_subsystems(log)
+    assert seen.anomalies == [] and seen.memory_live == 100
+    _written(log, "one-more", text="!")
+    with pytest.raises(MemoryTooLarge, match="101 bytes, over the 100"):
+        MemoryStore(log).load()
+    assert any("beside 100 live" in a for a in
+               reconstruct.reconstruct_subsystems(log).anomalies)

@@ -33,14 +33,14 @@
       "path": "agent_substrate/scheduler.py",
       "find": "        for dep_id in job.depends_on:\n            dep = self._jobs.get(dep_id)",
       "replace": "        for dep_id in []:\n            dep = self._jobs.get(dep_id)",
-      "rationale": "a job runs before its inputs exist"
+      "rationale": "a job is marked ready before what it depends on has succeeded"
     },
     {
       "name": "N5_backoff_ignored",
       "path": "agent_substrate/scheduler.py",
-      "find": "        if job.state is JobState.RETRY_WAIT and at_seq < job.backoff_until_seq:",
+      "find": "        if at_seq < job.backoff_until_seq:",
       "replace": "        if False:",
-      "rationale": "a failing job is retried immediately and forever"
+      "rationale": "a failed job is marked ready at once, and only the check of the record that would hand it out refuses it (AUD-265)"
     },
     {
       "name": "N6_lease_holder_not_checked",
@@ -178,15 +178,15 @@
     {
       "name": "N25_revoked_capability_accepted",
       "path": "agent_substrate/scheduler.py",
-      "find": "            if job.requires_capability in capabilities.revoked:",
-      "replace": "            if False:",
+      "find": "                replace(capabilities, at_seq=at_seq).grant_in_force(",
+      "replace": "                replace(capabilities, at_seq=at_seq, revoked=frozenset()).grant_in_force(",
       "rationale": "a withdrawn grant still authorizes dispatch"
     },
     {
       "name": "N26_expired_capability_accepted",
       "path": "agent_substrate/scheduler.py",
-      "find": "            if (cap.expires_after_seq != NEVER_EXPIRES\n                    and at_seq > cap.expires_after_seq):",
-      "replace": "            if False:",
+      "find": "                replace(capabilities, at_seq=at_seq).grant_in_force(",
+      "replace": "                replace(capabilities, at_seq=0).grant_in_force(",
       "rationale": "an expired grant still authorizes dispatch"
     },
     {
@@ -529,7 +529,7 @@
       "name": "S75_a_dispatch_is_not_reauthorized",
       "path": "agent_substrate/scheduler.py",
       "find": "            reauthorize_job_edge(cur, dst, p, actor=ev.actor, seq=ev.seq)\n            if dst is JobState.DISPATCHED:\n                self._reauthorize_dispatch(cur, ev, at)\n",
-      "replace": "            reauthorize_job_edge(cur, dst, p, actor=ev.actor, seq=ev.seq)\n",
+      "replace": "            reauthorize_job_edge(cur, dst, p, actor=ev.actor, seq=ev.seq)\n            if False:\n                self._reauthorize_dispatch(cur, ev, at)\n",
       "rationale": "AUD-100. Nothing asks the dispatch policy on replay or under the writer lock, so a dispatch written past a suspension is history"
     },
     {
@@ -559,6 +559,20 @@
       "find": "                             reason=r.reason, blocked_by=list(r.blocked_by),\n                             holds=still_fatal)\n",
       "replace": "                             reason=r.reason, blocked_by=list(r.blocked_by))\n",
       "rationale": "AUD-100. reconcile writes a block decided on its scan, so a version lifting a suspension published between the scan and the write blocks the job, and BLOCKED is terminal"
+    },
+    {
+      "name": "S80_a_refused_cancel_stands_once_written",
+      "path": "agent_substrate/scheduler.py",
+      "find": "            elif dst is JobState.CANCELLED:\n                self._reauthorize_cancel(cur, ev, at)\n",
+      "replace": "            elif False:\n                self._reauthorize_cancel(cur, ev, at)\n",
+      "rationale": "AUD-260: a job reads CANCELLED by somebody the policy refuses"
+    },
+    {
+      "name": "S81_what_rests_on_a_job_is_not_asked_about",
+      "path": "agent_substrate/scheduler.py",
+      "find": "            self._cancels(dep, actor, at_seq=self.at_seq(),\n                          at_time=time.time()).raise_if_denied()\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-260: the first job is cancelled before the policy refuses one that rests on it"
     }
   ]
 }

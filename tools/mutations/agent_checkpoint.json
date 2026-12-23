@@ -14,7 +14,7 @@
       "path": "agent_substrate/checkpoint.py",
       "find": "        if not report.ok and not report.torn_tail_only():\n            raise ChainBroken(\n                \"refusing to checkpoint a log",
       "replace": "        if False:\n            raise ChainBroken(\n                \"refusing to checkpoint a log",
-      "rationale": "a checkpoint past a break would hide it from every later verification; re-anchored after D-2026-51 narrowed the refusal to exclude a torn final append. C34 (C34_the_torn_tail_tolerance_swallows_every_failure), added with D-2026-51 on the anchor C1 was moved to, made this same mutant and is folded into it (AUD-087). Its rationale: the D-2026-51 tolerance widened to accept ANY log that does not verify, so a checkpoint could be written past a real break -- the exact thing the refusal exists for"
+      "rationale": "a log that does not verify is not refused for that: what stops the checkpoint is that a broken read gives no anchor for its head, reported as an internal error. Re-anchored after D-2026-51 narrowed the refusal to exclude a torn final append. C34 (C34_the_torn_tail_tolerance_swallows_every_failure), added with D-2026-51 on the anchor C1 was moved to, made this same mutant and is folded into it (AUD-087)"
     },
     {
       "name": "C2_skip_checkpoint_self_hash",
@@ -28,7 +28,7 @@
       "path": "agent_substrate/checkpoint.py",
       "find": "    if unknown:\n        # An unknown field would not be hashed",
       "replace": "    if False:\n        # An unknown field would not be hashed",
-      "rationale": "an unhashed field could carry unverified content beside a valid digest"
+      "rationale": "a field the digest does not cover is not refused for that, and building the checkpoint ends in a TypeError"
     },
     {
       "name": "C4_ignore_checkpoint_ahead_of_log",
@@ -91,14 +91,14 @@
       "path": "agent_substrate/events.py",
       "find": "        if anchor.record_offset + len(raw) != anchor.next_offset:",
       "replace": "        if False:",
-      "rationale": "a rewritten log would be verified from a seek landing mid-record"
+      "rationale": "an anchor whose offsets do not line up is not refused for it: the read seeks there, and refuses only what it lands on, if that is no record"
     },
     {
       "name": "E25_ignore_anchor_past_end",
       "path": "agent_substrate/events.py",
       "find": "        if anchor.next_offset > size:",
       "replace": "        if False:",
-      "rationale": "truncation past the anchor would be silently accepted"
+      "rationale": "an anchor past the end of the log is reported as a rewrite, not as the truncation it is"
     },
     {
       "name": "E26_anchor_on_unhashable_record",
@@ -196,7 +196,7 @@
       "path": "agent_substrate/checkpoint.py",
       "find": "        if len(present) <= keep:\n            return ()",
       "replace": "        if False:\n            return ()",
-      "rationale": "a small store is pruned anyway, which is where the protected set is the only thing between a policy and an empty directory"
+      "rationale": "a store with no more than it keeps is asked which checkpoint verifies, and pruning it is refused where there was nothing to do"
     },
     {
       "name": "C28_a_checkpoint_need_not_be_anchored_in_the_log",

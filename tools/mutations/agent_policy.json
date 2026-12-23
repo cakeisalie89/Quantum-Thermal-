@@ -123,7 +123,7 @@
       "path": "agent_substrate/policy.py",
       "find": "                (\"rule_id\", replayed.rule_id),",
       "replace": "                (\"allowed\", replayed.allowed),",
-      "rationale": "an ALLOW can be attributed to a rule that did not fire, sending an incident reviewer to read the wrong rule"
+      "rationale": "the refusal says that the record differs, and no longer which rule it names and which one decided (what is refused is AUD-261's comparison of the whole record)"
     },
     {
       "name": "P19_a_decision_without_a_request_is_accepted",
@@ -200,7 +200,7 @@
       "path": "agent_substrate/policy.py",
       "find": "                (\"obligations\", list(replayed.obligations))):",
       "replace": "                ):",
-      "rationale": "a forged ALLOW keeps the right verdict and drops the conditions; every reader downstream repeats the unconditional version"
+      "rationale": "the refusal says that the record differs, and no longer that it drops the condition the rules attach (what is refused is AUD-261's comparison of the whole record)"
     },
     {
       "name": "P30_obligations_are_not_part_of_a_rule_body",
@@ -229,6 +229,20 @@
       "find": "        check_projection(self)\n        if at_seq > self._folded_through:\n",
       "replace": "        if at_seq > self._folded_through:\n",
       "rationale": "AUD-096. A store whose fold refused a later record answers for a position it read before it, a history it can no longer vouch for"
+    },
+    {
+      "name": "P34_a_decision_says_what_the_rules_do_not",
+      "path": "agent_substrate/policy.py",
+      "find": "        if rec != written:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-261: an ALLOW with 'the owner said so' for its reason is folded and explained as the policy's word"
+    },
+    {
+      "name": "P35_the_second_reader_takes_it_too",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if odd:\n                _note(out, ev, f\"a decision under {pid!r} says in {odd} what \"\n",
+      "replace": "            if False:\n                _note(out, ev, f\"a decision under {pid!r} says in {odd} what \"\n",
+      "rationale": "AUD-261: the second reader finds nothing in a decision whose reason nobody's rule gives"
     }
   ]
 }

@@ -9128,6 +9128,677 @@
    "mutations": [
     "tools/mutations/agent_netauth.json: E85 to E87, and W26 repaired"
    ]
+  },
+  {
+   "id": "AUD-252",
+   "title": "A confined tool connected to a Unix socket of the host that is a file",
+   "severity": "P1",
+   "subsystem": "the executor's confinement",
+   "files": [
+    {
+     "path": "agent_substrate/_ns_init.py",
+     "lines": "_CALLS, _program, _filter_calls; main: what is in force is reported once all of it is"
+    },
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "_NAMESPACES, the run's `calls` record"
+    },
+    {
+     "path": "tools/isolation_contract.py",
+     "lines": "the network, syscalls and audit probes"
+    },
+    {
+     "path": "docs/security/isolation_contract.json",
+     "lines": "network, syscalls"
+    },
+    {
+     "path": "DEPLOYMENT.md",
+     "lines": "what the filter refuses and does not"
+    },
+    {
+     "path": "tests/test_execution_containment.py",
+     "lines": "each way out, with its control"
+    }
+   ],
+   "behavior": "A tool run in the high_assurance mode has a network namespace of its own and Landlock over its files. A Unix socket that is a file is in neither: no network namespace holds one, and Landlock restricts who may open a file and not who may connect to it. The tool connected to one of the host's and was answered, by a stream and by a datagram, wherever the file's permissions let its user. Behind such sockets are a container engine, a session bus, an agent that signs with its user's keys. It could make a vsock socket too, which is for the host of a virtual machine and not for a network, and an io_uring, which makes sockets where no filter sees them. Nothing was reached by either here.",
+   "invariant": "A confined tool talks to no process of the host.",
+   "mechanism": "The network was taken for the set of what can be connected to, and the contract's network probe asked a loopback address alone. Found reading the executor again for what its decisions do not ask.",
+   "reproduction": "tests/test_execution_containment.py::test_a_way_out_that_no_namespace_holds_is_refused, failing at 54a5a50",
+   "observed": "At b09a222, run high_assurance under Landlock ABI 7, a tool connected to a stream socket and to a datagram socket in a directory of the host's, had an answer from the first, and the host had what it sent to both. Opening a file beside them was refused. A vsock socket and an io_uring could be made.",
+   "expected": "The connection is refused, or the tool is not run.",
+   "correction": "The init that applies Landlock then installs a seccomp filter, in the same child and before exec. It refuses a socket of any family but the two of the Internet and netlink, a pair of Unix datagram sockets, an io_uring, and the same calls by their x32 numbers. A call made as another architecture's ends the tool. The filter is built for x86_64 and aarch64 by their own call numbers, and proven in the child by making four of the calls it refuses. high_assurance does not run a tool without it. research runs it, and the run's record says that no filter was in force and why.",
+   "regression_tests": [
+    "tests/test_execution_containment.py::test_a_way_out_that_no_namespace_holds_is_refused",
+    "tests/test_execution_containment.py::test_what_a_tool_may_still_have_it_has",
+    "tests/test_execution_containment.py::test_the_run_records_the_filter_it_ran_under",
+    "tests/test_execution_containment.py::test_a_call_under_another_architecture_ends_the_tool",
+    "tests/test_execution_containment.py::test_a_machine_with_no_filter_is_not_reported_as_filtered",
+    "tests/test_execution_containment.py::test_a_filter_that_lets_one_through_is_not_reported_as_in_force",
+    "tests/test_execution_containment.py::test_the_filter_answers_each_call_as_it_says",
+    "tests/test_isolation_contract.py::test_each_probe_sees_one_way_out_left_open"
+   ],
+   "residual_risk": "The filter names what it refuses and allows every other call: it does not make the kernel's surface smaller. The one for aarch64 was run by an interpreter in a test, and never by a kernel. A tool that needs a Unix socket of its own, as Python's multiprocessing manager does, cannot have one. A machine of another architecture has no filter, and high_assurance refuses there. A confined tool can still learn that a file exists, and its size and times, and be told by inotify that something changed.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/execution_containment.json: EC9 to EC12, EC16 to EC24",
+    "tools/mutations/isolation_contract.json: IS10, IS17, IS18, IS21"
+   ]
+  },
+  {
+   "id": "AUD-253",
+   "title": "A confined tool read a key of whoever started it, from the kernel's keyring",
+   "severity": "P1",
+   "subsystem": "the executor's confinement",
+   "files": [
+    {
+     "path": "agent_substrate/_ns_init.py",
+     "lines": "_REFUSED: add_key, request_key, keyctl"
+    },
+    {
+     "path": "tools/isolation_contract.py",
+     "lines": "the credentials probe"
+    },
+    {
+     "path": "docs/security/isolation_contract.json",
+     "lines": "credentials"
+    },
+    {
+     "path": "tests/test_execution_containment.py",
+     "lines": "a key in the caller's session keyring"
+    }
+   ],
+   "behavior": "A child inherits its parent's session keyring as it inherits an environment. The executor gives a tool an environment of its own and refuses it the caller's files, and the isolation contract says that credentials and tokens are not inherited. A tool run high_assurance found a key by its name in its supervisor's session keyring, and read it. Kerberos tickets and the keys of encrypted files can be held so.",
+   "invariant": "What a tool holds of its caller's is what it was given.",
+   "mechanism": "The keyring is neither a file nor a variable, and the credentials probe looked at those two.",
+   "reproduction": "tests/test_execution_containment.py::test_the_callers_keyring_is_not_the_tools_to_read, failing at 54a5a50",
+   "observed": "At b09a222 the tool found a key added to its supervisor's session keyring by its name, and read \"host-secret-in-keyring\" in it.",
+   "expected": "The tool holds no key it was not given.",
+   "correction": "The filter of AUD-252 refuses the three calls by which a key is added, requested and read. The contract's probe puts a key in a keyring of its own, reads it back as a control, and has the tool look for it.",
+   "regression_tests": [
+    "tests/test_execution_containment.py::test_the_callers_keyring_is_not_the_tools_to_read",
+    "tests/test_execution_containment.py::test_the_filter_answers_each_call_as_it_says",
+    "tests/test_isolation_contract.py::test_each_probe_sees_one_way_out_left_open"
+   ],
+   "residual_risk": "A tool cannot use a keyring of its own either. Where the filter cannot be installed, a research run still inherits its caller's keyring, and its record says that no filter was in force.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/execution_containment.json: EC13 to EC15",
+    "tools/mutations/isolation_contract.json: IS9 and IS19"
+   ]
+  },
+  {
+   "id": "AUD-254",
+   "title": "A confined tool read and wrote a host process's shared memory",
+   "severity": "P2",
+   "subsystem": "the executor's confinement",
+   "files": [
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "_NAMESPACES, namespace_isolation"
+    },
+    {
+     "path": "tools/isolation_contract.py",
+     "lines": "the namespaces probe"
+    },
+    {
+     "path": "docs/security/isolation_contract.json",
+     "lines": "namespaces"
+    },
+    {
+     "path": "tests/test_execution_containment.py",
+     "lines": "a segment of the host's, by its key"
+    }
+   ],
+   "behavior": "A tool ran in the host's IPC namespace. It attached a host process's System V shared memory by its key, read it and wrote it, and the host saw what it wrote. The contract did say that the IPC namespace is shared. The comment beside the namespaces said that a tool has no connection to anything.",
+   "invariant": "A confined tool shares no memory with the host.",
+   "mechanism": "The namespaces were chosen for processes and the network.",
+   "reproduction": "tests/test_execution_containment.py::test_a_host_processs_shared_memory_is_not_found, failing at 54a5a50",
+   "observed": "At b09a222 the tool attached a segment of the host's by its key, read \"host-memory\" in it and wrote to it, and the host read \"tool-wrote!\" there. It opened the host's message queue too.",
+   "expected": "No segment of the host's is found.",
+   "correction": "A tool runs in an IPC namespace of its own, which System V memory, semaphores and queues and POSIX queues are in. The contract's probe looks for a segment of the host's.",
+   "regression_tests": [
+    "tests/test_execution_containment.py::test_a_host_processs_shared_memory_is_not_found",
+    "tests/test_isolation_contract.py::test_a_namespace_that_holds_the_hosts_memory_is_not_the_tools_own"
+   ],
+   "residual_risk": "Where the host allows no namespaces a research run shares the host's, as before, and its record says so.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/execution_containment.json: EC4 and EC8",
+    "tools/mutations/isolation_contract.json: IS1 and IS20"
+   ]
+  },
+  {
+   "id": "AUD-255",
+   "title": "An input put a declared output where no grant was asked about, and the tool was given all of that directory to write",
+   "severity": "P1",
+   "subsystem": "the executor's write grant",
+   "files": [
+    {
+     "path": "agent_substrate/tools.py",
+     "lines": "covers, resolve_outputs, _validate_spec, _validate_output_files"
+    },
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "confinement_policy, Executor.run"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "output_directory, _make_beneath_root"
+    },
+    {
+     "path": "agent_substrate/safeio.py",
+     "lines": "make_beneath"
+    },
+    {
+     "path": "tests/test_agent_execution.py",
+     "lines": "an output an input moves; what a scope covers"
+    },
+    {
+     "path": "tests/test_agent_governed_tasks.py",
+     "lines": "a governed run's directory"
+    }
+   ],
+   "behavior": "A tool's contract declares a writable scope, and its capability is asked about that scope. It also names its output files, with a place its inputs fill in. The executor gave the tool the directory of each output beside its scope, wherever the input had put it. Under a grant over one directory, an input that named another had the tool write in that one: it turned an earlier run's verdict there and left a module, and the run completed with no undeclared write, since only the scope is inventoried. GovernedTasks made the directory an input names before anything was asked, wherever its own process may: beside the workspace, and at an absolute path.",
+   "invariant": "What a tool may write is what its grant was asked about.",
+   "mechanism": "The scope was declared, the output resolved from inputs, and nothing held the one to the other. The contract's own check refused only what climbs out of the working directory. A caller of Executor.run could also name fewer paths for the capability than the tool got.",
+   "reproduction": "tests/test_agent_execution.py::test_a_run_whose_input_names_another_directory_is_not_started and tests/test_agent_governed_tasks.py::test_a_run_may_not_put_its_outputs_outside_its_scope, failing at 54a5a50",
+   "observed": "At b09a222, under a capability over out/ alone, an input that named evidence/ had the tool write evidence/verdict.json, which was another run's, from FAIL to PASS, and leave a module beside it. The run COMPLETED with no undeclared write, in both modes, and evidence/ was in its write grant. A governed run that named ../bz_probe_outside or /tmp/bz_probe_abs was denied, and the directory had been made.",
+   "expected": "The run is refused before anything of it is made.",
+   "correction": "A contract that names output files declares a scope, each entry of which is a place beneath the working directory. An output that resolves outside the scope is refused, and the tool is granted the scope alone. The capability is asked about the whole of it. A governed run's directory is held to the scope before the task is queued, and again where it is made, beneath the workspace and through no link.",
+   "regression_tests": [
+    "tests/test_agent_execution.py::test_an_input_cannot_move_an_output_out_of_the_scope",
+    "tests/test_agent_execution.py::test_a_scope_covers_what_lies_at_or_beneath_it",
+    "tests/test_agent_execution.py::test_a_run_whose_input_names_another_directory_is_not_started",
+    "tests/test_agent_execution.py::test_a_scope_is_a_place_beneath_the_working_directory",
+    "tests/test_agent_execution.py::test_an_output_with_no_scope_to_lie_in_is_refused",
+    "tests/test_filesystem_confinement.py::test_a_declared_output_widens_no_grant",
+    "tests/test_agent_governed_tasks.py::test_a_run_may_not_put_its_outputs_outside_its_scope",
+    "tests/test_agent_governed_tasks.py::test_a_submission_admitted_elsewhere_is_asked_again",
+    "tests/test_agent_governed_tasks.py::test_the_verifier_makes_no_directory_through_a_link",
+    "tests/test_agent_governed_tasks.py::test_the_sweep_is_of_a_directory_in_the_scope",
+    "tests/test_agent_governed_tasks.py::test_a_link_in_the_way_is_not_followed",
+    "tests/test_agent_readpath.py::test_a_directory_is_made_beneath_the_root_and_nowhere_else"
+   ],
+   "residual_risk": "Within its scope a tool may write anything, another run's files there among them. That is inventoried, and an undeclared write fails a governed run. A contract whose outputs lay outside its scope is refused now, and its author has to widen the scope, which is what the grant is asked about.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_execution.json: X68 to X73",
+    "tools/mutations/filesystem_confinement.json: FC12",
+    "tools/mutations/agent_tasks.json: G28 to G31",
+    "tools/mutations/agent_substrate.json: M77"
+   ]
+  },
+  {
+   "id": "AUD-256",
+   "title": "A tool could rewrite a file, or plant a link to a directory, and the inventory saw nothing",
+   "severity": "P2",
+   "subsystem": "the executor's inventory",
+   "files": [
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "_inventory"
+    },
+    {
+     "path": "tests/test_agent_compensation.py",
+     "lines": "a time set back; a link to a directory"
+    }
+   ],
+   "behavior": "The files of a tool's scope are listed before and after a run, by size, modification time and inode, and what changed without being declared fails a governed run. A tool that wrote other bytes of the same length and set the time back was not seen: it turned FAIL to PASS in a file of its scope that it had not declared. A link to a directory was taken out of the list as a directory not to enter, and recorded nowhere.",
+   "invariant": "An undeclared write is seen, whatever the tool does to hide it.",
+   "mechanism": "The modification time is the tool's to set. A comment said that os.walk follows a link to a directory; it does not, and names it among the directories, where the filter dropped it.",
+   "reproduction": "tests/test_agent_compensation.py::test_a_file_written_with_its_time_set_back_is_a_write and ::test_a_link_to_a_directory_is_a_write, failing at 54a5a50",
+   "observed": "At b09a222 a file rewritten from FAIL to PASS was an undeclared change, and with its time set back there was none. A link to a file was seen, and one to a directory was not.",
+   "expected": "Both are undeclared writes.",
+   "correction": "The inventory holds the time of the last change, which the kernel sets at each write and no call sets back, and records a link to a directory as any other.",
+   "regression_tests": [
+    "tests/test_agent_compensation.py::test_a_file_written_with_its_time_set_back_is_a_write",
+    "tests/test_agent_compensation.py::test_a_link_to_a_directory_is_a_write"
+   ],
+   "residual_risk": "An empty directory that a tool leaves is not recorded. A tool that may set the clock of its host could set that time too; one confined here may not.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_compensation.json: X16 and X17"
+   ]
+  },
+  {
+   "id": "AUD-257",
+   "title": "What the evidence store refuses to take stopped the supervisor, and left the task executing",
+   "severity": "P3",
+   "subsystem": "the governed runner",
+   "files": [
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "the capture of what a tool left"
+    },
+    {
+     "path": "tests/test_agent_compensation.py",
+     "lines": "a link, and a file over the bound"
+    }
+   ],
+   "behavior": "What a tool left in its directory is stored as evidence when it ends. The store refuses a link and a file over its bound, and that refusal was raised out of the run. The task stayed EXECUTING, and nothing in the log said why. Recovery would have run the tool again, to the same end.",
+   "invariant": "A run ends in a recorded state.",
+   "mechanism": "The capture was written for what a tool is meant to leave.",
+   "reproduction": "tests/test_agent_compensation.py::test_what_cannot_be_captured_fails_the_run, failing at 54a5a50",
+   "observed": "At b09a222 a link among a tool's outputs raised EvidenceError, \"refusing to store the bytes of whatever it points at\", out of the capture.",
+   "expected": "The run is FAILED, and its record says what could not be captured.",
+   "correction": "A refusal by the store fails the run, with its reason in the log.",
+   "regression_tests": [
+    "tests/test_agent_compensation.py::test_what_cannot_be_captured_fails_the_run"
+   ],
+   "residual_risk": "A fault of the store itself, a full disk among them, fails the run in the same words as something the tool left.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_compensation.json: X18"
+   ]
+  },
+  {
+   "id": "AUD-258",
+   "title": "A read was recorded under whichever root its caller named",
+   "severity": "P3",
+   "subsystem": "the governed reader",
+   "files": [
+    {
+     "path": "agent_substrate/readpath.py",
+     "lines": "GovernedReader.authorize"
+    },
+    {
+     "path": "tests/test_agent_readpath.py",
+     "lines": "a request that names another root"
+    }
+   ],
+   "behavior": "A governed reader holds the descriptor of one root and asks the grant about that root's name. The record of the read carries the name in the request, which nobody compared with it. A read of secrets/x could be recorded as one of public/x, and the second reader and an auditor go by the record. No caller here names another root than its reader's.",
+   "invariant": "A read is recorded as the read that was made.",
+   "mechanism": "The request's root was called diagnostic.",
+   "reproduction": "tests/test_agent_readpath.py::test_a_read_is_recorded_under_the_root_it_was_made_from, failing at 54a5a50",
+   "observed": "At b09a222 a reader of the root \"secrets\" served a request that named \"public\", under its own grant, and the record of it says public.",
+   "expected": "The request is refused.",
+   "correction": "A request that names another root than its reader's is refused.",
+   "regression_tests": [
+    "tests/test_agent_readpath.py::test_a_read_is_recorded_under_the_root_it_was_made_from"
+   ],
+   "residual_risk": "The name of a root is whatever its reader was built with. Nothing in the log ties the name to a directory.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_substrate.json: M78"
+   ]
+  },
+  {
+   "id": "AUD-259",
+   "title": "Any submitter could cancel another's task, and any worker end another's run",
+   "severity": "P2",
+   "subsystem": "the task queue",
+   "files": [
+    {
+     "path": "agent_substrate/tasks.py",
+     "lines": "check, TaskTransition.lease_holder"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "_lease_of, the replay, _move"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_task_refusal"
+    },
+    {
+     "path": "tests/test_agent_machine_properties.py",
+     "lines": "whose task a move is of"
+    },
+    {
+     "path": "tests/test_agent_differential.py",
+     "lines": "both readers"
+    }
+   ],
+   "behavior": "A move of a task was asked for the role it is made in, and a role is held by many. Any submitter could cancel, reject or validate a task that another had submitted. Any worker could record a run that another held the lease of as timed out, which gives the work back to the queue while its tool is running. A worker could record a lease in another's name. Both readers took each.",
+   "invariant": "A submitter moves what it submitted, and a worker what it holds.",
+   "mechanism": "The move that completes a run asks for its lease. The others did not, and the tests moved each task by one name for each role.",
+   "reproduction": "tests/test_agent_machine_properties.py::test_a_party_moves_only_what_is_its_own, failing at 54a5a50",
+   "observed": "At b09a222 both readers took mallory's cancel of ann's task, and her reject of it; carl's record that bob's run had timed out; and a lease that carl recorded in bob's name. That bob's run had failed was refused to carl, since that move asks for the lease.",
+   "expected": "Each is refused, by both readers.",
+   "correction": "A SUBMITTER's move is refused unless the actor submitted the task, and a WORKER's unless it holds the task's lease, live or lapsed. A worker takes a lease for itself. The second reader restates the three. A lease whose fields are not of their kinds is refused as it is read.",
+   "regression_tests": [
+    "tests/test_agent_machine_properties.py::test_a_party_moves_only_what_is_its_own",
+    "tests/test_agent_differential.py::test_production_and_reconstruction_agree_on_every_prefix"
+   ],
+   "residual_risk": "The names are what the log says they are. Without a registry a caller names itself, and SCHEDULER and SYSTEM remain names anybody may write: AUD-075 is the owner's.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_tasks.json: Q5, Q12 to Q14",
+    "tools/mutations/agent_second_reader.json: R56, R59, R130, R131"
+   ]
+  },
+  {
+   "id": "AUD-260",
+   "title": "A replay took a cancel the policy refuses, and a cascade took jobs nobody had asked about",
+   "severity": "P2",
+   "subsystem": "the scheduler",
+   "files": [
+    {
+     "path": "agent_substrate/scheduler.py",
+     "lines": "_cancels, _reauthorize_cancel, cancel"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_job_transition: what it does not ask"
+    },
+    {
+     "path": "tests/test_agent_scheduler.py",
+     "lines": "a cancel the policy refuses"
+    }
+   ],
+   "behavior": "cancel() asks the policy whether its caller may cancel the job. A replay asks the policy again about every enqueue, raised priority and dispatch, and did not about a cancel: the record cancel() had just refused, written to the log all the same, was folded by every later load. And cancelling a job with all that rests on it asked about the first alone, so a job the policy keeps from that actor went with it.",
+   "invariant": "What the policy refuses is refused whichever way it is written.",
+   "mechanism": "The replay's question was added to three moves of four.",
+   "reproduction": "tests/test_agent_scheduler.py::test_a_cancel_the_policy_refuses_is_refused_on_replay and ::test_a_cancel_takes_down_no_job_the_policy_keeps, failing at 54a5a50",
+   "observed": "At b09a222 cancel() refused mallory, \"mallory cancels nothing\", and the same record appended made a fresh load read the job CANCELLED. The second reader found nothing.",
+   "expected": "The replay refuses it, and a cascade cancels nothing when one of its jobs may not be.",
+   "correction": "The replay asks the policy in force at the record's position about each cancel. A cascade asks about every job it would take down before it writes the first.",
+   "regression_tests": [
+    "tests/test_agent_scheduler.py::test_a_cancel_the_policy_refuses_is_refused_on_replay",
+    "tests/test_agent_scheduler.py::test_a_cancel_takes_down_no_job_the_policy_keeps"
+   ],
+   "residual_risk": "The second reader asks the policy about no move of a job. Which policy governs a queue is how its scheduler was started, and no record says it. Its account says so now.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_scheduler.json: S80 and S81"
+   ]
+  },
+  {
+   "id": "AUD-261",
+   "title": "A policy decision's reason, version and any added field were compared with nothing",
+   "severity": "P3",
+   "subsystem": "the policy store",
+   "files": [
+    {
+     "path": "agent_substrate/policy.py",
+     "lines": "the replay of a decision"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_policy_decision"
+    },
+    {
+     "path": "tests/test_agent_policy.py",
+     "lines": "what a decision says beside its verdict"
+    }
+   ],
+   "behavior": "A recorded decision is replayed against the rules it names and refused when its verdict is not theirs. The comparison was of the verdict, the effect, the rule, the obligations and the policy's digest. Its version, its reason and any field nobody writes were not compared, by either reader: an ALLOW recorded with \"the owner said so\" for its reason, or with an approval its store never writes, was folded and explained as the policy's word.",
+   "invariant": "A decision is recorded as the rules give it.",
+   "mechanism": "The comparison listed what a decision does, and the rest is what a person is told of it.",
+   "reproduction": "tests/test_agent_policy.py::test_a_decision_says_nothing_the_rules_do_not, failing at 54a5a50",
+   "observed": "At b09a222 six decisions were folded by both readers and refused by neither: under version 7 of a policy that had one version, with another reason, with a field its store never writes, with one of its fields changed or gone, and with a field more in its request.",
+   "expected": "The record is refused by both readers.",
+   "correction": "The whole record is compared with what the rules give, by the store, and field by field by the second reader.",
+   "regression_tests": [
+    "tests/test_agent_policy.py::test_a_decision_says_nothing_the_rules_do_not"
+   ],
+   "residual_risk": "A decision recorded by an older form of the store with other fields would be refused. None is in this repository.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_policy.json: P34 and P35"
+   ]
+  },
+  {
+   "id": "AUD-262",
+   "title": "The memory store's bounds were its writer's alone",
+   "severity": "P3",
+   "subsystem": "the memory store",
+   "files": [
+    {
+     "path": "agent_substrate/memory.py",
+     "lines": "_check_write, _put, live_bytes"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_memory_write, _sub_memory_status"
+    },
+    {
+     "path": "tests/test_agent_memory.py",
+     "lines": "an entry its writer refuses"
+    }
+   ],
+   "behavior": "remember() refuses an entry with no text, one over 16 KiB, one that would put what is live over 4 MiB, and a summary of an entry that is not there. The replay asked for none of the four. A record past the bounds, written by anything else, was held in full by everybody who loaded the log, and the second reader found nothing in it.",
+   "invariant": "A bound that is there for the reader is the reader's too.",
+   "mechanism": "Each bound was checked where the text comes in.",
+   "reproduction": "tests/test_agent_memory.py::test_an_entry_its_writer_refuses_is_refused_on_replay and ::test_the_bound_on_what_is_live_holds_on_replay, failing at 54a5a50",
+   "observed": "At b09a222 remember() refused an entry with no text, one of a byte more than 16 KiB and a summary of an entry that is not there, and each, appended, was folded as ACTIVE. The second reader found nothing.",
+   "expected": "The replay refuses each, and the second reader reports it.",
+   "correction": "One method refuses an entry for the writer and for every replay. The total of what is live is kept as entries come and go, so a replay does not add it up anew for each. The second reader restates the bounds.",
+   "regression_tests": [
+    "tests/test_agent_memory.py::test_an_entry_its_writer_refuses_is_refused_on_replay",
+    "tests/test_agent_memory.py::test_the_bound_on_what_is_live_holds_on_replay"
+   ],
+   "residual_risk": "The log holds what is retracted, and grows past the bound on what is live. An event of any kind has the log's own bound on a record.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_memory_context.json: Y11, MR6, MR7, Y39 to Y42"
+   ]
+  },
+  {
+   "id": "AUD-263",
+   "title": "A test failed by chance, and a mutation was recorded as caught by it",
+   "severity": "P3",
+   "subsystem": "the tests",
+   "files": [
+    {
+     "path": "tests/test_agent_recovery.py",
+     "lines": "_end; a live holder, and a tool that ends with its supervisor"
+    }
+   ],
+   "behavior": "A test ends a supervisor while its tool is at work, and its directory is then removed. The tool ends an instant after the supervisor, and one still writing made the removal fail. It happened once, in the seventy-sixth pass's mutation runs, where V18 was recorded as caught by that failure and not by the test it has.",
+   "invariant": "A test fails for what it is named for.",
+   "mechanism": "The test waited for the supervisor and not for the tool. The one beside it, which asks that the tool ends, waits for both.",
+   "reproduction": "Not made at will: it needs the tool's write to fall within the removal.",
+   "observed": "In the seventy-sixth pass's run of V18 the first failure was \"Directory not empty: 'out'\", in the clean-up of a test that has nothing to do with the change. Made again, V18 fails test_a_child_nothing_would_end_runs_nothing.",
+   "expected": "The directory is removed once the tool has stopped.",
+   "correction": "Both tests end the supervisor by one helper, which sees the tool stop. V18 was made again and is caught by its own test. Of the first failures recorded in that pass, no other was a clean-up's.",
+   "regression_tests": [
+    "tests/test_agent_recovery.py::test_a_live_holder_is_never_reclaimed"
+   ],
+   "residual_risk": "A mutation run counts any failure as a catch. Only reading the first failures tells one by chance from one for its reason, and those of the specifications that no pass has run again were not kept.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_recovery.json: V18 made again"
+   ]
+  },
+  {
+   "id": "AUD-264",
+   "title": "Twenty-three more mutations gave a consequence their first failure does not show, and three tests could not show theirs",
+   "severity": "P3",
+   "subsystem": "the mutation specifications",
+   "files": [
+    {
+     "path": "tools/mutations/agent_checkpoint.json",
+     "lines": "C1, C3, E24, E25, K_R4"
+    },
+    {
+     "path": "tools/mutations/agent_execution.json",
+     "lines": "K3"
+    },
+    {
+     "path": "tools/mutations/agent_recovery.json",
+     "lines": "V9, V10"
+    },
+    {
+     "path": "tools/mutations/agent_substrate.json",
+     "lines": "M9, M11, M24"
+    },
+    {
+     "path": "tools/mutations/agent_tasks.json",
+     "lines": "G1, G12, G15, G16, G17"
+    },
+    {
+     "path": "tools/mutations/inference_gateway.json",
+     "lines": "IG4, IG6"
+    },
+    {
+     "path": "tools/mutations/neural_authority.json",
+     "lines": "NU1, NU15"
+    },
+    {
+     "path": "tools/mutations/role_authority.json",
+     "lines": "RA7, RF8, RF27"
+    },
+    {
+     "path": "tests/test_agent_execution.py",
+     "lines": "a grant for one action; a record that names its own start"
+    },
+    {
+     "path": "tests/test_agent_substrate.py",
+     "lines": "a wrong role"
+    }
+   ],
+   "behavior": "In twenty-three mutations what fails first is not what the reason says: most often a second rule refuses the same request in other words, or the code crashes one step on. Three tests asked for a refusal that another rule gave as well: a write under a grant to run a tool named no tool, a grant that claimed an earlier start was written where no root issuer was, and a move in the wrong role was made by the proposer.",
+   "invariant": "A mutation's stated consequence is one that was seen.",
+   "mechanism": "As AUD-237. The seventy-sixth pass recorded what fails first for every mutation it ran, and these are the ones whose reason says something else.",
+   "reproduction": "The first failure of each, beside its reason.",
+   "observed": "What each first failure says, beside its reason, in the specification. With the rule taken out, each of the three tests saw the other rule's refusal.",
+   "expected": "The reason is the failure.",
+   "correction": "The twenty-three give the reason their test shows. The three requests are ones nothing else refuses, and with the rule taken out each goes through.",
+   "regression_tests": [
+    "tests/test_agent_execution.py::test_a_grant_for_one_action_is_none_for_another",
+    "tests/test_agent_execution.py::test_a_record_that_names_its_own_start_is_refused_on_replay",
+    "tests/test_agent_substrate.py::test_a_wrong_role_is_refused_on_an_edge_that_needs_nothing_else"
+   ],
+   "residual_risk": "The mutations no pass has run since first failures were kept have not been compared.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_checkpoint.json: C1, C3, E24, E25, K_R4; tools/mutations/agent_execution.json: K3; tools/mutations/agent_recovery.json: V9, V10; tools/mutations/agent_substrate.json: M9, M11, M24; tools/mutations/agent_tasks.json: G1, G12, G15, G16, G17; tools/mutations/inference_gateway.json: IG4, IG6; tools/mutations/neural_authority.json: NU1, NU15; tools/mutations/role_authority.json: RA7, RF8, RF27"
+   ]
+  },
+  {
+   "id": "AUD-265",
+   "title": "The queue's replay asked less than the queue: a job ran before its dependencies, inside its backoff, or without spending an attempt",
+   "severity": "P2",
+   "subsystem": "the scheduler",
+   "files": [
+    {
+     "path": "agent_substrate/scheduler.py",
+     "lines": "_reauthorize_dispatch, _reauthorize_retry, reauthorize_job_edge, _MOVE_FIELDS, _UNMOVED; readiness; report"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_enqueue, _sub_job_transition"
+    },
+    {
+     "path": "agent_substrate/capability.py",
+     "lines": "CapabilitySet.grant_in_force"
+    },
+    {
+     "path": "tests/test_scheduler_replay_rules.py",
+     "lines": "what dispatch() and report() refuse; what a move carries"
+    }
+   ],
+   "behavior": "dispatch() refuses a job whose dependencies have not succeeded, whose backoff is running or whose attempts are spent, and report() never puts a failed verification or a refusal back for another try. A record of any of these was folded by both readers. A hand-out that named no count was not counted, so a budget of one was never spent. A retry waited as long as its record said, from at once to never. A field was taken from whichever record had it: a move to READY could rename the task a job ran. A job with no attempt left could be put back in the queue, where nothing runs it and no move fails it. Two of these needed no forged record: mark_ready() ended a job's backoff, and a job was called ready on a grant whose source had been revoked, to be refused at its run with the attempt spent.",
+   "invariant": "What a writer of the queue refuses, its replay refuses.",
+   "mechanism": "The replay was given rules one at a time, as each gap was found (AUD-068 to AUD-071, AUD-100, AUD-232, AUD-260). Found reading the module whole, for what each move's record is not asked.",
+   "reproduction": "tests/test_scheduler_replay_rules.py::test_no_job_is_handed_out_before_what_it_waits_on, ::test_a_job_marked_ready_still_waits_out_its_backoff, ::test_a_hand_out_that_counts_no_attempt_is_refused and ::test_a_move_carries_only_what_its_writer_writes, failing at 54a5a50",
+   "observed": "At b09a222 both readers took a job handed out before the one it depends on, one handed out three times on a budget of one attempt with none counted, one put back for a retry after \"VERIFICATION_FAILED\", and one told to wait until seq 10**15. mark_ready() and dispatch() handed out a job at seq 6 whose backoff ran until 7. A move to READY gave a job another task and a backoff of 10**9. A job whose one attempt was spent went back to READY, and reconcile() left it there. A job was ready on a grant whose source had been revoked.",
+   "expected": "Each is refused by both readers, and dispatch() waits out a backoff whatever state the job is in.",
+   "correction": "A dispatch is asked again, before it is written and at every replay, for its dependencies, its backoff and the attempt it spends. A retry follows a failure that is retried, with an attempt left, for the wait that attempt earns, counted from the record. A record carries the fields its writer writes and an enqueue none that only a move sets. The second reader restates each. readiness() asks a grant what the run's own check will: every grant it stands on.",
+   "regression_tests": [
+    "tests/test_scheduler_replay_rules.py::test_no_job_is_handed_out_before_what_it_waits_on",
+    "tests/test_scheduler_replay_rules.py::test_a_job_marked_ready_still_waits_out_its_backoff",
+    "tests/test_scheduler_replay_rules.py::test_a_hand_out_inside_the_backoff_is_refused_by_both_readers",
+    "tests/test_scheduler_replay_rules.py::test_a_hand_out_that_counts_no_attempt_is_refused",
+    "tests/test_scheduler_replay_rules.py::test_a_retry_report_does_not_write_is_refused_by_both_readers",
+    "tests/test_scheduler_replay_rules.py::test_a_retry_report_writes_replays_in_both_readers",
+    "tests/test_scheduler_replay_rules.py::test_a_job_with_no_attempt_left_does_not_go_back_to_the_queue",
+    "tests/test_scheduler_replay_rules.py::test_a_move_carries_only_what_its_writer_writes",
+    "tests/test_scheduler_replay_rules.py::test_an_enqueue_sets_nothing_that_only_a_move_sets",
+    "tests/test_scheduler_replay_rules.py::test_a_job_does_not_run_on_a_grant_whose_source_is_revoked",
+    "tests/test_scheduler_replay_rules.py::test_both_readers_know_the_same_wait"
+   ],
+   "residual_risk": "What a digest resolves to and how much an executor can hold are not in the log, so a replay asks neither. That a job is BLOCKED, or a succeeded one INVALIDATED, is taken from whoever records it, and invalidate() asks no policy: SCHEDULER and SYSTEM are names anybody may write, which AUD-075 leaves to the owner. Two jobs under one key for the same work still replay (AUD-097).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scheduler_replay_rules.json: SK39 to SK48, SK50 to SK61",
+    "tools/mutations/agent_scheduler.json: N5, N25, N26",
+    "tools/mutations/agent_delegation.json: D14"
+   ]
+  },
+  {
+   "id": "AUD-266",
+   "title": "Two schedulers at one queue handed out more than its capacity",
+   "severity": "P2",
+   "subsystem": "the scheduler",
+   "files": [
+    {
+     "path": "agent_substrate/scheduler.py",
+     "lines": "dispatch: room"
+    },
+    {
+     "path": "tests/test_scheduler_replay_rules.py",
+     "lines": "two schedulers and one slot"
+    }
+   ],
+   "behavior": "dispatch() adds up what is in flight, and refuses a job that would go past the capacity it was given. It asked before it took the writer lock, and nothing asked again under it. Two schedulers that each found the last slot free each handed out a different job for it.",
+   "invariant": "A limit on what is in flight holds where the hand-out is written.",
+   "mechanism": "The write is refused when the job itself has moved since it was read. Another job's hand-out moves the total and not the job.",
+   "reproduction": "tests/test_scheduler_replay_rules.py::test_two_schedulers_hand_out_the_last_slot_once, failing at 54a5a50",
+   "observed": "At b09a222 two schedulers with a capacity of one slot had two jobs of one slot each in flight.",
+   "expected": "One is handed out, and the other refused with nothing written.",
+   "correction": "The same question is asked again under the lock, of the log as it then is.",
+   "regression_tests": [
+    "tests/test_scheduler_replay_rules.py::test_two_schedulers_hand_out_the_last_slot_once"
+   ],
+   "residual_risk": "The capacity is what each scheduler was built with. Two built with different ones hold the same queue to different limits, and no record says what either was.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scheduler_replay_rules.json: SK49"
+   ]
+  },
+  {
+   "id": "AUD-267",
+   "title": "The hosted fuzz step asked all its targets for what one of them reaches, and fell under its floor on unchanged code",
+   "severity": "P3",
+   "subsystem": "hosted CI",
+   "files": [
+    {
+     "path": ".github/workflows/agent-substrate.yml",
+     "lines": "fuzz the parsers and trust boundaries"
+    },
+    {
+     "path": "tests/test_agent_fuzz.py",
+     "lines": "a floor is asked of the target that reaches it"
+    },
+    {
+     "path": "docs/completion_matrix.json",
+     "lines": "R50: fuzzing"
+    }
+   ],
+   "behavior": "CI asks the fuzz campaign for 55 state transitions, so that one which reaches nothing cannot report that it found nothing. One target makes every transition that is counted, and the cases are dealt out evenly, so what met the floor was that target's share of them. D-2026-192 set the campaign at 4000 cases when there were thirty-three targets, and the share was 121. There are forty-six now, and it was 87.",
+   "invariant": "A floor falls when the campaign it is asked of collapses, and not when another target is put beside it.",
+   "mechanism": "The number of targets grew from pass to pass, and nothing tied the size of the campaign to it.",
+   "reproduction": "tests/test_agent_fuzz.py::test_a_floor_is_asked_of_the_target_that_reaches_it, failing at 54a5a50; tools/fuzz_substrate.py --cases 4000 --seed 2111029440 there",
+   "observed": "At 54a5a50 one of the two hosted agent-substrate runs stopped at its fuzz step: seed 2111029440 had reached 52 state transitions and had found nothing, and the steps after it did not run. The same seed reaches 52 here on that commit. Seeds 1 to 16 reach 66 to 80, and 5,544 to 5,750 lines.",
+   "expected": "The step fails when a campaign reaches next to nothing, and not on unchanged code.",
+   "correction": "The target has a campaign of its own in the step, 400 cases, and the floor on transitions is asked of that. Over 32 seeds, with the three that fell under it in hosted runs among them, it reaches 82 to 92. The 4000 cases of all the targets keep the floor on lines. Neither floor was lowered.",
+   "regression_tests": [
+    "tests/test_agent_fuzz.py::test_a_floor_is_asked_of_the_target_that_reaches_it",
+    "tests/test_agent_fuzz.py::test_the_matrix_row_counts_the_targets_and_the_cases_there_are"
+   ],
+   "residual_risk": "A campaign is random, and a floor that 32 seeds clear by 27 is no promise that every seed does. The hosted run at 998b468 that reached 47, on a seed that reaches 70 here, is still unexplained (D-2026-192).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/fuzz_readers.json: FR7, FR8"
+   ]
   }
  ]
 }

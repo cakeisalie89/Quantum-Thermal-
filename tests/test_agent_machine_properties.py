@@ -174,7 +174,7 @@ def test_the_permitted_task_moves_are_the_declared_edges():
     """
     permitted = set()
     for src, dst, role in itertools.product(TaskState, TaskState, TaskRole):
-        task = _task(src, executed_by="w",
+        task = _task(src, executed_by="w", submitter="a",
                      lease=Lease(lease_id="L1", holder="a", granted_seq=0,
                                  expires_after_seq=10_000))
         try:
@@ -188,6 +188,33 @@ def test_the_permitted_task_moves_are_the_declared_edges():
         permitted.add((src, dst, role))
     assert permitted == {(e.src, e.dst, r) for e in tk.EDGES
                          for r in e.roles}
+
+
+def test_a_party_moves_only_what_is_its_own():
+    """AUD-259, over every edge a submitter or a worker may take. Its role
+    is held by many: the same request from another of them is refused, and
+    where a task is held, from any worker but its holder."""
+    asked = set()
+    for edge in tk.EDGES:
+        for role in edge.roles & {TaskRole.SUBMITTER, TaskRole.WORKER}:
+            held = None if edge.src is TaskState.QUEUED else Lease(
+                lease_id="L1", holder="mine", granted_seq=0,
+                expires_after_seq=10_000)
+            task = _task(edge.src, executed_by="mine", submitter="mine",
+                         lease=held)
+            def ask(actor, src=edge.src, dst=edge.dst, role=role, task=task):
+                return tk.check(TaskTransition(
+                    task_id="t1", src=src, dst=dst, actor=actor, role=role,
+                    at_seq=1, lease_id="L1", lease_holder="mine",
+                    result_digest=DIG), task)
+            assert ask("mine") is edge
+            with pytest.raises((TaskTransitionError, LeaseError),
+                               match="'theirs'"):
+                ask("theirs")
+            asked.add((edge.src, edge.dst, role))
+    assert (TaskState.EXECUTING, TaskState.TIMED_OUT, TaskRole.WORKER) in asked
+    assert (TaskState.CREATED, TaskState.CANCELLED,
+            TaskRole.SUBMITTER) in asked
 
 
 # ---------------------------------------------------------------------------

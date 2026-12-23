@@ -197,12 +197,40 @@ def test_the_matrix_row_counts_the_targets_and_the_cases_there_are(fuzz):
     row, = [r for r in rows if r["id"] == "R50"]
     workflow = (ROOT / ".github" / "workflows" /
                 "agent-substrate.yml").read_text(encoding="utf-8")
-    cases, = re.findall(
+    cases, alone = re.findall(
         r"tools/fuzz_substrate\.py --cases (\d+)", workflow)
     said = json.dumps(row)
     assert re.findall(r"(\d+) targets", said) == [
         str(len(fuzz._targets()))] * 2
     assert re.findall(r"(\d+) cases in CI", said) == [cases] * 2
+    assert re.findall(r"(\d+) cases of its own in CI", said) == [alone]
+
+
+def test_a_floor_is_asked_of_the_target_that_reaches_it(fuzz):
+    """AUD-267. One target makes every state transition the campaign counts.
+    CI asked the floor on them of all the targets together, so what met it was
+    that one's share of 4000 cases: 121 of them among thirty-three targets and
+    87 among forty-six, and a hosted run fell below it, on this seed, with
+    nothing wrong. Asked of that target in a campaign of its own, the number
+    of the others is nothing to it."""
+    import shlex
+    workflow = (ROOT / ".github" / "workflows" /
+                "agent-substrate.yml").read_text(encoding="utf-8")
+    runs = [shlex.split(line)
+            for line in workflow.replace("\\\n", " ").splitlines()
+            if "tools/fuzz_substrate.py" in line
+            and not line.lstrip().startswith("#")]
+    asked = [dict(zip(r[r.index("tools/fuzz_substrate.py") + 1::2],
+                      r[r.index("tools/fuzz_substrate.py") + 2::2]))
+             for r in runs]
+    whole, alone = asked
+    assert set(whole) == {"--cases", "--min-lines"}, whole
+    assert set(alone) == {"--cases", "--target", "--min-features"}, alone
+    found, _, stats = fuzz.campaign(cases=int(alone["--cases"]),
+                                    seed=2111029440, only=alone["--target"])
+    assert found == []
+    assert stats["features_reached"] >= int(alone["--min-features"]) + 20, (
+        stats)
 
 
 # ---- the harness's own guarantees ---------------------------------------

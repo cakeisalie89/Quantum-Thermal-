@@ -32,6 +32,7 @@ for _p in (str(ROOT), str(ROOT / "tools")):
 
 import isolation_contract as IC  # noqa: E402
 
+import agent_substrate.execution as X  # noqa: E402
 from agent_substrate.execution import namespace_isolation  # noqa: E402
 
 CONTRACT = json.loads(IC.CONTRACT.read_text(encoding="utf-8"))
@@ -48,7 +49,7 @@ def _host_has_namespaces() -> bool:
     try:
         return subprocess.run(
             [unshare, "--user", "--map-root-user", "--pid", "--fork",
-             "--net", "--", "true"], capture_output=True, timeout=10,
+             "--net", "--ipc", "--", "true"], capture_output=True, timeout=10,
             env={"PATH": "/usr/bin:/bin"}).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -66,10 +67,15 @@ def test_the_contract_names_every_dimension_and_what_enforces_it():
 
 
 def test_what_nothing_enforces_is_not_labelled_as_if_something_did():
-    """No syscall filter exists: the contract must say NOT_PROVIDED.
-    An environment rule and a record are application rules, whatever
-    kernel mechanism sits beside them."""
-    assert BY_ID["syscalls"]["enforcement"] == "NOT_PROVIDED"
+    """The syscall filter refuses what it names and allows the rest, and
+    the contract says both. An environment rule and a record are
+    application rules, whatever kernel mechanism sits beside them."""
+    calls = BY_ID["syscalls"]
+    assert calls["enforcement"] == "KERNEL"
+    for name in ("add_key", "request_key", "keyctl", "io_uring_setup",
+                 "Unix datagram sockets", "no network namespace divides"):
+        assert name in calls["mechanism"], name
+    assert "every other call is allowed" in calls["does_not_cover"]
     assert BY_ID["credentials"]["enforcement"] == "APPLICATION"
     assert BY_ID["audit"]["enforcement"] == "APPLICATION"
     assert "not production attestation" in BY_ID["audit"]["does_not_cover"]
@@ -103,11 +109,11 @@ def test_without_namespaces_high_assurance_runs_nothing(tmp_path):
 @pytest.mark.skipif(not NAMESPACED, reason="the controls switch off a "
                     "boundary this host does not have")
 @pytest.mark.parametrize("dimension", ["filesystem", "network", "namespaces",
-                                       "process_tree", "credentials",
-                                       "audit"])
+                                       "syscalls", "process_tree",
+                                       "credentials", "audit"])
 def test_each_probe_sees_the_boundary_gone(dimension, tmp_path, monkeypatch):
     """Isolation off and confinement in research mode: the namespaces are
-    not entered, Landlock has nothing to confine within, a grandchild in a
+    not entered, Landlock and the filter are not put in force, a grandchild in a
     session of its own outlives the process group killed on timeout, and
     every probe of a kernel boundary reports it absent. The credentials
     probe's KERNEL half goes with Landlock; its environment half (an
@@ -118,6 +124,57 @@ def test_each_probe_sees_the_boundary_gone(dimension, tmp_path, monkeypatch):
     if dimension == "credentials":
         assert got["observed"]["credential_file"] == "OPENED"
         assert "QT_ISOLATION_PROBE_TOKEN" not in got["observed"]["environment"]
+
+
+@pytest.mark.skipif(not NAMESPACED, reason="the boundary beside the one "
+                    "left open is this host's namespaces")
+@pytest.mark.parametrize("dimension, find, instead, read, seen", [
+    ("network", "_BOUNDED_FAMILIES = (_AF_INET,",
+     "_BOUNDED_FAMILIES = (_AF_UNIX, _AF_INET,",
+     lambda o: o["from_the_tool"]["unix_stream"], "CONNECTED"),
+    ("syscalls", '(equal, _SOCK_STREAM, "allow", None)', '(end, allow)',
+     lambda o: o["from_the_tool"]["datagram_pair"], "MADE"),
+    ("credentials", '"request_key", "keyctl",', '"request_key",',
+     lambda o: o["key_from_tool"], "not-a-real-credential"),
+    ("credentials", "def _landlock(policy: dict) -> tuple:\n",
+     "def _landlock(policy: dict) -> tuple:\n"
+     "    raise ConfinementError('taken away')\n",
+     lambda o: o["credential_file"], "OPENED"),
+    ("audit", "    machine = os.uname().machine\n",
+     "    machine = 'riscv64'\n", lambda o: o["filter_recorded"], None),
+])
+def test_each_probe_sees_one_way_out_left_open(dimension, find, instead, read,
+                                               seen, tmp_path, monkeypatch):
+    """The namespaces stand, and of Landlock and the filter one lets a
+    single way through (AUD-252, AUD-253). A probe that asked only what the
+    others hold, or whether there is a filter at all, would say that it
+    holds."""
+    source = X._NS_INIT.read_text(encoding="utf-8")
+    assert source.count(find) == 1
+    other = tmp_path / "altered_init.py"
+    other.write_text(source.replace(find, instead), encoding="utf-8")
+    monkeypatch.setattr(X, "_NS_INIT", other)
+    monkeypatch.setattr(IC, "MODE", {"confine": "research", "isolate": True})
+    work = tmp_path / "work"
+    work.mkdir()
+    got = IC.PROBES[dimension](work)
+    if dimension == "credentials" and got["observed"]["key_from_host"] == \
+            "DENIED":
+        pytest.skip("this host lets no process keep a key")
+    assert read(got["observed"]) == seen, got
+    assert not got["holds"], got
+
+
+def test_a_namespace_that_holds_the_hosts_memory_is_not_the_tools_own(
+        tmp_path, monkeypatch):
+    """A name under /proc/self/ns says which namespace a process is in, and
+    what was read says what is in it (AUD-254)."""
+    theirs = {n: "another" for n in ("user", "pid", "net", "ipc")}
+    monkeypatch.setattr(IC, "_json", lambda _r: {
+        **theirs, "mnt": os.readlink("/proc/self/ns/mnt"), "memory": "host"})
+    got = IC.probe_namespaces(tmp_path)
+    assert got["observed"]["own_namespaces"] == ["ipc", "net", "pid", "user"]
+    assert not got["holds"], got
 
 
 def _running_in(work: Path) -> list[int]:
@@ -232,15 +289,18 @@ def test_the_quota_probe_sees_each_quota_gone(quota, loosened, observed,
                     "high_assurance, which this host cannot provide")
 @pytest.mark.parametrize("dimension, tool, instead", [
     ("network", "_CONNECT", "pass"), ("namespaces", "_NAMESPACES", "pass"),
-    ("syscalls", "_SECCOMP", "pass"), ("credentials", "_ENV_AND_FILES", "pass"),
+    ("syscalls", "_FILTER", "pass"), ("credentials", "_ENV_AND_FILES", "pass"),
     ("quotas", "_CPU", "raise SystemExit(3)"),
     ("quotas", "_MEMORY", "pass"), ("quotas", "_DISK", "pass"),
 ])
 def test_a_tool_that_says_nothing_shows_no_boundary(dimension, tool, instead,
                                                     tmp_path, monkeypatch):
     """The network probe took no answer for a refusal, and a run that failed
-    by itself for one the CPU bound had stopped."""
-    monkeypatch.setattr(IC, tool, instead)
+    by itself for one the CPU bound had stopped. The tool alone is silent
+    here: a control outside it still makes the same step and says so."""
+    real, code = IC._run, getattr(IC, tool)
+    monkeypatch.setattr(IC, "_run", lambda work, c, *args, **kw: real(
+        work, instead if c == code else c, *args, **kw))
     got = IC.PROBES[dimension](tmp_path)
     assert not got["holds"], (dimension, got)
 

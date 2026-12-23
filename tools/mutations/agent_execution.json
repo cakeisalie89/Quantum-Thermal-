@@ -26,7 +26,7 @@
       "path": "agent_substrate/capability.py",
       "find": "        if cap.action is not req.action:",
       "replace": "        if False:",
-      "rationale": "a read grant authorizes writes"
+      "rationale": "a grant for one action authorizes another: one to run a tool, a write in its scope"
     },
     {
       "name": "K4_tool_binding_removed",
@@ -475,6 +475,48 @@
       "find": "        spec.validate_inputs(inputs)\n        # Resolved AFTER validation and BEFORE the run",
       "replace": "        try:\n            spec.validate_inputs(inputs)\n        except ToolContractViolation:\n            run_bounded(argv, spec=spec, cwd=Path(cwd or self.workspace),\n                        limits=limits or Limits(wall_seconds=spec.timeout_s),\n                        env=env)\n            raise\n        # Resolved AFTER validation and BEFORE the run",
       "rationale": "the refusal comes after the tool has run on what its contract rejects"
+    },
+    {
+      "name": "X68_an_output_may_leave_the_scope",
+      "path": "agent_substrate/tools.py",
+      "find": "            if not self.covers(rel):\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-255: an input puts a declared output in a directory no grant was asked about"
+    },
+    {
+      "name": "X69_a_scope_is_a_prefix_of_the_text",
+      "path": "agent_substrate/tools.py",
+      "find": "            parts[:len(scope)] == scope for scope in\n            (PurePosixPath(s).parts for s in self.writable_scope))",
+      "replace": "            rel.startswith(scope) for scope in self.writable_scope)",
+      "rationale": "AUD-255: a scope over d covers dx, which is another directory"
+    },
+    {
+      "name": "X70_an_output_needs_no_scope",
+      "path": "agent_substrate/tools.py",
+      "find": "    if not spec.writable_scope:\n        raise ToolError(\n            f\"{spec.tool_id}: declares output files and no writable scope",
+      "replace": "    if False:\n        raise ToolError(\n            f\"{spec.tool_id}: declares output files and no writable scope",
+      "rationale": "AUD-255: a contract names a file where nobody is asked whether the tool may write"
+    },
+    {
+      "name": "X71_a_scope_may_be_anywhere",
+      "path": "agent_substrate/tools.py",
+      "find": "        if not parts or parts[0].startswith(\"/\") or \"..\" in parts:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-255: a contract's scope is the whole workspace, or a place outside it"
+    },
+    {
+      "name": "X72_a_climb_is_covered",
+      "path": "agent_substrate/tools.py",
+      "find": "        return bool(parts) and \"..\" not in parts and any(\n",
+      "replace": "        return bool(parts) and any(\n",
+      "rationale": "AUD-255: d/../evidence is taken for a place beneath d"
+    },
+    {
+      "name": "X73_the_grant_is_not_asked_about_the_scope",
+      "path": "agent_substrate/execution.py",
+      "find": "tool_id=tool_id, paths=tuple(spec.writable_scope)))\n",
+      "replace": "tool_id=tool_id, paths=()))\n",
+      "rationale": "a tool writes a scope its capability does not cover"
     }
   ]
 }

@@ -899,6 +899,19 @@ class PolicyStore:
                     f"{req.get('action')!r} on {req.get('resource')!r}, but "
                     f"{doc.identity} decides {replayed_value!r}. A verdict "
                     "the rules do not produce did not come from them.")
+        # AND NOTHING ELSE (AUD-261). The fields above are what a decision
+        # does; its version and its reason are what a person is told of it.
+        # An ALLOW with "the owner said so" for a reason, or with a field the
+        # store never writes, was folded and explained as the policy's word.
+        written = replayed.to_record()
+        if rec != written:
+            odd = sorted(k for k in {*rec, *written}
+                         if k not in rec or k not in written
+                         or rec[k] != written[k])
+            raise PolicyError(
+                f"seq {ev.seq}: the record differs in {odd} from what "
+                f"{doc.identity} decides; a decision is recorded as the rules "
+                "give it")
 
     # ---- reads ---------------------------------------------------------
     def at_head(self) -> "PolicyStore":

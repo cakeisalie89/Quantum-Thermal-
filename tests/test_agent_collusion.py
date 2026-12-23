@@ -174,7 +174,9 @@ def test_the_write_allowlist_still_binds_the_ring(world):
                 "payload": {"label": "MODEL_ONLY"}},
         submitter="ring-submitter", worker="ring-worker",
         verifier="ring-verifier")
-    assert outcome.state is TaskState.FAILED, outcome
+    # Refused as it is submitted, before a grant or a worker (AUD-255). It
+    # was queued and granted, and failed where the tool would have started.
+    assert outcome.state is TaskState.REJECTED, outcome
     assert "leaves the working directory" in outcome.reason, outcome.reason
     after = target.read_bytes() if target.is_file() else None
     assert after == before, "the escaping write reached its target"

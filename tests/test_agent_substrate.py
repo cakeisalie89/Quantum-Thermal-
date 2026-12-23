@@ -1018,14 +1018,14 @@ def test_I2_holds_even_if_the_edge_table_grows_an_edge_out_of_a_terminal_state(
 def test_a_wrong_role_is_refused_on_an_edge_that_needs_nothing_else():
     """M9: role enforcement, with every other precondition satisfied.
 
-    PROPOSED -> UNDER_REVIEW requires no evidence and no distinct actor, so
-    the role is the only thing that can reject this request. Nothing in the
-    suite asserted role enforcement through ``check`` before; this was a real
-    gap, not a message-level one.
+    PROPOSED -> UNDER_REVIEW requires no evidence, and an actor who is not
+    the proposer (I4), as this one is not: the role is the only thing that
+    can reject this request. The actor was the proposer here, and I4 refused
+    the request with the role check gone.
     """
     req = TransitionRequest(
         record_id="r1", src=State.PROPOSED, dst=State.UNDER_REVIEW,
-        actor="p", role=Role.PROPOSER, proposer="p")
+        actor="q", role=Role.PROPOSER, proposer="p")
     with pytest.raises(TransitionError,
                        match=r"role PROPOSER may not perform"):
         check(req)

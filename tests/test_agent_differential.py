@@ -1030,6 +1030,37 @@ _TASK_MATRIX = [
                       _tr("alice", "VERIFIED", "QUEUED", "SCHEDULER")],
      "VERIFIED is terminal"),
 
+    ("cancelled-by-its-submitter",
+     [_tr("alice", "CREATED", "CANCELLED", "SUBMITTER")], None),
+    ("cancelled-by-another-submitter",
+     [_tr("mallory", "CREATED", "CANCELLED", "SUBMITTER")],
+     "'mallory' moves it as its submitter, and 'alice' submitted it"),
+    ("rejected-by-another-submitter",
+     [_tr("mallory", "CREATED", "REJECTED", "SUBMITTER")],
+     "'mallory' moves it as its submitter, and 'alice' submitted it"),
+    ("timed-out-by-its-holder",
+     _TO_EXECUTING + [_tr("worker", "EXECUTING", "TIMED_OUT", "WORKER")],
+     None),
+    ("timed-out-by-its-holder-after-the-lease",
+     [*_TO_EXECUTING[:2],
+      _tr("worker", "QUEUED", "LEASED", "WORKER",
+          lease={**_LEASE, "expires_after_seq": 4}),
+      _tr("worker", "LEASED", "EXECUTING", "WORKER", lease_id="L1"),
+      _tr("worker", "EXECUTING", "TIMED_OUT", "WORKER")], None),
+    ("timed-out-by-the-system",
+     _TO_EXECUTING + [_tr("system", "EXECUTING", "TIMED_OUT", "SYSTEM")],
+     None),
+    ("timed-out-by-another-worker",
+     _TO_EXECUTING + [_tr("mallory", "EXECUTING", "TIMED_OUT", "WORKER")],
+     "is held by 'worker', not 'mallory'"),
+    ("leased-by-the-scheduler-to-a-worker",
+     [*_TO_EXECUTING[:2],
+      _tr("alice", "QUEUED", "LEASED", "SCHEDULER", lease=_LEASE)], None),
+    ("leased-by-a-worker-to-another",
+     [*_TO_EXECUTING[:2],
+      _tr("mallory", "QUEUED", "LEASED", "WORKER", lease=_LEASE)],
+     "'mallory' takes it, in a lease held by 'worker'"),
+
     ("cancelling-running-work-is-allowed",
      _TO_EXECUTING + [_tr("alice", "EXECUTING", "CANCELLED", "SCHEDULER")],
      None),
@@ -1061,6 +1092,16 @@ def test_the_restated_task_rules_decide_each_case(
     else:
         assert any(expected in u for u in recon.unauthorized), (
             f"{case}: expected {expected!r}, got {recon.unauthorized}")
+    # and the projection the governed path decides by says the same
+    from agent_substrate.governed_tasks import GovernedTasks
+    live = GovernedTasks(root=tmp_path, log=log,
+                         evidence=EvidenceStore(tmp_path / "evidence"))
+    if expected is None:
+        assert live.projection().get("t1").state.value == \
+            recon.tasks["t1"]["state"]
+    else:
+        with pytest.raises(_tasks.TaskError):
+            live.projection()
 
 
 def test_a_lease_record_this_reader_cannot_read_is_reported(tmp_path):

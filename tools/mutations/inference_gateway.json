@@ -33,7 +33,7 @@
       "path": "agent_substrate/inference.py",
       "find": "        if req.model not in b.models:",
       "replace": "        if False:",
-      "rationale": "a budget priced for one model would pay for another at a price nobody set"
+      "rationale": "a model the budget does not name is not refused for it: the call ends in a KeyError at the price nobody set"
     },
     {
       "name": "IG5_per_request_bounds_ignored",
@@ -47,7 +47,7 @@
       "path": "agent_substrate/inference.py",
       "find": "        if req.context_manifest_digest not in self._contexts:\n            return (\"CONTEXT_UNKNOWN\"",
       "replace": "        if False:\n            return (\"CONTEXT_UNKNOWN\"",
-      "rationale": "a call whose context nobody recorded could not be reconstructed"
+      "rationale": "a call whose context nobody recorded is not refused for it, and ends in a KeyError"
     },
     {
       "name": "IG7_stale_policy_accepted",

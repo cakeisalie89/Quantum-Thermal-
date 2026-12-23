@@ -90,12 +90,14 @@ Each item says where it comes from and what happens without it.
 | environment | replaced | `Popen(env=...)` |
 
 **Kernel namespaces (D-2026-149).** Where the host allows unprivileged user
-namespaces, the tool also runs in its own user, PID and network namespaces,
-under `_ns_init.py`:
+namespaces, the tool also runs in its own user, PID, network and IPC
+namespaces, under `_ns_init.py`:
 
 * every process it starts dies with it, including any that called
   `setsid()`;
-* it can reach no network, not even the host's loopback.
+* it can reach no network, not even the host's loopback;
+* System V shared memory, semaphores and queues, and POSIX queues, are its
+  own: it finds none of the host's.
 
 Each run records what it got in `ExecutionResult.isolation`. **Check the
 host** before relying on it:
@@ -128,9 +130,10 @@ starts, can open only what the ruleset grants:
   working directory. Also anything the caller grants in
   `Limits.read_paths`.
 * **List:** the working directory.
-* **Write:** the tool's declared writable scope, the directory of each
-  output its contract names, `/dev/null`, and a temporary directory private
-  to the run. The executor sets `TMPDIR` to that directory.
+* **Write:** the tool's declared writable scope, `/dev/null`, and a temporary
+  directory private to the run. The executor sets `TMPDIR` to that directory.
+  A contract's outputs lie within its scope, so what a tool may write is what
+  its capability was asked about.
 
 Everything else is refused by the kernel when it is opened. That includes
 the host's configuration, other users' files, other mounts, and a symbolic
@@ -145,9 +148,28 @@ restricted only since Linux 6.2 (Landlock ABI 3). A file's mode, owner,
 times and extended attributes are restricted by no version: a tool can
 change them on any file its user owns.
 
+**Refused calls.** Three ways out are in no namespace, and Landlock
+restricts none of them: a Unix socket that is a file, a socket of a family no
+network namespace divides, and the kernel keyring that a child inherits from
+the process that started it. After Landlock the init has the kernel refuse
+the calls that use them, with a seccomp filter:
+
+* a socket of any family but IPv4, IPv6 and netlink;
+* a pair of Unix datagram sockets, each of which can send to any address;
+* `add_key`, `request_key` and `keyctl`;
+* `io_uring_setup`, since a ring makes sockets where no filter sees them.
+
+It then tries a Unix socket, such a pair, the keyring and a ring, and each has
+to be refused. A pair of connected stream sockets is allowed, which is what
+`asyncio` and `subprocess` use. A tool that needs a listening Unix socket of
+its own does not run confined: `multiprocessing.Manager` is one, and so is
+the `forkserver` start method. The filter names what it refuses and allows the
+rest, so it does not make the kernel's surface smaller.
+
 `Limits.confine` chooses what happens when confinement cannot be put in
 force: no namespaces, no Landlock, a kernel that does not restrict
-truncation, or a probe that opened.
+truncation, no seccomp, a machine other than x86_64 and aarch64, or a probe
+that succeeded.
 
 * `research` (the default) runs the tool and records it as unconfined, with
   the reason. Where only truncation is open, the record says that beside the
@@ -155,7 +177,7 @@ truncation, or a probe that opened.
 * `high_assurance` does not run the tool.
 
 Neither mode downgrades without saying so in
-`ExecutionResult.isolation["filesystem"]`. A deployment that relies on
+`ExecutionResult.isolation`, under `"filesystem"` and `"calls"`. A deployment that relies on
 confinement constructs its runner as
 `GovernedTasks(..., confine="high_assurance")`, and **checks the host**:
 
@@ -230,7 +252,7 @@ deployment policy.
 
 | Check | Row | What the deployment observes |
 |---|---|---|
-| `namespace_isolation` | RUN-2 | A tool run under `run_bounded` records user, PID and network namespaces in `ExecutionResult.isolation`. A descendant that calls `setsid()` dies with the run, and a connection to the host's loopback is refused. |
+| `namespace_isolation` | RUN-2 | A tool run under `run_bounded` records user, PID, network and IPC namespaces in `ExecutionResult.isolation`. A descendant that calls `setsid()` dies with the run, and a connection to the host's loopback is refused. |
 | `filesystem_confinement` | RUN-3 | `uv run python tools/confinement_probe.py`, run on the deployment host with the deployment's interpreter, reports `PASS`. It runs a tool in `high_assurance` mode and observes five things: a sentinel outside the granted paths is refused, directly and through a symbolic link; the host's configuration is refused; a write outside the declared scope is refused; and a write inside it lands. The runner the deployment uses is constructed with `confine="high_assurance"`. |
 | `resource_quotas` | RUN-4 | The deployment bounds a tool's memory, task count, disk and network bandwidth below the host's, through cgroups or the container runtime. |
 

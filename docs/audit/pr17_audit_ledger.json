@@ -118,18 +118,19 @@
     "AUD-210",
     "AUD-229",
     "AUD-234",
-    "AUD-245"
+    "AUD-245",
+    "AUD-267"
    ],
    "kind": "workflow",
-   "method": "read in full at b09a222 (blob 554aba0), all 832 lines: each job's steps, limits and rights against the tools they run; two messages said what their step does not do; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 554aba0), all 832 lines: each job's steps, limits and rights against the tools they run; two messages said what their step does not do; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 the floor on state transitions asked of the one target that makes them (AUD-267), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "9f9fc948a7c115837f8f3d552a831e2b7188b4f1",
+   "new_blob": "cc8830e299c7dbd5b081697a9474f0e2b470f0c4",
    "note": "",
    "old_blob": null,
    "path": ".github/workflows/agent-substrate.yml",
-   "reviewed_blob": "9f9fc948a7c115837f8f3d552a831e2b7188b4f1",
-   "sha256": "1bd720f52ca453c2ae6daac17ab76ba780851e75e715fe809938496382ad2e7c",
-   "size": 46249,
+   "reviewed_blob": "cc8830e299c7dbd5b081697a9474f0e2b470f0c4",
+   "sha256": "86de79ac0526f7486bb898ec9b55db055bc5420d8a54de3353b7f659215224b2",
+   "size": 46649,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -284,18 +285,23 @@
     "AUD-217",
     "AUD-219",
     "AUD-229",
-    "AUD-245"
+    "AUD-245",
+    "AUD-252",
+    "AUD-255",
+    "AUD-259",
+    "AUD-260",
+    "AUD-265"
    ],
    "kind": "documentation",
-   "method": "read in full as the pass before drafted it (blob 332f4b7), all 1,130 lines, and what that pass changed after (blob 8a932b9 at b09a222) as a diff: every statement beside the code and the records it names; six were stale and one list was cut in two; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full as the pass before drafted it (blob 332f4b7), all 1,130 lines, and what that pass changed after (blob 8a932b9 at b09a222) as a diff: every statement beside the code and the records it names; six were stale and one list was cut in two; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a tool's confinement and its write grant, and three more of what a replay did not ask (AUD-252 to AUD-256, AUD-258 to AUD-262, AUD-265, AUD-266), and the counts of its matrix, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "53501994245239b38bd64be04c29bbbf81641085",
+   "new_blob": "3301d5239a535e287e5f69816ddb6b5029200951",
    "note": "",
    "old_blob": null,
    "path": "AGENT_SUBSTRATE.md",
-   "reviewed_blob": "53501994245239b38bd64be04c29bbbf81641085",
-   "sha256": "32ed96b676b3f63d6e4a525c30d450565908596ff1eff6ee9d1446c1143436fc",
-   "size": 84091,
+   "reviewed_blob": "3301d5239a535e287e5f69816ddb6b5029200951",
+   "sha256": "937cbc0d594c09fbd93122ced7e88fafec7a4927ab7eab004cdda286a22a1872",
+   "size": 86663,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -374,18 +380,21 @@
    "change": "ADDED",
    "findings": [
     "AUD-192",
-    "AUD-215"
+    "AUD-215",
+    "AUD-252",
+    "AUD-253",
+    "AUD-254"
    ],
    "kind": "documentation",
-   "method": "read in full at 741e456 (blob fc9deac), all 270 lines: its modes against the Snakefile, the tools and the workflows; its dependencies against the locks and the reproducibility contract; its trust configuration against the release policy's loader and admit; its secrets against the executor and the workflows' id-token grants; its bounds against the executor's defaults; its container privileges against the Dockerfile and the container workflow; its monitoring and recovery against the store, the log and the authority inventory, where it named fixed finding T-2 as the list of the writers still outside the lock (AUD-192); its deployment evidence against tools/deployment_evidence.py and the readiness rows; the correction of section 8 written by the audit and reviewed as a diff; at 22b5f69 its account of the filesystem confinement read against what Landlock covers, and by which kernel; the truncation and what no version covers added by the audit and reviewed as a diff",
+   "method": "read in full at 741e456 (blob fc9deac), all 270 lines: its modes against the Snakefile, the tools and the workflows; its dependencies against the locks and the reproducibility contract; its trust configuration against the release policy's loader and admit; its secrets against the executor and the workflows' id-token grants; its bounds against the executor's defaults; its container privileges against the Dockerfile and the container workflow; its monitoring and recovery against the store, the log and the authority inventory, where it named fixed finding T-2 as the list of the writers still outside the lock (AUD-192); its deployment evidence against tools/deployment_evidence.py and the readiness rows; the correction of section 8 written by the audit and reviewed as a diff; at 22b5f69 its account of the filesystem confinement read against what Landlock covers, and by which kernel; the truncation and what no version covers added by the audit and reviewed as a diff; at 54a5a50 what the filter refuses, what it does not, and the namespaces a tool has (AUD-252 to AUD-254), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "d86854dee7f958c85788e270beb93c3f8f30c919",
+   "new_blob": "947a97429fc66005099880155573c9c577bbf23d",
    "note": "",
    "old_blob": null,
    "path": "DEPLOYMENT.md",
-   "reviewed_blob": "d86854dee7f958c85788e270beb93c3f8f30c919",
-   "sha256": "9d3ff6f5d2c50cf5d05298be04f3804730698e135b9015347fca867b1f1ab731",
-   "size": 14305,
+   "reviewed_blob": "947a97429fc66005099880155573c9c577bbf23d",
+   "sha256": "9af07d54f3c7dd85a9eec4bcef8fae5e9f4697ff2a5e7e2578db49a517bafb22",
+   "size": 15598,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -1304,18 +1313,20 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-215"
+    "AUD-215",
+    "AUD-252",
+    "AUD-253"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at cbc9bed: the argv forms, the status descriptor made non-inheritable before the fork, the child's signal defaults, Landlock through its three system calls (the ABI's access bits, the ruleset attribute, path-beneath rules, file-only rights, no_new_privs) and its proof by a probe the kernel refuses, high_assurance refusing and research reporting unconfined, the init's forwarding and reaping, and the exit or signal it reports; at 22b5f69 _landlock and its proof read again: the rights were taken from the kernel's version and the proof only opened a file; the correction written by the audit and reviewed as a diff",
+   "method": "every line read at cbc9bed: the argv forms, the status descriptor made non-inheritable before the fork, the child's signal defaults, Landlock through its three system calls (the ABI's access bits, the ruleset attribute, path-beneath rules, file-only rights, no_new_privs) and its proof by a probe the kernel refuses, high_assurance refusing and research reporting unconfined, the init's forwarding and reaping, and the exit or signal it reports; at 22b5f69 _landlock and its proof read again: the rights were taken from the kernel's version and the proof only opened a file; the correction written by the audit and reviewed as a diff; at 54a5a50 the filter that refuses the sockets no namespace holds and the caller's keyring, proven in the child (AUD-252, AUD-253); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "654471a79223b18b4ff4a44296758dac48eb29bc",
+   "new_blob": "f0d815e3d87f07f56e5ec895308bb56851bdca19",
    "note": "a probe the process could not read anyway would read as confined; the executor's probe is a file it has just written beside the run",
    "old_blob": null,
    "path": "agent_substrate/_ns_init.py",
-   "reviewed_blob": "654471a79223b18b4ff4a44296758dac48eb29bc",
-   "sha256": "b9763f441a4540cc3f65d47d9c45bd30ff1ec438dad48d92283b883c7943b81c",
-   "size": 10288,
+   "reviewed_blob": "f0d815e3d87f07f56e5ec895308bb56851bdca19",
+   "sha256": "8344f5d1478d7a89a3eee8cfc34c01892120ab15c3ddbfda6d620762e23202ca",
+   "size": 17377,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -1472,18 +1483,19 @@
     "AUD-178",
     "AUD-225",
     "AUD-229",
-    "AUD-245"
+    "AUD-245",
+    "AUD-265"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 0afa231: in this pass the module docstring, the errors and actions, _normalise_scope, Capability (body, digest, covers_path, attenuation_of), Request, CapabilitySet.check and _check_chain, issue, capability_from_record and digest_is_consistent; earlier, at the same blob, CapabilityLedger in full -- load, apply, _authorize_mint, _authorize_revoke, root_issuer, in_force, issuer_of, anoint, issue, delegate and revoke; the audit's AUD-014 change written and reviewed as a diff. AUD-039 found there: issue() converted a record's issued_wall_time with float(), and raised on an integer no float holds or a string. Its correction written and reviewed as a diff, with X64 and X65 killed; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA2 killed; at fe3f9c3 (blob dd4c6b2) the capability ledger read again, lines 576 to 1037 (the projection, in_force, anoint, issue, delegate and revoke), and CapabilitySet.check, for what a writer behind the log decides: AUD-095 found in delegate(); its correction written and reviewed as a diff, and every mutation entry on the module run; at c7c1851 (blob b85e32d) _normalise_scope, issue, capability_from_record and covers_path read again: AUD-177 and AUD-178 found in _normalise_scope, which iterated a scope of any type; its correction written by the audit and reviewed as a diff; at de82206 a first grant judged in full before the root it needs is written (AUD-225); apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), so issue() no longer asks who may mint a second time, by the audit and reviewed as a diff; at b09a222 issuer_of()'s account of who may issue (AUD-245); read whole again, by the audit and reviewed as a diff",
+   "method": "every line read at 0afa231: in this pass the module docstring, the errors and actions, _normalise_scope, Capability (body, digest, covers_path, attenuation_of), Request, CapabilitySet.check and _check_chain, issue, capability_from_record and digest_is_consistent; earlier, at the same blob, CapabilityLedger in full -- load, apply, _authorize_mint, _authorize_revoke, root_issuer, in_force, issuer_of, anoint, issue, delegate and revoke; the audit's AUD-014 change written and reviewed as a diff. AUD-039 found there: issue() converted a record's issued_wall_time with float(), and raised on an integer no float holds or a string. Its correction written and reviewed as a diff, with X64 and X65 killed; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA2 killed; at fe3f9c3 (blob dd4c6b2) the capability ledger read again, lines 576 to 1037 (the projection, in_force, anoint, issue, delegate and revoke), and CapabilitySet.check, for what a writer behind the log decides: AUD-095 found in delegate(); its correction written and reviewed as a diff, and every mutation entry on the module run; at c7c1851 (blob b85e32d) _normalise_scope, issue, capability_from_record and covers_path read again: AUD-177 and AUD-178 found in _normalise_scope, which iterated a scope of any type; its correction written by the audit and reviewed as a diff; at de82206 a first grant judged in full before the root it needs is written (AUD-225); apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), so issue() no longer asks who may mint a second time, by the audit and reviewed as a diff; at b09a222 issuer_of()'s account of who may issue (AUD-245); read whole again, by the audit and reviewed as a diff; at 54a5a50 grant_in_force(): a grant and all it stands on (AUD-265), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "56ef81d217f8917140b3ba86cfb6a2be02cba83a",
+   "new_blob": "a776b4f621e4026ccf636c2265e3710bcbc92966",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/capability.py",
-   "reviewed_blob": "56ef81d217f8917140b3ba86cfb6a2be02cba83a",
-   "sha256": "a930bc5f84c609842d9766ea2ddb19b352042ddba4c7c94e397de0945a97f8b0",
-   "size": 51770,
+   "reviewed_blob": "a776b4f621e4026ccf636c2265e3710bcbc92966",
+   "sha256": "45842456dc5601e330fbbb55747d79502f816ae339e1d830b04e458cf0ccee89",
+   "size": 52313,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -1639,18 +1651,22 @@
    "findings": [
     "AUD-215",
     "AUD-219",
-    "AUD-245"
+    "AUD-245",
+    "AUD-252",
+    "AUD-254",
+    "AUD-255",
+    "AUD-256"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at cbc9bed, in five parts: outcomes and their sets, the confinement policy, limits and rlimits, the namespace probe, the group kill, inventories and undeclared writes, output collection, scope locks, the bounded run and its status pipe (with _ns_init.py lines 168-216: the descriptor is non-inheritable before the fork and closes at exec), and Executor.run; the D-2026-194 change written and reviewed as a diff: _LOADER_QUERY, three files granted read and execute in confinement_policy and its docstring, with FC15 killed under an interpreter in /usr and under one outside it, and FC11 re-anchored to the same intent as the change moved its line; at 741e456 the default bounds, the replaced environment, the namespaces' --kill-child and TMPDIR read again against DEPLOYMENT.md section 5; at 22b5f69 _apply_limits, run_bounded, scopes_held and the record of a run's filesystem read again: the child was in a session of its own and outlived its supervisor, while the lock on its scope did not; the corrections written by the audit and reviewed as a diff; at b09a222 the reason of a tool that was killed names the bound that kills (AUD-245), by the audit and reviewed as a diff",
+   "method": "every line read at cbc9bed, in five parts: outcomes and their sets, the confinement policy, limits and rlimits, the namespace probe, the group kill, inventories and undeclared writes, output collection, scope locks, the bounded run and its status pipe (with _ns_init.py lines 168-216: the descriptor is non-inheritable before the fork and closes at exec), and Executor.run; the D-2026-194 change written and reviewed as a diff: _LOADER_QUERY, three files granted read and execute in confinement_policy and its docstring, with FC15 killed under an interpreter in /usr and under one outside it, and FC11 re-anchored to the same intent as the change moved its line; at 741e456 the default bounds, the replaced environment, the namespaces' --kill-child and TMPDIR read again against DEPLOYMENT.md section 5; at 22b5f69 _apply_limits, run_bounded, scopes_held and the record of a run's filesystem read again: the child was in a session of its own and outlived its supervisor, while the lock on its scope did not; the corrections written by the audit and reviewed as a diff; at b09a222 the reason of a tool that was killed names the bound that kills (AUD-245), by the audit and reviewed as a diff; at 54a5a50 the IPC namespace and the record of the filter (AUD-252, AUD-254), a write grant that is the scope (AUD-255) and an inventory that asks what the tool cannot set (AUD-256); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "02ad742ac7f83a389dbadbabefa8d81303b0e912",
+   "new_blob": "d2ac8eca4de10c4f2b16cfa72bb6f218b3cb19b3",
    "note": "P3, by reading: _collect_outputs resolves, stats, then opens a declared output, so a process outliving the tool (only without a PID namespace) could swap a path component between them; Executor.run(write_paths=...) checks the capability against narrowed paths while the run is confined to the spec's scope, and no caller passes write_paths",
    "old_blob": null,
    "path": "agent_substrate/execution.py",
-   "reviewed_blob": "02ad742ac7f83a389dbadbabefa8d81303b0e912",
-   "sha256": "ba766b2c5b0c2e33d7da1944aa226b155eb5193690cb7553b802b77024621ea2",
-   "size": 61930,
+   "reviewed_blob": "d2ac8eca4de10c4f2b16cfa72bb6f218b3cb19b3",
+   "sha256": "8a90f03fac6e3a65a00b2d37f54d9996eb8dea6280f1971639b2e9530f2d861e",
+   "size": 63163,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -1709,18 +1725,21 @@
     "AUD-092",
     "AUD-201",
     "AUD-204",
-    "AUD-219"
+    "AUD-219",
+    "AUD-255",
+    "AUD-257",
+    "AUD-259"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at c82541e (blob 0c62f69), beside the second reader's task replay: the module docstring, the action names, OWNED and the registry roles, governed_policy, _terminate_group, tool_argv, governed_registry, the errors and GovernedRun; the runner's constructor, _bootstrap, _head_seq, _verified_events, projection and every branch of _project, _check_compensation_answerer, run, _admit, _attempt, _settle, _resume, _recorded_attempt, _settle_recorded, run_graph, compensate, the compensation and re-verification capabilities, _supervisor_paths, _argv, _tool_of, recover, sweep_orphans, awaiting_verification, _execution_record, _report_duplicate, _artifacts_of, _tool_environment, _build_context, _role_refusal, _require_role, _move, _projection_at_head, invalidate, _capture, _check_declared_outputs, _reexecute_and_compare and _verify_artifacts. Earlier, read: the constructor, _bootstrap, _head_seq, projection() and _project's create, transition and execution branches, _projection_at_head, _move, the task-create and execution writes in run(), and the after-move path; profiled with tools/work_counts.py; the AUD-011 role checks written and reviewed as a diff (session 4); not read: the verification and compensation paths; the binding to its log's role registry (roles.enforced, AUD-020) reviewed as a diff; the hand-over of its log's roots to the separate process (AUD-023) written and reviewed as a diff, with SG7 and the repaired S9 killed; Stage 5: recover() and the orphan path's use of liveness read (AUD-030); the AUD-062 change (CAPTURER named, _capture writing under it, and _artifacts_of answering a duplicate with the runner's capture while the task executes) written and reviewed as a diff, with SR7 killed. AUD-072 and AUD-073 found there and AUD-075 measured; their corrections, and the comment on the control plane's roles, written and reviewed as a diff, with TP1 to TP8 killed; at bd1a43a (blob 907c546) the run's context read again, and its memory read caught up first (AUD-092), written and reviewed as a diff; at a808e18 compensate whole and the projection of a compensation's authorization and of an executor's claim read again: an authorization citing no escalation the directory holds was passed over (AUD-204), and compensate acted on the directory's word alone (AUD-201); the correction written by the audit and reviewed as a diff; at 22b5f69 recover, sweep_orphans, _terminate_group and the resumption of a submission read again: the sweep had no caller, and the identity it needs is recorded once the child has ended; it and what it called removed by the audit, reviewed as a diff",
+   "method": "every line read at c82541e (blob 0c62f69), beside the second reader's task replay: the module docstring, the action names, OWNED and the registry roles, governed_policy, _terminate_group, tool_argv, governed_registry, the errors and GovernedRun; the runner's constructor, _bootstrap, _head_seq, _verified_events, projection and every branch of _project, _check_compensation_answerer, run, _admit, _attempt, _settle, _resume, _recorded_attempt, _settle_recorded, run_graph, compensate, the compensation and re-verification capabilities, _supervisor_paths, _argv, _tool_of, recover, sweep_orphans, awaiting_verification, _execution_record, _report_duplicate, _artifacts_of, _tool_environment, _build_context, _role_refusal, _require_role, _move, _projection_at_head, invalidate, _capture, _check_declared_outputs, _reexecute_and_compare and _verify_artifacts. Earlier, read: the constructor, _bootstrap, _head_seq, projection() and _project's create, transition and execution branches, _projection_at_head, _move, the task-create and execution writes in run(), and the after-move path; profiled with tools/work_counts.py; the AUD-011 role checks written and reviewed as a diff (session 4); not read: the verification and compensation paths; the binding to its log's role registry (roles.enforced, AUD-020) reviewed as a diff; the hand-over of its log's roots to the separate process (AUD-023) written and reviewed as a diff, with SG7 and the repaired S9 killed; Stage 5: recover() and the orphan path's use of liveness read (AUD-030); the AUD-062 change (CAPTURER named, _capture writing under it, and _artifacts_of answering a duplicate with the runner's capture while the task executes) written and reviewed as a diff, with SR7 killed. AUD-072 and AUD-073 found there and AUD-075 measured; their corrections, and the comment on the control plane's roles, written and reviewed as a diff, with TP1 to TP8 killed; at bd1a43a (blob 907c546) the run's context read again, and its memory read caught up first (AUD-092), written and reviewed as a diff; at a808e18 compensate whole and the projection of a compensation's authorization and of an executor's claim read again: an authorization citing no escalation the directory holds was passed over (AUD-204), and compensate acted on the directory's word alone (AUD-201); the correction written by the audit and reviewed as a diff; at 22b5f69 recover, sweep_orphans, _terminate_group and the resumption of a submission read again: the sweep had no caller, and the identity it needs is recorded once the child has ended; it and what it called removed by the audit, reviewed as a diff; at 54a5a50 where a run's outputs go asked before the task is queued and where the directory is made (AUD-255), what cannot be captured (AUD-257), whose lease a record grants (AUD-259); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "cb90f7a5a4705197e1f4f343b934376898451b52",
+   "new_blob": "6e4b63d31760943610aa5515f886924beaacba42",
    "note": "which principal makes a SCHEDULER or SYSTEM move is asked of no registry, by stated design, and is the owner's to decide (AUD-075); _execution_record answers with a task's last execution record, which on any history the projection accepts is the lease holder's (the progress record, fifteenth pass)",
    "old_blob": null,
    "path": "agent_substrate/governed_tasks.py",
-   "reviewed_blob": "cb90f7a5a4705197e1f4f343b934376898451b52",
-   "sha256": "9016f0dee66df2347486f814652b19d83dadd9b6a97026261940bad94e405c5b",
-   "size": 151109,
+   "reviewed_blob": "6e4b63d31760943610aa5515f886924beaacba42",
+   "sha256": "d4ca483a1c9241bc5d23f0f6060567848c8116de4dab09dcdca8dbf3e40aeaf4",
+   "size": 153925,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -1750,7 +1769,7 @@
     "AUD-229"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 0afa231: request and scope identity, binding_from_record (the owner from the event's actor, a payload naming another refused, a digest required, bound_seq read and checked), apply (identity before position: a byte-identical retry accepted, a rebinding refused, a new binding's position its own), load, catch_up with its anchor and its require_extends, lookup, and bind deciding under the writer lock after catching up; at de82206 apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), by the audit and reviewed as a diff",
+   "method": "every line read at 0afa231: request and scope identity, binding_from_record (the owner from the event's actor, a payload naming another refused, a digest required, bound_seq read and checked), apply (identity before position: a byte-identical retry accepted, a rebinding refused, a new binding's position its own), load, catch_up with its anchor and its require_extends, lookup, and bind deciding under the writer lock after catching up; at de82206 apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), by the audit and reviewed as a diff; read whole a second time at 54a5a50, for what its decisions do not ask: nothing to correct",
    "mode": "100644",
    "new_blob": "a5c353a22cc1fd0a21c183922bf0a2f833240b10",
    "note": "",
@@ -1857,18 +1876,19 @@
     "AUD-091",
     "AUD-092",
     "AUD-224",
-    "AUD-229"
+    "AUD-229",
+    "AUD-262"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 0afa231: in this pass the module docstring, the bounds, the statuses and their edges, the authors' own moves, MemoryEntry and entry_from_record, the store's constructor, apply in full (the write rule and the status rule), live_bytes and the total bound, recall, the reads, remember, summarize, _set_status, retract, supersede, invalidate_source, the hit and the evidence refusal; earlier, at the same blob, load, every catch-up path and _append_decided. AUD-043, AUD-044 and AUD-045 found there and registered open, each a change to both readers; the corrections of AUD-043 to AUD-046 written and reviewed as a diff: _check_record_types, the write's status, _move_refusal and _rests_on_invalidated on both paths, memory.invalidate written once before its cascade and folded, the unknown-action refusal, with Y23 to Y38 killed and Y33 and Y34 re-anchored to the same intent as the change moved their lines; read in full again at bd1a43a (blob 65fae23), all 917 lines, for Wave B's memory lifecycle: AUD-089 found in birth and the cascade, AUD-091 in the withdrawals, and the docstring's claim on imports bears on AUD-090; the corrections (one rule of birth, one cascade for an invalidation and a stale birth, the withdrawals' catch-up, and catch_up() for a reader, AUD-092) written and reviewed as a diff, and the spec run whole; at de82206 a source that reads as a digest in either case is resolved (AUD-224); apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), by the audit and reviewed as a diff",
+   "method": "every line read at 0afa231: in this pass the module docstring, the bounds, the statuses and their edges, the authors' own moves, MemoryEntry and entry_from_record, the store's constructor, apply in full (the write rule and the status rule), live_bytes and the total bound, recall, the reads, remember, summarize, _set_status, retract, supersede, invalidate_source, the hit and the evidence refusal; earlier, at the same blob, load, every catch-up path and _append_decided. AUD-043, AUD-044 and AUD-045 found there and registered open, each a change to both readers; the corrections of AUD-043 to AUD-046 written and reviewed as a diff: _check_record_types, the write's status, _move_refusal and _rests_on_invalidated on both paths, memory.invalidate written once before its cascade and folded, the unknown-action refusal, with Y23 to Y38 killed and Y33 and Y34 re-anchored to the same intent as the change moved their lines; read in full again at bd1a43a (blob 65fae23), all 917 lines, for Wave B's memory lifecycle: AUD-089 found in birth and the cascade, AUD-091 in the withdrawals, and the docstring's claim on imports bears on AUD-090; the corrections (one rule of birth, one cascade for an invalidation and a stale birth, the withdrawals' catch-up, and catch_up() for a reader, AUD-092) written and reviewed as a diff, and the spec run whole; at de82206 a source that reads as a digest in either case is resolved (AUD-224); apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), by the audit and reviewed as a diff; at 54a5a50 the bounds on an entry asked of every replay (AUD-262); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "1ca0dbdfcd4e14931e4a6ec17eb725ea192eae21",
+   "new_blob": "fdf6b57e42ae6aedb5790579112edfdff08137b3",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/memory.py",
-   "reviewed_blob": "1ca0dbdfcd4e14931e4a6ec17eb725ea192eae21",
-   "sha256": "2715e491f3e8e53b15ef8bf00713f5759695ae56a6eda65fa823dd20cd2cfa53",
-   "size": 46381,
+   "reviewed_blob": "fdf6b57e42ae6aedb5790579112edfdff08137b3",
+   "sha256": "818d7cbe376f1fb8b0622ec00b9d03a9da87fce0fe328cd8b7f139ef066d18a8",
+   "size": 47381,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -1942,18 +1962,19 @@
     "AUD-096",
     "AUD-180",
     "AUD-186",
-    "AUD-229"
+    "AUD-229",
+    "AUD-261"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 0afa231: in this pass the module docstring, the rule language (_match_field, PolicyRequest, Rule and its matching, _hit, _obligations, rule), PolicyDocument and its deny-overrides evaluation, document and document_from_record, Decision with its discharge, digest and receipt, the store's constructor, the rest of _recheck_decision, the in-force lookups, evaluate and decide_and_record; earlier, at the same blob, load, every catch-up path, apply in full, _recheck_withdrawal, the head of _recheck_decision, publish and withdraw, with the audit's AUD-015, AUD-011 and AUD-020 changes reviewed as diffs. AUD-039 found there: document() converted a record's not_after with float(), and raised on an integer no float holds. Its correction written and reviewed as a diff, with P31 killed; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA4 killed; at fe3f9c3 (blob 528cca4) the policy store read again, lines 630 to 1054 (load, the fold, apply and its two re-checks, the reads and the writes), with the rule evaluation and the decision record, for what a writer behind the log decides and what a position not yet read is answered with: AUD-096 found in in_force_at; its correction written and reviewed as a diff, and agent_policy run whole; at 3a65b2c (blob 882ef2c) _match_field, _obligations, document_from_record and the store's replay of a publication read again: AUD-180 found in the two list readers, which read a dict as its keys; the correction written by the audit and reviewed as a diff; at fc55ecd (blob c5a52ff) PolicyStore.apply's replay of a publication and _recheck_decision read again against the form publish() writes: AUD-186 found there, a document held to the digest of its parse and not to its record's; the correction written by the audit and reviewed as a diff; at de82206 apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), by the audit and reviewed as a diff",
+   "method": "every line read at 0afa231: in this pass the module docstring, the rule language (_match_field, PolicyRequest, Rule and its matching, _hit, _obligations, rule), PolicyDocument and its deny-overrides evaluation, document and document_from_record, Decision with its discharge, digest and receipt, the store's constructor, the rest of _recheck_decision, the in-force lookups, evaluate and decide_and_record; earlier, at the same blob, load, every catch-up path, apply in full, _recheck_withdrawal, the head of _recheck_decision, publish and withdraw, with the audit's AUD-015, AUD-011 and AUD-020 changes reviewed as diffs. AUD-039 found there: document() converted a record's not_after with float(), and raised on an integer no float holds. Its correction written and reviewed as a diff, with P31 killed; the AUD-054 change (the fold asks actions.unknown_refusal where it skipped an action) written and reviewed as a diff, with UA4 killed; at fe3f9c3 (blob 528cca4) the policy store read again, lines 630 to 1054 (load, the fold, apply and its two re-checks, the reads and the writes), with the rule evaluation and the decision record, for what a writer behind the log decides and what a position not yet read is answered with: AUD-096 found in in_force_at; its correction written and reviewed as a diff, and agent_policy run whole; at 3a65b2c (blob 882ef2c) _match_field, _obligations, document_from_record and the store's replay of a publication read again: AUD-180 found in the two list readers, which read a dict as its keys; the correction written by the audit and reviewed as a diff; at fc55ecd (blob c5a52ff) PolicyStore.apply's replay of a publication and _recheck_decision read again against the form publish() writes: AUD-186 found there, a document held to the digest of its parse and not to its record's; the correction written by the audit and reviewed as a diff; at de82206 apply() judges a record without folding it, and the append asks it before the record's bytes are written (AUD-229), by the audit and reviewed as a diff; at 54a5a50 a decision compared whole with what the rules give (AUD-261); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "acca5e1825d81d91e4db73440ee54715fd6cfc57",
+   "new_blob": "ae9a06b76f8cacc619f77a7395e167130d79aac8",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/policy.py",
-   "reviewed_blob": "acca5e1825d81d91e4db73440ee54715fd6cfc57",
-   "sha256": "ed17b4618ac67c48f4c1df519023ab8b4aaacdb0d0e1740dea61a898cba52e26",
-   "size": 50571,
+   "reviewed_blob": "ae9a06b76f8cacc619f77a7395e167130d79aac8",
+   "sha256": "fe94d244aedcda1d800c0c4a0bc455a7f359a4dbac6a595f3fa9a93273237100",
+   "size": 51317,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -2058,18 +2079,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-109"
+    "AUD-109",
+    "AUD-258"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at cbc9bed, with capability.covers_path and the scope normalization it relies on: default deny, the path refused as a traversal before the capability is asked, the scope namespaced by root and matched by component, every refusal recorded, and the grant asked again under the writer lock before an allowed read is recorded and its bytes returned; at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob 4e74e15) the decided record of a read (_record_read) and _grants read again beside the second reader's file.read: AUD-109 found; the read judged at head_seq + 1, written and reviewed as a diff, and every entry on the module in every spec run",
+   "method": "every line read at cbc9bed, with capability.covers_path and the scope normalization it relies on: default deny, the path refused as a traversal before the capability is asked, the scope namespaced by root and matched by component, every refusal recorded, and the grant asked again under the writer lock before an allowed read is recorded and its bytes returned; at 6fe307d02dd92b7506d881f0c28b08eb4f30f95e (blob 4e74e15) the decided record of a read (_record_read) and _grants read again beside the second reader's file.read: AUD-109 found; the read judged at head_seq + 1, written and reviewed as a diff, and every entry on the module in every spec run; at 54a5a50 a request that names another root than its reader's (AUD-258); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "55800e7c069d184574735f46154711172fca18d5",
+   "new_blob": "e1fefc8430517dd928929b5e54148ff043f613f2",
    "note": "",
    "old_blob": null,
    "path": "agent_substrate/readpath.py",
-   "reviewed_blob": "55800e7c069d184574735f46154711172fca18d5",
-   "sha256": "b4827567ee394985cdcd92633298682e1f065c83f449dab502bd4415145880b2",
-   "size": 11025,
+   "reviewed_blob": "e1fefc8430517dd928929b5e54148ff043f613f2",
+   "sha256": "a96288594f7055d99f3e9aee81be348e0dfed683854afbf2f33bc21d87156d8d",
+   "size": 11625,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -2133,18 +2155,22 @@
     "AUD-217",
     "AUD-232",
     "AUD-235",
-    "AUD-245"
+    "AUD-245",
+    "AUD-259",
+    "AUD-261",
+    "AUD-262",
+    "AUD-265"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 0278dcf, all 5,347, blob f196fde9: the module docstring and the restated authority, task, lease and scientific-admission rules (_create_refusal, _auth_refusal, _task_refusal, _parse_lease, _sci_fetch, _sci_invariants_hold, _sci_number, _sci_agreement_ok, _sci_content, _sci_task_producers, _sci_admission), the role restatement, Reconstruction and canonical_ids, the security profile and GOVERNED restatements, _bound_promotion_refusal, _never_raising, reconstruct, TaskReconstruction and reconstruct_tasks, SubsystemReconstruction and reconstruct_subsystems, every subsystem rule (messages, reads, egress, secrets, jobs and leases, priority, policy publish, withdraw and decision, capabilities, agents, escalations, checkpoints, claims, compensations, memory, grants, services, context, proposals, inference budgets, reservations, dispatch and results, research objectives, hypotheses, freshness, observations, status and steps), the comparisons and bindings, and the decision proof (_Prefix, _at, _PrefixAuthenticator, _prefix_roots, _resolves, _policy_in_force, _proposal_chain, _execution, derive_decision_proof, _record_proof, _research_proof, _differences, _conditions, verify_decision_proof); earlier, in part: read: the authority edge restatement and _auth_refusal, the record.transition and record.depend replay, the create rule, the canonical() computation, the security-profile restatement and the authentication verdict (AUD-012 written and reviewed as a diff), the policy-binding fold, _bound_promotion_refusal, _sub_policy_publish and _sub_policy_withdraw (AUD-015 written and reviewed as a diff), the reconstruct_tasks loop and the reconstruct_subsystems dispatch (session 4); the AUD-011/AUD-017 role restatement (_roles_read, _role_refusal, _role_delegation_refusal, _role_fold) and its use in all three entry points written and reviewed as a diff; not read: scientific-admission reconstruction but for its content rule (AUD-025, below), and the subsystem rules other than the policy, grant and role ones; the GOVERNED restatement (_profile_declared, _governed_problem and its use in reconstruct, reconstruct_tasks and reconstruct_subsystems, AUD-020) written and reviewed as a diff, with GH10-GH13 killed; the decision proof's roots (_PrefixAuthenticator, _prefix_roots, and their use in derive_decision_proof, _record_proof, _research_proof and verify_decision_proof, AUD-023) written and reviewed as a diff, with SG15, SG16 and the repaired FR39 killed; the decision proof's prefix carrying the history's roots (_Prefix's authenticator and roles, and _at handing them, AUD-023 completed) written and reviewed as a diff, with GR1 and the twice-repaired FR39 killed; Stage 5: the research observation and status restatement (_sub_research_status) and the decision proof's evidence test (_resolves, as _record_proof and _research_proof use it) read, the AUD-028 restatement and the AUD-029 digest test written and reviewed as diffs, with RR10 and S18 killed; AUD-025: the scientific-admission content restatement -- the policies and field sets, _sci_number, _sci_agreement_ok and _sci_content(policy), as _sci_admission asks them, the number test typed as a TypeGuard for the type check -- written and reviewed as a diff, with RX10 to RX22 killed and RX8 and RX16 killed again by the tests their survival called for; the number test restated without the math module, which the reader's import allow-list does not hold, refusing an integer no float holds rather than raising OverflowError, written and reviewed as a diff, with RX23 and RX24 killed and RX21 repaired to the same intent; the second reader's memory restatement for AUD-043 to AUD-046 written and reviewed as a diff: _sub_memory_write with _memory_field_types and the born-STALE rule, _sub_memory_status with the replacement, source and premise rules, _sub_memory_invalidate, and the dispatch's note for an action no module writes, and a status of the wrong type noted where it raised TypeError, with MT18 to MT28 killed; the AUD-047 change written and reviewed as a diff: _never_raising, the three readers' loop tops and _profile_declared, with R113 to R129 killed. The three readers' dispatches were also swept with one payload value replaced at a time, which is a test of them and not a reading; the AUD-056 change (the second reader's verdict decides nothing on a resolution below zero) written and reviewed as a diff, with NB5 killed; the AUD-059 change (the second reader restates who may contract a host, and one host, one contract, in its fold of network.service and _sub_hosts_overlap) written and reviewed as a diff, with NP9 to NP11 killed; the AUD-062 to AUD-067 changes written and reviewed as a diff -- the capture rule in the task replay and the decision proof's _execution (AUD-062), _attested and the authenticator given to the task and subsystem replays, the admission's task view and the research proof (AUD-063), the HUMAN registration rule (AUD-064), the refusal of a move from a state the replay does not have, in both machines (AUD-065), the integer policy version (AUD-066) and _sub_chain_problem (AUD-067) -- with SR1 to SR20 killed and D9 and RV10 re-anchored to the same intent; the check that a capture preceded its task's verdict, which the task replay's capture rule implies, removed from _sci_task_producers, and the prefix view's unread copy of the roots removed from _Prefix and _at, written and reviewed as a diff, with RX5 re-anchored on the capture rule and GR1 on the proof's hand-off of the roots, both killed, and SR13 and FR39 following the call; the AUD-068 to AUD-070 changes written and reviewed as a diff -- the scheduler rules restated in _sub_enqueue (a priority's form and bounds, citations and resource needs, the enqueue's lease end and what a job waits on, with _job_can_still_succeed derived from _JOB_EDGES), _sub_job_transition and _sub_lease_renew (the bound on one grant of possession) and _sub_priority -- with SK19 to SK26 and SK31 to SK36 killed; the AUD-074 change written and reviewed as a diff -- reconstruct_tasks notes a task record whose payload names no task_id, and a create naming no tool or no inputs digest, and folds neither -- with TP9 and TP10 killed; _TASK_ROLE_BEHIND, which leaves SCHEDULER and SYSTEM to no grant, measured agreeing with the primary (AUD-075); the AUD-086 change, the context manifest's form and rules restated (_ctx_count, _ctx_rows_held, _ctx_summaries_held, _ctx_manifest_held) and asked in _sub_context, written and reviewed as a diff, with MX2 to MX15 killed and the readers agreeing on the table's 2,772 records; at bd1a43a (blob 0361320) the memory section (_sub_memory_write to the status rule) read again, and its birth rule restated on the store's one rule (AUD-089), written and reviewed as a diff; at 82ebae2 (blob 8ef1b0d) the replay of the authority records read again beside the store's fold (_create_refusal, _auth_refusal, _bound_promotion_refusal, and reconstruct's binding, policy and record branches), with compare(): AUD-101 found in the fold of a move and in compare(); its correction written and reviewed as a diff, and every entry on the module in every spec run; at 918e25f (blob a00c7d2) the replay of the idempotency bindings (_replay_binding) and compare_bindings read again beside IdempotencyLedger.apply and binding_from_record: AUD-103 found in both; its correction written and reviewed as a diff, and every entry on the module in every spec run; at 8536473a16bcfc6dd368101725d71659be19ea0a (blob 4afcb1d) the replay of a proposal receipt (_sub_proposal, _sub_proposal_inference) and its restated envelope read again beside the ingress's parse and fold: AUD-104 and AUD-105 found; their correction -- the receipt's keys and authority, nothing held that is reported, and every rule of the parse restated in _prop_unreadable, _prop_request, _prop_walk and _prop_credential, without the regular expressions the reader's import allow-list does not hold -- written and reviewed as a diff, and every entry on the module in every spec run; at 29aff0ba2a29ec433f1967c057c499d8e2fccdf2 (blob e0f345c) the replay of an egress or secret grant (_sub_grant) and the dispatch to it read again beside both stores' folds: AUD-106 found, and AUD-107; AUD-106's correction -- the body's digest, the id from the body, identity before position, a position an int -- written and reviewed as a diff, and every entry on the module in every spec run; at cdc047c0021834b554196a0a192324c224c74bc8 (blob feb2465) the grant replay (_sub_grant) read again beside both stores' grant_from_record and grant(): AUD-107's correction -- _grant_unreadable and its helpers, each store's parse and the form its issue() writes restated, IP literals and paths without ipaddress or pathlib -- written and reviewed as a diff, and every entry on the module in every spec run; at 3b5de26 (blob 10c4e1c) reconstruct_subsystems' fold of record events, reconstruct()'s creates, transitions and authentication, and _sub_research read again beside the research ledger: AUD-111 found; a record's state taken only from the record events reconstruct() takes, written and reviewed as a diff, and every entry on the module in every spec run; at d1786f7 (blob d595729) the gateway's second reading, from its constants to _sub_inference_result, with _sub_context, the root's rule, _is_digest and _never_raising, read again beside the gateway's parse: AUD-114 found; the budget's and the request's parse and the gateway's name rule restated, and an OK answer's response held to a digest, written and reviewed as a diff, and every entry on the module in every spec run; at 6009696 (blob 699415c) the role restatement read again beside roles.RoleView for the role delegations' Wave B search -- its constants, _role_seq, _role_entry_ok, _roles_read, _role_lapse, _role_delegation_lapse, _role_covers, _role_delegation_refusal and _role_fold, _governed_problem, and the registry reads and role folds of reconstruct, reconstruct_tasks and reconstruct_subsystems: AUD-117 found; the names, the scope's bounds, the revocation's fields and the key holders restated, and role_delegations reported, written and reviewed as a diff, and every entry on the module in every spec run; at c7c1851 (blob 01330b5) _sub_capability_issue and _sub_covers read again, against the ledger's _normalise_scope: AUD-178 and AUD-179 found there, the scope taken as tuple() of the record and none of the ledger's rules restated; the correction (_sub_scope) written by the audit and reviewed as a diff; at 3a65b2c (blob 3427ca3) the escalation raised, _sub_message, _sub_service and _sub_policy_publish read again, against the stores: AUD-181 and AUD-183 found there; the corrections (the option and recipient checks, the hosts check, _sub_rules_problem) written by the audit and reviewed as a diff; at 76b5e8f (blob f79152a) _create_refusal and the record.create, record.transition and record.depend branches read again, against the store: AUD-184 and AUD-185 found there; the restatements (an id, a kind and a policy at a create, a move's policy and stale reason, a key, a self-dependency) written by the audit and reviewed as a diff; at fc55ecd (blob 778d604) _sub_policy_publish, _sub_policy_decision, _sub_policy_verdict and _sub_service read again, against the stores: AUD-187 found there; the restatements (a publication's, a contract's and a decision's digest, a decision's request, its subject and action) written by the audit and reviewed as a diff; at b3f3568 the restated learned refusal in the second reader, read again against NEURAL_SUBSTRATE.md; at 3fc6d58 the second reader's restatements of the withdrawn budget, the step's number and the moves from STALE, read against the mutations that remove them: there was none (AUD-199); at a808e18 the second reader's rules for an escalation, an egress request, its result and a service's budget read again, with the task replay's account of a job's close: a request was asked only that its grant was in force (AUD-202), closed_by was compared by nothing (AUD-203), and the path rule written with this pass covered an escaped .. until AUD-207; the address table, the judge's comparison and the rest written by the audit and reviewed as a diff; at 22b5f69 its rules for each kind of record compared with the acting reader's, one by one, and then by changing 43,749 records and 43,882 copies a field at a time: the forms it did not ask of are written out, by the audit and reviewed as a diff; at de82206 a job transition's ids and reasons held to text (AUD-232), by the audit and reviewed as a diff; at b09a222 a query's digest in a recorded request (AUD-235), and what else reads a secret grant now (AUD-245), by the audit and reviewed as a diff",
+   "method": "every line read at 0278dcf, all 5,347, blob f196fde9: the module docstring and the restated authority, task, lease and scientific-admission rules (_create_refusal, _auth_refusal, _task_refusal, _parse_lease, _sci_fetch, _sci_invariants_hold, _sci_number, _sci_agreement_ok, _sci_content, _sci_task_producers, _sci_admission), the role restatement, Reconstruction and canonical_ids, the security profile and GOVERNED restatements, _bound_promotion_refusal, _never_raising, reconstruct, TaskReconstruction and reconstruct_tasks, SubsystemReconstruction and reconstruct_subsystems, every subsystem rule (messages, reads, egress, secrets, jobs and leases, priority, policy publish, withdraw and decision, capabilities, agents, escalations, checkpoints, claims, compensations, memory, grants, services, context, proposals, inference budgets, reservations, dispatch and results, research objectives, hypotheses, freshness, observations, status and steps), the comparisons and bindings, and the decision proof (_Prefix, _at, _PrefixAuthenticator, _prefix_roots, _resolves, _policy_in_force, _proposal_chain, _execution, derive_decision_proof, _record_proof, _research_proof, _differences, _conditions, verify_decision_proof); earlier, in part: read: the authority edge restatement and _auth_refusal, the record.transition and record.depend replay, the create rule, the canonical() computation, the security-profile restatement and the authentication verdict (AUD-012 written and reviewed as a diff), the policy-binding fold, _bound_promotion_refusal, _sub_policy_publish and _sub_policy_withdraw (AUD-015 written and reviewed as a diff), the reconstruct_tasks loop and the reconstruct_subsystems dispatch (session 4); the AUD-011/AUD-017 role restatement (_roles_read, _role_refusal, _role_delegation_refusal, _role_fold) and its use in all three entry points written and reviewed as a diff; not read: scientific-admission reconstruction but for its content rule (AUD-025, below), and the subsystem rules other than the policy, grant and role ones; the GOVERNED restatement (_profile_declared, _governed_problem and its use in reconstruct, reconstruct_tasks and reconstruct_subsystems, AUD-020) written and reviewed as a diff, with GH10-GH13 killed; the decision proof's roots (_PrefixAuthenticator, _prefix_roots, and their use in derive_decision_proof, _record_proof, _research_proof and verify_decision_proof, AUD-023) written and reviewed as a diff, with SG15, SG16 and the repaired FR39 killed; the decision proof's prefix carrying the history's roots (_Prefix's authenticator and roles, and _at handing them, AUD-023 completed) written and reviewed as a diff, with GR1 and the twice-repaired FR39 killed; Stage 5: the research observation and status restatement (_sub_research_status) and the decision proof's evidence test (_resolves, as _record_proof and _research_proof use it) read, the AUD-028 restatement and the AUD-029 digest test written and reviewed as diffs, with RR10 and S18 killed; AUD-025: the scientific-admission content restatement -- the policies and field sets, _sci_number, _sci_agreement_ok and _sci_content(policy), as _sci_admission asks them, the number test typed as a TypeGuard for the type check -- written and reviewed as a diff, with RX10 to RX22 killed and RX8 and RX16 killed again by the tests their survival called for; the number test restated without the math module, which the reader's import allow-list does not hold, refusing an integer no float holds rather than raising OverflowError, written and reviewed as a diff, with RX23 and RX24 killed and RX21 repaired to the same intent; the second reader's memory restatement for AUD-043 to AUD-046 written and reviewed as a diff: _sub_memory_write with _memory_field_types and the born-STALE rule, _sub_memory_status with the replacement, source and premise rules, _sub_memory_invalidate, and the dispatch's note for an action no module writes, and a status of the wrong type noted where it raised TypeError, with MT18 to MT28 killed; the AUD-047 change written and reviewed as a diff: _never_raising, the three readers' loop tops and _profile_declared, with R113 to R129 killed. The three readers' dispatches were also swept with one payload value replaced at a time, which is a test of them and not a reading; the AUD-056 change (the second reader's verdict decides nothing on a resolution below zero) written and reviewed as a diff, with NB5 killed; the AUD-059 change (the second reader restates who may contract a host, and one host, one contract, in its fold of network.service and _sub_hosts_overlap) written and reviewed as a diff, with NP9 to NP11 killed; the AUD-062 to AUD-067 changes written and reviewed as a diff -- the capture rule in the task replay and the decision proof's _execution (AUD-062), _attested and the authenticator given to the task and subsystem replays, the admission's task view and the research proof (AUD-063), the HUMAN registration rule (AUD-064), the refusal of a move from a state the replay does not have, in both machines (AUD-065), the integer policy version (AUD-066) and _sub_chain_problem (AUD-067) -- with SR1 to SR20 killed and D9 and RV10 re-anchored to the same intent; the check that a capture preceded its task's verdict, which the task replay's capture rule implies, removed from _sci_task_producers, and the prefix view's unread copy of the roots removed from _Prefix and _at, written and reviewed as a diff, with RX5 re-anchored on the capture rule and GR1 on the proof's hand-off of the roots, both killed, and SR13 and FR39 following the call; the AUD-068 to AUD-070 changes written and reviewed as a diff -- the scheduler rules restated in _sub_enqueue (a priority's form and bounds, citations and resource needs, the enqueue's lease end and what a job waits on, with _job_can_still_succeed derived from _JOB_EDGES), _sub_job_transition and _sub_lease_renew (the bound on one grant of possession) and _sub_priority -- with SK19 to SK26 and SK31 to SK36 killed; the AUD-074 change written and reviewed as a diff -- reconstruct_tasks notes a task record whose payload names no task_id, and a create naming no tool or no inputs digest, and folds neither -- with TP9 and TP10 killed; _TASK_ROLE_BEHIND, which leaves SCHEDULER and SYSTEM to no grant, measured agreeing with the primary (AUD-075); the AUD-086 change, the context manifest's form and rules restated (_ctx_count, _ctx_rows_held, _ctx_summaries_held, _ctx_manifest_held) and asked in _sub_context, written and reviewed as a diff, with MX2 to MX15 killed and the readers agreeing on the table's 2,772 records; at bd1a43a (blob 0361320) the memory section (_sub_memory_write to the status rule) read again, and its birth rule restated on the store's one rule (AUD-089), written and reviewed as a diff; at 82ebae2 (blob 8ef1b0d) the replay of the authority records read again beside the store's fold (_create_refusal, _auth_refusal, _bound_promotion_refusal, and reconstruct's binding, policy and record branches), with compare(): AUD-101 found in the fold of a move and in compare(); its correction written and reviewed as a diff, and every entry on the module in every spec run; at 918e25f (blob a00c7d2) the replay of the idempotency bindings (_replay_binding) and compare_bindings read again beside IdempotencyLedger.apply and binding_from_record: AUD-103 found in both; its correction written and reviewed as a diff, and every entry on the module in every spec run; at 8536473a16bcfc6dd368101725d71659be19ea0a (blob 4afcb1d) the replay of a proposal receipt (_sub_proposal, _sub_proposal_inference) and its restated envelope read again beside the ingress's parse and fold: AUD-104 and AUD-105 found; their correction -- the receipt's keys and authority, nothing held that is reported, and every rule of the parse restated in _prop_unreadable, _prop_request, _prop_walk and _prop_credential, without the regular expressions the reader's import allow-list does not hold -- written and reviewed as a diff, and every entry on the module in every spec run; at 29aff0ba2a29ec433f1967c057c499d8e2fccdf2 (blob e0f345c) the replay of an egress or secret grant (_sub_grant) and the dispatch to it read again beside both stores' folds: AUD-106 found, and AUD-107; AUD-106's correction -- the body's digest, the id from the body, identity before position, a position an int -- written and reviewed as a diff, and every entry on the module in every spec run; at cdc047c0021834b554196a0a192324c224c74bc8 (blob feb2465) the grant replay (_sub_grant) read again beside both stores' grant_from_record and grant(): AUD-107's correction -- _grant_unreadable and its helpers, each store's parse and the form its issue() writes restated, IP literals and paths without ipaddress or pathlib -- written and reviewed as a diff, and every entry on the module in every spec run; at 3b5de26 (blob 10c4e1c) reconstruct_subsystems' fold of record events, reconstruct()'s creates, transitions and authentication, and _sub_research read again beside the research ledger: AUD-111 found; a record's state taken only from the record events reconstruct() takes, written and reviewed as a diff, and every entry on the module in every spec run; at d1786f7 (blob d595729) the gateway's second reading, from its constants to _sub_inference_result, with _sub_context, the root's rule, _is_digest and _never_raising, read again beside the gateway's parse: AUD-114 found; the budget's and the request's parse and the gateway's name rule restated, and an OK answer's response held to a digest, written and reviewed as a diff, and every entry on the module in every spec run; at 6009696 (blob 699415c) the role restatement read again beside roles.RoleView for the role delegations' Wave B search -- its constants, _role_seq, _role_entry_ok, _roles_read, _role_lapse, _role_delegation_lapse, _role_covers, _role_delegation_refusal and _role_fold, _governed_problem, and the registry reads and role folds of reconstruct, reconstruct_tasks and reconstruct_subsystems: AUD-117 found; the names, the scope's bounds, the revocation's fields and the key holders restated, and role_delegations reported, written and reviewed as a diff, and every entry on the module in every spec run; at c7c1851 (blob 01330b5) _sub_capability_issue and _sub_covers read again, against the ledger's _normalise_scope: AUD-178 and AUD-179 found there, the scope taken as tuple() of the record and none of the ledger's rules restated; the correction (_sub_scope) written by the audit and reviewed as a diff; at 3a65b2c (blob 3427ca3) the escalation raised, _sub_message, _sub_service and _sub_policy_publish read again, against the stores: AUD-181 and AUD-183 found there; the corrections (the option and recipient checks, the hosts check, _sub_rules_problem) written by the audit and reviewed as a diff; at 76b5e8f (blob f79152a) _create_refusal and the record.create, record.transition and record.depend branches read again, against the store: AUD-184 and AUD-185 found there; the restatements (an id, a kind and a policy at a create, a move's policy and stale reason, a key, a self-dependency) written by the audit and reviewed as a diff; at fc55ecd (blob 778d604) _sub_policy_publish, _sub_policy_decision, _sub_policy_verdict and _sub_service read again, against the stores: AUD-187 found there; the restatements (a publication's, a contract's and a decision's digest, a decision's request, its subject and action) written by the audit and reviewed as a diff; at b3f3568 the restated learned refusal in the second reader, read again against NEURAL_SUBSTRATE.md; at 3fc6d58 the second reader's restatements of the withdrawn budget, the step's number and the moves from STALE, read against the mutations that remove them: there was none (AUD-199); at a808e18 the second reader's rules for an escalation, an egress request, its result and a service's budget read again, with the task replay's account of a job's close: a request was asked only that its grant was in force (AUD-202), closed_by was compared by nothing (AUD-203), and the path rule written with this pass covered an escaped .. until AUD-207; the address table, the judge's comparison and the rest written by the audit and reviewed as a diff; at 22b5f69 its rules for each kind of record compared with the acting reader's, one by one, and then by changing 43,749 records and 43,882 copies a field at a time: the forms it did not ask of are written out, by the audit and reviewed as a diff; at de82206 a job transition's ids and reasons held to text (AUD-232), by the audit and reviewed as a diff; at b09a222 a query's digest in a recorded request (AUD-235), and what else reads a secret grant now (AUD-245), by the audit and reviewed as a diff; at 54a5a50 whose task a move is of (AUD-259), a decision's reason and version (AUD-261), the memory store's bounds (AUD-262), and what the queue's writers refuse (AUD-265), restated, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "b307f3cea3ed7988ef2c9e4bcac97840a4e6f79b",
+   "new_blob": "13f64a19538e6b20f7fe8a9f9e57c957c8e75d10",
    "note": "the context rules are restated from context.py and must change with it; test_both_readers_hold_the_same_contexts is the check; the grant rules are restated from netauth.py and secrets.py and must change with them; test_the_names_the_second_reader_restates_are_its_stores and the differential tests in tests/test_second_reader_rules.py are the check",
    "old_blob": null,
    "path": "agent_substrate/reconstruct.py",
-   "reviewed_blob": "b307f3cea3ed7988ef2c9e4bcac97840a4e6f79b",
-   "sha256": "c8924da9e63bfe79640f1f98c67ea28e2037597a0705c7c0fcb7e33af08f3ed0",
-   "size": 334285,
+   "reviewed_blob": "13f64a19538e6b20f7fe8a9f9e57c957c8e75d10",
+   "sha256": "2c9c91873ba939a785699d5259b1a021404bff3579b38dcc8b36ae14c2a5bebf",
+   "size": 341904,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -2232,17 +2258,19 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-255"
+   ],
    "kind": "source:agent_substrate",
-   "method": "every line read at cbc9bed: split_relative's refusals before any system call, open_beneath's descriptor-relative walk with O_NOFOLLOW on every component and O_NONBLOCK on the last, the errno mapping, read_beneath's regular-file, link-count and size checks on the opened object, the bounded chunked read that discards a partial one, the digest binding, and ReadRoot held open as a descriptor",
+   "method": "every line read at cbc9bed: split_relative's refusals before any system call, open_beneath's descriptor-relative walk with O_NOFOLLOW on every component and O_NONBLOCK on the last, the errno mapping, read_beneath's regular-file, link-count and size checks on the opened object, the bounded chunked read that discards a partial one, the digest binding, and ReadRoot held open as a descriptor; at 54a5a50 make_beneath(): a directory made through no link (AUD-255); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "362f564c8d6eeb4b638fcce97dafc5c5089c57d4",
+   "new_blob": "26e015111c07dba47893a9e7c13882bab38b9b29",
    "note": "the module docstring calls require_unique_link deliberately opt-in; read_beneath and ReadRoot.read default it on (left unchanged: R31's hosted evidence covers this blob)",
    "old_blob": null,
    "path": "agent_substrate/safeio.py",
-   "reviewed_blob": "362f564c8d6eeb4b638fcce97dafc5c5089c57d4",
-   "sha256": "8d0799d6d163fd93a75b968e27fdfc61dc93231359474f45aedc4589f66bacc5",
-   "size": 20548,
+   "reviewed_blob": "26e015111c07dba47893a9e7c13882bab38b9b29",
+   "sha256": "ac9447bfd0fe2d22e42d9540be9542b1d4f70634efa1d5bf0cf1f90d54b8138d",
+   "size": 21371,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -2261,18 +2289,21 @@
     "AUD-099",
     "AUD-100",
     "AUD-203",
-    "AUD-232"
+    "AUD-232",
+    "AUD-260",
+    "AUD-265",
+    "AUD-266"
    ],
    "kind": "source:agent_substrate",
-   "method": "every line read at c82541e (blob 0504a08), beside the second reader's scheduler rules: the module docstring and constants, the errors, JobState and its derived sets, FailureClass and RETRYABLE, the edge table, SEALED and CAN_STILL_SUCCEED, Job and its record, lease liveness and aging, Readiness, backoff_for, default_policy and _ProbeEvent; the scheduler's constructor, load, catch_up, _fold_new, apply and its four record rules, _saw, _apply_renewal, _reauthorize_enqueue, _reauthorize_priority, _probe_copy, _dry_run, _append_decided, _gate, _append_reducer_authorized, the reads, readiness, ready_queue, in_flight_resources, expired_leases, enqueue, set_priority, transition, mark_ready, dispatch, renew_lease, report, _block_dependents_of, cancel, reconcile, invalidate and the snapshot; check_edge, reauthorize_job_edge, _apply_edge, p_reason, _require_priority, _exceeds and job_from_record. Earlier, the catch-up paths and the position bookkeeping, and the AUD-054 change reviewed as a diff, with UA6 killed. AUD-068 to AUD-071 found there; their corrections written and reviewed as a diff, with SK1 to SK18 and SK27 to SK30 killed; at fe3f9c3 (blob 472d0f8) read again: load, catch_up and the fold, apply, the enqueue and priority re-authorizations, the probe and the dry run, the gate, readiness, enqueue, set_priority, transition, dispatch, cancel, reconcile and invalidate, for what a writer behind the log, or behind its policy store, decides, and at what time: AUD-096 in the store's answers to the re-authorizations and in the gate, AUD-097 in enqueue, set_priority, cancel and invalidate, AUD-099 in the re-authorizations' missing time, AUD-100 in readiness's question to the store and in the dispatch rule replay lacked; the corrections written and reviewed as a diff, and agent_scheduler run whole; at a808e18 report's closed_by read against the task's verdict it copies (AUD-203); the comment added by the audit and reviewed as a diff; at de82206 a transition's ids and reasons held to text (AUD-232), by the audit and reviewed as a diff",
+   "method": "every line read at c82541e (blob 0504a08), beside the second reader's scheduler rules: the module docstring and constants, the errors, JobState and its derived sets, FailureClass and RETRYABLE, the edge table, SEALED and CAN_STILL_SUCCEED, Job and its record, lease liveness and aging, Readiness, backoff_for, default_policy and _ProbeEvent; the scheduler's constructor, load, catch_up, _fold_new, apply and its four record rules, _saw, _apply_renewal, _reauthorize_enqueue, _reauthorize_priority, _probe_copy, _dry_run, _append_decided, _gate, _append_reducer_authorized, the reads, readiness, ready_queue, in_flight_resources, expired_leases, enqueue, set_priority, transition, mark_ready, dispatch, renew_lease, report, _block_dependents_of, cancel, reconcile, invalidate and the snapshot; check_edge, reauthorize_job_edge, _apply_edge, p_reason, _require_priority, _exceeds and job_from_record. Earlier, the catch-up paths and the position bookkeeping, and the AUD-054 change reviewed as a diff, with UA6 killed. AUD-068 to AUD-071 found there; their corrections written and reviewed as a diff, with SK1 to SK18 and SK27 to SK30 killed; at fe3f9c3 (blob 472d0f8) read again: load, catch_up and the fold, apply, the enqueue and priority re-authorizations, the probe and the dry run, the gate, readiness, enqueue, set_priority, transition, dispatch, cancel, reconcile and invalidate, for what a writer behind the log, or behind its policy store, decides, and at what time: AUD-096 in the store's answers to the re-authorizations and in the gate, AUD-097 in enqueue, set_priority, cancel and invalidate, AUD-099 in the re-authorizations' missing time, AUD-100 in readiness's question to the store and in the dispatch rule replay lacked; the corrections written and reviewed as a diff, and agent_scheduler run whole; at a808e18 report's closed_by read against the task's verdict it copies (AUD-203); the comment added by the audit and reviewed as a diff; at de82206 a transition's ids and reasons held to text (AUD-232), by the audit and reviewed as a diff; at 54a5a50 a cancel asked of the policy on replay and for each job it takes down (AUD-260), what dispatch() and report() refuse refused on replay (AUD-265), and capacity asked under the lock (AUD-266); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "4cfb948b410f2cc6698b21c190188dff5584eb55",
+   "new_blob": "537c716f75271942fb99f2a8d3cfe5275213f963",
    "note": "who dispatches and who cancels is asked on the write path alone, and under both shipped policies every principal may do either; the dependency half of readiness is not re-derived on replay (the progress record, fourteenth pass)",
    "old_blob": null,
    "path": "agent_substrate/scheduler.py",
-   "reviewed_blob": "4cfb948b410f2cc6698b21c190188dff5584eb55",
-   "sha256": "a82c50155d88cb3cd5de42eeac0db04ae9ee034c30c5a04e452f75b20908af10",
-   "size": 107016,
+   "reviewed_blob": "537c716f75271942fb99f2a8d3cfe5275213f963",
+   "sha256": "4d7998718884962bd8f5e458641f0abf2ff4e24bb8024431648e83c1708912e1",
+   "size": 114802,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -2374,33 +2405,37 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-259"
+   ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 7a18167: the state table and its derived sets, check() (edge, role, lease, executor agreement, separation, COMPLETED's digest), apply_transition, check_execution, the projection and expired leases; read beside the replay in governed_tasks that supplies src, executor and the registry role",
+   "method": "every line read at 7a18167: the state table and its derived sets, check() (edge, role, lease, executor agreement, separation, COMPLETED's digest), apply_transition, check_execution, the projection and expired leases; read beside the replay in governed_tasks that supplies src, executor and the registry role; at 54a5a50 a submitter moves what it submitted and a worker what it holds (AUD-259); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "e179fb422a9620d6b77056e00203424473105c4e",
+   "new_blob": "0ca10f07a509f5c8809027803a5bf27046005cad",
    "note": "P3: EXECUTING -> TIMED_OUT admits role WORKER without the lease, so an executor registered for the tool can time out another's running task (its completion is then refused; nothing becomes VERIFIED by it). LEASED/EXECUTING -> QUEUED does not check that the lease lapsed; recovery decides that",
    "old_blob": null,
    "path": "agent_substrate/tasks.py",
-   "reviewed_blob": "e179fb422a9620d6b77056e00203424473105c4e",
-   "sha256": "492a2f790bd1cbeb358f87976db3b2e6129fede0af002b9e6f032db944242990",
-   "size": 19139,
+   "reviewed_blob": "0ca10f07a509f5c8809027803a5bf27046005cad",
+   "sha256": "2f9b6e70b1337704d6f30f240fff3886134298ba110587870b6cd0e5a52e7bac",
+   "size": 20473,
    "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-255"
+   ],
    "kind": "source:agent_substrate",
-   "method": "every line read at 7a18167: the contract types and _check_fields, OutputFile templates and their registration checks, resolve_outputs, _validate_spec, the compensation rules, the frozen registry and compensator_for",
+   "method": "every line read at 7a18167: the contract types and _check_fields, OutputFile templates and their registration checks, resolve_outputs, _validate_spec, the compensation rules, the frozen registry and compensator_for; at 54a5a50 an output lies in the scope its contract declares (AUD-255); read whole a second time, for what its decisions do not ask, by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "9fb1ecd31747a292354a40bfa989005063bd73b2",
+   "new_blob": "65ebee2b497ba2ec404431ec14e7f5373eec7807",
    "note": "P3: _validate_spec refuses timeout_s <= 0 but not inf or NaN; such a spec is refused only when its contract is digested (canonical JSON refuses non-finite numbers), which run_bounded does before spawning. Every Limits in the code is built from a registered timeout or a constant",
    "old_blob": null,
    "path": "agent_substrate/tools.py",
-   "reviewed_blob": "9fb1ecd31747a292354a40bfa989005063bd73b2",
-   "sha256": "7362c16030ba78a5a8a4493b7f241f9d44acb9f671d556a60ed8013954148c78",
-   "size": 26592,
+   "reviewed_blob": "65ebee2b497ba2ec404431ec14e7f5373eec7807",
+   "sha256": "2e3fb64fb0fde4571cecbca8230c5306beb90ba5931baedbd84e9bec170f7376",
+   "size": 28556,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -4091,18 +4126,19 @@
     "AUD-210",
     "AUD-219",
     "AUD-239",
-    "AUD-240"
+    "AUD-240",
+    "AUD-267"
    ],
    "kind": "evidence-or-data",
-   "method": "read in full at b09a222 (blob 865418e), all 3,307 lines: its 49 rows, each field beside the code, the tests and the targets it speaks of; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 865418e), all 3,307 lines: its 49 rows, each field beside the code, the tests and the targets it speaks of; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 what R50 says CI runs of the sequence target (AUD-267), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "e65ff857bc301a1c47d64d008dd62043cc466eb8",
+   "new_blob": "7f8038416fc1b9019bc188d83ab95db51ee84a86",
    "note": "",
    "old_blob": null,
    "path": "docs/completion_matrix.json",
-   "reviewed_blob": "e65ff857bc301a1c47d64d008dd62043cc466eb8",
-   "sha256": "1434793fecaa2bb8b2190ad9cb9915c8b184d22640d7cf5b7c6970dca040c8d7",
-   "size": 261220,
+   "reviewed_blob": "7f8038416fc1b9019bc188d83ab95db51ee84a86",
+   "sha256": "9ec1b2a0656dc0111e3e1fd14692fddac420052e6285c74a9e92ee1bb205cf7a",
+   "size": 261301,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -4983,18 +5019,21 @@
    "change": "ADDED",
    "findings": [
     "AUD-198",
-    "AUD-215"
+    "AUD-215",
+    "AUD-252",
+    "AUD-253",
+    "AUD-254"
    ],
    "kind": "evidence-or-data",
-   "method": "read in full at b09a222 (blob a5db4dc), all 66 lines: its dimensions beside the probes and the deployment rows they name; nothing to correct",
+   "method": "read in full at b09a222 (blob a5db4dc), all 66 lines: its dimensions beside the probes and the deployment rows they name; nothing to correct; at 54a5a50 the filter, the keyring and the IPC namespace, each with what it does not cover (AUD-252 to AUD-254), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "a5db4dcdb0ae7875fbd2e0c769249d904f35899a",
+   "new_blob": "b15c4e30249582ae143c449832951278e4914722",
    "note": "",
    "old_blob": null,
    "path": "docs/security/isolation_contract.json",
-   "reviewed_blob": "a5db4dcdb0ae7875fbd2e0c769249d904f35899a",
-   "sha256": "d3dac5f3542b246b502746992cc8fe38f26d24729f05f52cee3e29015217ad5f",
-   "size": 6102,
+   "reviewed_blob": "b15c4e30249582ae143c449832951278e4914722",
+   "sha256": "11308aad60e2d27bad0ff20553192bb99b8d17235d473c32bfa04a4b81630abb",
+   "size": 7446,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -10738,18 +10777,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-211"
+    "AUD-211",
+    "AUD-255"
    ],
    "kind": "test",
-   "method": "read in full at 22b5f69 (blob a73c74c), all 246 lines: each limit the ring is said to meet against the call that asks it: one asked nothing (AUD-211); this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob a73c74c), all 246 lines: each limit the ring is said to meet against the call that asks it: one asked nothing (AUD-211); this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 an output that leaves the scope refused as it is submitted (AUD-255), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "4286f308a8b2e51582b0937ffc93caec968fc0e3",
+   "new_blob": "1594ac4877a5d44ad40da5874779582b136c5568",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_collusion.py",
-   "reviewed_blob": "4286f308a8b2e51582b0937ffc93caec968fc0e3",
-   "sha256": "6118ead04c9216f09f714f6152fa71f326677fbcc600f29b1ed36891887f0d3b",
-   "size": 10857,
+   "reviewed_blob": "1594ac4877a5d44ad40da5874779582b136c5568",
+   "sha256": "100b191a1844f71efd8e583b3276f7714ca0504c7e9f46e0d69b1d64cbd3afed",
+   "size": 11010,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -10757,18 +10797,20 @@
    "change": "ADDED",
    "findings": [
     "AUD-201",
-    "AUD-204"
+    "AUD-204",
+    "AUD-256",
+    "AUD-257"
    ],
    "kind": "test",
-   "method": "read in full at a808e18 (blob 603fe1f), all 485 lines: each test against GovernedTasks.compensate, the registry's rules for a compensating tool and the write inventory: the answer is asked for through the directory each time, and none asks what the directory took for one (AUD-201), nor of a recorded authorization what it cites (AUD-204); the tests added written by the audit and reviewed as a diff",
+   "method": "read in full at a808e18 (blob 603fe1f), all 485 lines: each test against GovernedTasks.compensate, the registry's rules for a compensating tool and the write inventory: the answer is asked for through the directory each time, and none asks what the directory took for one (AUD-201), nor of a recorded authorization what it cites (AUD-204); the tests added written by the audit and reviewed as a diff; at 54a5a50 a time set back, a link to a directory (AUD-256) and what cannot be captured (AUD-257), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "cb1df4d4bd12f0651be27ed6a5a0e14b7fa73d31",
+   "new_blob": "c946629071b8f805de27636dfb0ad8ca86df174f",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_compensation.py",
-   "reviewed_blob": "cb1df4d4bd12f0651be27ed6a5a0e14b7fa73d31",
-   "sha256": "7613caa10907f5479347b8ea7bd9e267ea3d1a900e16ec1545ac1bb81cf81351",
-   "size": 23213,
+   "reviewed_blob": "c946629071b8f805de27636dfb0ad8ca86df174f",
+   "sha256": "10a9d86ab60becead1d932acd905a444bc700358596943646efb5e79461a0cf7",
+   "size": 26382,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -10834,18 +10876,19 @@
     "AUD-054",
     "AUD-116",
     "AUD-211",
-    "AUD-244"
+    "AUD-244",
+    "AUD-265"
    ],
    "kind": "test",
-   "method": "read in full at b09a222 (blob 4a1d6ef), all 1,770 lines: the test that the campaign is reproducible compared two generators of its own; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 4a1d6ef), all 1,770 lines: the test that the campaign is reproducible compared two generators of its own; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a spent budget set by hand, for no history makes one now, and a stale requeue with attempts to spare (AUD-265), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "151021e9da8f2ca2d494e8d9290f51c4e9ed6546",
+   "new_blob": "16c870c9b4df1babc8891079718955ca84aa8c9d",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_cross_process.py",
-   "reviewed_blob": "151021e9da8f2ca2d494e8d9290f51c4e9ed6546",
-   "sha256": "53921d3a70902f68df23112d3ab19e9e2e9fc79ded8d02310ad4156753216d3b",
-   "size": 76250,
+   "reviewed_blob": "16c870c9b4df1babc8891079718955ca84aa8c9d",
+   "sha256": "d7d35f064a0ed4a0080120169bd98cf12290c39f95e1b89e2940efad440e8730",
+   "size": 77064,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -10875,18 +10918,19 @@
    "change": "ADDED",
    "findings": [
     "AUD-173",
-    "AUD-216"
+    "AUD-216",
+    "AUD-259"
    ],
    "kind": "test",
-   "method": "read in full at b09a222 (blob 1495a7e), all 1,479 lines: nothing to correct",
+   "method": "read in full at b09a222 (blob 1495a7e), all 1,479 lines: nothing to correct; at 54a5a50 whose task a move is of, in both readers (AUD-259), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "1495a7e807ffaf48120aad887291cb3ce56136e8",
+   "new_blob": "d492aca587f0923ab5cafcb2b12c3664d4c0902d",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_differential.py",
-   "reviewed_blob": "1495a7e807ffaf48120aad887291cb3ce56136e8",
-   "sha256": "f19dc80d95cf0fef38ea75c881293e1375fd089f3ee71c829cf5db161434890c",
-   "size": 65242,
+   "reviewed_blob": "d492aca587f0923ab5cafcb2b12c3664d4c0902d",
+   "sha256": "904dfad8128d4ef4451969e6dc628c1d7878376e3db83991a2f9c0e0e5756645",
+   "size": 67176,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -10929,18 +10973,20 @@
    "change": "ADDED",
    "findings": [
     "AUD-221",
-    "AUD-245"
+    "AUD-245",
+    "AUD-255",
+    "AUD-264"
    ],
    "kind": "test",
-   "method": "read in full at 22b5f69 (blob 74f0ed0), all 1,413 lines: the capabilities, the tool contracts and the bounded execution; three held an absence nothing could have filled; this pass's changes to it written by the audit and reviewed as a diff; at b09a222 what the address-space bound refuses and what the CPU bound kills (AUD-245), by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob 74f0ed0), all 1,413 lines: the capabilities, the tool contracts and the bounded execution; three held an absence nothing could have filled; this pass's changes to it written by the audit and reviewed as a diff; at b09a222 what the address-space bound refuses and what the CPU bound kills (AUD-245), by the audit and reviewed as a diff; at 54a5a50 an output an input moves (AUD-255), a grant for one action, and a record that names its own start (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "57f99c2b400b8d46e98cf01ab9869627381c0ec8",
+   "new_blob": "b261a7317f1162c8504a92b673fa84dd48c4998a",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_execution.py",
-   "reviewed_blob": "57f99c2b400b8d46e98cf01ab9869627381c0ec8",
-   "sha256": "60fab31fe8f7afd17e5214fa3315a83ece26de670f82a116867a67c1c7a8acd3",
-   "size": 65681,
+   "reviewed_blob": "b261a7317f1162c8504a92b673fa84dd48c4998a",
+   "sha256": "1e6c4a8933c5dea11971a4244a840e1c934a5887402f53435af214c3699004b8",
+   "size": 71980,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -10968,18 +11014,19 @@
     "AUD-176",
     "AUD-188",
     "AUD-202",
-    "AUD-243"
+    "AUD-243",
+    "AUD-267"
    ],
    "kind": "test",
-   "method": "read in full at c7c1851 (blob 4e0b9ca), all 429 lines: the corpus replay and the corpus's form, the bounded campaign, the list of trust boundaries every target is held to, the harness's own guarantees (a refusal is not a finding, a crash and a hang are), the coverage floor and the measured feedback, the sequence target's replay invariant and its controls, and the campaign's reproducibility and input bound. One docstring names the risk of 'a refusal tuple widened until everything is \"correctly refused\"' and guards it only by the lines a campaign reached: the shared refusals had widened just so (AUD-176); at c7c1851 two tests added, that no target declares TypeError or KeyError and that a target iterating a number is CRASHED (AUD-176), by the audit and reviewed as a diff; at d63d1e3 test_every_trust_boundary_has_a_target read again: a list of 27 kept by hand (AUD-188); _record_readers and the two tests that hold every reader to its target written by the audit and reviewed as a diff; at a808e18 the two tests of AUD-188's rule, which refused this pass's first final tree for two readers with no target (AUD-202); a test that R50's row counts the targets and the cases there are, written by the audit and reviewed as a diff; at b09a222 what is reported as what (AUD-243), by the audit and reviewed as a diff",
+   "method": "read in full at c7c1851 (blob 4e0b9ca), all 429 lines: the corpus replay and the corpus's form, the bounded campaign, the list of trust boundaries every target is held to, the harness's own guarantees (a refusal is not a finding, a crash and a hang are), the coverage floor and the measured feedback, the sequence target's replay invariant and its controls, and the campaign's reproducibility and input bound. One docstring names the risk of 'a refusal tuple widened until everything is \"correctly refused\"' and guards it only by the lines a campaign reached: the shared refusals had widened just so (AUD-176); at c7c1851 two tests added, that no target declares TypeError or KeyError and that a target iterating a number is CRASHED (AUD-176), by the audit and reviewed as a diff; at d63d1e3 test_every_trust_boundary_has_a_target read again: a list of 27 kept by hand (AUD-188); _record_readers and the two tests that hold every reader to its target written by the audit and reviewed as a diff; at a808e18 the two tests of AUD-188's rule, which refused this pass's first final tree for two readers with no target (AUD-202); a test that R50's row counts the targets and the cases there are, written by the audit and reviewed as a diff; at b09a222 what is reported as what (AUD-243), by the audit and reviewed as a diff; at 54a5a50 the target that reaches a floor asked for it, on the seed that fell under it (AUD-267), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "cc19b4c5db542f508ae968e5f0bdae783971ce61",
+   "new_blob": "a53a45a45e68e916317887cfab8ceaff011a9e87",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_fuzz.py",
-   "reviewed_blob": "cc19b4c5db542f508ae968e5f0bdae783971ce61",
-   "sha256": "86c59996bcb050e3303a06157f6c546e0855fe20f8c966ad52b74ae73aa9fe0e",
-   "size": 24285,
+   "reviewed_blob": "a53a45a45e68e916317887cfab8ceaff011a9e87",
+   "sha256": "6041f415122761b243d572c01053f932afeafdc57b0766505ff6683d55005102",
+   "size": 25764,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11009,18 +11056,19 @@
     "AUD-173",
     "AUD-211",
     "AUD-222",
-    "AUD-244"
+    "AUD-244",
+    "AUD-255"
    ],
    "kind": "test",
-   "method": "read in full at b09a222 (blob b0c1e34), all 1,972 lines: a phrase was looked for that no context holds, and a refusal took any reason; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob b0c1e34), all 1,972 lines: a phrase was looked for that no context holds, and a refusal took any reason; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a run whose outputs lie outside its scope (AUD-255), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "70daf702dcbdac6bba66b6dd1f84e839e2c9c31b",
+   "new_blob": "07216cade6fbafb3710ab6d368f197fdcb14b75f",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_governed_tasks.py",
-   "reviewed_blob": "70daf702dcbdac6bba66b6dd1f84e839e2c9c31b",
-   "sha256": "126e77ea61c4720a41a4c7f82e6d9ec94846136a4b55ec929bde68ea1ffb110e",
-   "size": 84635,
+   "reviewed_blob": "07216cade6fbafb3710ab6d368f197fdcb14b75f",
+   "sha256": "4257d8fd762268ed172ecde106bfaba7c44f8819332b43dc540886d17f9871e8",
+   "size": 88605,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11046,18 +11094,19 @@
    "change": "ADDED",
    "findings": [
     "AUD-103",
-    "AUD-244"
+    "AUD-244",
+    "AUD-255"
    ],
    "kind": "test",
-   "method": "read in full at b09a222 (blob e6a61f9), all 978 lines: a tool run for real was held to one second; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob e6a61f9), all 978 lines: a tool run for real was held to one second; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 the scope its counting tool declares (AUD-255), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "0b1c9457a64cd3f2b8528c301c5980f4dc10f376",
+   "new_blob": "fc758eb78326c5d78868aad276cb0eac79418c20",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_idempotency.py",
-   "reviewed_blob": "0b1c9457a64cd3f2b8528c301c5980f4dc10f376",
-   "sha256": "7242cf26b14b9bdea48309511266c757fd5d77bd32e3e37fb434094febba2dec",
-   "size": 42906,
+   "reviewed_blob": "fc758eb78326c5d78868aad276cb0eac79418c20",
+   "sha256": "104f1bbce39a729970c3ce8f0a4876b0df12ec9b8d52dd807b9d1d8434cd5eea",
+   "size": 42956,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11101,18 +11150,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-222"
+    "AUD-222",
+    "AUD-259"
    ],
    "kind": "test",
-   "method": "read in full at 22b5f69 (blob 1e466e2), all 552 lines: the task and the job machine, whose tables were sampled and are now gone through whole; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob 1e466e2), all 552 lines: the task and the job machine, whose tables were sampled and are now gone through whole; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a party moves what is its own (AUD-259), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "458882ace40e328837442c534aa484cb86798789",
+   "new_blob": "265afd40c26ea7366dd4fcd027efd71b5bf0a6c0",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_machine_properties.py",
-   "reviewed_blob": "458882ace40e328837442c534aa484cb86798789",
-   "sha256": "cb09b8033499daf5ef2ebb744cee3ccc0ee353b60ed5d9fff13f3d2f43a76473",
-   "size": 23103,
+   "reviewed_blob": "265afd40c26ea7366dd4fcd027efd71b5bf0a6c0",
+   "sha256": "f9bb21db0971fa2cfd948a433e7b6ef31ff69edeb3964931d6e27a8df058d677",
+   "size": 24497,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11124,18 +11174,19 @@
     "AUD-091",
     "AUD-211",
     "AUD-224",
-    "AUD-229"
+    "AUD-229",
+    "AUD-262"
    ],
    "kind": "test",
-   "method": "read in full at bd1a43a (blob 01b74ab), all 988 lines: the boundary and the layering assertion (AUD-090 found there), provenance, invalidation, supersession and retraction, summaries, poisoning, the status rules on replay (AUD-043 to AUD-046), recall and the total bound; this pass's additions (AUD-089 and AUD-091's tests, every edge and every absent edge, the several-writer search) written and reviewed as a diff; at 22b5f69 a refusal that took any exception names the one it means, by the audit and reviewed as a diff; at de82206 a source that does not resolve, in either case (AUD-224), and three refusals asked for in the writer's own words, since the ledger's reader would refuse the same of a record the log does not have (AUD-229), by the audit and reviewed as a diff",
+   "method": "read in full at bd1a43a (blob 01b74ab), all 988 lines: the boundary and the layering assertion (AUD-090 found there), provenance, invalidation, supersession and retraction, summaries, poisoning, the status rules on replay (AUD-043 to AUD-046), recall and the total bound; this pass's additions (AUD-089 and AUD-091's tests, every edge and every absent edge, the several-writer search) written and reviewed as a diff; at 22b5f69 a refusal that took any exception names the one it means, by the audit and reviewed as a diff; at de82206 a source that does not resolve, in either case (AUD-224), and three refusals asked for in the writer's own words, since the ledger's reader would refuse the same of a record the log does not have (AUD-229), by the audit and reviewed as a diff; at 54a5a50 an entry its writer refuses, appended (AUD-262), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "505a39b72cf83696616bacb0ecfce008160e45e7",
+   "new_blob": "9fda79698966ac4e29f0bdff93518babaed54f53",
    "note": "the reviewer-approval test asserts TransitionError with no message, so the separation-of-duties rule could be what refuses; the hit's label test asserts Exception; several malformed-record tables assert MemoryError_ with no message",
    "old_blob": null,
    "path": "tests/test_agent_memory.py",
-   "reviewed_blob": "505a39b72cf83696616bacb0ecfce008160e45e7",
-   "sha256": "70bf34d9edc1531f2c58ff92745f0eb13bf3db5a105bd470eac57a44f8068f63",
-   "size": 64519,
+   "reviewed_blob": "9fda79698966ac4e29f0bdff93518babaed54f53",
+   "sha256": "d7446ae75b9fdbf2c3c501b3bb5919a1cf47ebe8b54dd5b45a595d135532a4e0",
+   "size": 67387,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11187,18 +11238,19 @@
    "change": "ADDED",
    "findings": [
     "AUD-096",
-    "AUD-229"
+    "AUD-229",
+    "AUD-261"
    ],
    "kind": "test",
-   "method": "read in full at b09a222 (blob 061c171), all 778 lines: nothing to correct",
+   "method": "read in full at b09a222 (blob 061c171), all 778 lines: nothing to correct; at 54a5a50 what a decision says that its rules do not, and what each refusal names (AUD-261), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "061c1716184c5b0ebc6a0839f63b0bfc873c707a",
+   "new_blob": "e65c44abcc65de6db7e01cfdd6137d11cbb50154",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_policy.py",
-   "reviewed_blob": "061c1716184c5b0ebc6a0839f63b0bfc873c707a",
-   "sha256": "58b45747b10ac35ed1c031f20ded4d0908e02d31134f6741840bc2e64d0a7f71",
-   "size": 33509,
+   "reviewed_blob": "e65c44abcc65de6db7e01cfdd6137d11cbb50154",
+   "sha256": "8c3535b24702df36fd9659f1c2ebaf6a7a7d561c17b1f2ac2600bc4eb9aa6b47",
+   "size": 35796,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11223,36 +11275,39 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-217"
+    "AUD-217",
+    "AUD-255",
+    "AUD-258"
    ],
    "kind": "test",
-   "method": "read in full at 22b5f69 (blob 3e0dada), all 905 lines: each refusal of a governed read, by name, by link, by substitution during the read, against governed_reader's rules, and what each reader says of the record it leaves. None reads a file by a name with a '.' in it and asks the second reader (AUD-217); this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob 3e0dada), all 905 lines: each refusal of a governed read, by name, by link, by substitution during the read, against governed_reader's rules, and what each reader says of the record it leaves. None reads a file by a name with a '.' in it and asks the second reader (AUD-217); this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a read recorded under its reader's root (AUD-258), and a directory made beneath a root (AUD-255), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "b1b0a4b021f11484819c550d730bb09683dcf2cf",
+   "new_blob": "4dc22f739a0c5f7bfd195c11eed2e130dac1bdff",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_readpath.py",
-   "reviewed_blob": "b1b0a4b021f11484819c550d730bb09683dcf2cf",
-   "sha256": "9d969f44f0c24119d9d725ec7ad55f7ca68325cf9f616525898bc84e84044e2b",
-   "size": 36205,
+   "reviewed_blob": "4dc22f739a0c5f7bfd195c11eed2e130dac1bdff",
+   "sha256": "a403b25c1055bc1e727d64ccec7593dbe924b71b8c3a6e59a99681d21b28fd92",
+   "size": 38481,
    "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-219"
+    "AUD-219",
+    "AUD-263"
    ],
    "kind": "test",
-   "method": "read in full at 22b5f69 (blob e56d93f), all 602 lines: each verdict of hostid on a recorded process and each move recovery makes. The test named for an orphan that is terminated ended its supervisor before a tool had started and asserted that the sweep reported nothing; the one that a live holder is never reclaimed put its lease in no history (AUD-219); this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob e56d93f), all 602 lines: each verdict of hostid on a recorded process and each move recovery makes. The test named for an orphan that is terminated ended its supervisor before a tool had started and asserted that the sweep reported nothing; the one that a live holder is never reclaimed put its lease in no history (AUD-219); this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a supervisor ended by one helper that sees its tool stop (AUD-263), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "63cb31600e1bcdaf5d383d05d4b32c07f05c8027",
+   "new_blob": "0b545462f3697ee67cad4f35c8be194a4a84fde9",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_recovery.py",
-   "reviewed_blob": "63cb31600e1bcdaf5d383d05d4b32c07f05c8027",
-   "sha256": "184bbc0daf22b521fdcd9ffa0722f31727a8f9dbe2d278cda159882b162994ae",
-   "size": 24611,
+   "reviewed_blob": "0b545462f3697ee67cad4f35c8be194a4a84fde9",
+   "sha256": "c97da9111305b882d000ef33e9333c71fec5c5e1a014d0ce559ee73e120d0189",
+   "size": 24825,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11297,18 +11352,20 @@
     "AUD-097",
     "AUD-099",
     "AUD-100",
-    "AUD-244"
+    "AUD-244",
+    "AUD-260",
+    "AUD-265"
    ],
    "kind": "test",
-   "method": "read in full at b09a222 (blob 154dede), all 2,497 lines: an assertion counted records the call never writes, and one name said refused of what is passed over; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 154dede), all 2,497 lines: an assertion counted records the call never writes, and one name said refused of what is passed over; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a cancel the policy refuses (AUD-260), and two older tests in the new rules' words (AUD-265), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "b7ffc085d0be5ff231df9aaf41ee1a32d69ff2f9",
+   "new_blob": "cb896db91a67f3ef08a1236a448710c11900c728",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_scheduler.py",
-   "reviewed_blob": "b7ffc085d0be5ff231df9aaf41ee1a32d69ff2f9",
-   "sha256": "d359d0a774f39b22c0f0c8ccd258ffd3c6256ef4c25d431a91481fae55865201",
-   "size": 107055,
+   "reviewed_blob": "cb896db91a67f3ef08a1236a448710c11900c728",
+   "sha256": "c6fcc15a0a48b9872616806ec8d2cf1ee157b5d2ec790c6321c775d7f8069af8",
+   "size": 110051,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -11415,18 +11472,19 @@
    "findings": [
     "AUD-051",
     "AUD-098",
-    "AUD-244"
+    "AUD-244",
+    "AUD-264"
    ],
    "kind": "test",
-   "method": "read in full at b09a222 (blob c3c2774), all 1,659 lines: a test named for canonical() asked the load; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob c3c2774), all 1,659 lines: a test named for canonical() asked the load; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a wrong role that nothing else refuses (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "381b5a020cf6c03c2f569c8373fcd56bf5ab8ae9",
+   "new_blob": "c396e0bd6fa59ee66fb9e7dc05eb74b7f850ab6f",
    "note": "",
    "old_blob": null,
    "path": "tests/test_agent_substrate.py",
-   "reviewed_blob": "381b5a020cf6c03c2f569c8373fcd56bf5ab8ae9",
-   "sha256": "2318f7ba94d33115a9a053f7bc3285e9308bf4f34b344b4de52736f990f52edd",
-   "size": 72501,
+   "reviewed_blob": "c396e0bd6fa59ee66fb9e7dc05eb74b7f850ab6f",
+   "sha256": "199c7d3fbb82a3165f6bb5289bedb998fc4a9cfe090c528f511f5f10aa195ad4",
+   "size": 72506,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -12461,18 +12519,21 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-215"
+    "AUD-215",
+    "AUD-252",
+    "AUD-253",
+    "AUD-254"
    ],
    "kind": "test",
-   "method": "read in full at 22b5f69 (blob c0e6c05), all 294 lines: each probe against the namespaces, the limits and the record of them; its docstring still said that a tool's reads are not contained, as they have been since D-2026-157 (AUD-215); this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob c0e6c05), all 294 lines: each probe against the namespaces, the limits and the record of them; its docstring still said that a tool's reads are not contained, as they have been since D-2026-157 (AUD-215); this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 each way out of a tool's confinement, with its control (AUD-252 to AUD-254), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "2844ab752de1591cbdbd83d6da1a1f19bfdae42a",
+   "new_blob": "49d6e0ac3db10b0b40fe2f61b595fba3f14795e4",
    "note": "",
    "old_blob": null,
    "path": "tests/test_execution_containment.py",
-   "reviewed_blob": "2844ab752de1591cbdbd83d6da1a1f19bfdae42a",
-   "sha256": "52732a15f317838c0963ee918221985b7487f98fad7538bd9c4edc223bde8d7a",
-   "size": 10614,
+   "reviewed_blob": "49d6e0ac3db10b0b40fe2f61b595fba3f14795e4",
+   "sha256": "8ebe9b9d18121c6763fa49b4e4e112115b00e38c4e80b4f23cc165157df689fa",
+   "size": 26066,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -12566,18 +12627,19 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-215"
+    "AUD-215",
+    "AUD-255"
    ],
    "kind": "test",
-   "method": "read in full at 22b5f69 (blob eb3301b), all 556 lines: each grant and refusal against _ns_init and the executor's policy: open, create, link, rename and remove are each tried outside the scope, and a truncation is not (AUD-215); this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob eb3301b), all 556 lines: each grant and refusal against _ns_init and the executor's policy: open, create, link, rename and remove are each tried outside the scope, and a truncation is not (AUD-215); this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a declared output widens no grant (AUD-255), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "ac32d2017c85d09ab73a5e7548dd520970a33aad",
+   "new_blob": "e31eb7edf0694b9d87231de1cb7ba947b14e1cec",
    "note": "",
    "old_blob": null,
    "path": "tests/test_filesystem_confinement.py",
-   "reviewed_blob": "ac32d2017c85d09ab73a5e7548dd520970a33aad",
-   "sha256": "60d917b0bccd73b95a0566bb0470a277fe08b9ac50e997f66e8ce205d7ed5141",
-   "size": 26724,
+   "reviewed_blob": "e31eb7edf0694b9d87231de1cb7ba947b14e1cec",
+   "sha256": "edcf01b1c5c582eb3686457b79f24c21ce2f45bc609bff5a64c8c37186e3edda",
+   "size": 26618,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -13092,18 +13154,21 @@
    "change": "ADDED",
    "findings": [
     "AUD-016",
-    "AUD-242"
+    "AUD-242",
+    "AUD-252",
+    "AUD-253",
+    "AUD-254"
    ],
    "kind": "test",
-   "method": "every line read; the AUD-016 tests and their cleanup helpers written by the audit, each shown failing before the fix with the leftover process killed by the test itself; at b09a222 a tool that says nothing (AUD-242), by the audit and reviewed as a diff",
+   "method": "every line read; the AUD-016 tests and their cleanup helpers written by the audit, each shown failing before the fix with the leftover process killed by the test itself; at b09a222 a tool that says nothing (AUD-242), by the audit and reviewed as a diff; at 54a5a50 each probe with one way out left open (AUD-252 to AUD-254), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "59bbb296703148347a0dc77a2a70562951f6f53a",
+   "new_blob": "3510ee5edbf930271f9f58a30ced8926f7f2795d",
    "note": "",
    "old_blob": null,
    "path": "tests/test_isolation_contract.py",
-   "reviewed_blob": "59bbb296703148347a0dc77a2a70562951f6f53a",
-   "sha256": "da6c700c126a156d9dcae6b71b44c14388847c04658fccc413cbdda9279062c2",
-   "size": 10762,
+   "reviewed_blob": "3510ee5edbf930271f9f58a30ced8926f7f2795d",
+   "sha256": "14f94ad1339a44a6687ab2ff0c34a26d05d550480bb64ebae02aeec6ba9ea26c",
+   "size": 13938,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -15595,18 +15660,19 @@
    "change": "ADDED",
    "findings": [
     "AUD-126",
-    "AUD-127"
+    "AUD-127",
+    "AUD-252"
    ],
    "kind": "tool",
-   "method": "read in full at 961077d (blob efa2ee0), unchanged at 7807fdc, all 329 lines: its account, the schemas, the checks a deployment runs, the evidence a validation establishes, _instant, the policy's load, the attestation's check, validate, the repository's own check and main: AUD-126 and AUD-127 found; the private copies, the bundle's bounded read and the refusal of an offset written and reviewed as a diff, and deployment_evidence run whole; at 741e456 the schemas, the policy's and the attestation's fields and the check of section 9 read again against DEPLOYMENT.md",
+   "method": "read in full at 961077d (blob efa2ee0), unchanged at 7807fdc, all 329 lines: its account, the schemas, the checks a deployment runs, the evidence a validation establishes, _instant, the policy's load, the attestation's check, validate, the repository's own check and main: AUD-126 and AUD-127 found; the private copies, the bundle's bounded read and the refusal of an offset written and reviewed as a diff, and deployment_evidence run whole; at 741e456 the schemas, the policy's and the attestation's fields and the check of section 9 read again against DEPLOYMENT.md; at 54a5a50 the name of the check that confinement was required (AUD-252), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "a4a982e2abc0e1325a2a790754aa38e67505194d",
+   "new_blob": "a7b9d7a6b359a4129ae53ef1bff04ed3d3e6681f",
    "note": "",
    "old_blob": null,
    "path": "tools/deployment_evidence.py",
-   "reviewed_blob": "a4a982e2abc0e1325a2a790754aa38e67505194d",
-   "sha256": "2646072ada00c51843b638941b46e9d8b758a02452a3a807ade31861d4a59820",
-   "size": 17125,
+   "reviewed_blob": "a7b9d7a6b359a4129ae53ef1bff04ed3d3e6681f",
+   "sha256": "90e0785fae718eb84b3369bcdde49e6f6f522f1ee43b1da60b81b006d6373a6a",
+   "size": 17130,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -15973,18 +16039,21 @@
    "change": "ADDED",
    "findings": [
     "AUD-016",
-    "AUD-242"
+    "AUD-242",
+    "AUD-252",
+    "AUD-253",
+    "AUD-254"
    ],
    "kind": "tool",
-   "method": "read in full at b09a222 (blob ac14379), all 321 lines: every probe, its tool and its control; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob ac14379), all 321 lines: every probe, its tool and its control; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 a probe for each way out, with its control (AUD-252 to AUD-254), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "1a30b89db330b813b4ae951a964347885eeac510",
+   "new_blob": "f83249c05099bd4c1109cf5e1777913cfea486fa",
    "note": "",
    "old_blob": null,
    "path": "tools/isolation_contract.py",
-   "reviewed_blob": "1a30b89db330b813b4ae951a964347885eeac510",
-   "sha256": "f071eaae256fdf9ad0b2f4fd47b78b708367e4607fda9440484af276717c429b",
-   "size": 12638,
+   "reviewed_blob": "f83249c05099bd4c1109cf5e1777913cfea486fa",
+   "sha256": "712ea373845f6f32de9cf7759dd323e90408fe4ef25492369c49fd049f209ea1",
+   "size": 17112,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16213,36 +16282,39 @@
    "findings": [
     "AUD-087",
     "AUD-102",
-    "AUD-246"
+    "AUD-246",
+    "AUD-264"
    ],
    "kind": "mutation-spec",
-   "method": "all 51 entries read at bd818f8 (blob 62d4447), each against its target; AUD-087 found there, C1 and C34 making the same mutant; CD1 to CD15 written and reviewed as a diff, and C34 folded into C1, the spec run whole on this pass's tree; at 82ebae2 (blob c05bf1b) CD16 to CD36 written and reviewed as a diff, and S25a, S25b and S26 re-anchored to the blocks AUD-102's correction moved, keeping their faults; the spec run whole on this pass's tree; at b09a222 C32 on the line that replaced its own (AUD-246), by the audit and reviewed as a diff",
+   "method": "all 51 entries read at bd818f8 (blob 62d4447), each against its target; AUD-087 found there, C1 and C34 making the same mutant; CD1 to CD15 written and reviewed as a diff, and C34 folded into C1, the spec run whole on this pass's tree; at 82ebae2 (blob c05bf1b) CD16 to CD36 written and reviewed as a diff, and S25a, S25b and S26 re-anchored to the blocks AUD-102's correction moved, keeping their faults; the spec run whole on this pass's tree; at b09a222 C32 on the line that replaced its own (AUD-246), by the audit and reviewed as a diff; at 54a5a50 the reasons of C1, C3, K_R4, E24 and E25 (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "a8b924f52a0a47d316c31d23ebe885ffc423b080",
+   "new_blob": "9853ec14f2c7f56551368d433ae518e844ca185d",
    "note": "the prefixes E26 and E27 each begin two entries' names",
    "old_blob": null,
    "path": "tools/mutations/agent_checkpoint.json",
-   "reviewed_blob": "a8b924f52a0a47d316c31d23ebe885ffc423b080",
-   "sha256": "b37a99e23bad20775d6a55036de98f33f45c876a73d788b9b0869be5c67bcfe9",
-   "size": 39943,
+   "reviewed_blob": "9853ec14f2c7f56551368d433ae518e844ca185d",
+   "sha256": "5626f8458d9f728f5bb20db0b4e4a8bc21c8e2a3e4aea9becd6d213bd7950743",
+   "size": 40001,
    "status": "REVIEWED_IN_FULL"
   },
   {
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-201"
+    "AUD-201",
+    "AUD-256",
+    "AUD-257"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at a808e18 (blob ffb2e50), all 114 lines: the fifteen mutations against compensate, the registry and the write inventory",
+   "method": "read in full at a808e18 (blob ffb2e50), all 114 lines: the fifteen mutations against compensate, the registry and the write inventory; at 54a5a50 X16 to X18 (AUD-256, AUD-257), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "ffb2e50d17632629dfac92c58ded015e8afea879",
+   "new_blob": "6ba619ce003b3899828f551f6247e7a6a2445edc",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_compensation.json",
-   "reviewed_blob": "ffb2e50d17632629dfac92c58ded015e8afea879",
-   "sha256": "4b9c623a042ae206a4d9d5e5c6e0c0deda75a800f553d6116b1a7c8132119930",
-   "size": 6874,
+   "reviewed_blob": "6ba619ce003b3899828f551f6247e7a6a2445edc",
+   "sha256": "77e45a660ae37eb57cc318d0c6a62d095260b8a77e157e1145549620f6a32e56",
+   "size": 8130,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16251,18 +16323,19 @@
    "findings": [
     "AUD-099",
     "AUD-116",
-    "AUD-237"
+    "AUD-237",
+    "AUD-265"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 0218913), all 163 lines: its 22 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 0218913), all 163 lines: its 22 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 the reason of X10, which another rule stands behind where no attempt is left (AUD-265), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "be6312fb551b695cb96a652e693b7f1aa1535e50",
+   "new_blob": "18d56c7c2f352d767960eb857fe7f1890d96f265",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_cross_process.json",
-   "reviewed_blob": "be6312fb551b695cb96a652e693b7f1aa1535e50",
-   "sha256": "cfc68fd918effe0de310ae389b36812d85c8aebcac302cda87e71b5af55dbfa6",
-   "size": 13368,
+   "reviewed_blob": "18d56c7c2f352d767960eb857fe7f1890d96f265",
+   "sha256": "97ddd1f36743edde19008ea7f717572e1e94281767e2c4c5c5f5df7e36824679",
+   "size": 13363,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16273,18 +16346,19 @@
     "AUD-095",
     "AUD-225",
     "AUD-229",
-    "AUD-237"
+    "AUD-237",
+    "AUD-265"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 0d31c39), all 247 lines: its 34 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 0d31c39), all 247 lines: its 34 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 D14 on the line that replaced its own (AUD-265), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "3d73bc162762c101ac1df34dff4b38fa0a1690e6",
+   "new_blob": "39fd317eccbda2f015b9097becf31791f006aa27",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_delegation.json",
-   "reviewed_blob": "3d73bc162762c101ac1df34dff4b38fa0a1690e6",
-   "sha256": "8aee184e407be0d8feb61bc069271941aeb653a4f9c0b6ca7421b91cd95c023f",
-   "size": 16835,
+   "reviewed_blob": "39fd317eccbda2f015b9097becf31791f006aa27",
+   "sha256": "c6a2b5b90f99b03b60139e98535a746437499ffe5fc4794dd76baba6453a6639",
+   "size": 16937,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16328,18 +16402,20 @@
    "findings": [
     "AUD-087",
     "AUD-221",
-    "AUD-237"
+    "AUD-237",
+    "AUD-255",
+    "AUD-264"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob aeabe73), all 480 lines: its 67 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob aeabe73), all 480 lines: its 67 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 X68 to X73 (AUD-255), and K3's reason (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "e823ed044b52a3c13a135093f2534bd960cb68a4",
+   "new_blob": "3206dc89bf4c6ff833c67ee69d94ac0bc34f3d6f",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_execution.json",
-   "reviewed_blob": "e823ed044b52a3c13a135093f2534bd960cb68a4",
-   "sha256": "fd641c1569672f0d9cfcc9a4c323c67fcfca21dce1f669e743e826f43cb73cba",
-   "size": 25325,
+   "reviewed_blob": "3206dc89bf4c6ff833c67ee69d94ac0bc34f3d6f",
+   "sha256": "3cce825dce58c57b5f1de3349b8833efeb38b0d559ef4754c930dfaae0ef1964",
+   "size": 27538,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16441,18 +16517,19 @@
     "AUD-093",
     "AUD-224",
     "AUD-229",
-    "AUD-237"
+    "AUD-237",
+    "AUD-262"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 806d4ab), all 689 lines: its 97 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 806d4ab), all 689 lines: its 97 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 Y39 to Y42, and Y11, MR6 and MR7 on the lines that replaced their own (AUD-262), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "b6c03987e7b976b7d87e7746fd98f029775db703",
+   "new_blob": "e877a079043593817531a043a962c78486e2b29d",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_memory_context.json",
-   "reviewed_blob": "b6c03987e7b976b7d87e7746fd98f029775db703",
-   "sha256": "488d3600d7add7127ef9017e4d5392bc5dfee84c25308444b5f02e6a1c325c05",
-   "size": 42150,
+   "reviewed_blob": "e877a079043593817531a043a962c78486e2b29d",
+   "sha256": "894b3d96d314f3c2cc5afbbe88d48852ebf9fb166dc6a8ea93cbf9e748ad997f",
+   "size": 43456,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16484,18 +16561,19 @@
    "change": "ADDED",
    "findings": [
     "AUD-096",
-    "AUD-237"
+    "AUD-237",
+    "AUD-261"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 31d2947), all 234 lines: its 32 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 31d2947), all 234 lines: its 32 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 P34 and P35, and the reasons of P17 and P29, which another rule stands behind now (AUD-261), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "705e1f064da7694a70503c4e63a46a86900cdedd",
+   "new_blob": "5f1b780a684eafda879d5117367bb4f8356943a6",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_policy.json",
-   "reviewed_blob": "705e1f064da7694a70503c4e63a46a86900cdedd",
-   "sha256": "596893fb9b4be82d4b4799e1f83101aa27f348a373ec877e7060ac8b5923ae46",
-   "size": 16141,
+   "reviewed_blob": "5f1b780a684eafda879d5117367bb4f8356943a6",
+   "sha256": "7cb3e4a368d9b478e6b927e1e6c553019873409c03845782cd901c09a332edab",
+   "size": 17027,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16523,18 +16601,19 @@
    "findings": [
     "AUD-116",
     "AUD-219",
-    "AUD-237"
+    "AUD-237",
+    "AUD-264"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 22d7d2c), all 172 lines: its 23 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 22d7d2c), all 172 lines: its 23 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 the reasons of V9 and V10 (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "823fa09107e2b85e733211e7f7a3681131ab06e6",
+   "new_blob": "f631cd36eeda20476956c81d66794145ea29de34",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_recovery.json",
-   "reviewed_blob": "823fa09107e2b85e733211e7f7a3681131ab06e6",
-   "sha256": "7cbe4c77cf3b0a2a7d2218401ed8361e155368d297d30948705a9326782dd5cc",
-   "size": 11837,
+   "reviewed_blob": "f631cd36eeda20476956c81d66794145ea29de34",
+   "sha256": "b28ddc5a3299324be8ef0577c82f0dac8a32187f6c0be8541df8a2af03dec1e9",
+   "size": 11874,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16545,18 +16624,20 @@
     "AUD-097",
     "AUD-099",
     "AUD-100",
-    "AUD-237"
+    "AUD-237",
+    "AUD-260",
+    "AUD-265"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 252a7bf), all 564 lines: its 79 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 252a7bf), all 564 lines: its 79 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 S80 and S81 (AUD-260), and N4, N5, N25 and N26 on the lines that replaced their own (AUD-265), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "bad0f3062643faa4c920cd12d6b66a8cca384baa",
+   "new_blob": "2dd5f5c46a7b7ebf1aca037a1c99f976cdda51f2",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_scheduler.json",
-   "reviewed_blob": "bad0f3062643faa4c920cd12d6b66a8cca384baa",
-   "sha256": "ceccd3949350e5b8748483ec85a6fa5574cb09858727c2ebd66796ff9bc4e0e8",
-   "size": 36884,
+   "reviewed_blob": "2dd5f5c46a7b7ebf1aca037a1c99f976cdda51f2",
+   "sha256": "c57e7b73082032fc75900c91c9065d9dc3261e71eea6e2e3b0172b7fb49d31e6",
+   "size": 37917,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16565,18 +16646,19 @@
    "findings": [
     "AUD-094",
     "AUD-216",
-    "AUD-237"
+    "AUD-237",
+    "AUD-259"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 52f859c), all 915 lines: its 129 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 52f859c), all 915 lines: its 129 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 R130 and R131, and R56 and R59 on the lines that replaced their own (AUD-259), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "cb9b3af690efd9672f7aba27699059dc8ed256ac",
+   "new_blob": "465b5d768f767d947baf6fd80872e6379c2f3065",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_second_reader.json",
-   "reviewed_blob": "cb9b3af690efd9672f7aba27699059dc8ed256ac",
-   "sha256": "b6da78f7004c43a82e544c946f783c642ff5874fda05203105b7c187b60dcaaf",
-   "size": 63850,
+   "reviewed_blob": "465b5d768f767d947baf6fd80872e6379c2f3065",
+   "sha256": "777b658fb17ee930dc88e2a4a79444056311c7219dec9887ba68197883db10d8",
+   "size": 64604,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16679,18 +16761,21 @@
     "AUD-051",
     "AUD-098",
     "AUD-184",
-    "AUD-237"
+    "AUD-237",
+    "AUD-255",
+    "AUD-258",
+    "AUD-264"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 54c6380), all 497 lines: its 69 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 54c6380), all 497 lines: its 69 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 M77 (AUD-255) and M78 (AUD-258), and the reasons of M9, M11 and M24 (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "89cdf9a67df343fb0dd5c25a246f5dabeb4efdd2",
+   "new_blob": "33babc4e8bf96dc16b7d6fb1c48cc1a50d404402",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_substrate.json",
-   "reviewed_blob": "89cdf9a67df343fb0dd5c25a246f5dabeb4efdd2",
-   "sha256": "2b6e8ccfdf0c26eaaca43f610693c0801fedf2d8938432a48bb07e411740ef4e",
-   "size": 33401,
+   "reviewed_blob": "33babc4e8bf96dc16b7d6fb1c48cc1a50d404402",
+   "sha256": "cd47a4b4a0a9c62b1d4cda3028db70a8663764e23b6d002c1f8018cee024afae",
+   "size": 34273,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -16700,18 +16785,21 @@
     "AUD-094",
     "AUD-204",
     "AUD-222",
-    "AUD-237"
+    "AUD-237",
+    "AUD-255",
+    "AUD-259",
+    "AUD-264"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 37f8787), all 246 lines: its 33 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 37f8787), all 246 lines: its 33 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 G28 to G31 (AUD-255), Q12 to Q14 and Q5 (AUD-259), and the reasons of G1, G12, G15, G16 and G17 (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "a981ce16aa9310fe6ba8d8bff6a76aae90ca3b15",
+   "new_blob": "a42905252b606f58e61922f3d2524d4a7e49de4a",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/agent_tasks.json",
-   "reviewed_blob": "a981ce16aa9310fe6ba8d8bff6a76aae90ca3b15",
-   "sha256": "4a55c951ebd42727cca62ef51d77fc85fda8a6789579ce5dd64ccb6ec8bf5a5f",
-   "size": 15531,
+   "reviewed_blob": "a42905252b606f58e61922f3d2524d4a7e49de4a",
+   "sha256": "54c8b954e5b6260b7473fa007940baaf724ae2cbca3221ec8744d372db23a9a3",
+   "size": 18377,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -17276,17 +17364,21 @@
   {
    "binary": false,
    "change": "ADDED",
-   "findings": [],
+   "findings": [
+    "AUD-252",
+    "AUD-253",
+    "AUD-254"
+   ],
    "kind": "mutation-spec",
-   "method": "read in full at 22b5f69 (blob 9627112), all 82 lines: its 10 mutations of agent_substrate/execution.py, agent_substrate/governed_tasks.py against the lines they change and the reason each gives, and against the test hosted CI names as the killer of each; each made again under that test alone, which failed, and the failure read",
+   "method": "read in full at 22b5f69 (blob 9627112), all 82 lines: its 10 mutations of agent_substrate/execution.py, agent_substrate/governed_tasks.py against the lines they change and the reason each gives, and against the test hosted CI names as the killer of each; each made again under that test alone, which failed, and the failure read; at 54a5a50 EC8 to EC24, and EC4 on the line that replaced its own (AUD-252 to AUD-254), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "9627112d2941c80cfaea4b55115295280c3c5419",
+   "new_blob": "f220a7e8f0eb7c555b6179d3c7b7c20ee6f6653e",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/execution_containment.json",
-   "reviewed_blob": "9627112d2941c80cfaea4b55115295280c3c5419",
-   "sha256": "b2fc7c6c7525dd821db2be9486a63dec3b2777f82569123dc707f07b22a4dcfe",
-   "size": 4384,
+   "reviewed_blob": "f220a7e8f0eb7c555b6179d3c7b7c20ee6f6653e",
+   "sha256": "e71db453ac3b270ce0023a41260034a9aac288ffad62844a45c6d96a77e085db",
+   "size": 10318,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -17314,18 +17406,20 @@
    "binary": false,
    "change": "ADDED",
    "findings": [
-    "AUD-215"
+    "AUD-215",
+    "AUD-252",
+    "AUD-255"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at 22b5f69 (blob b695580), all 115 lines: its 15 mutations of agent_substrate/_ns_init.py, agent_substrate/execution.py against the lines they change and the reason each gives, and against the test hosted CI names as the killer of each; 14 made again under that test alone, which failed, and the failure read; FC14's killer needs an interpreter outside /usr and passed here, where another test of the suite fails; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob b695580), all 115 lines: its 15 mutations of agent_substrate/_ns_init.py, agent_substrate/execution.py against the lines they change and the reason each gives, and against the test hosted CI names as the killer of each; 14 made again under that test alone, which failed, and the failure read; FC14's killer needs an interpreter outside /usr and passed here, where another test of the suite fails; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 FC12, and FC3 on the line that replaced its own (AUD-252, AUD-255), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "d10d2705d10d925e94271e702133052e8d8b5f2b",
+   "new_blob": "4f69ab18842d93ef4e0bea8e6c98c91e282d9b66",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/filesystem_confinement.json",
-   "reviewed_blob": "d10d2705d10d925e94271e702133052e8d8b5f2b",
-   "sha256": "d51f28f9aecdbfbeca3c6527acee807701762e358ce5ef048d69c15af6c51d35",
-   "size": 7896,
+   "reviewed_blob": "4f69ab18842d93ef4e0bea8e6c98c91e282d9b66",
+   "sha256": "0cc327dd466f96c6996275d8ed916fc1771d09f124ddbd45ad87394fd6896b2a",
+   "size": 7975,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -17512,18 +17606,19 @@
    "change": "ADDED",
    "findings": [
     "AUD-223",
-    "AUD-226"
+    "AUD-226",
+    "AUD-255"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at 22b5f69 (blob 57b260a), all 151 lines: its 20 mutations of 4 files against the lines they change and the reason each gives, and against the test hosted CI names as the killer of each; 18 made again under that test alone, which failed, and the failure read; W5's and W7's killer passed here with either mutation made: it takes the refusal of one of a run's two guarded calls for both, and the address it connects to answers here; another test of the suite fails with each; with R2, R3, R4, R5, R7 or R12 made another rule refuses the same path, so the reasons given say more than their tests show; at de82206 five reasons (AUD-226), and R13 (AUD-223), by the audit and reviewed as a diff",
+   "method": "read in full at 22b5f69 (blob 57b260a), all 151 lines: its 20 mutations of 4 files against the lines they change and the reason each gives, and against the test hosted CI names as the killer of each; 18 made again under that test alone, which failed, and the failure read; W5's and W7's killer passed here with either mutation made: it takes the refusal of one of a run's two guarded calls for both, and the address it connects to answers here; another test of the suite fails with each; with R2, R3, R4, R5, R7 or R12 made another rule refuses the same path, so the reasons given say more than their tests show; at de82206 five reasons (AUD-226), and R13 (AUD-223), by the audit and reviewed as a diff; at 54a5a50 W5 on the line that replaced its own (AUD-255), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "0ff6fa0ba3e6404a2b26ce93e73c4979ab8d8327",
+   "new_blob": "06db60ff8553242e5b1c2946f722a2d075f176c4",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/governed_tasks_authority.json",
-   "reviewed_blob": "0ff6fa0ba3e6404a2b26ce93e73c4979ab8d8327",
-   "sha256": "57397e7dbe9e155c6d988d9b4b736e0a6ed26465edca1c49862337f00f46bfc1",
-   "size": 8889,
+   "reviewed_blob": "06db60ff8553242e5b1c2946f722a2d075f176c4",
+   "sha256": "49af90bab5dfe5cd30e2ee3d2da0162622c30b3735ad741b124824bc339d4016",
+   "size": 8901,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -17703,18 +17798,19 @@
     "AUD-131",
     "AUD-199",
     "AUD-220",
-    "AUD-237"
+    "AUD-237",
+    "AUD-264"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob 91b8c7d), all 739 lines: its 104 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob 91b8c7d), all 739 lines: its 104 changes and the reason of each beside the code they change, the doubtful ones made again to see what fails first; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 the reasons of IG4 and IG6 (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "246949354c8a4aa4c558592d3cf32b3e82be9c07",
+   "new_blob": "de48b6e2fede172d4d0ff23436c21cea6c0a3b35",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/inference_gateway.json",
-   "reviewed_blob": "246949354c8a4aa4c558592d3cf32b3e82be9c07",
-   "sha256": "d0c0fb32d7432503a90fb04ca19deb411380dd02de7bb308257ed56b97135fa5",
-   "size": 43808,
+   "reviewed_blob": "de48b6e2fede172d4d0ff23436c21cea6c0a3b35",
+   "sha256": "3baf418b012406e3954f541d753821968c0d21bce07af1c446523b98b9dded12",
+   "size": 43861,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -17740,18 +17836,21 @@
    "change": "ADDED",
    "findings": [
     "AUD-016",
-    "AUD-242"
+    "AUD-242",
+    "AUD-252",
+    "AUD-253",
+    "AUD-254"
    ],
    "kind": "mutation-spec",
-   "method": "every mutation read: name, anchor, replacement and rationale; IS11-IS13 added by the audit and killed, with IS7; at b09a222 IS14 to IS16, and two on the lines that replaced their own (AUD-242), by the audit and reviewed as a diff",
+   "method": "every mutation read: name, anchor, replacement and rationale; IS11-IS13 added by the audit and killed, with IS7; at b09a222 IS14 to IS16, and two on the lines that replaced their own (AUD-242), by the audit and reviewed as a diff; at 54a5a50 IS10 and IS17 to IS21, and those on the lines that replaced their own (AUD-252 to AUD-254), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "40ac4d93bdcc407be8c44bd4bdc8a5221bcf0327",
+   "new_blob": "726c9ca050b2d6a5d8a81d4f69fdebc3083d89e3",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/isolation_contract.json",
-   "reviewed_blob": "40ac4d93bdcc407be8c44bd4bdc8a5221bcf0327",
-   "sha256": "11595d542da4a6e82eb6291f0678785cc59580504dc9a01d308cbea625148865",
-   "size": 6139,
+   "reviewed_blob": "726c9ca050b2d6a5d8a81d4f69fdebc3083d89e3",
+   "sha256": "f628321b49bf0892db72e4dab2574ccbde6206f243a7b89ed3f5dbe86b14c7d9",
+   "size": 8242,
    "status": "REVIEWED_IN_FULL"
   },
   {
@@ -17915,18 +18014,19 @@
    "findings": [
     "AUD-136",
     "AUD-139",
-    "AUD-143"
+    "AUD-143",
+    "AUD-264"
    ],
    "kind": "mutation-spec",
-   "method": "read in full at b09a222 (blob bc74cf6), all 263 lines: its 36 changes and the reason of each beside the code they change; no reason in doubt; this pass's changes to it written by the audit and reviewed as a diff",
+   "method": "read in full at b09a222 (blob bc74cf6), all 263 lines: its 36 changes and the reason of each beside the code they change; no reason in doubt; this pass's changes to it written by the audit and reviewed as a diff; at 54a5a50 the reasons of NU1 and NU15 (AUD-264), by the audit and reviewed as a diff",
    "mode": "100644",
-   "new_blob": "4ca315aae5a02d4ab745639beda1b028749f9f0c",
+   "new_blob": "8fe85d7191982aed5cd1760ba231934a4663f1dd",
    "note": "",
    "old_blob": null,
    "path": "tools/mutations/neural_authority.json",
-   "reviewed_blob": "4ca315aae5a02d4ab745639beda1b028749f9f0c",
-   "sha256": "bee0a27e67c596a402a6c5776b0f056b48fecb233cf1ffd122f56210e9c56df5",
-   "size": 15253,
+   "reviewed_blob": "8fe85d7191982aed5cd1760ba231934a4663f1dd",
+   "sha256": "0a3d01cceeb2c9c2ce4cd40f0b7c34b34824347a96ce145c7110ae72cc17a30e",
+   "size": 15381,
    "status": "REVIEWED_IN_FULL"
   },
   {

@@ -1911,7 +1911,7 @@
       "mutation_tests": [
         "tools/mutations/fuzz_harness.json"
       ],
-      "fuzzing": "tools/fuzz_substrate.py: 46 targets, 4000 cases in CI under line-coverage measurement with a floor; one of them, the SEQUENCE target, drives the real scheduler and authority state machines through fuzzed programmes of up to 48 operations",
+      "fuzzing": "tools/fuzz_substrate.py: 46 targets, 4000 cases in CI under line-coverage measurement with a floor; one of them, the SEQUENCE target, drives the real scheduler and authority state machines through fuzzed programmes of up to 48 operations, and has 400 cases of its own in CI, where the floor on what it reaches is asked",
       "differential": "none",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],

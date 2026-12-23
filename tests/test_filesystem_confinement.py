@@ -597,26 +597,25 @@ def test_a_confined_run_fingerprints_the_same_runtime_as_an_unconfined_one(
 
 
 @needs_confinement
-def test_a_declared_output_is_writable_without_a_scope(tmp_path):
-    """An EXTERNAL tool declares no local scope, and its contract still
-    names the file it produces; that file's directory is granted."""
+def test_a_declared_output_widens_no_grant(tmp_path):
+    """The kernel is asked for the scope and for nothing beside it. The
+    directory of each declared output was granted too, wherever it was
+    (AUD-255)."""
     (tmp_path / "res").mkdir()
-    (tmp_path / "other").mkdir()
-    spec = ToolSpec(tool_id="ext", version="1.0", summary="ext",
-                    inputs=(Field_("n", "int"),),
-                    determinism=Determinism.BYTE_IDENTICAL, timeout_s=10.0)
-    code = ("open('res/a.json', 'w').write('{}')\n"
-            "try:\n    open('other/b.json', 'w').write('{}')\n"
-            "    print('WROTE OTHER')\n"
-            "except PermissionError:\n    print('DENIED OTHER')\n")
-    r = run_bounded([PY, "-c", code], spec=spec, cwd=tmp_path,
+    code = ("for path in ('out/a.json', 'res/a.json'):\n"
+            "    try:\n        open(path, 'w').write('{}')\n"
+            "        print('WROTE')\n"
+            "    except PermissionError:\n        print('DENIED')\n")
+    (tmp_path / "out").mkdir()
+    r = run_bounded([PY, "-c", code], spec=_spec(), cwd=tmp_path,
                     limits=Limits(wall_seconds=10.0),
                     env={"PATH": "/usr/bin:/bin"},
                     collect=(("artifact", "res/a.json", True),))
-    assert r.outcome is Outcome.COMPLETED, r.reason
-    assert "DENIED OTHER" in r.stdout_excerpt
-    assert (tmp_path / "res" / "a.json").exists()
-    assert not (tmp_path / "other" / "b.json").exists()
+    assert r.stdout_excerpt.split() == ["WROTE", "DENIED"]
+    assert not (tmp_path / "res" / "a.json").exists()
+    scope, scratch, discard = _fs(r)["policy"]["write"]
+    assert (scope, discard) == (str(tmp_path / "out"), "/dev/null")
+    assert scratch == _fs(r)["tmpdir"]
 
 
 @needs_confinement

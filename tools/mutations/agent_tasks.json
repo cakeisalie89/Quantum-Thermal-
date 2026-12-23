@@ -42,8 +42,8 @@
     {
       "name": "Q5_lease_holder_not_checked",
       "path": "agent_substrate/tasks.py",
-      "find": "        if lease.holder != req.actor:",
-      "replace": "        if False:",
+      "find": "    if req.role is TaskRole.WORKER and task.lease is not None \\\n            and task.lease.holder != req.actor:\n",
+      "replace": "    if False:\n",
       "rationale": "any actor reports on another worker's lease"
     },
     {
@@ -93,7 +93,7 @@
       "path": "agent_substrate/governed_tasks.py",
       "find": "        if worker == verifier:",
       "replace": "        if False:",
-      "rationale": "the front door stops enforcing separation of duties"
+      "rationale": "the front door leaves one actor as worker and verifier to the directory, which refuses it for a role it does not hold: nothing says any more that an agent may not verify its own work"
     },
     {
       "name": "G2_projection_accepts_unknown_actions",
@@ -170,28 +170,28 @@
       "path": "agent_substrate/governed_tasks.py",
       "find": "                if task.state is not claimed:",
       "replace": "                if False:",
-      "rationale": "THE HOSTILE-CAMPAIGN FINDING: re-authorizing against a starting state the WRITER supplied authorizes nothing, because every pair in the table becomes available to a forger who names a convenient src -- one appended record moved a task out of VERIFIED, a sealed state"
+      "rationale": "THE HOSTILE-CAMPAIGN FINDING, its first half: the starting state a record names is compared with nothing. The table is still asked from the state the replay holds, so a forged start is refused only where that state has no such edge, as a terminal one has not"
     },
     {
       "name": "G15_disagreeing_executor_claim_accepted",
       "path": "agent_substrate/governed_tasks.py",
       "find": "                if claimed_by is not None and \\\n                        claimed_by != task.executed_by:",
       "replace": "                if False:",
-      "rationale": "a transition may name an executor the execution record contradicts, and nothing reports the disagreement"
+      "rationale": "a transition may name an executor the record of the run contradicts, and nothing reports it. Separation of duties still refuses the one who ran the task; a move by anybody else is folded"
     },
     {
       "name": "G16_execution_record_does_not_name_the_executor",
       "path": "agent_substrate/governed_tasks.py",
       "find": "                tasks[p[\"task_id\"]] = replace(\n                    task, executed_by=ev.actor,",
       "replace": "                tasks[p[\"task_id\"]] = replace(\n                    task, executed_by=task.executed_by,",
-      "rationale": "the projection stops learning who ran the tool from the record written by the actor that ran it, and falls back to trusting a later claim"
+      "rationale": "the projection does not learn who ran the tool from the record of the run, so an honest history is refused: its transitions name an executor the replay knows nothing of"
     },
     {
       "name": "G17_a_task_with_no_execution_record_may_name_its_executor",
       "path": "agent_substrate/governed_tasks.py",
       "find": "                if claimed_by is not None and \\\n                        claimed_by != task.executed_by:",
       "replace": "                if (claimed_by and task.executed_by\n                        and claimed_by != task.executed_by):",
-      "rationale": "restores the half the first fix left open: omit the execution record and the claim is unopposed, so one actor completes and verifies its own work"
+      "rationale": "a transition may name an executor for a task that never ran. The move to VERIFIED is still refused, but for having no executor recorded"
     },
     {
       "name": "G18_a_transition_may_rename_an_established_executor",
@@ -241,6 +241,55 @@
       "find": "            artifacts[rel] = self.evidence.put_file(\n                path, media_type=\"application/octet-stream\")\n        self.log.append(actor=CAPTURER, action=ACT_EVIDENCE, target=task_id,\n                        payload={\"task_id\": task_id,\n                                 \"artifacts\": dict(sorted(artifacts.items()))})\n",
       "replace": "            with ReadRoot(self.root) as held:\n                artifacts[rel] = held.read(rel).digest\n        self.log.append(actor=CAPTURER, action=ACT_EVIDENCE, target=task_id,\n                        payload={\"task_id\": task_id,\n                                 \"artifacts\": dict(sorted(artifacts.items()))})\n        for rel in artifacts:\n            self.evidence.put_file(self.root / rel,\n                                   media_type=\"application/octet-stream\")\n",
       "rationale": "a crash between the two leaves a history citing bytes the store never held"
+    },
+    {
+      "name": "G28_a_request_is_not_asked_where_its_outputs_go",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                spec.validate_inputs(inputs)\n                output_directory(spec, inputs)\n",
+      "replace": "                spec.validate_inputs(inputs)\n",
+      "rationale": "AUD-255: a request that may not run is queued, leased and granted, and denied only then"
+    },
+    {
+      "name": "G29_the_directory_is_made_and_nobody_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "self._make_beneath_root(output_directory(spec, inputs))",
+      "replace": "self._make_beneath_root(inputs[\"out_dir\"])",
+      "rationale": "AUD-255: a submission taken up from the log is not asked where its outputs go, and its directory is made there"
+    },
+    {
+      "name": "G30_a_link_is_followed_out_of_the_workspace",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            make_beneath(fd, rel)\n",
+      "replace": "            (self.root / rel).mkdir(parents=True, exist_ok=True)\n",
+      "rationale": "AUD-255: the supervisor makes a directory where a link that a tool left points"
+    },
+    {
+      "name": "G31_the_sweep_is_of_any_directory",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if not isinstance(out_dir, str) or not spec.covers(out_dir):\n",
+      "replace": "    if not isinstance(out_dir, str):\n",
+      "rationale": "AUD-255: a run is started whose directory, which the capture sweeps and stores, lies outside its scope"
+    },
+    {
+      "name": "Q12_a_submitter_moves_anybodys_task",
+      "path": "agent_substrate/tasks.py",
+      "find": "    if req.role is TaskRole.SUBMITTER and req.actor != task.submitter:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-259: any submitter cancels, rejects or validates another's task"
+    },
+    {
+      "name": "Q13_a_worker_takes_work_for_another",
+      "path": "agent_substrate/tasks.py",
+      "find": "            and req.lease_holder not in (None, req.actor):\n",
+      "replace": "            and False:\n",
+      "rationale": "AUD-259: a worker records a lease that somebody else never took"
+    },
+    {
+      "name": "Q14_a_lease_ends_when_its_record_says",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if not isinstance(getattr(lease, name), kind):\n",
+      "replace": "        if False:\n",
+      "rationale": "a lease whose end is a str raises TypeError out of the projection at the next move that asks"
     }
   ]
 }

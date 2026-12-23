@@ -1,6 +1,6 @@
 {
  "title": "An uncooperative tool against the executor's containment",
- "note": "D-2026-149 (findings R-1, R-2). Each mutation removes one piece of kernel containment or of its reporting. tests/test_execution_containment.py pairs each isolated case with an isolate=False control that shows the threat on this host. Run with HARNESS_ISOLATION_REQUIRED=1, so a host without unprivileged namespaces fails instead of skipping (the shard job sets it only where the runner allows namespaces; see DEPLOYMENT.md).",
+ "note": "D-2026-149 (findings R-1, R-2). Each mutation removes one piece of kernel containment or of its reporting. EC8 to EC24 (AUD-252 to AUD-254) are against the IPC namespace and the seccomp filter, by which a tool is kept from the Unix sockets, the keyring and the shared memory of the host. tests/test_execution_containment.py pairs each isolated case with an isolate=False control that shows the threat on this host. Run with HARNESS_ISOLATION_REQUIRED=1, so a host without unprivileged namespaces fails instead of skipping (the shard job sets it only where the runner allows namespaces; see DEPLOYMENT.md).",
  "suites": [
   "tests/test_execution_containment.py",
   "tests/test_agent_execution.py",
@@ -32,8 +32,8 @@
   {
    "name": "EC4_no_network_namespace",
    "path": "agent_substrate/execution.py",
-   "find": "\"--kill-child\", \"--net\", \"--\")",
-   "replace": "\"--kill-child\", \"--\")",
+   "find": "\"--kill-child\", \"--net\", \"--ipc\", \"--\")",
+   "replace": "\"--kill-child\", \"--ipc\", \"--\")",
    "rationale": "D-2026-149: R-2: the tool reaches the host's loopback and whatever else routes"
   },
   {
@@ -56,6 +56,125 @@
    "find": "        full_argv = [*prefix, sys.executable, \"-I\", \"-S\", str(_NS_INIT),\n                     str(status_w), \"--confine\", limits.confine,\n                     json.dumps(policy, sort_keys=True), \"--\", *argv]\n",
    "replace": "        full_argv = [*prefix, *argv]\n",
    "rationale": "D-2026-149: the tool is PID 1 of its namespace: its own SIGTERM is ignored and its signal deaths are lost"
+  },
+  {
+   "name": "EC8_no_ipc_namespace",
+   "path": "agent_substrate/execution.py",
+   "find": "\"--net\", \"--ipc\", \"--\")",
+   "replace": "\"--net\", \"--\")",
+   "rationale": "AUD-254: the tool reads and writes a host process's shared memory by its number"
+  },
+  {
+   "name": "EC9_no_filter",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "                    (\"confined\", lambda: _landlock(json.loads(policy))),\n                    (\"filtered\", _filter_calls)):\n",
+   "replace": "                    (\"confined\", lambda: _landlock(json.loads(policy))),):\n",
+   "rationale": "AUD-252: nothing is refused: a tool connects to any Unix socket of the host its user may"
+  },
+  {
+   "name": "EC10_a_unix_socket_is_a_family_like_another",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "_BOUNDED_FAMILIES = (_AF_INET, _AF_INET6, _AF_NETLINK)",
+   "replace": "_BOUNDED_FAMILIES = (_AF_INET, _AF_INET6, _AF_NETLINK, _AF_UNIX)",
+   "rationale": "AUD-252: a tool connects to any Unix socket of the host its user may; the filter's own proof says so, and a research run goes on"
+  },
+  {
+   "name": "EC11_every_family_but_unix",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "        *((equal, family, \"allow\", None) for family in _BOUNDED_FAMILIES),\n        (end, refuse),\n        \"pair\"",
+   "replace": "        (equal, _AF_UNIX, \"refuse\", \"allow\"),\n        \"pair\"",
+   "rationale": "AUD-252: a vsock socket can be made, and no network namespace divides those"
+  },
+  {
+   "name": "EC12_any_pair_of_unix_sockets",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "        (equal, _SOCK_SEQPACKET, \"allow\", \"refuse\"),\n",
+   "replace": "        (end, allow),\n",
+   "rationale": "AUD-252: a pair of Unix datagram sockets can be made, each end of which sends to a socket of the host by its name; the filter's own proof says so, and high_assurance runs no tool"
+  },
+  {
+   "name": "EC13_a_key_can_be_added",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "_REFUSED = (\"add_key\", \"request_key\",",
+   "replace": "_REFUSED = (\"request_key\",",
+   "rationale": "AUD-253: a tool writes keys into its caller's keyring; the filter's own proof does not ask"
+  },
+  {
+   "name": "EC14_a_key_can_be_requested",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "_REFUSED = (\"add_key\", \"request_key\",",
+   "replace": "_REFUSED = (\"add_key\",",
+   "rationale": "AUD-253: a tool finds a key of its caller's by its name; the filter's own proof does not ask"
+  },
+  {
+   "name": "EC15_a_key_can_be_read",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "\"request_key\", \"keyctl\", \"io_uring_setup\")",
+   "replace": "\"request_key\", \"io_uring_setup\")",
+   "rationale": "AUD-253: a tool reads what its caller's keyring holds; the filter's own proof says so, and high_assurance runs no tool"
+  },
+  {
+   "name": "EC16_a_ring_can_be_made",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "\"request_key\", \"keyctl\", \"io_uring_setup\")",
+   "replace": "\"request_key\", \"keyctl\")",
+   "rationale": "AUD-252: a ring can be made, which makes sockets and connects them where no filter sees it; the filter's own proof says so, and high_assurance runs no tool"
+  },
+  {
+   "name": "EC17_the_x32_numbers_are_other_calls",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "(least, _X32, \"refuse\", None)",
+   "replace": "(least, _X32, \"allow\", None)",
+   "rationale": "AUD-252: the same calls go through by their x32 numbers, on a kernel that has them"
+  },
+  {
+   "name": "EC18_another_architectures_calls_go_through",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "(equal, arch, None, \"kill\")",
+   "replace": "(equal, arch, None, \"allow\")",
+   "rationale": "AUD-252: a tool makes a Unix socket by the call of a 32-bit program"
+  },
+  {
+   "name": "EC19_a_flag_makes_it_another_type",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "(load, second), (mask, 0xF),",
+   "replace": "(load, second),",
+   "rationale": "a pair made with SOCK_CLOEXEC, which is how Python makes every one, is refused"
+  },
+  {
+   "name": "EC20_the_filter_is_not_proven",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "        if tried() != -1 or ctypes.get_errno() != errno.EPERM:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-252: the record says a filter is in force that let a way out through"
+  },
+  {
+   "name": "EC21_what_did_not_confine_is_said_to_have",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "                    said += [f\"{word} {applied}\"] + [f\"gap {gap}\"] * bool(gap)\n",
+   "replace": "                    said += [f\"{word} {applied}\"] + [f\"gap {gap}\"] * bool(gap)\n                    _report(status_fd, said[0])\n",
+   "rationale": "the record of a tool that did not run says what confined it"
+  },
+  {
+   "name": "EC22_the_filter_is_not_recorded",
+   "path": "agent_substrate/execution.py",
+   "find": "                    calls[\"applied\"] = rest\n",
+   "replace": "                    pass\n",
+   "rationale": "the record says no filter was in force when one was"
+  },
+  {
+   "name": "EC23_no_filter_is_not_recorded",
+   "path": "agent_substrate/execution.py",
+   "find": "                    calls[\"detail\"] = rest\n",
+   "replace": "                    pass\n",
+   "rationale": "AUD-252: a research run without the filter does not say why"
+  },
+  {
+   "name": "EC24_another_machines_numbers_are_this_ones",
+   "path": "agent_substrate/_ns_init.py",
+   "find": "    (\"aarch64\", 8): (0xC00000B7, {\n        \"socket\": 198,",
+   "replace": "    (\"aarch64\", 8): (0xC00000B7, {\n        \"socket\": 41,",
+   "rationale": "AUD-252: on such a machine another call is refused, and a Unix socket is not"
   },
   {
    "name": "SC1_a_run_does_not_hold_its_scope",

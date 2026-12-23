@@ -52,7 +52,7 @@
    "path": "agent_substrate/roles.py",
    "find": "\"PROMOTER\": (PROMOTER,), \"SYSTEM\": (VERIFIER, PROMOTER)}",
    "replace": "\"PROMOTER\": (PROMOTER,), \"SYSTEM\": ()}",
-   "rationale": "AUD-011: a name holding nothing moves a record to STALE as SYSTEM"
+   "rationale": "AUD-011: a move as SYSTEM names no role that would allow it, so it is refused to the holders it was given to as well"
   },
   {
    "name": "RA8_scope_is_not_compared",
@@ -430,7 +430,7 @@
    "path": "agent_substrate/roles.py",
    "find": "            raise RoleError(\"the role registry is not a canonical JSON \"\n                            \"document\") from None\n",
    "replace": "            pass\n",
-   "rationale": "AUD-195. a document the canonical form refuses is read on, and raises, rather than being refused"
+   "rationale": "AUD-195. a document the canonical form refuses is read on, and refused as one of another schema"
   },
   {
    "name": "RF9_a_registry_version_of_any_type",
@@ -563,7 +563,7 @@
    "path": "agent_substrate/roles.py",
    "find": "    if PRODUCTION_ROLES is None or PRODUCTION_ROLE_REGISTRY_DIGEST is None:\n",
    "replace": "    if False:\n",
-   "rationale": "AUD-195. the production registry is built while unprovisioned"
+   "rationale": "AUD-195. the production registry is not refused for being unprovisioned: building it ends in a TypeError"
   },
   {
    "name": "RF28_require_refuses_nothing",

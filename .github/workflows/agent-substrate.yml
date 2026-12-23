@@ -324,15 +324,21 @@ jobs:
         # sentence over a full campaign and an empty one, so the run has to
         # state how much it reached: a target that raises at import or a
         # mutation operator that started returning b"" collapses these
-        # numbers long before it stops printing "no findings". Set well
-        # below what a healthy run measures, so ordinary variation passes
-        # and a collapse does not: at 998b468, 4000 cases reached 4520 to
-        # 4718 lines and 67 to 86 transitions over 32 seeds. At 2000 cases
-        # a seed reached 54, under the floor, on unchanged code
-        # (D-2026-192), so the campaign is sized and the floors are not.
+        # numbers long before it stops printing "no findings". Each is set
+        # well below what a healthy run measures, so ordinary variation
+        # passes and a collapse does not, and each is asked where it is
+        # reached: the lines of every target, the state transitions of the
+        # one target that makes any. Asked of the whole campaign, the
+        # transitions were what that one reached in its share of it, which
+        # shrank with every target added beside it: 87 cases of 4000 among
+        # forty-six, where a seed reached 52, under the floor, on unchanged
+        # code (D-2026-192, AUD-267). In a campaign of its own it reaches
+        # 82 to 92 over 32 seeds, however many targets there are.
         run: |
           uv run python tools/fuzz_substrate.py --cases 4000 \
-            --min-lines 2200 --min-features 55
+            --min-lines 2200
+          uv run python tools/fuzz_substrate.py --cases 400 \
+            --target scheduler_sequence --min-features 55
       - name: the governed production path actually runs
         # The point of a production caller is that it is exercised. This runs
         # the real Snakemake rule, not a test double, and governed_tasks fails

@@ -7,6 +7,7 @@ is an attempt to get authority the caller was not granted.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import signal
 import sys
@@ -105,7 +106,8 @@ def test_a_grant_authorizes_exactly_what_it_names(env):
      CapabilityDenied, "confined to task"),
     (Request("agent-1", Action.EXECUTE_TOOL, "t1", "other_tool"),
      CapabilityDenied, "permits tool"),
-    (Request("agent-1", Action.WRITE_PATHS, "t1"),
+    (Request("agent-1", Action.WRITE_PATHS, "t1", "probe",
+             ("verification/stage10/probe/out.json",)),
      CapabilityDenied, "permits EXECUTE_TOOL"),
     (Request("agent-1", Action.EXECUTE_TOOL, "t1", "probe", ("README.md",)),
      CapabilityDenied, "does not cover"),
@@ -119,6 +121,24 @@ def test_a_grant_is_not_portable(env, req, exc, match):
     """
     with pytest.raises(exc, match=match):
         env["caps"].check("c1", req)
+
+
+@pytest.mark.parametrize("held, asked", [
+    (h, a) for h in Action for a in Action if h is not a],
+    ids=lambda a: a.value)
+def test_a_grant_for_one_action_is_none_for_another(held, asked):
+    """To run a tool, to write and to read are three grants, each over the
+    same paths here. The request is one the grant covers in all but its
+    action, which is refused; asked for the action it names, it stands."""
+    grant = _cap(action=held, tool_id="probe" * (
+        held is Action.EXECUTE_TOOL))       # no other grant names a tool
+    caps = CapabilitySet(issued={"c1": grant}, at_seq=2)
+    where = ("verification/stage10/probe/out.json",)
+    with pytest.raises(CapabilityDenied,
+                       match=f"permits {held.value}, not {asked.value}"):
+        caps.check("c1", Request("agent-1", asked, "t1", "probe", where))
+    assert caps.check("c1", Request("agent-1", held, "t1", "probe",
+                                    where)) is grant
 
 
 def test_scope_matching_is_by_path_component_not_by_string_prefix(env):
@@ -950,15 +970,17 @@ def test_the_ledger_stamps_the_start_rather_than_taking_it_from_the_caller(
 
 def test_a_record_that_names_its_own_start_is_refused_on_replay(tmp_path):
     """And the same rule from the other side: a record written around
-    :meth:`issue` cannot claim a start of its own choosing."""
+    :meth:`issue` cannot claim a start of its own choosing. It is the root
+    issuer's own, so nothing else about it is refused."""
     from agent_substrate.capability import ACT_ISSUE, CapabilityLedger
 
     log, ledger = _ledger(tmp_path)
+    ledger.issue(_cap(), actor="scheduler")
     for i in range(3):
         log.append(actor="x", action="record.create", target=f"r{i}",
                    payload={})
     backdated = _cap(capability_id="c-back", issued_seq=0)
-    log.append(actor="mallory", action=ACT_ISSUE, target="t1",
+    log.append(actor="scheduler", action=ACT_ISSUE, target="t1",
                payload={"task_id": "t1", **backdated.body()})
     with pytest.raises(CapabilityError, match="claims it was issued at seq"):
         CapabilityLedger(log).load()
@@ -1104,6 +1126,7 @@ def test_a_killed_idle_tool_leaves_no_surviving_process_group(env):
 def _out_spec(**kw):
     """A probe whose contract names the file it is supposed to produce."""
     base = dict(inputs=(Field_("dir", "str"), Field_("name", "str")),
+                writable_scope=("d",),
                 output_files=(OutputFile("artifact", "{dir}/{name}"),))
     base.update(kw)
     return _spec(**base)
@@ -1191,6 +1214,110 @@ def test_a_declared_output_that_is_a_symlink_out_is_refused_not_hashed(
     assert r.outcome is Outcome.FAILED
     assert not r.output_digests, "the file outside the workspace was hashed"
     assert "outside the working directory" in r.missing_outputs["artifact"]
+
+
+# --- what a tool may write is what its grant was asked about (AUD-255) ------
+
+@pytest.mark.parametrize("where, refused", [
+    ("d", None), ("d/below", None), ("d/./below", None),
+    ("evidence", "outside the writable scope"),
+    ("dx", "outside the writable scope"),
+    (".", "outside the writable scope"),
+    ("d/../evidence", "leaves the working directory"),
+    ("/etc", "leaves the working directory")])
+def test_an_input_cannot_move_an_output_out_of_the_scope(where, refused):
+    spec = _out_spec()
+    if refused is None:
+        (_name, rel, _required), = spec.resolve_outputs(
+            {"dir": where, "name": "a.json"})
+        assert rel == f"{where}/a.json"
+        return
+    with pytest.raises(ToolContractViolation, match=refused):
+        spec.resolve_outputs({"dir": where, "name": "a.json"})
+
+
+@pytest.mark.parametrize("rel, covered", [
+    ("d", True), ("d/below/it", True), ("e/f", True), ("dx", False),
+    ("e", False), ("d/../evidence", False), ("/d", False), (".", False)])
+def test_a_scope_covers_what_lies_at_or_beneath_it(rel, covered):
+    assert _spec(writable_scope=("d", "e/f")).covers(rel) is covered
+
+
+def test_a_run_whose_input_names_another_directory_is_not_started(tmp_path):
+    """Measured at b09a222, in high_assurance: a grant and a contract over
+    ``d``, an input that put the declared output in ``evidence``, and the tool
+    was given all of ``evidence``. It turned another run's verdict and left a
+    module there, and the run had no undeclared write."""
+    (tmp_path / "d").mkdir()
+    (tmp_path / "evidence").mkdir()
+    verdict = tmp_path / "evidence" / "verdict.json"
+    verdict.write_text('{"verdict": "FAIL"}')
+    spec = _out_spec()
+    turn = [PY, "-c", "open('evidence/a.json', 'w').write('{}')\n"
+                      "open('evidence/verdict.json', 'w').write('PASS')\n"]
+    ex = Executor(Registry([spec]), workspace=tmp_path)
+    cap = issue(capability_id="c", subject="worker", task_id="t1",
+                action=Action.EXECUTE_TOOL, tool_id=spec.tool_id,
+                scope=("d",), issued_seq=0)
+    caps = CapabilitySet(issued={"c": cap}, at_seq=1)
+    ask = dict(tool_id=spec.tool_id, actor="worker", task_id="t1",
+               capability_id="c", capabilities=caps, env={},
+               limits=Limits(wall_seconds=20.0))
+    r = ex.run(inputs={"dir": "evidence", "name": "a.json"}, argv=turn, **ask)
+    assert r.outcome is Outcome.DENIED, r.reason
+    assert "outside the writable scope ['d']" in r.reason
+    assert json.loads(verdict.read_text()) == {"verdict": "FAIL"}
+    assert [p.name for p in verdict.parent.iterdir()] == ["verdict.json"]
+    # the same request where the contract and the grant put it
+    r = ex.run(inputs={"dir": "d", "name": "a.json"}, argv=_write("d/a.json"),
+               **ask)
+    assert r.outcome is Outcome.COMPLETED, r.reason
+
+
+def test_a_grant_over_part_of_the_scope_runs_nothing(tmp_path):
+    """The tool is given the whole of its contract's scope to write, so the
+    grant is asked about the whole of it. Asked about the output's place
+    alone, one over ``d`` would have had the tool write ``e`` too."""
+    (tmp_path / "d").mkdir()
+    (tmp_path / "e").mkdir()
+    spec = _out_spec(writable_scope=("d", "e"))
+    ex = Executor(Registry([spec]), workspace=tmp_path)
+
+    def run(*scope):
+        cap = issue(capability_id="c", subject="worker", task_id="t1",
+                    action=Action.EXECUTE_TOOL, tool_id=spec.tool_id,
+                    scope=scope, issued_seq=0)
+        return ex.run(tool_id=spec.tool_id, actor="worker", task_id="t1",
+                      capability_id="c",
+                      capabilities=CapabilitySet(issued={"c": cap}, at_seq=1),
+                      inputs={"dir": "d", "name": "a.json"},
+                      argv=_write("d/a.json"), env={},
+                      limits=Limits(wall_seconds=20.0))
+
+    r = run("d")
+    assert r.outcome is Outcome.DENIED, r.reason
+    assert "does not cover ['e']" in r.reason
+    assert not (tmp_path / "d" / "a.json").exists()
+    r = run("d", "e")
+    assert r.outcome is Outcome.COMPLETED, r.reason
+
+
+@pytest.mark.parametrize("entry", ["/etc", "../beside", "d/../../beside", ".",
+                                   "", 3])
+def test_a_scope_is_a_place_beneath_the_working_directory(entry):
+    with pytest.raises(ToolError, match="is not a place beneath"):
+        Registry([_spec(writable_scope=("d", entry))])
+
+
+def test_an_output_with_no_scope_to_lie_in_is_refused():
+    """A tool with an EXTERNAL effect may declare no scope, and then writes
+    nothing here. Its contract named a file all the same, and the directory
+    of that file was granted to it."""
+    with pytest.raises(ToolError, match="output files and no writable scope"):
+        Registry([_out_spec(writable_scope=(), side_effect=SideEffect.EXTERNAL,
+                            compensation="withdraw it")])
+    Registry([_out_spec(side_effect=SideEffect.EXTERNAL,
+                        compensation="withdraw it")])
 
 
 class _CollectorHung(Exception):
@@ -1288,12 +1415,13 @@ def test_a_traversing_input_is_denied_and_returned_not_raised(tmp_path):
     ever be refused again. It comes back as a result so it can be classified
     like every other refusal.
     """
-    spec = _out_spec(tool_id="probe")
+    scope = "verification/stage10/probe"              # what the grant covers
+    spec = _out_spec(tool_id="probe", writable_scope=(scope,))
     ex = Executor(Registry([spec]), workspace=tmp_path)
     r = ex.run(tool_id="probe", actor="agent-1", task_id="t1",
                capability_id="c1",
                capabilities=CapabilitySet(issued={"c1": _cap()}, at_seq=2),
-               inputs={"dir": "d", "name": "../escape.json"},
+               inputs={"dir": scope, "name": "../escape.json"},
                argv=[PY, "-c", "pass"], env={})
     assert r.outcome is Outcome.DENIED, (
         "DENIED because nothing was attempted; FAILED would imply a run")

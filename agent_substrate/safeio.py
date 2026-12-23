@@ -249,6 +249,30 @@ def open_beneath(root_fd: int, rel: str) -> int:
             os.close(fd)
 
 
+def make_beneath(root_fd: int, rel: str) -> None:
+    """Make the directory ``rel`` beneath ``root_fd``, with those above it,
+    refusing every symlink on the way.
+
+    What is there already is entered and not made. A link there would have the
+    directory made wherever it points, by whoever calls this and not by
+    whoever planted it.
+    """
+    cur, opened = root_fd, []
+    try:
+        for part in split_relative(rel):
+            try:
+                os.mkdir(part, dir_fd=cur)
+            except FileExistsError:
+                pass
+            cur = _openat(cur, part,
+                          os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                          rel=rel, part=part, expecting="a directory")
+            opened.append(cur)
+    finally:
+        for fd in opened:
+            os.close(fd)
+
+
 def _openat(dir_fd: int, name: str, flags: int, *, rel: str, part: str,
             expecting: str) -> int:
     flags |= getattr(os, "O_CLOEXEC", 0)

@@ -357,6 +357,17 @@ def _counting(beat) -> bool:
     return beat.read_text() != before
 
 
+def _end(sup, beat) -> None:
+    """Kill the supervisor, and see its tool stop. The tool ends an instant
+    after it, and one still writing kept the fixture from removing the
+    directory it wrote in."""
+    sup.kill()
+    sup.wait()
+    end = time.monotonic() + 10
+    while _counting(beat):
+        assert time.monotonic() < end, "the tool outlived its supervisor"
+
+
 def test_a_live_holder_is_never_reclaimed(base):
     """THE positive control. Recovery that takes a live lease is a second
     worker, not a recovery. The holder is another process, at work; this
@@ -373,8 +384,7 @@ def test_a_live_holder_is_never_reclaimed(base):
         assert g.projection().get(task.task_id).state is TaskState.EXECUTING
         assert _counting(beat), "the work it was spared for had stopped"
     finally:
-        sup.kill()
-        sup.wait()
+        _end(sup, beat)
 
 
 def test_an_unknown_holder_is_not_reclaimed(base, monkeypatch):
@@ -546,11 +556,7 @@ def test_a_tool_ends_with_the_supervisor_that_ran_it(base, isolate):
         pytest.skip(f"DEPLOYMENT_REQUIRED: {_ISOLATION['detail']}")
     sup, beat = _supervisor(base, isolate=isolate)
     assert _counting(beat), "the premise: the tool is at work"
-    sup.kill()
-    sup.wait()
-    end = time.monotonic() + 10
-    while _counting(beat):
-        assert time.monotonic() < end, "the tool outlived its supervisor"
+    _end(sup, beat)
     g = _gov(base)
     (action,) = g.recover()
     assert (action["from"], action["to"]) == ("EXECUTING", "QUEUED")

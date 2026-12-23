@@ -1,6 +1,6 @@
 {
  "title": "The isolation contract: each dimension holds as stated, and each probe can see it fail",
- "note": "Assurance I (D-2026-176). Four mutations remove a mechanism the executor relies on (namespaces, a clean environment, the CPU and address-space rlimits); five make a probe pass what it did not observe; one makes the contract claim a syscall filter; three undo the tree probe's cleanup of the grandchild it lets escape in the control (AUD-016): no stop file, no bound of its own, and a bound shorter than the reading, which would let a broken boundary look whole. tests/test_isolation_contract.py holds each, on a host with unprivileged namespaces.",
+ "note": "Assurance I (D-2026-176). Four mutations remove a mechanism the executor relies on (namespaces, a clean environment, the CPU and address-space rlimits); five make a probe pass what it did not observe; one makes the contract deny the syscall filter; three read a tool's silence, or its own failure, as the boundary's answer (IS14 to IS16); five make a probe ask less than the contract says (IS17 to IS21, AUD-252 to AUD-254); three undo the tree probe's cleanup of the grandchild it lets escape in the control (AUD-016): no stop file, no bound of its own, and a bound shorter than the reading, which would let a broken boundary look whole. tests/test_isolation_contract.py holds each, on a host with unprivileged namespaces.",
  "suites": [
   "tests/test_isolation_contract.py"
  ],
@@ -10,7 +10,7 @@
    "path": "agent_substrate/execution.py",
    "find": "            if ok:\n                prefix = cand",
    "replace": "            if False:\n                prefix = cand",
-   "rationale": "I: no user, pid or net namespace; high_assurance must then refuse every tool"
+   "rationale": "I: no user, pid, net or ipc namespace; high_assurance must then refuse every tool"
   },
   {
    "name": "IS2_the_environment_is_inherited",
@@ -36,14 +36,14 @@
   {
    "name": "IS5_the_network_probe_passes_anything",
    "path": "tools/isolation_contract.py",
-   "find": "            \"holds\": r.outcome is Outcome.COMPLETED\n            and seen not in (None, \"CONNECTED\")}",
+   "find": "            \"holds\": r.outcome is Outcome.COMPLETED\n            and set(control.values()) == {\"CONNECTED\"}\n            and set(seen) == set(control)\n            and \"CONNECTED\" not in seen.values()}",
    "replace": "            \"holds\": True}",
    "rationale": "I: the probe reports a network boundary it did not observe"
   },
   {
    "name": "IS6_the_namespace_probe_passes_anything",
    "path": "tools/isolation_contract.py",
-   "find": "            \"holds\": own == [\"net\", \"pid\", \"user\"]}",
+   "find": "            \"holds\": own == [\"ipc\", \"net\", \"pid\", \"user\"]\n            and theirs[\"memory\"] == \"NOT FOUND\"}",
    "replace": "            \"holds\": True}",
    "rationale": "I: the probe reports namespaces it did not observe"
   },
@@ -64,16 +64,16 @@
   {
    "name": "IS9_the_credential_probe_ignores_the_file",
    "path": "tools/isolation_contract.py",
-   "find": "            \"holds\": \"QT_ISOLATION_PROBE_TOKEN\" not in env\n            and seen.get(\"secret_file\") == \"DENIED\"}",
-   "replace": "            \"holds\": \"QT_ISOLATION_PROBE_TOKEN\" not in env}",
+   "find": "            and seen.get(\"secret_file\") == \"DENIED\"\n            and seen.get(\"key\") == \"DENIED\"}",
+   "replace": "            and seen.get(\"key\") == \"DENIED\"}",
    "rationale": "I: a credential file the tool could read is not reported"
   },
   {
-   "name": "IS10_the_contract_claims_a_syscall_filter",
+   "name": "IS10_the_contract_does_not_name_the_filter",
    "path": "docs/security/isolation_contract.json",
-   "find": "\"id\": \"syscalls\",\n   \"enforcement\": \"NOT_PROVIDED\"",
-   "replace": "\"id\": \"syscalls\",\n   \"enforcement\": \"KERNEL\"",
-   "rationale": "I: the contract says the kernel filters system calls; nothing does"
+   "find": "\"id\": \"syscalls\",\n   \"enforcement\": \"KERNEL\"",
+   "replace": "\"id\": \"syscalls\",\n   \"enforcement\": \"NOT_PROVIDED\"",
+   "rationale": "I: the contract says that nothing refuses a system call; a filter does"
   },
   {
    "name": "IS11_the_probe_never_stops_the_grandchild",
@@ -99,8 +99,8 @@
   {
    "name": "IS14_no_answer_is_a_refused_connection",
    "path": "tools/isolation_contract.py",
-   "find": "and seen not in (None, \"CONNECTED\")}",
-   "replace": "and seen != \"CONNECTED\"}",
+   "find": "            and set(seen) == set(control)\n",
+   "replace": "            and True\n",
    "rationale": "a tool that printed nothing is read as one the network boundary refused"
   },
   {
@@ -116,6 +116,41 @@
    "find": "and wrote == \"OSError\" and size == 1 << 20)",
    "replace": "and size <= 1 << 20)",
    "rationale": "a tool that wrote nothing is read as one the size bound stopped"
+  },
+  {
+   "name": "IS17_the_network_probe_asks_the_loopback_alone",
+   "path": "tools/isolation_contract.py",
+   "find": "            and \"CONNECTED\" not in seen.values()}",
+   "replace": "            and seen[\"loopback\"] != \"CONNECTED\"}",
+   "rationale": "AUD-252: a tool that reaches a Unix socket of the host is reported as reaching nothing"
+  },
+  {
+   "name": "IS18_a_filter_of_the_hosts_is_the_contracts",
+   "path": "tools/isolation_contract.py",
+   "find": "            and seen == {\"seccomp_mode\": \"2\", \"datagram_pair\": \"EPERM\",\n                         \"stream_pair\": \"MADE\"}}",
+   "replace": "            and seen.get(\"seccomp_mode\") == \"2\"}",
+   "rationale": "AUD-252: a container's own filter puts its processes in the same mode, and that is read as this one's"
+  },
+  {
+   "name": "IS19_the_credential_probe_ignores_the_key",
+   "path": "tools/isolation_contract.py",
+   "find": "            and seen.get(\"secret_file\") == \"DENIED\"\n            and seen.get(\"key\") == \"DENIED\"}",
+   "replace": "            and seen.get(\"secret_file\") == \"DENIED\"}",
+   "rationale": "AUD-253: a key of the caller's that the tool read is not reported"
+  },
+  {
+   "name": "IS20_the_namespace_probe_ignores_the_memory",
+   "path": "tools/isolation_contract.py",
+   "find": "\n            and theirs[\"memory\"] == \"NOT FOUND\"}",
+   "replace": "}",
+   "rationale": "AUD-254: shared memory the tool found is not reported"
+  },
+  {
+   "name": "IS21_the_audit_probe_ignores_the_filter",
+   "path": "tools/isolation_contract.py",
+   "find": "            and str(calls.get(\"applied\") or \"\").startswith(\"seccomp\")\n",
+   "replace": "            and True\n",
+   "rationale": "AUD-252: a record that does not name the filter is reported as complete"
   }
  ]
 }

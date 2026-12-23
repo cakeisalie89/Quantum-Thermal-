@@ -246,16 +246,103 @@ def test_contract_violating_inputs_are_rejected_and_recorded(gov):
     assert gov.log.verify().ok
 
 
-def test_a_write_outside_the_workspace_is_refused_by_the_guard(gov):
+@pytest.fixture()
+def unmade():
+    """Name a directory that no run may make. It is not there, and if a run
+    made it all the same it is gone afterwards: one that a failing test left
+    behind answered for the next."""
+    named = []
+
+    def name(rel):
+        assert not (ROOT / rel).exists(), f"{rel} is there already"
+        named.append(ROOT / rel)
+        return rel
+    yield name
+    for made in named:
+        shutil.rmtree(made, ignore_errors=True)
+
+
+@pytest.mark.parametrize("out_dir", [
+    "outputs-nobody-made", "verification/stage10x-nobody-made",
+    "../beside-nobody-made", "ABSOLUTE"])
+def test_a_run_may_not_put_its_outputs_outside_its_scope(gov, tmp_path,
+                                                         unmade, out_dir):
+    """AUD-255. The supervisor made the directory first, wherever the input
+    named it, and the kernel's grant held it. The run was then stopped by the
+    tool's own guard, or denied with the directory made."""
+    out_dir = unmade(str(tmp_path / "nobody-made") if out_dir == "ABSOLUTE"
+                     else out_dir)
+    run = _run(gov, inputs=_inputs(gov, out_dir=out_dir))
+    assert run.state is TaskState.REJECTED, run.reason
+    assert "relocate a declared output" in run.reason
+    assert not (ROOT / out_dir).exists()
+
+
+def test_a_submission_admitted_elsewhere_is_asked_again(gov, unmade,
+                                                        monkeypatch):
+    """A task taken up from the log was admitted by whoever admitted it, and
+    the attempt makes the directory: so the attempt asks before it does."""
+    import agent_substrate.governed_tasks as GT
+    real, asked = GT.output_directory, []
+
+    def admitted_once(spec, inputs):
+        asked.append(inputs["out_dir"])
+        return inputs["out_dir"] if len(asked) == 1 else real(spec, inputs)
+    monkeypatch.setattr(GT, "output_directory", admitted_once)
+    out_dir = unmade("outputs-nobody-made")
+    run = _run(gov, inputs=_inputs(gov, out_dir=out_dir))
+    assert not (ROOT / out_dir).exists()
+    assert run.state is TaskState.FAILED and run.outcome == "DENIED"
+    assert "relocate a declared output" in run.reason
+    assert len(asked) == 2
+
+
+def test_the_verifier_makes_no_directory_through_a_link(gov, tmp_path):
+    """Its scratch directory is made beside the artifact, in a directory the
+    tool may have put a link in the place of since."""
+    (ROOT / gov.out_rel).symlink_to(tmp_path)
+    ok, why = gov._reexecute_and_compare(
+        tool_id="stage10.emit_artifact", inputs=_inputs(gov), declared={},
+        verifier=VERIFIER_ID, task_id="task-0123456789ab")
+    assert not ok and "nowhere to re-execute into" in why
+    assert "symbolic link" in why
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_sweep_is_of_a_directory_in_the_scope(gov):
+    """The outputs lie in the scope and ``out_dir`` does not: what the
+    capture sweeps would be everybody's."""
+    inside = gov.out_rel.removeprefix("verification/")
+    run = _run(gov, inputs=_inputs(gov, out_dir="verification",
+                                   name=f"{inside}/artifact.json"))
+    assert run.state is TaskState.REJECTED, run.reason
+    assert "out_dir 'verification' is outside the writable scope" in run.reason
+
+
+def test_a_link_in_the_way_is_not_followed(gov, tmp_path):
+    """A tool writes in the scope, so what it left there is not the
+    supervisor's to walk through."""
+    link = ROOT / gov.out_rel
+    link.symlink_to(tmp_path)
+    run = _run(gov, inputs=_inputs(gov, out_dir=f"{gov.out_rel}/below"))
+    assert run.state is TaskState.FAILED, run.reason
+    assert run.outcome == "DENIED" and "symbolic link" in run.reason
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_tools_own_guard_refuses_a_write_outside_the_workspace(gov):
     """The substrate adds authority; it does not replace the existing guard.
 
     The capability scope and the workspace write allowlist agree, so a governed
     run cannot reach a path an ungoverned one could not.
     """
-    run = _run(gov, inputs=_inputs(gov, out_dir="outputs"))
-    assert run.state is TaskState.FAILED
-    # and by the guard: a policy of the kernel's would have stopped it too
-    assert "must stay inside verification/stage10/" in run.reason, run.reason
+    import subprocess
+    from agent_substrate.governed_tasks import tool_argv
+    r = subprocess.run(
+        tool_argv("stage10.emit_artifact", _inputs(gov, out_dir="outputs")),
+        cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0
+    assert "must stay inside verification/stage10/" in r.stderr, r.stderr
     assert (ROOT / "outputs" / "artifact.json").exists() is False
 
 
@@ -930,8 +1017,11 @@ def test_the_work_really_went_through_the_scheduler(gov):
 def test_a_failed_run_is_classified_by_the_scheduler_not_beside_it(gov):
     from agent_substrate.scheduler import JobState
 
-    run = _run(gov, inputs=_inputs(gov, name="../escape.json"))
+    # a directory where the tool is to write its file: it runs, and fails
+    (ROOT / gov.out_rel / "artifact.json").mkdir(parents=True)
+    run = _run(gov)
     assert run.state is TaskState.FAILED and run.job_id
+    assert run.outcome == "FAILED", run.reason
     assert gov.scheduler.get(run.job_id).state is JobState.FAILED
 
 
@@ -1414,6 +1504,7 @@ def test_an_external_tool_that_times_out_is_not_retried(gov, monkeypatch):
         output_files=(OutputFile("artifact", "{out_dir}/{name}"),),
         determinism=Determinism.BYTE_IDENTICAL,
         side_effect=SideEffect.EXTERNAL,
+        writable_scope=(WS,),
         compensation="revoke the published record by its citation id",
         timeout_s=1.0)])
     gov.registry = external

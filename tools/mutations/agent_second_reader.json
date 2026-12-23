@@ -395,9 +395,9 @@
     {
       "name": "R56_any_task_role_may_perform_any_task_edge",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    if role not in rule.roles:\n        return (f\"role {role} may not perform {src} -> {dst}; requires one \"\n                f\"of {sorted(rule.roles)}\")\n\n    if rule.lease:",
-      "replace": "    if False:\n        return (f\"role {role} may not perform {src} -> {dst}; requires one \"\n                f\"of {sorted(rule.roles)}\")\n\n    if rule.lease:",
-      "rationale": "a SUBMITTER completes its own task, and the second reader agrees"
+      "find": "    if role not in rule.roles:\n        return (f\"role {role} may not perform {src} -> {dst}; requires one \"\n                f\"of {sorted(rule.roles)}\")\n\n    # Whose the task is",
+      "replace": "    if False:\n        return (f\"role {role} may not perform {src} -> {dst}; requires one \"\n                f\"of {sorted(rule.roles)}\")\n\n    # Whose the task is",
+      "rationale": "any role may make any move of a task, and the second reader agrees"
     },
     {
       "name": "R57_task_possession_is_never_required",
@@ -416,8 +416,8 @@
     {
       "name": "R59_a_lease_may_be_used_by_someone_who_does_not_hold_it",
       "path": "agent_substrate/reconstruct.py",
-      "find": "        if lease.get(\"holder\") != actor:",
-      "replace": "        if False:",
+      "find": "            and lease and lease.get(\"holder\") != actor:\n",
+      "replace": "            and False:\n",
       "rationale": "possession stops naming a holder, which makes the lease a bearer token"
     },
     {
@@ -910,6 +910,20 @@
       "find": "        _at[0] = ev\n        out.events_replayed += 1\n        out.latest_wall = judged_at(out.latest_wall, ev.wall_time)\n        if ev.seq in _unreadable:\n            why, last = _unreadable[ev.seq]\n            out.anomalies.append(why)\n            if last:\n                break\n            # The record is in the chain whether or not it could be read:\n",
       "replace": "        _at[0] = ev\n        out.events_replayed += 1\n        out.latest_wall = judged_at(out.latest_wall, ev.wall_time)\n        if ev.seq in _unreadable:\n            why, last = _unreadable[ev.seq]\n            out.anomalies.append(why)\n            # The record is in the chain whether or not it could be read:\n",
       "rationale": "reconstruct_subsystems folds what comes after the record it said it stopped at"
+    },
+    {
+      "name": "R130_a_submitter_moves_anybodys_task",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if role == \"SUBMITTER\" and actor != submitter:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-259: the second reader takes another submitter's cancel for the submitter's own"
+    },
+    {
+      "name": "R131_a_worker_takes_work_for_another",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if role == \"WORKER\" and dst == _TASK_LEASED and granted \\\n            and granted.get(\"holder\") != actor:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-259: the second reader takes a lease recorded by a worker who does not hold it"
     }
   ]
 }

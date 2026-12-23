@@ -16,9 +16,16 @@ READINESS IS A DECISION, NOT AN ARRIVAL
 
 A job does not run because it exists. :meth:`Scheduler.readiness` asks, in
 order: are the dependencies satisfied; is any of them cancelled, failed or
-invalidated; has the cited evidence resolved; is the required capability live;
-does the policy in force permit this dispatch; is there capacity. Each answer
-is recorded, so "why has this not run" is answerable without reading code.
+invalidated; has the backoff elapsed; has the cited evidence resolved; is the
+required capability in force; could this executor ever hold the job; does the
+policy in force permit this dispatch. A dispatch asks once more whether there
+is capacity now. A job moved for one of these answers has it in its record,
+and ``readiness`` gives it for any other.
+
+What of that the log can answer is asked again of every dispatch it holds,
+before the record is written and at every replay: the dependencies, the
+backoff, the attempts spent, the policy (AUD-265). What a digest resolves to,
+and an executor's capacity, are not in the log.
 
 Crucially, a dependency that FAILED does not leave its dependents waiting
 forever. They move to :attr:`JobState.BLOCKED`, which is a state an operator
@@ -35,10 +42,10 @@ than handled.
 
 EVERY CLOCK IS THE LOG
 
-Backoff, lease expiry and aging are all measured in sequence numbers. Wall
-time is recorded and never consulted for a decision, for the same reason as in
-:mod:`agent_substrate.capability`: two readers of the same log must reach the
-same verdict, and they do not share a clock.
+Backoff, lease expiry and aging are all measured in sequence numbers, for the
+same reason as in :mod:`agent_substrate.capability`: two readers of the same
+log must reach the same verdict, and they do not share a clock. The one wall
+time consulted is a policy's own expiry, judged at the time a record carries.
 
 RETRY IS CLASSIFIED, NOT AUTOMATIC
 
@@ -56,6 +63,7 @@ from typing import Any, FrozenSet
 
 from . import actions
 from .canonical import digest, is_digest
+from .capability import CapabilityError
 from .events import (
     EventLogError, judged_at, projection_fold, projection_load,
     require_extends,
@@ -616,6 +624,8 @@ class Scheduler:
             reauthorize_job_edge(cur, dst, p, actor=ev.actor, seq=ev.seq)
             if dst is JobState.DISPATCHED:
                 self._reauthorize_dispatch(cur, ev, at)
+            elif dst is JobState.CANCELLED:
+                self._reauthorize_cancel(cur, ev, at)
             self._jobs[cur.job_id] = _apply_edge(cur, edge, p, seq=ev.seq)
         elif ev.action == ACT_LEASE_RENEW:
             self._apply_renewal(ev, p)
@@ -810,6 +820,11 @@ class Scheduler:
                 f"leased to {job.lease_holder!r}. Ownership is taken at "
                 "dispatch; a record that arrives holding one has granted "
                 "itself the thing the outcome edges check against.")
+        odd = [f for f, v in _UNMOVED.items() if getattr(job, f) != v]
+        if odd:
+            raise SchedulerError(
+                f"seq {ev.seq}: job {job.job_id!r} is enqueued with {odd} "
+                "set, which only its moves set (AUD-265)")
         if not is_digest(job.work_digest):
             raise SchedulerError(
                 f"seq {ev.seq}: job {job.job_id!r} has no work digest; "
@@ -968,7 +983,22 @@ class Scheduler:
         is one replay accepts; and the dry run under the writer lock runs
         this too, so a version published between readiness and the write
         refuses it there, with nothing written.
+
+        And what it waited for must have come (AUD-265). dispatch() refuses a
+        job whose dependencies have not succeeded, or whose backoff runs, and
+        a record of the same dispatch was folded: work ran before the work it
+        rests on, in a history nobody found anything wrong with.
         """
+        behind = sorted(d for d in job.depends_on
+                        if self._jobs[d].state is not JobState.SUCCEEDED)
+        if behind:
+            raise SchedulerError(
+                f"seq {ev.seq}: {job.job_id!r} is handed out before {behind}, "
+                "which it depends on, succeeded")
+        if ev.seq - 1 < job.backoff_until_seq:
+            raise SchedulerError(
+                f"seq {ev.seq}: {job.job_id!r} is handed out before its "
+                f"backoff ends at seq {job.backoff_until_seq}")
         decision = self.policy.evaluate(
             self.policy_id,
             PolicyRequest(action="scheduler.dispatch", subject=job.submitter,
@@ -979,6 +1009,33 @@ class Scheduler:
             raise SchedulerError(
                 f"seq {ev.seq}: {decision.identity} refuses to dispatch "
                 f"{job.job_id!r}: {decision.reason}")
+
+    def _cancels(self, job: Job, actor: str, *, at_seq: int,
+                 at_time: float) -> Decision:
+        """What the policy in force at that position says of ``actor``
+        cancelling ``job``. The request is :meth:`cancel`'s own."""
+        return self.policy.evaluate(
+            self.policy_id,
+            PolicyRequest(action="scheduler.cancel", subject=actor,
+                          role="SUBMITTER", resource=job.job_id,
+                          task_id=job.task_id or ""),
+            at_seq=at_seq, at_time=at_time)
+
+    def _reauthorize_cancel(self, job: Job, ev, at: float) -> None:
+        """A cancel ends work somebody asked for; the policy in force at its
+        position must permit it, as :meth:`cancel` asks before it is written
+        (AUD-260).
+
+        The refusal lived on the write path alone. The record it had refused,
+        written to the log all the same, was folded by every later load: an
+        enqueue, a raised priority and a dispatch are asked about again on
+        replay, and this was not.
+        """
+        decision = self._cancels(job, ev.actor, at_seq=ev.seq, at_time=at)
+        if not decision.allowed:
+            raise SchedulerError(
+                f"seq {ev.seq}: {decision.identity} refuses to let "
+                f"{ev.actor!r} cancel {job.job_id!r}: {decision.reason}")
 
     def _dry_run(self, *, actor: str, action: str, target: str,
                  payload: dict, wall_time: float) -> None:
@@ -1153,7 +1210,9 @@ class Scheduler:
                 False, blocked_by=tuple(sorted(waiting)),
                 reason="waiting on " + ", ".join(sorted(waiting)))
 
-        if job.state is JobState.RETRY_WAIT and at_seq < job.backoff_until_seq:
+        # Whatever state it is in: one marked READY was handed out at once
+        # (AUD-265).
+        if at_seq < job.backoff_until_seq:
             return Readiness(
                 False, reason=(f"backing off until seq "
                                f"{job.backoff_until_seq}; log is at {at_seq}"))
@@ -1177,24 +1236,13 @@ class Scheduler:
                     False, reason=("this job requires capability "
                                    f"{job.requires_capability!r} and no "
                                    "capability set was supplied"))
-            cap = capabilities.issued.get(job.requires_capability)
-            if cap is None:
-                return Readiness(
-                    False, fatal=True,
-                    reason=(f"capability {job.requires_capability!r} was "
-                            "never issued"))
-            if job.requires_capability in capabilities.revoked:
-                return Readiness(
-                    False, fatal=True,
-                    reason=(f"capability {job.requires_capability!r} was "
-                            "revoked"))
-            from .capability import NEVER_EXPIRES
-            if (cap.expires_after_seq != NEVER_EXPIRES
-                    and at_seq > cap.expires_after_seq):
-                return Readiness(
-                    False, fatal=True,
-                    reason=(f"capability {job.requires_capability!r} expired "
-                            f"after seq {cap.expires_after_seq}"))
+            # As its own check has it, the grants it stands on among them: one
+            # whose parent was revoked read as live here (AUD-265).
+            try:
+                replace(capabilities, at_seq=at_seq).grant_in_force(
+                    job.requires_capability)
+            except CapabilityError as exc:
+                return Readiness(False, fatal=True, reason=str(exc))
 
         over = _exceeds(job.resources, self.capacity)
         if over:
@@ -1436,7 +1484,8 @@ class Scheduler:
             edge = check_edge(job.state, dst, job_id)
             payload = {"job_id": job_id, "src": job.state.value,
                        "dst": dst.value, "reason": reason or edge.reason}
-            payload.update({k: v for k, v in fields.items() if v is not None})
+            payload.update({k: v() if callable(v) else v
+                            for k, v in fields.items() if v is not None})
             # THE WRITER'S CHECKS ARE NOT THE REDUCER'S CHECKS.
             #
             # check_edge above asks whether the state machine permits this
@@ -1492,13 +1541,22 @@ class Scheduler:
         if not r.ready:
             raise JobTransitionError(
                 f"refusing to dispatch {job_id!r}: {r.reason}")
-        held = self.in_flight_resources()
-        combined = {k: held.get(k, 0) + v for k, v in job.resources.items()}
-        over = _exceeds(combined, self.capacity)
-        if over:
-            raise CapacityError(
-                f"dispatching {job_id!r} would put in-flight usage at {over}, "
-                f"above capacity {dict(sorted(self.capacity.items()))}")
+
+        def room(job):
+            """Capacity for this job beside what is in flight. Asked here,
+            and again under the writer lock: two schedulers that each found
+            the last slot free both handed out work for it (AUD-266)."""
+            held = self.in_flight_resources()
+            combined = {k: held.get(k, 0) + v
+                        for k, v in job.resources.items()}
+            over = _exceeds(combined, self.capacity)
+            if over:
+                raise CapacityError(
+                    f"dispatching {job_id!r} would put in-flight usage at "
+                    f"{over}, above capacity "
+                    f"{dict(sorted(self.capacity.items()))}")
+
+        room(job)
         if not isinstance(lease_seqs, int) or isinstance(lease_seqs, bool) \
                 or lease_seqs < 1:
             raise SchedulerError("lease_seqs must be an int >= 1")
@@ -1529,7 +1587,7 @@ class Scheduler:
             # the state machine's generic "no edge DISPATCHED -> DISPATCHED"
             # -- true, and not what happened. What happened is that the job
             # moved after it was read, and that is what it should be told.
-            expected_revision=job.revision,
+            expected_revision=job.revision, holds=room,
             reason=f"leased to {worker}", lease_id=lease_id,
             lease_holder=worker, task_id=task_id,
             lease_expires_after_seq=at + 1 + lease_seqs,
@@ -1604,7 +1662,9 @@ class Scheduler:
                 closed_by=who,
                 reason=note, last_failure=note, lease_id="", lease_holder="",
                 lease_expires_after_seq=-1,
-                backoff_until_seq=at + backoff_for(job.attempts))
+                # from where the record lands, which is known under the lock
+                backoff_until_seq=lambda: (self._seen_through
+                                           + backoff_for(job.attempts)))
         failed = self.transition(
             job_id=job_id, dst=JobState.FAILED, actor=worker, closed_by=who,
             reason=note, last_failure=note, lease_id="", lease_holder="",
@@ -1667,6 +1727,15 @@ class Scheduler:
                           task_id=job.task_id or ""),
             actor=actor)
         decision.raise_if_denied()
+        # EACH JOB IT WOULD TAKE DOWN IS ASKED ABOUT, before the first is
+        # (AUD-260). The policy was asked about the one named, and the rest
+        # went with it, a job among them that the policy keeps from this
+        # actor. Refused in the middle, half a graph would be cancelled.
+        downstream = [d for d in map(self.get, self.transitive_dependents(
+            job_id)) if d.state not in TERMINAL] if cascade else []
+        for dep in downstream:
+            self._cancels(dep, actor, at_seq=self.at_seq(),
+                          at_time=time.time()).raise_if_denied()
         cancelled = [self.transition(job_id=job_id, dst=JobState.CANCELLED,
                                      actor=actor, reason=reason)]
         if cascade:
@@ -2003,6 +2072,26 @@ def reauthorize_job_edge(job: Job, dst: JobState, payload: dict, *,
             f"its lease had lapsed, but lease {job.lease_id!r} runs to seq "
             f"{job.lease_expires_after_seq}. Reclaiming a live lease hands "
             "the same work to a second worker.")
+    if (job.state is JobState.DISPATCHED and dst is JobState.READY
+            and job.attempts >= job.max_attempts):
+        # Given back with nothing left to spend, it would never be handed out
+        # and never fail: no move leads from READY to FAILED. reconcile()
+        # gives such a job up instead (AUD-265).
+        raise JobTransitionError(
+            f"seq {seq}: {job.job_id!r} goes back to the queue with "
+            f"{job.attempts} attempts spent of {job.max_attempts}; a job with "
+            "none left has failed")
+    if dst is JobState.RETRY_WAIT:
+        _reauthorize_retry(job, payload, seq=seq)
+    if (job.state is JobState.READY and dst is JobState.DISPATCHED
+            and "attempts" not in payload):
+        # THE COUNT IS SPENT BY WHOEVER HANDS THE WORK OUT (AUD-265). The
+        # rules below hold the number a record names, and one that named none
+        # was folded with the count as it was: a job handed out for ever on a
+        # budget of one.
+        raise JobTransitionError(
+            f"seq {seq}: {job.job_id!r} is handed out and the record counts "
+            "no attempt")
     if "attempts" in payload:
         want = payload["attempts"]
         allowed = (job.attempts + 1
@@ -2047,8 +2136,67 @@ def reauthorize_job_edge(job: Job, dst: JobState, payload: dict, *,
             f"seq {seq}: {job.job_id!r} is handed out under a lease running "
             f"to seq {payload['lease_expires_after_seq']}, past the "
             f"{MAX_LEASE_SEQS} positions one grant of possession may reach")
+    # AND IT CARRIES WHAT A WRITER OF THAT MOVE WRITES (AUD-265). A field was
+    # folded from whichever record had it, so a move to READY could name the
+    # task a job ran, or a backoff that never ends.
+    odd = sorted(k for k in payload
+                 if k not in _EVERY_MOVE and k not in _MOVE_FIELDS.get(dst, ())
+                 and not (k in _NO_LEASE and payload[k] == _NO_LEASE[k]))
+    if odd:
+        raise JobTransitionError(
+            f"seq {seq}: {job.job_id!r} {job.state.value} -> {dst.value} "
+            f"carries {odd}, which no writer of that move writes")
 
 
+#: What the record of a move carries whatever the move, by the state it leads
+#: to, and as the absence of a lease (AUD-265).
+_EVERY_MOVE = frozenset({"job_id", "src", "dst", "reason"})
+_MOVE_FIELDS = {
+    JobState.DISPATCHED: frozenset({
+        "lease_id", "lease_holder", "lease_expires_after_seq",
+        "lease_renewals", "attempts", "task_id"}),
+    JobState.SUCCEEDED: frozenset({"closed_by"}),
+    JobState.RETRY_WAIT: frozenset({"closed_by", "last_failure",
+                                    "backoff_until_seq"}),
+    JobState.FAILED: frozenset({"closed_by", "last_failure"}),
+    JobState.BLOCKED: frozenset({"blocked_by"}),
+}
+_NO_LEASE = {"lease_id": "", "lease_holder": "",
+             "lease_expires_after_seq": -1}
+
+
+def _reauthorize_retry(job: Job, payload: dict, *, seq: int) -> None:
+    """Refuse a retry :meth:`Scheduler.report` does not write (AUD-265).
+
+    A failure is retried when its class may be and an attempt is left, after a
+    backoff that the attempt decides. The record names all three, and replay
+    took each as given: a failed verification was put back for another try,
+    which is how a pass is eventually obtained, and a backoff could end at
+    once or never.
+    """
+    said = payload.get("last_failure")
+    kind = said.split(":", 1)[0] if isinstance(said, str) else said
+    if kind not in {c.value for c in RETRYABLE}:
+        raise JobTransitionError(
+            f"seq {seq}: {job.job_id!r} is put back for a retry after "
+            f"{said!r}; only {sorted(c.value for c in RETRYABLE)} may be")
+    if job.attempts >= job.max_attempts:
+        raise JobTransitionError(
+            f"seq {seq}: {job.job_id!r} is put back for a retry with "
+            f"{job.attempts} attempts spent of {job.max_attempts}")
+    wait = backoff_for(job.attempts)
+    if payload.get("backoff_until_seq") != seq - 1 + wait:
+        raise JobTransitionError(
+            f"seq {seq}: {job.job_id!r} waits for its retry until seq "
+            f"{payload.get('backoff_until_seq')!r}; attempt {job.attempts} "
+            f"is followed by {wait} positions, to seq {seq - 1 + wait}")
+
+
+#: What a job that nothing has moved yet has in the fields its moves set, the
+#: ones an enqueue is refused for by name aside.
+_UNMOVED = {"backoff_until_seq": -1, "lease_renewals": 0,
+            "last_failure": None, "enqueued_seq": -1, "updated_seq": -1,
+            "reason": ""}
 #: The transition fields that are positions or counts (AUD-071).
 _WHOLE_FIELDS = ("lease_expires_after_seq", "backoff_until_seq", "attempts",
                  "lease_renewals")

@@ -65,7 +65,7 @@ MAX_VALIDITY_DAYS = 90
 #: readiness row's ``deployment_check``. What each one observes, and how a
 #: deployment runs it, is DEPLOYMENT.md section 9.
 CHECKS = {
-    "namespace_isolation": "a tool run records user, PID and network "
+    "namespace_isolation": "a tool run records user, PID, network and IPC "
                            "namespaces in ExecutionResult.isolation",
     "filesystem_confinement": "a tool reading outside its declared paths is "
                               "refused by the kernel",

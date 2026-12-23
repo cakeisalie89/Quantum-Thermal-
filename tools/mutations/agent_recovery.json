@@ -68,14 +68,14 @@
       "path": "agent_substrate/governed_tasks.py",
       "find": "                moved = self._move(task, TaskState.QUEUED, actor,\n                                   TaskRole.SYSTEM, note=why)",
       "replace": "                moved = self._move(\n                    task,\n                    TaskState.COMPLETED if ran else TaskState.QUEUED,\n                    actor, TaskRole.SYSTEM, note=why)",
-      "rationale": "a recovery process finishes another party's work under a lease nobody holds, which is the ownership bypass the lease exists to prevent"
+      "rationale": "recovery finishes another party's work from its record: the transition table refuses SYSTEM the move, and the task that had run is never recovered"
     },
     {
       "name": "V10_a_completed_task_is_dragged_back_to_the_queue",
       "path": "agent_substrate/governed_tasks.py",
       "find": "_RECOVERABLE: frozenset = frozenset({\n    TaskState.LEASED, TaskState.EXECUTING,\n})",
       "replace": "_RECOVERABLE: frozenset = frozenset({\n    TaskState.LEASED, TaskState.EXECUTING, TaskState.COMPLETED,\n})",
-      "rationale": "work awaiting an independent verifier is requeued and re-run, discarding a finished result rather than having it checked"
+      "rationale": "recovery takes up work that awaits its verifier: the transition table has no such edge, so it raises where it should leave the task and report it"
     },
     {
       "name": "V12_the_lease_does_not_record_its_holders_process",

@@ -60,8 +60,9 @@ class ReadRequest:
 
     actor: str
     task_id: str
-    #: Logical name of the root, e.g. "workspace" or "evidence". Diagnostic;
-    #: the reader holds the descriptor that actually confines the read.
+    #: Logical name of the root, e.g. "workspace" or "evidence". The reader
+    #: holds the descriptor that actually confines the read, and refuses a
+    #: request that names another root than its own (AUD-258).
     root_id: str
     #: Path relative to that root.
     resource: str
@@ -125,6 +126,15 @@ class GovernedReader:
         as a scope miss. The two produce different operator actions.
         """
         split_relative(req.resource)          # raises PathRefused
+        # THE ROOT IS THE READER'S, AND THE RECORD CARRIES THE REQUEST'S. The
+        # grant was asked about this reader's root and the read recorded under
+        # whichever the caller had named, which is the one an auditor and the
+        # second reader go by (AUD-258).
+        if req.root_id != self.root_id:
+            raise ReadDenied(
+                f"the request names root {req.root_id!r} and this reader "
+                f"reads {self.root_id!r}; a read is recorded under the root "
+                "it was made from")
         self._check(req, capability_id, self._grants(self._witnessed()))
 
     def _grants(self, at_seq):

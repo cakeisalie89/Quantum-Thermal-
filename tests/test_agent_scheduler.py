@@ -26,7 +26,7 @@ from agent_substrate.policy import (  # noqa: E402
     Effect, PolicyDenied, PolicyStore, document, rule,
 )
 from agent_substrate.scheduler import (  # noqa: E402
-    ACT_ENQUEUE, AGING_INTERVAL, BACKOFF_BASE_SEQS, CapacityError, DuplicateJob,
+    ACT_ENQUEUE, ACT_JOB_TRANSITION, AGING_INTERVAL, BACKOFF_BASE_SEQS, CapacityError, DuplicateJob,
     FailureClass, Job, JobState, JobTransitionError, MAX_PRIORITY, RETRYABLE,
     MAX_LEASE_RENEWALS, Scheduler, SchedulerError, TERMINAL, UnknownJob,
     backoff_for, default_policy, job_from_record,
@@ -61,6 +61,66 @@ def _dispatch(sched, job_id="j1", worker="w1", lease_seqs=50, **kw):
 def _ready_and_dispatch(sched, job_id="j1", **kw):
     sched.reconcile()
     return _dispatch(sched, job_id, **kw)
+
+
+# ---- a cancel is asked about again on replay (AUD-260) ------------------
+@pytest.fixture()
+def guarded(tmp_path):
+    """A queue whose policy lets mallory cancel only the job named public."""
+    log = EventLog(tmp_path / "log.jsonl")
+    pol = PolicyStore(log).load()
+    pol.publish(document(policy_id="guarded", version=1, rules=(
+        rule(rule_id="mallory-cancels-nothing-private", effect=Effect.DENY,
+             actions=("scheduler.cancel",), subjects=("mallory",),
+             roles=("*",), resources=("private",), reason="it is not theirs"),
+        rule(rule_id="the-rest", effect=Effect.ALLOW,
+             actions=("scheduler.enqueue", "scheduler.dispatch",
+                      "scheduler.cancel"),
+             subjects=("*",), roles=("*",), resources=("*",)))),
+        actor="owner")
+    return Scheduler(log, policy=pol, policy_id="guarded",
+                     capacity={"slots": 2}).load()
+
+
+def _loaded_again(sched):
+    return Scheduler(sched.log, policy=PolicyStore(sched.log).load(),
+                     policy_id=sched.policy_id, capacity={"slots": 2}).load()
+
+
+def test_a_cancel_the_policy_refuses_is_refused_on_replay(guarded):
+    """cancel() refused it, and the same record in the log was folded by
+    every later load: the job read CANCELLED."""
+    _enqueue(guarded, "private")
+    with pytest.raises(PolicyDenied, match="not theirs"):
+        guarded.cancel(job_id="private", actor="mallory", reason="no")
+    assert _loaded_again(guarded).get("private").state is JobState.WAITING
+    guarded.log.append(
+        actor="mallory", action=ACT_JOB_TRANSITION, target="private",
+        payload={"job_id": "private", "src": "WAITING", "dst": "CANCELLED",
+                 "reason": "no"})
+    with pytest.raises(SchedulerError, match="refuses to let 'mallory' "
+                                             "cancel 'private'"):
+        _loaded_again(guarded)
+
+
+def test_a_cancel_takes_down_no_job_the_policy_keeps(guarded):
+    """The policy was asked about the job named and not about those
+    downstream of it. Asked about each before the first is cancelled."""
+    _enqueue(guarded, "public")
+    _enqueue(guarded, "private", depends_on=("public",),
+             work_digest=OTHER_WORK)
+    with pytest.raises(PolicyDenied, match="not theirs"):
+        guarded.cancel(job_id="public", actor="mallory", reason="no")
+    held = _loaded_again(guarded)
+    assert [held.get(j).state for j in ("public", "private")] == [
+        JobState.WAITING, JobState.WAITING]
+    # without what rests on it, and by somebody the policy lets
+    guarded.cancel(job_id="public", actor="mallory", reason="no",
+                   cascade=False)
+    guarded.cancel(job_id="private", actor="owner", reason="no")
+    held = _loaded_again(guarded)
+    assert [held.get(j).state for j in ("public", "private")] == [
+        JobState.CANCELLED, JobState.CANCELLED]
 
 
 # ---- identity and durability -------------------------------------------
@@ -246,7 +306,7 @@ def test_an_unissued_capability_blocks_fatally(sched):
     caps = CapabilitySet(issued={}, at_seq=sched.at_seq())
     r = sched.readiness(sched.get("j1"), at_seq=sched.at_seq(),
                         capabilities=caps)
-    assert r.fatal is True and "never issued" in r.reason
+    assert r.fatal is True and "was ever issued" in r.reason
 
 
 def test_a_missing_capability_set_is_not_a_pass(sched):
@@ -1120,8 +1180,9 @@ def test_replay_refuses_a_record_that_rewrites_the_attempt_count(sched,
         payload={"job_id": "j1", "src": JobState.DISPATCHED.value,
                  "dst": JobState.RETRY_WAIT.value, "reason": "again",
                  "attempts": 0, "lease_id": "", "lease_holder": "",
-                 "lease_expires_after_seq": -1, "backoff_until_seq": 0})
-    with pytest.raises(JobTransitionError, match="attempts"):
+                 "lease_expires_after_seq": -1, "last_failure": "TIMEOUT",
+                 "backoff_until_seq": sched.log.head().seq + backoff_for(1)})
+    with pytest.raises(JobTransitionError, match="this record sets 0"):
         _reload(tmp_path)
 
 

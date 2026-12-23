@@ -79,8 +79,8 @@
     {
       "name": "Y11_empty_or_oversized_entries_accepted",
       "path": "agent_substrate/memory.py",
-      "find": "        if not isinstance(text, str) or not text.strip():",
-      "replace": "        if False:",
+      "find": "        if not entry.text.strip():\n",
+      "replace": "        if False:\n",
       "rationale": "a record that something was remembered without recording what"
     },
     {
@@ -268,15 +268,15 @@
     {
       "name": "MR6_the_total_bound_is_not_enforced",
       "path": "agent_substrate/memory.py",
-      "find": "        self._check_total(memory_id, text)",
-      "replace": "        pass",
+      "find": "        if would_be > MAX_TOTAL_BYTES:\n",
+      "replace": "        if False:\n",
       "rationale": "the per-entry bound alone permits a million small writes, which is a replay-time memory bomb assembled from acceptable pieces"
     },
     {
       "name": "MR7_the_total_bound_counts_dead_entries_too",
       "path": "agent_substrate/memory.py",
-      "find": "        return sum(len(e.text.encode(\"utf-8\"))\n                   for e in self._entries.values() if e.is_current)",
-      "replace": "        return sum(len(e.text.encode(\"utf-8\"))\n                   for e in self._entries.values())",
+      "find": "        if was is not None and was.is_current:\n",
+      "replace": "        if False:\n",
       "rationale": "retracting stops freeing the bound, so the only way to keep writing is to lose history -- which is the one thing a log exists to prevent"
     },
     {
@@ -705,6 +705,34 @@
       "find": "            if reads_as_digest(src) and self.evidence is not None:",
       "replace": "            if src == src.lower() and reads_as_digest(src) and self.evidence is not None:",
       "rationale": "AUD-224: an entry derives from evidence nobody holds, spelled in the other case"
+    },
+    {
+      "name": "Y39_a_replay_holds_no_entry_to_the_writers_rules",
+      "path": "agent_substrate/memory.py",
+      "find": "            try:\n                self._check_write(entry)\n            except MemoryError_ as exc:\n                raise type(exc)(f\"seq {ev.seq}: {exc}\") from None\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-262: a record past the bounds is held in full by everybody who loads the log"
+    },
+    {
+      "name": "Y40_an_entry_has_no_bound",
+      "path": "agent_substrate/memory.py",
+      "find": "        if size > MAX_ENTRY_BYTES:\n",
+      "replace": "        if False:\n",
+      "rationale": "one entry may take the whole of the bound on what is live"
+    },
+    {
+      "name": "Y41_the_second_reader_takes_what_no_store_writes",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not entry[\"text\"].strip() or size > _MEMORY_MAX_ENTRY \\\n            or out.memory_live + size > _MEMORY_MAX_LIVE or absent:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-262: the second reader finds nothing in an entry the store refuses"
+    },
+    {
+      "name": "Y42_what_is_withdrawn_stays_counted",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if cur[\"status\"] == \"ACTIVE\" and new != \"ACTIVE\":\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-262: the second reader refuses an entry the store took, once something was retracted"
     }
   ]
 }

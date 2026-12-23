@@ -290,7 +290,8 @@ class ToolSpec:
     #: True when this tool IS an undo. The only way an EXTERNAL tool may omit
     #: a compensation of its own, and a tool that may not name one.
     is_compensation: bool = False
-    #: Repo-relative prefixes the tool may write. Checked against the
+    #: Repo-relative prefixes the tool may write, and all it may write: every
+    #: declared output lies beneath one (AUD-255). Checked against the
     #: capability at execution time; declaring a scope grants nothing.
     writable_scope: tuple = ()
     #: Wall-clock bound. A tool with no bound cannot be cancelled by timeout,
@@ -326,6 +327,14 @@ class ToolSpec:
     def validate_outputs(self, value: object) -> None:
         _check_fields(self.outputs, value, f"{self.tool_id} outputs")
 
+    def covers(self, rel: str) -> bool:
+        """Whether ``rel`` lies at or beneath the scope this contract
+        declares: by path components, as a capability asks."""
+        parts = PurePosixPath(rel).parts
+        return bool(parts) and ".." not in parts and any(
+            parts[:len(scope)] == scope for scope in
+            (PurePosixPath(s).parts for s in self.writable_scope))
+
     def resolve_outputs(self, inputs: Mapping) -> tuple:
         """Declared outputs as ``(name, relative path, required)`` triples.
 
@@ -334,11 +343,15 @@ class ToolSpec:
         can go wrong here is being handed inputs that were never validated --
         which is reported rather than papered over with a default.
 
-        The resolved path is refused if it walks upward. That is a contract
-        question, answered on the string: whether the path ALSO escapes via a
-        symlink is a filesystem question, answered against the real
-        filesystem where the file is collected. Both are needed, and neither
-        substitutes for the other.
+        The resolved path is refused if it walks upward, and if it leaves the
+        writable scope. The tool may write wherever its declared output goes,
+        and the scope is what its capability is asked about: an input that
+        named another directory had the tool given all of that one, where it
+        rewrote another run's result and nobody noticed (AUD-255). These are
+        contract questions, answered on the string: whether the path ALSO
+        escapes via a symlink is a filesystem question, answered against the
+        real filesystem where the file is collected. Both are needed, and
+        neither substitutes for the other.
         """
         if not isinstance(inputs, Mapping):
             raise ToolContractViolation(
@@ -366,6 +379,13 @@ class ToolSpec:
                     f"{self.tool_id}: output {out.name!r} resolves to "
                     f"{rel!r}, which leaves the working directory. An "
                     "input does not "
+                    "get to relocate a declared output.")
+            if not self.covers(rel):
+                raise ToolContractViolation(
+                    f"{self.tool_id}: output {out.name!r} resolves to "
+                    f"{rel!r}, outside the writable scope "
+                    f"{list(self.writable_scope)} the contract declares and "
+                    "the tool's capability is asked about. An input does not "
                     "get to relocate a declared output.")
             resolved.append((out.name, rel, out.required))
         return tuple(resolved)
@@ -397,6 +417,13 @@ def _validate_spec(spec: ToolSpec) -> None:
             f"{spec.tool_id}: declares no side effects but names a writable "
             "scope; one of the two is wrong and guessing which would be worse "
             "than refusing")
+    for entry in spec.writable_scope:
+        parts = PurePosixPath(entry).parts if isinstance(entry, str) else ()
+        if not parts or parts[0].startswith("/") or ".." in parts:
+            raise ToolError(
+                f"{spec.tool_id}: writable scope {entry!r} is not a place "
+                "beneath the working directory. A scope names one, without "
+                "leaving it and without being all of it")
     names = [f.name for f in spec.inputs] + [f.name for f in spec.outputs]
     if len(names) != len(set(names)):
         raise ToolError(f"{spec.tool_id}: duplicate field names in contract")
@@ -464,6 +491,12 @@ def _validate_output_files(spec: ToolSpec) -> None:
             f"{spec.tool_id}: declares output files and no side effects; a "
             "tool that writes a file has an effect, and the contract has to "
             "agree with itself")
+    if not spec.writable_scope:
+        raise ToolError(
+            f"{spec.tool_id}: declares output files and no writable scope. "
+            "The scope is what the tool may write and what its capability is "
+            "asked about, so an output with none is a write nobody is asked "
+            "about (AUD-255)")
     declared = {f.name: f for f in spec.inputs}
     seen = set()
     for out in spec.output_files:

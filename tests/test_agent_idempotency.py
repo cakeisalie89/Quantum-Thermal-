@@ -610,6 +610,7 @@ def _external_gov(gov, timeout_s=1.0):
         output_files=(OutputFile("artifact", "{out_dir}/{name}"),),
         determinism=Determinism.BYTE_IDENTICAL,
         side_effect=SideEffect.EXTERNAL,
+        writable_scope=("verification/stage10",),
         compensation="revoke the published record by its citation id",
         timeout_s=timeout_s)])
     gov.registry = reg

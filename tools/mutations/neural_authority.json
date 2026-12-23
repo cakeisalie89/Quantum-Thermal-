@@ -12,7 +12,7 @@
    "path": "scientific_ai/neural/model/meta.py",
    "find": "    p_abs, b_abs = abstract_init(cfg)\n    leaves = jax.tree_util.tree_leaves((p_abs, b_abs))\n",
    "replace": "    p_abs, b_abs = materialize(cfg, jax.random.key(0))\n    leaves = jax.tree_util.tree_leaves((p_abs, b_abs))\n",
-   "rationale": "the meta path builds real tensors"
+   "rationale": "describing a model builds its real tensors: the allocation budget refuses the flagship's, so it cannot be described at all"
   },
   {
    "name": "NU2_materialize_guard_off",
@@ -110,7 +110,7 @@
    "path": "scientific_ai/neural/model/checkpoint.py",
    "find": "    if have != set(want):\n",
    "replace": "    if False:\n",
-   "rationale": "a checkpoint with a missing or extra tensor loaded"
+   "rationale": "a checkpoint with a tensor missing is not refused for it, and the load ends in a KeyError"
   },
   {
    "name": "NU16_chain_dataset_unchecked",

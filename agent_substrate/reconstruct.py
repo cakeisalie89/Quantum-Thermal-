@@ -408,7 +408,7 @@ def _parse_lease(raw):
 
 
 def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
-                  executed_by, result_digest):
+                  executed_by, result_digest, submitter, granted):
     """Why this task transition would be refused, or None if it stands."""
     if src not in _TASK_STATES:
         return (f"{src!r} is not a task state this reader knows, so it "
@@ -433,6 +433,20 @@ def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
         return (f"role {role} may not perform {src} -> {dst}; requires one "
                 f"of {sorted(rule.roles)}")
 
+    # Whose the task is, restated (AUD-259): its submitter moves it as its
+    # submitter, and whoever holds it moves it as its worker.
+    if role == "SUBMITTER" and actor != submitter:
+        return (f"{actor!r} moves it as its submitter, and {submitter!r} "
+                "submitted it")
+    if role == "WORKER" and src in (_TASK_LEASED, _TASK_EXECUTING) \
+            and lease and lease.get("holder") != actor:
+        return (f"lease {lease.get('lease_id')!r} is held by "
+                f"{lease.get('holder')!r}, not {actor!r}")
+    if role == "WORKER" and dst == _TASK_LEASED and granted \
+            and granted.get("holder") != actor:
+        return (f"{actor!r} takes it, in a lease held by "
+                f"{granted.get('holder')!r}")
+
     if rule.lease:
         if not lease:
             return (f"{src} -> {dst} requires the task's lease, and it holds "
@@ -442,9 +456,6 @@ def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
                     f"({lease.get('lease_id')!r}); a worker reporting on work "
                     "it does not own is reporting on work someone else may "
                     "have redone")
-        if lease.get("holder") != actor:
-            return (f"lease {lease.get('lease_id')!r} is held by "
-                    f"{lease.get('holder')!r}, not {actor!r}")
         end = lease.get("expires_after_seq")
         # Not a special case for bools, deliberately: production compares
         # ``at_seq <= expires_after_seq`` and Python's True IS 1 there, so a
@@ -2022,7 +2033,8 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 lease_id=(lease.get("lease_id") if lease
                           else p.get("lease_id")),
                 executed_by=cur["executed_by"],
-                result_digest=p.get("result_digest"))
+                result_digest=p.get("result_digest"),
+                submitter=cur["submitter"], granted=lease)
             if refusal is not None:
                 out.unauthorized.append(
                     f"seq {ev.seq}: {tid} {cur['state']} -> {p.get('dst')} "
@@ -2137,6 +2149,8 @@ class SubsystemReconstruction:
     capabilities: dict = field(default_factory=dict)
     agents: dict = field(default_factory=dict)
     memory: dict = field(default_factory=dict)
+    #: Bytes of text its current entries hold (AUD-262).
+    memory_live: int = 0
     #: Sources the log has invalidated (AUD-043, AUD-044): what makes a
     #: STALE move by anybody other than the author a premise rather than
     #: a withdrawal.
@@ -3252,6 +3266,11 @@ def _sub_enqueue(ev, p: dict, out) -> None:
         _note(out, ev, f"job {jid!r} is enqueued at revision "
                        f"{job.get('revision')!r}; nothing has moved it yet")
         return
+    moved = [f for f, v in _JOB_UNMOVED.items() if job.get(f, v) != v]
+    if moved:
+        _note(out, ev, f"job {jid!r} is enqueued with {moved} set, which only "
+                       "a move sets")
+        return
     if not _is_digest(job.get("work_digest")):
         _note(out, ev, f"job {jid!r} names its work as "
                        f"{job.get('work_digest')!r:.80}; work is named by a "
@@ -3322,11 +3341,18 @@ def _sub_enqueue(ev, p: dict, out) -> None:
         "lease_holder": job.get("lease_holder") or "",
         "lease_expires_after_seq": job.get("lease_expires_after_seq", -1),
         "idempotency_key": job.get("idempotency_key"),
-        "enqueued_seq": ev.seq,
+        "enqueued_seq": ev.seq, "depends_on": list(deps),
+        "waits_until": -1,
     }
 
 
 def _sub_job_transition(ev, p: dict, out) -> None:
+    """One move of a job, judged by its own state and who records it.
+
+    What the scheduling policy permits is not asked here. Which policy governs
+    a queue is how its scheduler was started, and no record says it; the
+    scheduler asks it again of every enqueue, raised priority, dispatch and
+    cancel it replays (AUD-260)."""
     jid = p.get("job_id")
     cur = out.jobs.get(jid)
     if cur is None:
@@ -3429,6 +3455,33 @@ def _sub_job_transition(ev, p: dict, out) -> None:
                            f"record sets {want!r}; only the hand-out edge "
                            "moves that count, and only by one")
             return
+    # What the scheduler asks of a hand-out and of a retry, restated
+    # (AUD-265): that the count is spent, that the work it rests on is done,
+    # that its wait is over; that the failure is one that is retried, with an
+    # attempt left, after the wait that attempt earns.
+    spent = cur.get("attempts") or 0
+    if dst == "DISPATCHED":
+        unmet = [d for d in cur["depends_on"]
+                 if out.jobs[d]["state"] != "SUCCEEDED"]
+        if "attempts" not in p or unmet or ev.seq <= cur["waits_until"]:
+            _note(out, ev, f"job {jid!r} is handed out with "
+                           f"{p.get('attempts', 'no')} attempt counted, "
+                           f"{unmet} not done and a wait until seq "
+                           f"{cur['waits_until']}")
+            return
+    left = (cur.get("max_attempts") or 0) - spent
+    if dst == "RETRY_WAIT" and (
+            str(p.get("last_failure")).partition(":")[0] not in _JOB_RETRIED
+            or left < 1 or p.get("backoff_until_seq")
+            != ev.seq - 1 + _job_wait(spent)):
+        _note(out, ev, f"job {jid!r} is put back for a retry after "
+                       f"{p.get('last_failure')!r:.80}, with {left} attempts "
+                       f"left, until seq {p.get('backoff_until_seq')!r}")
+        return
+    if src == "DISPATCHED" and dst == "READY" and left < 1:
+        _note(out, ev, f"job {jid!r} goes back to the queue with no attempt "
+                       "left; nothing would run it, and nothing fail it")
+        return
     if grants and not (src == "READY" and dst == "DISPATCHED"):
         _note(out, ev, f"job {jid!r} {src!r} -> {dst!r} carries possession; "
                        "it is taken when the work is handed out and dropped "
@@ -3447,7 +3500,19 @@ def _sub_job_transition(ev, p: dict, out) -> None:
                            "that makes it")
             return
 
+    # And what no writer of this move puts in its record, restated too: a
+    # field is taken below from whichever record has it.
+    said = _JOB_SAID.get(str(dst), _JOB_SAID[""])
+    odd = sorted(k for k in p if k not in said
+                 and not (k in _JOB_NO_LEASE and p[k] == _JOB_NO_LEASE[k]))
+    if odd:
+        _note(out, ev, f"job {jid!r} {src!r} -> {dst!r} carries {odd}, which "
+                       "no writer of that move writes")
+        return
+
     cur["state"] = dst
+    if "backoff_until_seq" in p:
+        cur["waits_until"] = p["backoff_until_seq"]
     if "lease_holder" in p:
         cur["lease_holder"] = p.get("lease_holder") or ""
     if "lease_id" in p:
@@ -3485,6 +3550,37 @@ _MAX_LEASE_RENEWALS = 16
 #: count above: the count bounds possession only while each grant is
 #: bounded too.
 _MAX_LEASE_SEQS = 1_000_000
+
+#: The failures that are retried, and how long each attempt's wait is, in
+#: positions: restated rather than imported (AUD-265).
+_JOB_RETRIED = frozenset({"TRANSIENT", "TIMEOUT", "RESOURCE_EXHAUSTED"})
+
+
+#: What the record of a move holds, by where it leads, and what stands in it
+#: for no lease (AUD-265).
+_JOB_SAID = {"": frozenset({"job_id", "src", "dst", "reason"})}
+for _to, _more in (("DISPATCHED", ("lease_id", "lease_holder", "task_id",
+                                   "lease_expires_after_seq",
+                                   "lease_renewals", "attempts")),
+                   ("SUCCEEDED", ("closed_by",)),
+                   ("RETRY_WAIT", ("closed_by", "last_failure",
+                                   "backoff_until_seq")),
+                   ("FAILED", ("closed_by", "last_failure")),
+                   ("BLOCKED", ("blocked_by",))):
+    _JOB_SAID[_to] = _JOB_SAID[""].union(_more)
+_JOB_NO_LEASE = {"lease_id": "", "lease_holder": "",
+                 "lease_expires_after_seq": -1}
+#: What a job that nothing has moved has in the fields only a move sets.
+_JOB_UNMOVED = {"backoff_until_seq": -1, "lease_renewals": 0,
+                "last_failure": None, "enqueued_seq": -1, "updated_seq": -1,
+                "reason": ""}
+
+
+def _job_wait(attempts: int) -> int:
+    """Four positions after the first attempt, twice as many after each one
+    more, and never more than 1,024."""
+    return min(1024, 4 << (attempts - 1)) if attempts > 0 else 0
+
 
 #: The priorities a job may have, restated rather than imported (AUD-070).
 _JOB_PRIORITIES = range(0, 10)
@@ -3676,6 +3772,15 @@ def _sub_policy_withdraw(ev, p: dict, out) -> None:
         owner["withdrawn_seq"] = ev.seq
 
 
+#: What a recorded decision holds, and the request in it: every field its
+#: writer writes, and no other (AUD-261).
+_DECISION_FIELDS = frozenset({
+    "allowed", "policy_id", "version", "policy_digest", "rule_id", "effect",
+    "request", "reason", "obligations", "at_seq"})
+_DECISION_REQUEST = frozenset({"action", "subject", "role", "resource",
+                               "task_id", "attributes"})
+
+
 def _sub_policy_decision(ev, p: dict, out) -> None:
     d = p.get("decision")
     if not isinstance(d, dict):
@@ -3721,6 +3826,27 @@ def _sub_policy_decision(ev, p: dict, out) -> None:
         if got != want:
             _note(out, ev, f"a decision the rules of {pid!r} do not give: "
                            f"recorded {got}, the rules give {want}")
+        # and the rest of what it says, restated (AUD-261): the version it
+        # was taken under, the deciding rule's reason or the words for none,
+        # and no field its writer does not write.
+        else:
+            rule = next((r for r in versions[-1].get("rules") or []
+                         if isinstance(r, dict)
+                         and r.get("rule_id") == want[2]), None)
+            why = "no rule matched; the default is deny" if rule is None \
+                else rule.get("reason") or (
+                    f"{'allowed' if want[0] else 'denied'} by rule {want[2]}")
+            odd = sorted(
+                {k for k in d if k not in _DECISION_FIELDS}
+                | {k for k in _DECISION_FIELDS if k not in d}
+                | {f"request.{k}" for k in set(req) ^ _DECISION_REQUEST}
+                | ({"version"} if d.get("version")
+                   != versions[-1].get("version") else set())
+                | ({"reason"} if d.get("reason") != why else set())
+                | ({"at_seq"} if d.get("at_seq") != -1 else set()))
+            if odd:
+                _note(out, ev, f"a decision under {pid!r} says in {odd} what "
+                               "the rules do not")
     out.decisions[ev.seq] = {
         "allowed": d.get("allowed"), "policy_id": d.get("policy_id"),
         "policy_digest": d.get("policy_digest"), "actor": ev.actor,
@@ -4505,6 +4631,12 @@ def _sub_compensation_authorize(ev, p: dict, out) -> None:
         "task_id": tid, "authorized_seq": ev.seq, "ran_seq": None}
 
 
+#: The most text one entry holds, and all the current ones together. Restated
+#: rather than imported (AUD-262).
+_MEMORY_MAX_ENTRY = 16 * 1024
+_MEMORY_MAX_LIVE = 4 * 1024 * 1024
+
+
 def _sub_memory_write(ev, p: dict, out) -> None:
     entry = p.get("entry")
     if not isinstance(entry, dict):
@@ -4546,15 +4678,29 @@ def _sub_memory_write(ev, p: dict, out) -> None:
     if why:
         _note(out, ev, f"memory {mid!r}: {why}")
         return
+    # AUD-262. What the store's writer refuses, restated: an entry with
+    # nothing in it, one over its bound, one that would put what is live over
+    # the bound on all of it, and a summary of what is not there.
+    size = len(entry["text"].encode("utf-8", "surrogatepass"))
+    absent = [m for m in entry.get("summarizes") or () if m not in out.memory]
+    if not entry["text"].strip() or size > _MEMORY_MAX_ENTRY \
+            or out.memory_live + size > _MEMORY_MAX_LIVE or absent:
+        _note(out, ev, f"memory {mid!r} holds {size} bytes of text beside "
+                       f"{out.memory_live} live, and summarizes {absent} that "
+                       "this log does not hold; its store writes no such "
+                       "entry")
+        return
     rests_on = list(entry.get("derived_from") or ()) + list(
         entry.get("summarizes") or ())
     new = {"memory_id": mid, "author": ev.actor, "status": status,
-           "written_seq": ev.seq, "rests_on": rests_on}
+           "written_seq": ev.seq, "rests_on": rests_on, "bytes": size}
     # Born STALE when it rests on an invalidated source, directly or through
     # the entries it summarizes or derives from (AUD-089), restated from the
     # memory store's rule.
     if _memory_rests_on_invalidated(out, new):
         new["status"] = "STALE"
+    else:
+        out.memory_live += size
     out.memory[mid] = new
 
 
@@ -4686,6 +4832,8 @@ def _sub_memory_status(ev, p: dict, out) -> None:
         return
     if src:
         out.memory_invalidated.add(src)
+    if cur["status"] == "ACTIVE" and new != "ACTIVE":
+        out.memory_live -= cur["bytes"]
     cur["status"] = new
 
 

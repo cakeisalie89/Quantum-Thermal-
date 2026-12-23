@@ -99,8 +99,8 @@
     {
       "name": "D14_the_chain_is_not_walked_at_all",
       "path": "agent_substrate/capability.py",
-      "find": "        self._check_chain(cap)\n        return cap",
-      "replace": "        return cap",
+      "find": "                \"request that needs it to be.\")\n        self._check_chain(cap)\n        return cap",
+      "replace": "                \"request that needs it to be.\")\n        return cap",
       "rationale": "attenuation verified once at mint time says nothing about revocation and expiry, which happen afterwards by definition"
     },
     {

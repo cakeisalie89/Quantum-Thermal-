@@ -15001,3 +15001,310 @@ part.
   compressed or cut in two is not found.
 - container-verify stays red at the sixty-ninth pass's commit and at the
   seventy-fourth's until the owner runs it again.
+
+### Stage 5, seventy-seventh pass: three ways out of a tool's confinement, an output that chose what a tool may write, and a queue whose replay asked less than its writers (AUD-252 to AUD-267)
+
+The pass before read three modules a second time, for what their decisions do
+not ask, and found three of its four P1s there. This pass read eleven more so:
+the executor and its init, the tool contracts, the governed runner, the
+governed reader and the calls it opens files by, the idempotency ledger, the
+task machine, the scheduler, the policy store and the memory store. Sixteen
+findings: three P1, six P2 and seven P3.
+
+Hosted CI at 54a5a50, the seventy-sixth pass's commit: all 44 check runs
+completed by 05:31 on 23 December, 43 passed and one failed, read at 13:19.
+Gate I is not met there. The one is agent-substrate in the pull request's run
+(51233025048), which stopped at its fuzz step, on a floor that its seed fell
+under with nothing found (AUD-267); the five steps after it did not run. The
+same job passed in the push's run, on the same tree. It was not run again: it
+had run its tests, and another seed's pass would have said nothing of the
+floor. Gate I is met at b09a222, 22b5f69, a808e18, 3fc6d58, 7ad82a5, 741e456,
+5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16, f63b41e,
+7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346, 02c7966,
+396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d,
+9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and
+27e95ec. It is not met at 54a5a50, at de82206, at 7807fdc, or at b3f3568, the
+sixty-ninth's, whose container-verify Docker Hub refused twice.
+
+**AUD-252, fixed (P1).** A tool run high_assurance has a network namespace of
+its own and Landlock over its files. A Unix socket that is a file is in
+neither: no network namespace holds one, and Landlock restricts who may open a
+file and not who may connect to it. At 54a5a50 such a tool connected to a
+stream socket of the host and was answered, and sent to a datagram socket,
+wherever the file's permissions let its user. Behind such sockets are a
+container engine, a session bus, an agent that signs with its user's keys. It
+could make a vsock socket and an io_uring too; nothing was reached by either
+here. The init that applies Landlock installs a seccomp filter after it now,
+in the same child, and proves it there by making four of the calls it refuses:
+a socket of any family but the Internet's two and netlink, a pair of Unix
+datagram sockets, a ring, and the key calls below. The x32 numbers are refused
+and another architecture's call ends the tool. high_assurance does not run a
+tool without the filter, and a research run without it says so. It names what
+it refuses and allows the rest: it does not make the kernel's surface smaller.
+
+**AUD-253, fixed (P1).** A child inherits its parent's session keyring as it
+inherits an environment. The isolation contract says that a caller's
+credentials are not inherited, and a tool found a key in its supervisor's
+keyring by its name and read it. The same filter refuses the three calls by
+which a key is added, requested and read.
+
+**AUD-255, fixed (P1).** A tool's capability is asked about the scope its
+contract declares. The contract names its output files too, with a place that
+an input fills in, and the executor gave the tool the directory of each,
+wherever that was. Under a grant over one directory, an input that named
+another had the tool turn an earlier run's verdict there from FAIL to PASS,
+and leave a module beside it. The run completed with no undeclared write,
+since only the scope is inventoried. A governed run made the directory before
+anything was asked, beside the workspace or at an absolute path. An output
+outside the scope is refused now, the tool is granted the scope alone, and a
+governed run's directory is asked about before the task is queued and again
+where it is made, beneath the workspace and through no link.
+
+**AUD-254, fixed (P2).** A tool ran in the host's IPC namespace. It attached a
+host process's System V shared memory by its key, read it and wrote it. It has
+an IPC namespace of its own now.
+
+**AUD-256, fixed (P2).** The files of a tool's scope are listed before and
+after a run, by size, time and inode. A tool that wrote other bytes of the
+same length and set the time back was not seen, nor was a link to a directory.
+The list holds the time of the last change, which only the kernel sets, and
+every link.
+
+**AUD-259, fixed (P2).** A move of a task was asked for the role it is made
+in, and a role is held by many. Any submitter could cancel, reject or validate
+another's task. Any worker could record another's run as timed out, which
+gives the work back to the queue while its tool is running. Both readers took
+each. A submitter moves what it submitted now, and a worker what it holds.
+
+**AUD-260, fixed (P2).** The scheduler asks the policy whether a job may be
+cancelled. Its replay did not, so the record it had just refused, written to
+the log all the same, was folded by every later load. A cancel that takes down
+what rests on a job asked about the first alone. The replay asks about each
+cancel now, and a cascade about every job before it writes the first.
+
+**AUD-265, fixed (P2).** `dispatch` refuses a job whose dependencies have not
+succeeded, whose backoff is running or whose attempts are spent, and `report`
+never puts a failed verification back for another try. A record of any of
+these was folded by both readers. One that counted no attempt spent none, and
+a move to READY could rename the task a job ran, since a field was taken from
+whichever record had it. Two gaps needed no forged record: `mark_ready` ended
+a job's backoff, and a job was called ready on a grant whose source had been
+revoked. Each is asked again on replay now, by both readers.
+
+**AUD-266, fixed (P2).** Two schedulers that each found the last slot free
+handed out a job each for it. The capacity was asked before the writer lock
+was taken. It is asked again under it.
+
+**AUD-257, fixed (P3).** The evidence store refuses a link and a file over its
+bound, and a tool that left one had its supervisor stop with the task still
+EXECUTING. The run is FAILED now, with the store's reason.
+
+**AUD-258, fixed (P3).** A governed reader asks the grant about its own root,
+and recorded the read under the root its caller had named. A request that
+names another is refused. No caller here did.
+
+**AUD-261, fixed (P3).** A recorded policy decision was held to the rules by
+its verdict, its rule and its obligations. Its reason, its version and any
+field nobody writes were compared by neither reader, and the reason is what a
+person is told. The whole record is what the rules give, or it is refused.
+
+**AUD-262, fixed (P3).** `remember()` refuses an empty entry, one over 16 KiB,
+one that puts what is live over 4 MiB, and a summary of what is not there. A
+replay asked for none of the four, and the bounds are there for whoever loads
+the log. One method refuses for both now, and the second reader restates it.
+
+**AUD-263, fixed (P3).** A test ended a supervisor and removed the directory
+its tool was still writing in. That failed once, in the pass before's mutation
+runs, where V18 was recorded as caught by it. The test sees the tool stop now,
+and V18, made again, fails the test it has. No other first failure of that
+pass was a clean-up's.
+
+**AUD-264, fixed (P3).** Twenty-three more mutations said what their first
+failure does not show. The pass before recorded what fails first for every
+mutation it ran, and in these a second rule refused the same request in other
+words, or the code crashed one step on. Each gives what its test shows now.
+Three tests could not show what their mutation says, because another rule
+refused their request as well: a write under a grant to run a tool named no
+tool, a grant that claims an earlier start was not written by the root issuer,
+and a move in a wrong role was made by the proposer. Each request is one that
+nothing else refuses now.
+
+**AUD-267, fixed (P3).** The hosted run that failed at 54a5a50 failed a floor
+and nothing else. CI asks the fuzz campaign for 55 state transitions, so that
+one which reaches nothing cannot report that it found nothing. One target
+makes all of them, and what met the floor was that target's share of 4,000
+cases: 121 when the campaign was sized for it, among thirty-three targets
+(D-2026-192), and 87 among the forty-six there are now. Seed 2111029440
+reaches 52 here as it did there. That target has a campaign of its own now,
+the floor is asked of that, and over 32 seeds it reaches 82 to 92, however
+many targets there are. No floor was lowered.
+
+**Before the tests.** The 19 test files this pass changes were run on the code
+as it stood at 54a5a50, on 23 December from 13:32 to 13:34 UTC. They failed
+152, passed 1,271 and skipped 3. Every failure is a defect of this pass:
+
+- 40 for a call the filter refuses, or for the filter's own record (AUD-252),
+  2 for the caller's keyring (AUD-253) and 3 for a host process's shared
+  memory (AUD-254);
+- 30 for an output that an input moves, or a scope that is no place (AUD-255),
+  2 for a write the inventory missed (AUD-256) and 2 for what cannot be
+  captured (AUD-257);
+- 1 for the root a read is recorded under (AUD-258), 6 for whose task a move
+  is of (AUD-259), 2 for a cancel the policy refuses (AUD-260), 21 for a
+  decision's reason and version (AUD-261) and 5 for the memory store's bounds
+  (AUD-262);
+- 35 for what the queue's replay did not ask (AUD-265) and 1 for the last free
+  slot (AUD-266);
+- 2 for the floor asked of every target at once (AUD-267).
+
+The tests of AUD-263 and AUD-264 pass there: a test and the reasons of
+mutations were wrong, and the system right.
+
+`tests/test_agent_readpath.py` imports a function that this pass adds. The
+name was bound to nothing there, so that the file's other tests ran.
+
+**Mutation runs.** The twenty-two specifications this pass changes were run
+whole on its code on 23 December, four at a time, each in a checkout of its
+own whose tree was the same before and after, nine of them in halves. All
+1,115 mutations were killed. The four that ran after 13:00 did so on the tree
+as it is now, and the others on one that differs from it in four test files,
+three specifications, the fuzz step of the workflow and a row of the matrix,
+and in no module:
+
+| specification | killed | UTC |
+|---|---|---|
+| `agent_checkpoint` | 86 of 86 | 03:28 to 03:38 |
+| `agent_compensation` | 18 of 18 | 04:09 to 04:13 |
+| `agent_cross_process` | 22 of 22 | 13:23 to 13:29 |
+| `agent_delegation` | 34 of 34 | 04:12 to 04:13 |
+| `agent_execution` | 73 of 73 | 03:41 to 03:53 |
+| `agent_memory_context` | 104 of 104 | 03:58 to 04:10 |
+| `agent_policy` | 34 of 34 | 13:21 to 13:23 |
+| `agent_recovery` | 23 of 23 | 03:50 to 03:58 |
+| `agent_scheduler` | 81 of 81 | 03:52 to 04:02 |
+| `agent_second_reader` | 131 of 131 | 03:17 to 03:28 |
+| `agent_substrate` | 71 of 71 | 03:30 to 03:48 |
+| `agent_tasks` | 40 of 40 | 03:28 to 03:41 |
+| `execution_containment` | 27 of 27 | 04:07 to 04:15 |
+| `filesystem_confinement` | 18 of 18 | 04:11 to 04:12 |
+| `fuzz_readers` | 8 of 8 | 13:21 to 13:29 |
+| `governed_tasks_authority` | 21 of 21 | 03:41 to 03:44 |
+| `inference_gateway` | 109 of 109 | 03:17 to 03:30 |
+| `isolation_contract` | 21 of 21 | 04:02 to 04:09 |
+| `mutation_reach` | 10 of 10 | 04:13 to 04:14 |
+| `neural_authority` | 36 of 36 | 03:44 to 03:55 |
+| `role_authority` | 87 of 87 | 03:55 to 04:04 |
+| `scheduler_replay_rules` | 61 of 61 | 13:21 to 13:26 |
+
+Every other mutation whose line lies in a function this pass changed, or
+anywhere in the scheduler, the memory store, the task machine, the tool
+contracts or the sandbox's init, was run too, with its own specification's
+suites: 121 in twenty-seven more specifications, all killed. So were the four
+of `refusals_named`, one of which edits a test that this pass changes, and the
+thirteen of `fuzz_harness`, whose tests it changes.
+
+**Survivors.** Three mutations had survived when they were first made on this
+pass's code, each for want of a test. IS9 has the credential probe forget the
+file a tool could read; its test had left the kernel key readable too, which
+the probe still saw. IS14 takes a tool that says nothing for one that was
+refused; its test had silenced the probe's control as well. X73 asks the grant
+about no path; no test ran a tool under a grant over less than its contract's
+scope. Each has that test now.
+
+Five more survived the first whole runs, all of them older, because a rule of
+this pass refuses the same record first. SK14 and SK15 let a count be no whole
+number; the replay refuses a count on any move but a hand-out now (AUD-265),
+and nothing asked what a hand-out's may be. A test does. X10 writes a requeue
+decided on a lease that is over; where no attempt is left the replay refuses
+that record itself, and its test left none. It leaves some as well now, and
+then the job goes back on the word of the old lease. P17 and P29 take a field
+out of what the refusal of a forged decision names; the whole record is
+compared now (AUD-261), so the record is refused either way. Their tests ask
+what the refusal says, and their reasons say that this is what is lost. The
+three specifications were run whole after that.
+
+The whole suite was run on the code before these runs, and five mutations were
+mended for it: four replaced a line with nothing, which the harness refuses,
+and one did not parse. It found three things in the code and its older tests
+too. A method this pass had added had the name by which the governed reader
+tells a ledger from a set, and every read under a set was refused. A test of
+an output that leaves the scope expected the refusal where the tool starts,
+and it comes at the submission now. And two tests of a spent retry budget
+built it from a record that the replay refuses now.
+
+What failed first under each mutation this pass adds, changes or gives another
+reason was read against that reason. No first failure in these runs was a
+clean-up's.
+
+**Read.** Eleven modules were read whole a second time, 11,000 lines and more,
+each decision for what it does not ask and each replay beside its writer. The
+idempotency ledger needed nothing. What the reading of the others found was
+measured first by a probe on the code as it was, and each probe is a test now.
+
+**What is not established.**
+
+- All was read by one reader. Fourteen of the substrate's 56 modules had had
+  the second reading when this pass's code was done.
+- Fifteen more were read after that. What that found is true of this pass's
+  code, and is the next pass's to close:
+  - In the agents' directory one agent's claim, or two runs of one agent, make
+    a quorum of two; a retired instance still sends messages and raises
+    questions; a second retirement makes it active again for the time between;
+    any instance is given another agent's messages when it asks; and the
+    replay takes a message from a sender nobody registered.
+  - A check made by another run of the agent that did the work counts as an
+    independent one.
+  - Under a role registry a principal that holds no role can take a promoted
+    record out of the canonical set, by a dependency it adds, and can say
+    whose policies promote.
+  - A witness asked twice at once cosigns both sides of a fork. One key listed
+    under two names is two witnesses, and a cosignature dated ahead of its
+    reader's clock counts as fresh.
+  - The verifier that runs in a process of its own, given a log by a relative
+    path, finds nothing there and calls the log clean.
+  - The inference gateway sends the prompt it is given, whatever the context
+    it names shows.
+  - An invalidation stops at a record that another writer has moved, and what
+    comes after it stays canonical.
+  - A proposal ingress that is given no way to check a citation receives it
+    unchecked, and a citation is not asked about again when the proposal is
+    run.
+- The others were read after those, the second reader last. What that found is
+  true of this pass's code too, and is the next pass's:
+  - Whoever moves a record may replace the evidence its proposer cited, and
+    both readers take it.
+  - What a decision rests on is read from every record in the log, those the
+    second reader refuses among them. A forged observation stood in the proof
+    of a verdict, and the separate process said that the proof holds.
+  - The verifier that uses nothing of the harness passes a result that was
+    withdrawn and moved back by a record the store refuses.
+  - A record's move that does not say which state it starts from is taken.
+  - A log is compared with the head kept apart from it only where the log ends
+    there. A history rewritten and made longer passes with a note.
+  - Recovery looks for a lease's holder among its own processes. One in
+    another container of the machine is not among them, reads as gone, and its
+    task goes to a second worker.
+  - An agent of a research objective may record what became of it, and answer
+    the question it had put to a person.
+  - The file at a declared output's place is a run's output, whether or not
+    the run wrote it.
+  - The auditor looks for a record by its target. One filed under another's
+    name is missing from an explanation that calls itself complete.
+- The filter for aarch64 was run by an interpreter in a test and never by a
+  kernel. A machine of any other architecture has none, and high_assurance
+  runs no tool there.
+- A confined tool can still learn that a file exists outside its scope, its
+  size and its times, and be told by inotify that something changed there.
+- An empty directory that a tool leaves is not recorded.
+- The second reader asks the policy about no move of a job. Which policy
+  governs a queue is how its scheduler was started, and no record says it. Nor
+  does one say what capacity it had, so no replay asks that.
+- That a job is BLOCKED, or a succeeded one INVALIDATED, is taken from whoever
+  records it.
+- A task's names are what the log says they are. Without a registry a caller
+  names itself, and anybody may write as SCHEDULER or SYSTEM: AUD-075 is the
+  owner's.
+- The reasons of the mutations that no pass has made again since first
+  failures were kept have not been compared with what fails.
+- container-verify stays red at the sixty-ninth pass's commit and at the
+  seventy-fourth's until the owner runs it again.

@@ -140,9 +140,13 @@ _NS_INIT = Path(__file__).with_name("_ns_init.py")
 #: Kernel namespaces a tool runs in when the host allows them unprivileged:
 #: its own user namespace (to create the others without privilege), its own
 #: PID namespace (so every process it starts dies with it, setsid() or
-#: not), and its own network namespace (no interface but a loopback that
-#: is down: no connection to anything, the host's loopback included).
-_NAMESPACES = ("user", "pid", "net")
+#: not), its own network namespace (no interface but a loopback that is down,
+#: so no address of a network answers, the host's loopback included), and its
+#: own IPC namespace (so System V shared memory, semaphores and queues, and
+#: POSIX queues, are the run's own: a tool read and wrote a host process's
+#: shared memory by its key, AUD-254). A Unix socket that is a file is in none
+#: of them; the init has the kernel refuse one (AUD-252).
+_NAMESPACES = ("user", "pid", "net", "ipc")
 _isolation_probe: dict = {}
 
 
@@ -220,8 +224,7 @@ _LOADER_QUERY = ("/sbin/ldconfig", "/sbin/ldconfig.real", "/bin/sh")
 
 def confinement_policy(*, cwd: Path, writable_scope: tuple,
                        read_paths: tuple, probe: Path,
-                       scratch: Path | None = None,
-                       outputs: tuple = ()) -> dict:
+                       scratch: Path | None = None) -> dict:
     """What a confined tool may open (D-2026-157).
 
     READ: the interpreter's trees, the system's shared-library directories
@@ -232,10 +235,13 @@ def confinement_policy(*, cwd: Path, writable_scope: tuple,
     grants in ``read_paths``. LIST: ``cwd`` itself, which the import system
     lists to find those packages -- names beneath it are visible, contents
     are not.
-    WRITE: the tool's declared writable scope, the directory of each output
-    its contract names (``outputs``, already resolved and refused by the
-    contract if it would leave ``cwd``), and ``scratch``, a temporary
-    directory private to this run (its ``TMPDIR``). Nothing else.
+    WRITE: the tool's declared writable scope, and ``scratch``, a temporary
+    directory private to this run (its ``TMPDIR``). Nothing else. The scope is
+    also what the run's capability was asked about, what is locked while the
+    tool runs and what is inventoried before and after, so a tool writes
+    nowhere that nobody asked about. The directory of each declared output
+    was granted beside it, wherever an input had put that output (AUD-255);
+    a contract's outputs lie within its scope now.
 
     Everything else is refused at ``open``: the rest of the working tree,
     the host's configuration, other users' files, other mounts. ``probe`` is
@@ -260,7 +266,6 @@ def confinement_policy(*, cwd: Path, writable_scope: tuple,
                      *_LOADER_QUERY, *packages, *granted],
             "list": [str(cwd)],
             "write": [str(cwd / s) for s in writable_scope]
-            + sorted({str((cwd / rel).parent) for rel in outputs})
             + ([str(scratch)] if scratch is not None else []) + [_DISCARD],
             "probe": str(probe)}
 
@@ -287,7 +292,7 @@ class Limits:
     #: available here -- this executor sees output, not intent.
     idle_seconds: float = 0.0
     open_files: int = DEFAULT_MAX_OPEN_FILES
-    #: Run the tool in its own user, PID and network namespaces when the
+    #: Run the tool in its own user, PID, network and IPC namespaces when the
     #: host allows it. What was actually achieved is recorded per run in
     #: ``ExecutionResult.isolation``, never assumed from this flag.
     isolate: bool = True
@@ -544,8 +549,9 @@ def _apply_limits(limits: Limits):
 
 
 def namespace_isolation() -> tuple:
-    """``(argv prefix, record)`` for running a tool in its own user, PID and
-    network namespaces, or ``((), record)`` saying why this host cannot.
+    """``(argv prefix, record)`` for running a tool in its own user, PID,
+    network and IPC namespaces, or ``((), record)`` saying why this host
+    cannot.
 
     Probed once per process by running the real wrapper over ``true``: a
     host whose policy forbids unprivileged user namespaces (an AppArmor
@@ -559,14 +565,14 @@ def namespace_isolation() -> tuple:
             detail = "no unshare(1) on this host"
         else:
             cand = (unshare, "--user", "--map-root-user", "--pid", "--fork",
-                    "--kill-child", "--net", "--")
+                    "--kill-child", "--net", "--ipc", "--")
             try:
                 probe = subprocess.run(
                     [*cand, "true"], capture_output=True, timeout=10,
                     env={"PATH": "/usr/bin:/bin"})
                 ok = probe.returncode == 0
                 why = probe.stderr.decode(errors="replace").strip()[:200]
-                detail = ("user, pid and net namespaces" if ok else
+                detail = ("user, pid, net and ipc namespaces" if ok else
                           f"unshare refused: {why}")
             except (OSError, subprocess.TimeoutExpired) as exc:
                 ok, detail = False, f"unshare did not run: {exc}"
@@ -641,7 +647,8 @@ _HASH_BLOCK = 1024 * 1024
 
 
 def _inventory(cwd: Path, scopes) -> dict:
-    """``{relative path: (size, mtime_ns, inode)}`` under each writable scope.
+    """``{relative path: (size, mtime_ns, ctime_ns, inode)}`` under each
+    writable scope.
 
     SCOPED, not whole-workspace, and both halves of that matter.
 
@@ -663,25 +670,28 @@ def _inventory(cwd: Path, scopes) -> dict:
     after every run would make the check cost proportional to what is there
     rather than to what changed, and the question being asked -- "did a file
     appear or change that the contract never named" -- is answerable from
-    metadata. A tool that rewrites a file to identical bytes with an
-    identical mtime has, for this purpose, not written it.
+    metadata, as long as it is metadata the tool cannot set. It can set a
+    file's mtime: one that wrote other bytes of the same length and set the
+    time back had, for this inventory, not written it (AUD-256). The kernel
+    alone sets the ctime, at each write and at each change of the rest.
 
     Symlinks are recorded WITHOUT following them, so replacing a file with a
     link to somewhere else registers as a change rather than as whatever the
-    target happens to look like.
+    target happens to look like. One that points to a directory is walked as
+    a directory is, and was dropped there unrecorded (AUD-256). A directory
+    itself is not recorded: an empty one that a tool leaves goes unnoticed.
     """
     out: dict = {}
     for scope in scopes:
         root = cwd / scope
         if not root.is_dir():
             continue
+        # os.walk enters no link to a directory, and names each beside the
+        # directories it does enter.
         for dirpath, dirnames, filenames in os.walk(root):
-            # os.walk follows directory symlinks by default, which would make
-            # an inventory of a scope containing a link to / take as long as
-            # the filesystem is large.
-            dirnames[:] = [d for d in dirnames
-                           if not os.path.islink(os.path.join(dirpath, d))]
-            for name in filenames:
+            for name in filenames + [
+                    d for d in dirnames
+                    if os.path.islink(os.path.join(dirpath, d))]:
                 full = os.path.join(dirpath, name)
                 try:
                     st = os.stat(full, follow_symlinks=False)
@@ -690,7 +700,8 @@ def _inventory(cwd: Path, scopes) -> dict:
                 # Relative to CWD, not to the scope, so these are the same
                 # strings the declared output paths are expressed in.
                 rel = os.path.relpath(full, cwd)
-                out[rel] = (st.st_size, st.st_mtime_ns, st.st_ino)
+                out[rel] = (st.st_size, st.st_mtime_ns, st.st_ctime_ns,
+                            st.st_ino)
     return out
 
 
@@ -832,8 +843,10 @@ def run_bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits,
     process count, core dumps. NETWORKING IS NOT AMONG THE RLIMITS. With
     ``Limits.isolate`` (the default) the tool runs in a network namespace
     of its own where the host allows unprivileged user namespaces, and then
-    has no route to the host's interfaces, loopback included
-    (tools/isolation_contract.py observes it, D-2026-176). Where the host
+    has no route to the host's interfaces, loopback included, and is refused
+    the sockets no network namespace holds, a Unix socket that is a file
+    among them (tools/isolation_contract.py observes both, D-2026-176 and
+    AUD-252). Where the host
     refuses, the run's ``isolation`` record says so, and nothing in the
     kernel stands between the tool and the network. Egress is also governed
     by authority -- no grant is issued to a tool -- and by an in-process
@@ -963,14 +976,19 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
     scratch.mkdir()
     policy = confinement_policy(
         cwd=Path(cwd), writable_scope=tuple(spec.writable_scope),
-        read_paths=tuple(limits.read_paths), probe=probe, scratch=scratch,
-        outputs=tuple(rel for _name, rel, _required in collect))
+        read_paths=tuple(limits.read_paths), probe=probe, scratch=scratch)
     filesystem: dict[str, Any] = {"mode": limits.confine, "applied": None,
                                   "policy": {k: policy[k] for k in
                                              ("read", "list", "write")}}
     isolation["filesystem"] = filesystem
+    # THE CALLS NEITHER BOUNDS (AUD-252, AUD-253): a Unix socket, a family of
+    # sockets no network namespace divides, the caller's keyring. The same
+    # init has the kernel refuse them, under the same modes, and what it put
+    # in force is recorded beside the rest.
+    calls: dict[str, Any] = {"applied": None}
+    isolation["calls"] = calls
     if not prefix:
-        filesystem["detail"] = (
+        filesystem["detail"] = calls["detail"] = (
             "no namespaces to confine within: " + isolation["detail"])
         if limits.confine == "high_assurance":
             shutil.rmtree(out_dir, ignore_errors=True)
@@ -978,8 +996,8 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
             return ExecutionResult(
                 outcome=Outcome.FAILED, ended_wall=now,
                 duration_s=now - started,
-                reason=("filesystem confinement is required (high_assurance) "
-                        "and cannot be put in force: "
+                reason=("confinement is required (high_assurance) and "
+                        "cannot be put in force: "
                         f"{filesystem['detail']}. The tool did not run."),
                 **base)
     status_r = status_w = None
@@ -1100,17 +1118,22 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                     filesystem["applied"] = rest
                 elif word == "gap":
                     filesystem["gap"] = rest
-                elif word in ("unconfined", "refused"):
+                elif word == "filtered":
+                    calls["applied"] = rest
+                elif word == "unconfined":
                     filesystem["detail"] = rest
-                    if word == "refused":
-                        refused = rest
+                elif word == "unfiltered":
+                    calls["detail"] = rest
+                elif word == "refused":
+                    refused = filesystem["detail"] = calls["detail"] = rest
                 elif word in ("signal", "exit") and rest.isdigit():
                     if word == "signal":
                         signal_number, exit_status = int(rest), None
                     else:
                         signal_number, exit_status = None, int(rest)
-        if filesystem["applied"] is None and "detail" not in filesystem:
-            filesystem["detail"] = "the init reported no confinement"
+        for part in (filesystem, calls):
+            if part["applied"] is None and "detail" not in part:
+                part["detail"] = "the init reported no confinement"
 
         # THE BOUND IS CHECKED AFTER EXIT TOO (D-2026-78). The loop above
         # looks at the deadline only when a POLL_S wait times out, so a
@@ -1151,9 +1174,8 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
             # Whatever the status says: the init refused before forking,
             # and the reason is the confinement, not the tool.
             outcome = Outcome.FAILED
-            reason = ("filesystem confinement is required "
-                      "(high_assurance) and was not in force: "
-                      f"{refused}. The tool did not run.")
+            reason = ("confinement is required (high_assurance) and was "
+                      f"not in force: {refused}. The tool did not run.")
 
         out, out_size, out_cut = _read_capped(out_path, limits.output_bytes)
         err, err_size, err_cut = _read_capped(err_path, limits.output_bytes)
@@ -1215,6 +1237,19 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
             pass
 
 
+def denied(spec: ToolSpec, why: object) -> ExecutionResult:
+    """The result of a run refused before anything of it was started."""
+    now = time.time()
+    return ExecutionResult(
+        outcome=Outcome.DENIED, tool_id=spec.tool_id,
+        tool_version=spec.version, tool_digest=spec.digest(),
+        started_wall=now, ended_wall=now,
+        determinism=spec.determinism.value,
+        side_effect=spec.side_effect.value,
+        compensation=spec.compensation,
+        reason=f"denied before execution: {why}")
+
+
 class Executor:
     """Authorizes, then runs. Never one without the other."""
 
@@ -1227,9 +1262,13 @@ class Executor:
             inputs: dict, argv, cwd: Path | None = None,
             limits: Limits | None = None, env: dict | None = None,
             cancel: CancellationToken | None = None,
-            write_paths: tuple = (),
             ignore_writes: tuple = ()) -> ExecutionResult:
         """Run a registered tool under an explicit grant.
+
+        The capability is asked about the whole of the tool's writable scope,
+        because the whole of it is what the tool is then given to write. A
+        caller could name fewer paths to ask about, and the tool got the same
+        (AUD-255).
 
         The order is the point. Registration is checked before the capability,
         because "that tool does not exist" and "you may not run that tool" are
@@ -1240,21 +1279,12 @@ class Executor:
         """
         spec = self.registry.get(tool_id)           # default deny
 
-        paths = tuple(write_paths) or tuple(spec.writable_scope)
         try:
             capabilities.check(capability_id, Request(
                 actor=actor, action=Action.EXECUTE_TOOL, task_id=task_id,
-                tool_id=tool_id, paths=paths))
+                tool_id=tool_id, paths=tuple(spec.writable_scope)))
         except CapabilityDenied as exc:
-            now = time.time()
-            return ExecutionResult(
-                outcome=Outcome.DENIED, tool_id=tool_id,
-                tool_version=spec.version, tool_digest=spec.digest(),
-                started_wall=now, ended_wall=now,
-                determinism=spec.determinism.value,
-                side_effect=spec.side_effect.value,
-                compensation=spec.compensation,
-                reason=f"denied before execution: {exc}")
+            return denied(spec, exc)
 
         spec.validate_inputs(inputs)
         # Resolved AFTER validation and BEFORE the run: the templates are
@@ -1277,15 +1307,7 @@ class Executor:
         try:
             collect = spec.resolve_outputs(inputs)
         except ToolContractViolation as exc:
-            now = time.time()
-            return ExecutionResult(
-                outcome=Outcome.DENIED, tool_id=tool_id,
-                tool_version=spec.version, tool_digest=spec.digest(),
-                started_wall=now, ended_wall=now,
-                determinism=spec.determinism.value,
-                side_effect=spec.side_effect.value,
-                compensation=spec.compensation,
-                reason=f"denied before execution: {exc}")
+            return denied(spec, exc)
         eff = limits or Limits(wall_seconds=spec.timeout_s)
         return run_bounded(argv, spec=spec, cwd=Path(cwd or self.workspace),
                            limits=eff, env=env, cancel=cancel,

@@ -40,7 +40,7 @@ from agent_substrate.readpath import (  # noqa: E402
 )
 from agent_substrate.safeio import (  # noqa: E402
     NotARegularFile, PathRefused, ReadRoot, ReadTooLarge, SafeIOError,
-    SourceChanged, SymlinkRefused, split_relative,
+    SourceChanged, SymlinkRefused, make_beneath, split_relative,
 )
 
 ACTOR = "agent-reader"
@@ -191,6 +191,34 @@ def test_a_symlink_chain_is_refused_at_the_first_link(tree):
 # ---------------------------------------------------------------------------
 # the primitive: the opened object is the subject
 # ---------------------------------------------------------------------------
+
+def test_a_directory_is_made_beneath_the_root_and_nowhere_else(tmp_path):
+    root, outside = tmp_path / "root", tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    (root / "there").mkdir()
+    (root / "file").write_text("")
+    (root / "link").symlink_to(outside)
+    (root / "dangling").symlink_to(outside / "none")
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for rel in ("a/b/c", "there", "there/below", "a//b/./d"):
+            make_beneath(fd, rel)
+            assert (root / rel).is_dir()
+        for rel, refusal in (("link", SymlinkRefused),
+                             ("link/below", SymlinkRefused),
+                             ("dangling", SymlinkRefused),
+                             ("file", PathRefused), ("file/x", PathRefused),
+                             ("../beside", PathRefused),
+                             (str(outside / "x"), PathRefused),
+                             ("", PathRefused)):
+            with pytest.raises(refusal):
+                make_beneath(fd, rel)
+    finally:
+        os.close(fd)
+    assert list(outside.iterdir()) == []
+    assert not (tmp_path / "beside").exists()
+
 
 def test_a_fifo_is_refused_and_does_not_hang(tree):
     """THE FIFO lesson, applied to reads.
@@ -386,6 +414,26 @@ def test_a_driven_race_between_authorization_and_open_never_reads_the_target(
 # ---------------------------------------------------------------------------
 # the authority layer
 # ---------------------------------------------------------------------------
+
+def test_a_read_is_recorded_under_the_root_it_was_made_from(tree, tmp_path):
+    """AUD-258. The grant was asked about the reader's root, and the record
+    carried whichever root the caller had named: a read of one place in the
+    history of another, which the second reader then judged."""
+    log = EventLog(tmp_path / "log.jsonl")
+    cap = issue(capability_id="cap-read", subject=ACTOR, task_id=TASK,
+                action=Action.READ_PATHS, issued_seq=0,
+                scope=read_scope(ROOT_ID, "allowed.txt"))
+    with GovernedReader(log, root_id=ROOT_ID, root_path=tree["root"],
+                        capabilities=CapabilitySet(
+                            issued={"cap-read": cap}, at_seq=1)) as r:
+        with pytest.raises(ReadDenied, match="names root 'public'"):
+            r.read(_req("allowed.txt", root_id="public"),
+                   capability_id="cap-read")
+        r.read(_req("allowed.txt"), capability_id="cap-read")
+    said = [(e.payload["allowed"], e.payload["request"]["root_id"])
+            for e in log.read()]
+    assert said == [(False, "public"), (True, ROOT_ID)]
+
 
 def test_a_reader_with_no_capabilities_reads_nothing(tree, tmp_path):
     log = EventLog(tmp_path / "log.jsonl")

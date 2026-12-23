@@ -23,8 +23,8 @@
     {
       "name": "FC3_high_assurance_runs_unconfined",
       "path": "agent_substrate/_ns_init.py",
-      "find": "                if mode == \"high_assurance\":\n                    _report(status_fd, f\"refused {exc}\")\n                    os._exit(126)\n",
-      "replace": "                if False:\n                    _report(status_fd, f\"refused {exc}\")\n                    os._exit(126)\n",
+      "find": "                    if mode == \"high_assurance\":\n                        _report(status_fd, f\"refused {exc}\")\n",
+      "replace": "                    if False:\n                        _report(status_fd, f\"refused {exc}\")\n",
       "rationale": "high assurance downgrades to research when confinement cannot be put in force"
     },
     {
@@ -84,11 +84,11 @@
       "rationale": "a governed tool cannot import its own module"
     },
     {
-      "name": "FC12_declared_outputs_are_not_writable",
+      "name": "FC12_an_output_widens_the_grant",
       "path": "agent_substrate/execution.py",
-      "find": "            + sorted({str((cwd / rel).parent) for rel in outputs})\n",
-      "replace": "            + []\n",
-      "rationale": "a tool whose contract names an output and declares no scope cannot produce it"
+      "find": "        cwd=Path(cwd), writable_scope=tuple(spec.writable_scope),\n",
+      "replace": "        cwd=Path(cwd), writable_scope=tuple(spec.writable_scope) + tuple(\n            str(Path(rel).parent) for _name, rel, _required in collect),\n",
+      "rationale": "AUD-255: a tool is given the directory of its declared output, wherever an input put it"
     },
     {
       "name": "FC13_discard_is_read_only",

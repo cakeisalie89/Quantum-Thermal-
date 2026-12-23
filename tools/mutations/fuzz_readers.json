@@ -46,6 +46,20 @@
       "find": "tools/fuzz_substrate.py --cases 4000 \\\n",
       "replace": "tools/fuzz_substrate.py --cases 400 \\\n",
       "rationale": "CI runs a tenth of the campaign the row says it runs"
+    },
+    {
+      "name": "FR7_a_floor_is_asked_of_every_target_together",
+      "path": ".github/workflows/agent-substrate.yml",
+      "find": "            --target scheduler_sequence --min-features 55\n",
+      "replace": "            --min-features 55\n",
+      "rationale": "AUD-267. what meets the floor on state transitions is one target's share of a campaign, and the share shrinks with every target added"
+    },
+    {
+      "name": "FR8_a_target_s_own_campaign_is_cut_and_the_row_is_not",
+      "path": ".github/workflows/agent-substrate.yml",
+      "find": "tools/fuzz_substrate.py --cases 400 \\\n",
+      "replace": "tools/fuzz_substrate.py --cases 40 \\\n",
+      "rationale": "CI runs a tenth of the campaign the row says the sequence target has"
     }
   ]
 }
