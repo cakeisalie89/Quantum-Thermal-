@@ -181,7 +181,8 @@ def test_a_promotion_with_the_clock_set_back_past_an_expiry_is_refused(
     log, ps, s = _bound(tmp_path, clock)
     _reach(ps, clock, 2000.0)
     clock.t = 1200.0
-    _unwritten(log, lambda: _promote(s), StoreError, "expired")
+    _unwritten(log, lambda: _promote(s), StoreError,
+               "^r1 -> PROMOTED: policy 'promote' version 1 expired")
 
 
 def test_control_the_same_promotion_before_the_history_reached_the_expiry(

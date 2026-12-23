@@ -1135,9 +1135,10 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                     if signal_number in {s.value for s in signal.Signals} \
                     else str(signal_number)
                 reason = (
-                    f"killed by {named}. SIGXFSZ means it hit the output cap; "
-                    "SIGKILL with no timeout usually means the address-space "
-                    "limit.")
+                    f"killed by {named}. SIGXFSZ is the output cap. SIGKILL "
+                    "with no timeout is the CPU bound, or the host out of "
+                    "memory: past the address-space bound an allocation is "
+                    "refused, which kills nothing.")
             elif exit_status == 0:
                 outcome = Outcome.COMPLETED
                 reason = ("exited 0. This describes the PROCESS, not the "

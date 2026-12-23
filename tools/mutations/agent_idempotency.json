@@ -68,7 +68,7 @@
       "path": "agent_substrate/idempotency.py",
       "find": "    if not is_digest(payload[\"request_digest\"]):",
       "replace": "    if False:",
-      "rationale": "identity derived from something other than canonical bytes stops matching across a restart, which is the only time this subsystem does anything"
+      "rationale": "a key is bound to text that is no digest of the request, and a resubmission is compared with whatever was written"
     },
     {
       "name": "I10_production_never_looks_the_key_up",
@@ -89,7 +89,7 @@
       "path": "agent_substrate/governed_tasks.py",
       "find": "            prior = self.idempotency.lookup(\n                owner=submitter, tool_id=tool_id, key=idempotency_key)",
       "replace": "            prior = self.idempotency.lookup(\n                owner=tool_id, tool_id=tool_id, key=idempotency_key)",
-      "rationale": "the namespace stops being per-submitter at the production boundary even though the ledger still scopes it, so two submitters share one key"
+      "rationale": "the key is looked up under a name nothing was bound under, so every resubmission runs the work again"
     },
     {
       "name": "I13_the_binding_lands_after_the_work_is_dispatched",

@@ -71,13 +71,15 @@ def test_disagreeing_observations_decide_nothing():
     assert verdict == "INCONCLUSIVE" and "disagree" in why
 
 
-@pytest.mark.parametrize("bad", [
-    dict(PRED, op="approximately"), dict(PRED, value=float("nan")),
-    dict(PRED, value=True), {k: v for k, v in PRED.items() if k != "unit"},
-    dict(PRED, value=10 ** 400),
+@pytest.mark.parametrize("bad,why", [
+    (dict(PRED, op="approximately"), "op must be one of"),
+    (dict(PRED, value=float("nan")), "value must be a finite number"),
+    (dict(PRED, value=True), "value must be a finite number"),
+    ({k: v for k, v in PRED.items() if k != "unit"}, "must have exactly"),
+    (dict(PRED, value=10 ** 400), "value must be a finite number"),
 ])
-def test_a_prediction_is_structured_or_refused(bad):
-    with pytest.raises(R.ResearchError):
+def test_a_prediction_is_structured_or_refused(bad, why):
+    with pytest.raises(R.ResearchError, match=f"^prediction[. ]{why}"):
         R.check_prediction(bad)
 
 
@@ -389,7 +391,6 @@ def test_values_are_read_from_ok_outputs_only():
         {"name": "b", "status": "FAILED", "quantity": None}]}
     assert R.values_of(bundle) == {"a": {"value": 1.0, "unit": "K",
                                          "resolution": 0.1}}
-    assert digest_bytes(b"x")
 
 
 def test_an_objective_registered_twice_is_refused_unwritten(w):

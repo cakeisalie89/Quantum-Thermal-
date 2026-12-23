@@ -36,12 +36,17 @@ known secret value wherever it appears.
 
 WHAT REDACTION CANNOT DO, STATED PLAINLY
 
-It finds the value, and the encodings named in :data:`ENCODINGS`: base64,
-URL-encoding, hex, and the JSON-escaped form. It does NOT find a secret that
-has been hashed, encrypted, compressed, reversed, split across two fields or
-re-encoded some other way. A component that wants to leak a secret past this
-can. Redaction is a defence against accident and against careless output, and
-this paragraph exists so nobody plans as though it were more.
+It finds the value, and the encodings named in :data:`ENCODINGS`, whichever
+characters the writer chose to encode: percent-encoding and JSON's escapes in
+either case, hex in either case, and base64 in either alphabet, alone or
+encoded together with other text, as HTTP Basic does. Each is found broken
+into lines too, and indented: a long value is written so by the ``base64``
+command, by a mail and by a YAML block. It does NOT find a
+secret that has been hashed, encrypted, compressed, reversed, split across
+two fields, encoded twice or re-encoded some other way. A component that wants
+to leak a secret past this can. Redaction is a defence against accident and
+against careless output, and this paragraph exists so nobody plans as though
+it were more.
 
 LIFETIME, AND THE LIMIT PYTHON IMPOSES
 
@@ -62,10 +67,9 @@ to still be alive.
 from __future__ import annotations
 
 import base64
-import binascii
 import json
 import re
-import urllib.parse
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 from typing import FrozenSet
 
@@ -365,11 +369,10 @@ class Redactor:
                 f"secret {secret_id!r} is shorter than {MIN_SECRET_LEN} "
                 "characters; such a value occurs in ordinary text, so "
                 "redacting it would corrupt output while protecting nothing")
-        for form in _encoded_forms(value):
-            self._patterns.append((form, secret_id))
+        self._patterns.append((len(value), _pattern(value), secret_id))
         # Longest first, so a secret that contains another is replaced whole
         # rather than leaving a fragment of the outer one behind.
-        self._patterns.sort(key=lambda pair: len(pair[0]), reverse=True)
+        self._patterns.sort(key=lambda p: p[0], reverse=True)
 
     def __repr__(self) -> str:
         return f"<Redactor: {len(self._patterns)} pattern(s)>"
@@ -377,31 +380,59 @@ class Redactor:
     def text(self, value: str) -> str:
         if not isinstance(value, str):
             return value
-        for form, sid in self._patterns:
-            if form and form in value:
-                value = value.replace(form, _PLACEHOLDER.format(sid))
+        unbroken = None
+        for _, pattern, sid in self._patterns:
+            held = _PLACEHOLDER.format(sid)
+            value, n = pattern.subn(lambda _m, held=held: held, value)
+            if n or unbroken is None:
+                unbroken = _unbroken(value)
+            joined, starts = unbroken
+            # what is left of it here is on no line whole
+            found = list(pattern.finditer(joined)) if len(starts) > 1 else []
+            if found:
+                value = _over_breaks(value, starts, found, held)
+                unbroken = None
         return value
 
     def __call__(self, obj):
         return self.walk(obj)
 
+    def _octets(self, raw: bytes) -> bytes:
+        return self.text(raw.decode("utf-8", "surrogateescape")).encode(
+            "utf-8", "surrogateescape")
+
     def walk(self, obj):
-        """Redact recursively through the containers output actually uses."""
+        """Redact recursively through the containers output actually uses.
+
+        Anything else goes out as it is, unless what it prints holds a
+        secret: then as that text, redacted."""
         if isinstance(obj, str):
             return self.text(obj)
-        if isinstance(obj, bytes):
-            try:
-                return self.text(obj.decode("utf-8", "surrogateescape")) \
-                    .encode("utf-8", "surrogateescape")
-            except (UnicodeDecodeError, UnicodeEncodeError):
-                return obj
+        if isinstance(obj, (bytes, bytearray)):
+            return type(obj)(self._octets(bytes(obj)))
+        if isinstance(obj, memoryview):
+            return self._octets(obj.tobytes())
         if isinstance(obj, dict):
             return {self.walk(k): self.walk(v) for k, v in obj.items()}
+        if isinstance(obj, (set, frozenset)):
+            return type(obj)(self.walk(v) for v in obj)
         if isinstance(obj, (list, tuple)):
             out = [self.walk(v) for v in obj]
             return type(obj)(out) if isinstance(obj, list) else tuple(out)
+        if obj is None or isinstance(obj, bool):
+            return obj
         if isinstance(obj, BaseException):
-            return type(obj)(self.text(str(obj)))
+            said, held = str(obj), _held_by(obj)
+            if self.text(said) == said and self.walk(held) == held:
+                return obj
+            try:
+                return type(obj)(self.text(said))
+            except Exception:           # noqa: BLE001 - it takes other terms
+                return RuntimeError(
+                    f"{type(obj).__name__}: {self.text(said)}")
+        for said in (repr(obj), str(obj)):
+            if self.text(said) != said:
+                return self.text(said)
         return obj
 
     def environment(self, env: dict) -> dict:
@@ -413,39 +444,160 @@ class Redactor:
         return {k: self.text(v) if isinstance(v, str) else v
                 for k, v in env.items()}
 
-    def contains_secret(self, obj) -> bool:
-        """True when anything in ``obj`` still carries a known secret.
+    def contains_secret(self, obj, *, any_case: bool = False) -> bool:
+        """True when anything in ``obj`` still carries a known secret; with
+        ``any_case``, in letters of either case, as a host name has them.
 
         The assertion form. Used by tests and by output surfaces that would
-        rather fail than emit something they cannot prove is clean.
+        rather fail than emit something they cannot prove is clean, and by
+        the egress decision and the context builder. So something it cannot
+        look into, an open file or an object of another module, is refused
+        by name and not called clean.
         """
-        return self.walk(obj) != obj
+        self._require_readable(obj)
+        if any_case:
+            return any(re.search(p.pattern, str(obj), re.IGNORECASE)
+                       for _, p, _ in self._patterns)
+        walked = self.walk(obj)
+        return walked is not obj and walked != obj
+
+    def secrets_in(self, obj) -> tuple:
+        """The ids of the known secrets anything in ``obj`` still carries.
+
+        Each is looked for by itself, so a value that holds another is both.
+        What cannot be looked into is refused, as :meth:`contains_secret`
+        refuses it, even when nothing is known to look for."""
+        self._require_readable(obj)
+        found = []
+        for entry in self._patterns:
+            alone = Redactor()
+            alone._patterns = [entry]
+            if alone.contains_secret(obj):
+                found.append(entry[2])
+        return tuple(sorted(found))
+
+    def _require_readable(self, obj) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                self._require_readable(k)
+                self._require_readable(v)
+        elif isinstance(obj, (list, tuple, set, frozenset)):
+            for v in obj:
+                self._require_readable(v)
+        elif isinstance(obj, BaseException):
+            self._require_readable(_held_by(obj))
+        elif obj is not None and not isinstance(
+                obj, (str, bytes, bytearray, memoryview, int, float)):
+            raise SecretError(
+                f"a {type(obj).__name__} cannot be looked into for a secret")
 
 
-def _encoded_forms(value: str) -> tuple:
-    """The forms of ``value`` this redactor recognises. See ENCODINGS."""
-    raw = value.encode("utf-8")
-    forms = [value]
-    try:
-        forms.append(base64.b64encode(raw).decode("ascii"))
-        forms.append(base64.b64encode(raw).decode("ascii").rstrip("="))
-        forms.append(base64.urlsafe_b64encode(raw).decode("ascii"))
-        forms.append(base64.urlsafe_b64encode(raw).decode("ascii").rstrip("="))
-        forms.append(binascii.hexlify(raw).decode("ascii"))
-    except (binascii.Error, ValueError):      # pragma: no cover - defensive
-        pass
-    forms.append(urllib.parse.quote(value, safe=""))
-    forms.append(urllib.parse.quote_plus(value))
-    # json.dumps escapes quotes and backslashes; a secret containing either
-    # appears differently inside serialized output than it does in the raw.
-    forms.append(json.dumps(value)[1:-1])
-    seen: set = set()
+def _held_by(exc: BaseException) -> tuple:
+    """What an exception holds besides its own text, and a traceback of it
+    prints: its arguments, its notes, and those it came from."""
+    return (exc.args, getattr(exc, "__notes__", None), exc.__cause__,
+            exc.__context__)
+
+
+#: Where a writer breaks a long value into lines: the break, as it is or as
+#: JSON escapes it, and the next line's indentation.
+_BREAK = re.compile(r"(?:\n|\r\n|\\n|\\r\\n)[ \t]*")
+
+
+def _unbroken(text: str) -> tuple:
+    """``text`` without its line breaks, and for each of its lines where it
+    starts there and where it starts in ``text``."""
+    lines, starts, end, size = [], [], 0, 0
+    for cut in _BREAK.finditer(text):
+        if cut.start() > end:
+            lines.append(text[end:cut.start()])
+            starts.append((size, end))
+            size += cut.start() - end
+        end = cut.end()
+    lines.append(text[end:])
+    starts.append((size, end))
+    return "".join(lines), starts
+
+
+def _over_breaks(text: str, starts: list, found: list, held: str) -> str:
+    """``text`` with ``held`` for each of ``found``: matches in what
+    :func:`_unbroken` made of it, which line breaks stand in here."""
+    out, done = [], 0
+    for m in found:
+        (there, here), (last_there, last_here) = (
+            starts[bisect_right(starts, (at, len(text))) - 1]
+            for at in (m.start(), m.end() - 1))
+        out += [text[done:here + m.start() - there], held]
+        done = last_here + m.end() - last_there
+    return "".join(out) + text[done:]
+
+
+#: White space in a value, which whatever breaks or indents lines changes,
+#: and any run of it, or none, in any form it is written in.
+_SPACE = " \t\n\r\x0b\x0c"
+_SPACES = re.compile(f"([{_SPACE}]+)")
+_ANY_SPACE = (r"(?:\s|\+|\\[nrtf]|(?i:(?:%|\\u00)(?:20|0[9a-d])))*")
+
+
+def _written(value: str) -> str:
+    """A pattern for ``value`` with each of its characters as itself,
+    percent-encoded, or escaped as JSON escapes it.
+
+    WHICH characters are encoded is the writer's choice. ``quote`` leaves a
+    slash alone and ``quote_plus`` does not, one serializer writes ``\\/`` and
+    another ``/``, and the digits of an escape come in either case. This was
+    a list of what a few calls return, and a key with a slash in it, passed
+    through ``quote`` as it comes, was in none of them.
+
+    A run of white space is any run of it, in a value that is long enough to
+    be known without it: a private key has lines of its own, and a YAML block
+    indents them."""
+    parts = [value]
+    if len(_SPACES.sub("", value)) >= MIN_SECRET_LEN:
+        parts = _SPACES.split(value.strip(_SPACE))
+    return _ANY_SPACE.join("".join(map(_way, p)) for p in parts[::2])
+
+
+def _way(ch: str) -> str:
+    """A pattern for one character, in each way it may be written."""
+    ways = [re.escape(ch), "(?i:" + "".join(
+        f"%{b:02x}" for b in ch.encode("utf-8", "surrogatepass")) + ")"]
+    units = ch.encode("utf-16-be", "surrogatepass")
+    ways.append("(?i:" + "".join(
+        rf"\\u{units[k]:02x}{units[k + 1]:02x}"
+        for k in range(0, len(units), 2)) + ")")
+    escaped = json.dumps(ch)[1:-1]
+    if escaped != ch and not escaped.startswith("\\u"):
+        ways.append(re.escape(escaped))
+    if ch == "/":
+        ways.append(r"\\/")
+    if ch == " ":
+        ways.append(r"\+")
+    return "(?:" + "|".join(ways) + ")"
+
+
+def _in_base64(raw: bytes) -> list:
+    """Patterns for ``raw`` in base64, in either alphabet, wherever it stands
+    in what was encoded: alone, or after a name and a colon as HTTP Basic
+    has it. Only the characters its own bits decide are asked for, and there
+    are three ways three bytes can fall on four characters."""
+    either = {"+": r"(?:[+\-]|%2[Bb])", "/": r"(?:[/_]|\\/|%2[Ff])"}
     out = []
-    for f in forms:
-        if f and f not in seen:
-            seen.add(f)
-            out.append(f)
-    return tuple(out)
+    for lead in range(3):
+        text = base64.b64encode(b"\0" * lead + raw).decode("ascii")
+        core = text[(lead * 8 + 5) // 6:(lead + len(raw)) * 8 // 6]
+        # the character it shares with what comes after it, and the padding
+        shared = r"[A-Za-z0-9+/_\-]?(?:=|%3[Dd]){0,2}"
+        out.append("".join(either.get(c, c) for c in core)
+                   + (shared if (lead + len(raw)) % 3 else ""))
+    return out
+
+
+def _pattern(value: str) -> "re.Pattern":
+    """Every form of ``value`` this redactor recognises. See ENCODINGS."""
+    raw = value.encode("utf-8", "surrogatepass")
+    return re.compile("|".join(
+        [_written(value), *_in_base64(raw), f"(?i:{raw.hex()})"]))
 
 
 # ---- external providers --------------------------------------------------
@@ -1200,16 +1352,29 @@ class SecretStore(DecidedWriter):
         return tuple(dict(a) for a in self._accesses)
 
     # ---- output surfaces -----------------------------------------------
-    def grants_in_force(self) -> tuple:
-        """Every secret grant this store currently holds, revocations aside.
+    def may_send(self, secret_id: str, *, actor: str, task_id: str,
+                 tool_id: str, host: str) -> bool:
+        """Whether a grant in force lets this holder send this secret to
+        this host: what the egress decision asks of each secret it finds in
+        a request.
 
-        Exposed so the egress boundary can ask which pairings are authorized
-        without reaching into private state.
+        It asked whether any grant named the host, so one over another
+        secret, or held by another actor, or long expired, let every secret
+        go there (AUD-247). This is the question a use is authorized by,
+        for the purpose that names the host, and against the log as it is.
         """
-        return tuple(sorted(
-            (g for gid, g in self._grants.items()
-             if gid not in self._revoked),
-            key=lambda g: g.grant_id))
+        if self.log is not None:
+            self._fold_new()
+        for grant_id in sorted(self._grants):
+            try:
+                self._authorize(
+                    grant_id=grant_id, secret_id=secret_id, actor=actor,
+                    task_id=task_id, tool_id=tool_id,
+                    purpose=egress_purpose(host))
+            except SecretDenied:
+                continue
+            return True
+        return False
 
     def redactor(self) -> Redactor:
         """A redactor over every value this store currently holds."""
@@ -1257,7 +1422,16 @@ def check_egress_composition(g: SecretGrant, decision) -> None:
     if decision is None or not getattr(decision, "allowed", False):
         raise SecretDenied(
             "refusing to pair a secret with an unauthorized destination")
-    host = (decision.request or {}).get("target", {}).get("host")
+    asked = decision.request or {}
+    for term, held in (("actor", g.subject), ("task_id", g.task_id),
+                       ("tool_id", g.tool_id)):
+        if asked.get(term) != held:
+            # Two holders' grants make no pair: what the one may read and
+            # the other may reach is nobody's to send (AUD-247).
+            raise SecretDenied(
+                f"the egress was authorized for {term} {asked.get(term)!r}, "
+                f"and secret grant {g.grant_id!r} is for {held!r}")
+    host = asked.get("target", {}).get("host")
     if not host:
         raise SecretDenied(
             "the network decision names no host, so the pairing cannot be "

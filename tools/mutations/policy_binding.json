@@ -12,7 +12,7 @@
    "path": "agent_substrate/store.py",
    "find": "            if dst is State.PROMOTED:\n                refusal = self._policy_refusal(",
    "replace": "            if False:\n                refusal = self._policy_refusal(",
-   "rationale": "D-2026-148: a live promotion under an unpublished, foreign, withdrawn or expired policy is written"
+   "rationale": "D-2026-148: a live promotion under an unpublished, foreign, withdrawn or expired policy is refused as a record the log cannot hold, and its promoter is not told what is wrong with the policy (the store's own reader refuses the record before it is written, AUD-246)"
   },
   {
    "name": "PB2_the_replay_ignores_the_binding",

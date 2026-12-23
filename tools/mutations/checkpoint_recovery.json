@@ -39,7 +39,7 @@
    "path": "agent_substrate/store.py",
    "find": "        if audit.verdict in (\"USABLE\", \"UNPARSEABLE\"):\n",
    "replace": "        if audit.verdict != \"EMPTY\":\n",
-   "rationale": "a recovery reports CHECKPOINT_ASSISTED when nothing describes the log"
+   "rationale": "a recovery none of whose checkpoints describes the log goes on as if one did, and ends in an error where it should replay the log"
   },
   {
    "name": "CR6_trust_overstated",

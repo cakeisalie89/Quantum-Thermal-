@@ -41,7 +41,7 @@ rather than a web:
 | `actions.py` | every durable action name, and which reducer owns it |
 | `result_rules.py` | what a `scientific_result` must show before its record is VERIFIED or PROMOTED -- the named, versioned admission policy `scientific_result.admission/2` (a history admitted under `/1` is decided under `/1`, never reread): a PASS from independent code about that exact bundle, every invariant holding, the check's own value and error for each output it compared (AUD-025), and ORIGIN: both documents captured by governed tasks before their verdicts, the check run by none of the proposer, the decider and the run's executor. Decided by the store on the live edge, again on replay and on snapshot restore (unreadable evidence: UNVERIFIABLE, never silently VERIFIED), and again by `reconstruct.py` in its own code |
 | `learned_rules.py` | no `learned_*` record becomes VERIFIED or PROMOTED (NF-1T): no admission policy for learned models exists, and every learned output is `LEARNED_PREDICTION`, `NON_AUTHORITATIVE`, `REQUIRES_EXTERNAL_VERIFICATION`. Refused by the store on the live edge before the append and again on replay; restated, not imported, by `reconstruct.py` |
-| `governed_model.py` | a scientific-model result from proposal to authority: the model run and its independent check as two governed tasks by different executors, and the authority decision by a reviewer who did neither (Phase 2); a proposal reuses a VERIFIED or PROMOTED result with the same run identity only when that result's evidence re-derives intact. Each model runs under its own governed tool (thermal 1D and 2D today). Its production caller is the Snakemake rule `governed_model` |
+| `governed_model.py` | a scientific-model result from proposal to authority: the model run and its independent check as two governed tasks by different executors, and the authority decision by a reviewer who did neither (Phase 2); a proposal reuses a VERIFIED or PROMOTED result with the same run identity only when that result's evidence re-derives intact. Each model runs under its own governed tool: the transient slab, the RC network, its FMU and Langmuir capture. Its production caller is the Snakemake rule `governed_model` |
 | `events.py` | append-only hash-chained log; the authority history. State is folded only from `read_verified()` / `read_verified_from()`: the raw `read()` refuses any other `agent_substrate` module, and `tools/verified_read_guard.py` refuses it tree-wide (D-2026-76). A `GOVERNED` history (AUD-020) is read only by a log holding the key registry and the role registry its first event declares. A log opened with `signing=` signs every record its writers append with the key of the record's actor (AUD-021), and refuses an actor it holds no key for before writing |
 | `authority.py` | the transition table: what may become canonical |
 | `evidence.py` | content-addressed store: what a cited digest resolves to |
@@ -57,7 +57,7 @@ rather than a web:
 | `checkpoint.py` | a cached verification result, never a second truth |
 | `proposals.py` | the AI proposal ingress: a proposal is a content-addressed envelope with a closed schema, received NON_AUTHORITATIVE (`proposal.receive`, idempotent by id) and submittable only as a governed model run whose result starts PROPOSED; it reads the log through `read_verified` and refuses what it cannot verify, and it can reach no authority of its own -- a proposer cannot even take its own claim into review (D-2026-105) |
 | `inference.py` | the inference gateway (Gate B): spending authority granted by the root issuer (`inference.budget`), and each model call reserved at its worst case under the writer lock (`inference.reserve`), dispatched inside its lease (`inference.dispatch`) and settled once at a rule-given cost (`inference.result`); a context built under a policy no longer in force is refused, the prompt is checked item by item against its recorded manifest, responses go to a transcript store that is never the evidence store, a provider's claimed identity is recorded as a claim, and a model's answer becomes a proposal only as a `proposal-envelope/2` that an ingress checks against the record; an idempotency key names one question, and another request under a held key is refused with nothing recorded (D-2026-184); it holds no credential |
-| `_inference_worker.py` | the provider side of the gateway's process boundary: a standalone script, run under `python -I` with an empty environment, that alone reads the provider credential from a file root outside the repository; its live mode refuses until the owner chooses a provider (OD-1) |
+| `_inference_worker.py` | the provider side of the gateway's process boundary: a standalone script, run under `python -I` with an empty environment, that alone reads the provider credential from a file root outside the repository, and passes on no reply that repeats it; its live mode refuses until the owner chooses a provider (OD-1) |
 | `research.py` | research records (Gate C), none of them authority: objectives registered by their owners, hypotheses with structured predictions recorded as the proposing agent's, observations read only from VERIFIED or PROMOTED result bundles, and statuses whose verdicts the ledger COMPUTES from current observations, numerical resolution included; lost currency propagates from a result to its observations, hypotheses and conclusions; a verdict or conclusion rests only on observations usable at its own time under their source's freshness policy, a lapsed one is appended EXPIRED and carried like any other loss, and a re-observation renews a verdict rather than ending it (Assurance F, D-2026-169); an objective may state its question as data -- the prediction and the documented point -- and is then observed only at that point and concluded only on that prediction (D-2026-179); `scientific_context` reads back, from the bundle an observation cites and its record's transitions, everything the run and its check stated (Gate F, D-2026-180); an objective may name its assignees, and a hypothesis from any other agent is refused (Gate E, D-2026-183) |
 | `assurance_graph.py` | the causal assurance graph (section 6.1, D-2026-171): a disposable projection of the verified history with typed edges taken only from recorded fields (evidence, verification, derivation, dependency, context, authorization, summary, supersession, and, kept apart, a model's output and an agent's request); answers an auditor's questions about any node and predicts what a withdrawal makes stale and what it merely exposes. It decides nothing; the governed system's own cascades are held to its prediction |
 | `prov_export.py` | a read-only, versioned (`qt-prov/1`) W3C PROV-JSON export of a verified history (Assurance J): one activity per event, associated with its actor; the causal graph's recorded edges as PROV relations -- evidence edges are derivations, a model's output, a request, a citation and a context's contents only influence, verification and promotion are attributed to who did them, a superseded memory is invalidated. Reads back to the graph and the events it came from; says what it does not represent; refuses a history that does not verify; writes nothing, and nothing imports it (D-2026-175) |
@@ -156,22 +156,22 @@ specifications:
 |---|---|---:|
 | Shared-log action ownership: FOREIGN is skipped, UNKNOWN is refused | `tools/mutations/agent_actions.json` | 6 |
 | Several agents: identity that cannot be borrowed, a human that cannot be simulated | `tools/mutations/agent_agents.json` | 60 |
-| Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 42 |
+| Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 43 |
 | Checkpointing, incremental verification, and the projection snapshot | `tools/mutations/agent_checkpoint.json` | 86 |
 | Evidence store, and the authority gate wired to it | `tools/mutations/agent_evidence.json` | 26 |
 | Capabilities, tool contracts, and bounded execution | `tools/mutations/agent_execution.json` | 67 |
-| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 97 |
-| Network authority: default deny, label-wise hosts, pinned addresses | `tools/mutations/agent_netauth.json` | 61 |
+| Memory and context: influence without authority, and a view that is not state | `tools/mutations/agent_memory_context.json` | 100 |
+| Network authority: default deny, label-wise hosts, pinned addresses | `tools/mutations/agent_netauth.json` | 86 |
 | Governed reads: confinement at the open, and who may perform one | `tools/mutations/agent_readpath.json` | 22 |
 | Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 32 |
 | Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 79 |
-| Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 37 |
+| Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 63 |
 | Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 69 |
 | Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 33 |
 | The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
 | workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 21 |
 
-**775 mutations across these 16 matrices**, each count the number its
+**830 mutations across these 16 matrices**, each count the number its
 specification declares, as `tests/test_mutation_reach.py` holds. Other
 specifications mutate this layer too, and
 `.github/workflows/agent-substrate.yml` runs every specification in
@@ -211,30 +211,6 @@ choose the authority context it is judged against.
 Auditing every reducer for the same shape found three more, two of them worse
 than the original:
 
-## What separation of duties assumes
-
-The state machine refuses a transition whose actor is the record's own
-proposer, and `agents.py` refuses to register one identity holding both
-EXECUTOR and VERIFIER. Both compare IDENTITIES, which is the only thing a
-process can compare — and it is worth being explicit about what that leaves
-open.
-
-Three registered identities, each holding one role, all operated by the same
-adversary drive a task to VERIFIED. Three colluding service accounts are
-indistinguishable from three independent ones, because distinguishing
-genuinely independent principals from cooperating ones needs an external
-identity authority and this repository deliberately contains none.
-
-What that failure does NOT reach is everything content-addressed: the
-artifact is still the bytes the record names, cited evidence still has to
-exist and hash correctly, the write allowlist still binds the path, egress
-from this process is still refused without a grant (mediation, not child
-containment — see R21/R32/R54), and the history still says which identity
-did which part — so an investigator who later learns the three accounts were
-one person can find every record they touched. The assumption fails with a
-trail rather than silently, and its blast radius is bounded by every other
-guard. `tests/test_agent_collusion.py` is that case, written out.
-
 - **The authority store checked nothing at all.** Not the edge, not the role,
   not separation of duties, not even the `src` it wrote into its own payload.
   One appended line moved a record from `UNDER_REVIEW` straight to `PROMOTED`
@@ -265,6 +241,11 @@ guard. `tests/test_agent_collusion.py` is that case, written out.
   left to say why; and of a participant registered as proposer and verifier
   both, or a grant issued again under its id for another task, it said nothing.
 
+- **A retracted memory note could be un-retracted.** A statement its author
+  had withdrawn, presented as current again, in the store that feeds context.
+
+The audit has found more since:
+
 - **A recorded egress request was taken at its word** (AUD-202). The network
   authority decides a request under the lock and writes what it decided, and
   its replay counted any record that said it was allowed: by anybody, in
@@ -278,18 +259,37 @@ guard. `tests/test_agent_collusion.py` is that case, written out.
   made of a name's characters, and a path that climbs on any common reading is
   under no prefix.
 
-- **A retracted memory note could be un-retracted.** A statement its author
-  had withdrawn, presented as current again, in the store that feeds context.
+- **A credential in a URL was asked about by nobody** (AUD-235). Given a
+  secret store, the egress decision refused a body that carried a registered
+  secret to a host no secret grant pairs it with. It asked nothing about the
+  path, which it then wrote in its own log, nor about the query, which its
+  parse dropped without a word; and a body percent-encoded as `quote()` does
+  it, broken into lines, or held in a set or a bytearray, was called clean
+  (AUD-236). The decision asks all four places now, a refusal withholds the
+  place that held the secret, and what the redactor cannot look into it no
+  longer calls clean. Nor was it asked whose secret it is (AUD-247): one grant
+  over any secret, held by anybody, let every secret go to the host it named.
+  Each secret found needs a grant over it now, held by whoever sends it, in
+  that task, with that tool, and in force.
+
+- **A connection nobody had asked about went wherever its name resolved, and a
+  datagram went anywhere** (AUD-250, AUD-251). A governed run works inside a
+  socket guard that is given no decision, for what a dependency opens by
+  itself. The guard authorized such a connection and let it go at once: under
+  a grant that names a host and permits public addresses alone, it reached
+  loopback where the name resolved there. It is held to the decision made for
+  it now, as a connection under a given decision always was. And the guard
+  asked about connections only: a datagram needs none, and left with no grant
+  at all. `sendto` and `sendmsg` are asked about too.
 
 - **A ledger wrote what it could not read again** (AUD-229). Each writer asked
   what somebody had thought to ask, wrote the record and folded it; what the
   reducer then refused was already durable, and every load refused it from
   then on. An agent with no roles was enough. The reducer is asked before the
-  record's bytes are written now, under the writer lock, and
+  record's bytes are written now, under the writer lock, the authority store's
+  and the proposal ingress's last (AUD-246), and
   `tests/test_own_reader.py` makes the writes of twelve ledgers with one
-  argument at a time wrong, and names those it does not make. The authority
-  store, one of the twelve, and the proposal ingress do not ask theirs yet:
-  their writers state its rules themselves.
+  argument at a time wrong, and names those it does not make.
 
 `scheduler.apply` and `reconstruct` already did it correctly, which is where
 the corrected shape came from rather than being invented.
@@ -302,6 +302,30 @@ refuses records that were never offered to the write path at all. Each now has
 a test that provokes it with the other unable to fire, and two of those tests
 were themselves wrong on the first attempt: they used one actor that was both
 an agent and the asker, so the two rules masked each other again.
+
+### What separation of duties assumes
+
+The state machine refuses a transition whose actor is the record's own
+proposer, and `agents.py` refuses to register one identity holding both
+EXECUTOR and VERIFIER. Both compare IDENTITIES, which is the only thing a
+process can compare — and it is worth being explicit about what that leaves
+open.
+
+Three registered identities, each holding one role, all operated by the same
+adversary drive a task to VERIFIED. Three colluding service accounts are
+indistinguishable from three independent ones, because distinguishing
+genuinely independent principals from cooperating ones needs an external
+identity authority and this repository deliberately contains none.
+
+What that failure does NOT reach is everything content-addressed: the
+artifact is still the bytes the record names, cited evidence still has to
+exist and hash correctly, the write allowlist still binds the path, egress
+from this process is still refused without a grant (mediation, not child
+containment — see R21/R32/R54), and the history still says which identity
+did which part — so an investigator who later learns the three accounts were
+one person can find every record they touched. The assumption fails with a
+trail rather than silently, and its blast radius is bounded by every other
+guard. `tests/test_agent_collusion.py` is that case, written out.
 
 ### Who may hold a role (AUD-011, AUD-017)
 
@@ -355,10 +379,10 @@ What it does not do:
 - **No production registry exists.** `production_role_registry()` refuses
   until the owner provisions one and pins its digest. Who holds each role in
   production is the owner's decision.
-- **Enforcement is a reader's option, as authentication is.** A reader
-  given no registry reads roles as it always did. Nothing in a history yet
-  obliges a reader to hold one: there is no genesis declaration like
-  `AUTHENTICATED_REQUIRED`.
+- **Enforcement is a reader's option until the history says otherwise.** A
+  reader given no registry reads roles as it always did. A history declared
+  `GOVERNED` (AUD-020) names its role registry by digest, and a log opened on
+  it without that registry reads nothing.
 - **Two roles have no enforcement point yet.** HUMAN_APPROVER and
   RELEASE_AUTHORITY can be granted, and nothing consumes them. An escalation's
   answer still rests on the directory's HUMAN principal, and there is no
@@ -438,10 +462,11 @@ carefully everywhere and needed nothing.
 whoever wrote the record. Checking it raises the bar from "any string in a
 payload" to "the right name, at the right log position, inside a live lease" —
 it is not authentication, and the log file remains the trust boundary it always
-was. Nothing here constrains *who may issue* a grant either: `issuer_of()`
-records the actor a grant is attributable to and is deliberately not consulted
-by `check`. There is no issuer authority in this build, and saying so is more
-useful than a check that reads like one.
+was. Who may *issue* a grant is asked apart from this. A capability is issued
+by its log's one root issuer, or delegated by its holder and no wider; a
+secret or an egress grant is issued by a holder of SECRET_ISSUER or
+EGRESS_ISSUER, where a role registry is held. A log's first issuer is its
+root because it wrote first, which is again an assertion.
 
 ### Reads had the write side's old defect, and kept it longer
 
@@ -501,10 +526,10 @@ not happened:
   matching nothing, one that no longer parsed, one a no-op. Every committed
   spec is now checked STATICALLY in `tests/test_mutation_specs.py`, a file no
   spec runs (AUD-088): each anchor must match exactly once, each replacement
-  must change something, and each mutated source must still parse. Over all
-  149 specs here, the first two take a tenth of a second and the third, which
+  must change something, and each mutated source must still parse. Over the
+  149 specs of that day, the first two took a tenth of a second and the third, which
   parses every mutated source, 39 seconds; the harness's own validation of
-  every spec, which reads each mutant's symbol table (AUD-094), 34.
+  every spec, which reads each mutant's symbol table (AUD-094), took 34.
 
 - **A mutation "killed by timeout" is a badly written test.** Two mutations
   -- an unbounded lock wait and a leaked lock descriptor -- were killed only
@@ -886,6 +911,67 @@ on someone else's behalf fails closed instead of succeeding.
 
 Three things it deliberately is **not**:
 
+- **Not authentication.** `subject` is a name the issuer chose. What it gives
+  you is that a grant issued *to* that name cannot be used *as* another.
+- **Not a secret.** The digest is derived from public fields; anyone who can
+  read a grant can recompute it. Unforgeability comes from the issuing record
+  in the log — a grant that was never issued does not appear there. A test
+  pins this as a limit so nobody later treats the digest as a bearer token.
+- **Not expressed in wall time.** Expiry is in sequence numbers. A grant that
+  expired "at 10:03" has a different answer depending on whose clock you ask;
+  one that expires after seq 41 reads identically for every reader.
+
+Scope matching is by path **component**. `stage10/probe2` is a string prefix of
+`stage10/probe` and a different directory; a `startswith` check grants the
+sibling. Writing this test found a second, sharper case: a scope of `"."` has
+*empty* `.parts`, so it slips a traversal check and is the parent of every
+relative path — the one scope value that looks narrow and is total.
+
+`tools.py` is default-deny. An unregistered tool does not run — not "runs with
+reduced privileges", not "runs and is logged". The registry is frozen after
+construction, so what may run cannot depend on import order. Determinism and
+side-effect class are *declared*, because whether a re-run difference means
+tampering or just means the tool never promised reproducibility is not
+something a verifier can work out afterwards.
+
+`execution.py` runs tools in a subprocess, because an in-process call cannot be
+bounded: it shares the caller's memory, descriptors, environment and lifetime.
+CPU, address space, output size, process count, open descriptors and wall
+clock are enforced by the kernel against a process the caller does not share,
+`setsid` puts it in its own group so a timeout signals the whole group, and the
+environment is **replaced** rather than inherited — inheritance is how a tool
+acquires credentials nobody granted it.
+
+The group is not the tree. A grandchild that calls `setsid()` itself leaves
+the group, and outlived the timeout (D-2026-149). Where the host allows
+unprivileged user namespaces, the tool therefore runs in its own PID
+namespace under `_ns_init.py`, whose exit kills every process in it, and in
+its own network namespace, where there is nothing to connect to, not even the
+host's loopback. Where the host does not allow them, the run says so in
+`ExecutionResult.isolation` and the bounds are the group and the rlimits
+alone. In its namespaces the tool opens only what a Landlock policy grants it
+(D-2026-157), where the kernel has Landlock. Where it does not, or has one that
+does not reach truncation (AUD-215), `research` runs the tool and the record
+says so, and `high_assurance` refuses. What Landlock never covers is in
+`DEPLOYMENT.md`.
+
+Output is capped with `RLIMIT_FSIZE` on real files rather than by a counter on
+a pipe. A counter caps what you *keep*; the kernel caps what is *produced*, and
+the difference is the whole point when the producer is hostile.
+
+Three outcomes are not success, and collapsing any of them into `COMPLETED`
+would be the failure that matters most:
+
+| | |
+|---|---|
+| `TIMED_OUT` | it may have finished one instruction before the deadline; nothing observed it finish |
+| `CANCELLED` | it stopped when asked — retryable, where a rejection is not |
+| `DENIED` | it never ran, and must never be reported as a failed run |
+
+`COMPLETED` means the process exited 0. That is a statement about the process,
+not about the result; whether the output is acceptable is a verification
+question answered elsewhere, deliberately by someone else.
+
 ### A lease expires in sequence numbers, and a dead process stops the clock
 
 `hostid.py` exists because of a deadlock that only appears after a crash.
@@ -966,68 +1052,6 @@ supervisor died between that happening and the record of it happening, no
 local bookkeeping recovers the fact. That case is reported as `UNCERTAIN`
 with the tool's declared compensating action quoted, and the work is neither
 re-run nor called successful.
-
-
-- **Not authentication.** `subject` is a name the issuer chose. What it gives
-  you is that a grant issued *to* that name cannot be used *as* another.
-- **Not a secret.** The digest is derived from public fields; anyone who can
-  read a grant can recompute it. Unforgeability comes from the issuing record
-  in the log — a grant that was never issued does not appear there. A test
-  pins this as a limit so nobody later treats the digest as a bearer token.
-- **Not expressed in wall time.** Expiry is in sequence numbers. A grant that
-  expired "at 10:03" has a different answer depending on whose clock you ask;
-  one that expires after seq 41 reads identically for every reader.
-
-Scope matching is by path **component**. `stage10/probe2` is a string prefix of
-`stage10/probe` and a different directory; a `startswith` check grants the
-sibling. Writing this test found a second, sharper case: a scope of `"."` has
-*empty* `.parts`, so it slips a traversal check and is the parent of every
-relative path — the one scope value that looks narrow and is total.
-
-`tools.py` is default-deny. An unregistered tool does not run — not "runs with
-reduced privileges", not "runs and is logged". The registry is frozen after
-construction, so what may run cannot depend on import order. Determinism and
-side-effect class are *declared*, because whether a re-run difference means
-tampering or just means the tool never promised reproducibility is not
-something a verifier can work out afterwards.
-
-`execution.py` runs tools in a subprocess, because an in-process call cannot be
-bounded: it shares the caller's memory, descriptors, environment and lifetime.
-CPU, address space, output size, process count, open descriptors and wall
-clock are enforced by the kernel against a process the caller does not share,
-`setsid` puts it in its own group so a timeout signals the whole group, and the
-environment is **replaced** rather than inherited — inheritance is how a tool
-acquires credentials nobody granted it.
-
-The group is not the tree. A grandchild that calls `setsid()` itself leaves
-the group, and outlived the timeout (D-2026-149). Where the host allows
-unprivileged user namespaces, the tool therefore runs in its own PID
-namespace under `_ns_init.py`, whose exit kills every process in it, and in
-its own network namespace, where there is nothing to connect to, not even the
-host's loopback. Where the host does not allow them, the run says so in
-`ExecutionResult.isolation` and the bounds are the group and the rlimits
-alone. In its namespaces the tool opens only what a Landlock policy grants it
-(D-2026-157), where the kernel has Landlock. Where it does not, or has one that
-does not reach truncation (AUD-215), `research` runs the tool and the record
-says so, and `high_assurance` refuses. What Landlock never covers is in
-`DEPLOYMENT.md`.
-
-Output is capped with `RLIMIT_FSIZE` on real files rather than by a counter on
-a pipe. A counter caps what you *keep*; the kernel caps what is *produced*, and
-the difference is the whole point when the producer is hostile.
-
-Three outcomes are not success, and collapsing any of them into `COMPLETED`
-would be the failure that matters most:
-
-| | |
-|---|---|
-| `TIMED_OUT` | it may have finished one instruction before the deadline; nothing observed it finish |
-| `CANCELLED` | it stopped when asked — retryable, where a rejection is not |
-| `DENIED` | it never ran, and must never be reported as a failed run |
-
-`COMPLETED` means the process exited 0. That is a statement about the process,
-not about the result; whether the output is acceptable is a verification
-question answered elsewhere, deliberately by someone else.
 
 ## 6c. The production caller
 
@@ -1115,18 +1139,25 @@ code, and `compare()` names any disagreement. The policy admits a
 simulation result on independent numerical agreement. It cannot establish
 experimental validation, and a report claiming to is refused.
 
-## 7. Status: a production caller exists; most of the system does not yet
+## 7. Status: what calls this, and what does not
 
-`PROMOTED` in the authority state machine is still a state reached only in
-tests — no existing scientific claim, gate, document or canonical output has
-been re-derived under it.
+Five Snakemake rules call `agent_substrate`, and what a governed run did
+survives the process that did it. `governed_tasks` and `governed_index` take
+artifact generation and a workspace index through the task lifecycle,
+capability, bounded execution, evidence and independent verification.
+`governed_model` takes a model run and its independent check through the same
+line, and a reviewer's decision under the policy of `result_rules.py`.
+`harness_demo` takes a recorded proposal the whole way, to a restart, a second
+reading and a package, and `retrieval_index` builds the offline index of the
+reviewed corpus.
 
-What HAS changed is that `agent_substrate` is no longer consumer-less: a real
-governed run now goes through task lifecycle, capability, bounded execution,
-evidence and independent verification, and its state survives the process that
-produced it.
+No rule reaches `PROMOTED`. `governed_model` stops at VERIFIED, and what is
+promoted is promoted in tests and in the histories the benchmarks generate. No
+existing scientific claim, gate, document or canonical output has been
+re-derived under this layer.
 
-The honest scope of that: **one workflow, of the safest available kind.** The
-machine-readable status is `docs/completion_matrix.json`, validated on every
-test run by `tools/completion_matrix.py`. It is the authority for what is done
-and what is not, and most rows are still open.
+The machine-readable status is `docs/completion_matrix.json`, validated on
+every test run by `tools/completion_matrix.py`. It is the authority for what is
+done and what is not. A row it calls complete meets the software requirement to
+the limit that can be defended here and lists the boundaries it stops at; no
+row is a measurement, an experimental validation or a physical result.

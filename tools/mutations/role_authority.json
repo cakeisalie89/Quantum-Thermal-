@@ -24,7 +24,7 @@
    "path": "agent_substrate/store.py",
    "find": "            # WHO MAY PROPOSE (AUD-011), at the position this is written at.\n            if self._role_view is not None:",
    "replace": "            # WHO MAY PROPOSE (AUD-011), at the position this is written at.\n            if False:",
-   "rationale": "AUD-011: live, a principal with no PROPOSER grant creates a record"
+   "rationale": "AUD-011: live, a principal with no PROPOSER grant is refused as the author of a record the log cannot hold, and not for the grant it lacks (the store's own reader refuses the record before it is written, AUD-246)"
   },
   {
    "name": "RA4_replay_takes_any_proposer",

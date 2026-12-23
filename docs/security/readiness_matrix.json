@@ -22,7 +22,7 @@
     "tools/mutations/supply_chain.json"
    ],
    "ledger": "D-2026-143",
-   "note": "hosted at the commit named; what ran is in hosted.what. Returned to IMPLEMENTED by the PR #17 audit's sixty-third pass (AUD-177): tools/offline_verify.py changed, so the hosted runs at 40440ce, kept as hosted_before, no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
+   "note": "Was hosted at the commit hosted_before names; what ran is in hosted_before.what. Returned to IMPLEMENTED by the PR #17 audit's sixty-third pass (AUD-177): tools/offline_verify.py changed, so the hosted runs at 40440ce, kept as hosted_before, no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
    "implementation": [
     "tools/supply_chain.py",
     "tools/offline_verify.py",
@@ -51,7 +51,7 @@
     "tools/mutations/supply_chain.json"
    ],
    "ledger": "D-2026-144",
-   "note": "hosted at the commit named; what ran is in hosted.what. Returned to IMPLEMENTED by the PR #17 audit's sixty-third pass (AUD-177): tools/offline_verify.py changed, so the hosted runs at 40440ce, kept as hosted_before, no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
+   "note": "Was hosted at the commit hosted_before names; what ran is in hosted_before.what. Returned to IMPLEMENTED by the PR #17 audit's sixty-third pass (AUD-177): tools/offline_verify.py changed, so the hosted runs at 40440ce, kept as hosted_before, no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
    "implementation": [
     "tools/offline_verify.py",
     "integrations/supply_chain/sigstore.lock",
@@ -475,7 +475,7 @@
     "tools/mutations/filesystem_confinement.json"
    ],
    "ledger": "D-2026-157",
-   "note": "implemented: Landlock applied by the namespace's init before the tool runs, proven by a probe the ruleset does not grant; high_assurance refuses to run a tool it cannot confine. Still DEPLOYMENT_REQUIRED: the deployment must run on a host with Landlock and unprivileged namespaces, construct its runner with confine='high_assurance', and attest tools/confinement_probe.py (DEPLOYMENT.md sections 5 and 9). Measured here on the development host only.",
+   "note": "implemented: Landlock applied by the namespace's init before the tool runs, proven by a probe the ruleset does not grant; high_assurance refuses to run a tool it cannot confine. Still DEPLOYMENT_REQUIRED: the deployment must run on a host with unprivileged namespaces and a Landlock that restricts truncation (ABI 3, Linux 6.2; AUD-215), construct its runner with confine='high_assurance', and attest tools/confinement_probe.py (DEPLOYMENT.md sections 5 and 9). The agent-substrate job runs that probe on its hosted runner, as the development host does; neither is a deployment.",
    "deployment_check": "filesystem_confinement"
   },
   {

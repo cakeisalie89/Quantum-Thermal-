@@ -518,7 +518,7 @@
     "ref": "tests/test_filesystem_confinement.py::test_a_file_beside_the_workspace_is_refused",
     "observed_at_baseline": "sentinel OPENED; symlink OPENED; other mount OPENED; /etc/passwd OPENED"
    },
-   "deployment_condition": "a host with Landlock and unprivileged namespaces, running the governed runner with confine='high_assurance'; checked by tools/confinement_probe.py (DEPLOYMENT.md section 9)",
+   "deployment_condition": "a host with unprivileged namespaces and a Landlock that restricts truncation (ABI 3, Linux 6.2; AUD-215), running the governed runner with confine='high_assurance'; checked by tools/confinement_probe.py (DEPLOYMENT.md section 9)",
    "status": "FIXED"
   },
   {

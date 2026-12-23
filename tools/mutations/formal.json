@@ -17,7 +17,7 @@
       "path": "agent_substrate/store.py",
       "find": "                if refusal is not None:\n                    raise StoreError(f\"{record_id} -> PROMOTED: {refusal}\")",
       "replace": "                if False:\n                    raise StoreError(f\"{record_id} -> PROMOTED: {refusal}\")",
-      "rationale": "the withdrawn_policy counterexample would promote through the store's write path"
+      "rationale": "the withdrawn_policy counterexample is refused as a record the log cannot hold, and the writer of the promotion does not say that its policy was withdrawn (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "FC3_an_attempt_dispatched_twice",

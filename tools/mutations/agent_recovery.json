@@ -40,7 +40,7 @@
       "path": "agent_substrate/hostid.py",
       "find": "    except OSError:                                  # pragma: no cover\n        return \"\"",
       "replace": "    except OSError:                                  # pragma: no cover\n        return \"synthetic\"",
-      "rationale": "a synthesised id compares unequal across processes on the same boot, so every record looks stale and every recovery becomes a reclaim"
+      "rationale": "a made-up id is the same on every boot, so an execution from before a restart is looked for among this boot's processes, where its pid may be another's"
     },
     {
       "name": "V6_stat_is_split_on_whitespace",

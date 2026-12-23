@@ -243,9 +243,16 @@
     {
       "name": "Q7_the_sink_does_not_redact",
       "path": "agent_substrate/audit.py",
-      "find": "                \"payload\": redact_fn(ev.payload),",
-      "replace": "                \"payload\": ev.payload,",
+      "find": "                \"payload\": redact(ev.payload),\n",
+      "replace": "                \"payload\": ev.payload,\n",
       "rationale": "a credential reaches a collector, which is the cost of being wrong about 'a secret should not be there to redact'"
+    },
+    {
+      "name": "Q16_a_redactor_is_given_the_payload_alone",
+      "path": "agent_substrate/audit.py",
+      "find": "                record = redactor(record)\n",
+      "replace": "                record[\"payload\"] = redactor(record[\"payload\"])\n",
+      "rationale": "AUD-248. a target or an actor that holds a credential reaches the collector with it"
     },
     {
       "name": "Q8_the_sink_accepts_something_that_cannot_be_written_to",

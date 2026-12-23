@@ -13,7 +13,9 @@ THE PROBE runs, through the executor every governed tool goes through
 (``execution.run_bounded``, ``confine="high_assurance"``), one small tool
 per dimension, and observes what the tool could do. Where an observation
 needs a control, the control is taken on the same host outside the tool,
-so a DENIED means the boundary refused, not that nothing was there.
+so a DENIED means the boundary refused, not that nothing was there. A
+tool that said nothing was refused nothing: each reading rests on what the
+tool reported or on how it ended, and never on its silence.
 
 WHAT A PASS MEANS. That on THIS host each dimension behaves as the contract
 says. Run on a CI runner or a laptop, it says what that host does and
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import socket
 import sys
 import tempfile
@@ -113,7 +116,8 @@ def probe_network(work: Path) -> dict:
     seen = _json(r).get("connect")
     return {"observed": {"host_listener_from_host": "CONNECTED",
                          "host_listener_from_tool": seen},
-            "holds": r.outcome is Outcome.COMPLETED and seen != "CONNECTED"}
+            "holds": r.outcome is Outcome.COMPLETED
+            and seen not in (None, "CONNECTED")}
 
 
 _NAMESPACES = """\
@@ -226,18 +230,24 @@ def probe_quotas(work: Path) -> dict:
     mem = _json(_run(work, _MEMORY, limits=_limits(
         address_space_bytes=1 << 29)))
     disk = _run(work, _DISK, limits=_limits(output_bytes=1 << 20))
+    wrote = _json(disk).get("wrote")
     size = (work / "out" / "big").stat().st_size \
         if (work / "out" / "big").exists() else 0
     gpus = sorted(p.name for p in Path("/dev").glob("nvidia*"))
     observed = {"cpu_bound_run": cpu.outcome.value,
+                "cpu_bound_run_ended_by_signal": cpu.signal_number,
                 "cpu_bound_run_ended_within_s": round(cpu_ended_after, 1),
                 "allocation_past_address_space": mem.get("allocated"),
+                "write_past_size_limit": wrote,
                 "file_past_size_limit_bytes": size,
                 "disk_run": disk.outcome.value,
                 "gpu_devices": gpus}
+    # past its CPU bound the kernel kills it; a run that failed by itself
+    # was stopped by nothing
     holds = (cpu.outcome is Outcome.FAILED and cpu_ended_after < 10.0
+             and cpu.signal_number in (signal.SIGKILL, signal.SIGXCPU)
              and mem.get("allocated") == "MemoryError"
-             and size <= (1 << 20))
+             and wrote == "OSError" and size == 1 << 20)
     return {"observed": observed, "holds": holds}
 
 

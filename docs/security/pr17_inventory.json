@@ -1800,6 +1800,7 @@
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
+     "tests/test_agent_snapshot_coherence.py",
      "tests/test_agent_writers.py",
      "tests/test_authenticated_history.py",
      "tests/test_composed_campaigns.py",
@@ -2162,6 +2163,7 @@
      "tools/mutations/agent_incremental.json",
      "tools/mutations/inference_gateway.json",
      "tools/mutations/json_nesting.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/proposal_ingress.json"
     ],
     "tests": [
@@ -2333,6 +2335,7 @@
      "tests/test_agent_idempotency.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_agent_memory.py",
+     "tests/test_agent_netauth.py",
      "tests/test_agent_performance.py",
      "tests/test_agent_readers_never_raise.py",
      "tests/test_agent_readpath.py",
@@ -2427,6 +2430,7 @@
     ],
     "tests": [
      "tests/test_adversarial_controls.py",
+     "tests/test_agent_snapshot_coherence.py",
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
      "tests/test_authenticated_history.py",
@@ -2521,6 +2525,7 @@
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
+     "tests/test_agent_snapshot_coherence.py",
      "tests/test_agent_writers.py",
      "tests/test_assurance_package.py",
      "tests/test_authenticated_history.py",
@@ -2624,6 +2629,7 @@
      "T-2"
     ],
     "mutation_specs": [
+     "tools/mutations/agent_netauth.json",
      "tools/mutations/agent_secret_provider.json",
      "tools/mutations/agent_secrets.json",
      "tools/mutations/agent_snapshot_coherence.json",
@@ -2635,7 +2641,9 @@
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
+     "tests/test_agent_audit.py",
      "tests/test_agent_context.py",
+     "tests/test_agent_fuzz.py",
      "tests/test_agent_netauth.py",
      "tests/test_agent_second_reader.py",
      "tests/test_agent_secret_provider.py",
@@ -2728,6 +2736,7 @@
      "tools/mutations/hostile_campaign.json",
      "tools/mutations/json_nesting.json",
      "tools/mutations/neural_authority.json",
+     "tools/mutations/own_reader.json",
      "tools/mutations/policy_binding.json",
      "tools/mutations/replay_origin_view.json",
      "tools/mutations/role_authority.json",
@@ -3583,7 +3592,9 @@
     "mutation_specs": [
      "tools/mutations/formal.json"
     ],
-    "tests": []
+    "tests": [
+     "tests/test_formal_conformance.py"
+    ]
    }
   },
   {
@@ -4478,8 +4489,11 @@
    "trust_boundary": "isolated runtimes and FMU sources",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/stack_registry.json"
+    ],
     "tests": [
+     "tests/test_stack_registry.py",
      "tests/test_typecheck_scope.py"
     ]
    }
@@ -7216,6 +7230,7 @@
    "path": "tests/test_agent_secrets.py",
    "risk": "LOW",
    "runtime_dependencies": [
+    "hypothesis",
     "pytest"
    ],
    "subsystem": "tests",

@@ -385,7 +385,7 @@ jobs:
         # suite, the fuzzer or the governed run leaving the tree modified.
         run: |
           if ! git diff --quiet; then
-            echo "mutation testing left the working tree modified:"
+            echo "a step of this job left the working tree modified:"
             git --no-pager diff --stat
             exit 1
           fi
@@ -755,10 +755,10 @@ jobs:
         # `--group stack` that was never defined once took this job down).
         run: uv sync --frozen --all-groups --extra neural
       - name: the dispatch this job is here to exercise
-        # Reports, gates nothing -- but a job whose whole purpose is a
-        # different dispatch must show that it got one, or a silently
-        # ignored environment variable turns it into a duplicate of
-        # full-suite that nobody would notice.
+        # A job whose whole purpose is a different dispatch must show that
+        # it got one, or a silently ignored environment variable turns it
+        # into a duplicate of full-suite that nobody would notice: it fails
+        # here when the dispatch it switches off is still in force.
         run: |
           uv run python - <<'PY'
           import numpy, sys

@@ -102,6 +102,34 @@
    "find": "``integrations.vtk_export``, which loads NumPy;\n",
    "replace": "``integrations``, which loads NumPy;\n",
    "rationale": "AUD-155: the package's account of what it loads names the wrong module"
+  },
+  {
+   "name": "SX15_a_stage_nothing_read_is_available",
+   "path": "scientific/integrations/usd_export.py",
+   "find": "        return {\"availability\": \"UNAVAILABLE\", \"validator\": \"usd-core (pxr)\",",
+   "replace": "        return {\"availability\": \"AVAILABLE\", \"validator\": \"usd-core (pxr)\",",
+   "rationale": "without usd-core the stage is reported as read, with no problem found"
+  },
+  {
+   "name": "SX16_openmdao_is_taken_to_be_there",
+   "path": "scientific/integrations/openmdao_doe.py",
+   "find": "    if not available():",
+   "replace": "    if False:",
+   "rationale": "without OpenMDAO the exploration ends in an ImportError, where the report says UNAVAILABLE"
+  },
+  {
+   "name": "SX17_a_plan_of_no_case_is_run",
+   "path": "scientific/integrations/openmdao_doe.py",
+   "find": "    if type(n_samples) is not int or n_samples < 1:",
+   "replace": "    if False:",
+   "rationale": "no case differs from the model where there is no case, and the cross-check says BITWISE_IDENTITY"
+  },
+  {
+   "name": "SX18_a_design_over_nothing_is_run",
+   "path": "scientific/integrations/openmdao_doe.py",
+   "find": "    if not out:\n",
+   "replace": "    if False:\n",
+   "rationale": "the base point is run again and again and reported as an exploration"
   }
  ]
 }

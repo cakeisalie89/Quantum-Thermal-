@@ -74,7 +74,7 @@
       "path": "agent_substrate/store.py",
       "find": "                self._require_admissible(cur, dst, req.evidence, actor)\n",
       "replace": "                pass\n",
-      "rationale": "THE bypass: the edge checks only that the report exists"
+      "rationale": "the writer asks only that the report exists, and what refuses a report that does not support the result is the record's reader, in its words (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "RR11_a_store_without_evidence_verifies",
@@ -88,7 +88,7 @@
       "path": "agent_substrate/store.py",
       "find": "            if cur.kind == result_rules.KIND and dst in (State.VERIFIED,\n                                                         State.PROMOTED):\n",
       "replace": "            if cur.kind == result_rules.KIND and dst in (State.VERIFIED,\n                                                         State.VERIFIED):\n",
-      "rationale": "a promotion citing a failing report goes through"
+      "rationale": "a promotion is written without the admission policy it was decided under, and is refused as a record nobody can decide (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "RR13_the_rule_applies_to_every_kind",

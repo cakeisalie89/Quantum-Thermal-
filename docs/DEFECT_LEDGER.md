@@ -3865,15 +3865,15 @@ container.
 | P0-R10 / D-2026-23 | two defect records described a repair no commit ever made | `CURRENTLY_CLOSED` | 18/18 mutations; the prose and the enforcement now agree, and a test sweeps the corpus for the claim |
 | P0-R11 / D-2026-24 | the address class was checked only where it was already known | `CURRENTLY_CLOSED` | 54/54; hosted at `b2787a0` |
 | P0-R11 hosted regression / D-2026-25 | a permitted class does not make an endpoint usable | `CURRENTLY_CLOSED` | 61/61; hosted at `b2787a0`, on that commit's own run |
-| D-2026-26 | a reconcile decision outlived the facts it was decided on | `CURRENTLY_OPEN_FINDING` | 11/11 locally, and the hosted step finally RAN at `423e51f` and read 10/11. The survivor is a different defect (D-2026-43), not this one; this row stays open because its step has still never been green |
-| P0-R12 / D-2026-27 | the second reader called the gate it exists to second-guess | `CURRENTLY_OPEN_FINDING` | 74/74 locally at `f80caa8`; hosted pending |
+| D-2026-26 | a reconcile decision outlived the facts it was decided on | `CURRENTLY_CLOSED` | the hosted step first ran at `423e51f` and read 10/11, the survivor being D-2026-43's; `agent_cross_process.json` is killed whole, X10 and X11 with it, hosted at `22b5f69` |
+| P0-R12 / D-2026-27 | the second reader called the gate it exists to second-guess | `CURRENTLY_CLOSED` | `agent_second_reader.json` is killed whole, hosted at `22b5f69` |
 | P0-R13 / D-2026-28 | the coverage number measured string presence | `CURRENTLY_CLOSED` | the inventory step and its matrix are both green at `ed1f569`, on that commit's own run |
-| P0-R14 / D-2026-29 | two true numbers, side by side, unreconciled | `CURRENTLY_OPEN_FINDING` | 89/89 locally at this commit; hosted pending |
-| P0-R15 | historical and current claims were not distinguished | this section, and the per-commit evidence table above |
-| P0-R16 | the pull request body read as a completion announcement | the body is relabelled; see the PR |
-| P1 / D-2026-30 | a checkpoint pinned a snapshot and nothing anchored the pin | `CURRENTLY_OPEN_FINDING` | the claim is now a record under the hash chain; hosted evidence pending |
-| P1 / D-2026-31 | two suites said opposite things about canonical authority | `CURRENTLY_OPEN_FINDING` | `canonical()` excludes withdrawn foundations, transitively, in both readers — but the SECOND reader's half had no test in the suites its own spec runs until D-2026-36, so the code was right and the evidence for it was not there; hosted evidence pending |
-| P1 / D-2026-32 | the performance guard measured time while the work grew | `CURRENTLY_OPEN_FINDING` | 26 full verifications per governed run down to 11, counted by a guard rather than timed; the residual 8+3 is measured and recorded, not closed |
+| P0-R14 / D-2026-29 | two true numbers, side by side, unreconciled | `CURRENTLY_CLOSED` | `agent_second_reader.json` and `identity_inventory.json` are killed whole, hosted at `22b5f69` |
+| P0-R15 | historical and current claims were not distinguished | `CURRENTLY_CLOSED` | this section; what ran at each commit is in `docs/audit/AUDIT_REPORT.md` and `docs/audit/AUDIT_PROGRESS.md`, dated |
+| P0-R16 | the pull request body read as a completion announcement | `CURRENTLY_CLOSED` | the body is relabelled; see the PR |
+| P1 / D-2026-30 | a checkpoint pinned a snapshot and nothing anchored the pin | `CURRENTLY_CLOSED` | the claim is now a record under the hash chain; `agent_checkpoint.json` is killed whole, hosted at `22b5f69` |
+| P1 / D-2026-31 | two suites said opposite things about canonical authority | `CURRENTLY_CLOSED` | `canonical()` excludes withdrawn foundations, transitively, in both readers — but the SECOND reader's half had no test in the suites its own spec runs until D-2026-36, so the code was right and the evidence for it was not there; R98 to R100 and M47 to M50 are killed, hosted at `22b5f69` |
+| P1 / D-2026-32 | the performance guard measured time while the work grew | `CURRENTLY_CLOSED` | 26 full verifications per governed run down to 11, counted by a guard rather than timed. The eight and three that remain are a recorded limit, stated beside the guard's ceiling in `tests/test_agent_performance.py` and in R49, and not this finding |
 | P1 / D-2026-34 | "usable" was decided by the log's size, and my own fix closed the example | `CURRENTLY_CLOSED` | `describes()` reads the record the checkpoint names; both fixtures rebased on content; E21-E25 anchor drift repaired, E26/E27 added; the checkpointing matrix is green at `ed1f569` with no POST-RUN BASELINE RED |
 | P1 / D-2026-35 | the fix for a stale artefact left three artefacts pinning the old digest | `CURRENTLY_CLOSED` | the HDF5 half of the documented regeneration order run; equivalence EQUIVALENT with 470 datasets; `--check` now says what it does not check; the named hosted evidence is green at `ed1f569` |
 | P1 / D-2026-36 | four second-reader enforcement points had nothing behind them, and the verdict said more than it measured | `CURRENTLY_CLOSED` | six tests in a suite the spec runs; the SURVIVED wording scoped to the suites actually run; **step 26 is green at `423e51f`** — the same step that was red at `ed1f569` naming exactly R92, R98, R99 and R100 |
@@ -3881,18 +3881,25 @@ container.
 | P1 / D-2026-38 | the second reader spoke a wider job language than the scheduler | `CURRENTLY_CLOSED` | `_JOB_EDGES` restated, `_JOB_SEALED` derived from it, `_JOB_INITIAL` narrowed to one state; five parity tests that fail by naming the difference; step 26 green at `423e51f`, the commit carrying all 103 |
 | P1 / D-2026-39 | two verifiers reported a verdict over a scope of nothing | `CURRENTLY_CLOSED` | both refuse an empty scope and a partial one; the crate validator returns FAIL instead of a KeyError traceback; the sweep names what it did and did not examine; the pytest step is green at `d425d47` |
 | P1 / D-2026-40 | a test of mine overwrote a tracked artefact, and the suite's file order hid it | `CURRENTLY_CLOSED` | `validate()` takes a report path; the guard is order-independent; the artefact is restored, and the canonical-tree step that caught it is green again at `d425d47` |
-| P1 / D-2026-41 | the projection verified one read of the log and folded another | `CURRENTLY_OPEN_FINDING` | `read_verified()` returns the records it checked, in one pass; 19 passes per warm run down to 11; the guard counts passes rather than `verify()` calls; hosted evidence pending |
+| P1 / D-2026-41 | the projection verified one read of the log and folded another | `CURRENTLY_CLOSED` | `read_verified()` returns the records it checked, in one pass; 19 passes per warm run down to 11; the guard counts passes rather than `verify()` calls; `agent_snapshot_coherence.json` is killed whole, hosted at `22b5f69` |
 | P1 / D-2026-42 | the hardware gate's HUMAN authority was a self-declaration | `CURRENTLY_CLOSED` | a reviewer must resolve to a roster entry of kind HUMAN whose registration chain reaches the out-of-band bootstrap; the roster ships empty, so nothing is admitted and the reports say so; the preservation check asks the validator instead of grepping for it; mutations 11 → 21; the pytest step AND the hardware-governance assertion are green at `5c7002f` |
-| D-2026-43 | a guard that was correct, documented and untested, and 38 lines the interpreter never reached | `CURRENTLY_OPEN_FINDING` | X4 killed by a regression that reproduces the unreplayable log; the anti-vacuity partner keeps the lapsed-lease requeue working; the dead copy removed with a substrate-wide AST scan behind it; the harness no longer reports an inference as a finding; hosted evidence pending |
-| D-2026-44 | "must cite a run id" was satisfied by a sentence saying there was no run | `CURRENTLY_OPEN_FINDING` | the evidence axis is derived by recomputing each row's implementation digest, not stored; 14 rows' prose no longer names a run while denying one; the summary prints 0/39 covered beside 37/39 complete; mutations 12 → 18; hosted evidence pending |
-| D-2026-45 | an invariant was enforced by a statement `python -O` deletes | `CURRENTLY_OPEN_FINDING` | four sites converted from `assert` to intentional refusals in code since retired; see the D-2026-45 tombstone below |
+| D-2026-43 | a guard that was correct, documented and untested, and 38 lines the interpreter never reached | `CURRENTLY_CLOSED` | X4 killed by a regression that reproduces the unreplayable log, hosted at `22b5f69`; the anti-vacuity partner keeps the lapsed-lease requeue working; the dead copy removed with a substrate-wide AST scan behind it; the harness no longer reports an inference as a finding |
+| D-2026-44 | "must cite a run id" was satisfied by a sentence saying there was no run | `CURRENTLY_CLOSED` | the evidence axis is derived by recomputing each row's implementation digest, not stored; 14 rows' prose no longer names a run while denying one; the summary printed 0/39 covered beside 37/39 complete; `completion_matrix.json` is killed whole, hosted at `22b5f69` |
+| D-2026-45 | an invariant was enforced by a statement `python -O` deletes | `CURRENTLY_CLOSED` | four sites converted from `assert` to intentional refusals in code since retired; see the D-2026-45 tombstone below. `enforcement_asserts.json`, which holds the tree to it, is killed whole, hosted at `22b5f69` |
 
-**WHY SO MANY ROWS SAY `CURRENTLY_OPEN_FINDING` WHILE THE WORK IS DONE.** They
-say it because the rule is *the gate has been re-run at the current head*, and
+**WHY SO MANY ROWS SAID `CURRENTLY_OPEN_FINDING` WHILE THE WORK WAS DONE.** They
+said it because the rule is *the gate has been re-run at the current head*, and
 a green local run is not that. Writing `CURRENTLY_CLOSED` beside "hosted
 pending" would be the same move as "P0 complete" — a state name doing the work
 that evidence is supposed to do. The rows move when the runs are green, and
 not before.
+
+**THEY MOVED LATE.** Ten rows stood open long after their runs were green,
+two named no state, and three of the follow-ups below were settled by later
+work that did not come back here (AUD-238). `22b5f69` is a commit at which
+every hosted check passed, the shards that run each mutation specification
+whole among them. A row moves back when a later commit is not green for that
+row's reason.
 
 ---
 
@@ -3913,7 +3920,11 @@ claimed complete.
    Each of the seven stays classified NOT authority-changing, and
    `tests/test_second_reader_audit_actions.py` shows a forged one moving no
    authority-bearing view while the second reader names it.
-0b. **A test damages tracked files under mutation.** The harness reported
+0b. **A test damages tracked files under mutation.** **CLOSED as not
+   reproduced** (AUD-238): `tools/mutation_matrix.py` fails a run in which a
+   tracked file changed, and every specification has run whole at each commit
+   since whose hosted checks all passed. Which test it was is not known. As
+   it was written: the harness reported
    collateral during an `agent_netauth` run, restored it, and said the test
    is unsafe because it does not undo its own writes in a `finally`. The
    mutation name was not captured. Still open: the `solver_failclosed`
@@ -3938,7 +3949,12 @@ claimed complete.
    holds them.
 
 1. **The admission-rule sweep across every `_sub_*` reducer**
-   (D-2026-02 sibling sweep). `_sub_job_transition` and `_sub_lease_renew`
+   (D-2026-02 sibling sweep). **CLOSED by the audit of this pull request**
+   (AUD-238): `tools/mutations/second_reader_rules.json` takes restated rules
+   away one at a time, and `tests/test_own_reader.py` makes the writes of
+   twelve ledgers with one argument at a time wrong and asks the second
+   reader about the history each leaves. As it was written:
+   `_sub_job_transition` and `_sub_lease_renew`
    now restate admission; the capability, agent, memory, network, secret and
    context reducers have not been re-read against that standard.
 2. ~~**Escalations have no second reader at all.**~~ **CLOSED by D-2026-19.**
@@ -3949,6 +3965,10 @@ claimed complete.
    `AgentDirectory`. Kept visible rather than deleted so the misclassification
    stays on the record.
 3. **The undeclared-write inventory is scoped to the TOOL, not to the RUN.**
+   **CLOSED by D-2026-118 and D-2026-185**: a supervisor's own stores are not
+   charged to the tool, and one run at a time holds a writable scope from the
+   first inventory to the last. A writer the governed path does not know of
+   still fails a run, as D-2026-185 says. As it was written:
    `_undeclared_writes` compares a before/after inventory of
    `spec.writable_scope`, which for both Stage-10 tools is the whole
    `verification/stage10` prefix rather than the one run's workspace. So any
@@ -10405,6 +10425,7 @@ All three new tests fail without the repair. Mutation:
 - Make a memory written AFTER a withdrawal born stale across a restart,
   when the withdrawal moved nothing. Memory keeps that only in process
   (`_invalidated`). It is a pre-existing gap, recorded here, not repaired.
+  (Repaired since, by AUD-044: an invalidation is a record of its own.)
 
 ## D-2026-172 — Section 6.2: the second reader took a decision's verdict on trust
 

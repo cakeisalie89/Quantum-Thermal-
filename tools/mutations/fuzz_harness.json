@@ -74,6 +74,27 @@
       "find": "    common = (ValueError, UnicodeDecodeError, json.JSONDecodeError)\n",
       "replace": "    common = (ValueError, TypeError, KeyError, UnicodeDecodeError,\n              json.JSONDecodeError)\n",
       "rationale": "AUD-176. every shared target counts an unchecked value's TypeError as its refusal, and the campaigns report clean while readers crash"
+    },
+    {
+      "name": "Z11_an_acceptance_is_reported_as_a_crash",
+      "path": "tools/fuzz_substrate.py",
+      "find": "        return {\"target\": name, \"kind\": ACCEPTED, \"detail\": str(exc),",
+      "replace": "        return {\"target\": name, \"kind\": CRASHED, \"detail\": str(exc),",
+      "rationale": "what an oracle saw a parser accept is reported as a parser that crashed"
+    },
+    {
+      "name": "Z12_the_sequence_counts_a_key_error_as_a_refusal",
+      "path": "tools/fuzz_substrate.py",
+      "find": "        refusals = (SchedulerError, StoreError, PolicyError, TransitionError)\n",
+      "replace": "        refusals = (SchedulerError, StoreError, PolicyError, TransitionError,\n                    ValueError, KeyError, TypeError)\n",
+      "rationale": "a machine that raises on a value it never checked is reported as refusing the move"
+    },
+    {
+      "name": "Z13_a_saved_finding_is_named_by_the_process",
+      "path": "tools/fuzz_substrate.py",
+      "find": "    kept = hashlib.sha256(finding[\"input_b64\"].encode()).hexdigest()[:8]\n",
+      "replace": "    kept = f\"{abs(hash(finding['input_b64'])) % 10 ** 8:08d}\"\n",
+      "rationale": "one input saved by two processes is kept as two cases"
     }
   ]
 }

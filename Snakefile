@@ -129,7 +129,7 @@ rule viz_usd:
         WS.write_text_deterministic(out / "slab.usda", doc)
         validation = U.validate(doc)
         # usd-core is optional: UNAVAILABLE is reported, never recorded as a
-        # pass; where it is installed the stage must say what was declared
+        # pass; where it is installed the stage must open with its domain
         if validation["availability"] == "AVAILABLE":
             require(validation["problems"] == [], validation)
         WS.write_json_deterministic(output[0], U.export_report(
@@ -691,7 +691,7 @@ rule governed_model:
             f"{decided2.evidence.get('rejection_reason')}"))
 
         # A PASS the policy does not name: the slab's exact-series check is
-        # an ANALYTIC_REFERENCE, and scientific_result.admission/1 admits an
+        # an ANALYTIC_REFERENCE, and scientific_result.admission/2 admits an
         # INDEPENDENT_IMPLEMENTATION. The rule shows the refusal rather than
         # widening the policy.
         third = g.propose(**model, parameters={**params, "n_cells": 48},

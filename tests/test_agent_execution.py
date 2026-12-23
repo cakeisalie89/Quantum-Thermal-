@@ -448,6 +448,18 @@ def test_the_address_space_cap_is_enforced(env):
              limits=Limits(wall_seconds=30.0,
                            address_space_bytes=256 * 1024 * 1024))
     assert not r.succeeded, "a memory bomb completed"
+    # refused the allocation, and not killed for it
+    assert "MemoryError" in r.stderr_excerpt and r.signal_number is None, r
+
+
+def test_the_cpu_cap_is_enforced_and_the_reason_names_it(env):
+    """The reason said a SIGKILL with no timeout is the address-space limit,
+    which kills nothing. It is this one."""
+    r = _run(env, [PY, "-c", "while True: pass"],
+             limits=Limits(wall_seconds=30.0, cpu_seconds=1))
+    assert r.outcome is Outcome.FAILED
+    assert r.signal_number == signal.SIGKILL and r.duration_s < 25.0, r
+    assert "is the CPU bound" in r.reason, r.reason
 
 
 def test_partial_output_from_a_killed_process_is_captured(env):

@@ -274,7 +274,7 @@ def test_authority_behaviours_of_the_model_are_the_store_s(tmp_path, trace):
 _STORE_REFUSES = {
     "self_verify": "I4: 'a1' proposed r and may not also perform",
     "review_promotes": "no edge UNDER_REVIEW -> PROMOTED",
-    "withdrawn_policy": "policy 'promote' was withdrawn",
+    "withdrawn_policy": "r -> PROMOTED: policy 'promote' was withdrawn",
 }
 
 
@@ -287,7 +287,9 @@ def test_the_store_refuses_each_broken_variant_s_counterexample(tmp_path,
         try:
             w.step(st["last"])
         except (StoreError, TransitionError) as exc:
-            assert _STORE_REFUSES[row["variant"]] in str(exc)
+            # and says it first: the store's own reader, asked next, would
+            # refuse the same as a record at a position in the log
+            assert str(exc).startswith(_STORE_REFUSES[row["variant"]]), exc
             assert w.state() == row["trace"][i - 1]["state"]
             return
     pytest.fail(f"{row['variant']}: the store let the whole counterexample "
@@ -386,6 +388,16 @@ def test_budget_behaviours_of_the_model_are_the_gateway_s(tmp_path, trace):
     assert reconstruct_subsystems(b.w.log).anomalies == []
 
 
+#: What the gateway says to each variant's counterexample: the rule that
+#: variant left out.
+_VARIANT_REFUSAL = {
+    "check_held_only": "BUDGET_EXHAUSTED",
+    "double_dispatch": "dispatched twice or after its result",
+    "late_dispatch": "dispatched too late for its lease",
+    "recover_ignores_lease": "while the attempt's lease still held",
+}
+
+
 @pytest.mark.parametrize("row", _negative("InferenceBudget"),
                          ids=lambda r: r["variant"])
 def test_the_gateway_refuses_each_broken_variant_s_counterexample(tmp_path,
@@ -396,6 +408,7 @@ def test_the_gateway_refuses_each_broken_variant_s_counterexample(tmp_path,
         try:
             b.step(st["last"], st["now"])
         except _REFUSED as exc:
+            assert _VARIANT_REFUSAL[row["variant"]] in str(exc)
             # A refused grant is recorded as a refusal; anything else
             # refused is not written at all. Either way nothing is held.
             written = b.w.records(I.ACT_RESERVE)[-1:] \
@@ -515,7 +528,17 @@ def test_the_gateway_refuses_a_stale_context_where_a_variant_did_not(
 #: the tests below do that.
 BY_TESTS = {
     "LogAppend.ChainIntact": (
-        "test_decided_under_lock.py", "test_agent_concurrency.py"),
+        "test_agent_concurrency.py::"
+        "test_concurrent_processes_cannot_corrupt_the_chain",
+        "test_agent_concurrency.py::"
+        "test_concurrent_threads_cannot_corrupt_the_chain"),
+    "LogAppend.Exclusive": (
+        "test_agent_concurrency.py::"
+        "test_a_held_lock_makes_an_append_refuse_rather_than_hang",
+        "test_decided_under_lock.py::"
+        "test_a_second_revocation_waits_for_the_first_and_is_refused"),
+    "LogAppend.EveryIntentRecorded": (
+        "test_agent_concurrency.py::test_every_writer_s_records_survive",),
     "LogAppend.NothingAfterATornLine": (
         "test_agent_fault_injection.py::"
         "test_the_log_refuses_to_grow_onto_a_partial_line",
@@ -571,8 +594,21 @@ def test_each_unreplayed_property_is_stated_by_a_test_that_exists(prop):
     for ref in BY_TESTS[prop]:
         file, _, test = ref.partition("::")
         path = HERE / file
-        assert path.is_file(), ref
-        if test:
-            assert test in _defined(path), ref
-        else:
-            assert any(n.startswith("test_") for n in _defined(path)), ref
+        assert path.is_file() and test in _defined(path), ref
+
+
+def _untied(ties) -> list:
+    """The properties of the protocols nothing replays that no test is named
+    for."""
+    return [f"{spec}.{p}" for spec in ("LogAppend", "CrashRetry")
+            for p in (*MODELS[spec]["invariants"],
+                      *MODELS[spec]["properties"])
+            if f"{spec}.{p}" not in ties]
+
+
+def test_every_property_nothing_replays_has_a_test_named_for_it():
+    """docs/formal/README.md says so. Two of protocol 2's five had none, and
+    a third had two whole files."""
+    assert _untied(BY_TESTS) == []
+    fewer = {k: v for k, v in BY_TESTS.items() if k != "LogAppend.Exclusive"}
+    assert _untied(fewer) == ["LogAppend.Exclusive"]

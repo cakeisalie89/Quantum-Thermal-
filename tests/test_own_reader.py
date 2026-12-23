@@ -71,7 +71,7 @@ from agent_substrate.reconstruct import (  # noqa: E402
 from agent_substrate.scheduler import (  # noqa: E402
     FailureClass, JobState, Scheduler, default_policy,
 )
-from agent_substrate.store import AuthorityStore  # noqa: E402
+from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 
 D1, D2 = digest({"n": 1}), digest({"n": 2})
 
@@ -497,6 +497,38 @@ def test_whatever_a_write_is_asked_its_own_ledger_can_open_the_log(
             path.with_suffix(".jsonl.head").unlink(missing_ok=True)
     assert not wrong, f"{len(wrong)} of {tried}:\n" + "\n".join(wrong[:20])
     assert tried > 40, tried
+
+
+def test_the_store_puts_what_it_writes_to_its_reader_whatever_it_asked(
+        tmp_path):
+    """AUD-246. The writes above are asked about by the writer that makes
+    them. These are what one that forgot to ask would decide, and they went
+    to the log: a second create of an id, one born PROMOTED, a move from a
+    state the record is not in. A key a refused record names is not spent."""
+    log = EventLog(tmp_path / "log.jsonl")
+    store = AuthorityStore(log).load()
+    store.create(record_id="r1", kind="claim", proposer="p")
+    create = {"record_id": "r2", "kind": "claim", "proposer": "p",
+              "evidence": {}, "depends_on": [], "policy_id": None,
+              "idempotency_key": "k"}
+    move = {"record_id": "r1", "src": "UNDER_REVIEW", "dst": "VERIFIED",
+            "role": "VERIFIER", "evidence": {}, "idempotency_key": "k"}
+    raw, held = log.path.read_bytes(), _held(store)
+    for action, payload, why in (
+            ("record.create", {**create, "record_id": "r1"},
+             "already exists"),
+            ("record.create", {**create, "state": "PROMOTED"},
+             "created directly in PROMOTED"),
+            ("record.transition", move, "but the record moves it from")):
+        with pytest.raises(StoreError, match=why):
+            store._append_decided(lambda: {
+                "actor": "p", "action": action, "payload": payload,
+                "target": payload["record_id"]})
+        assert log.path.read_bytes() == raw and _held(store) == held
+    assert store.create(record_id="r2", kind="claim", proposer="p",
+                        idempotency_key="k").record_id == "r2"
+    assert set(AuthorityStore(EventLog(log.path)).load()._records) == {
+        "r1", "r2"}
 
 
 class _NoKey:

@@ -42,7 +42,7 @@
         "tools/mutations/agent_execution.json"
       ],
       "fuzzing": "none",
-      "differential": "none",
+      "differential": "an execution record is read again by reconstruct_tasks, which takes who ran the tool from it",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -52,9 +52,9 @@
           "detail": "an executor that retried would decide, silently and without a lease, how many times an effect may happen. Keeping it in the scheduler is what makes 'how many attempts' a durable, auditable number rather than a loop counter in a process that may not survive"
         },
         {
-          "limit": "the egress guard binds THIS process, not the child: a subprocess that opens its own socket is not stopped by it",
+          "limit": "where the host refuses unprivileged user namespaces, a tool that opens a socket is stopped by nothing here: the egress guard binds this process and not its child",
           "reason": "platform_primitive_absent",
-          "detail": "containment needs a network namespace or seccomp, which an unprivileged interpreter cannot install. This is mediation, said rather than implied -- the tool's environment is built from an allowlist rather than inherited, which is the part that IS enforced"
+          "detail": "where the host allows them, a tool runs in a network namespace of its own with nothing in it to connect to (D-2026-149), and high_assurance refuses to run one without. Elsewhere the run is recorded with the isolation it got, and what is still enforced is the environment, built from an allowlist rather than inherited"
         },
         {
           "limit": "a compensation RUNS and does not establish that the far side is now in the state the undo intended",
@@ -113,7 +113,7 @@
         "tools/mutations/agent_netauth.json",
         "tools/mutations/agent_readpath.json"
       ],
-      "fuzzing": "tools/fuzz_substrate.py covers netauth grant and target parsing",
+      "fuzzing": "tools/fuzz_substrate.py targets 'capability', 'url', 'service_contract', 'egress_grant', 'egress_request', 'secret_grant', 'host_match', 'read_path', 'read_beneath'",
       "differential": "service contracts and per-task budgets are rebuilt by an independent reader that refuses a replaced contract and counts only PERMITTED calls against a budget",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -121,7 +121,7 @@
         {
           "limit": "the egress guard is in-process and reversible by code inside the block; so is the read boundary. Both are MEDIATION, not a sandbox",
           "reason": "platform_primitive_absent",
-          "detail": "kernel containment needs privileges this interpreter does not have. Stated rather than implied at every point it matters, because a reader who assumed containment would draw conclusions the code does not support -- and the structural read guard is what makes the mediation at least unanimous within the package"
+          "detail": "what the kernel confines is a tool's own process (D-2026-149, D-2026-157); the process that hosts the substrate confines nothing of itself. Stated rather than implied at every point it matters, because a reader who assumed containment would draw conclusions the code does not support -- and the structural read guard is what makes the mediation at least unanimous within the package"
         },
         {
           "limit": "a service's quota is enforced by this substrate and not by the far side: a caller that reaches the network some other way is not counted",
@@ -174,7 +174,7 @@
         "tools/mutations/agent_execution.json",
         "tools/mutations/agent_recovery.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'stat_line', 'process_identity'",
       "differential": "none",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -225,7 +225,7 @@
       "retry": "FAILED and TIMED_OUT have explicit edges back to QUEUED",
       "idempotency": "task-level and owner-scoped: a binding under (submitter, tool, key) is durable before dispatch, so a resubmission returns the first task and starts nothing. Deduplication is at the TASK record, not only at the queue",
       "cancellation": "reachable from every pre-terminal state",
-      "concurrency": "leases; optimistic only, no multi-process test",
+      "concurrency": "leases, and every move decided under the writer lock against the head it is written onto (D-2026-156); several processes at once in tests/test_decided_under_lock.py and tests/test_agent_cross_process.py",
       "security_boundary": "separation of duties between executor and verifier; the executor it is judged against comes from an execution record accepted only in EXECUTING from the lease holder (D-2026-86)",
       "tests": [
         "tests/test_agent_governed_tasks.py",
@@ -238,8 +238,8 @@
         "tools/mutations/agent_tasks.json",
         "tools/mutations/task_execution_phase.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'stat_line', 'process_identity'",
+      "differential": "the task lifecycle is replayed by reconstruct_tasks in its own code, and compare_tasks names any disagreement on the production path",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -292,8 +292,8 @@
         "tools/mutations/agent_scheduler.json",
         "tools/mutations/agent_tasks.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'job'",
+      "differential": "each lease, a task's and a job's, is folded again by the independent reader (agent_substrate/reconstruct.py)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -367,7 +367,7 @@
           "detail": "that is what makes the queue reproducible after a restart: two readers of the same log at the same position reach the same verdict about what is ready and who owns what, which a wall clock cannot promise across machines whose clocks disagree. Lease renewal is what makes the trade affordable -- a lease can be sized for the common case instead of the worst"
         },
         {
-          "limit": "one queue in one process: no distributed dispatch, no work stealing, and the advisory lock that serializes writers is weaker on shared network storage than on a local filesystem",
+          "limit": "one queue on one host: no distributed dispatch, no work stealing, and the advisory lock that serializes writers is weaker on shared network storage than on a local filesystem",
           "reason": "environment_single_host",
           "detail": "split-brain is tested with real concurrent processes on ONE host, which is the strongest form observable from here. What cannot be observed is flock's behaviour over NFS or SMB, and the module says so at the lock rather than only in this row"
         }
@@ -425,8 +425,8 @@
         "tools/mutations/authenticated_history.json",
         "tools/mutations/signed_append_lifecycle.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'identity', 'message', 'escalation', 'key_registry'",
+      "differential": "each agent record is folded again by the independent reader (agent_substrate/reconstruct.py), which refuses a registration the directory refuses",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -485,8 +485,8 @@
       "mutation_tests": [
         "tools/mutations/agent_agents.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'identity', 'message', 'escalation'",
+      "differential": "each escalation and each answer is folded again by the independent reader (agent_substrate/reconstruct.py)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -682,7 +682,7 @@
         "tools/mutations/agent_substrate.json"
       ],
       "fuzzing": "tools/fuzz_substrate.py targets read_path and read_beneath: the path parser and an actual confined read against a real root",
-      "differential": "none",
+      "differential": "each governed read's record is folded again by the independent reader (agent_substrate/reconstruct.py)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -733,15 +733,15 @@
       "production_caller": "agent_substrate/governed_tasks.py",
       "persistent_state": "network.grant / network.request / network.result events; grants are projected from the verified log",
       "authority_owner": "NetworkAuthority.authorize (default deny) and socket_guard at the process layer",
-      "evidence": "each decision carries the deciding grant's content digest; the governed run executes inside a socket guard with no egress grant, and a connection attempted BY THE SUPERVISING PROCESS during execution is refused. A connection attempted by the tool's own subprocess is NOT refused -- a subprocess does not inherit the monkeypatch -- and the boundary below is the one that governs that case",
-      "provenance": "every attempt is recorded with actor, task, tool, capability and destination -- refusals included, payloads never",
+      "evidence": "each decision carries the deciding grant's content digest; the governed run executes inside a socket guard with no egress grant, and a connection attempted or a datagram sent BY THE SUPERVISING PROCESS during execution is refused. The tool's own process does not inherit that guard: where the host allows namespaces the kernel gives it a network with nothing in it to connect to (D-2026-149), and where it does not the run says so",
+      "provenance": "every attempt is recorded with actor, task, tool, capability and destination -- refusals included, that there was a query and not what it said, payloads never",
       "failure_semantics": "fail-closed: no grant means no network; NetworkDenied deliberately does not subclass OSError so a retry loop cannot swallow a policy decision",
       "recovery": "grants reload from the log; a grant record whose content does not match its recorded digest refuses the load",
       "retry": "n/a",
       "idempotency": "n/a",
       "cancellation": "revocation takes effect at the next authorize call",
       "concurrency": "the socket guard is process-wide for the duration of its block and is removed in a finally",
-      "security_boundary": "label-wise host matching (no prefix/suffix confusion), explicit scheme/port/method/path, separate address classes for loopback and private ranges, address pinning against DNS rebinding, userinfo refusal; the grant's window is closed at both ends and its start is stamped from the log, and a second record naming a live grant_id with different terms is refused rather than silently replacing authority already in force. A body carrying a registered secret is refused unless a secret grant names egress to that host -- checked by value, because the leak that matters is a credential under an innocent name",
+      "security_boundary": "label-wise host matching (no prefix/suffix confusion), explicit scheme/port/method/path, separate address classes for loopback and private ranges, address pinning against DNS rebinding, userinfo refusal; the grant's window is closed at both ends and its start is stamped from the log, and a second record naming a live grant_id with different terms is refused rather than silently replacing authority already in force. A body or a query carrying a registered secret is refused unless a secret grant names egress to that host -- checked by value, because the leak that matters is a credential under an innocent name -- and a host or a path that holds one is refused whatever the grants say, and withheld from the record of the refusal (AUD-235)",
       "tests": [
         "tests/test_agent_netauth.py",
         "tests/test_agent_second_reader.py",
@@ -757,14 +757,14 @@
       "residual_gaps": [],
       "boundaries": [
         {
-          "limit": "kernel-level containment -- network namespace, seccomp, an outbound firewall -- is not provided, and in-process code can restore socket.connect",
+          "limit": "the guard on this process is a Python-level replacement of the connect primitive, which code running in this interpreter can undo; no seccomp filter and no outbound firewall exists",
           "reason": "platform_primitive_absent",
-          "detail": "this is MEDIATION, stated rather than implied: the guard is a Python-level replacement of the connect primitive inside a block, and anything running in this interpreter can undo it. Containment needs privileges an unprivileged interpreter does not have. Saying so is part of the row because a reader who assumed a sandbox would draw a conclusion the code does not support"
+          "detail": "this is MEDIATION, stated rather than implied. What the kernel keeps from the network is a tool's own process, where the host allows namespaces; the interpreter that hosts the substrate needs a deployment to confine it. Saying so is part of the row because a reader who assumed a sandbox would draw a conclusion the code does not support"
         },
         {
-          "limit": "the substrate has no ingress surface: Direction carries one member, OUTBOUND, and nothing in the package binds or listens on a socket",
+          "limit": "the substrate has no ingress surface: Direction carries one member, EGRESS, and nothing in the package binds or listens on a socket",
           "reason": "architectural_by_design",
-          "detail": "this substrate makes outbound requests and accepts none. A Direction enum with an unused INBOUND member would describe an authority nothing enforces, which is the shape of a control that is really a comment. If something here ever listens, the member and its enforcement arrive together"
+          "detail": "this substrate makes outbound requests and accepts none. A Direction enum with an unused INGRESS member would describe an authority nothing enforces, which is the shape of a control that is really a comment. If something here ever listens, the member and its enforcement arrive together"
         }
       ],
       "blocker": null,
@@ -801,7 +801,7 @@
       "idempotency": "n/a",
       "cancellation": "revocation takes effect at the next reveal, not when the last handle is collected",
       "concurrency": "n/a",
-      "security_boundary": "reference/value separation, placeholder rendering through str/repr/format, value-based redaction across every output surface, an explicit egress-composition check against the confused deputy, and a governed tool environment that inherits nothing; a secret grant does not reach backwards over a read that happened before it was issued. The confused deputy -- a component that legitimately holds a credential for A and legitimately holds egress to B, persuaded to send the first to the second -- is now checked at the BOUNDARY rather than by a function nobody called. check_egress_composition had no caller outside its own tests; it is now reached two ways: Secret.reveal_for(decision) checks the pairing before the plaintext exists, and NetworkAuthority.authorize refuses by VALUE when a body carries a registered secret no grant pairs with that host. A credential now enters the process through ONE seam: SecretStore.provision, which takes a SecretProvider, receives a zeroable bytearray rather than a str, refuses a name that could leave the source directory, refuses a value that is empty, NUL-bearing or not UTF-8, refuses a provider description that carries the credential itself, and rolls back a partially loaded credential set rather than leaving half of one",
+      "security_boundary": "reference/value separation, placeholder rendering through str/repr/format, value-based redaction across every output surface, an explicit egress-composition check against the confused deputy, and a governed tool environment that inherits nothing; a secret grant does not reach backwards over a read that happened before it was issued. The confused deputy -- a component that legitimately holds a credential for A and legitimately holds egress to B, persuaded to send the first to the second -- is now checked at the BOUNDARY rather than by a function nobody called. check_egress_composition had no caller outside its own tests; it is now reached two ways: Secret.reveal_for(decision) checks the pairing before the plaintext exists, and NetworkAuthority.authorize refuses by VALUE when a body or a query carries a registered secret no grant pairs with that host, and when a host or a path holds one at all. A credential now enters the process through ONE seam: SecretStore.provision, which takes a SecretProvider, receives a zeroable bytearray rather than a str, refuses a name that could leave the source directory, refuses a value that is empty, NUL-bearing or not UTF-8, refuses a provider description that carries the credential itself, and rolls back a partially loaded credential set rather than leaving half of one",
       "tests": [
         "tests/test_agent_context.py",
         "tests/test_agent_netauth.py",
@@ -814,7 +814,7 @@
         "tools/mutations/agent_secrets.json",
         "tools/mutations/agent_secret_provider.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'secret_grant' (secret grant records) and 'redaction' (arbitrary text through a redactor that holds a value)",
       "differential": "secret grants are rebuilt by an independent reader that refuses a rebound grant id",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -825,9 +825,9 @@
           "detail": "Engineering is exhausted here in the strict sense: the only way to make the production path resolve a secret is to give the pipeline a credential it has no use for, so that a row could cite one. That is fabricated evidence with extra steps. The mechanism is exercised end to end by tests/test_agent_secret_provider.py and the environment property is checked by test_the_governed_environment_still_inherits_nothing."
         },
         {
-          "limit": "Redaction finds the literal value and the encodings enumerated in ENCODINGS -- base64, base64url, URL-encoding, hex and the JSON-escaped form. A hashed, encrypted, compressed, reversed or split derivative of a secret passes through every output surface unaltered.",
+          "limit": "Redaction finds the literal value and the encodings enumerated in ENCODINGS -- base64 in either alphabet, alone or encoded with other text as HTTP Basic does, percent-encoding and JSON's escapes whichever characters are encoded, and hex, each of them broken into lines or indented too. A hashed, encrypted, compressed, reversed, split or twice-encoded derivative of a secret passes through every output surface unaltered.",
           "reason": "epistemic",
-          "detail": "Recognising an arbitrary derivative of a value means recognising an arbitrary computation over it, which no redactor can do; enumerating more encodings moves the line and does not remove it. The module says this in its own docstring so that nobody plans as though redaction were containment, and Redactor is mutation-tested (S4, S5) to make sure the encodings it does claim are real."
+          "detail": "Recognising an arbitrary derivative of a value means recognising an arbitrary computation over it, which no redactor can do; enumerating more encodings moves the line and does not remove it. The module says this in its own docstring so that nobody plans as though redaction were containment, and Redactor is mutation-tested (S4, S5, S38 to S54 and S58 to S63), form by form, to make sure the encodings it does claim are real."
         },
         {
           "limit": "Zeroing a bytearray does not guarantee that no copy of the plaintext remains in the process. str is immutable, the interpreter may have interned or copied it, and the garbage collector moves objects.",
@@ -842,7 +842,7 @@
         {
           "limit": "The egress-composition pairing check is MEDIATION, not containment. A component holding both a secret grant and an egress grant can still call reveal() and write to a socket it opened itself, which passes through neither the composed operation nor NetworkAuthority.authorize.",
           "reason": "architectural_by_design",
-          "detail": "Containing it would mean confining the interpreter that hosts the substrate -- a kernel sandbox or a separate network namespace -- which is a deployment property and not something a library can hold about its own process. Inside that limit the stronger of the two checks is already the one that does not depend on the caller: NetworkAuthority.authorize refuses BY VALUE when a body carries a registered secret no grant pairs with that host."
+          "detail": "Containing it would mean confining the interpreter that hosts the substrate -- a kernel sandbox or a separate network namespace -- which is a deployment property and not something a library can hold about its own process. Inside that limit the stronger of the two checks is already the one that does not depend on the caller: NetworkAuthority.authorize refuses BY VALUE when a body or a query carries a registered secret unless a grant over that secret, held by whoever sends it, in that task and with that tool, names the host, and when a host or a path holds one at all."
         }
       ],
       "blocker": null,
@@ -879,7 +879,7 @@
       "idempotency": "n/a",
       "cancellation": "n/a",
       "concurrency": "n/a",
-      "security_boundary": "a redactor may be attached, and a context containing a registered secret value is refused; ContextItem has no field the text could be stored in",
+      "security_boundary": "a redactor may be attached, and a context containing a registered secret value is refused, in an item's text or in a name its manifest writes; ContextItem has no field the text could be stored in",
       "tests": [
         "tests/test_agent_context.py"
       ],
@@ -887,15 +887,15 @@
       "mutation_tests": [
         "tools/mutations/agent_memory_context.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'context_manifest'",
+      "differential": "each context's record is folded again by the independent reader (agent_substrate/reconstruct.py), which reads its manifest for itself",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
         {
-          "limit": "model-output reproducibility is NOT provided: no sampling parameters and no model version are captured, because nothing in this repository invokes a model",
+          "limit": "model-output reproducibility is NOT provided: a manifest names what was shown, and neither the model it was shown to nor how that model draws",
           "reason": "architectural_by_design",
-          "detail": "context is assembled here and consumed elsewhere. Recording a model version this system never sees would be recording a value somebody handed it"
+          "detail": "the inference gateway records the model asked for, the model the provider claims, and the digests of the prompt and of the answer (agent_substrate/inference.py). A provider's answer cannot be drawn again from any of them, and a sampling setting recorded here would be a value somebody handed over"
         },
         {
           "limit": "budgeting is in BYTES, not tokens, and the two differ per tokenizer -- a byte budget is a proxy and the module says so",
@@ -1009,7 +1009,7 @@
       "mutation_tests": [
         "tools/mutations/agent_memory_context.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'memory'",
       "differential": "memory entries are rebuilt by an independent reader that refuses a forged author and an un-retraction",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -1067,8 +1067,8 @@
       "mutation_tests": [
         "tools/mutations/agent_agents.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'identity', 'message', 'escalation'",
+      "differential": "each message, claim and retirement is folded again by the independent reader (agent_substrate/reconstruct.py)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -1198,8 +1198,8 @@
         "tools/mutations/agent_substrate.json",
         "tools/mutations/agent_tasks.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'events', 'scheduler_sequence'",
+      "differential": "each record of its files is folded again by the independent reader (agent_substrate/reconstruct.py)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -1209,9 +1209,9 @@
           "detail": "a hash-chained append-only log has no rollback: the alternative to prefix-recoverability would be a second durable store that can disagree with the first"
         },
         {
-          "limit": "a compensating action for an EXTERNAL effect is DECLARED and never performed; the declaration is load-bearing at registration, at retry classification and in the record, but nothing here executes it",
+          "limit": "a compensation for an EXTERNAL effect runs only when a person has answered that it should, and that it ran does not establish that the far side is undone",
           "reason": "external_system_unreachable",
-          "detail": "performing a compensation needs the external system to participate; automating it locally would be claiming an exactly-once guarantee nothing supports"
+          "detail": "GovernedTasks.compensate runs the declared undo through the ordinary executor, once per answer (R21). An exactly-once guarantee against an outside system would need that system to take part, and claiming one from here is claiming something nothing supports"
         }
       ],
       "blocker": null,
@@ -1259,8 +1259,8 @@
       "mutation_tests": [
         "tools/mutations/agent_substrate.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'events', 'log_head' (its lines, and the head witness beside it)",
+      "differential": "the independent reader reads the same verified log, in this process and in one that cannot import these reducers",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -1275,7 +1275,7 @@
           "detail": "stated in the module at the lock rather than only here. What the lock buys is that cooperating writers on one filesystem serialize; what it cannot buy is stopping a non-cooperating one, and no advisory lock can"
         },
         {
-          "limit": "the log is never segmented or rotated, so its FILE grows without bound",
+          "limit": "the log FILE is never truncated, so it grows without bound: a prefix can be sealed as a segment and checked alone (agent_substrate/archive.py), and sealing leaves the log as it was",
           "reason": "architectural_by_design",
           "detail": "verification cost is already bounded -- verify_from(anchor) checks the tail and checkpoints let a reader start from a verified position, so 'O(n) forever' is not what verification costs. What rotation would bound is storage, and bounding storage on an append-only authority log means discarding history, which is the thing being protected"
         }
@@ -1307,7 +1307,7 @@
       "evidence": "snapshot pinned by content digest; in production a restart decides by the audit: AuthorityStore.recover reads checkpoints.audit(log) and loads CHECKPOINT_ASSISTED, or replays in full and says why (D-2026-116), and the demonstration (tools/harness_demo.py) checkpoints, restarts a GovernedModelRuns from that store and compares the restart with a full replay",
       "provenance": "full_verification flag travels with the checkpoint",
       "failure_semantics": "fail-closed. A corrupt checkpoint is walked past rather than fatal, and reported by audit(). prune refuses keep < 1, and refuses to prune at all when nothing in the store describes the log -- deleting on that basis would act on a conclusion the store cannot support, since the LOG may be the thing that is wrong. Before D-2026-34 that refusal could be defeated by a foreign log that was merely long enough, and eight of ten checkpoints were deleted in a reproduction of exactly the case the refusal exists for",
-      "recovery": "latest_usable walks backwards to the newest checkpoint that both parses and describes the log, where DESCRIBES means checkpoint.describes(): the record at the checkpoint's offset is read and must BE the record the checkpoint names. This row said the same sentence while the code tested it with check_against, which compares the log's SIZE and head witness and so accepts a checkpoint of any different log of similar length (D-2026-34). prune is defined against latest_usable rather than against recency: keeping the newest N by number can delete the only checkpoint recovery could start from while carefully preserving several that describe a log nobody has A checkpoint that parses and describes the log but whose snapshot load_from refuses is not fatal: recovery replays from genesis and reports FULL_REPLAY, unhealthy, with the refusal (D-2026-116)",
+      "recovery": "latest_usable walks backwards to the newest checkpoint that both parses and describes the log, where DESCRIBES means checkpoint.describes(): the record at the checkpoint's offset is read and must BE the record the checkpoint names. This row said the same sentence while the code tested it with check_against, which compares the log's SIZE and head witness and so accepts a checkpoint of any different log of similar length (D-2026-34). prune is defined against latest_usable rather than against recency: keeping the newest N by number can delete the only checkpoint recovery could start from while carefully preserving several that describe a log nobody has. A checkpoint that parses and describes the log but whose snapshot load_from refuses is not fatal: recovery replays from genesis and reports FULL_REPLAY, unhealthy, with the refusal (D-2026-116)",
       "retry": "n/a",
       "idempotency": "n/a",
       "cancellation": "n/a",
@@ -1322,8 +1322,8 @@
       "mutation_tests": [
         "tools/mutations/agent_checkpoint.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'checkpoint'",
+      "differential": "a checkpoint's claim is folded again by the independent reader (agent_substrate/reconstruct.py), and a restart from one is compared with a full replay",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -1359,7 +1359,7 @@
       "production_caller": "Snakefile",
       "persistent_state": "none",
       "authority_owner": "reconstruct.compare",
-      "evidence": "a SECOND reader for every authority subsystem -- scheduler, policy, capability, agent, memory, network, secret, context and idempotency -- in plain dicts, in a module that sits BELOW all of them in the declared layering so it cannot import their enums or call their helpers even by accident. Every authority rule is restated rather than invoked",
+      "evidence": "a SECOND reader for every authority subsystem -- scheduler, policy, capability, agent, memory, network, secret, context, idempotency, proposals, inference, research and role delegations -- in plain dicts, in a module that sits BELOW all of them in the declared layering so it cannot import their enums or call their helpers even by accident. Every authority rule is restated rather than invoked",
       "provenance": "none",
       "failure_semantics": "fail-closed on an action nothing in this package writes; another subsystem's action is counted as foreign rather than treated as damage",
       "recovery": "none",
@@ -1381,7 +1381,7 @@
         "tools/mutations/agent_substrate.json"
       ],
       "fuzzing": "none",
-      "differential": "compare_subsystems() diffs the live projections against the second reader on the production path; 12 forged-history cases assert the two readers DISAGREE where they must",
+      "differential": "compare_subsystems() diffs the live projections against the second reader on the production path; forged histories hold each reader to what it must refuse (tests/test_agent_second_reader.py, tests/test_every_action.py)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -1489,7 +1489,7 @@
       "idempotency": "n/a",
       "cancellation": "n/a",
       "concurrency": "metrics are DERIVED rather than counted alongside the log. A counter incremented at the point of an event is a second record kept where the log's guarantees do not reach: it drifts on a crash, resets on a restart, and disagrees with the history without anything noticing",
-      "security_boundary": "emission redacts on the way out through the same coarse key-name net, and querying appends nothing: an audit that could mutate authority state would be a control plane wearing a reader's name",
+      "security_boundary": "emission redacts on the way out through the same coarse key-name net, and each record whole through a redactor where one is given, and querying appends nothing: an audit that could mutate authority state would be a control plane wearing a reader's name",
       "tests": [
         "tests/test_agent_audit.py",
         "tests/test_agent_audit_cli.py"
@@ -1619,7 +1619,7 @@
         "tools/mutations/agent_actions.json",
         "tools/mutations/agent_fault_injection.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'job'",
       "differential": "primary projection compared field-for-field against the independent reconstruction after a crash",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -1694,8 +1694,8 @@
         "tools/mutations/agent_cross_process.json",
         "tools/mutations/decided_appends.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'capability', 'idempotency_binding', 'url', 'service_contract', 'egress_grant', 'egress_request', 'job', 'secret_grant'",
+      "differential": "each record of its files is folded again by the independent reader (agent_substrate/reconstruct.py), after every campaign",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -1745,7 +1745,7 @@
       "production_caller": null,
       "persistent_state": "one shared log carrying scheduler, authority, memory, policy and agent events across the whole trajectory; the governed model runs the campaign submits are recorded on the governed path's own control-plane log beside it -- one scheduler domain per log, see boundaries",
       "authority_owner": "the log",
-      "evidence": "a mixed workload of enqueue, dispatch, retry, cancel, invalidate, promote, remember, withdraw, checkpoint and crash, driven through repeated restarts and mid-operation SIGKILLs, with the invariants asserted over the WHOLE history rather than any single operation. The scale is set by HARNESS_HORIZON_CYCLES and asserted against the trajectory it produced; the hosted workflow runs a second pass at 1200 cycles, and a 2000-cycle run (~16,000 events) passes locally in 7m16s. Mid-flight, the RULES CHANGE under a running job: a version that denies cancellation is published while the job is DISPATCHED, the withdrawal is refused, the refusal is durable and names the version that made it, and restoring the rule lets the identical call through On every cycle an AI proposal is received from its own retrieval context through ONE long-lived ingress, and one in 65 is taken the whole way: submitted as a governed model run, executed in its own process, checked by the series check, decided by a reviewer. At the end every receipt is projected and none became authority, every submission was decided exactly once on a check report that exists, and the second reader reconstructs every proposal with no anomaly. Adding proposals to the campaign found D-2026-119 (each receipt re-read the whole log)",
+      "evidence": "a mixed workload of enqueue, dispatch, retry, cancel, invalidate, promote, remember, withdraw, checkpoint and crash, driven through repeated restarts and mid-operation SIGKILLs, with the invariants asserted over the WHOLE history rather than any single operation. The scale is set by HARNESS_HORIZON_CYCLES and asserted against the trajectory it produced; the hosted workflow runs a second pass at 1200 cycles, and a 2000-cycle run (~16,000 events) passes locally in 7m16s. Mid-flight, the RULES CHANGE under a running job: a version that denies cancellation is published while the job is DISPATCHED, the withdrawal is refused, the refusal is durable and names the version that made it, and restoring the rule lets the identical call through. On every cycle an AI proposal is received from its own retrieval context through ONE long-lived ingress, and one in 65 is taken the whole way: submitted as a governed model run, executed in its own process, checked by the series check, decided by a reviewer. At the end every receipt is projected and none became authority, every submission was decided exactly once on a check report that exists, and the second reader reconstructs every proposal with no anomaly. Adding proposals to the campaign found D-2026-119 (each receipt re-read the whole log)",
       "provenance": "end-of-run invariants are checked against the LOG, not against the projection: every promotion is confirmed to have come from VERIFIED and to have been performed by someone other than the proposer",
       "failure_semantics": "the suite asserts intended end states per job class rather than 'nothing crashed'",
       "recovery": "nine crashes are mid-operation -- the process state is discarded between the two events of one logical operation, with no checkpoint -- and the tenth is a REAL child process sent SIGKILL while appending to the campaign's own log. After each, the chain verifies, the lease is still owned by the worker that held it, the attempt count has not moved, and the trajectory continues over the top",
@@ -1763,7 +1763,7 @@
         "tools/mutations/agent_incremental.json",
         "tools/mutations/agent_scheduler.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'memory', 'policy', 'job'",
       "differential": "primary projection compared field-for-field against the independent reconstruction over the whole history",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -1779,7 +1779,7 @@
           "detail": "one host, one interpreter: a second is not something this environment can produce, and a matrix build would be a property of the CI provider rather than of this code. What is in this repository is what can be: every ordering-sensitive structure is canonicalized before it is hashed, the layering test forbids reliance on dict iteration order for authority, and the fuzz harness is seeded so a finding on one machine reproduces on another."
         },
         {
-          "limit": "wall-clock time is never an input. Leases, backoff and expiry are counted in SEQUENCE NUMBERS, so this campaign says nothing about behaviour under a clock that jumps, drifts or runs backwards.",
+          "limit": "wall-clock time is no input of this campaign: its leases, backoff and grants are counted in SEQUENCE NUMBERS. What is judged by time -- a policy document's expiry, an inference lease, an observation's freshness -- is judged at the latest time the history has reached (D-2026-168) and asked in its own tests, so this campaign says nothing about behaviour under a clock that jumps, drifts or runs backwards.",
           "reason": "architectural_by_design",
           "detail": "a wall clock is a thing each host decides for itself, and an authority that trusted one would be delegating its verdict to whichever machine happened to run the job. Removing this limit would mean introducing exactly the dependency the design excludes; what the campaign can do instead, and does, is advance the sequence number and require every expiry to fall where the log says it falls."
         },
@@ -1842,8 +1842,8 @@
         "tools/mutations/performance_counters.json",
         "tools/mutations/replay_origin_view.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'job'",
+      "differential": "none of its own: what it times is compared elsewhere (R42)",
       "hosted_ci": "hosted runs 37997302565, 37997307170, 37997302367, 37997307194 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -1895,7 +1895,7 @@
       "production_caller": ".github/workflows/agent-substrate.yml",
       "persistent_state": "tests/fuzz_corpus/ -- every input that ever produced a finding, replayed on every run",
       "authority_owner": "each target declares which exceptions ARE its refusal",
-      "evidence": "46 targets: every record reader in the package, which a test finds in the code and holds to the target whose seed reaches it (AUD-188), the other parsers of outside input, and the two state machines as sequences; two real defects found in netauth.grant and committed as corpus entries. A campaign now reports what it REACHED -- 2814 lines in agent_substrate and 72 (state, operation, outcome) triples at 2000 cases -- and CI fails below a floor, because 'no findings' is the same sentence over a full campaign and an empty one",
+      "evidence": "46 targets: every record reader in the package, which a test finds in the code and holds to the target whose seed reaches it (AUD-188), the other parsers of outside input, and the two state machines as sequences; each input that produced a finding committed as a corpus entry. A campaign now reports what it REACHED -- 2814 lines in agent_substrate and 72 (state, operation, outcome) triples at 2000 cases -- and CI fails below a floor, because 'no findings' is the same sentence over a full campaign and an empty one",
       "provenance": "a finding carries the exact bytes, the target, the classification and the campaign seed",
       "failure_semantics": "a declared refusal is not a finding; an undeclared exception, a hang against a per-case deadline, and a sequence that leaves a log the system cannot replay are each findings, and the last of those is checked OUTSIDE the loop that tolerates refusals",
       "recovery": "n/a",
@@ -2059,7 +2059,7 @@
         "tools/mutations/agent_tasks.json",
         "tools/mutations/model_check.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'capability', 'job'",
       "differential": "the model checker's graph is compared against the declared edge tables: if the two ever disagree the checker has drifted into being a model OF the system rather than a reading of it, which is the usual way a machine-checked claim ends up about a program nobody runs",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -2129,7 +2129,7 @@
         "tools/mutations/agent_substrate.json"
       ],
       "fuzzing": "none",
-      "differential": "two independent readers over the same log for tasks, authority records, idempotency bindings and every remaining authority subsystem, compared on the production path and on twelve forged histories",
+      "differential": "two independent readers over the same log for tasks, authority records, idempotency bindings and every remaining authority subsystem, compared on the production path and on forged histories",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -2197,8 +2197,8 @@
         "tools/mutations/governed_tasks_authority.json",
         "tools/mutations/hostile_campaign.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'capability'",
+      "differential": "each record a hostile participant leaves is folded again by the independent reader (agent_substrate/reconstruct.py)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
       "boundaries": [
@@ -2208,12 +2208,12 @@
           "detail": "telling independent principals from cooperating ones is a question about the world outside the process -- who holds which key, who logged in from where -- and needs an identity provider this repository deliberately does not contain. What IS established is the blast radius, and it is asserted rather than hoped: under collusion the artifact is still the bytes the record names, cited evidence must still exist and hash correctly, the write allowlist still binds, egress is still refused, PASS is still zero, and the history still names which identity did which part -- so the assumption fails with a trail rather than silently."
         },
         {
-          "limit": "the substrate MEDIATES and does not CONTAIN, so there is no containment boundary for anything to escape from: the egress guard binds this process and not its children, the write allowlist lives at the write primitive rather than in a kernel sandbox, and a subprocess that opens its own socket is never seen.",
+          "limit": "the substrate MEDIATES its own process and does not CONTAIN it: the egress guard and the write allowlist bind the code that calls them. What is contained is a tool's process, where the host allows it",
           "reason": "architectural_by_design",
-          "detail": "containment is a deployment property -- a namespace, a seccomp filter, a container -- and a library cannot hold it about the process hosting it. There is nothing here to escape, so a report about escapes would be a report about nothing. The mediation that IS claimed is exercised at every point it exists, and the word MEDIATES is used in this row, in the module docstrings and in AGENT_SUBSTRATE.md so that nobody reads containment into it."
+          "detail": "a tool runs in namespaces of its own and under a Landlock ruleset (D-2026-149, D-2026-157); tests/test_execution_containment.py and tests/test_filesystem_confinement.py try to leave both, and high_assurance refuses to run a tool without them. The process that hosts the substrate confines nothing of itself, and a library cannot: that is a deployment's to add. AGENT_SUBSTRATE.md says which is which"
         },
         {
-          "limit": "a component with write access to the shared log can deny service to every honest participant: a reducer that refuses an impossible record refuses the log it is in. Measured -- three workers completed 15 of 18 operations with a forger running alongside.",
+          "limit": "a component with write access to the shared log can deny service to every honest participant: a reducer that refuses an impossible record refuses the log it is in. Three workers that make six enqueues each land the two each made before the forgery.",
           "reason": "architectural_by_design",
           "detail": "the alternative is worse and is the reason this is a choice rather than an oversight: skipping a record the reducer cannot apply would let a forger prune history by writing something unapplicable, turning an availability attack into an integrity one. What is bought for it is asserted in test_a_forgery_denies_service_and_that_is_the_choice_that_was_made -- everything written before the forgery is intact, the chain still verifies, and the forged record is attributable to the actor that wrote it."
         }
@@ -2271,7 +2271,7 @@
         "tools/mutations/agent_idempotency.json",
         "tools/mutations/governed_breadth.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'idempotency_binding'",
       "differential": "reconstruct.py projects bindings independently, keyed by the (owner, tool, key) TUPLE rather than the ledger's own scope digest, so the two readers cannot agree by construction about the one thing worth checking separately; compare_bindings reports any disagreement. Separately, the tool itself is a second reader of its own result: re-execution compares the bytes a fresh run produces against the digests the first run cited",
       "hosted_ci": "hosted runs 37997302565, 37997307170, 37997302367, 37997307194 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "residual_gaps": [],
@@ -2284,7 +2284,7 @@
         {
           "limit": "Outside the governed output subtrees the workspace writers stay directly callable, so the governed path is one route to those bytes rather than the only one.",
           "reason": "architectural_by_design",
-          "detail": "Same invariant, seen from the writer's side. Making the governed path the only route to every workspace byte would make the ordinary workflow depend on the substrate running, which is precisely what the boundary above forbids. What is closable was closed: GOVERNED_ONLY declares the subtrees whose contents are read downstream as governed products, and write_text_deterministic -- the single choke point every workspace writer routes through -- refuses a writer there that is not inside a governed_writer scope, which only the governed tool entry points open (the two governed tools and, since Phase 2, the three scientific-model tools). Inside those prefixes the governed path IS the only route. The guard is a route guard, not containment against code already running in the writing process: that code can open the scope itself or call Path.write_bytes, and the containment for a hostile tool is the subprocess and the capability check instead. Saying which of the two this is, is the difference between a claim and a description."
+          "detail": "Same invariant, seen from the writer's side. Making the governed path the only route to every workspace byte would make the ordinary workflow depend on the substrate running, which is precisely what the boundary above forbids. What is closable was closed: GOVERNED_ONLY declares the subtrees whose contents are read downstream as governed products, and write_text_deterministic -- the single choke point every workspace writer routes through -- refuses a writer there that is not inside a governed_writer scope, which only the governed tool entry points open (the two governed tools and the four that run a scientific model, an FMU, a check or a run's identity). Inside those prefixes the governed path IS the only route. The guard is a route guard, not containment against code already running in the writing process: that code can open the scope itself or call Path.write_bytes, and the containment for a hostile tool is the subprocess and the capability check instead. Saying which of the two this is, is the difference between a claim and a description."
         },
         {
           "limit": "Re-execution establishes that a tool declared BYTE_IDENTICAL reproduces the bytes it cited; it does not establish that those bytes are the RIGHT ones.",
@@ -2408,7 +2408,7 @@
       "residual_gaps": [],
       "boundaries": [
         {
-          "limit": "ONE OS. Every job runs ubuntu-latest, and the process-group, rlimit, /proc and O_NOFOLLOW behaviour this substrate rests on is Linux-specific; these guarantees are not claimed to hold on another kernel",
+          "limit": "ONE OS. Every job runs on Ubuntu, and the process-group, rlimit, /proc and O_NOFOLLOW behaviour this substrate rests on is Linux-specific; these guarantees are not claimed to hold on another kernel",
           "reason": "architectural_by_design",
           "detail": "the enforcement primitives ARE the Linux ones. A macOS or Windows job would not be the same system passing elsewhere, it would be a different system"
         },
@@ -2630,7 +2630,7 @@
         "tools/mutations/generic_consistency.json",
         "tools/mutations/harness_integrations.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'hdf5_bundle'",
       "differential": "the slab model's result against the exact series (scientific/checks/slab_series.py) and against FEniCSx (R62)",
       "hosted_ci": "hosted runs 37997302565, 37997307170 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "hosted_evidence": {
@@ -2678,7 +2678,7 @@
       "production_caller": "tools/fenicsx_acceptance.py",
       "persistent_state": "the acceptance report and the environment record are workflow artifacts; a check's VerificationResult is an evidence blob cited by the decision",
       "authority_owner": "the admission policy (agent_substrate/governed_model.py): only an INDEPENDENT_IMPLEMENTATION check can admit; the series check is an ANALYTIC_REFERENCE and cannot",
-      "evidence": "The FEniCSx environment is created from an explicit conda-forge lock in which every package carries an md5 and a recorded sha256, checked before use; the runner is a separate program, identified by its bytes, run in that environment, answering a request it must echo by digest. The slab problem is solved with dolfinx P1/P2 elements and backward Euler on meshes refined twice: the acceptance campaign measures convergence at the a-priori orders, reduction to the 1D slab, energy balance, run-to-run determinism and rejection of three deliberately wrong inputs. As a check it compares the harness's own finite-difference solver against FEniCSx at the stated resolution and REJECTS a producer with a 10 % conductivity error; in the governed path it is the check that admits the slab result to VERIFIED, while the series check alone leaves it REJECTED. Executed locally end to end (governed slab VERIFIED); the hosted fenicsx and end-to-end jobs run it with the runtime REQUIRED, so a skip is a failure.",
+      "evidence": "The FEniCSx environment is created from an explicit conda-forge lock in which every package carries an md5 and a recorded sha256, checked before use; the runner is a separate program, identified by its bytes, run in that environment, answering a request it must echo by digest. The slab problem is solved with dolfinx P1 elements and Crank-Nicolson, and again at half the resolution for its error estimate. The acceptance campaign measures the convergence orders of manufactured solutions (P1 and P2 elements, and Crank-Nicolson with P1), reduction to the 1D slab, energy balance, run-to-run determinism and rejection of three deliberately wrong inputs. As a check it compares the harness's own finite-volume solver against FEniCSx at the stated resolution and REJECTS a producer with a 10 % conductivity error; in the governed path it is the check that admits the slab result to VERIFIED, while the series check alone leaves it REJECTED. Executed locally end to end (governed slab VERIFIED); the hosted fenicsx and end-to-end jobs run it with the runtime REQUIRED, so a skip is a failure.",
       "provenance": "the runner's sha256, the environment record's per-package sha256, dolfinx's version in every result's provenance, the request digest echoed",
       "failure_semantics": "no runtime: the check reports NOT_RUN with the reason, never PASS; a runner that answers another request or omits provenance is refused; a package whose bytes differ from the record stops environment creation",
       "recovery": "n/a",
@@ -2696,7 +2696,7 @@
         "tools/mutations/harness_integrations.json"
       ],
       "fuzzing": "none",
-      "differential": "FEniCSx against the harness's finite-difference slab solver, and both against the exact series",
+      "differential": "FEniCSx against the harness's finite-volume slab solver, and both against the exact series",
       "hosted_ci": "hosted runs 37997302565, 37997307170, 37997302367, 37997307194 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "hosted_evidence": {
         "runs": [
@@ -2761,7 +2761,7 @@
         "tools/mutations/harness_integrations.json",
         "tools/mutations/external_models.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'fmu_description'",
       "differential": "the FMU's outputs against the closed form of the RC network, in the harness and in fmpy",
       "hosted_ci": "hosted runs 37997302565, 37997307170, 37997302367, 37997307194 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "hosted_evidence": {
@@ -2883,7 +2883,7 @@
         "tools/mutations/supply_chain.json",
         "tools/mutations/ro_crate_conformance.json"
       ],
-      "fuzzing": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'supply_chain_policy', 'sbom'",
       "differential": "none",
       "hosted_ci": "hosted runs 37997302565, 37997307170, 37997302367, 37997307194, 37997302666 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "hosted_evidence": {
@@ -2956,8 +2956,8 @@
         "tools/mutations/proposal_crash_recovery.json",
         "tools/mutations/decided_appends.json"
       ],
-      "fuzzing": "none",
-      "differential": "none",
+      "fuzzing": "tools/fuzz_substrate.py targets 'proposal_envelope'",
+      "differential": "each receipt is folded again by the independent reader (agent_substrate/reconstruct.py), which refuses a forged one",
       "hosted_ci": "hosted runs 37997302565, 37997307170, 37997302367, 37997307194 at efaf08a, every job of the workflows as they then stood green; whether they cover this row's current implementation is derived from its implementation digest, not stated here",
       "hosted_evidence": {
         "runs": [

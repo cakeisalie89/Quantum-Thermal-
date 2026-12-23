@@ -119,6 +119,11 @@ def _task(p):
     p["task_id"] = "task-2"
 
 
+def _query(p):
+    for r in (p["request"], p["decision"]["request"]):
+        r["target"]["has_query"] = "key=1"
+
+
 def _uncontracted(p):
     """Under the grant's path and not under the contract's."""
     _both(p, "method", "POST")
@@ -184,6 +189,9 @@ FORGED = {
     "another host authorized": (
         lambda p: p["decision"].update(authorized_host="evil.test"),
         "states authorized_host other than", "states other terms than"),
+    "a query by what it says": (
+        _query, "is not in the form the parse writes one in",
+        "says something else of a query than that there was one"),
     "a field no decision has": (
         lambda p: p["decision"].update(approved=True),
         "states approved other than", "states other terms than"),
@@ -315,7 +323,7 @@ HONEST = {
     "a host as it was typed": _req("HTTPS://API.Example.COM./v1/x"),
     "a name below a wildcard": _req("https://a.b.cdn.example.com/v1"),
     "a dot in the path": _req("https://other.test/v1/./x//y/"),
-    "a query, which is not recorded": _req("https://other.test/v1?q=1#f"),
+    "a query, said and not shown": _req("https://other.test/v1?q=1#f"),
     "a resolved address": _req("https://other.test/v1",
                                resolved="93.184.216.34"),
     "a URL at the bound": _req(LONG),
@@ -362,7 +370,8 @@ def test_control_an_address_a_pin_and_a_whole_host(tmp_path, url, resolved,
     dict(host="u@api.example.com"), dict(path="/v1?q"), dict(path="v1"),
     dict(literal_address="api.example.com"), dict(port=True),
     dict(port="443"), dict(method="get"), dict(direction="INGRESS"),
-    dict(extra=1), dict(host=None)])
+    dict(extra=1), dict(host=None), dict(has_query="q"),
+    dict(has_query=None), dict(has_query=False), dict(query="q")])
 def test_a_target_no_url_parses_to_is_not_read_back(over):
     """Refused in the reader's words, whatever it is then matched with."""
     from agent_substrate.netauth import target_from_record
@@ -464,6 +473,7 @@ POOL = {
     "actor": ([ACTOR], ["agent-2", "", None]),
     "tool_id": ([TOOL], ["shell", "", None]),
     "literal_address": ([None], ["10.0.0.7", HOST, "::1", 1]),
+    "has_query": ([True], [False, "q=1", "", None, 1]),
 }
 GRANT_ROWS = (
     _grant(paths=()),
@@ -484,7 +494,7 @@ def _as_if_allowed(rng, a, honest):
     g = a._grants[rng.choice(("g1", "g1", "g1", "g1", "g2", "g3"))]
     for key in rng.sample(sorted(POOL), rng.randint(1, 4)):
         value = rng.choice(POOL[key][rng.random() < 0.2])
-        (t if key in t else r)[key] = value
+        (r if key in r else t)[key] = value
         if key == "host":
             t["literal_address"] = value if value in ("10.0.0.7",
                                                       "::1") else None

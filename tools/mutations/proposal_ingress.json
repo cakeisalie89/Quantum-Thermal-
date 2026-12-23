@@ -38,7 +38,7 @@
    "path": "agent_substrate/proposals.py",
    "find": "        if env.agent_id == self.actor:\n",
    "replace": "        if False:\n",
-   "rationale": "the proposing agent can write its own receipt"
+   "rationale": "the proposing agent is not refused before anything is decided: what is left is the receipts' own reader, in its words"
   },
   {
    "name": "PI6_stale_context_accepted",
@@ -73,14 +73,14 @@
    "path": "agent_substrate/proposals.py",
    "find": "        if env.kind != \"MODEL_RUN\":\n",
    "replace": "        if False:\n",
-   "rationale": "a diagnostic or a code patch is executed"
+   "rationale": "a diagnostic or a code patch is taken for a model run, and what stops it is that it names no model"
   },
   {
    "name": "PI11_fmu_without_admission",
    "path": "agent_substrate/proposals.py",
    "find": "            if fmu is None:\n",
    "replace": "            if False:\n",
-   "rationale": "an FMU proposal runs without the ingress naming the binary"
+   "rationale": "an FMU proposal for which the ingress named no binary is handed on, and what stops it is that there is nothing to hand on"
   },
   {
    "name": "PI12_receipt_digest_unchecked",
@@ -246,8 +246,8 @@
   {
    "name": "PI25_v2_submitted_by_an_ingress_without_a_check",
    "path": "agent_substrate/proposals.py",
-   "find": "            if check is None:\n",
-   "replace": "            if False:\n",
+   "find": "            if check is None:\n                raise ProposalRefused(\n                    f\"{proposal_id} claims an inference record; it is \"\n                    \"submitted only by an ingress that can check the record\")\n            unmet = check(env)\n",
+   "replace": "            unmet = check(env) if check else []\n",
    "rationale": "an ingress that cannot check a /2 proposal submits it"
   },
   {

@@ -81,6 +81,13 @@
       "find": "        self.views_built += 1\n",
       "replace": "        pass\n",
       "rationale": "the guard's own unit disabled: every count reads zero and proves nothing"
+    },
+    {
+      "name": "RV12_a_live_admission_shares_nothing",
+      "path": "agent_substrate/store.py",
+      "find": "        with self._one_origin_view():\n            ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+      "replace": "        if True:\n            ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+      "rationale": "AUD-246. one admission reads the whole log and folds its tasks three times: for the writer, for its reader before the record is written, and for the fold"
     }
   ]
 }

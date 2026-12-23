@@ -2993,8 +2993,10 @@ def _sub_request_unread(req: dict) -> str:
     the parse of a URL leaves one in."""
     t = req.get("target")
     if set(req) != _NET_REQUEST or not isinstance(t, dict) or \
-            set(t) != _NET_TARGET:
+            set(t) - {"has_query"} != _NET_TARGET:
         return "does not carry a request's fields and a target's"
+    if t.get("has_query", True) is not True:
+        return "says something else of a query than that there was one"
     if not all(isinstance(req[k], str) and req[k]
                for k in ("actor", "task_id", "tool_id")):
         return "names no actor, no task or no tool"
@@ -4921,13 +4923,8 @@ def _sub_grant(ev, p: dict, out, table: dict, what: str) -> None:
         # somebody else granted, and every reader agreed it was gone,
         # because a revocation is exactly as durable as a grant.
         #
-        # This matters more for secrets than anywhere else: that store has
-        # no reducer at all, so a secret.grant revocation appended around
-        # its write path was re-read by NOTHING except this function. It has
-        # one now -- the store reconstructs grant authority from the log and
-        # refuses a forged revocation itself -- so this is a second opinion
-        # again rather than the only one. The rule stays here because that is
-        # what a second opinion is.
+        # For secrets this was the only reader that asked, while that store
+        # had no reducer. It has one, and refuses a forged revocation itself.
         if ev.actor != cur.get("granted_by"):
             _note(out, ev, f"{ev.actor!r} revokes {what} grant {gid!r}, "
                            f"granted by {cur.get('granted_by')!r}; a grant "
@@ -4970,11 +4967,8 @@ def _sub_grant(ev, p: dict, out, table: dict, what: str) -> None:
         return
     # WHERE A GRANT STARTS IS THE LOG'S TO SAY.
     #
-    # Restated here for secrets in particular: that store had no reducer at
-    # all until recently, so for a long time this reader was the ONLY thing
-    # that would have looked at a secret.grant record. It is a second opinion
-    # again rather than the sole one, and the rule belongs in both. A grant
-    # names its position, an int and not True, which equals 1: a body naming
+    # Each store refuses it too, in its own words. A grant names its
+    # position, an int and not True, which equals 1: a body naming
     # none is refused by both stores, the egress authority's because the
     # digest it checks is of a body that names one (AUD-106).
     issued = grant.get("issued_seq")

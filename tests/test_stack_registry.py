@@ -10,6 +10,7 @@ own controls (D-2026-130).
 """
 from __future__ import annotations
 
+import ast
 import importlib
 import json
 import re
@@ -41,34 +42,53 @@ def test_registry_validates_against_its_strict_model():
     assert len(REGISTRY.elements) == len(STACK_JSON["elements"])
 
 
-@pytest.mark.parametrize("edit", [
-    lambda d: d.update(label="anything else"),
-    lambda d: d.update(authority_effect="ADVISORY"),
-    lambda d: d.update(surprise="value"),
-    lambda d: d["elements"][0].update(status="MOSTLY_ADOPTED"),
-    lambda d: d["elements"][0].update(verification=""),
-    lambda d: d["elements"].append(dict(d["elements"][0])),
-    lambda d: d["adoption_levels"].pop("ADOPTED"),
-    lambda d: next(e for e in d["elements"] if e["id"] == "fmi").update(
-        status="STAGED", open_items=[]),
-    lambda d: d["retired"].append({"id": d["elements"][0]["id"],
-                                   "retired_at": "0000000",
-                                   "why": "both at once"}),
+BLANK = "String should match pattern"
+
+
+@pytest.mark.parametrize("edit,at,why", [
+    (lambda d: d.update(label="anything else"), "", "label must be"),
+    (lambda d: d.update(authority_effect="ADVISORY"), "authority_effect",
+     "Input should be 'NONE'"),
+    (lambda d: d.update(surprise="value"), "surprise",
+     "Extra inputs are not permitted"),
+    (lambda d: d["elements"][0].update(status="MOSTLY_ADOPTED"),
+     "elements.0.status", "Input should be 'ADOPTED'"),
+    (lambda d: d["elements"][0].update(verification=""),
+     "elements.0.verification", "at least 1 character"),
+    (lambda d: d["elements"].append(dict(d["elements"][0])), "",
+     "duplicate element ids"),
+    (lambda d: d["adoption_levels"].pop("ADOPTED"), "",
+     "statuses not defined in adoption_levels"),
+    (lambda d: next(e for e in d["elements"] if e["id"] == "fmi").update(
+        status="STAGED", open_items=[]), "elements.15",
+     "status STAGED with no open items"),
+    (lambda d: d["retired"].append({"id": d["elements"][0]["id"],
+                                    "retired_at": "0000000",
+                                    "why": "both at once"}), "",
+     "retired and live at once"),
     # AUD-165: a value of whitespace alone names nothing, as an empty one
-    lambda d: d["elements"][0].update(verification=" "),
-    lambda d: d["elements"][0].update(authority="\t"),
-    lambda d: d["elements"][0].update(boundary=" \n "),
-    lambda d: next(e for e in d["elements"] if e["id"] == "fmi").update(
-        status="STAGED", open_items=[" "]),
-    lambda d: d["retired"][0].update(why="  "),
-    lambda d: d["invariants"].append(" "),
+    (lambda d: d["elements"][0].update(verification=" "),
+     "elements.0.verification", BLANK),
+    (lambda d: d["elements"][0].update(authority="\t"),
+     "elements.0.authority", BLANK),
+    (lambda d: d["elements"][0].update(boundary=" \n "),
+     "elements.0.boundary", BLANK),
+    (lambda d: next(e for e in d["elements"] if e["id"] == "fmi").update(
+        status="STAGED", open_items=[" "]), "elements.15.open_items.0",
+     BLANK),
+    (lambda d: d["retired"][0].update(why="  "), "retired.0.why", BLANK),
+    (lambda d: d["invariants"].append(" "), "invariants.5", BLANK),
 ])
-def test_registry_rejects_edits_that_would_weaken_it(edit):
+def test_registry_rejects_edits_that_would_weaken_it(edit, at, why):
+    """Each for what the edit does, and for nothing else."""
     from pydantic import ValidationError
     doc = _doc()
     edit(doc)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as refused:
         REG.StackRegistry.model_validate(doc)
+    (error,) = refused.value.errors()
+    assert (".".join(map(str, error["loc"])), why in error["msg"]) == (
+        at, True), error
 
 
 def test_every_declared_element_is_documented():
@@ -139,9 +159,22 @@ def test_every_owner_exists():
         importlib.import_module(owner)
 
 
-def test_every_element_adopted_on_hosted_evidence_cites_its_run():
+def test_every_element_adopted_on_hosted_evidence_says_where_it_ran():
+    """On a hosted runner, and a job it names is a job of that workflow.
+    None gives a run's number, which this test asked for or the word
+    "hosted" and was named for."""
+    named = 0
     for eid in ("containers", "fenicsx", "fmi", "slsa-sigstore"):
-        assert re.search(r"run \d{8,}|hosted", REGISTRY.by_id(eid).boundary)
+        said = REGISTRY.by_id(eid).boundary
+        assert "on a hosted runner" in said, eid
+        for flow, first, second in re.findall(
+                r"the ([a-z-]+) ([a-z-]+) and ([a-z-]+) jobs", said):
+            jobs = (ROOT / f".github/workflows/{flow}.yml").read_text(
+                encoding="utf-8").split("\njobs:\n")[1]
+            assert f"\n  {second}:\n" in jobs, (eid, second)
+            assert f"  {first}:\n" in jobs, (eid, first)
+            named += 1
+    assert named == 2
 
 
 def test_registry_verification_targets_exist():
@@ -181,6 +214,40 @@ def test_fenicsx_is_a_verifier_never_a_producer():
     assert fx.status == "ADOPTED"
     assert "a verifier, never a producer" in fx.boundary
     assert fx.open_items, "the models it does not cover are outstanding"
+
+
+def _unlike_the_fenicsx_solve(stack_md: str) -> list:
+    """What the FEniCSx paragraph says of the solve that the solve is not."""
+    said = stack_md.split("### FEniCSx", 1)[1].split("\n### ", 1)[0]
+    module = ast.parse((ROOT / "integrations/fenicsx/runner.py").read_text(
+        encoding="utf-8"))
+    slab = next(n for n in module.body
+                if isinstance(n, ast.FunctionDef) and n.name == "slab")
+    (space,) = [n for n in ast.walk(slab) if isinstance(n, ast.Call)
+                and ast.unparse(n.func) == "fem.functionspace"]
+    family, degree = ast.literal_eval(space.args[1])
+    assert family == "Lagrange"
+    (step,) = [n.value for n in ast.walk(slab) if isinstance(n, ast.Assign)
+               and ast.unparse(n.targets[0]) == "a"]
+    # half of the conduction and of the loss at the new time, so half at the
+    # old: Crank-Nicolson. All of it at the new time would be backward Euler.
+    half = ast.unparse(step).count("0.5 * dt") == 2
+    out = [] if set(re.findall(r"\bP(\d)\b", said)) == {str(degree)} else [
+        "the elements"]
+    if half is not ("Crank-Nicolson" in said) or "Euler" in said:
+        out.append("the time scheme")
+    return out
+
+
+def test_the_stack_page_names_the_solve_the_fenicsx_check_runs():
+    """It said P1/P2 elements and backward Euler, which the check never ran."""
+    assert _unlike_the_fenicsx_solve(STACK_MD) == []
+    for true, false, what in (
+            ("P1 elements", "P1/P2 elements", "the elements"),
+            ("Crank-Nicolson", "backward Euler", "the time scheme")):
+        assert STACK_MD.count(true) == 1
+        assert _unlike_the_fenicsx_solve(
+            STACK_MD.replace(true, false)) == [what]
 
 
 @pytest.mark.parametrize("eid", ["paraview-vtk", "openusd", "openmdao"])

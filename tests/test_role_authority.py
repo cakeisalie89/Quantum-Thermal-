@@ -189,7 +189,7 @@ def test_a_refused_role_leaves_the_log_as_it_was(tmp_path):
     store = AuthorityStore(EventLog(tmp_path / "log.jsonl"),
                            roles=_reg()).load()
     before = store.log.path.read_bytes() if store.log.path.exists() else b""
-    with pytest.raises(StoreError, match=R.NOT_GRANTED):
+    with pytest.raises(StoreError, match=f"^{R.NOT_GRANTED}: 'r1': "):
         store.create(record_id="r1", kind="note", proposer="mallory")
     after = store.log.path.read_bytes() if store.log.path.exists() else b""
     assert after == before

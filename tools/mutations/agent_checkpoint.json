@@ -140,7 +140,7 @@
       "path": "agent_substrate/store.py",
       "find": "        if store._loaded_through != cp.seq:",
       "replace": "        if False:",
-      "rationale": "the tail would be replayed onto a projection describing a different moment"
+      "rationale": "a snapshot of another position is refused as a checkpoint the log does not anchor, and not as one that does not describe its position"
     },
     {
       "name": "S24_load_from_claims_a_verified_prefix",
@@ -161,14 +161,14 @@
       "path": "agent_substrate/store.py",
       "find": "                if done_for != record_id:\n                    raise StoreError(\n                        f\"idempotency key {idempotency_key!r} already \"\n                        f\"completed a request for {done_for!r}; reusing it \"\n                        f\"for {record_id!r} would return the wrong record\")\n                self._require_retry(idempotency_key, record_id, {\n                    \"action\": ACT_CREATE, \"actor\": proposer,\n                    \"record_id\": record_id, \"kind\": kind,\n                    \"evidence\": dict(evidence or {}),\n                    \"depends_on\": list(depends_on), \"policy_id\": policy_id})\n                return self.get(record_id)\n        evidence = dict(evidence or {})\n        for k, v in evidence.items():",
       "replace": "                self._require_retry(idempotency_key, record_id, {\n                    \"action\": ACT_CREATE, \"actor\": proposer,\n                    \"record_id\": record_id, \"kind\": kind,\n                    \"evidence\": dict(evidence or {}),\n                    \"depends_on\": list(depends_on), \"policy_id\": policy_id})\n                return self.get(record_id)\n        evidence = dict(evidence or {})\n        for k, v in evidence.items():",
-      "rationale": "a key that completed a request for one record would return a different record from create -- a wrong answer delivered as a success"
+      "rationale": "a key that completed a request for one record is refused for another in the words for a different request of the same record"
     },
     {
       "name": "S25b_key_reuse_guard_on_transition",
       "path": "agent_substrate/store.py",
       "find": "                if done_for != record_id:\n                    raise StoreError(\n                        f\"idempotency key {idempotency_key!r} already \"\n                        f\"completed a request for {done_for!r}; reusing it \"\n                        f\"for {record_id!r} would return the wrong record\")\n                self._require_retry(idempotency_key, record_id, {\n                    \"action\": ACT_TRANSITION, \"actor\": actor,\n                    \"record_id\": record_id,\n                    \"dst\": getattr(dst, \"value\", dst),\n                    \"role\": getattr(role, \"value\", role),\n                    \"evidence\": dict(evidence or {}), \"policy_id\": policy_id,\n                    \"stale_reason\": stale_reason})\n                return self.get(record_id)\n        evidence = dict(evidence or {})\n\n        def build():",
       "replace": "                self._require_retry(idempotency_key, record_id, {\n                    \"action\": ACT_TRANSITION, \"actor\": actor,\n                    \"record_id\": record_id,\n                    \"dst\": getattr(dst, \"value\", dst),\n                    \"role\": getattr(role, \"value\", role),\n                    \"evidence\": dict(evidence or {}), \"policy_id\": policy_id,\n                    \"stale_reason\": stale_reason})\n                return self.get(record_id)\n        evidence = dict(evidence or {})\n\n        def build():",
-      "rationale": "the same reuse at the transition call site"
+      "rationale": "the same words for the same reuse at the transition call site"
     },
     {
       "name": "K_R1_retention_keeps_the_newest_by_count_only",
@@ -217,12 +217,12 @@
       "path": "agent_substrate/store.py",
       "find": "                if p.get(\"through_seq\") == cp.seq:",
       "replace": "                if True:",
-      "rationale": "an anchor for an EARLIER checkpoint is read as vouching for a later one, which is the check that asking 'is there an anchor anywhere' would fail"
+      "rationale": "the anchor of a later checkpoint is taken for this one's, and a checkpoint the log does vouch for is refused; asking 'is there an anchor anywhere' would do the same"
     },
     {
       "name": "C32_the_claim_is_never_written_to_the_log",
       "path": "agent_substrate/store.py",
-      "find": "        self.log.append_decided(under_lock)\n        checkpoints.write(made[\"cp\"])",
+      "find": "        self.log.append_decided(under_lock, judge=self._judge)\n        checkpoints.write(made[\"cp\"])",
       "replace": "        under_lock(self.log.verify().head_seq)\n        checkpoints.write(made[\"cp\"])",
       "rationale": "checkpoints go back to being files nothing in the log attests, so every later load has to take one on trust"
     },

@@ -92,7 +92,7 @@
   {
    "name": "RE13_a_request_is_recorded_with_any_decision",
    "path": "agent_substrate/netauth.py",
-   "find": "        if decision.request != req.to_record():\n",
+   "find": "        if decision.request != asked and not (\n                not decision.allowed and _withheld(asked, decision.request)):\n",
    "replace": "        if False:\n",
    "rationale": "a request is written beside the decision on another"
   },
@@ -298,6 +298,20 @@
    "find": "        if decision.allowed:\n            # A Target made by hand",
    "replace": "        if False:\n            # A Target made by hand",
    "rationale": "a request made by hand is refused as a record at a seq the log does not have, not as the malformed target it is"
+  },
+  {
+   "name": "RE43_a_query_is_not_read_back",
+   "path": "agent_substrate/netauth.py",
+   "find": "                     has_query=\"has_query\" in rec)\n",
+   "replace": "                     has_query=False)\n",
+   "rationale": "the replay refuses the record of a request that had a query, and the history loads no more"
+  },
+  {
+   "name": "RE44_the_second_reader_takes_anything_said_of_a_query",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if t.get(\"has_query\", True) is not True:",
+   "replace": "    if False:",
+   "rationale": "the second reader takes the record the authority's replay refuses"
   }
  ]
 }

@@ -103,6 +103,13 @@
    "find": "    h = int.from_bytes(hashlib.sha256(path.encode()).digest()[:4], \"big\")\n",
    "replace": "    h = 0\n",
    "rationale": "every tensor of a shape drawn identically"
+  },
+  {
+   "name": "NR15_every_tensor_is_one_draw",
+   "path": "scientific_ai/neural/model/network.py",
+   "find": "    return jax.random.fold_in(root, h)",
+   "replace": "    return jax.random.fold_in(root, h * 0)",
+   "rationale": "tensors of one shape start equal, layer after layer, whatever the seed"
   }
  ]
 }

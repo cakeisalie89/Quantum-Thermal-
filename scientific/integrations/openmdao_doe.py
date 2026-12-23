@@ -74,6 +74,8 @@ def _admit(model, design: dict, responses: tuple) -> dict:
                 f"[{p.minimum}, {p.maximum}] -- outside them the model does "
                 "not apply")
         out[name] = (lo, hi, p.unit, p.kind)
+    if not out:
+        raise DOERefused("no parameter to explore")
     if not responses:
         raise DOERefused("no response named")
     return out
@@ -134,6 +136,10 @@ def run_doe(model, base: dict, design: dict, responses: tuple, *,
     return the report. Raises :class:`DOERefused` before the plan runs on
     anything inadmissible."""
     spec = _admit(model, design, tuple(responses))
+    if type(n_samples) is not int or n_samples < 1:
+        # every case of an empty plan agrees with the model
+        raise DOERefused(f"n_samples is {n_samples!r}; a plan has at least "
+                         "one case")
     reported = {o.name for o in model.run(dict(base)).outputs}
     unknown = sorted(set(responses) - reported)
     if unknown:

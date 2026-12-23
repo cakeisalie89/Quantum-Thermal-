@@ -222,6 +222,38 @@ def test_the_status_claims_no_stored_witness_and_no_equivalence():
     assert "per run" in rp["byte_reproduction"]
 
 
+# ---- the ledger's own list of what is open ----------------------------------
+
+def _rows_without_a_state(ledger: str) -> list:
+    """The findings of the ledger's state table that name neither current
+    state, or are called closed beside evidence still to come."""
+    table = ledger.split("## The second reopening, finding by finding\n",
+                         1)[1].split("\n---\n", 1)[0]
+    rows = [[c.strip() for c in ln.strip("|").split("|")]
+            for ln in table.splitlines()
+            if ln.startswith("| ") and not ln.startswith("| finding |")]
+    assert len(rows) > 15
+    return [r[0] for r in rows
+            if len(r) != 4 or r[2].strip("`") not in (
+                "CURRENTLY_CLOSED", "CURRENTLY_OPEN_FINDING")
+            or r[2] == "`CURRENTLY_CLOSED`" and "pending" in r[3]]
+
+
+def test_every_row_of_the_ledgers_state_table_names_its_state():
+    """AUD-238. Two rows named none, and ten said open, hosted pending, for
+    long after their runs were green. That a run is green is read by a
+    person; what is held here is that no row is silent, and none is closed
+    on evidence it says is still to come."""
+    ledger = (ROOT / "docs" / "DEFECT_LEDGER.md").read_text(encoding="utf-8")
+    assert _rows_without_a_state(ledger) == []
+    row = next(ln for ln in ledger.splitlines() if ln.startswith("| P0-R15 |"))
+    for bad in (row.replace(" `CURRENTLY_CLOSED` |", ""),
+                row.replace("`CURRENTLY_CLOSED`", "done"),
+                row[:-1] + "hosted pending |"):
+        assert bad != row
+        assert _rows_without_a_state(ledger.replace(row, bad)) == ["P0-R15"]
+
+
 # ---- the status builder derives, it does not assert ------------------------
 
 def test_the_status_derives_plan_only_axes_from_what_ran():

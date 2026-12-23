@@ -14,6 +14,7 @@ instead of skipping.
 from __future__ import annotations
 
 import os
+import sys
 
 import numpy as np
 import pytest
@@ -150,6 +151,19 @@ def test_usd_core_refuses_a_broken_stage():
     assert v["problems"]
 
 
+def test_without_usd_core_the_stage_is_unread_and_says_so(slab,
+                                                          monkeypatch):
+    """No problem found by a reader that is not there is not a pass."""
+    monkeypatch.setitem(sys.modules, "pxr", None)       # its import fails
+    bundle, _ = slab
+    scene = U.slab_scene(PARAMS, _outs(bundle))
+    doc = U.usda_document(scene)
+    v = U.validate(doc)
+    assert v["availability"] == "UNAVAILABLE"
+    assert not {"prims", "meters_per_unit"} & set(v)
+    assert U.export_report(scene, doc, v, {})["validation"] == v
+
+
 @pytest.mark.parametrize("scene,needle", [
     (U.Scene("s", (0, 0, 0), (1, 1, 0)), "upper bound"),
     (U.Scene("1s", (0, 0, 0), (1, 1, 1)), "identifier"),
@@ -213,11 +227,20 @@ def test_the_plan_is_a_property_of_the_seed():
     ({"nope": (1.0, 2.0)}, "not a parameter"),
     ({"k_W_m_K": (1e-6, 1.0)}, "declared bounds"),
     ({"k_W_m_K": (2.0, 1.0)}, "empty range"),
+    ({}, "no parameter to explore"),
 ])
 def test_an_inadmissible_design_is_refused_before_anything_runs(design,
                                                                 needle):
     with pytest.raises(D.DOERefused, match=needle):
         D.run_doe(SlabTransientModel(), PARAMS, design, ("T_at_0",))
+
+
+@pytest.mark.parametrize("n", [0, -1, True, 2.0, None])
+def test_a_plan_of_no_case_is_refused(n):
+    """Its cross-check said BITWISE_IDENTITY: no case differed."""
+    with pytest.raises(D.DOERefused, match="a plan has at least one case"):
+        D.run_doe(SlabTransientModel(), PARAMS, DESIGN, ("T_at_0",),
+                  n_samples=n)
 
 
 def test_no_response_is_refused():
@@ -252,6 +275,21 @@ def test_a_response_the_model_does_not_report_is_refused_before_the_plan():
     with pytest.raises(D.DOERefused, match="not outputs of"):
         D.run_doe(SlabTransientModel(), PARAMS, DESIGN,
                   ("T_at_0", "T_at_nowhere"))
+
+
+def test_without_openmdao_nothing_is_explored(monkeypatch):
+    """No other driver stands in for it: the plan is made and refused as it
+    would be, and then there are no cases."""
+    for name in [n for n in sys.modules if n.split(".")[0] == "openmdao"]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setitem(sys.modules, "openmdao", None)
+    got = D.run_doe(SlabTransientModel(), PARAMS, DESIGN, ("T_at_0",),
+                    n_samples=2)
+    assert got == {"schema": D.SCHEMA, "availability": "UNAVAILABLE",
+                   "label": D.LABEL, "reason": "openmdao is not installed"}
+    with pytest.raises(D.DOERefused, match="not a parameter"):
+        D.run_doe(SlabTransientModel(), PARAMS, {"nope": (1.0, 2.0)},
+                  ("T_at_0",))
 
 
 # ---- what reaches a document (AUD-156) -----------------------------------

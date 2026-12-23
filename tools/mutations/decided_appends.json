@@ -39,7 +39,7 @@
    "path": "agent_substrate/store.py",
    "find": "            self._fold_new()\n            payload = canonical_bytes(self.snapshot())\n",
    "replace": "            payload = canonical_bytes(self.snapshot())\n",
-   "rationale": "a record that landed just before the lock is missing from the snapshot of the position the checkpoint anchors"
+   "rationale": "a record that landed just before the lock is missing from the snapshot, and the checkpoint is refused as one that does not describe its position"
   },
   {
    "name": "DA6_a_misdescribing_checkpoint_stops_the_restart",

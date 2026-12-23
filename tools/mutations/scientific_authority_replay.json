@@ -12,7 +12,7 @@
       "path": "agent_substrate/store.py",
       "find": "        if rec.kind != result_rules.KIND or dst not in (State.VERIFIED,\n",
       "replace": "        if True or dst not in (State.VERIFIED,\n",
-      "rationale": "a forged edge into VERIFIED is applied on replay because it is in the log"
+      "rationale": "no admission is decided on replay, so a genuine result is not read as admitted, and a forged one is not held to its evidence"
     },
     {
       "name": "SA2_replay_admits_what_it_refutes",

@@ -344,10 +344,18 @@ class ContextBuilder:
             raise ContextError("budget_bytes must be a positive int")
 
         if redactor is not None:
-            for p in self._pending:
-                if redactor.contains_secret(p.text):
+            # The text is shown to the model. The names go there too, and
+            # into the log with the manifest: a source is often a URL, and
+            # a URL may have a credential in it (AUD-248).
+            held = [("its task, its purpose or its policy", (
+                self.task_id, self.purpose, self.policy_identity,
+                self.policy_digest))] + [
+                (redactor.text(f"item {p.item_id!r}"),
+                 (p.item_id, p.source, p.text)) for p in self._pending]
+            for what, said in held:
+                if redactor.contains_secret(said):
                     raise ContextError(
-                        f"refusing to build a context: item {p.item_id!r} "
+                        f"refusing to build a context: {what} "
                         "contains a registered secret value. A context "
                         "carrying a credential has copied it into whatever "
                         "the model provider retains.")

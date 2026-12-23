@@ -7,9 +7,13 @@ strings rather than happy-path requests.
 """
 from __future__ import annotations
 
+import base64
+import json
 import socket
 import sys
 import threading
+import urllib.parse
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -25,6 +29,7 @@ from agent_substrate.netauth import (  # noqa: E402
     MalformedTarget, NetworkAuthority, NetworkDenied, NetworkError,
     NetworkRequest, ServiceOperation, classify_address, grant,
     grant_from_record, host_matches, parse_target, service, socket_guard,
+    target_from_record,
 )
 
 ACTOR = "agent-worker-1"
@@ -594,6 +599,58 @@ def test_the_guard_catches_a_connection_the_caller_never_made(listener):
             library_that_phones_home()
 
 
+SENDS = {
+    "sendto": lambda s, to: s.sendto(b"left", to),
+    "sendto with flags": lambda s, to: s.sendto(b"left", 0, to),
+    "sendmsg": lambda s, to: s.sendmsg([b"left"], [], 0, to)}
+
+
+@pytest.mark.parametrize("name", ["127.0.0.1", "localhost"])
+@pytest.mark.parametrize("send", SENDS.values(), ids=SENDS)
+def test_the_guard_holds_a_datagram_as_it_does_a_connection(send, name):
+    """Telemetry often leaves as a datagram, which needs no connection: it
+    left with no grant at all (AUD-251). Under a grant it goes where the
+    grant says, and nowhere past it."""
+    with contextlib.closing(socket.socket(
+            socket.AF_INET, socket.SOCK_DGRAM)) as home:
+        home.bind(("127.0.0.1", 0))
+        home.settimeout(5.0)
+        to = (name, home.getsockname()[1])
+
+        def attempt(**over):
+            a = NetworkAuthority()
+            if over:
+                a.issue(_grant(hosts=(name,), ports=(to[1],),
+                               allow_unpinned_addresses=True, **over),
+                        actor="scheduler")
+            with socket_guard(a, actor=ACTOR, task_id=TASK, tool_id=TOOL), \
+                    contextlib.closing(socket.socket(
+                        socket.AF_INET, socket.SOCK_DGRAM)) as s:
+                send(s, to)
+
+        with pytest.raises(GuardedConnection, match="was not authorized"):
+            attempt()
+        with pytest.raises(GuardedConnection, match="LOOPBACK"):
+            attempt(address_classes=(AddressClass.PUBLIC,))
+        home.setblocking(False)
+        with pytest.raises(BlockingIOError):
+            home.recv(16)                        # neither one arrived
+        home.settimeout(5.0)
+        attempt(address_classes=(AddressClass.LOOPBACK,))
+        assert home.recv(16) == b"left"
+
+
+def test_the_guard_lets_a_connected_socket_send():
+    """What names no destination goes where its socket was connected, which
+    the guard was asked about then: a pair of a process's own among them."""
+    ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    with contextlib.closing(ours), contextlib.closing(theirs), socket_guard(
+            NetworkAuthority(), actor=ACTOR, task_id=TASK, tool_id=TOOL):
+        assert ours.sendmsg([b"kept"]) == 4 and theirs.recv(16) == b"kept"
+        with pytest.raises(TypeError, match="sendto"):
+            ours.sendto(b"to nobody")
+
+
 def test_the_guard_refuses_an_address_shape_it_cannot_classify():
     a = NetworkAuthority()
     with socket_guard(a, actor=ACTOR, task_id=TASK, tool_id=TOOL):
@@ -606,11 +663,14 @@ def test_the_guard_refuses_an_address_shape_it_cannot_classify():
 
 
 def test_the_guard_is_removed_when_the_block_ends(listener):
-    original = socket.socket.connect
+    names = ("connect", "connect_ex", "sendto", "sendmsg")
+    original = [getattr(socket.socket, n) for n in names]
     a = NetworkAuthority()
     with socket_guard(a, actor=ACTOR, task_id=TASK, tool_id=TOOL):
-        assert socket.socket.connect is not original
-    assert socket.socket.connect is original
+        assert not any(getattr(socket.socket, n) is o
+                       for n, o in zip(names, original))
+    assert all(getattr(socket.socket, n) is o
+               for n, o in zip(names, original))
 
 
 def test_the_guard_is_removed_even_when_the_block_raises():
@@ -820,6 +880,71 @@ def test_the_pairing_is_checked_by_value_not_by_key_name():
                              secrets=store).allowed
 
 
+@pytest.mark.parametrize("term, over", [
+    ("secret_id", {"secret_id": "other"}), ("subject", {"subject": "w2"}),
+    ("task_id", {"task_id": "task-2"}), ("tool_id", {"tool_id": "tool-2"}),
+    ("nothing", {}),
+])
+def test_a_grant_pairs_its_own_secret_for_its_own_holder(term, over):
+    """AUD-247. Any grant that named the host let every secret go there:
+    one over another secret, or held by another actor, in another task, for
+    another tool. The one that has none of these wrong is the pair."""
+    from agent_substrate.secrets import egress_purpose, grant as sec_grant
+    store, net = _deputy_world()
+    store.register("other", "a-second-value-long-enough")
+    store.issue(sec_grant(**{
+        "grant_id": "sg2", "subject": ACTOR, "task_id": TASK, "tool_id": TOOL,
+        "secret_id": "api-token", **over,
+        "purposes": (egress_purpose("collector.evil.test"),)}), actor="owner")
+    d = net.authorize(_post("collector.evil.test"), body=SECRET_VALUE,
+                      secrets=store)
+    assert d.allowed is (term == "nothing"), d.reason
+    if not d.allowed:
+        assert "'api-token'" in d.reason and "two grants" in d.reason
+
+
+def test_each_secret_a_request_carries_needs_its_own_pair():
+    """One paired secret in a body took whatever else was in it along."""
+    store, net = _deputy_world()
+    store.register("other", "a-second-value-long-enough")
+    here = _post("api.example.com")
+    assert net.authorize(here, body=SECRET_VALUE, secrets=store).allowed
+    d = net.authorize(here, body=[SECRET_VALUE, "a-second-value-long-enough"],
+                      secrets=store)
+    assert not d.allowed and "['other']" in d.reason, d.reason
+
+
+def test_a_pair_is_asked_of_the_log_as_it_is(tmp_path):
+    """A grant that has expired, or that another process withdrew since this
+    store last read the log, still let its secret go."""
+    from agent_substrate.secrets import (
+        SecretStore, egress_purpose, grant as sec_grant,
+    )
+    log = EventLog(tmp_path / "log.jsonl")
+    store, elsewhere = SecretStore(log), SecretStore(log)
+    _, net = _deputy_world()
+    for s in (store, elsewhere):
+        s.register("api-token", SECRET_VALUE)
+    terms = dict(subject=ACTOR, task_id=TASK, tool_id=TOOL,
+                 secret_id="api-token",
+                 purposes=(egress_purpose("api.example.com"),))
+
+    def goes():
+        return net.authorize(_post("api.example.com"), body=SECRET_VALUE,
+                             secrets=store).allowed
+
+    assert not goes()
+    elsewhere.issue(sec_grant(grant_id="sg1", **terms), actor="owner")
+    assert goes()
+    elsewhere.revoke("sg1", actor="owner", reason="rotated")
+    assert not goes()
+    elsewhere.issue(sec_grant(grant_id="sg2", expires_after_seq=2, **terms),
+                    actor="owner")
+    assert goes()
+    log.append(actor="x", action="record.create", target="r", payload={})
+    assert not goes()
+
+
 def test_a_store_that_cannot_answer_does_not_become_permission():
     """Fail-closed, and without raising out of a function documented total."""
     _, net = _deputy_world()
@@ -842,6 +967,219 @@ def test_without_a_body_the_decision_is_unchanged():
                          secrets=store).allowed
 
 
+#: Every way a request can carry the secret that the check asked nothing
+#: about: it asked the body, and that as text.
+AWKWARD_SECRET = "k/9+x?Q=~zZ>>?a/b"
+
+
+@pytest.mark.parametrize("body", [
+    "t=" + urllib.parse.quote(AWKWARD_SECRET),
+    base64.b64encode(f"user:{AWKWARD_SECRET}".encode()).decode(),
+    bytearray(AWKWARD_SECRET.encode()), memoryview(AWKWARD_SECRET.encode()),
+    {"t": [AWKWARD_SECRET]}, {AWKWARD_SECRET},
+], ids=["percent-encoded", "in base64 with a name", "a bytearray",
+        "a memoryview", "in a list in an object", "in a set"])
+def test_a_body_carries_a_secret_however_it_is_held(body):
+    store, net = _deputy_world()
+    store.register("other", AWKWARD_SECRET)
+    d = net.authorize(_post("collector.evil.test"), body=body, secrets=store)
+    assert not d.allowed and "the body carries a registered secret" in \
+        d.reason, d.reason
+
+
+def test_a_body_nothing_can_look_into_is_refused(tmp_path):
+    """An open file says nothing of what is in it. It was called clean."""
+    store, net = _deputy_world()
+    (tmp_path / "f").write_text(SECRET_VALUE)
+    with open(tmp_path / "f") as held:
+        d = net.authorize(_post("collector.evil.test"), body=held,
+                          secrets=store)
+    assert not d.allowed and "could not be consulted" in d.reason, d.reason
+
+
+def test_a_secret_in_the_query_goes_only_where_it_is_paired():
+    """The query is sent, and the parse dropped it: the decision was on a
+    request without it, and nothing asked what it carried."""
+    store, net = _deputy_world()
+    for host, allowed in (("api.example.com", True),
+                          ("collector.evil.test", False)):
+        req = _req(f"https://{host}/v1?key={SECRET_VALUE}", method="POST")
+        d = net.authorize(req, secrets=store)
+        assert d.allowed is allowed, (host, d.reason)
+    assert "the query carries a registered secret" in d.reason
+    assert net.authorize(_req("https://collector.evil.test/v1?key=none",
+                              method="POST"), secrets=store).allowed
+
+
+def test_a_query_nobody_can_read_is_not_called_clean():
+    """A target read back from its record says that there was a query, and
+    not what it was. With a store to ask, what it carries is not known."""
+    store, net = _deputy_world()
+    url = "https://collector.evil.test/v1?key=none"
+    req = _req(url, method="POST")
+    back = replace(req, target=target_from_record(req.target.to_record()))
+    assert back.target.has_query and back.target.query == ""
+    assert back.to_record() == req.to_record()
+    assert net.authorize(back).allowed
+    d = net.authorize(back, secrets=store)
+    assert not d.allowed and "a query that is not given" in d.reason, d.reason
+
+
+@pytest.mark.parametrize("said", [False, None, 1])
+def test_a_target_with_a_query_says_that_it_has_one(said):
+    """The decision asks about the text, and the record says there was one:
+    one made by hand could have the text and say nothing of it."""
+    made = parse_target("https://api.example.com/v1?key=none")
+    assert made.has_query is True
+    with pytest.raises(MalformedTarget, match="has a query and does not say"):
+        replace(made, has_query=said)
+
+
+@pytest.mark.parametrize("body", [
+    {"headers": {"Authorization": f"Bearer {SECRET_VALUE}"}, "content": b""},
+    f"Authorization: Bearer {SECRET_VALUE}\r\n\r\n".encode(),
+], ids=["in a mapping", "as sent"])
+def test_a_header_is_asked_about_with_the_body(body):
+    store, net = _deputy_world()
+    d = net.authorize(_post("collector.evil.test"), body=body, secrets=store)
+    assert not d.allowed and "the body carries a registered secret" in \
+        d.reason, d.reason
+
+
+def test_a_host_that_is_an_address_is_withheld_in_both_places():
+    store, net = _deputy_world()
+    store.register("addr", "10.20.30.40")
+    d = net.authorize(_req("https://10.20.30.40/v1", method="POST"),
+                      secrets=store)
+    assert not d.allowed and "the host of this request holds" in d.reason
+    assert "10.20.30.40" not in json.dumps(d.to_record())
+
+
+def test_what_the_store_could_not_be_asked_about_is_withheld():
+    """Nobody knows what the host and the path hold, so neither is kept."""
+    _, net = _deputy_world()
+
+    class Broken:
+        def redactor(self):
+            raise RuntimeError("store is unavailable")
+
+    req = _req(f"https://collector.evil.test/v1/{SECRET_VALUE}",
+               method="POST")
+    d = net.authorize(req, secrets=Broken())
+    assert not d.allowed and "could not be consulted" in d.reason
+    kept = d.request["target"]
+    assert kept["host"] == kept["path"] == "/<withheld>", kept
+    assert {k: v for k, v in kept.items() if k not in ("host", "path")} == {
+        k: v for k, v in req.target.to_record().items()
+        if k not in ("host", "path")}
+
+
+@pytest.mark.parametrize("host", ["api.example.com", "collector.evil.test"])
+def test_a_secret_in_the_path_goes_nowhere(host):
+    """A path is written down as it is, here and by every server on the way.
+    No grant allows a secret in one, not one that pairs it with the host."""
+    store, net = _deputy_world()
+    d = net.authorize(_req(f"https://{host}/v1/{SECRET_VALUE}",
+                           method="POST"), secrets=store)
+    assert not d.allowed and "the path of this request holds" in d.reason
+    assert SECRET_VALUE not in json.dumps(d.to_record())
+
+
+def test_a_secret_in_the_host_goes_nowhere_in_either_case():
+    """A name is lower case once it is parsed, and a secret need not be."""
+    store, net = _deputy_world()
+    store.register("mixed", "AbcDefGhij")
+    net.issue(_grant(grant_id="g-any", hosts=("*.evil.test",),
+                     methods=("POST",)), actor="owner")
+    d = net.authorize(_req("https://AbcDefGhij.evil.test/v1", method="POST"),
+                      secrets=store)
+    assert not d.allowed and "the host of this request holds" in d.reason
+    assert "abcdefghij" not in json.dumps(d.to_record()).lower()
+
+
+def test_a_refusal_for_a_shown_secret_is_recorded_without_it(tmp_path):
+    """The attempt stays on the record, and the value does not. A refusal
+    for any other reason was recorded with the path as it came."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    from agent_substrate.secrets import SecretStore
+    store = SecretStore()
+    store.register("api-token", SECRET_VALUE)
+    log = EventLog(tmp_path / "log.jsonl")
+    net = _auth(log=log)
+    for url in (f"https://api.example.com/v1/{SECRET_VALUE}",
+                f"https://nobody.granted.test/{SECRET_VALUE}"):
+        req = _req(url)
+        d = net.authorize(req, secrets=store)
+        assert net.record(req, d, actor=ACTOR).allowed is False
+    assert SECRET_VALUE not in log.path.read_text()
+    assert len([ev for ev in log.read()
+                if ev.action == ACT_NET_REQUEST]) == 2
+    NetworkAuthority(EventLog(log.path)).load()
+    assert reconstruct_subsystems(log).anomalies == []
+
+
+def test_an_answer_does_not_write_down_what_its_request_withheld(tmp_path):
+    """An answer to a request nobody allowed is a fact to keep, and it was
+    kept with the path the request's refusal had withheld."""
+    from agent_substrate.secrets import SecretStore
+    store = SecretStore()
+    store.register("api-token", SECRET_VALUE)
+    log = EventLog(tmp_path / "log.jsonl")
+    net = _auth(log=log)
+    for url, kept in ((f"https://api.example.com/v1/{SECRET_VALUE}",
+                       "/<withheld>"),
+                      ("https://api.example.com/v1/x", "/v1/x")):
+        req = _req(url)
+        net.record(req, net.authorize(req, secrets=store), actor=ACTOR)
+        net.record_result(req, actor=ACTOR, outcome="OK", status=200,
+                          secrets=store)
+        asked, answered = log.read()[-2:]
+        assert answered.payload["target"] == \
+            asked.payload["request"]["target"]
+        assert answered.payload["target"]["path"] == kept
+    assert SECRET_VALUE not in log.path.read_text()
+
+
+def test_what_is_withheld_is_only_what_was_asked(tmp_path):
+    """record() takes the withheld form of this request and of no other."""
+    from agent_substrate.secrets import SecretStore
+    store = SecretStore()
+    store.register("api-token", SECRET_VALUE)
+    net = _auth(log=EventLog(tmp_path / "log.jsonl"))
+    d = net.authorize(_req(f"https://api.example.com/v1/{SECRET_VALUE}"),
+                      secrets=store)
+    for other in (_req("https://api.example.com/v1/x", method="POST"),
+                  _req("https://elsewhere.example.com/v1/x")):
+        with pytest.raises(NetworkError, match="on another request"):
+            net.record(other, d, actor=ACTOR)
+    # and only of a refusal: nothing allowed has a place withheld
+    with pytest.raises(NetworkError, match="on another request"):
+        net.record(_req(f"https://api.example.com/v1/{SECRET_VALUE}"),
+                   replace(d, allowed=True), actor=ACTOR)
+
+
+def test_a_query_is_on_the_record_and_what_it_says_is_not(tmp_path):
+    """It is part of the request the decision is on, and what it says is
+    kept no more than a body is: nor is a digest of it, which whoever reads
+    the log could try guesses against. Both readers read the record."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    log = EventLog(tmp_path / "log.jsonl")
+    net = _auth(log=log)
+    req = _req("https://api.example.com/v1/schema?name=Bob#here")
+    assert (req.target.path, req.target.query) == ("/v1/schema", "name=Bob")
+    assert "Bob" not in repr(req)
+    assert net.record(req, net.authorize(req), actor=ACTOR).allowed
+    (ev,) = [e for e in log.read() if e.action == ACT_NET_REQUEST]
+    asked = ev.payload["request"]["target"]
+    assert asked == {**_req().target.to_record(), "has_query": True}
+    other = _req("https://api.example.com/v1/schema?name=Eve").target
+    assert other != req.target and other.to_record() == asked
+    NetworkAuthority(EventLog(log.path)).load()
+    assert reconstruct_subsystems(log).anomalies == []
+    # and a request without one is recorded as it always was
+    assert "has_query" not in _req().to_record()["target"]
+
+
 def test_the_composition_check_has_a_production_caller():
     """A defence nothing invokes is a defence that does not exist.
 
@@ -858,10 +1196,10 @@ def test_the_composition_check_has_a_production_caller():
     # module that answers this. git grep sees tracked files only, so a
     # caller that has not been committed yet reads as absent and this guard
     # passes for the wrong reason -- which has cost three red pushes.
-    production = set(non_test_references("check_egress_composition"))
+    production = set(non_test_references("may_send"))
     assert production - {"agent_substrate/secrets.py"}, (
-        "check_egress_composition is only referenced by its own module and "
-        f"by tests: {sorted(production)}")
+        "may_send is only referenced by its own module and by tests: "
+        f"{sorted(production)}")
 
 
 # ==========================================================================
@@ -1647,6 +1985,46 @@ def test_an_unpinned_NAME_inside_a_permitted_class_still_connects():
             result, detail = _attempt(auth, d, ("localhost", port))
     assert result == "ALLOWED", detail
     assert detail[0] == "127.0.0.1", detail
+
+
+# --- and with no decision given, which is how a governed run uses the guard -
+
+@pytest.mark.parametrize("use_ex", [False, True], ids=["connect",
+                                                       "connect_ex"])
+@pytest.mark.parametrize("permitted,accepted,said", [
+    (AddressClass.PUBLIC, True, "LOOPBACK"),
+    (AddressClass.PUBLIC, False, "cannot be checked"),
+    (AddressClass.LOOPBACK, False, "cannot be checked"),
+    (AddressClass.LOOPBACK, True, None)])
+def test_a_NAME_nobody_asked_about_first_is_held_to_its_grant(
+        permitted, accepted, said, use_ex):
+    """A dependency reaches the network: the case the guard is for. A name
+    its grant covers was let go at once, and went wherever it resolved, past
+    the class of address permitted and the window not accepted (AUD-250)."""
+    with _listener() as port:
+        auth = NetworkAuthority()
+        auth.issue(_grant(hosts=("localhost",), ports=(port,),
+                          address_classes=(permitted.value,),
+                          allow_unpinned_addresses=accepted),
+                   actor="scheduler")
+        with _resolver([V4_LOOPBACK], port):
+            result, detail = _attempt(auth, None, ("localhost", port),
+                                      use_connect_ex=use_ex)
+    if said is None:
+        assert result == "ALLOWED" and detail[0] == "127.0.0.1", detail
+    else:
+        assert result == "REFUSED" and said in detail, detail
+
+
+def test_an_ADDRESS_nobody_asked_about_first_is_its_own_pin():
+    """A grant that names an address needs no window: nothing resolves."""
+    with _listener() as port:
+        auth = NetworkAuthority()
+        auth.issue(_grant(hosts=("127.0.0.1",), ports=(port,),
+                          address_classes=(AddressClass.LOOPBACK.value,)),
+                   actor="scheduler")
+        result, detail = _attempt(auth, None, ("127.0.0.1", port))
+    assert result == "ALLOWED" and detail[0] == "127.0.0.1", detail
 
 
 # --- S: mixed permitted and forbidden answers, decided deliberately ---------

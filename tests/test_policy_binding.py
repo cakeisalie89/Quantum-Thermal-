@@ -250,7 +250,9 @@ def test_control_a_promotion_under_the_owners_policy_in_force(bound):
 def test_a_promotion_under_an_unpublished_policy_is_refused(bound, pid, why):
     _, s = bound
     _verified(s, "r1")
-    with pytest.raises(StoreError, match=why):
+    # Here and below, in the writer's own words: the store's reader, asked
+    # next, speaks of a record at a position the log does not have.
+    with pytest.raises(StoreError, match="^r1 -> PROMOTED: .*" + why):
         _promote(s, "r1", pid)
 
 
@@ -260,7 +262,8 @@ def test_a_promotion_under_a_policy_its_promoter_published_is_refused(bound):
     log, s = bound
     PolicyStore(log).load().publish(_doc("carols-own"), actor="carol")
     _verified(s, "r1")
-    with pytest.raises(StoreError, match="not a policy authority"):
+    with pytest.raises(StoreError,
+                       match="^r1 -> PROMOTED: .*not a policy authority"):
         _promote(s, "r1", "carols-own")
 
 
@@ -271,7 +274,8 @@ def test_a_promotion_after_the_policy_is_withdrawn_is_refused(bound):
     _verified(s, "r1")
     PolicyStore(log).load().withdraw("promote", actor="owner",
                                      reason="revoked")
-    with pytest.raises(StoreError, match="withdrawn at seq"):
+    with pytest.raises(StoreError,
+                       match="^r1 -> PROMOTED: .*withdrawn at seq"):
         _promote(s, "r1")
     # Not retroactive: what was promoted while the policy stood, stands.
     again = AuthorityStore(log).load()
@@ -287,7 +291,7 @@ def test_a_promotion_after_the_policy_expired_is_refused(tmp_path):
     s.bind_policies(actor="owner", publishers=("owner",))
     _verified(s, "r1")
     time.sleep(0.3)
-    with pytest.raises(StoreError, match="expired"):
+    with pytest.raises(StoreError, match="^r1 -> PROMOTED: .*expired"):
         _promote(s, "r1")
 
 
@@ -296,7 +300,8 @@ def test_the_cited_policy_is_held_too(bound):
     policy while citing an unpublished one is refused, not split."""
     _, s = bound
     _verified(s, "r1")
-    with pytest.raises(StoreError, match="'other' was not published"):
+    with pytest.raises(StoreError,
+                       match="^r1 -> PROMOTED: .*'other' was not published"):
         s.transition(record_id="r1", dst=State.PROMOTED, actor="carol",
                      role=Role.PROMOTER, evidence={"policy_id": "other"},
                      policy_id="promote")
@@ -369,7 +374,8 @@ def test_a_promotion_under_a_version_an_outsider_published_is_refused(bound):
     log, s = bound
     _verified(s, "r1")
     _publish_as(log, "mallory", 2)
-    with pytest.raises(StoreError, match="'mallory'.*not a policy authority"):
+    with pytest.raises(StoreError, match="^r1 -> PROMOTED: .*'mallory'.*"
+                       "not a policy authority"):
         _promote(AuthorityStore(log).load(), "r1")
     _forge_promotion(log, "promote")
     with pytest.raises(StoreError, match="not a policy authority"):
@@ -423,7 +429,7 @@ def test_the_binding_survives_a_checkpoint(bound, tmp_path):
     restored = AuthorityStore.load_from(log, cps, blobs=blobs,
                                         require_checkpoint=True)
     assert restored.policy_binding == s.policy_binding
-    with pytest.raises(StoreError, match="withdrawn"):
+    with pytest.raises(StoreError, match="^r1 -> PROMOTED: .*withdrawn"):
         _promote(restored, "r1")
 
 
@@ -432,7 +438,7 @@ def test_unpublished_is_refused_even_before_any_policy_exists(tmp_path):
     s = AuthorityStore(log).load()
     s.bind_policies(actor="owner", publishers=("owner",))
     _verified(s, "r1")
-    with pytest.raises(StoreError, match="not published"):
+    with pytest.raises(StoreError, match="^r1 -> PROMOTED: .*not published"):
         _promote(s, "r1")
     with pytest.raises(UnknownPolicy):
         PolicyStore(log).load().in_force("promote")

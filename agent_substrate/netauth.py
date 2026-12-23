@@ -21,12 +21,16 @@ policy layer (enforced by this module)
     does not route through it is not -- this layer binds cooperating code.
 
 process layer (enforced by this module, within its limits)
-    :func:`socket_guard` replaces ``socket.socket.connect`` for the duration
-    of a block, so a connection opened by a LIBRARY the caller never inspected
-    is checked too. This catches the realistic case -- a dependency that
-    phones home -- and does not catch a determined in-process attacker, who
-    can simply put the original method back. Said plainly because a guard that
-    is described as stronger than it is will be relied on as if it were.
+    :func:`socket_guard` replaces the methods of ``socket.socket`` that name
+    a destination, ``connect``, ``connect_ex``, ``sendto`` and ``sendmsg``,
+    for the duration of a block, so a connection opened or a datagram sent by
+    a LIBRARY the caller never inspected is checked too. This catches the
+    realistic case -- a dependency that phones home -- and does not catch a
+    determined in-process attacker, who can simply put the original method
+    back. Nor does it see a library that opens its own sockets in C, a socket
+    that was connected before the block, or a look-up, which tells a resolver
+    the name. Said plainly because a guard that is described as stronger than
+    it is will be relied on as if it were.
 
 kernel layer (NOT provided)
     Network namespaces, seccomp and firewall rules are the only things that
@@ -51,6 +55,18 @@ name's characters, because a backslash inside it ends it for ``requests`` and
 not for ``urlsplit`` (AUD-206). A path that climbs once its escapes are
 decoded is under no prefix, because ``%2e%2e`` is ``..`` to most of what will
 read it (AUD-207).
+
+WHAT LEAVES IS ASKED ABOUT WHOLE
+
+A credential leaves in a URL as well as in a body. Given a secret store, the
+decision asks about the body and the query, which a secret grant can pair with
+the destination, and about the host and the path, which nothing can: both are
+written down as they are, in this log and by every server on the way. A query
+is sent and not written down: the record says that there was one. It has no
+digest of it either, for the reason :mod:`agent_substrate.secrets` writes none
+of a value: whoever reads the log could try guesses against it. Headers are
+the caller's to put in the body it gives: a mapping of both is looked through.
+A caller that gives no store has asked none of this.
 
 PORTS AND SCHEMES ARE EXPLICIT
 
@@ -91,7 +107,6 @@ from pathlib import PurePosixPath
 # the permitted one. It is what makes the confused-deputy check a
 # boundary rather than a helper nobody calls.
 from . import actions
-from .secrets import check_egress_composition
 
 from .canonical import digest, is_digest
 from .events import DecidedWriter, projection_load
@@ -303,12 +318,27 @@ class Target:
     direction: Direction = Direction.EGRESS
     #: Set when the host is a literal IP rather than a name.
     literal_address: str | None = None
+    #: What the URL says after its '?'. It is sent, so it is asked about
+    #: like a body; and like a body it is not recorded, by digest or at all.
+    query: str = field(default="", repr=False)
+    #: Whether there was one, which is what the record says. A target read
+    #: back from its record has this and not the text.
+    has_query: bool = False
+
+    def __post_init__(self):
+        if self.query and self.has_query is not True:
+            raise MalformedTarget(
+                "a target has a query and does not say so, so the log would "
+                "have another request than the one asked about")
 
     def to_record(self) -> dict:
-        return {"scheme": self.scheme, "host": self.host, "port": self.port,
-                "path": self.path, "method": self.method,
-                "direction": self.direction.value,
-                "literal_address": self.literal_address}
+        rec = {"scheme": self.scheme, "host": self.host, "port": self.port,
+               "path": self.path, "method": self.method,
+               "direction": self.direction.value,
+               "literal_address": self.literal_address}
+        if self.has_query:
+            rec["has_query"] = True
+        return rec
 
     @property
     def is_mutating(self) -> bool:
@@ -332,6 +362,10 @@ def parse_target(url: str, *, method: str = "GET") -> Target:
       * a non-integer or out-of-range port;
       * a scheme this module has no default port for and that was not given
         one explicitly.
+
+    A query is part of what is sent, and is kept: a decision that dropped it
+    was on another request than the one made. A fragment is not sent by any
+    client, and is dropped.
     """
     if not isinstance(url, str) or not url:
         raise MalformedTarget("target URL must be a non-empty str")
@@ -394,8 +428,16 @@ def parse_target(url: str, *, method: str = "GET") -> Target:
             "outside ASCII is written as the A-label it resolves by")
 
     path = parts.path or "/"
+    query = parts.query
     return Target(scheme=scheme, host=host.lower(), port=int(port), path=path,
-                  method=method, literal_address=literal)
+                  method=method, literal_address=literal, query=query,
+                  has_query=bool(query))
+
+
+#: The fields a target's record carries, and the one it carries when the URL
+#: had a query.
+_TARGET_FIELDS = frozenset({"scheme", "host", "port", "path", "method",
+                            "direction", "literal_address"})
 
 
 def target_from_record(rec) -> Target:
@@ -405,8 +447,8 @@ def target_from_record(rec) -> Target:
     parse writes: a host, a port or a path in a form :func:`parse_target`
     never gives is refused here rather than matched against a grant.
     """
-    if not isinstance(rec, dict) or set(rec) != set(
-            Target.__dataclass_fields__):
+    if not isinstance(rec, dict) or \
+            set(rec) - {"has_query"} != _TARGET_FIELDS:
         raise MalformedTarget("target record does not carry the fields a "
                               "target has")
     scheme, host, port, path = (rec["scheme"], rec["host"], rec["port"],
@@ -418,8 +460,9 @@ def target_from_record(rec) -> Target:
     # make a URL at MAX_URL_LEN one the parse refuses.
     at = "" if DEFAULT_PORTS.get(scheme) == port else f":{port}"
     name = f"[{host}]" if ":" in host else host
-    target = parse_target(f"{scheme}://{name}{at}{path}",
-                          method=rec["method"])
+    target = replace(parse_target(f"{scheme}://{name}{at}{path}",
+                                  method=rec["method"]),
+                     has_query="has_query" in rec)
     if digest(target.to_record()) != digest(rec):
         raise MalformedTarget("target record is not in the form the parse "
                               "writes one in")
@@ -859,40 +902,102 @@ def grant_from_record(rec: dict) -> EgressGrant:
         raise NetworkError(f"grant record missing {exc}") from exc
 
 
-def _refuse_secret_pairing(decision, body, secrets):
-    """None if the body may go to this destination, else a refusing decision.
+def _refuse_shown_secret(rec: dict, secrets) -> "NetworkDecision | None":
+    """None unless the host or the path holds a registered secret: then the
+    refusal, whatever grant there is. Both are written down as they are, in
+    this log and by every server on the way, so the refusal names the place,
+    and its request has the place withheld."""
+    if secrets is None:
+        return None
+    try:
+        redactor = secrets.redactor()
+        shown = [k for k in ("host", "path") if redactor.contains_secret(
+            rec["target"][k], any_case=k == "host")]
+    except Exception:                        # noqa: BLE001 - never a leak
+        # What it holds is not known, so neither is written down.
+        shown, why = ["host", "path"], _UNASKED
+    else:
+        why = (f"the {' and the '.join(shown)} of this request holds a "
+               "registered secret, which this log and every server on the "
+               "way would write down; no grant allows that")
+    if not shown:
+        return None
+    return NetworkDecision(False, why, request={
+        **rec, "target": _withhold(rec["target"], shown)})
+
+
+_UNASKED = ("the secret store could not be consulted about this request; "
+            "refusing rather than assuming it carries nothing")
+
+
+def _refuse_secret_pairing(decision, req, body, secrets):
+    """None if what this request sends may go to its destination, else a
+    refusing decision.
 
     Value-based, deliberately: the leak that matters is a credential under an
     innocent name, so this asks what the bytes ARE rather than what they are
-    called. A body carrying no registered secret is not this function's
-    business, and a store that was not supplied cannot be consulted.
+    called. The query is asked as the body is: a secret there left for a
+    host no grant pairs it with. Each secret found is asked about by itself,
+    and by whom it is sent (AUD-247): one grant over any secret, held by
+    anybody, let every secret go to the host it named. A request that carries
+    no registered secret is not this function's business, and a store that
+    was not supplied cannot be consulted.
     """
-    if body is None or secrets is None:
+    if secrets is None:
         return None
+    target = req.target
+    if target.has_query and not target.query:
+        return replace(decision, allowed=False, reason=(
+            "this request has a query that is not given, so nobody can say "
+            "what it carries; refusing rather than assuming it carries "
+            "nothing"))
     try:
-        carries = secrets.redactor().contains_secret(body)
+        redactor = secrets.redactor()
+        carried = {(place, sid) for place, sent in (
+            ("query", target.query), ("body", body)) if sent is not None
+            for sid in redactor.secrets_in(sent)}
+        loose = sorted((place, sid) for place, sid in carried
+                       if not secrets.may_send(
+                           sid, actor=req.actor, task_id=req.task_id,
+                           tool_id=req.tool_id, host=target.host))
     except Exception:                        # noqa: BLE001 - never a leak
         # A store that cannot answer must not turn into permission. It also
         # must not raise out of a function documented as total.
-        return replace(decision, allowed=False,
-                       reason=("the secret store could not be consulted "
-                               "about this body; refusing rather than "
-                               "assuming it carries nothing"))
-    if not carries:
+        return replace(decision, allowed=False, reason=_UNASKED)
+    if not loose:
         return None
-    host = decision.request.get("target", {}).get("host", "")
-    for g in sorted(secrets.grants_in_force(),
-                    key=lambda x: x.grant_id):
-        try:
-            check_egress_composition(g, decision)
-        except Exception:                    # noqa: BLE001 - try the next
-            continue
-        return None                          # one grant authorizes the pair
+    places = sorted({place for place, _sid in loose})
+    named = sorted({sid for _place, sid in loose})
     return replace(decision, allowed=False,
-                   reason=(f"the body carries a registered secret and no "
-                           f"secret grant names egress to {host!r}; holding "
-                           "a credential and holding egress are two grants, "
+                   reason=(f"the {' and the '.join(places)} carries a "
+                           f"registered secret and no secret grant lets "
+                           f"{req.actor!r} send {named} to {target.host!r} "
+                           "in this task, with this tool; holding a "
+                           "credential and holding egress are two grants, "
                            "and using one on the other is a third thing"))
+
+
+#: What stands in a refused request's record for a host or a path that is
+#: not written down. The refusal's reason says why.
+WITHHELD = "/<withheld>"
+
+
+def _withhold(target: dict, places) -> dict:
+    """The target's record without these of its host and its path. A host
+    that is an address is in the record twice."""
+    said = {**target, **{k: WITHHELD for k in places}}
+    if "host" in places:
+        said["literal_address"] = None
+    return said
+
+
+def _withheld(asked: dict, recorded: dict) -> bool:
+    """Whether ``recorded`` is ``asked`` with its host or its path withheld,
+    and nothing else changed."""
+    target = recorded.get("target")
+    return isinstance(target, dict) and {**asked, "target": _withhold(
+        asked["target"], [k for k in ("host", "path")
+                          if target.get(k) == WITHHELD])} == recorded
 
 
 @dataclass(frozen=True)
@@ -1515,11 +1620,16 @@ class NetworkAuthority(DecidedWriter):
 
         THE CONFUSED DEPUTY, CHECKED BY VALUE
         -------------------------------------
-        Pass ``body`` and a ``secrets`` store and the decision also asks
-        whether the bytes about to leave carry a credential this destination
-        may not receive. Neither grant is violated on its own -- that is what
-        makes the pairing the thing worth checking, and what makes checking
-        either half insufficient.
+        Pass a ``secrets`` store, and the ``body`` where there is one, and
+        the decision also asks whether what is about to leave carries a
+        credential this destination may not receive: the body, the query, and
+        the host and the path, which may carry none at all. A credential in
+        the first two may go where a secret grant over it, held by this
+        request's actor for its task and tool, names the host. What it is not
+        given it has not asked about, so headers go in ``body`` too, in a
+        mapping of both, or as they will be sent. Neither grant is
+        violated on its own -- that is what makes the pairing the thing worth
+        checking, and what makes checking either half insufficient.
 
         This is the BACKSTOP for the composed operation
         (:meth:`Secret.reveal_for`), and it is the stronger of the two
@@ -1543,6 +1653,9 @@ class NetworkAuthority(DecidedWriter):
         candidates = ([grant_id] if grant_id is not None
                       else sorted(self._grants))
         rec = req.to_record()
+        refusal = _refuse_shown_secret(rec, secrets)
+        if refusal is not None:
+            return refusal
         if not candidates:
             return NetworkDecision(
                 False, "no egress grant exists; the default is no network",
@@ -1594,7 +1707,8 @@ class NetworkAuthority(DecidedWriter):
                                   else MODE_PINNED),
                     service_id=svc.service_id if svc else None,
                     service_digest=svc.digest() if svc else None)
-                refusal = _refuse_secret_pairing(decision, body, secrets)
+                refusal = _refuse_secret_pairing(decision, req, body,
+                                                 secrets)
                 return refusal if refusal is not None else decision
             last = why
         return NetworkDecision(False, last, request=rec)
@@ -1702,7 +1816,14 @@ class NetworkAuthority(DecidedWriter):
 
         Records identity and destination, never payloads or headers: an audit
         trail that carries request bodies is a second copy of every secret the
-        request contained.
+        request contained. A host and a path are part of the destination, and
+        are recorded as they were asked for unless ``authorize`` was given a
+        secret store and found one there: then the refusal it returned has
+        them withheld, and that is what is written.
+
+        An allowed decision is made again here from the grants, under the
+        lock. What the body and the query carry is not asked again: this
+        method is not given the store.
 
         By whoever makes the request, about the request it is given: a record
         in another's name, or carrying the decision on another request, is
@@ -1712,7 +1833,9 @@ class NetworkAuthority(DecidedWriter):
             raise NetworkError(
                 f"{actor!r} may not record the egress request of "
                 f"{req.actor!r}; a request is recorded by whoever makes it")
-        if decision.request != req.to_record():
+        asked = req.to_record()
+        if decision.request != asked and not (
+                not decision.allowed and _withheld(asked, decision.request)):
             raise NetworkError(
                 "the decision given is on another request than the one it "
                 "would be recorded with")
@@ -1748,7 +1871,9 @@ class NetworkAuthority(DecidedWriter):
             recorded["decision"] = final
             return {"actor": actor, "action": ACT_NET_REQUEST,
                     "target": req.task_id,
-                    "payload": {"request": req.to_record(),
+                    # as the decision has it: a host or a path that holds a
+                    # secret is withheld there
+                    "payload": {"request": final.request,
                                 "decision": final.to_record(),
                                 # Lifted to the top level because the quota
                                 # projection reads them on every event, and
@@ -1766,7 +1891,8 @@ class NetworkAuthority(DecidedWriter):
 
     def record_result(self, req: NetworkRequest, *, actor: str,
                       outcome: str, status: int | None = None,
-                      response_digest: str | None = None) -> None:
+                      response_digest: str | None = None,
+                      secrets=None) -> None:
         """Record what happened, by classification rather than by content.
 
         Whether anybody allowed it is not asked: a response to egress nobody
@@ -1774,15 +1900,23 @@ class NetworkAuthority(DecidedWriter):
         it is. That the response is named by digest is asked. Its text was
         written where its digest belongs, which is content, and a record
         that reader refuses (AUD-229).
+
+        The destination is written here as it is in the request's record. So
+        give the store here as well: what a refusal withheld was otherwise
+        written down by the answer to it (AUD-235).
         """
         if response_digest is not None and not is_digest(response_digest):
             raise NetworkError(
                 "a response is recorded by its digest; what was given is not "
                 "one, and what it said is not kept here")
+        asked = req.to_record()
+        shown = _refuse_shown_secret(asked, secrets)
         self.log.append(
             actor=actor, action=ACT_NET_RESULT, target=req.task_id,
-            payload={"target": req.target.to_record(), "outcome": outcome,
-                     "status": status, "response_digest": response_digest})
+            payload={"target": (asked if shown is None
+                                else shown.request)["target"],
+                     "outcome": outcome, "status": status,
+                     "response_digest": response_digest})
 
 
 # ---- the process layer --------------------------------------------------
@@ -1805,7 +1939,8 @@ class GuardedConnection(NetworkDenied):
 @contextlib.contextmanager
 def socket_guard(authority: NetworkAuthority, *, actor: str, task_id: str,
                  tool_id: str, allowed: "NetworkDecision | None" = None):
-    """Refuse socket connections that no live grant permits, for a block.
+    """Refuse socket connections, and datagrams, that no live grant permits,
+    for a block.
 
     This is the layer that catches a DEPENDENCY reaching the network -- the
     realistic case, and the one a policy check at the call site cannot see. It
@@ -1821,8 +1956,10 @@ def socket_guard(authority: NetworkAuthority, *, actor: str, task_id: str,
     """
     original = socket.socket.connect
     original_ex = socket.socket.connect_ex
+    original_to = socket.socket.sendto
+    original_msg = socket.socket.sendmsg
 
-    def _check(sock, address):
+    def _realized(allowed, sock, address):
         """Return the address ``sock`` should actually connect to.
 
         Usually the one handed in. In the unpinned-name case it is the
@@ -1833,154 +1970,167 @@ def socket_guard(authority: NetworkAuthority, *, actor: str, task_id: str,
         and protocol have to survive the resolution too.
         """
         host, port = _address_parts(address)
-        if allowed is not None and allowed.allowed:
-            # A DESTINATION IS AN ADDRESS AND A PORT.
-            #
-            # Both branches below used to check the half of the destination
-            # they had a field for and return. The grant's ports ARE checked
-            # at the decision -- _covers refuses a target whose port the
-            # grant does not permit -- and then the one layer that sees the
-            # connection actually being made did not check them, so a grant
-            # for :443 permitted a connect to :22 on the same address, and
-            # to :6379, and to anything else.
-            #
-            # Checked once, here, ahead of both branches, because the
-            # port is the same question whether or not addresses are
-            # pinned. Putting it inside one of them is how the two came to
-            # disagree in the first place.
-            #
-            # The re-authorizing path further down does check the port --
-            # it rebuilds a request carrying the real one. But that path is
-            # reached only when there is NO authorizing decision, which is
-            # the dependency-reached-the-network case. Every connection made
-            # UNDER a decision, which is every connection this system means
-            # to make, skipped the check entirely.
-            # THE CONNECTION MUST REALIZE **THIS** DECISION.
-            #
-            # Not "must fall somewhere inside the parent grant". A decision
-            # used to carry the grant's SETS -- every permitted port, every
-            # pinned address -- so one issued for a.example.com:443 was
-            # spendable on :8443 and on any other pinned address, and in
-            # unpinned mode on an unrelated host entirely. A set on a
-            # decision is a bearer token for the grant.
-            #
-            # The port is the dimension a socket can always observe, so it is
-            # checked in both modes, against the ONE port authorized.
-            if port != allowed.authorized_port:
+        # A DESTINATION IS AN ADDRESS AND A PORT.
+        #
+        # Both branches below used to check the half of the destination
+        # they had a field for and return. The grant's ports ARE checked
+        # at the decision -- _covers refuses a target whose port the
+        # grant does not permit -- and then the one layer that sees the
+        # connection actually being made did not check them, so a grant
+        # for :443 permitted a connect to :22 on the same address, and
+        # to :6379, and to anything else.
+        #
+        # Checked once, here, ahead of both branches, because the
+        # port is the same question whether or not addresses are
+        # pinned. Putting it inside one of them is how the two came to
+        # disagree in the first place.
+        #
+        # The re-authorizing path further down does check the port --
+        # it rebuilds a request carrying the real one. But that path is
+        # reached only when there is NO authorizing decision, which is
+        # the dependency-reached-the-network case. Every connection made
+        # UNDER a decision, which is every connection this system means
+        # to make, skipped the check entirely.
+        # THE CONNECTION MUST REALIZE **THIS** DECISION.
+        #
+        # Not "must fall somewhere inside the parent grant". A decision
+        # used to carry the grant's SETS -- every permitted port, every
+        # pinned address -- so one issued for a.example.com:443 was
+        # spendable on :8443 and on any other pinned address, and in
+        # unpinned mode on an unrelated host entirely. A set on a
+        # decision is a bearer token for the grant.
+        #
+        # The port is the dimension a socket can always observe, so it is
+        # checked in both modes, against the ONE port authorized.
+        if port != allowed.authorized_port:
+            raise GuardedConnection(
+                f"connect to {host}:{port} does not realize this "
+                f"authorization, which was issued for "
+                f"{allowed.authorized_host}:{allowed.authorized_port}. "
+                "Another port inside the same grant is another operation, "
+                "and it needs its own decision")
+        if allowed.address_mode == MODE_PINNED:
+            # The one resolution this decision was issued for -- not the
+            # set the grant pinned. A re-resolution to a different
+            # address, even another the grant pins, is a fresh operation.
+            if host != allowed.authorized_address:
                 raise GuardedConnection(
-                    f"connect to {host}:{port} does not realize this "
-                    f"authorization, which was issued for "
-                    f"{allowed.authorized_host}:{allowed.authorized_port}. "
-                    "Another port inside the same grant is another operation, "
-                    "and it needs its own decision")
-            if allowed.address_mode == MODE_PINNED:
-                # The one resolution this decision was issued for -- not the
-                # set the grant pinned. A re-resolution to a different
-                # address, even another the grant pins, is a fresh operation.
-                if host != allowed.authorized_address:
-                    raise GuardedConnection(
-                        f"connect to {host}:{port} is not the address this "
-                        f"authorization resolved to "
-                        f"({allowed.authorized_address}); a name that "
-                        "resolves differently at connect time than at check "
-                        "time is the rebinding case, not a retry")
-                return address
-            # UNPINNED_ACCEPTED. What can still be checked, and what cannot.
-            #
-            # CAN: if the connect target is a NAME rather than an address, it
-            # is the same kind of thing the decision authorized and is
-            # compared directly. This is what stops "unpinned" becoming "any
-            # hostname on an allowed port" -- the waiver is about not knowing
-            # which ADDRESS a name resolves to, not about which name was
-            # asked for.
-            #
-            # CANNOT: an IP literal here, against a decision that authorized
-            # a name, is exactly the resolve-then-connect window the grant
-            # accepted. Checking WHICH permitted address it is would require
-            # resolving the name again, and a second resolution is a second
-            # answer. Its CLASS is a different question and is checked, both
-            # for a literal here and -- since P0-R11 -- for a name, by
-            # resolving once below and connecting to what that resolution
-            # chose.
-            #
-            # ALREADY CONSUMED, and not re-establishable from a bare socket
-            # call: actor, task, tool, scheme, method and path. They were
-            # checked by the authorization that produced this decision. The
-            # socket layer sees two numbers and a string; saying so is more
-            # useful than a check that pretends to cover them.
-            if _maybe_ip(host) is None and host != allowed.authorized_host:
-                raise GuardedConnection(
-                    f"connect to {host}:{port} names a different host than "
-                    f"this authorization, which was issued for "
-                    f"{allowed.authorized_host}. Waiving address pinning "
-                    "waives knowing which address a name resolves to; it does "
-                    "not waive which name was asked for")
-            g = authority._grants.get(allowed.grant_id)
-            # THE ADDRESS CLASS, CHECKED WHERE IT CAN BE ANSWERED.
-            #
-            # _covers classifies the resolved address when the request
-            # carries one. When it does not -- the normal case for a caller
-            # that authorizes a URL before resolving -- the class went
-            # unchecked, so a granted NAME that resolves to loopback or a
-            # private range reached it. This layer is holding the address the
-            # connection is actually going to, so it can answer the question
-            # the authorization could not.
-            if g is not None:
-                literal = _maybe_ip(host)
-                if literal is not None:
-                    try:
-                        cls = classify_address(literal)
-                    except ValueError:            # pragma: no cover - parsed
-                        cls = None
-                    if cls is not None and cls.value not in g.address_classes:
-                        raise GuardedConnection(
-                            f"connect to {host}:{port} is a {cls.value} "
-                            f"address and grant {allowed.grant_id!r} permits "
-                            f"{list(g.address_classes)}; a granted name that "
-                            "resolves inside the perimeter is the request "
-                            "this class check exists for")
-            if g is not None and not g.allow_unpinned_addresses:
-                raise GuardedConnection(
-                    f"connect to {host}:{port} cannot be checked: the grant "
-                    "pins no addresses and has not accepted the "
-                    "resolve-then-connect window. Pin addresses, or set "
-                    "allow_unpinned_addresses on the grant to say the "
-                    "deployment accepts it.")
-            if g is not None and _maybe_ip(host) is None:
-                # A NAME, UNPINNED. THE CLASS CHECK ABOVE DID NOT RUN.
-                #
-                # It is guarded by `literal is not None`, so it answers only
-                # for a connect target that was already an IP. The unpinned
-                # case is the one where the target is a name -- which is the
-                # case this whole branch exists for -- and there the class
-                # went unchecked entirely. A grant permitting PUBLIC only
-                # reached loopback through `localhost`, reproduced exactly
-                # that way.
-                #
-                # RESOLVING HERE DOES NOT OPEN A SECOND WINDOW; IT CLOSES
-                # ONE. The alternative is to resolve, classify, and then hand
-                # the NAME back to `original`, which resolves again and may
-                # get a different answer -- the rebinding case, created by
-                # the check meant to prevent it. So the permitted address
-                # this resolution chose is what gets connected to, and the
-                # name is not resolved twice.
-                #
-                # Host and SNI are set by the layer above from the URL it was
-                # given, not from what `connect` received, so substituting the
-                # verified address preserves them.
-                candidate, refusal = _select_candidate(
-                    _resolve_candidates(host, port, sock),
-                    g.address_classes, sock)
-                if candidate is None:
-                    raise GuardedConnection(
-                        f"connect to {host}:{port} {refusal} "
-                        f"(grant {allowed.grant_id!r})")
-                # The sockaddr whole, not its first element spliced into the
-                # caller's tuple: for IPv6 it carries the flowinfo and scope
-                # id the resolver chose, and a link-local address without its
-                # scope is not an address.
-                return candidate.sockaddr
+                    f"connect to {host}:{port} is not the address this "
+                    f"authorization resolved to "
+                    f"({allowed.authorized_address}); a name that "
+                    "resolves differently at connect time than at check "
+                    "time is the rebinding case, not a retry")
             return address
+        # UNPINNED_ACCEPTED. What can still be checked, and what cannot.
+        #
+        # CAN: if the connect target is a NAME rather than an address, it
+        # is the same kind of thing the decision authorized and is
+        # compared directly. This is what stops "unpinned" becoming "any
+        # hostname on an allowed port" -- the waiver is about not knowing
+        # which ADDRESS a name resolves to, not about which name was
+        # asked for.
+        #
+        # CANNOT: an IP literal here, against a decision that authorized
+        # a name, is exactly the resolve-then-connect window the grant
+        # accepted. Checking WHICH permitted address it is would require
+        # resolving the name again, and a second resolution is a second
+        # answer. Its CLASS is a different question and is checked, both
+        # for a literal here and -- since P0-R11 -- for a name, by
+        # resolving once below and connecting to what that resolution
+        # chose.
+        #
+        # ALREADY CONSUMED, and not re-establishable from a bare socket
+        # call: actor, task, tool, scheme, method and path. They were
+        # checked by the authorization that produced this decision. The
+        # socket layer sees two numbers and a string; saying so is more
+        # useful than a check that pretends to cover them.
+        if _maybe_ip(host) is None and host != allowed.authorized_host:
+            raise GuardedConnection(
+                f"connect to {host}:{port} names a different host than "
+                f"this authorization, which was issued for "
+                f"{allowed.authorized_host}. Waiving address pinning "
+                "waives knowing which address a name resolves to; it does "
+                "not waive which name was asked for")
+        g = authority._grants.get(allowed.grant_id)
+        # THE ADDRESS CLASS, CHECKED WHERE IT CAN BE ANSWERED.
+        #
+        # _covers classifies the resolved address when the request
+        # carries one. When it does not -- the normal case for a caller
+        # that authorizes a URL before resolving -- the class went
+        # unchecked, so a granted NAME that resolves to loopback or a
+        # private range reached it. This layer is holding the address the
+        # connection is actually going to, so it can answer the question
+        # the authorization could not.
+        if g is not None:
+            literal = _maybe_ip(host)
+            if literal is not None:
+                try:
+                    cls = classify_address(literal)
+                except ValueError:            # pragma: no cover - parsed
+                    cls = None
+                if cls is not None and cls.value not in g.address_classes:
+                    raise GuardedConnection(
+                        f"connect to {host}:{port} is a {cls.value} "
+                        f"address and grant {allowed.grant_id!r} permits "
+                        f"{list(g.address_classes)}; a granted name that "
+                        "resolves inside the perimeter is the request "
+                        "this class check exists for")
+        if g is not None and not g.allow_unpinned_addresses:
+            raise GuardedConnection(
+                f"connect to {host}:{port} cannot be checked: the grant "
+                "pins no addresses and has not accepted the "
+                "resolve-then-connect window. Pin addresses, or set "
+                "allow_unpinned_addresses on the grant to say the "
+                "deployment accepts it.")
+        if g is not None and _maybe_ip(host) is None:
+            # A NAME, UNPINNED. THE CLASS CHECK ABOVE DID NOT RUN.
+            #
+            # It is guarded by `literal is not None`, so it answers only
+            # for a connect target that was already an IP. The unpinned
+            # case is the one where the target is a name -- which is the
+            # case this whole branch exists for -- and there the class
+            # went unchecked entirely. A grant permitting PUBLIC only
+            # reached loopback through `localhost`, reproduced exactly
+            # that way.
+            #
+            # RESOLVING HERE DOES NOT OPEN A SECOND WINDOW; IT CLOSES
+            # ONE. The alternative is to resolve, classify, and then hand
+            # the NAME back to `original`, which resolves again and may
+            # get a different answer -- the rebinding case, created by
+            # the check meant to prevent it. So the permitted address
+            # this resolution chose is what gets connected to, and the
+            # name is not resolved twice.
+            #
+            # Host and SNI are set by the layer above from the URL it was
+            # given, not from what `connect` received, so substituting the
+            # verified address preserves them.
+            candidate, refusal = _select_candidate(
+                _resolve_candidates(host, port, sock),
+                g.address_classes, sock)
+            if candidate is None:
+                raise GuardedConnection(
+                    f"connect to {host}:{port} {refusal} "
+                    f"(grant {allowed.grant_id!r})")
+            # The sockaddr whole, not its first element spliced into the
+            # caller's tuple: for IPv6 it carries the flowinfo and scope
+            # id the resolver chose, and a link-local address without its
+            # scope is not an address.
+            return candidate.sockaddr
+        return address
+
+    def _check(sock, address):
+        """Where ``sock`` may connect, or a refusal. Under the decision that
+        was given, or under one made here from what a socket shows.
+
+        THE SECOND IS THE CASE THE GUARD IS FOR: a dependency reached the
+        network, and nobody asked first. Its connection was authorized and
+        let go at once. A name then went wherever it resolved: past the class
+        of address its grant permits, and through the window its grant had
+        not accepted (AUD-250). It is held to its decision as any other is.
+        """
+        if allowed is not None and allowed.allowed:
+            return _realized(allowed, sock, address)
+        host, port = _address_parts(address)
         req = NetworkRequest(
             actor=actor, task_id=task_id, tool_id=tool_id,
             target=Target(scheme="https", host=host, port=port, path="/",
@@ -1992,33 +2142,52 @@ def socket_guard(authority: NetworkAuthority, *, actor: str, task_id: str,
             raise GuardedConnection(
                 f"connect to {host}:{port} was not authorized: "
                 f"{decision.reason}")
-        return address
+        return _realized(decision, sock, address)
 
-    # ONE DECISION PATH, TWO ENTRY POINTS. `connect` and `connect_ex` differ
+    # ONE DECISION PATH, FOUR ENTRY POINTS. `connect` and `connect_ex` differ
     # only in how they report failure to their caller; they must not differ in
-    # what they permit. Both call the same `_check`, and a mutation attacks
-    # each separately so the two cannot drift apart silently.
+    # what they permit. All call the same `_check`, and a mutation attacks
+    # each separately so they cannot drift apart silently.
     def guarded_connect(self, address):
         return original(self, _check(self, address))
 
     def guarded_connect_ex(self, address):
         return original_ex(self, _check(self, address))
 
-    _install(guarded_connect, guarded_connect_ex)
+    # A DATAGRAM NEEDS NO CONNECTION, and a stream may open with its first
+    # bytes: these two name where they send. Telemetry often leaves so, and
+    # left with no grant at all (AUD-251). What names no address goes where
+    # its socket was connected.
+    def guarded_sendto(self, data, flags, address=None):
+        if address is None:                     # sendto(data, address)
+            return original_to(self, data, _check(self, flags))
+        return original_to(self, data, flags, _check(self, address))
+
+    def guarded_sendmsg(self, buffers, ancdata=(), flags=0, address=None):
+        if address is None:
+            return original_msg(self, buffers, ancdata, flags)
+        return original_msg(self, buffers, ancdata, flags,
+                            _check(self, address))
+
+    _install(guarded_connect, guarded_connect_ex, guarded_sendto,
+             guarded_sendmsg)
     try:
         yield
     finally:
-        _install(original, original_ex)
+        _install(original, original_ex, original_to, original_msg)
 
 
-def _install(connect, connect_ex) -> None:
+def _install(connect, connect_ex, sendto, sendmsg) -> None:
     # Replacing the class's methods IS the mechanism, so mypy's
-    # method-assign is ignored on these two lines and nowhere else; that
+    # method-assign is ignored on these four lines and nowhere else; that
     # the guard is installed, judges every connection, and is removed on
     # exit is what tests/test_agent_netauth.py proves (W26 attacks the
     # removal).
     socket.socket.connect = connect  # type: ignore[method-assign]
     socket.socket.connect_ex = connect_ex  # type: ignore[method-assign]
+    # And the two that send where they name, for the same reason (AUD-251).
+    socket.socket.sendto = sendto  # type: ignore[method-assign]
+    socket.socket.sendmsg = sendmsg  # type: ignore[method-assign]
 
 
 def _address_parts(address) -> tuple:

@@ -198,6 +198,29 @@ def test_an_anchored_catch_up_builds_one_view_for_what_it_folds(world):
     assert reader.origins.views_built - v0 == 1
 
 
+def test_a_live_admission_asks_one_view(world):
+    """The writer asks, its reader is asked about the record before it is
+    written (AUD-246), and then folds it: three questions, of one view."""
+    (a, chk) = world["a"]
+    g = _open(_copy("live"))
+    rid = "result-second-claim"
+    g.authority.create(
+        record_id=rid, kind="scientific_result", proposer=a.submitter,
+        evidence={"result_bundle": a.bundle_sha256,
+                  "run_identity": g.authority.get(
+                      a.record_id).evidence["run_identity"]},
+        policy_id="scientific_result.admission/1")
+    g.authority.transition(record_id=rid, dst=State.UNDER_REVIEW,
+                           actor="model-result-reviewer", role=Role.VERIFIER)
+    q0, v0 = g.origins.questions, g.origins.views_built
+    assert g.authority.transition(
+        record_id=rid, dst=State.VERIFIED, actor="model-result-reviewer",
+        role=Role.VERIFIER, evidence={
+            "verification_report": chk.report_sha256}).state is State.VERIFIED
+    assert g.origins.questions - q0 == 3
+    assert g.origins.views_built - v0 == 1
+
+
 # ---- reuse and the cascade --------------------------------------------------
 
 def test_reuse_asks_every_candidate_of_one_view(world):

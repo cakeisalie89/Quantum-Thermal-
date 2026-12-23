@@ -47,8 +47,43 @@ def test_every_requirement_row_is_present_or_recorded_as_retired():
         f"unexpected {sorted((ids | retired) - expected)}")
 
 
+@pytest.mark.parametrize("key", ["rows", "retired_rows"])
+def test_a_row_taken_out_is_noticed_by_the_tool(key, monkeypatch, capsys):
+    """By the tool, and not by a test of today's matrix alone."""
+    import copy
+    doc = copy.deepcopy(CM.load())
+    assert CM.lost_rows(doc) == []
+    gone = doc[key].pop(1)["id"]
+    assert CM.lost_rows(doc) == [f"{gone}: neither a row nor a retired one"]
+    monkeypatch.setattr(CM, "load", lambda: doc)
+    monkeypatch.setattr(sys, "argv", ["completion_matrix.py"])
+    assert CM.main() != 0
+    assert f"{gone}: neither a row nor a retired one" in capsys.readouterr().out
+    doc[key].append({"id": "R73"})
+    assert "R73: a row for no requirement this matrix has" in \
+        CM.lost_rows(doc)
+
+
+@pytest.mark.parametrize("field, there", [
+    ("fuzzing", "escalation"), ("differential", "agent.claim")])
+def test_a_row_that_says_none_of_what_there_is_is_noticed(
+        field, there, monkeypatch, capsys):
+    """The matrix is the account of what is done, and thirty-eight of its
+    fields said none of what had been done since. This rule finds 29 of them;
+    the rest name files of another package."""
+    import copy
+    doc = copy.deepcopy(CM.load())
+    assert CM.silent_rows(doc) == []
+    (row,) = [r for r in doc["rows"] if r["id"] == "R27"]
+    row[field] = "none"
+    said = f"R27: {field} says none, and there is {there!r} for a file it names"
+    assert CM.silent_rows(doc) == [said]
+    monkeypatch.setattr(CM, "load", lambda: doc)
+    monkeypatch.setattr(sys, "argv", ["completion_matrix.py"])
+    assert CM.main() != 0 and said in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("edit, needle", [
-    (lambda d: d["retired_rows"].pop(), "R21-R72"),
     (lambda d: d["retired_rows"][0].update(why="gone"), "no reason"),
     (lambda d: d["retired_rows"][0].update(last_present_at="HEAD"),
      "not a commit"),
@@ -65,12 +100,7 @@ def test_a_retirement_must_be_recorded_whole(edit, needle):
     doc = copy.deepcopy(CM.load())
     edit(doc)
     problems = CM.retired_problems(doc)
-    if needle == "R21-R72":
-        ids = {r["id"] for r in doc["rows"]} | {
-            r["id"] for r in doc["retired_rows"]}
-        assert ids != {f"R{n}" for n in range(21, 73)}
-    else:
-        assert any(needle in p for p in problems), problems
+    assert any(needle in p for p in problems), problems
 
 
 def test_no_row_claims_completion_without_mutation_coverage():
@@ -340,27 +370,18 @@ def test_a_mention_of_hypothesis_is_not_property_test_coverage(tmp_path):
     mention = tmp_path / "test_mentions_only.py"
     mention.write_text('"""Found by Hypothesis, tested by hand."""\n'
                        "def test_x():\n    assert True\n")
-    rel = mention.relative_to(CM.ROOT) if str(mention).startswith(
-        str(CM.ROOT)) else None
-    if rel is None:                       # tmp_path is outside the repo
-        body = mention.read_text().lower()
-        assert "hypothesis" in body
-        assert not any(m in body for m in
-                       ("@given", "from hypothesis import",
-                        "import hypothesis", "rulebasedstatemachine"))
-        return
-    problems = _problems(property_tests=[str(rel)])
-    assert any("contains no property-based testing" in p
-               for p in problems), problems
+
+    def said():
+        # ROOT / an absolute path is that path: the validator reads this file
+        return [p for p in _problems(property_tests=[str(mention)])
+                if "contains no property-based testing" in p]
+    assert said()
+    mention.write_text("from hypothesis import given\n")
+    assert not said(), "and the import is what it looks for"
 
 
 def test_the_property_claim_guard_still_accepts_real_usage():
     """And the tightened marker set must not refuse a genuine suite."""
-    assert not _problems(
-        property_tests=["tests/test_agent_machine_properties.py"])
-
-
-def test_the_property_claim_guard_accepts_a_real_property_suite():
     assert not _problems(
         property_tests=["tests/test_agent_machine_properties.py"])
 
@@ -644,9 +665,7 @@ def test_a_commit_this_clone_lacks_is_not_called_re_pinned():
 def test_none_is_an_honest_hosted_answer():
     """A row with no hosted coverage should say so, not be forced to invent."""
     for value in ("none", "n/a", ""):
-        row = _row(hosted_ci=value)
-        assert not [p for p in CM.validate({"rows": [row]})
-                if "run id" in p]
+        assert _problems(hosted_ci=value) == []
 
 
 # --- the boundary vocabulary must not become a completion loophole ---------

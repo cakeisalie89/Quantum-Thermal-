@@ -510,6 +510,8 @@ UNGUARDED = {
         "its own caller's argument",
     ("_inference_worker.py", "main"):
         "the gateway's own message, and a fixture",
+    ("_inference_worker.py", "_carries"):
+        "one string literal of the reply at a time, which nests nothing",
 }
 _CATCHES_IT = {"RecursionError", "RuntimeError", "Exception",
                "BaseException"}

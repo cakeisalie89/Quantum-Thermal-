@@ -25,7 +25,7 @@
       "path": "agent_substrate/memory.py",
       "find": "        if entry.author != actor:\n            raise MemoryError_(\n                f\"memory {memory_id!r} was written by {entry.author!r}; \"",
       "replace": "        if False:\n            raise MemoryError_(\n                f\"memory {memory_id!r} was written by {entry.author!r}; \"",
-      "rationale": "withdrawing someone else's statement becomes indistinguishable from withdrawing your own Anchor made specific when supersede() gained the same comparison: an anchor that matches two guards attacks whichever the harness reaches first, which is not a mutation, it is a coin toss."
+      "rationale": "whoever would retract another's note is refused in the words for any withdrawal, and not told that a retraction is the author's (the ledger's own reader refuses the record before it is written, AUD-229). The anchor was made specific when supersede() gained the same comparison: one that matches two guards attacks whichever the harness reaches first"
     },
     {
       "name": "Y4_stale_entries_stay_current",
@@ -130,7 +130,7 @@
       "path": "agent_substrate/context.py",
       "find": "        if summary_of is not None and not is_digest(summary_of):",
       "replace": "        if False:",
-      "rationale": "an assertion occupies a trusted slot with nothing to check it against"
+      "rationale": "a summary that names its source by no digest is refused for naming no source item, and not as an assertion in a trusted slot"
     },
     {
       "name": "X7_replacement_without_a_source_digest_accepted",
@@ -142,9 +142,30 @@
     {
       "name": "X8_secrets_may_enter_the_context",
       "path": "agent_substrate/context.py",
-      "find": "                if redactor.contains_secret(p.text):",
+      "find": "                if redactor.contains_secret(said):",
       "replace": "                if False:",
-      "rationale": "a credential is copied into whatever the model provider retains"
+      "rationale": "a credential is copied into whatever the model provider retains, and into the log with the name of its source"
+    },
+    {
+      "name": "X46_an_items_names_are_not_asked_about",
+      "path": "agent_substrate/context.py",
+      "find": "                 (p.item_id, p.source, p.text)) for p in self._pending]",
+      "replace": "                 (p.text,)) for p in self._pending]",
+      "rationale": "AUD-248. an item named by a URL with a credential in it, or come from one, takes the credential into the log with the manifest"
+    },
+    {
+      "name": "X47_a_contexts_own_terms_are_not_asked_about",
+      "path": "agent_substrate/context.py",
+      "find": "            held = [(\"its task, its purpose or its policy\", (\n                self.task_id, self.purpose, self.policy_identity,\n                self.policy_digest))] + [",
+      "replace": "            held = [",
+      "rationale": "AUD-248. a context's own task or purpose takes a credential into the log with the manifest"
+    },
+    {
+      "name": "X48_the_refusal_repeats_the_value",
+      "path": "agent_substrate/context.py",
+      "find": "                (redactor.text(f\"item {p.item_id!r}\"),",
+      "replace": "                (f\"item {p.item_id!r}\",",
+      "rationale": "AUD-248. an item named by a credential is refused in words that repeat it"
     },
     {
       "name": "X9_manifest_stores_the_prompt",
@@ -193,7 +214,7 @@
       "path": "agent_substrate/memory.py",
       "find": "            if dst in _AUTHORS_OWN and ev.actor != cur.author:",
       "replace": "            if False:",
-      "rationale": "withdrawing someone else's statement stops being a different act, making the write-path authorship check advisory Anchor repaired when the rule was widened from RETRACTED alone to both withdrawing statuses; M38 attacks the widening itself by narrowing it back."
+      "rationale": "withdrawing someone else's statement stops being a different act, making the write-path authorship check advisory. The anchor was repaired when the rule was widened from RETRACTED alone to both withdrawing statuses; M38 attacks the widening itself by narrowing it back"
     },
     {
       "name": "MC_active_becomes_reachable_again",
@@ -277,7 +298,7 @@
       "path": "agent_substrate/memory.py",
       "find": "        entry = self.get(old_id)\n        if entry.author != actor:",
       "replace": "        entry = self.get(old_id)\n        if False:",
-      "rationale": "the caller writes a record the reducer will refuse on the next load, so the store is unreadable rather than merely wrong"
+      "rationale": "whoever would supersede another's note is refused in the words for any withdrawal, and not told that a replacement is the author's (the ledger's own reader refuses the record before it is written, AUD-229)"
     },
     {
       "name": "M40_an_invalidation_cascade_requires_authorship",

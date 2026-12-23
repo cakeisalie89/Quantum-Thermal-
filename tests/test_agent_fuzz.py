@@ -21,6 +21,7 @@ be run again.
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib.util
 import json
 import sys
@@ -547,3 +548,41 @@ def test_an_unchecked_value_in_a_shared_target_is_a_finding(fuzz):
     found = fuzz.run_case("identity", unchecked, declared, b"{}")
     assert found is not None and found["kind"] == fuzz.CRASHED, found
     assert "TypeError" in found["detail"]
+
+
+# ---- what is reported as what --------------------------------------------
+
+def test_what_an_oracle_sees_accepted_is_reported_as_accepted(
+        fuzz, monkeypatch):
+    """The worst kind of finding was in the harness's account and never in
+    its reports: an oracle's word came out as a crash."""
+    from agent_substrate.secrets import Redactor
+    fn, declared, (seed,) = fuzz._targets()["redaction"]
+    assert fuzz.run_case("redaction", fn, declared, seed) is None
+    monkeypatch.setattr(Redactor, "walk", lambda self, obj: obj)
+    found = fuzz.run_case("redaction", fn, declared, seed)
+    assert found["kind"] == fuzz.ACCEPTED, found
+    assert "is still there" in found["detail"]
+
+
+def test_an_unchecked_value_in_a_sequence_is_a_finding(fuzz, monkeypatch):
+    """The sequence counted ValueError, KeyError and TypeError among the
+    moves the machines refuse. None is a refusal of theirs."""
+    from agent_substrate.scheduler import Scheduler
+
+    def unchecked(self, **kw):
+        raise KeyError("nobody looked")
+
+    monkeypatch.setattr(Scheduler, "enqueue", unchecked)
+    fn, declared, _seeds = fuzz._targets()["scheduler_sequence"]
+    found = fuzz.run_case("scheduler_sequence", fn, declared, bytes([0]))
+    assert found is not None, "a KeyError was taken for a refusal"
+    assert found["kind"] == fuzz.CRASHED and "KeyError" in found["detail"]
+
+
+def test_a_saved_finding_has_one_name(fuzz):
+    """It was the hash of a string, which each process salts for itself, so
+    one input saved twice was two regression cases."""
+    f = {"target": "url", "kind": fuzz.HUNG, "input_b64": "aGVsbG8="}
+    assert fuzz.corpus_name(f) == "url-hung-" + hashlib.sha256(
+        b"aGVsbG8=").hexdigest()[:8] + ".json"

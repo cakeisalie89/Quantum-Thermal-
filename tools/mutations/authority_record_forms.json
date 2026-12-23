@@ -80,28 +80,28 @@
       "path": "agent_substrate/store.py",
       "find": "        if not isinstance(record_id, str) or not record_id:\n            raise StoreError(\n                f\"a record id is a non-empty string",
       "replace": "        if False:\n            raise StoreError(\n                f\"a record id is a non-empty string",
-      "rationale": "AUD-185. create() writes a record named '', which its replay refuses"
+      "rationale": "AUD-185. a record named '' is refused as one the log cannot hold, and its caller is not told what a record id is (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "AF12_create_gives_any_kind",
       "path": "agent_substrate/store.py",
       "find": "        if not isinstance(kind, str) or not kind:\n            raise StoreError(\n                f\"{record_id!r}: a kind is",
       "replace": "        if False:\n            raise StoreError(\n                f\"{record_id!r}: a kind is",
-      "rationale": "AUD-185. create() writes a kind its replay refuses"
+      "rationale": "AUD-185. a kind that is a number is refused as a record the log cannot hold, and its caller is not told what a kind is (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "AF13_create_names_any_policy",
       "path": "agent_substrate/store.py",
       "find": "        _require_policy_id(policy_id, repr(record_id))\n        _require_key(idempotency_key)\n        depends_on = _record_ids(",
       "replace": "        _require_key(idempotency_key)\n        depends_on = _record_ids(",
-      "rationale": "AUD-185. create() writes the policy 5, which its replay refuses"
+      "rationale": "AUD-185. create() given the policy 5 is refused as a record the log cannot hold, and not for the policy it was given (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "AF14_create_takes_any_key",
       "path": "agent_substrate/store.py",
       "find": "        _require_key(idempotency_key)\n        depends_on = _record_ids(",
       "replace": "        depends_on = _record_ids(",
-      "rationale": "AUD-185. create() writes a key that is a number, and the snapshot then raises TypeError"
+      "rationale": "AUD-185. create() given a key that is a number is refused as a record the log cannot hold, and not for the key it was given (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "AF15_create_iterates_its_dependencies",
@@ -115,21 +115,21 @@
       "path": "agent_substrate/store.py",
       "find": "        # The form the replay reads (AUD-185).\n        _require_policy_id(policy_id, repr(record_id))\n",
       "replace": "        # The form the replay reads (AUD-185).\n",
-      "rationale": "AUD-185. transition() writes the policy 5, which its replay refuses"
+      "rationale": "AUD-185. transition() given the policy 5 is refused as a record the log cannot hold, and not for the policy it was given (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "AF17_transition_gives_any_reason",
       "path": "agent_substrate/store.py",
       "find": "        if stale_reason is not None and not isinstance(stale_reason, str):\n",
       "replace": "        if False:\n",
-      "rationale": "AUD-185. transition() writes a stale reason its replay refuses"
+      "rationale": "AUD-185. transition() given a stale reason that is a number is refused as a record the log cannot hold, and not for the reason it was given (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "AF18_transition_takes_any_key",
       "path": "agent_substrate/store.py",
       "find": "                f\"{type(stale_reason).__name__}\")\n        _require_key(idempotency_key)\n",
       "replace": "                f\"{type(stale_reason).__name__}\")\n",
-      "rationale": "AUD-185. transition() writes a key that is a number"
+      "rationale": "AUD-185. transition() given a key that is a number is refused as a record the log cannot hold, and not for the key it was given (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "AF19_add_dependency_iterates_its_dependencies",

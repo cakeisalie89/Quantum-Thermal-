@@ -846,11 +846,10 @@ class CapabilityLedger(DecidedWriter):
     def issuer_of(self, capability_id: str) -> str | None:
         """The actor whose record granted ``capability_id``.
 
-        Diagnostic, and deliberately not consulted by :meth:`CapabilitySet.
-        check`. Nothing here constrains WHO may issue a grant -- there is no
-        issuer authority in this build, and saying so is more useful than a
-        check that reads like one. What this does give an auditor is the
-        actor the grant is attributable to.
+        Diagnostic, and not consulted by :meth:`CapabilitySet.check`. Who MAY
+        issue is decided where the record is read: by the log's root issuer,
+        or by a holder delegating no more than it holds. What this gives an
+        auditor is the actor the grant is attributable to.
         """
         return self._issued_by.get(capability_id)
 

@@ -14693,3 +14693,311 @@ hosted runs have long been green.
 - container-verify stays red at the sixty-ninth pass's commit and at the
   seventy-fourth's until the owner runs it again, and at the second its limit
   is still 90 minutes.
+
+### Stage 5, seventy-sixth pass: what a decision did not ask: a secret in a request's address, whose it is, where a name resolves, and a datagram; and 86 files read whole that had been read in part (AUD-235 to AUD-251)
+
+Eighty-seven files were recorded as read in part. This pass read 86 of them
+whole and part of the last, the defect ledger. Each test was asked what it
+would still pass without, each specification whether its mutations fail for
+the reason they give, and each account whether it is still so. One test asked
+the egress check about a body alone, which led to the rest of what a request
+sends, and then to reading three modules once more for what their decisions do
+not ask. Seventeen findings: four P1, one P2 and twelve P3.
+
+Hosted CI at b09a222, the seventy-fifth pass's commit: all 44 check runs
+completed and passed by 21:54 on 22 December, every workflow run passing on
+its first attempt, read at 21:55. Gate I is met there. container-verify, which
+its own limit had ended at de82206 (AUD-234), took 61 minutes of the 210 it
+now has. Gate I is also met at 22b5f69, a808e18, 3fc6d58, 7ad82a5, 741e456,
+5b37c1a, d63d1e3, fc55ecd, 76b5e8f, 3a65b2c, c7c1851, 3257d16, f63b41e,
+7dcbb92, 2d979a6, 6222367, 3ee59a9, 56c2c97, 2bfcbe6, cd85346, 02c7966,
+396a907, b5d32f6, 2ab6f84, 6f9eeed, 86e6857, f03ff0f, 06da721, 961077d,
+9193716, 238e1aa, 4a64644, e7188c8, c83e264, 0620231, 66701fb, 8da72a5 and
+27e95ec. It is not met at de82206, at 7807fdc, or at b3f3568, the
+sixty-ninth's, whose container-verify Docker Hub refused twice.
+
+**AUD-235, fixed (P1).** Given a secret store, the egress decision refuses a
+body that carries a registered secret to a host no secret grant pairs it with.
+It asked nothing about the rest of the request. A secret in the path was
+allowed to any host a network grant covers, and the path was then written in
+the log. The parse dropped a query without a word, so the decision and the
+record were on another request than the one sent. The decision asks about the
+host and the path now, where no grant allows a secret, and about the query and
+the body, where one may. A refusal withholds the place that held it, in the
+decision, in the record and in the record of an answer. A query is part of the
+target. The record says that there was one, and has no digest of it, by which
+whoever reads the log could try guesses at a secret.
+
+**AUD-247, fixed (P1).** Where a body did carry a secret, one secret grant
+that named the host was enough. The check did not ask which secret the grant
+is over, whom it was given to, or whether it had expired. A grant for a public
+service's token let any other credential go to that service, in anybody's
+request. At b09a222 the same body went out under a grant over another secret,
+under one held by another actor, for another task or for another tool, under
+one that had expired, and under one that another process had revoked. Each
+secret found is named now, and each needs a grant over it, in force, held by
+whoever sends it, in that task and with that tool. Found by reading the change
+for AUD-235 once more.
+
+**AUD-250, fixed (P1).** The socket guard holds a connection to the decision
+it was given: the port, the name, the address the name resolves to and that
+address's class. Given none, it authorized the connection and let it go. Under
+a grant that names a host and permits public addresses alone, a name that
+resolves to loopback connected there. Every governed run uses the guard so,
+since it is there for what a dependency opens by itself. Such a connection is
+held to the decision made for it now. No governed run here holds an egress
+grant.
+
+**AUD-251, fixed (P1).** The guard replaced `connect`, and a datagram needs no
+connection. One sent inside it left, to any address, with no egress grant at
+all, and telemetry is often sent so. `sendto` and `sendmsg` go through the
+same decision now. What the guard does not see, its account names: a library
+that opens its own sockets in C, a socket connected before the block, and a
+look-up, which tells a resolver the name.
+
+**AUD-236, fixed (P2).** The redactor names the encodings it finds a secret
+in, and looked for what a few calls return. A secret with a slash in it was
+missed once Python's `quote` had encoded it. So was one in hex capitals, one
+percent-encoded in lower case, one in base64 after a user's name, as HTTP
+Basic has it, and any long one once the `base64` command had broken it into
+lines. A set, a byte array or a path that held one was called clean. The
+egress decision and the context builder decide by it. It looks for each
+character of a secret in every way it may be written now, walks what it was
+given down to the last value, and refuses by name what it cannot look into.
+That costs more: about 20 ms for each megabyte and each secret, and twice that
+for text in lines, where it took less than one.
+
+**AUD-246, fixed (P3).** AUD-229 had a ledger's own reader asked before a
+record is written, and named two writers that did not ask: the authority store
+and the proposal ingress. Both ask now. What is refused, or fails to be
+written, leaves nothing behind.
+
+**AUD-248, fixed (P3).** Two more places asked about one part of what they
+write. A context refuses a registered secret in an item's text, and its
+manifest, which goes into the log, also names the item's source, often a URL.
+The auditor gave a redactor each record's payload and wrote the actor and the
+target beside it as they were. Both are asked about whole.
+
+**AUD-249, fixed (P3).** The gateway says that a provider's credential never
+leaves the worker. A provider that repeats it is caught by its shape, and many
+have none: a reply with 32 hex digits in it was answered with OK and kept.
+Only the worker knows the value, and it asks its own reply now. Its live mode
+still refuses until the owner chooses a provider.
+
+**AUD-243, fixed (P3).** The fuzz harness calls malformed input taken as valid
+the worst finding there is, and could not report one: an oracle that saw it
+raised an error, reported as a crash. Its scheduler sequence counted a
+`KeyError` among the refusals. Neither had hidden a finding, since each kind
+fails the run.
+
+**AUD-242, fixed (P3).** Two isolation probes held when their tool said
+nothing, or failed by itself. A pass rests on what the tool reported now, or
+on the signal that ended it.
+
+**AUD-241, fixed (P3).** An exploration of no case was reported as agreeing
+with its model byte for byte: no case differed. It is refused.
+
+**AUD-237, fixed (P3).** Fifty-five mutations said more than their tests show.
+In 43 what fails first is something else, most often a second rule that
+refuses the same request in other words. Eleven took a refusal away by raising
+an error where it stood, so that any code at all would have been killed there.
+One, P26, was to let an obligation be discharged twice, and refused every
+discharge. They came from reading 29 more specifications, and from making each
+of the 187 mutations of the authority store and the ingress again to see what
+fails first. Each now gives the reason that is seen.
+
+**AUD-244, fixed (P3).** Twelve tests could not fail for what they are named
+for. Each subject was broken on purpose at b09a222: the twelve tests of that
+commit passed, and this pass's fail. The one that an explanation withholds
+credentials looked for a value no record held. The one that a campaign is
+reproducible compared two random generators of its own. The one that a
+context's text stays out of the log looked for a phrase no context has. Nine
+more tests took any refusal for the one they ask about, fifteen edits of the
+stack registry and twelve malformed profiles among them. The system was right
+in every case.
+
+**The accounts.** Several said what was not so, or no longer:
+
+- the stack page and the completion matrix named the finite elements and the
+  time step of the FEniCSx check's first design, which no commit held
+  (AUD-239);
+- the completion matrix said "none" in 38 places of what had been done since,
+  of which the pass before counted 28, and a requirement could be taken out of
+  it without its tool noticing (AUD-240);
+- the defect ledger listed as open ten findings whose hosted runs had long
+  been green, and two rows of its list named no state (AUD-238);
+- fourteen files held a comment or a note of code as it had been. The
+  executor's was read by people: it gave the address-space limit as the usual
+  cause of a `SIGKILL`, and that limit kills nothing (AUD-245).
+
+None of the results they speak of was wrong. What a tool or a test can hold of
+them, it holds now.
+
+**Before the tests.** Of the 39 test files this pass changes, 38 were run on
+the code as it stood at b09a222, on 22 December from 21:22 to 21:32 UTC. They
+failed 158, passed 2,642 and skipped 6. 156 of the failures are the defects:
+
+- 44 for a secret the redactor missed or did not look for (AUD-236);
+- 44 for a worker that passes its credential on (AUD-249), 40 of which ask a
+  function that is not there;
+- 15 for the rest of what a request sends (AUD-235) and 11 for whose secret a
+  grant is over (AUD-247);
+- 6 for a name nobody had asked about (AUD-250) and 7 for a datagram
+  (AUD-251);
+- 7 for a name in a manifest or beside a record (AUD-248) and 3 for a record
+  its ledger's reader was not asked about (AUD-246);
+- 6 for an exploration of no case (AUD-241), 4 for the completion matrix
+  (AUD-240), 3 for an isolation probe (AUD-242) and 3 for the fuzz harness
+  (AUD-243);
+- one each for the stack page (AUD-239), the defect ledger (AUD-238) and what
+  a run says killed its tool (AUD-245).
+
+The other two name the function that decides who may send a secret, which this
+pass moved. The tests of AUD-237 and AUD-244 pass there: the system was right.
+For AUD-244 each subject was broken at b09a222, and the tests of that commit
+did not notice. The 39th file, `tests/test_json_nesting.py`, gained one entry
+in a list the next day. Run there alone, it fails one test, because b09a222
+has no such parse, and passes 60.
+
+**Mutation runs.** Thirty-eight specifications were run whole on this pass's
+code, all but one on 22 December, four at a time, each in a checkout of its
+own whose tree was the same before and after: every one this pass changes. The
+last column says which of three states of the tree a run had. AUD-248 to
+AUD-251 came with the second. The five specifications they change ran on it,
+two of them in halves, and so did eight others. All 1,650 mutations were
+killed:
+
+| specification | killed | UTC | state |
+|---|---|---|---|
+| `agent_audit` | 43 of 43 | 21:52 to 22:06 | 2 |
+| `agent_checkpoint` | 86 of 86 | 20:53 to 21:08 | 1 |
+| `agent_cross_process` | 22 of 22 | 21:17 to 21:23 | 1 |
+| `agent_delegation` | 34 of 34 | 21:57 to 21:58 | 2 |
+| `agent_execution` | 67 of 67 | 20:22 to 20:39 | 1 |
+| `agent_idempotency` | 29 of 29 | 21:24 to 21:36 | 1 |
+| `agent_memory_context` | 100 of 100 | 21:42 to 21:57 | 2 |
+| `agent_netauth` | 86 of 86 | 21:52 to 21:57 | 2 |
+| `agent_policy` | 32 of 32 | 21:28 to 21:30 | 1 |
+| `agent_recovery` | 23 of 23 | 21:04 to 21:13 | 1 |
+| `agent_scheduler` | 79 of 79 | 21:08 to 21:24 | 1 |
+| `agent_second_reader` | 129 of 129 | 20:22 to 20:53 | 1 |
+| `agent_secrets` | 63 of 63 | 21:57 to 22:01 | 2 |
+| `agent_substrate` | 69 of 69 | 20:39 to 21:04 | 1 |
+| `agent_tasks` | 33 of 33 | 20:22 to 20:47 | 1 |
+| `authority_record_forms` | 27 of 27 | 21:26 to 21:28 | 1 |
+| `authority_result_rules` | 35 of 35 | 21:36 to 21:41 | 1 |
+| `checkpoint_recovery` | 10 of 10 | 21:48 to 21:50 | 1 |
+| `completion_matrix` | 27 of 27 | 21:30 to 21:32 | 1 |
+| `decided_appends` | 14 of 14 | 21:41 to 21:45 | 1 |
+| `formal` | 14 of 14 | 22:01 to 22:02 | 2 |
+| `fuzz_harness` | 13 of 13 | 20:47 to 21:06 | 1 |
+| `history_time` | 21 of 21 | 21:23 to 21:26 | 1 |
+| `inference_gateway` | 109 of 109 | 21:35 to 21:52 | 2 |
+| `isolation_contract` | 16 of 16 | 22:00 to 22:06 | 2 |
+| `json_nesting` | 35 of 35 | 02:04 to 02:06 | 3 |
+| `mutation_reach` | 10 of 10 | 21:57 to 21:57 | 2 |
+| `neural_authority` | 36 of 36 | 20:47 to 21:04 | 1 |
+| `neural_routing` | 15 of 15 | 21:18 to 21:31 | 1 |
+| `own_reader` | 22 of 22 | 21:04 to 21:18 | 1 |
+| `policy_binding` | 29 of 29 | 21:57 to 22:01 | 2 |
+| `proposal_ingress` | 116 of 116 | 21:06 to 21:17 | 1 |
+| `recorded_egress` | 44 of 44 | 21:29 to 21:32 | 1 |
+| `replay_origin_view` | 12 of 12 | 21:31 to 21:36 | 1 |
+| `role_authority` | 87 of 87 | 21:13 to 21:21 | 1 |
+| `scientific_authority_replay` | 40 of 40 | 20:34 to 20:47 | 1 |
+| `scientific_integrations` | 18 of 18 | 21:58 to 22:00 | 2 |
+| `stack_registry` | 5 of 5 | 21:35 to 21:35 | 1 |
+
+Every other mutation whose line lies in a function this pass changed, or
+anywhere in the authority store or the proposal ingress, was run too, with its
+own specification's suites: 45 in sixteen more specifications, all killed.
+
+The third state differs from the second by one entry in a list.
+`tests/test_json_nesting.py` asks that every JSON parse in the package catches
+nesting too deep for the parser, or is listed there with the reason it need
+not. The second state's new parse, of one string literal of a reply at a time,
+did neither, so that test failed, and the runner refused to begin the
+specification that rests on it. A string nests nothing. The list says so now,
+and the specification ran whole early on 23 December. After that one comment
+was added to `agent_substrate/netauth.py`, the reason that another test asks
+of an exception to the type check, and records changed.
+
+**Survivors.** Fifteen mutations had survived when they were first made on
+this pass's code. Thirteen take away a check the store's own writers make, and
+survived because its reader is asked first now and refuses the same record
+(AUD-246). N35 survived for the same cause in the scheduler, whose reader has
+been asked since AUD-229. Their tests ask for the writer's own words now. S42
+survived because white space has a pattern of its own now, but for a value too
+short to be known without it, which no test held. One does.
+
+Every mutation this pass adds or changes, and each of the 187 of the store and
+the ingress, was made again alone and its first failure read against its
+stated reason.
+
+What failed first under each was recorded in these runs. For one, V18, it was
+a test's clean-up, which has nothing to do with the change and fails now and
+then. Made again alone, V18 fails the test it has. No other first failure was
+a clean-up's. The next pass mends that test.
+
+**Read.** Eighty-six files are read whole now that had been read in part: 36
+test files, each asked what it would still pass without; 29 mutation
+specifications, each change and its reason beside the code it changes; and 21
+accounts, contracts, results and tools, among them the substrate's account,
+the completion matrix's 49 rows, the fuzz harness and the isolation contract.
+They were read as the pass before had drafted them, and what that pass changed
+in them afterwards as a diff. Of the defect ledger, lines 9,733 to 12,621 were
+read whole, which are its newest 36 records, and in the rest every statement
+of what is open. It is the one file of the pull request that is still read in
+part.
+
+**What is not established.**
+
+- All was read by one reader. The egress authority, the secret store and the
+  capability ledger were read whole a second time, for what their decisions do
+  not ask, which is what found AUD-247, AUD-250 and AUD-251. No other module
+  had had that reading when this pass's code was done. What it has found since
+  is below, and the next pass goes on with it.
+- A mutation's reason was compared with its first failure for every mutation
+  of the store and the ingress, where fifteen of 187 needed another, and
+  elsewhere only where the text was in doubt. More of the others likely say
+  too much, and a later pass makes them all again.
+- The defect ledger is 683,734 bytes. Its last 36 records were read whole, and
+  the rest by the statements in them that say what is open.
+- The egress decision is mediation: it answers a component that asks. No code
+  here makes a network request through it, and a component that builds its own
+  socket never reaches it.
+- A tool that runs confined still has three ways to a process of the host,
+  which neither its network namespace nor Landlock covers. It connected to a
+  Unix socket that is a file, where the file's permissions let it. It read and
+  wrote a host process's System V shared memory. It read a key in the kernel
+  keyring of the process that started it, though the isolation contract says
+  that a caller's credentials are not inherited. Each was measured on 22
+  December, when this pass's code was done, and closing them is the next
+  pass's first work.
+- A tool may write more than its grant was asked about. A declared output lies
+  where an input puts it, and the tool is given the whole directory the input
+  names. Under a grant over another directory, a tool turned an earlier run's
+  verdict there, and the run had no undeclared write. In its own scope a file
+  rewritten at its old length, with its time set back, is not noticed either.
+  Both were measured the same day, and are the next pass's too.
+- The task queue does not ask whose a task is. Any submitter may cancel or
+  reject a task that another submitted, and any worker may end a run that
+  another holds the lease of. The scheduler's replay does not ask the policy
+  again whether a job could be cancelled. No replay compares the reason or the
+  version a policy decision was recorded with, and the memory ledger's takes
+  an entry larger than the ledger writes. These too were found that day, and
+  are the next pass's.
+- The scheduler's replay asks less than its dispatch does: a history can end a
+  job's wait early, or hand out work whose dependencies are not done. Two
+  schedulers can each hand out the last free slot. Both are the next pass's.
+- Who may take a decision away is not always asked. Under a role registry, a
+  principal holding no role can make a promoted record rest on one that is not
+  canonical, which takes it out of the canonical set, and can say, once for a
+  history, whose policies promote on it. A witness listed under two names in a
+  trust root is a quorum of two, and so is one agent's claim in the agent
+  directory. These were found late the same day, and are the pass's after the
+  next.
+- The redactor finds the forms it names. A secret that was hashed, encrypted,
+  compressed or cut in two is not found.
+- container-verify stays red at the sixty-ninth pass's commit and at the
+  seventy-fourth's until the owner runs it again.

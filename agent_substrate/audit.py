@@ -1075,26 +1075,31 @@ class AuditIndex:
         cited would be a second history, and the one on disk is the one with
         a hash chain.
 
-        Redacted on the way out, through the same coarse net the rest of
-        this module uses. That net is the SECOND line of defence and is
-        stated as such: the executor builds the child's environment rather
-        than inheriting it, and raw tool output never enters the log, so a
-        secret should not be there to redact. This runs anyway, because the
-        cost of being wrong about that is a credential in a collector.
+        Redacted on the way out, through the same coarse net the rest of this
+        module uses, and then, record by record and not its payload alone,
+        through ``redactor`` where one is given (AUD-248): it knows values,
+        and a target or an actor can hold one. The net is the SECOND line of
+        defence and is stated as such: the executor builds the child's
+        environment rather than inheriting it, and raw tool output never
+        enters the log, so a secret should not be there to redact. This runs
+        anyway, because the cost of being wrong about that is a credential in
+        a collector.
         """
         write = getattr(sink, "write", None)
         if not callable(write):
             raise TypeError(
                 "a sink must have a write() method, got "
                 f"{type(sink).__name__}")
-        redact_fn = redactor if redactor is not None else redact
         count = 0
         for ev in self.events:
-            write(json.dumps({
+            record = {
                 "seq": ev.seq, "wall_time": ev.wall_time, "actor": ev.actor,
                 "action": ev.action, "target": ev.target,
-                "payload": redact_fn(ev.payload),
-            }, sort_keys=True, default=str) + "\n")
+                "payload": redact(ev.payload),
+            }
+            if redactor is not None:
+                record = redactor(record)
+            write(json.dumps(record, sort_keys=True, default=str) + "\n")
             count += 1
         flush = getattr(sink, "flush", None)
         if callable(flush):

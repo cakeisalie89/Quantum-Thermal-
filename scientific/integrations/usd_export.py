@@ -19,9 +19,10 @@ probe's unit, written into the stage as a string, is one
 DETERMINISTIC. Probes sorted by name, fixed formatting, no timestamps.
 
 VALIDATION. With ``usd-core`` installed (the ``viz`` extra), :func:`validate`
-opens the stage with ``pxr`` and checks the prim set, the unit metadata and
-the domain's extent against what was declared. Without it the validation is
-UNAVAILABLE -- reported, never assumed to have passed.
+opens the stage with ``pxr``, requires a default prim and a domain mesh of
+eight points, and reports the prims and the unit it read, which it is given
+nothing to compare with. Without it the validation is UNAVAILABLE -- reported,
+never assumed to have passed.
 """
 from __future__ import annotations
 
@@ -133,7 +134,8 @@ def usda_document(scene: Scene) -> str:
 
 
 def validate(document: str) -> dict:
-    """Open the stage with ``pxr`` and check it says what was declared."""
+    """Open the stage with ``pxr``: what it lacks, and the prims and the unit
+    it has."""
     try:
         from pxr import Sdf, Usd, UsdGeom
     except ImportError:

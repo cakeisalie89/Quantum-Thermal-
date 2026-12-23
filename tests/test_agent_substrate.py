@@ -35,7 +35,7 @@ from agent_substrate.invalidation import (  # noqa: E402
 )
 from agent_substrate.reconstruct import compare, reconstruct  # noqa: E402
 from agent_substrate.store import (  # noqa: E402
-    AuthorityStore, ConcurrencyError, StoreError,
+    AuthorityStore, ConcurrencyError, StoreError, UnknownRecord,
 )
 
 DIG = "b" * 64
@@ -1238,12 +1238,22 @@ def test_no_state_but_the_initial_one_may_be_asserted_at_creation(tmp_path,
 
 
 def test_the_forged_record_does_not_reach_canonical(tmp_path):
-    """Asserted as the OUTCOME, because canonical() is the function that
-    answers 'what does this system hold to be true'."""
+    """Asserted as the OUTCOME: canonical() answers 'what does this system
+    hold to be true'. A store that had read the history up to the record
+    refuses it and holds what it held, and the reader that reads on past a
+    record it refuses holds nothing by it either."""
     log = EventLog(tmp_path / "ev.jsonl")
+    store = AuthorityStore(log).load()
+    store.create(record_id="r1", kind="claim", proposer="alice")
     _forged_create(log, state="PROMOTED")
-    with pytest.raises(StoreError):
-        AuthorityStore(EventLog(tmp_path / "ev.jsonl")).load()
+    with pytest.raises(StoreError, match="created directly in PROMOTED"):
+        store.catch_up()
+    with pytest.raises(UnknownRecord):
+        store.get("forged")
+    assert store.canonical() == {}
+    recon = reconstruct(EventLog(tmp_path / "ev.jsonl"))
+    assert recon.canonical_ids() == ()
+    assert any("PROMOTED" in a for a in recon.anomalies), recon.anomalies
 
 
 def test_a_create_may_not_name_a_proposer_it_did_not_have(tmp_path):

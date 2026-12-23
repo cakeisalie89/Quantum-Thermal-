@@ -15,7 +15,8 @@ Not "it raised". Refusing is the correct behaviour and every target declares
 which exceptions ARE the refusal. A finding is:
 
   ACCEPTED   malformed input was accepted as valid -- the worst outcome, and
-             the one that turns a parser into an authority hole;
+             the one that turns a parser into an authority hole. Seen only
+             where a target has an oracle that knows better than the parser;
   CRASHED    an exception outside the declared set, which means the refusal
              happened by accident rather than by design, in a place nobody
              chose;
@@ -27,8 +28,9 @@ which exceptions ARE the refusal. A finding is:
 DETERMINISM
 
 The campaign is seeded and the seed is printed. A finding is reproducible
-from ``--seed``, and every finding is also written out as a standalone corpus
-file so the regression test does not depend on the fuzzer running again.
+from ``--seed``. With ``--save`` it is also written out as a standalone corpus
+file, named by its input, so the regression test does not depend on the fuzzer
+running again.
 
 BOUNDS
 
@@ -45,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import pathlib
@@ -74,6 +77,13 @@ HUNG = "HUNG"
 
 class Hung(Exception):
     """The target did not return inside its bound."""
+
+
+class Accepted(AssertionError):
+    """A target took as valid what it must refuse: its own oracle says so.
+
+    A target that only returns has said nothing, so nothing else can report
+    this kind. It was reported as a crash."""
 
 
 class _Deadline:
@@ -271,8 +281,8 @@ def _scheduler_sequence(data: bytes):
         # swallow the AssertionError the invariant below raises, and the
         # target would report success over a log nobody could replay --
         # which is the vacuous-verifier defect, inside the fuzzer.
-        refusals = (SchedulerError, StoreError, PolicyError, TransitionError,
-                    ValueError, KeyError, TypeError)
+        # The machines' own, and nothing a value nobody checked would raise.
+        refusals = (SchedulerError, StoreError, PolicyError, TransitionError)
         ops = data[:MAX_SEQUENCE_OPS]
         for i, byte in enumerate(ops):
             which = byte % 10
@@ -406,9 +416,13 @@ def _host_match(data: bytes):
 
 def _redactor(data: bytes):
     from agent_substrate.secrets import Redactor
+    held = "a-secret-value-long-enough"
     r = Redactor()
-    r.add("s1", "a-secret-value-long-enough")
-    return r.walk(data.decode("utf-8", "surrogateescape"))
+    r.add("s1", held)
+    out = r.walk(data.decode("utf-8", "surrogateescape"))
+    if held in out:
+        raise Accepted("the registered value is still there")
+    return out
 
 
 def _canonical(data: bytes):
@@ -518,8 +532,8 @@ def _attestation_file(data: bytes):
     for ev, att in zip(g["events"], g["genuine"]):
         if ev.seq not in report.refused and \
                 json.dumps(att, sort_keys=True) not in lines:
-            raise AssertionError(
-                f"ACCEPTED: seq {ev.seq} authenticated without its genuine "
+            raise Accepted(
+                f"seq {ev.seq} authenticated without its genuine "
                 "attestation")
     return report
 
@@ -532,10 +546,10 @@ def _key_registry(data: bytes):
     reg = pr.KeyRegistry.from_bytes(data, allow_test_keys=True)
     for key in reg._keys.values():
         if key.key_id != pr.key_id(key.public, test=key.is_test):
-            raise AssertionError(f"ACCEPTED: {key.key_id!r} is not the id "
-                                 "of its key")
+            raise Accepted(f"{key.key_id!r} is not the id "
+                           "of its key")
         if not isinstance(key.principal, str) or not key.principal:
-            raise AssertionError("ACCEPTED: a key with no principal")
+            raise Accepted("a key with no principal")
     return reg
 
 # ---- the numeric backend's parsers ------------------------------------------
@@ -554,8 +568,8 @@ def _cpuinfo(data: bytes):
             listed |= set(value.split())
     invented = sorted(set(rec["simd"]) - listed)
     if invented:
-        raise AssertionError(f"ACCEPTED: SIMD features {invented[:3]} the "
-                             "text does not list")
+        raise Accepted(f"SIMD features {invented[:3]} the "
+                       "text does not list")
     digest(rec)
     return rec
 
@@ -570,7 +584,7 @@ def _proc_maps(data: bytes):
     if found is not None and (not found.startswith("/")
                               or found.rsplit("/", 1)[-1] != "libm.so.6"
                               or found not in text):
-        raise AssertionError(f"ACCEPTED: {found!r} named for libm.so.6")
+        raise Accepted(f"{found!r} named for libm.so.6")
     return found
 
 
@@ -598,9 +612,9 @@ def _proposal_envelope(data: bytes):
     env = PR.ProposalEnvelope.parse(json.loads(data.decode("utf-8")))
     rec = env.record
     if rec["proposal_id"] != PR.proposal_id_of(rec):
-        raise AssertionError("ACCEPTED: an id that is not its content's")
+        raise Accepted("an id that is not its content's")
     if rec.get("authority") != PR.AUTHORITY:
-        raise AssertionError(f"ACCEPTED: authority {rec.get('authority')!r}")
+        raise Accepted(f"authority {rec.get('authority')!r}")
 
     def keys(o):
         if isinstance(o, dict):
@@ -612,7 +626,7 @@ def _proposal_envelope(data: bytes):
                 yield from keys(v)
     bad = PR.FORBIDDEN_KEYS & set(keys(rec))
     if bad:
-        raise AssertionError(f"ACCEPTED: authority-shaped keys {sorted(bad)}")
+        raise Accepted(f"authority-shaped keys {sorted(bad)}")
     return env
 
 
@@ -644,8 +658,8 @@ def _harness_status_document(data: bytes):
         problems = HS.stale(root, st)
     same = data == want[jrel].encode("utf-8")
     if not same and not problems:
-        raise AssertionError("ACCEPTED: a status document that is not the "
-                             "derived one")
+        raise Accepted("a status document that is not the "
+                       "derived one")
     if same and problems:
         raise AssertionError(f"REFUSED the derived document: {problems}")
     return problems
@@ -674,7 +688,7 @@ def _fmu_description(data: bytes):
                 z.writestr(f"binaries/{FB.PLATFORM}/{ident}.so", b"\x7fELF")
         desc = FB.describe(fmu)
     if desc.fmi_version != "3.0":
-        raise AssertionError(f"ACCEPTED: fmiVersion {desc.fmi_version!r}")
+        raise Accepted(f"fmiVersion {desc.fmi_version!r}")
     import xml.etree.ElementTree as _ET
     si = {"s": {"s": 1}, "K": {"K": 1}, "J": {"kg": 1, "m": 2, "s": -2},
           "W": {"kg": 1, "m": 2, "s": -3},
@@ -693,11 +707,11 @@ def _fmu_description(data: bytes):
         if v.type in ("Float64", "Float32") and v.causality in (
                 "parameter", "input", "output"):
             if v.unit not in desc.units:
-                raise AssertionError(f"ACCEPTED: {v.name} in an undefined "
-                                     "unit")
+                raise Accepted(f"{v.name} in an undefined "
+                               "unit")
             if meant.get(v.unit) != [(si.get(v.unit), 1.0, 0.0)]:
-                raise AssertionError(
-                    f"ACCEPTED: {v.name} in {v.unit!r} defined as "
+                raise Accepted(
+                    f"{v.name} in {v.unit!r} defined as "
                     f"{meant.get(v.unit)}")
     return desc
 
@@ -715,9 +729,9 @@ def _supply_chain_policy(data: bytes):
         p = SC.load_policy(f)
     want = f"{p['source_repository']}/{p['workflow_path']}@{p['ref']}"
     if p["signer_identity"] != want or "*" in p["signer_identity"]:
-        raise AssertionError("ACCEPTED: a signer identity that is not exact")
+        raise Accepted("a signer identity that is not exact")
     if p["oidc_issuer"] != "https://token.actions.githubusercontent.com":
-        raise AssertionError("ACCEPTED: another issuer")
+        raise Accepted("another issuer")
     return p
 
 
@@ -736,7 +750,7 @@ def _sbom(data: bytes):
                  json.dumps(c.get("properties"), sort_keys=True))
                 for c in d.get("components", [])}
     if not probs and triples(doc) != triples(SC.sbom(ROOT)):
-        raise AssertionError("ACCEPTED: an SBOM naming other packages")
+        raise Accepted("an SBOM naming other packages")
     return probs
 
 
@@ -768,7 +782,7 @@ def _hdf5_reader(data: bytes):
     again = ResultBundle.from_record(json.loads(json.dumps(
         bundle.to_record())))
     if again.digest() != bundle.digest():
-        raise AssertionError("ACCEPTED: a bundle that does not round-trip")
+        raise Accepted("a bundle that does not round-trip")
     return bundle
 
 
@@ -1058,7 +1072,17 @@ def _targets() -> dict:
                                               "method": "GET",
                                               "direction": "EGRESS",
                                               "literal_address": None},
-                                   "resolved_address": None})]),
+                                   "resolved_address": None}),
+                            _seed({"actor": "w", "task_id": "t1",
+                                   "tool_id": "x",
+                                   "target": {"scheme": "https",
+                                              "host": "10.0.0.7",
+                                              "port": 8443, "path": "/",
+                                              "method": "POST",
+                                              "direction": "EGRESS",
+                                              "literal_address": "10.0.0.7",
+                                              "has_query": True},
+                                   "resolved_address": "10.0.0.7"})]),
         "idempotency_binding": (_binding, (IdempotencyError,) + common,
                                 [_seed({"key": "k", "tool_id": "t",
                                         "request_digest": "a" * 64,
@@ -1300,6 +1324,9 @@ def run_case(name: str, fn, declared, data: bytes) -> dict | None:
     except Hung as exc:
         return {"target": name, "kind": HUNG, "detail": str(exc),
                 "input_b64": base64.b64encode(data).decode()}
+    except Accepted as exc:
+        return {"target": name, "kind": ACCEPTED, "detail": str(exc),
+                "input_b64": base64.b64encode(data).decode()}
     except declared:
         return None                                 # a refusal: correct
     except RecursionError:
@@ -1412,6 +1439,13 @@ def campaign(*, cases: int, seed: int, only: str | None = None,
     return findings, run, stats
 
 
+def corpus_name(finding: dict) -> str:
+    """The file a finding is kept in: the same for the same input, in any
+    process."""
+    kept = hashlib.sha256(finding["input_b64"].encode()).hexdigest()[:8]
+    return f"{finding['target']}-{finding['kind'].lower()}-{kept}.json"
+
+
 def replay_corpus(corpus: Path) -> list:
     """Re-run every committed regression input. Any finding is a failure."""
     targets = _targets()
@@ -1457,7 +1491,7 @@ def main() -> int:
         print(f"  REGRESSION {f['kind']:8s} {f['target']}: {f['detail']}")
     if not regressions:
         n = len(list(args.corpus.glob("*.json")))
-        print(f"  {n} corpus case(s), all still refused correctly")
+        print(f"  {n} corpus case(s), none a finding again")
 
     findings: list = []
     if not args.replay_only:
@@ -1484,8 +1518,7 @@ def main() -> int:
         for f in findings:
             print(f"  {f['kind']:8s} {f['target']}: {f['detail']}")
             if args.save:
-                name = (f"{f['target']}-{f['kind'].lower()}-"
-                        f"{abs(hash(f['input_b64'])) % 10 ** 8:08d}.json")
+                name = corpus_name(f)
                 (args.corpus / name).write_text(
                     json.dumps(f, indent=2, sort_keys=True), encoding="utf-8")
                 print(f"           saved as {name}")

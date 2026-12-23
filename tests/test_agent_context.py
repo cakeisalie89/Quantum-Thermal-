@@ -8,6 +8,7 @@ reproducibility will be relied on for it.
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -437,7 +438,8 @@ def test_an_omitted_source_pointing_at_another_summary_is_refused():
                          "source": "", "summary_of": digest_bytes(b"o"),
                          "summarizes_item": "other"})
     rec["omissions"][0]["summarized_by"] = "s9"
-    with pytest.raises(ContextError):
+    with pytest.raises(ContextError, match="says it was replaced by 's9', "
+                       "which is not a shown summary of its exact content"):
         manifest_from_record(rec)
 
 
@@ -511,6 +513,29 @@ def test_a_context_carrying_a_secret_is_refused():
           text="the tool printed hunter2-super-secret-token-value")
     with pytest.raises(ContextError, match="registered secret value"):
         b.build(budget_bytes=100_000, redactor=store.redactor())
+
+
+@pytest.mark.parametrize("place", ["task_id", "purpose", "policy_identity",
+                                   "policy_digest", "item_id", "source"])
+def test_a_name_that_carries_a_secret_is_refused(place):
+    """The manifest is written in the log, and names each item and where it
+    came from: a URL, often, with whatever credential it was fetched with.
+    The text alone was asked about. The refusal does not repeat the value."""
+    value = "hunter2-super-secret-token-value"
+    said = f"https://kb.example.org/doc?key={value}"
+    store = SecretStore()
+    store.register("api-token", value)
+    terms = {"task_id": "t1", "purpose": "p", "policy_identity": "x@1",
+             "policy_digest": "a" * 64}
+    item = {"item_id": "doc", "source": "kb"}
+    (terms if place in terms else item)[place] = said
+    b = ContextBuilder(**terms).add(tier=Tier.RETRIEVED_EVIDENCE,
+                                    text="nothing to hide", **item)
+    assert value in json.dumps(
+        b.build(budget_bytes=100_000).manifest.to_record())
+    with pytest.raises(ContextError, match="registered secret value") as exc:
+        b.build(budget_bytes=100_000, redactor=store.redactor())
+    assert value not in str(exc.value)
 
 
 def test_a_clean_context_builds_with_a_redactor_attached():

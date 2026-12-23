@@ -186,7 +186,8 @@ def test_a_check_fed_other_bytes_refuses(world, tmp_path):
 
 def test_an_unadmitted_check_is_refused(world):
     g, run, _, _, _ = world
-    with pytest.raises(ModelRunRefused):
+    with pytest.raises(ModelRunRefused, match="no independent check "
+                       "'no.such.check' is admitted"):
         g.check(run, check_id="no.such.check", out_dir=f"{WS}/shared/none")
 
 

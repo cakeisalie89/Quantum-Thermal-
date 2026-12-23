@@ -194,7 +194,7 @@
       "path": "agent_substrate/reconstruct.py",
       "find": "        if ev.actor != cur.get(\"granted_by\"):",
       "replace": "        if False:",
-      "rationale": "for secret grants this reader is not a second opinion but the only one -- SecretStore has no reducer, so nothing else re-reads such a record"
+      "rationale": "one appended line takes away a grant somebody else made, and this reader says it is gone"
     },
     {
       "name": "R28_the_reader_lets_anyone_retire_a_human",
@@ -509,14 +509,14 @@
       "path": "agent_substrate/reconstruct.py",
       "find": "from . import actions\nfrom .events import EventLog",
       "replace": "from . import actions\nfrom .authority import check  # noqa: F401\nfrom .events import EventLog",
-      "rationale": "the re-coupling this finding is about, reintroduced at module scope: the AST import guard is what has to notice"
+      "rationale": "the re-coupling this finding is about, reintroduced at module scope: the import guard of the independent process refuses every governed run, and the AST guards find the import without one"
     },
     {
       "name": "R73_the_second_reader_imports_the_task_gate_inside_a_function",
       "path": "agent_substrate/reconstruct.py",
       "find": "            held = _lease_of(cur) or lease",
       "replace": "            from .tasks import check as _task_check  # noqa: F401\n            held = _lease_of(cur) or lease",
-      "rationale": "the same re-coupling hidden in a function body, where a guard that read only the top of the file would miss it"
+      "rationale": "the same re-coupling hidden in a function body, where a guard that read only the top of the file would miss it: the independent process refuses the import at the first task record, and the AST guards find it without a run"
     },
     {
       "name": "R74_the_second_reader_calls_the_authority_gate",

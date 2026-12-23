@@ -270,24 +270,35 @@ def test_a_built_profile_is_valid():
     assert R.validate_profile(_profile()) == []
 
 
-@pytest.mark.parametrize("breakage", [
-    lambda d: d.update(schema="byte-reproduction-witness/0"),
-    lambda d: d.pop("corpus"),
-    lambda d: d["corpus"]["files"].update({"a.json": "0" * 64}),
-    lambda d: d["corpus"]["files"].pop("b.csv"),
-    lambda d: d["corpus"].update(exempt=["nope.json"]),
-    lambda d: d["generator"]["closure"].update({"x.py": "0" * 64}),
-    lambda d: d["generator"].update(closure={}),
-    lambda d: d["environment"]["lock"].update({"uv.lock": "0" * 64}),
-    lambda d: d.update(witnesses=[]),
-    lambda d: d["witnesses"][0]["observed"].update(byte_identical=1),
-    lambda d: d["witnesses"].append(copy.deepcopy(d["witnesses"][0])),
-    lambda d: d.update(corpus="nothing"),
+@pytest.mark.parametrize("breakage,problem", [
+    (lambda d: d.update(schema="byte-reproduction-witness/0"),
+     "schema is 'byte-reproduction-witness/0', not "
+     "'byte-reproduction-witness/1'"),
+    (lambda d: d.pop("corpus"), "corpus is missing"),
+    (lambda d: d["corpus"]["files"].update({"a.json": "0" * 64}),
+     "the corpus digest does not match its files"),
+    (lambda d: d["corpus"]["files"].pop("b.csv"),
+     "the corpus files are not exactly the declared, non-exempt set"),
+    (lambda d: d["corpus"].update(exempt=["nope.json"]),
+     "an exemption names an undeclared file"),
+    (lambda d: d["generator"]["closure"].update({"x.py": "0" * 64}),
+     "the generator digest does not match its closure"),
+    (lambda d: d["generator"].update(closure={}),
+     "the generator closure is empty"),
+    (lambda d: d["environment"]["lock"].update({"uv.lock": "0" * 64}),
+     "the environment digest does not match its lock"),
+    (lambda d: d.update(witnesses=[]), "no witness"),
+    (lambda d: d["witnesses"][0]["observed"].update(byte_identical=1),
+     "witness 0 did not observe every file byte-identical"),
+    (lambda d: d["witnesses"].append(copy.deepcopy(d["witnesses"][0])),
+     "witness 1 is a duplicate"),
+    (lambda d: d.update(corpus="nothing"), "corpus is missing"),
 ])
-def test_case_15_a_malformed_profile_is_refused(breakage):
+def test_case_15_a_malformed_profile_is_refused(breakage, problem):
+    """Every digest is recomputed, not read."""
     doc = _profile()
     breakage(doc)
-    assert R.validate_profile(doc), "every digest is recomputed, not read"
+    assert R.validate_profile(doc)[:1] == [problem]
 
 
 def test_case_17_a_witness_claiming_another_identity_is_refused():

@@ -893,8 +893,11 @@ def test_only_one_process_can_create_one_record_id(tmp_path):
 
     won = [r for r in results if r[0] == "won"]
     assert len(won) == 1, results
+    # In the writer's own words: its reader, asked next, speaks of a record
+    # at a position the log does not have.
     losers = [r[2] for r in results if r[0] == "refused"]
-    assert all("already exists" in m for m in losers), losers
+    assert losers == ["StoreError: record 'shared' already exists"] * (
+        RACERS - 1), losers
     rebuilt = AuthorityStore(EventLog(tmp_path / "log.jsonl")).load()
     assert rebuilt.get("shared").proposer == f"p{won[0][1]}"
 
@@ -1202,15 +1205,29 @@ def test_the_stress_worker_does_nothing_before_the_release(tmp_path):
     assert EventLog(path).verify().count > before
 
 
+def _one_worker_alone(where, seed) -> list:
+    """What one stress worker writes under ``seed`` with nobody beside it."""
+    where.mkdir()
+    log, _ = _world(where)
+    _release(where)
+    _tag, done, refused = _stress_worker(
+        (str(log.path), "s", 120, seed, _go(where)))
+    assert done and refused, (done, refused)
+    return [(ev.action, ev.actor, ev.target, ev.payload)
+            for ev in log.read_verified()[1]]
+
+
 def test_the_stress_campaign_is_reproducible(tmp_path):
     """Seeded, so a failure is a failure somebody can re-run.
 
     An unseeded stress test that fails once and never again is a rumour.
+    What a worker does is its seed's to say; how several interleave is not,
+    so it is asked of one worker alone. This compared two generators of its
+    own, and would have passed over a worker that drew from the clock.
     """
-    assert _stress_worker.__doc__
-    first = random.Random(1000).choices(OPS, k=20)
-    second = random.Random(1000).choices(OPS, k=20)
-    assert first == second
+    first = _one_worker_alone(tmp_path / "a", 1000)
+    assert first == _one_worker_alone(tmp_path / "b", 1000)
+    assert first != _one_worker_alone(tmp_path / "c", 1001)
 
 
 def test_reconcile_survives_a_job_that_moved_under_its_scan(tmp_path,
@@ -1400,23 +1417,6 @@ def _hostile_worker_staged(args):
     return tag
 
 
-def _honest_worker(args):
-    """Ordinary work, alongside the attacker."""
-    path, tag, go = args
-    sched = _open_scheduler(path)
-    _wait_for_start(go)
-    done = 0
-    for i in range(6):
-        try:
-            sched.enqueue(job_id=f"h{tag}-{i}",
-                          work_digest=digest({"t": tag, "i": i}),
-                          submitter="p1")
-            done += 1
-        except Exception:                       # noqa: BLE001 - counted
-            pass
-    return (tag, done)
-
-
 def test_a_forged_record_from_another_process_is_refused_at_replay(tmp_path):
     """The attacker has the log file. It still cannot make a claim true.
 
@@ -1448,9 +1448,10 @@ def test_a_forgery_denies_service_and_that_is_the_choice_that_was_made(
 
     A reducer that refuses an impossible record refuses the LOG it is in, so
     a component with write access to the shared log can stop every honest
-    participant. Measured: three workers doing six enqueues each completed
-    fifteen of eighteen, and the three that failed did so after the forgery
-    landed.
+    participant. Three workers make six enqueues each here, and the two each
+    made before the forgery are all that land: a reader that starts after it
+    cannot open the history. One already open fails when its own fold comes
+    to the forged record.
 
     That is a deliberate trade and the alternative is worse. Skipping a
     record the reducer cannot apply would let a forger prune history by

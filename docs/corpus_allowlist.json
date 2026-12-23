@@ -2,11 +2,11 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "0d5dd3cc6e5258a8104b2d03f064e6b4d3a3ab2884d02a8c75a473542ec57783",
+  "entries_digest": "3a58a9cb955441097e6fca495310f04eb715d6b6e3d740d7584ec08630cdc1bc",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
-      "sha256": "c477569bf112c968ff06f9dd55c6a1211dc42c0cdf3771f49ec25644328058f2"
+      "sha256": "32ed96b676b3f63d6e4a525c30d450565908596ff1eff6ee9d1446c1143436fc"
     },
     {
       "path": "ARCHITECTURE.md",
@@ -66,7 +66,7 @@
     },
     {
       "path": "STACK.md",
-      "sha256": "d67d158a05613512a166c077bf8f1b69be10f0b55e39701d838ecc620729c6e3"
+      "sha256": "6fb2f9fdf07b6c83de32c5291d9a66dac1e2e224c0af9e93600f77e74e9a8d26"
     },
     {
       "path": "SUPPLY_CHAIN_THREAT_MODEL.md",
@@ -82,7 +82,7 @@
     },
     {
       "path": "docs/DEFECT_LEDGER.md",
-      "sha256": "f0611d2b105501bbc904b091b5be49c5a30ee515ed8c10fa61e4d934253c6bf9"
+      "sha256": "7be78f431078d16afb2d64e3dff6f048943b7798ecd52fbe8ac25d2f4b08cf5d"
     },
     {
       "path": "docs/EVIDENCE_TERMS.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "8993bd6496f606e14cdef5e16dcdf3740c8008f0593bb908532cbab29e12f4a4"
+      "sha256": "8f031d2256c45d62529e6602732bb1fe93e20acade99b6624f6b31565bf827f6"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "da5522ea05420e0317ca799d080775c90996207af8d496954b1349b28bcaaa77"
+      "sha256": "f1532f10ed990367dfd88fbe934192d42438269a9afb014d0abd1871e0508291"
     },
     {
       "path": "docs/formal/README.md",

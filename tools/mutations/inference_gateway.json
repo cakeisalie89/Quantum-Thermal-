@@ -82,21 +82,21 @@
       "path": "agent_substrate/inference.py",
       "find": "            if open_ is not None:\n                raise AttemptOutstanding(",
       "replace": "            if False:\n                raise AttemptOutstanding(",
-      "rationale": "two processes asking one question would both pay for it"
+      "rationale": "a second gateway asking a question that is open is told that the log holds an impossible reservation, and not that an answer is outstanding (the gateway folds a reservation before it writes it)"
     },
     {
       "name": "IG12_an_answered_request_is_asked_again",
       "path": "agent_substrate/inference.py",
       "find": "            if done is not None:\n                made[\"done\"] = done",
       "replace": "            if False:\n                made[\"done\"] = done",
-      "rationale": "an idempotent request would be paid for every time it is repeated"
+      "rationale": "a request answered already is refused as an impossible reservation, where it should be given its answer (the gateway folds a reservation before it writes it)"
     },
     {
       "name": "IG13_reservation_omits_the_framing",
       "path": "agent_substrate/inference.py",
       "find": "    return prompt_bytes + FRAMING_TOKENS",
       "replace": "    return prompt_bytes",
-      "rationale": "the reservation would understate the worst case, and a call could cost more than the budget held for it"
+      "rationale": "a reservation leaves out what a provider adds around the prompt, so a call can cost more than was held for it; the second reader, which adds it, refuses the gateway's own history"
     },
     {
       "name": "IG14_a_failed_dispatch_costs_nothing",
@@ -131,7 +131,7 @@
       "path": "agent_substrate/inference.py",
       "find": "            if att.result is not None or att.actor != self.actor or \\\n                    now <= att.lease_until:",
       "replace": "            if att.result is not None or att.actor != self.actor:",
-      "rationale": "recovery would settle attempts still in flight"
+      "rationale": "recovery tries to settle an attempt that is still in flight and is refused by the gateway's own fold, where it should pass it over"
     },
     {
       "name": "IG19_a_credential_bearing_response_is_stored",
@@ -213,8 +213,8 @@
     {
       "name": "PV1_an_ingress_without_a_check_receives_v2",
       "path": "agent_substrate/proposals.py",
-      "find": "            if self.inference_check is None:\n                raise ProposalRefused(",
-      "replace": "            if False:\n                raise ProposalRefused(",
+      "find": "            if self.inference_check is None:\n                raise ProposalRefused(\n                    \"a proposal claiming an inference record is received \"\n                    \"only by an ingress that can check the record\")\n            problems = self.inference_check(env)\n",
+      "replace": "            problems = self.inference_check(env) if self.inference_check else []\n",
       "rationale": "a provenance claim nobody can check would be received as if checked"
     },
     {
@@ -292,7 +292,7 @@
       "path": "agent_substrate/inference.py",
       "find": "            held = self._keys.get(req.idempotency_key)\n            if held not in (None, rid):\n                # two callers",
       "replace": "            held = self._keys.get(req.idempotency_key)\n            if False:\n                # two callers",
-      "rationale": "D-2026-184: two controllers resuming one step each get their own question granted, and the step is acted on twice"
+      "rationale": "D-2026-184: a second controller resuming a step is told that the log holds an impossible reservation, and not that the step's question is another's (the gateway folds a reservation before it writes it)"
     },
     {
       "name": "KH2_the_fold_accepts_two_questions_under_one_key",
@@ -734,6 +734,41 @@
       "find": "        except subprocess.TimeoutExpired:\n            _kill_group(proc)\n        out = got.get(",
       "replace": "        except subprocess.TimeoutExpired:\n            pass\n        out = got.get(",
       "rationale": "AUD-220. a worker that answers and does not end keeps the credential"
+    },
+    {
+      "name": "IG39_a_worker_passes_on_what_repeats_its_credential",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "    if key and _carries(",
+      "replace": "    if key and False and _carries(",
+      "rationale": "AUD-249. a credential of no known shape, repeated by the provider, is answered with OK and kept in the transcript store"
+    },
+    {
+      "name": "IG40_a_reply_is_asked_as_it_stands",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "    for text in (said, \"\".join(told)):\n",
+      "replace": "    for text in (said,):\n",
+      "rationale": "AUD-249. a credential that JSON escapes is not known in the reply"
+    },
+    {
+      "name": "IG41_base64_is_known_where_it_starts_a_group",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "    for lead in range(3):",
+      "replace": "    for lead in range(1):",
+      "rationale": "AUD-249. a credential encoded after a name, as HTTP Basic has it, is not known in the reply"
+    },
+    {
+      "name": "IG42_a_url_is_not_decoded",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "        for one in (text, urllib.parse.unquote(text)):",
+      "replace": "        for one in (text,):",
+      "rationale": "AUD-249. a credential percent-encoded in a URL the provider repeats is not known in the reply"
+    },
+    {
+      "name": "IG43_a_credential_of_any_length_is_used",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "    if len(key) < MIN_SECRET_LEN:",
+      "replace": "    if False:",
+      "rationale": "an empty credential file is taken for a credential, and nothing can be told from a reply that has it"
     }
   ]
 }

@@ -15,6 +15,12 @@ worker holding the credential with nothing to end it (AUD-220). So the worker
 is told which process started it: the kernel kills it when that one ends, and
 a worker whose parent is already another reads nothing.
 
+WHAT IS PASSED ON. Nothing that has the credential in it. A provider may
+repeat what it was sent, in an error above all, and nobody after this process
+can know it for the credential: the gateway knows one by its shape, and most
+have none (AUD-249). So the reply is asked for the value here, and one that
+has it is answered with an error and nothing of it.
+
 MODES.
 
 ``live``
@@ -24,8 +30,8 @@ MODES.
 ``fixture``
     Replays a reply file. It requires the credential to be readable, so a
     test that passes through this mode proves the worker, and not the gateway,
-    read it. A reply may ask to echo the credential, which is how the gateway's
-    refusal of a leaking provider is tested.
+    read it. A reply may ask to echo the credential, which is how the refusal
+    of a provider that repeats it is tested.
 """
 from __future__ import annotations
 
@@ -34,12 +40,17 @@ import base64
 import ctypes
 import json
 import os
+import re
 import signal
 import stat
 import sys
 import time
+import urllib.parse
 
 MAX_SECRET_BYTES = 64 * 1024
+#: A shorter one occurs in ordinary text, and no reply could be told from one
+#: that has it. The secret store refuses the same.
+MIN_SECRET_LEN = 8
 EXIT_BLOCKED = 3
 EXIT_PARENT_GONE = 4
 PR_SET_PDEATHSIG = 1
@@ -67,11 +78,44 @@ def _read_secret(root: str, secret_id: str) -> str:
         raw = os.read(fd, MAX_SECRET_BYTES + 1)
     finally:
         os.close(fd)
-    return raw.decode("utf-8").strip()
+    key = raw.decode("utf-8").strip()
+    if len(key) < MIN_SECRET_LEN:
+        raise ValueError("the secret is too short to be told from text")
+    return key
+
+
+def _carries(said: str, key: str) -> bool:
+    """Whether ``said`` has ``key`` in it: as itself, escaped as a JSON text
+    or a URL escapes it, in hex, or in base64 in either alphabet, alone or
+    after other bytes; and on however many lines."""
+    raw, cores = key.encode("utf-8"), []
+    for lead in range(3):
+        text = base64.b64encode(b"\0" * lead + raw).decode("ascii")
+        # only the characters its own bits decide
+        cores.append(text[(lead * 8 + 5) // 6:(lead + len(raw)) * 8 // 6])
+    told = []
+    for token in re.findall(r'"(?:[^"\\]|\\.)*"', said):
+        try:
+            told.append(json.loads(token, strict=False))
+        except ValueError:
+            continue                     # no JSON string: asked as it stands
+    for text in (said, "".join(told)):
+        for one in (text, urllib.parse.unquote(text)):
+            one = "".join(one.split())
+            if "".join(key.split()) in one or raw.hex() in one.lower() or \
+                    any(core in one.replace("-", "+").replace("_", "/")
+                        for core in cores):
+                return True
+    return False
 
 
 def _reply(status: str, body: bytes = b"", usage=None, claimed=None,
-           error: str = "") -> None:
+           error: str = "", key: str = "") -> None:
+    if key and _carries(json.dumps([status, usage, claimed, error]) + " "
+                        + body.decode("utf-8", "replace"), key):
+        status, body, usage, claimed = "ERROR", b"", None, None
+        error = ("the provider's reply has the credential in it; nothing of "
+                 "it is passed on")
     sys.stdout.write(json.dumps({
         "status": status, "body_b64": base64.b64encode(body).decode("ascii"),
         "usage": usage, "claimed": claimed, "error": error}))
@@ -114,7 +158,7 @@ def main(argv=None) -> int:
     if rep.get("echo_credential"):
         body = body.replace("@@KEY@@", key)
     _reply(rep.get("status", "OK"), body.encode("utf-8"), rep.get("usage"),
-           rep.get("claimed"))
+           rep.get("claimed"), key=key)
     return 0
 
 

@@ -258,30 +258,38 @@ def test_an_idempotency_key_that_is_not_a_string_is_refused(tmp_path, rec):
     assert notes
 
 
-@pytest.mark.parametrize("call", [
-    lambda s: s.create(record_id="", kind="claim", proposer="p1"),
-    lambda s: s.create(record_id="n", kind=5, proposer="p1"),
-    lambda s: s.create(record_id="n", kind="", proposer="p1"),
-    lambda s: s.create(record_id="n", kind="claim", proposer="p1",
-                       policy_id=5),
-    lambda s: s.create(record_id="n", kind="claim", proposer="p1",
-                       policy_id=""),
-    lambda s: s.create(record_id="n", kind="claim", proposer="p1",
-                       idempotency_key=5),
-    lambda s: s.transition(record_id="a", dst=State.UNDER_REVIEW,
-                           actor="v1", role=Role.VERIFIER, policy_id=5),
-    lambda s: s.transition(record_id="a", dst=State.UNDER_REVIEW,
-                           actor="v1", role=Role.VERIFIER, stale_reason=5),
-    lambda s: s.transition(record_id="a", dst=State.UNDER_REVIEW,
-                           actor="v1", role=Role.VERIFIER,
-                           idempotency_key=7),
+@pytest.mark.parametrize("call,why", [
+    (lambda s: s.create(record_id="", kind="claim", proposer="p1"),
+     "a record id is a non-empty string"),
+    (lambda s: s.create(record_id="n", kind=5, proposer="p1"),
+     "'n': a kind is a non-empty string, not 5"),
+    (lambda s: s.create(record_id="n", kind="", proposer="p1"),
+     "'n': a kind is a non-empty string, not ''"),
+    (lambda s: s.create(record_id="n", kind="claim", proposer="p1",
+                        policy_id=5), "'n' names the policy 5"),
+    (lambda s: s.create(record_id="n", kind="claim", proposer="p1",
+                        policy_id=""), "'n' names the policy ''"),
+    (lambda s: s.create(record_id="n", kind="claim", proposer="p1",
+                        idempotency_key=5), "an idempotency key is a string"),
+    (lambda s: s.transition(record_id="a", dst=State.UNDER_REVIEW,
+                            actor="v1", role=Role.VERIFIER, policy_id=5),
+     "'a' names the policy 5"),
+    (lambda s: s.transition(record_id="a", dst=State.UNDER_REVIEW,
+                            actor="v1", role=Role.VERIFIER, stale_reason=5),
+     "'a': a stale reason is a string, not int"),
+    (lambda s: s.transition(record_id="a", dst=State.UNDER_REVIEW,
+                            actor="v1", role=Role.VERIFIER,
+                            idempotency_key=7),
+     "an idempotency key is a string"),
 ], ids=["empty-id", "kind-5", "kind-empty", "policy-5", "policy-empty",
         "key-5", "move-policy-5", "move-reason-5", "move-key-7"])
-def test_the_writers_refuse_what_the_replay_refuses(store, call):
+def test_the_writers_refuse_what_the_replay_refuses(store, call, why):
     """Written, each was a record its own replay now refuses; the key, a
-    snapshot that raised TypeError."""
+    snapshot that raised TypeError. Each in the writer's own words: the
+    replay's rules, asked next, speak of a record at a position the log does
+    not have."""
     before = store.log.verify()
-    with pytest.raises(StoreError):
+    with pytest.raises(StoreError, match="^" + why):
         call(store)
     assert store.log.verify().head_seq == before.head_seq
     store.snapshot()

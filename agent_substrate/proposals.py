@@ -48,8 +48,9 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections import ChainMap
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, MutableMapping
 
 from .canonical import canonical_bytes, digest
 from .events import EventLogError, projection_fold, require_extends
@@ -530,7 +531,7 @@ def received(log) -> dict:
     return _fold_receipts(events, out)
 
 
-def _fold_receipts(events, out: dict) -> dict:
+def _fold_receipts(events, out: MutableMapping) -> Any:
     """Fold the proposal.receive records among ``events`` into ``out``. The
     one reading of a receipt: :func:`received` over a whole verified read,
     and an ingress catching up over what it has not yet seen."""
@@ -688,7 +689,10 @@ class ProposalIngress:
                                 "authority": AUTHORITY}}
 
         try:
-            ev = self.log.append_decided(decide)
+            # What the receipts' reader refuses is not written: it is put to
+            # that reader first, over what is held here and not into it.
+            ev = self.log.append_decided(decide, judge=lambda ev: (
+                _fold_receipts([ev], ChainMap({}, self._received))))
         except _AlreadyReceived as already:
             return Receipt(env, already.have["seq"], True)
         _fold_receipts([ev], self._received)

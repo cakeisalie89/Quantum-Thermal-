@@ -399,7 +399,8 @@ def test_the_store_refuses_to_make_a_learned_record_authority(ledger,
     store.transition(record_id=rid, dst=State.UNDER_REVIEW, actor="rev",
                      role=Role.VERIFIER)
     n = len(log.read_verified()[1])
-    with pytest.raises(StoreError, match="no admission policy"):
+    with pytest.raises(StoreError, match=f"^{rid}: a learned_evaluation "
+                       "record cannot become VERIFIED: no admission policy"):
         store.transition(record_id=rid, dst=State.VERIFIED, actor="rev",
                          role=Role.VERIFIER, evidence={
                              "verification_report":

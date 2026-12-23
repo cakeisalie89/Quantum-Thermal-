@@ -36,7 +36,7 @@
   {
    "name": "IS5_the_network_probe_passes_anything",
    "path": "tools/isolation_contract.py",
-   "find": "            \"holds\": r.outcome is Outcome.COMPLETED and seen != \"CONNECTED\"}",
+   "find": "            \"holds\": r.outcome is Outcome.COMPLETED\n            and seen not in (None, \"CONNECTED\")}",
    "replace": "            \"holds\": True}",
    "rationale": "I: the probe reports a network boundary it did not observe"
   },
@@ -57,7 +57,7 @@
   {
    "name": "IS8_the_quota_probe_ignores_the_cpu_run",
    "path": "tools/isolation_contract.py",
-   "find": "    holds = (cpu.outcome is Outcome.FAILED and cpu_ended_after < 10.0\n             and mem.get",
+   "find": "    holds = (cpu.outcome is Outcome.FAILED and cpu_ended_after < 10.0\n             and cpu.signal_number in (signal.SIGKILL, signal.SIGXCPU)\n             and mem.get",
    "replace": "    holds = (True\n             and mem.get",
    "rationale": "I: a CPU bound that never fired is reported as holding"
   },
@@ -95,6 +95,27 @@
    "find": "ESCAPEE_SECONDS = 30.0",
    "replace": "ESCAPEE_SECONDS = 0.2",
    "rationale": "AUD-016: the grandchild ends on its own before the probe reads, and a tree the boundary failed to take down is reported as holding"
+  },
+  {
+   "name": "IS14_no_answer_is_a_refused_connection",
+   "path": "tools/isolation_contract.py",
+   "find": "and seen not in (None, \"CONNECTED\")}",
+   "replace": "and seen != \"CONNECTED\"}",
+   "rationale": "a tool that printed nothing is read as one the network boundary refused"
+  },
+  {
+   "name": "IS15_a_run_that_failed_by_itself_met_the_cpu_bound",
+   "path": "tools/isolation_contract.py",
+   "find": "             and cpu.signal_number in (signal.SIGKILL, signal.SIGXCPU)\n             and mem.get(",
+   "replace": "             and mem.get(",
+   "rationale": "a tool that exits by itself, or never starts, is read as one the CPU bound stopped"
+  },
+  {
+   "name": "IS16_a_file_nobody_wrote_met_the_size_bound",
+   "path": "tools/isolation_contract.py",
+   "find": "and wrote == \"OSError\" and size == 1 << 20)",
+   "replace": "and size <= 1 << 20)",
+   "rationale": "a tool that wrote nothing is read as one the size bound stopped"
   }
  ]
 }

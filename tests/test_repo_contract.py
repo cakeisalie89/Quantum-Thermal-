@@ -83,9 +83,9 @@ def test_content_search_and_file_set_agree():
 def test_non_test_references_excludes_tests_and_finds_production():
     """The 'does this defence have a caller that is not its own test'
     question, which this project has had to ask three times."""
-    prod = RS.non_test_references("check_egress_composition")
+    prod = RS.non_test_references("may_send")
     assert "agent_substrate/netauth.py" in prod, (
-        "the production caller added for the confused-deputy fix is gone")
+        "the egress decision no longer asks who may send a secret")
     assert not [f for f in prod if f.startswith("tests/")]
 
 

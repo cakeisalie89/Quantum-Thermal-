@@ -59,7 +59,7 @@
       "path": "agent_substrate/store.py",
       "find": "            if record_id in self._records:\n                raise StoreError(f\"record {record_id!r} already exists\")\n            for dep in depends_on:",
       "replace": "            if False:\n                raise StoreError(f\"record {record_id!r} already exists\")\n            for dep in depends_on:",
-      "rationale": "a record id is a claim to a name; two creates make one of the two proposers the recorded author of a record they did not write, and the replay refuses the second"
+      "rationale": "a second create of an id is refused as a record the log cannot hold, and its proposer is not told that the id is taken (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "X10_reconcile_writes_a_decision_it_made_against_older_facts",
@@ -73,7 +73,7 @@
       "path": "agent_substrate/scheduler.py",
       "find": "        if job.attempts >= job.max_attempts:\n            raise JobTransitionError(\n                f\"refusing to dispatch {job_id!r}: {job.attempts} attempt(s) \"",
       "replace": "        if False:\n            raise JobTransitionError(\n                f\"refusing to dispatch {job_id!r}: {job.attempts} attempt(s) \"",
-      "rationale": "the budget at the edge that spends it. Without it the invariant is emergent from two return-edge checks, and anything that reaches READY with the count spent gets one more attempt"
+      "rationale": "a job with no attempt left is refused as a record the log cannot hold, and whoever would hand it out is not told that its budget is spent (the scheduler asks its own reducer before it writes)"
     },
     {
       "name": "X12_replay_accepts_a_history_that_outspends_its_budget",

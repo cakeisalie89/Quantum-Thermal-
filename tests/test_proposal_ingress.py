@@ -406,6 +406,49 @@ def test_the_agent_cannot_be_its_own_ingress(tmp_path):
         PR.ProposalIngress(log, actor=AGENT).receive(_record())
 
 
+def test_a_receipt_its_own_reader_refuses_is_not_written(tmp_path):
+    """AUD-246. The ingress asks who it is before it decides. This one is
+    renamed in between, as the agent whose proposal it is, so the receipt is
+    one no reader of receipts takes: it was written, and from then on every
+    ingress refused the log."""
+    log = EventLog(tmp_path / "log.jsonl")
+    rec = _record()
+    ing = PR.ProposalIngress(log)
+    now = {c["path"]: c["source_sha256"]
+           for c in PR.ProposalEnvelope.parse(rec).citations}
+    assert now
+
+    def renamed(path):
+        ing.actor = AGENT
+        return now[path]
+
+    ing.source_digest = renamed
+    with pytest.raises(PR.ProposalRefused, match="only an ingress receives"):
+        ing.receive(rec)
+    assert not log.path.exists() or log.path.read_bytes() == b""
+    assert ing._received == {}
+    assert PR.ProposalIngress(log).receive(rec).seq == 0
+
+
+def test_a_receipt_that_is_not_written_is_not_held(tmp_path):
+    """It is judged, and then the signer has no key for the ingress. The
+    proposal is not a duplicate of a receipt nobody wrote."""
+    from agent_substrate.events import EventLogError
+
+    class NoKey:
+        def prepare(self, _log, ev):
+            raise EventLogError(f"no key for {ev.actor!r}")
+
+    ing = PR.ProposalIngress(EventLog(tmp_path / "log.jsonl"))
+    ing.log.signing = NoKey()
+    with pytest.raises(EventLogError, match="no key for"):
+        ing.receive(_record())
+    assert ing._received == {}
+    ing.log.signing = None
+    got = ing.receive(_record())
+    assert (got.seq, got.duplicate) == (0, False)
+
+
 def test_a_projection_refuses_one_id_with_another_content(tmp_path):
     """The id is the content's digest, so 'one id, two contents' is a forged
     id -- refused by the parse before any comparison could matter."""
@@ -959,8 +1002,12 @@ def test_the_agent_cannot_decide_its_own_result(world):
 
 def test_the_agent_cannot_move_authority_through_the_store(world):
     g, _, _, _, _, run, _ = world
-    for dst in (State.UNDER_REVIEW, State.VERIFIED, State.PROMOTED):
-        with pytest.raises((TransitionError, StoreError)):
+    # The one move there is from here is refused because the agent proposed
+    # the record; the others nobody could make.
+    for dst, why in ((State.UNDER_REVIEW, "^I4: .* proposed"),
+                     (State.VERIFIED, "^no edge PROPOSED -> VERIFIED"),
+                     (State.PROMOTED, "^no edge PROPOSED -> PROMOTED")):
+        with pytest.raises((TransitionError, StoreError), match=why):
             g.authority.transition(record_id=run.record_id, dst=dst,
                                    actor=AGENT, role=Role.VERIFIER)
 

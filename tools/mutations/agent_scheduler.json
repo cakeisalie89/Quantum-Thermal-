@@ -47,14 +47,14 @@
       "path": "agent_substrate/scheduler.py",
       "find": "        if job.lease_holder != worker:",
       "replace": "        if False:",
-      "rationale": "any worker reports the outcome of another worker's attempt"
+      "rationale": "whoever reports another worker's attempt is told that the log holds an impossible record, and not that the attempt is not theirs (the scheduler asks its own reducer before it writes)"
     },
     {
       "name": "N7_stale_lease_may_report",
       "path": "agent_substrate/scheduler.py",
       "find": "        if not job.lease_is_live(at):\n            raise JobTransitionError(\n                f\"lease {job.lease_id!r} lapsed after seq \"",
       "replace": "        if False:\n            raise JobTransitionError(\n                f\"lease {job.lease_id!r} lapsed after seq \"",
-      "rationale": "a worker back from the dead decides an outcome someone else already produced"
+      "rationale": "a worker back from the dead is told that the log holds an impossible record, and not that its report is late (the scheduler asks its own reducer before it writes)"
     },
     {
       "name": "N8_requeue_keeps_the_lease",
@@ -89,7 +89,7 @@
       "path": "agent_substrate/scheduler.py",
       "find": "        if failure in RETRYABLE and job.attempts < job.max_attempts:",
       "replace": "        if job.attempts < job.max_attempts:",
-      "rationale": "a policy denial and a failed verification are retried until they pass"
+      "rationale": "a policy denial and a failed verification are tried again to the end of the budget, and what depends on the job waits for it"
     },
     {
       "name": "N13_retry_budget_unbounded",
@@ -110,7 +110,7 @@
       "path": "agent_substrate/scheduler.py",
       "find": "        if job.state in TERMINAL:\n            raise JobTransitionError(\n                f\"{job_id!r} is already {job.state.value}; cancelling a \"",
       "replace": "        if False:\n            raise JobTransitionError(\n                f\"{job_id!r} is already {job.state.value}; cancelling a \"",
-      "rationale": "how a job finished can be rewritten after the fact"
+      "rationale": "cancelling a finished job is refused as a move the log cannot hold, and not as one that would rewrite how it finished"
     },
     {
       "name": "N16_capacity_ignored_at_dispatch",
@@ -215,7 +215,7 @@
       "path": "agent_substrate/scheduler.py",
       "find": "        if job.state is not JobState.SUCCEEDED:",
       "replace": "        if False:",
-      "rationale": "work that was never treated as current is marked as withdrawn, hiding what actually happened"
+      "rationale": "withdrawing work that never finished is refused for want of an edge, and not because only what was treated as current can be withdrawn"
     },
     {
       "name": "N31_optimistic_concurrency_removed",
@@ -243,14 +243,14 @@
       "path": "agent_substrate/scheduler.py",
       "find": "            if dep == job_id:",
       "replace": "            if False:",
-      "rationale": "a job that can never become ready is accepted as if it could"
+      "rationale": "a job that depends on itself is refused as depending on one that does not exist"
     },
     {
       "name": "N35_dependency_on_nothing_allowed",
       "path": "agent_substrate/scheduler.py",
       "find": "            if dep not in self._jobs:\n                raise SchedulerError(\n                    f\"dependency {dep!r} does not exist;",
-      "replace": "            if False:\n                raise SchedulerError(\n                    f\"dependency {dep!r} does not exist;",
-      "rationale": "a job depends on something unrecorded, so nothing ever satisfies it"
+      "replace": "            if dep not in self._jobs:\n                continue\n                raise SchedulerError(\n                    f\"dependency {dep!r} does not exist;",
+      "rationale": "whoever queues a job behind one nobody recorded is told that the log holds an impossible record, and not that the dependency does not exist (the scheduler asks its own reducer before it writes)"
     },
     {
       "name": "N36_dependency_that_can_never_succeed_accepted",
@@ -348,7 +348,7 @@
       "path": "agent_substrate/scheduler.py",
       "find": "            return self.transition(job_id=job_id, dst=JobState.SUCCEEDED,\n                                   actor=worker, closed_by=who,",
       "replace": "            return self.transition(job_id=job_id, dst=JobState.SUCCEEDED,\n                                   actor=who, closed_by=who,",
-      "rationale": "the record's actor stops being the lease holder, so replay cannot re-check ownership on the production path at all"
+      "rationale": "the report's actor is the verifier, who holds no lease, and no governed run can be settled (the scheduler asks its own reducer before it writes)"
     },
     {
       "name": "N50_replay_does_not_re_run_the_priority_gate",

@@ -123,11 +123,12 @@ and must agree byte for byte. The report is
 ### FEniCSx — `scientific/checks/fenicsx_slab.py`
 Run from a hash-pinned conda-forge environment (`integrations/fenicsx/`,
 created by `tools/fenicsx_env.py`) as an INDEPENDENT_IMPLEMENTATION check of
-the transient slab: P1/P2 elements, backward Euler, two refinements,
-admitted by the check contract and a distinct reviewer, never as a
-producer. The acceptance campaign (`tools/fenicsx_acceptance.py`) and the
-end-to-end demonstration run on a hosted runner with the runtime REQUIRED.
-MPI is offered only self and shared-memory transports (D-2026-124).
+the transient slab: P1 elements, Crank-Nicolson, its error estimated from the
+same solve at half the resolution; admitted by the check contract and a
+distinct reviewer, never as a producer. The acceptance campaign
+(`tools/fenicsx_acceptance.py`) and the end-to-end demonstration run on a
+hosted runner with the runtime REQUIRED. MPI is offered only self and
+shared-memory transports (D-2026-124).
 
 ### FMI — `scientific/fmi_boundary.py`
 `integrations/fmi/thermal_rc2` is a generic two-node thermal RC network in

@@ -81,7 +81,7 @@ def test_a_job_survives_a_restart_with_its_identity_intact(sched, tmp_path):
     assert revived.snapshot_digest() == sched.snapshot_digest()
 
 
-def test_the_projection_refuses_an_event_it_does_not_understand(sched):
+def test_the_projection_passes_over_another_ledger_s_event(sched):
     ev = sched.log.append(actor="x", action="task.create", target="t",
                           payload={})
     assert sched.apply(ev) is False
@@ -94,7 +94,10 @@ def test_unknown_job_is_an_error_not_a_default(sched):
 
 # ---- enqueue validation -------------------------------------------------
 def test_enqueue_refuses_a_dependency_that_does_not_exist(sched):
-    with pytest.raises(SchedulerError, match="does not exist"):
+    # In its own words: the reducer, asked next, names a position in a log
+    # that has no such record.
+    with pytest.raises(SchedulerError,
+                       match="^dependency 'ghost' does not exist"):
         _enqueue(sched, "j1", depends_on=("ghost",))
 
 
@@ -2032,10 +2035,14 @@ def test_a_late_report_after_a_lapse_cannot_spend_or_refund_the_budget(
         _dispatch(s, "j1", worker="w1", lease_seqs=1)
         _lapse(s)
         s.reconcile()
-        before = _attempts_charged(s)
+        before = (s.get("j1"), len(s.log.read()))
         with pytest.raises(JobTransitionError):
             s.report(job_id="j1", worker="w1", failure=failure)
-        assert _attempts_charged(s) == before
+        # The job as it was, its count of attempts included, and nothing
+        # written: a report writes no dispatch, so counting those says it of
+        # any report.
+        assert (s.get("j1"), len(s.log.read())) == before
+        assert before[0].attempts == _attempts_charged(s) == 1
 
 
 # ---- a scheduler, and its policy store, behind the log (AUD-096, AUD-097) --

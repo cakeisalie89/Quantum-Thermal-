@@ -429,7 +429,7 @@ def test_an_expired_parent_expires_a_child_that_should_not_exist(tmp_path):
     assert "derives from" in str(exc.value)
 
 
-def test_an_expired_parent_expires_the_delegation(tmp_path):
+def test_a_delegation_expires_in_its_own_window(tmp_path):
     log, led = _ledger(tmp_path)
     head = log.verify().head_seq
     led.issue(_cap(expires_after_seq=head + 3), actor="control-plane")

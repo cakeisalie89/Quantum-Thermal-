@@ -1,9 +1,10 @@
 {
  "title": "What a ledger writes, its own reader takes",
- "note": "AUD-229 (pass BX). OR1 to OR6 stop asking a ledger's reducer about the record before it is written; OR7 and OR8 are two writers' refusals of what the second reader refuses; OR9 to OR17 fold the record that is only judged, which a write that then fails leaves behind; OR18 gives a ledger a write that is neither made nor named.",
+ "note": "AUD-229 (pass BX). OR1 to OR6 stop asking a ledger's reducer about the record before it is written; OR7 and OR8 are two writers' refusals of what the second reader refuses; OR9 to OR17 fold the record that is only judged, which a write that then fails leaves behind; OR18 gives a ledger a write that is neither made nor named. OR19 to OR22 (AUD-246, pass BY) ask the same of the authority store and the proposal ingress.",
  "suites": [
   "tests/test_own_reader.py",
-  "tests/test_second_reader_audit_actions.py"
+  "tests/test_second_reader_audit_actions.py",
+  "tests/test_proposal_ingress.py"
  ],
  "mutations": [
   {
@@ -131,6 +132,34 @@
    "find": "    def withdrawn(self, policy_id: str) -> tuple | None:\n",
    "replace": "    def note(self, text: str) -> None:\n        self.log.append(actor=\"owner\", action=\"policy.note\", target=\"n\",\n                        payload={\"text\": text})\n\n    def withdrawn(self, policy_id: str) -> tuple | None:\n",
    "rationale": "AUD-229. a ledger has a write that was never put to its own reader, and nothing says which it is"
+  },
+  {
+   "name": "OR19_the_authority_store_asks_no_judge",
+   "path": "agent_substrate/store.py",
+   "find": "            ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+   "replace": "            ev = self.log.append_decided(under_lock)\n",
+   "rationale": "AUD-246. what a writer of the authority store forgot to ask is written, and no load of the log takes it: a second create of one id"
+  },
+  {
+   "name": "OR20_a_judged_record_spends_its_key",
+   "path": "agent_substrate/store.py",
+   "find": "        trial._records = cast(dict, ChainMap({}, self._records))\n        trial._applied_keys = cast(dict, ChainMap({}, self._applied_keys))\n",
+   "replace": "        trial._records = cast(dict, ChainMap({}, self._records))\n",
+   "rationale": "AUD-246. a record that was refused, or never written, leaves its idempotency key spent, and the write that should have it is answered as a retry"
+  },
+  {
+   "name": "OR21_the_ingress_asks_no_judge",
+   "path": "agent_substrate/proposals.py",
+   "find": "            ev = self.log.append_decided(decide, judge=lambda ev: (\n                _fold_receipts([ev], ChainMap({}, self._received))))\n",
+   "replace": "            ev = self.log.append_decided(decide)\n",
+   "rationale": "AUD-246. a receipt no reader of receipts takes is written, and every ingress refuses the log from then on"
+  },
+  {
+   "name": "OR22_a_judged_receipt_is_held",
+   "path": "agent_substrate/proposals.py",
+   "find": "                _fold_receipts([ev], ChainMap({}, self._received))))\n",
+   "replace": "                _fold_receipts([ev], self._received)))\n",
+   "rationale": "AUD-246. a receipt whose write then fails is held as received, and the proposal is answered as a duplicate of nothing"
   }
  ]
 }

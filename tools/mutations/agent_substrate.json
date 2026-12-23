@@ -62,8 +62,8 @@
     {
       "name": "M8_ignore_missing_edge",
       "path": "agent_substrate/authority.py",
-      "find": "    if edge is None:",
-      "replace": "    if edge is None and False:",
+      "find": "    if edge is None:\n        raise TransitionError(\n            f\"no edge {req.src.value} -> {req.dst.value}; permitted targets \"\n",
+      "replace": "    if edge is None:\n        return edge\n        raise TransitionError(\n            f\"no edge {req.src.value} -> {req.dst.value}; permitted targets \"\n",
       "rationale": "any state could reach any other; the transition table would be advisory"
     },
     {
@@ -106,7 +106,7 @@
       "path": "agent_substrate/store.py",
       "find": "            if (expected_revision is not None\n                    and cur.revision != expected_revision):",
       "replace": "            if False:",
-      "rationale": "concurrent transitions would silently last-writer-win over authority"
+      "rationale": "a writer whose record moved since it was read is told that there is no such edge, and not that the record changed"
     },
     {
       "name": "M15_skip_unknown_action_guard",
@@ -225,7 +225,7 @@
       "path": "agent_substrate/store.py",
       "find": "            if claimed is not None and claimed != cur.state.value:",
       "replace": "            if False:",
-      "rationale": "a forged record.transition picks the state it is validated against, so every edge in the table becomes reachable from wherever the record was actually sitting"
+      "rationale": "a record that says it moves from a state the history never reached is refused for want of an edge, and not for what it claims"
     },
     {
       "name": "M32_store_replay_does_not_reauthorize",
@@ -295,7 +295,7 @@
       "path": "agent_substrate/store.py",
       "find": "            if rid not in self._records:\n                # A raw KeyError leaks the projection's internals",
       "replace": "            if False:\n                # A raw KeyError leaks the projection's internals",
-      "rationale": "an authority API fails with an incidental Python exception instead of its domain error"
+      "rationale": "a dependency for a record nobody created is refused as one the reducer cannot read, with a KeyError in it, and not as what it is"
     },
     {
       "name": "F1_a_newer_form_is_reported_as_tampering",
@@ -421,7 +421,7 @@
       "path": "agent_substrate/store.py",
       "find": "                proposer=cur.proposer, policy_id=policy_id or cur.policy_id,\n                prior_evidence=cur.evidence)",
       "replace": "                proposer=cur.proposer, policy_id=policy_id or cur.policy_id,\n                prior_evidence={})",
-      "rationale": "AUD-004. The store's own write path judges every report as new, so the stale one is accepted at the gate"
+      "rationale": "AUD-004. the store's own write path judges every report as new, and what refuses the stale one is the record's reader, in its words (the store's own reader refuses the record before it is written, AUD-246)"
     },
     {
       "name": "M67_replay_forgets_what_the_record_carried",

@@ -179,6 +179,20 @@
       "find": "    if not _commit_present(commit, str(root)):\n        return None\n",
       "replace": "    if False:\n        return None\n",
       "rationale": "AUD-124. a commit a shallow clone lacks digests as every file absent, and honest evidence is refused there"
+    },
+    {
+      "name": "C22_a_row_taken_out_is_not_noticed",
+      "path": "tools/completion_matrix.py",
+      "find": "    problems = validate(doc) + lost_rows(doc) + silent_rows(doc)\n",
+      "replace": "    problems = validate(doc) + silent_rows(doc)\n",
+      "rationale": "a requirement leaves the matrix with no record of it, and the tool finds the matrix whole"
+    },
+    {
+      "name": "C23_a_row_says_none_of_what_there_is",
+      "path": "tools/completion_matrix.py",
+      "find": "    problems = validate(doc) + lost_rows(doc) + silent_rows(doc)\n",
+      "replace": "    problems = validate(doc) + lost_rows(doc)\n",
+      "rationale": "a row says its files are not fuzzed, or read again by nobody, after both began"
     }
   ]
 }

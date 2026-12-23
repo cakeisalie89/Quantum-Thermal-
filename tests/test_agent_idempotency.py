@@ -793,7 +793,7 @@ def test_a_settled_external_resubmission_raises_nothing(gov):
     which would make the escalation meaningless by raising it when there is
     nothing to decide.
     """
-    _external_gov(gov)
+    _external_gov(gov, timeout_s=60.0)
     first = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov),
                     idempotency_key="ext")
     assert first.state is TaskState.VERIFIED

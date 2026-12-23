@@ -12,6 +12,7 @@ shortest sequence that produces it.
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 
 import pytest
@@ -158,6 +159,9 @@ class AuthorityMachine(RuleBasedStateMachine):
         self.store = AuthorityStore(EventLog(self.dir / "ev.jsonl")).load()
         self.counter = 0
         self.reports = 0
+
+    def teardown(self):
+        shutil.rmtree(self.dir)
 
     @initialize()
     def _seed(self):

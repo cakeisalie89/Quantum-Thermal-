@@ -91,8 +91,10 @@ def test_a_symlink_out_of_the_workspace_is_refused(ws, tmp_path):
     out = WS.guard_output_dir(ws)
     link = out / "escape"
     link.symlink_to(tmp_path, target_is_directory=True)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="must stay inside "
+                       "verification/stage10/; refusing"):
         WS.write_text_deterministic(link / "x.txt", "no")
+    assert not (tmp_path / "x.txt").exists()
 
 
 def test_deterministic_writers_are_byte_stable(ws):

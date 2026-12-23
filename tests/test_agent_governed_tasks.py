@@ -253,7 +253,9 @@ def test_a_write_outside_the_workspace_is_refused_by_the_guard(gov):
     run cannot reach a path an ungoverned one could not.
     """
     run = _run(gov, inputs=_inputs(gov, out_dir="outputs"))
-    assert run.state is not TaskState.VERIFIED
+    assert run.state is TaskState.FAILED
+    # and by the guard: a policy of the kernel's would have stopped it too
+    assert "must stay inside verification/stage10/" in run.reason, run.reason
     assert (ROOT / "outputs" / "artifact.json").exists() is False
 
 
@@ -929,14 +931,17 @@ def test_a_failed_run_is_classified_by_the_scheduler_not_beside_it(gov):
     from agent_substrate.scheduler import JobState
 
     run = _run(gov, inputs=_inputs(gov, name="../escape.json"))
-    assert run.state in (TaskState.FAILED, TaskState.REJECTED)
-    if run.job_id:
-        assert gov.scheduler.get(run.job_id).state is JobState.FAILED
+    assert run.state is TaskState.FAILED and run.job_id
+    assert gov.scheduler.get(run.job_id).state is JobState.FAILED
 
 
-def test_the_context_manifest_is_recorded_and_holds_no_prompt(gov):
+def test_the_context_manifest_is_recorded_and_holds_no_prompt(
+        gov, monkeypatch):
     from agent_substrate.context import Tier, manifest_from_record
 
+    built, build = [], gov._build_context
+    monkeypatch.setattr(gov, "_build_context",
+                        lambda *a: built.append(build(*a)) or built[-1])
     run = _run(gov)
     (ev,) = [e for e in gov.log.read() if e.action == "context.build"]
     manifest = manifest_from_record(ev.payload["manifest"])
@@ -945,8 +950,12 @@ def test_the_context_manifest_is_recorded_and_holds_no_prompt(gov):
     assert {i.tier for i in manifest.items} >= {
         Tier.OWNER_INSTRUCTION, Tier.SYSTEM_POLICY, Tier.TASK_STATE,
         Tier.TASK_EVIDENCE}
-    flat = str(ev.payload)
-    assert "touch no gate" not in flat, (
+    # Each text this run had in front of it, as JSON would hold it. The
+    # test looked for a phrase no context here contains.
+    (context,) = built
+    flat = json.dumps(ev.payload)
+    assert context.parts
+    assert not [t for t in context.parts if json.dumps(t)[1:-1] in flat], (
         "the manifest records digests and identities; storing the assembled "
         "text would put it in the authority log forever")
 

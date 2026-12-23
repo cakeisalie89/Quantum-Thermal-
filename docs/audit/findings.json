@@ -8290,6 +8290,844 @@
    "verification": "REPRODUCED",
    "resolution": "FIXED",
    "mutations": []
+  },
+  {
+   "id": "AUD-235",
+   "title": "A registered secret in a request's address was asked about by nobody, and the path that held it was written to the log",
+   "severity": "P1",
+   "subsystem": "the egress authority",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "parse_target, Target, _refuse_shown_secret, _refuse_secret_pairing, record"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_request_unread"
+    },
+    {
+     "path": "tests/test_agent_netauth.py",
+     "lines": "a secret in the path, the host, the query; what is withheld"
+    },
+    {
+     "path": "tests/test_recorded_egress.py",
+     "lines": "a query in a recorded request"
+    }
+   ],
+   "behavior": "Given a secret store, authorize() refuses a body that carries a registered secret to a host no secret grant pairs it with. It asked nothing about the rest of what is sent. A secret in the path was allowed to any host a network grant covers, and record() then wrote the path in the log, as record_result() did with the answer. The parse dropped the query without a word, so the decision and the record were on another request than the one sent. A secret in the host, which a look-up sends, was not asked about either.",
+   "invariant": "What a request sends is what is asked about, and a secret is written down nowhere.",
+   "mechanism": "The check was written for a body. The module says in two places that a query string exfiltrates. Found reading the secret store's tests, which hold the body alone.",
+   "reproduction": "tests/test_agent_netauth.py::test_a_secret_in_the_path_goes_nowhere, ::test_a_secret_in_the_query_goes_only_where_it_is_paired and ::test_a_refusal_for_a_shown_secret_is_recorded_without_it, failing at b09a222",
+   "observed": "At b09a222 a secret in the path was allowed to a host that no secret grant names, and it was in the log once the request was recorded, and again with its answer. A query that held it was allowed too, and neither the decision nor the record says that there was one. The same value in the body was refused.",
+   "expected": "A refusal, and a record of it that does not hold the secret.",
+   "correction": "The decision asks about the host and the path, where no grant allows a secret, and about the query and the body, which a secret grant can pair with the host. A refusal has the place withheld, in the decision and in the record; and so has the record of an answer, given the store. A query is part of the target. The record says that there was one, and has no digest of it, by which whoever reads the log could try guesses at a secret in it. A query that is not given is refused where there is a store to ask.",
+   "regression_tests": [
+    "tests/test_agent_netauth.py::test_a_secret_in_the_path_goes_nowhere",
+    "tests/test_agent_netauth.py::test_a_secret_in_the_host_goes_nowhere_in_either_case",
+    "tests/test_agent_netauth.py::test_a_host_that_is_an_address_is_withheld_in_both_places",
+    "tests/test_agent_netauth.py::test_a_secret_in_the_query_goes_only_where_it_is_paired",
+    "tests/test_agent_netauth.py::test_a_query_nobody_can_read_is_not_called_clean",
+    "tests/test_agent_netauth.py::test_a_target_with_a_query_says_that_it_has_one",
+    "tests/test_agent_netauth.py::test_a_header_is_asked_about_with_the_body",
+    "tests/test_agent_netauth.py::test_what_the_store_could_not_be_asked_about_is_withheld",
+    "tests/test_agent_netauth.py::test_a_refusal_for_a_shown_secret_is_recorded_without_it",
+    "tests/test_agent_netauth.py::test_an_answer_does_not_write_down_what_its_request_withheld",
+    "tests/test_agent_netauth.py::test_what_is_withheld_is_only_what_was_asked",
+    "tests/test_agent_netauth.py::test_a_query_is_on_the_record_and_what_it_says_is_not",
+    "tests/test_recorded_egress.py"
+   ],
+   "residual_risk": "A caller that gives no store has asked none of this, and a header is asked about only when it is given with the body. Nothing in this repository makes network requests through it. A history that already holds such a path keeps it: nothing removes a record. What the redactor does not recognise passes (AUD-236).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_netauth.json: E63 to E76, E83, and E40, E42 and W32 repaired",
+    "tools/mutations/recorded_egress.json: RE43, RE44"
+   ]
+  },
+  {
+   "id": "AUD-236",
+   "title": "The redactor missed forms of a secret that its own list names, and called clean what it had not looked into",
+   "severity": "P2",
+   "subsystem": "the secret store",
+   "files": [
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "Redactor, _written, _in_base64, _unbroken, _held_by"
+    },
+    {
+     "path": "tests/test_agent_secrets.py",
+     "lines": "the encodings, what holds a value, what cannot be looked into"
+    },
+    {
+     "path": "tools/fuzz_substrate.py",
+     "lines": "the redaction target's oracle"
+    }
+   ],
+   "behavior": "It says it finds a secret as itself, in base64, percent-encoded, in hex and as JSON escapes it. It looked for what a few calls return. A secret with a slash, passed through quote() as it comes, was in none of them; nor was one in hex in upper case, percent-encoded in lower case, with its slash escaped in JSON, or in base64 after a user's name, as HTTP Basic has it. A long one is on no line whole as the base64 command or a mail writes it, and was found on none; nor was a private key once a YAML block had indented its lines. A set, a bytearray, a memoryview and an object that prints the secret came back as they went in and were called clean. So did an exception of two arguments, and one it could not make again raised. The egress decision and the context builder decide by it.",
+   "invariant": "What is called clean has been looked into, for every form that is named.",
+   "mechanism": "WHICH characters are encoded is the writer's choice, and the list held the result of one choice. Its test's secret had no character that any of the encodings changes.",
+   "reproduction": "tests/test_agent_secrets.py::test_redaction_finds_the_encodings_it_claims_to and ::test_redaction_looks_inside_what_holds_a_value, failing at b09a222",
+   "observed": "At b09a222 a secret with a slash in it was missed as quote() encodes it, percent-encoded in lower case, in hex in upper case, with its slash escaped in JSON, and in base64 after a name and a colon; and so was one of 94 characters in base64 as MIME breaks it into lines, and a private key with CR LF or indented. A set, a frozen set, a byte array, a path and a dataclass that held one were called clean. An exception of two arguments raised TypeError.",
+   "expected": "Found, or refused as something that cannot be looked into.",
+   "correction": "Each character of a secret is looked for as itself, percent-encoded or escaped, in either case of digit; base64 in either alphabet, at each way three bytes fall on four characters; hex in either case; and each of them with line breaks in it. Sets, byte arrays, views and exceptions with their notes and causes are walked. contains_secret() refuses what it cannot look into, by name.",
+   "regression_tests": [
+    "tests/test_agent_secrets.py::test_redaction_finds_the_encodings_it_claims_to",
+    "tests/test_agent_secrets.py::test_a_value_is_found_however_each_character_is_written",
+    "tests/test_agent_secrets.py::test_a_value_broken_into_lines_is_found",
+    "tests/test_agent_secrets.py::test_redaction_looks_inside_what_holds_a_value",
+    "tests/test_agent_secrets.py::test_an_exception_goes_out_without_the_value_it_holds",
+    "tests/test_agent_secrets.py::test_an_object_that_prints_a_value_goes_out_as_its_text",
+    "tests/test_agent_secrets.py::test_what_cannot_be_looked_into_is_not_called_clean",
+    "tests/test_agent_secrets.py::test_what_holds_no_value_is_clean",
+    "tests/test_agent_netauth.py::test_a_body_carries_a_secret_however_it_is_held",
+    "tests/test_agent_netauth.py::test_a_body_nothing_can_look_into_is_refused"
+   ],
+   "residual_risk": "A secret that was hashed, encrypted, compressed or cut in two is not found, as the module says. It costs more: about 20 ms for each megabyte and each secret, where it took 0.6. A secret of 64 KiB takes about six seconds to prepare, once; one of 3,000 characters, a tenth of one.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_secrets.json: S38 to S54, S58 to S63, and S4 and S5 repaired"
+   ]
+  },
+  {
+   "id": "AUD-237",
+   "title": "Forty-three mutations gave a consequence their first failure does not show, eleven crashed where a rule had stood, and one did the opposite of what it says",
+   "severity": "P3",
+   "subsystem": "the mutation specifications",
+   "files": [
+    {
+     "path": "tools/mutations/agent_checkpoint.json",
+     "lines": "S23, S25a, S25b, C31"
+    },
+    {
+     "path": "tools/mutations/agent_cross_process.json",
+     "lines": "X11"
+    },
+    {
+     "path": "tools/mutations/agent_delegation.json",
+     "lines": "D13, D2"
+    },
+    {
+     "path": "tools/mutations/agent_execution.json",
+     "lines": "K8, T1, X37, L5, X23"
+    },
+    {
+     "path": "tools/mutations/agent_idempotency.json",
+     "lines": "I9, I12"
+    },
+    {
+     "path": "tools/mutations/agent_memory_context.json",
+     "lines": "Y3, X6, M39"
+    },
+    {
+     "path": "tools/mutations/agent_netauth.json",
+     "lines": "E53, W32"
+    },
+    {
+     "path": "tools/mutations/agent_policy.json",
+     "lines": "P19, P26, P6"
+    },
+    {
+     "path": "tools/mutations/agent_recovery.json",
+     "lines": "V5"
+    },
+    {
+     "path": "tools/mutations/agent_scheduler.json",
+     "lines": "N35, N6, N7, N12, N15, N30, N34, N49"
+    },
+    {
+     "path": "tools/mutations/agent_second_reader.json",
+     "lines": "R27, R72, R73"
+    },
+    {
+     "path": "tools/mutations/agent_secrets.json",
+     "lines": "S30"
+    },
+    {
+     "path": "tools/mutations/agent_substrate.json",
+     "lines": "M8, M14, M31, S42"
+    },
+    {
+     "path": "tools/mutations/agent_tasks.json",
+     "lines": "Q2, Q1, G4"
+    },
+    {
+     "path": "tools/mutations/checkpoint_recovery.json",
+     "lines": "CR5"
+    },
+    {
+     "path": "tools/mutations/decided_appends.json",
+     "lines": "DA5"
+    },
+    {
+     "path": "tools/mutations/history_time.json",
+     "lines": "HT9"
+    },
+    {
+     "path": "tools/mutations/inference_gateway.json",
+     "lines": "PV1, IG11, IG12, IG13, IG18, KH1"
+    },
+    {
+     "path": "tools/mutations/proposal_ingress.json",
+     "lines": "PI25, PI10, PI11"
+    },
+    {
+     "path": "tools/mutations/scientific_authority_replay.json",
+     "lines": "SA1"
+    }
+   ],
+   "behavior": "A specification says of each mutation what goes wrong without the rule it takes away, and its test shows something else. In forty-three what fails first is something else, most often a second rule that refuses the same request in other words. Eleven took a refusal away by raising an error where it stood, so that any code at all would have been killed there. One, P26, was to let a policy's obligation be discharged twice and refused every discharge.",
+   "invariant": "A mutation's reason is what its first failure shows.",
+   "mechanism": "AUD-226 compared the reasons of the specifications whose tests had been matched with their mutations. These are of the ones read since, each beside the test that kills it, and the doubtful ones made again to see what fails first.",
+   "reproduction": "each mutation made alone at b09a222, and what failed first read against its reason",
+   "observed": "What each first failure says, beside its reason, in the specification.",
+   "expected": "The reason, seen.",
+   "correction": "The eleven leave a silence where the refusal stood, P26 does what it says, and the forty-three give the reason their test shows. Each was made again alone.",
+   "regression_tests": [
+    "tests/test_mutation_specs.py"
+   ],
+   "residual_risk": "The reasons were compared by whoever wrote them, one failure each.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_checkpoint.json: S23, S25a, S25b, C31; tools/mutations/agent_cross_process.json: X11; tools/mutations/agent_delegation.json: D13, D2; tools/mutations/agent_execution.json: K8, T1, X37, L5, X23; tools/mutations/agent_idempotency.json: I9, I12; tools/mutations/agent_memory_context.json: Y3, X6, M39; tools/mutations/agent_netauth.json: E53, W32; tools/mutations/agent_policy.json: P19, P26, P6; tools/mutations/agent_recovery.json: V5; tools/mutations/agent_scheduler.json: N35, N6, N7, N12, N15, N30, N34, N49; tools/mutations/agent_second_reader.json: R27, R72, R73; tools/mutations/agent_secrets.json: S30; tools/mutations/agent_substrate.json: M8, M14, M31, S42; tools/mutations/agent_tasks.json: Q2, Q1, G4; tools/mutations/checkpoint_recovery.json: CR5; tools/mutations/decided_appends.json: DA5; tools/mutations/history_time.json: HT9; tools/mutations/inference_gateway.json: PV1, IG11, IG12, IG13, IG18, KH1; tools/mutations/proposal_ingress.json: PI25, PI10, PI11; tools/mutations/scientific_authority_replay.json: SA1"
+   ]
+  },
+  {
+   "id": "AUD-238",
+   "title": "The defect ledger listed as open ten findings whose hosted runs had long been green",
+   "severity": "P3",
+   "subsystem": "the records",
+   "files": [
+    {
+     "path": "docs/DEFECT_LEDGER.md",
+     "lines": "the second reopening, finding by finding; open follow-up; D-2026-171"
+    },
+    {
+     "path": "tests/test_claim_hygiene.py",
+     "lines": "the state of each row"
+    }
+   ],
+   "behavior": "The ledger's table of what is open now has a rule: a row moves when its runs are green. They had been, at every commit whose checks all passed, and ten rows still said CURRENTLY_OPEN_FINDING, hosted evidence pending. Two rows named no state. Three follow-ups stood open that later work had settled, and a gap that AUD-044 closed was still recorded as not repaired.",
+   "invariant": "A list of what is open says what is open.",
+   "mechanism": "Nothing asked the table again. Found reading the ledger's statements about what remains.",
+   "reproduction": "tests/test_claim_hygiene.py::test_every_row_of_the_ledgers_state_table_names_its_state, failing at b09a222 for the two rows; the ten by reading them beside the hosted runs at 22b5f69",
+   "observed": "At b09a222 ten rows said CURRENTLY_OPEN_FINDING, hosted evidence pending, for runs that were green at 22b5f69 and at commits long before it; P0-R15 and P0-R16 named no state.",
+   "expected": "The state each row's own rule gives.",
+   "correction": "Each row says CURRENTLY_CLOSED and what is green for it, and each follow-up what settled it. A paragraph says that they moved late.",
+   "regression_tests": [
+    "tests/test_claim_hygiene.py::test_every_row_of_the_ledgers_state_table_names_its_state"
+   ],
+   "residual_risk": "That a run is green is read by a person. The test holds that no row is silent, and that none is closed beside evidence it says is to come.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": []
+  },
+  {
+   "id": "AUD-239",
+   "title": "The stack page and the completion matrix named a finite-element scheme the FEniCSx check does not use",
+   "severity": "P3",
+   "subsystem": "the stack registry",
+   "files": [
+    {
+     "path": "STACK.md",
+     "lines": "FEniCSx"
+    },
+    {
+     "path": "docs/completion_matrix.json",
+     "lines": "R62: evidence, differential"
+    },
+    {
+     "path": "tests/test_stack_registry.py",
+     "lines": "the solve the check runs"
+    }
+   ],
+   "behavior": "Both said that the independent check solves the slab with P1/P2 elements and backward Euler on meshes refined twice. It solves it with P1 elements and Crank-Nicolson, and once more at half the resolution for its error estimate. P2 elements are used in the acceptance campaign's manufactured problem alone. The matrix also called the producer a finite-difference solver; it is a finite-volume one.",
+   "invariant": "A document names the computation that is run.",
+   "mechanism": "Written with the first design, and true of none that was committed. The registry's tests hold the page's statuses and not its sentences.",
+   "reproduction": "tests/test_stack_registry.py::test_the_stack_page_names_the_solve_the_fenicsx_check_runs, failing at b09a222",
+   "observed": "At b09a222 the page named P1/P2 elements and backward Euler; integrations/fenicsx/runner.py builds a Lagrange space of degree 1 and weighs the old and the new time by half each.",
+   "expected": "P1, Crank-Nicolson.",
+   "correction": "Both say what the runner does, and the test reads the elements and the step from the runner's own code.",
+   "regression_tests": [
+    "tests/test_stack_registry.py::test_the_stack_page_names_the_solve_the_fenicsx_check_runs"
+   ],
+   "residual_risk": "The matrix's sentence is held by nothing but a reader. No number was wrong: the check, its criterion and its results are as they were.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/stack_registry.json: SR4, SR5"
+   ]
+  },
+  {
+   "id": "AUD-240",
+   "title": "The completion matrix said \"none\" of what there is, and a row could be lost without its tool noticing",
+   "severity": "P3",
+   "subsystem": "the completion matrix",
+   "files": [
+    {
+     "path": "docs/completion_matrix.json",
+     "lines": "fuzzing, differential, evidence and boundaries of 38 fields in 25 rows, and 22 other statements"
+    },
+    {
+     "path": "tools/completion_matrix.py",
+     "lines": "lost_rows, silent_rows"
+    },
+    {
+     "path": "tests/test_completion_matrix.py",
+     "lines": "a row taken out; a row that says none"
+    }
+   ],
+   "behavior": "In 38 fields, over 25 rows, it said none of what there is: 23 that nothing fuzzes a row's files, and 15 that nothing reads its records a second time. Twenty-two other statements were older than the code: that an egress guard cannot bind a tool's own process, which has had a network of its own since D-2026-149; that forged histories number twelve; that a compensation is never run. A row deleted without a record of it is a requirement quietly lost, the tool's own words say, and only a test of the matrix as it stood would have seen it.",
+   "invariant": "The account of what is done is the account of what is done.",
+   "mechanism": "Each statement was true when it was written, and the work went on. Found reading the matrix whole.",
+   "reproduction": "tests/test_completion_matrix.py::test_a_row_that_says_none_of_what_there_is_is_noticed and ::test_a_row_taken_out_is_noticed_by_the_tool, failing at b09a222",
+   "observed": "At b09a222 the tool passed a matrix with a requirement taken out, and each of the 38 fields. The pass before counted 28 of them.",
+   "expected": "What there is.",
+   "correction": "The statements are corrected, and the tool refuses a row that says none of a fuzz target or a second reader its own files have, and a requirement in neither the rows nor the retired ones.",
+   "regression_tests": [
+    "tests/test_completion_matrix.py::test_a_row_that_says_none_of_what_there_is_is_noticed",
+    "tests/test_completion_matrix.py::test_a_row_taken_out_is_noticed_by_the_tool"
+   ],
+   "residual_risk": "The tool finds a field that says none where the substrate's own readers and targets show otherwise, 29 of the 38. The rest, and a sentence that says too little, are found by reading.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/completion_matrix.json: C22, C23"
+   ]
+  },
+  {
+   "id": "AUD-241",
+   "title": "An exploration of no case was reported as agreeing with its model byte for byte",
+   "severity": "P3",
+   "subsystem": "the integrations",
+   "files": [
+    {
+     "path": "scientific/integrations/openmdao_doe.py",
+     "lines": "run_doe, _admit"
+    },
+    {
+     "path": "tests/test_scientific_integrations.py",
+     "lines": "a plan of no case, and a design over nothing"
+    }
+   ],
+   "behavior": "run_doe() runs each case of its plan again directly and reports BITWISE_IDENTITY when all agree. Asked for no samples, or over no parameter, it had none that could disagree, and reported the identity.",
+   "invariant": "A verdict over nothing is a refusal.",
+   "mechanism": "all() of an empty list is true. D-2026-39 swept the verifiers for this shape, and an exploration is not one.",
+   "reproduction": "tests/test_scientific_integrations.py, failing at b09a222",
+   "observed": "At b09a222, with a stand-in for the library that runs the cases it is given, run_doe() of no sample reported BITWISE_IDENTITY over no case, and one of no parameter the same over the base point run twice.",
+   "expected": "DOERefused.",
+   "correction": "A plan has at least one case and a design at least one parameter, or it is refused by name.",
+   "regression_tests": [
+    "tests/test_scientific_integrations.py"
+   ],
+   "residual_risk": "None known. The report was never evidence: it says EXPLORATION_ONLY, NOT_A_RECOMMENDATION.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_integrations.json: SX15 to SX17"
+   ]
+  },
+  {
+   "id": "AUD-242",
+   "title": "Two isolation probes took a tool's silence, or its own failure, for the boundary they ask about",
+   "severity": "P3",
+   "subsystem": "the isolation contract",
+   "files": [
+    {
+     "path": "tools/isolation_contract.py",
+     "lines": "probe_network, probe_quotas"
+    },
+    {
+     "path": "tests/test_isolation_contract.py",
+     "lines": "a tool that says nothing"
+    }
+   ],
+   "behavior": "The network probe held when the tool did not say it had connected, which a tool that printed nothing did not. The quota probe took any quick failure for the CPU bound's, and any small file for the size bound's, one that was never written among them.",
+   "invariant": "A boundary is seen to refuse.",
+   "mechanism": "Each had a control that removes the boundary, and none that removes the tool.",
+   "reproduction": "tests/test_isolation_contract.py::test_a_tool_that_says_nothing_shows_no_boundary, failing at b09a222 for the two",
+   "observed": "At b09a222 the network probe held for a tool that printed nothing, and the quota probe for a CPU run that exited with status 3 after a tenth of a second.",
+   "expected": "Not held.",
+   "correction": "Each reading rests on what the tool reported or on the signal that ended it.",
+   "regression_tests": [
+    "tests/test_isolation_contract.py::test_a_tool_that_says_nothing_shows_no_boundary"
+   ],
+   "residual_risk": "A pass says what the host it ran on does.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/isolation_contract.json: IS14 to IS16"
+   ]
+  },
+  {
+   "id": "AUD-243",
+   "title": "The fuzz harness could not report the finding it calls the worst, and counted unchecked values as refusals",
+   "severity": "P3",
+   "subsystem": "the fuzz harness",
+   "files": [
+    {
+     "path": "tools/fuzz_substrate.py",
+     "lines": "Accepted, run_case, the scheduler sequence, the redaction oracle, corpus_name"
+    },
+    {
+     "path": "tests/test_agent_fuzz.py",
+     "lines": "what is reported as what"
+    }
+   ],
+   "behavior": "ACCEPTED, malformed input taken as valid, was in the harness's account and in none of its reports: an oracle that saw it raised an AssertionError, reported as a crash. The scheduler's sequence counted ValueError, KeyError and TypeError as the machines' refusals. The redaction target asked nothing about what came out. A saved finding was named by a hash that differs in each process.",
+   "invariant": "A finding is reported as what it is.",
+   "mechanism": "The kinds were written before the oracles. Found reading the harness beside what it prints.",
+   "reproduction": "tests/test_agent_fuzz.py::test_what_an_oracle_sees_accepted_is_reported_as_accepted and ::test_an_unchecked_value_in_a_sequence_is_a_finding, failing at b09a222",
+   "observed": "At b09a222 an oracle that saw a secret come out of the redactor was reported as CRASHED, and a scheduler that raises KeyError on every move as no finding.",
+   "expected": "ACCEPTED, and CRASHED.",
+   "correction": "An oracle's word has an exception of its own, reported as ACCEPTED. The sequence's refusals are the machines' own. The redaction target looks for the value in what comes out. A saved finding is named by its input.",
+   "regression_tests": [
+    "tests/test_agent_fuzz.py::test_what_an_oracle_sees_accepted_is_reported_as_accepted",
+    "tests/test_agent_fuzz.py::test_an_unchecked_value_in_a_sequence_is_a_finding",
+    "tests/test_agent_fuzz.py::test_a_saved_finding_has_one_name"
+   ],
+   "residual_risk": "A target without an oracle reports no acceptance: the harness says so now. No campaign finding changes: each kind failed the run before as well.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/fuzz_harness.json: Z11 to Z13"
+   ]
+  },
+  {
+   "id": "AUD-244",
+   "title": "Twelve tests could not fail for what they are named for, and nine took any refusal for the one they ask about",
+   "severity": "P3",
+   "subsystem": "the tests",
+   "files": [
+    {
+     "path": "tests/test_agent_audit.py",
+     "lines": "what an explanation withholds, the order of the chains, a range of time"
+    },
+    {
+     "path": "tests/test_agent_context.py",
+     "lines": "why an omitted source is refused"
+    },
+    {
+     "path": "tests/test_agent_cross_process.py",
+     "lines": "the stress campaign is reproducible"
+    },
+    {
+     "path": "tests/test_agent_governed_tasks.py",
+     "lines": "a context's text in the log; a write outside; a failed run"
+    },
+    {
+     "path": "tests/test_agent_idempotency.py",
+     "lines": "a real tool held to one second"
+    },
+    {
+     "path": "tests/test_agent_long_horizon.py",
+     "lines": "what is counted, and what follows a kill"
+    },
+    {
+     "path": "tests/test_agent_retrieval.py",
+     "lines": "a link out of the workspace"
+    },
+    {
+     "path": "tests/test_agent_scheduler.py",
+     "lines": "a late report; another ledger's event; a dependency that does not exist"
+    },
+    {
+     "path": "tests/test_agent_snapshot_coherence.py",
+     "lines": "every ledger that loads a log; a catch-up"
+    },
+    {
+     "path": "tests/test_agent_substrate.py",
+     "lines": "a forged record and canonical()"
+    },
+    {
+     "path": "tests/test_agent_substrate_properties.py",
+     "lines": "the machine's directory"
+    },
+    {
+     "path": "tests/test_completion_matrix.py",
+     "lines": "a mention of Hypothesis; a retirement; an honest none"
+    },
+    {
+     "path": "tests/test_formal_conformance.py",
+     "lines": "a test named for each property; why each variant is refused"
+    },
+    {
+     "path": "tests/test_governed_model.py",
+     "lines": "why a check is refused"
+    },
+    {
+     "path": "tests/test_neural_model.py",
+     "lines": "each tensor's own draw"
+    },
+    {
+     "path": "tests/test_proposal_ingress.py",
+     "lines": "why each move is refused"
+    },
+    {
+     "path": "tests/test_reproduction_verdict.py",
+     "lines": "what is wrong with each profile"
+    },
+    {
+     "path": "tests/test_research_ledger.py",
+     "lines": "what is wrong with each prediction"
+    },
+    {
+     "path": "tests/test_stack_registry.py",
+     "lines": "what is wrong with each edit; where an element ran"
+    },
+    {
+     "path": "tests/test_agent_fuzz.py",
+     "lines": "a finding that is not reported"
+    }
+   ],
+   "behavior": "The test that an explanation withholds credentials looked for a value no record held. The one that a campaign is reproducible compared two random generators of its own. The one that a context's text stays out of the log looked for a phrase no context has. The rest are of the same kind: one chain to put in order, a tensor's draw compared with itself, a catch-up that may fold nothing. Nine more asked only that something was refused: fifteen edits of the stack registry, twelve malformed profiles and five predictions among them.",
+   "invariant": "A test fails when what it is named for is not so.",
+   "mechanism": "Each was right about its subject and asked it nothing, or asked something beside it. Found reading each file whole, and asking what its tests would still pass without.",
+   "reproduction": "by_oldtests: what each of the twelve is named for was broken on purpose at b09a222 and its test run, and the same change made here and this pass's test run",
+   "observed": "At b09a222 each of the twelve passed with its subject broken. This pass's tests fail on the same twelve changes.",
+   "expected": "A failure.",
+   "correction": "Each asks its question, with a control where an absence is the answer.",
+   "regression_tests": [
+    "tests/test_agent_audit.py",
+    "tests/test_agent_context.py",
+    "tests/test_agent_cross_process.py",
+    "tests/test_agent_governed_tasks.py",
+    "tests/test_agent_idempotency.py",
+    "tests/test_agent_long_horizon.py",
+    "tests/test_agent_retrieval.py",
+    "tests/test_agent_scheduler.py",
+    "tests/test_agent_snapshot_coherence.py",
+    "tests/test_agent_substrate.py",
+    "tests/test_agent_substrate_properties.py",
+    "tests/test_completion_matrix.py",
+    "tests/test_formal_conformance.py",
+    "tests/test_governed_model.py",
+    "tests/test_neural_model.py",
+    "tests/test_proposal_ingress.py",
+    "tests/test_reproduction_verdict.py",
+    "tests/test_research_ledger.py",
+    "tests/test_stack_registry.py",
+    "tests/test_agent_fuzz.py"
+   ],
+   "residual_risk": "The system was right in each case.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_routing.json: NR15"
+   ]
+  },
+  {
+   "id": "AUD-245",
+   "title": "Comments and accounts that say what is no longer so",
+   "severity": "P3",
+   "subsystem": "the accounts",
+   "files": [
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "the two models of the retired programme; a list cut in two; who may issue; what a registry obliges; when a time was measured"
+    },
+    {
+     "path": ".github/workflows/agent-substrate.yml",
+     "lines": "what left the tree modified; what the dispatch step does"
+    },
+    {
+     "path": "Snakefile",
+     "lines": "the policy the slab's check is refused under; what a stage must open with"
+    },
+    {
+     "path": "agent_substrate/capability.py",
+     "lines": "issuer_of"
+    },
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "what kills a tool with SIGKILL"
+    },
+    {
+     "path": "agent_substrate/governed_model.py",
+     "lines": "where the retired ids are explained"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "what else reads a secret grant"
+    },
+    {
+     "path": "scientific/integrations/usd_export.py",
+     "lines": "what validate() compares"
+    },
+    {
+     "path": "docs/security/findings.json",
+     "lines": "R-3: what the host needs"
+    },
+    {
+     "path": "docs/security/readiness_matrix.json",
+     "lines": "RUN-3, REL-1, REL-2"
+    },
+    {
+     "path": "tests/test_agent_cross_process.py",
+     "lines": "how many enqueues land before a forgery"
+    },
+    {
+     "path": "tests/test_agent_delegation.py",
+     "lines": "whose window expires"
+    },
+    {
+     "path": "tests/test_agent_second_reader.py",
+     "lines": "how many actions it reads; what else reads a secret grant"
+    },
+    {
+     "path": "tests/test_agent_secrets.py",
+     "lines": "what a store with a log refuses to read back"
+    }
+   ],
+   "behavior": "The substrate's account named two models of the retired programme as those of today, and said that nothing constrains who may issue a grant. The executor told whoever read a SIGKILL that the address-space limit had killed the tool; that limit refuses an allocation and kills nothing, and the CPU bound is what kills. Others gave an old count, or explained a rule by a gap since closed.",
+   "invariant": "An account is of the code beside it.",
+   "mechanism": "Each was true once. Found reading the files whole.",
+   "reproduction": "by reading, at b09a222; and tests/test_agent_execution.py::test_the_cpu_cap_is_enforced_and_the_reason_names_it, failing there",
+   "observed": "At b09a222 a tool that spun past its CPU bound was reported as killed by, usually, the address-space limit.",
+   "expected": "What is so.",
+   "correction": "Each says it.",
+   "regression_tests": [
+    "tests/test_agent_execution.py::test_the_cpu_cap_is_enforced_and_the_reason_names_it"
+   ],
+   "residual_risk": "No test holds the other sentences.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": []
+  },
+  {
+   "id": "AUD-246",
+   "title": "The authority store and the proposal ingress wrote what they decided without asking the reader that will load it",
+   "severity": "P3",
+   "subsystem": "the ledgers",
+   "files": [
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "_append_decided, _judge, checkpoint"
+    },
+    {
+     "path": "agent_substrate/proposals.py",
+     "lines": "receive"
+    },
+    {
+     "path": "tests/test_own_reader.py",
+     "lines": "what a writer that forgot to ask decides"
+    },
+    {
+     "path": "tests/test_proposal_ingress.py",
+     "lines": "a receipt its own reader refuses"
+    }
+   ],
+   "behavior": "Since AUD-229 a ledger puts a record to its own reducer before it is written. These two did not: each writer states the reader's rules itself, and a rule it left out would have been written, and the history lost to it. No such write is known. Taking away one of the store's own checks left a second create of one id in the log, and no load of the store took the log again.",
+   "invariant": "What a ledger writes, its own reader takes, whatever its writer asked.",
+   "mechanism": "The store folds a record in place and had no way to judge without folding. Found by a mutation of the store (X8) whose first failure was a log that no longer loads.",
+   "reproduction": "tests/test_own_reader.py::test_the_store_puts_what_it_writes_to_its_reader_whatever_it_asked and tests/test_proposal_ingress.py::test_a_receipt_its_own_reader_refuses_is_not_written, failing at b09a222",
+   "observed": "At b09a222 the store refused such a create after it had written it, and every load of the log refused from then on. So did an ingress renamed between its check and its record.",
+   "expected": "A refusal, and a log as it was.",
+   "correction": "The record is folded first over a copy of the store whose maps take what the fold sets, and a receipt over a map of its own. What is refused, or fails to be written, leaves nothing.",
+   "regression_tests": [
+    "tests/test_own_reader.py::test_the_store_puts_what_it_writes_to_its_reader_whatever_it_asked",
+    "tests/test_proposal_ingress.py::test_a_receipt_its_own_reader_refuses_is_not_written",
+    "tests/test_proposal_ingress.py::test_a_receipt_that_is_not_written_is_not_held"
+   ],
+   "residual_risk": "The judge now stands behind the store's own checks, as AUD-229's does behind the others'. Thirteen mutations that take one of them away survived for that, until their tests asked for the writer's own words, and four more give another reason now.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/own_reader.json: OR19 to OR22"
+   ]
+  },
+  {
+   "id": "AUD-247",
+   "title": "Any secret grant that named a host let every secret go there, whoever held it",
+   "severity": "P1",
+   "subsystem": "the egress authority",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "_refuse_secret_pairing"
+    },
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "secrets_in, may_send, check_egress_composition"
+    },
+    {
+     "path": "tests/test_agent_netauth.py",
+     "lines": "a grant pairs its own secret for its own holder"
+    },
+    {
+     "path": "tests/test_agent_secrets.py",
+     "lines": "a secret is not paired with another holder's egress"
+    }
+   ],
+   "behavior": "When what a request sends carries a registered secret, authorize() looked for a secret grant that names egress to the host, and one was enough. It did not ask which secret the grant is over, which actor, task or tool it was given to, or whether it had expired; and one that another process had revoked counted until this store read the log again. So a grant for a public API's token let a database password go to that API, in anybody's request. reveal_for() asked its own grant, and took a decision made on another component's request.",
+   "invariant": "A secret goes to a host only under a grant over that secret, in force, that names the host, and that is held by whoever sends it, in that task, with that tool.",
+   "mechanism": "The redactor answers whether a value holds a secret and not which, so the check had no id to look a grant up by, and asked of the host alone. The tests hold a store with one secret, one holder and one grant. Found reading the change for AUD-235 again.",
+   "reproduction": "tests/test_agent_netauth.py::test_a_grant_pairs_its_own_secret_for_its_own_holder, test_each_secret_a_request_carries_needs_its_own_pair and test_a_pair_is_asked_of_the_log_as_it_is, failing at b09a222",
+   "observed": "At b09a222 a body that carried one registered secret was allowed to a host under a secret grant over another, and under one held by another actor, for another task, or for another tool; under one that had expired, and one another process had revoked; and so was a body with two secrets of which one was paired. reveal_for() gave the value for a decision on another actor's request.",
+   "expected": "Refused, naming the secret that has no pair.",
+   "correction": "The redactor names each secret it finds. For each the store is asked the question a use is authorized by: a grant over it, for this actor, task and tool, for the purpose that names the host, against the log as it is. reveal_for() refuses a decision on another's request.",
+   "regression_tests": [
+    "tests/test_agent_netauth.py::test_a_grant_pairs_its_own_secret_for_its_own_holder",
+    "tests/test_agent_netauth.py::test_each_secret_a_request_carries_needs_its_own_pair",
+    "tests/test_agent_netauth.py::test_a_pair_is_asked_of_the_log_as_it_is",
+    "tests/test_agent_secrets.py::test_a_secret_is_not_paired_with_another_holders_egress",
+    "tests/test_agent_secrets.py::test_the_secrets_a_value_carries_are_named_one_by_one"
+   ],
+   "residual_risk": "No code here sends a request through this check; it is mediation, as its account says, for a component that asks. A secret grant with the purpose '*' names every host, as it did.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_netauth.json: E77 to E82",
+    "tools/mutations/agent_secrets.json: S55 to S57"
+   ]
+  },
+  {
+   "id": "AUD-248",
+   "title": "The manifest of a context and the auditor's copy of a record carried names nobody had asked about",
+   "severity": "P3",
+   "subsystem": "the context builder",
+   "files": [
+    {
+     "path": "agent_substrate/context.py",
+     "lines": "ContextBuilder.build"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex.emit"
+    },
+    {
+     "path": "tests/test_agent_context.py",
+     "lines": "a secret in each name a manifest writes"
+    },
+    {
+     "path": "tests/test_agent_audit.py",
+     "lines": "a secret in a target and an actor"
+    }
+   ],
+   "behavior": "Given a redactor, build() refuses an item whose text holds a registered secret. It asked nothing about the item's id and its source, or about the context's own purpose and policy. All of them go into the manifest, which is written in the log, and a source is often a URL. AuditIndex.emit() gave a redactor each record's payload, and wrote its actor and its target beside it as they were; and a redactor that was given took the place of the net of key names.",
+   "invariant": "What is written is asked about whole.",
+   "mechanism": "The mistake of AUD-235: each check was written for the part that holds text. Found reading for that shape again.",
+   "reproduction": "tests/test_agent_context.py::test_a_name_that_carries_a_secret_is_refused and tests/test_agent_audit.py::test_a_sink_is_given_no_value_the_redactor_knows, failing at b09a222",
+   "observed": "At b09a222 a context was built with a registered secret in an item's id, in its source, and in its own task, purpose and policy, a redactor given, and its manifest had it. The auditor's copy of a record had the secret in its target and its actor, and a field named api_token came out as it was once a redactor was given.",
+   "expected": "A refusal, and a copy without the value.",
+   "correction": "build() asks every name the manifest writes, and refuses in words that do not repeat the value. emit() puts each record whole through the redactor, after the net of key names.",
+   "regression_tests": [
+    "tests/test_agent_context.py::test_a_name_that_carries_a_secret_is_refused",
+    "tests/test_agent_audit.py::test_a_sink_is_given_no_value_the_redactor_knows"
+   ],
+   "residual_risk": "A caller that gives no redactor has asked nothing. No caller here gives a name that holds a secret.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_memory_context.json: X46 to X48, and X8 repaired",
+    "tools/mutations/agent_audit.json: Q16, and Q7 repaired"
+   ]
+  },
+  {
+   "id": "AUD-249",
+   "title": "The inference worker passed on its own credential when a provider repeated it and it had no known shape",
+   "severity": "P3",
+   "subsystem": "the inference gateway",
+   "files": [
+    {
+     "path": "agent_substrate/_inference_worker.py",
+     "lines": "_carries, _reply, _read_secret"
+    },
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "SubprocessProvider's account"
+    },
+    {
+     "path": "tests/test_inference_gateway.py",
+     "lines": "a credential of no known shape, however it is written"
+    }
+   ],
+   "behavior": "The gateway says that a provider's credential never enters its process, its log or its transcripts. A provider may repeat what it was sent, and the gateway refuses a reply that holds something shaped like a credential, by the prefixes some providers use. Others issue 32 hex digits. A reply that repeats one was answered with OK and kept in the transcript store. Only the worker holds the value, and it did not ask its own reply for it.",
+   "invariant": "The credential stays where it is read.",
+   "mechanism": "The worker's test has a credential of the known shape, so the gateway's search stood in for the question nobody asked.",
+   "reproduction": "tests/test_inference_gateway.py::test_a_worker_passes_on_no_reply_with_its_credential, failing at b09a222",
+   "observed": "At b09a222 a provider that repeats a credential of 32 hex digits was answered with OK, and the transcript store held it. The same reply with a credential that begins sk- was refused.",
+   "expected": "An error, with nothing of the reply.",
+   "correction": "The worker asks what it is about to write for the credential: as itself, escaped, in hex and in base64, on however many lines. A reply that has it is answered with an error and nothing of it. A credential too short to be told from text, or an empty one, is not used.",
+   "regression_tests": [
+    "tests/test_inference_gateway.py::test_a_worker_passes_on_no_reply_with_its_credential",
+    "tests/test_inference_gateway.py::test_a_worker_knows_its_credential_however_it_is_written",
+    "tests/test_inference_gateway.py::test_a_credential_too_short_to_be_known_is_not_used"
+   ],
+   "residual_risk": "The worker's live mode refuses until the owner chooses a provider (OD-1), so no credential has been through it. One that a provider hashed, compressed or cut in two is not known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: IG39 to IG43"
+   ]
+  },
+  {
+   "id": "AUD-250",
+   "title": "A connection made with no decision given went wherever its name resolved, past the addresses its grant permits",
+   "severity": "P1",
+   "subsystem": "the egress authority",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "socket_guard: _check, _realized"
+    },
+    {
+     "path": "tests/test_agent_netauth.py",
+     "lines": "a name, and an address, nobody asked about first"
+    }
+   ],
+   "behavior": "socket_guard() holds a connection to the decision it was given: its port, its name, the address the name resolves to and that address's class. Given none, it authorized what the socket shows and let the connection go. A name was then resolved by the socket itself. Under a grant that names the host and permits public addresses alone it reached loopback, or anything inside the perimeter, where the name resolved there, and through a window between resolving and connecting that the grant had not accepted. Every governed run uses the guard with no decision given: it is there for what a dependency opens by itself.",
+   "invariant": "A connection realizes a decision, whoever asked for it.",
+   "mechanism": "P0-R11 closed this for a decision that is given, and the branch that makes its own returned before those checks. The tests give a decision, or connect where no grant covers. Found reading the module once more for what its decisions do not ask.",
+   "reproduction": "tests/test_agent_netauth.py::test_a_NAME_nobody_asked_about_first_is_held_to_its_grant, failing at b09a222",
+   "observed": "At b09a222, with no decision given, a connection to localhost by name reached 127.0.0.1 under a grant that permits public addresses alone, by connect() and by connect_ex(), whether or not the grant had accepted the window. The same connection under the decision that authorized it was refused.",
+   "expected": "The refusal that a given decision gets.",
+   "correction": "The connection is held to the decision made for it, by the checks that a given one goes through.",
+   "regression_tests": [
+    "tests/test_agent_netauth.py::test_a_NAME_nobody_asked_about_first_is_held_to_its_grant",
+    "tests/test_agent_netauth.py::test_an_ADDRESS_nobody_asked_about_first_is_its_own_pin"
+   ],
+   "residual_risk": "The guard holds the sockets of this process, as its account says, and not code that puts the original method back. No governed run here holds an egress grant, so none could be used so.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_netauth.json: E84"
+   ]
+  },
+  {
+   "id": "AUD-251",
+   "title": "The socket guard held connections and not datagrams, which left with no egress grant at all",
+   "severity": "P1",
+   "subsystem": "the egress authority",
+   "files": [
+    {
+     "path": "agent_substrate/netauth.py",
+     "lines": "socket_guard: guarded_sendto, guarded_sendmsg; _install; the module's account of what it does not hold"
+    },
+    {
+     "path": "tests/test_agent_netauth.py",
+     "lines": "a datagram by each call that names an address"
+    }
+   ],
+   "behavior": "socket_guard() replaced connect() and connect_ex(), and a datagram needs neither: sendto() and sendmsg() name where they send. One sent inside the guard left, to any address, with no egress grant there. Telemetry is often sent so, by a dependency, and that is what the guard is for: a governed run holds no grant and works inside it.",
+   "invariant": "With no grant there is no network.",
+   "mechanism": "The guard was written for a connection, and the same datagram after a connect() was refused, so its UDP tests passed. Found reading the module once more for what its decisions do not ask.",
+   "reproduction": "tests/test_agent_netauth.py::test_the_guard_holds_a_datagram_as_it_does_a_connection, failing at b09a222",
+   "observed": "At b09a222, with no egress grant at all, sendto() and sendmsg() inside the guard delivered a datagram to 127.0.0.1, by its address and by name. The same datagram after a connect() was refused.",
+   "expected": "The refusal that a connection gets.",
+   "correction": "sendto() and sendmsg() go through the same decision as connect(), and a name goes where the decision looked. What names no address goes where its socket was connected.",
+   "regression_tests": [
+    "tests/test_agent_netauth.py::test_the_guard_holds_a_datagram_as_it_does_a_connection",
+    "tests/test_agent_netauth.py::test_the_guard_lets_a_connected_socket_send",
+    "tests/test_agent_netauth.py::test_the_guard_is_removed_when_the_block_ends"
+   ],
+   "residual_risk": "The guard sees the sockets Python opens. A library that opens its own in C is not seen, nor is a socket connected before the block, nor a look-up, which tells a resolver the name: the module says so now. A tool's own process has a network of its own with nothing in it, where the host allows one (D-2026-149).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_netauth.json: E85 to E87, and W26 repaired"
+   ]
   }
  ]
 }

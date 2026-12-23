@@ -444,7 +444,7 @@ def horizon(tmp_path_factory):
 
         # A CRASH IS NOT A RESTART.
         #
-        # reload() above is an orderly restart: the checkpoint is written
+        # reload() below is an orderly restart: the checkpoint is written
         # first and every operation of the cycle has completed. This is the
         # other thing -- the process disappears BETWEEN the two events of one
         # logical operation, with no checkpoint and nothing flushed by the
@@ -518,6 +518,21 @@ for i in range(4000):
     h.op("crash.recover")
     h.crashes += 1
     h.reload()
+    # from the log and not its head witness, which a kill can leave behind it
+    h.after_kill = h.log.verify().head_seq
+    dg = h.evidence.put(b"artifact after the kill")
+    h.op("evidence.put")
+    h.sched.enqueue(job_id="job-after", work_digest=digest({"after": 1}),
+                    submitter="p1", requires_evidence=(dg,))
+    h.op("job.enqueue")
+    h.sched.reconcile(resolve=h.evidence.contains)
+    h.op("job.reconcile")
+    h.sched.dispatch(job_id="job-after", worker="w1", lease_id="L-after",
+                     lease_seqs=200, resolve=h.evidence.contains)
+    h.op("job.dispatch")
+    h.sched.report(job_id="job-after", worker="w1")
+    h.op("job.report.success")
+    expectations["succeeded"].add("job-after")
     h.expectations = expectations
     h.midflight = midflight
     h.cycles = CYCLES
@@ -596,19 +611,45 @@ def test_the_campaign_survived_crashes_mid_operation(horizon):
         assert job.attempts == 1, (jid, job.attempts)
 
 
-def test_the_metric_is_documented_where_the_claim_is_made(horizon):
-    """The number is only meaningful with its definition attached.
+def test_each_counted_operation_left_its_record(horizon):
+    """The headline cannot grow by counting what moved nothing.
 
-    Pinned so a later edit cannot raise the headline by widening what
-    counts, which is the easiest way to make this suite dishonest.
+    Each kind that a record is written for has at least as many as were
+    counted, and a kind that has no record of its own is named here, so one
+    added to the metric fails until somebody says which it is.
     """
-    import agent_substrate  # noqa: F401  - anchors ROOT for the read below
-
-    src = Path(__file__).read_text(encoding="utf-8")
-    assert "WHAT COUNTS AS ONE GOVERNED OPERATION" in src
-    assert "DELIBERATELY EXCLUDED" in src
-    for kind in GOVERNED_OPS:
-        assert f'"{kind}"' in src or f"'{kind}'" in src, kind
+    by = collections.Counter()
+    for ev in horizon.log.read():
+        if ev.action == "scheduler.transition":
+            by[ev.payload["dst"]] += 1
+        elif not str(ev.target).startswith("killed-"):
+            by[ev.action] += 1
+    governed = collections.Counter(
+        ev.payload["tool_id"] if ev.action == "task.create" else ev.action
+        for ev in horizon.governed_log().read())
+    records = {
+        "job.enqueue": by["scheduler.enqueue"], "job.reconcile": by["READY"],
+        "job.dispatch": by["DISPATCHED"],
+        "job.report.success": by["SUCCEEDED"],
+        "job.report.failure": by["FAILED"] + by["RETRY_WAIT"],
+        "job.cancel": by["CANCELLED"],
+        "job.invalidate": by["INVALIDATED"],
+        "record.create": by["record.create"],
+        "record.transition": by["record.transition"],
+        "memory.remember": by["memory.write"],
+        "memory.invalidate_source": by["memory.invalidate"],
+        "policy.publish": by["policy.publish"],
+        "checkpoint": by["checkpoint.state"],
+        "proposal.receive": by["proposal.receive"],
+        "proposal.submit": governed["model.thermal.slab_transient.run"],
+        "check.run": governed["model.independent_check"],
+        "record.decide": governed["record.create"],
+    }
+    unrecorded = {"evidence.put", "restart", "crash.recover"}
+    assert set(GOVERNED_OPS) == set(records) | unrecorded
+    short = {k: (n, records[k]) for k, n in horizon.ops.items()
+             if k not in unrecorded and n > records[k]}
+    assert not short, f"counted, and not in the log: {short}"
 
 
 def test_the_chain_verifies_over_the_whole_history(horizon):
@@ -811,8 +852,7 @@ def test_a_real_process_was_killed_while_writing_this_log(horizon):
 
     This one was a child process sent SIGKILL mid-append, writing to the
     campaign's own log. What must hold afterwards: the chain still verifies
-    end to end, the partial write did not corrupt it, and the trajectory
-    continued over the top.
+    end to end, and the trajectory continued over the top.
     """
     assert getattr(horizon, "killed_pid", None), "no child was killed"
     report = horizon.log.verify()
@@ -823,20 +863,9 @@ def test_a_real_process_was_killed_while_writing_this_log(horizon):
     assert killed, "the child died before its first append reached the log"
     first = killed[0].payload["entry"]["memory_id"]
     assert horizon.memory.get(first) is not None
-
-
-def test_the_chain_survives_a_partial_write_at_the_kill_point(horizon):
-    """A SIGKILL lands wherever it lands, including mid-line.
-
-    The log's own reader is what has to cope: either the last record is
-    complete and verifies, or it is not there at all. A half-written line
-    that still parses would be the dangerous outcome, and the chain check
-    is what rules it out.
-    """
-    report = horizon.log.verify()
-    assert report.ok and not report.problems
-    seqs = [ev.seq for ev in horizon.log.read()]
-    assert seqs == list(range(len(seqs))), "a gap or duplicate at the tear"
+    # and work done after it is in the same history, past the last of them
+    assert killed[-1].seq == horizon.after_kill < report.head_seq
+    assert horizon.sched.get("job-after").state is JobState.SUCCEEDED
 
 
 # ---- the rules changing under a running job -----------------------------

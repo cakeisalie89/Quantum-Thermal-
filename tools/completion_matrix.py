@@ -329,11 +329,57 @@ def _outside_items() -> dict:
         return {}
 
 
+#: Every requirement the matrix has ever carried, by number.
+REQUIREMENTS = tuple(f"R{n}" for n in range(21, 73))
+
+
+def lost_rows(doc: dict) -> list:
+    """Requirements in neither the rows nor the retired rows, and rows for no
+    requirement there is. A row taken out without a record of it is a
+    requirement quietly lost: only a test of the matrix as it stands said so,
+    and this tool did not."""
+    held = {r.get("id") for key in ("rows", "retired_rows")
+            for r in doc.get(key) or []}
+    return [f"{rid}: neither a row nor a retired one"
+            for rid in REQUIREMENTS if rid not in held] + [
+        f"{rid}: a row for no requirement this matrix has"
+        for rid in sorted(map(str, held - set(REQUIREMENTS)))]
+
+
+def silent_rows(doc: dict) -> list:
+    """Rows that say "none" of what there is. A row whose files hold a record
+    reader with a fuzz target, or write a durable action the independent
+    reader folds, does not say none of its ``fuzzing`` or its
+    ``differential``: sixteen rows said the one and thirteen the other, each
+    true when it was written."""
+    import fuzz_substrate
+    fuzzed: dict = {}
+    for reader, target in fuzz_substrate.READERS.items():
+        fuzzed.setdefault(reader.split(":")[0], set()).add(target)
+    folded: dict = {}
+    for a in json.loads((ROOT / "docs" / "identity_inventory.json")
+                        .read_text(encoding="utf-8"))["actions"]:
+        if a["independent_reader"] == "YES":
+            folded.setdefault(a["module"], set()).add(a["action"])
+    problems = []
+    for row in doc.get("rows") or []:
+        files = [f.removeprefix("agent_substrate/")
+                 for f in row.get("implementation") or []
+                 if f.startswith("agent_substrate/")]
+        for field, known in (("fuzzing", fuzzed), ("differential", folded)):
+            there = sorted(set().union(*(known.get(f, set())
+                                         for f in files)))
+            if there and str(row.get(field)).strip().lower() in (
+                    "", "none", "n/a"):
+                problems.append(f"{row.get('id')}: {field} says none, and "
+                                f"there is {there[0]!r} for a file it names")
+    return problems
+
+
 def retired_problems(doc: dict) -> list:
     """A retired row is a decision, recorded: it names the requirement it
     retires, the last commit that carried it and why, and it is not also a
-    live row. Dropping a row without this record is a requirement quietly
-    lost."""
+    live row."""
     problems: list = []
     live = {r.get("id") for r in doc.get("rows") or []}
     seen: set = set()
@@ -765,7 +811,7 @@ def main() -> int:
     args = ap.parse_args()
 
     doc = load()
-    problems = validate(doc)
+    problems = validate(doc) + lost_rows(doc) + silent_rows(doc)
 
     rows = doc["rows"]
     if args.table or args.open_only:

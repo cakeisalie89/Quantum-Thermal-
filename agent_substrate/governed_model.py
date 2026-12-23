@@ -81,8 +81,8 @@ TOOL_RUN_SURFACE = "model.surface.langmuir_capture.run"
 #: ids is registered, so no task can be created under one; they stay
 #: recognised as PRODUCERS so that a history which used them replays to the
 #: decisions it recorded rather than to "unknown tool". Protocol
-#: identifiers, kept verbatim (see AGENT_SUBSTRATE.md, protocol
-#: identifiers).
+#: identifiers, kept verbatim (see ARCHITECTURE.md, "Protocol
+#: identifiers").
 RETIRED_MODEL_RUN_TOOLS = frozenset({
     "model.thermal.conduction_1d.run",
     "model.thermal.conduction_2d_axisymmetric.run"})

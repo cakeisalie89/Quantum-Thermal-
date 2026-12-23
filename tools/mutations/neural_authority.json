@@ -75,7 +75,7 @@
    "path": "agent_substrate/store.py",
    "find": "            learned = learned_rules.refusal(cur.kind, dst)\n",
    "replace": "            learned = None\n",
-   "rationale": "the live edge appends a refused transition before replay objects"
+   "rationale": "the live move of a learned record is refused as a record the log cannot hold, and its caller is not told that such a record has no admission policy (the store's own reader refuses the record before it is written, AUD-246)"
   },
   {
    "name": "NU11_second_reader_refusal_off",

@@ -59,8 +59,8 @@
     {
       "name": "K8_unknown_capability_accepted",
       "path": "agent_substrate/capability.py",
-      "find": "        if cap is None:",
-      "replace": "        if False:",
+      "find": "        if cap is None:\n            raise CapabilityUnknown(\n                f\"no capability {cap_id!r} was ever issued; a grant that does \"\n",
+      "replace": "        if cap is None:\n            return cap\n            raise CapabilityUnknown(\n                f\"no capability {cap_id!r} was ever issued; a grant that does \"\n",
       "rationale": "a grant that was never issued authorizes work -- unforgeability gone"
     },
     {
@@ -115,9 +115,9 @@
     {
       "name": "T1_registry_is_not_default_deny",
       "path": "agent_substrate/tools.py",
-      "find": "        if not isinstance(tool_id, str) or tool_id not in self._specs:",
-      "replace": "        if False:",
-      "rationale": "an unregistered tool runs; absence of a rule becomes an allow rule"
+      "find": "        if not isinstance(tool_id, str) or tool_id not in self._specs:\n            raise ToolNotRegistered(\n",
+      "replace": "        if not isinstance(tool_id, str) or tool_id not in self._specs:\n            return next(iter(self._specs.values()))\n            raise ToolNotRegistered(\n",
+      "rationale": "an unregistered name is given a registered tool; absence of a rule becomes an allow rule"
     },
     {
       "name": "T2_registry_not_frozen",
@@ -299,7 +299,7 @@
       "path": "agent_substrate/capability.py",
       "find": "        if cap.capability_id in self._issued:",
       "replace": "        if False:",
-      "rationale": "issuing over a live id silently replaces a grant others may already be citing"
+      "rationale": "issuing over a live id is refused as a record at a position the log does not have, and its caller is not told that the id is taken (the ledger's own reader refuses the record before it is written, AUD-229)"
     },
     {
       "name": "X21_a_grant_authorizes_what_predates_it",
@@ -320,7 +320,7 @@
       "path": "agent_substrate/capability.py",
       "find": "            c = replace(cap, issued_seq=seq)",
       "replace": "            c = cap",
-      "rationale": "the write path stops stamping, so the position a grant begins at becomes the caller's to choose"
+      "rationale": "the write path stops stamping, and a grant whose caller did not guess the position it lands at is refused as one that names its own start (the ledger's own reader refuses the record before it is written, AUD-229)"
     },
     {
       "name": "X24_the_idle_bound_never_fires",
@@ -416,8 +416,8 @@
     {
       "name": "X37_an_output_template_may_name_an_undeclared_input",
       "path": "agent_substrate/tools.py",
-      "find": "            if f is None:",
-      "replace": "            if False:",
+      "find": "            if f is None:\n                raise ToolError(\n                    f\"{spec.tool_id}: output {out.name!r} is placed by \"\n                    f\"{{{field_name}}}, which is not a declared input. A \"\n",
+      "replace": "            if f is None:\n                continue\n                raise ToolError(\n                    f\"{spec.tool_id}: output {out.name!r} is placed by \"\n                    f\"{{{field_name}}}, which is not a declared input. A \"\n",
       "rationale": "a template that cannot resolve is registered, and the contract fails at the moment a result was expected rather than at review"
     },
     {

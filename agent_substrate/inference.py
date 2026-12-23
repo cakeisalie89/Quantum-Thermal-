@@ -522,10 +522,12 @@ class SubprocessProvider:
     ``python -I`` with an empty environment. It reads the credential itself,
     from a file provider root that the caller names and that lies outside the
     repository. The credential never enters this process, any log, any
-    transcript, or any tool's environment. This process bounds the call: a
-    wall clock, an output cap, and a kill of the worker's whole process group
-    on timeout or cancellation. The worker ends with this process however it
-    ends, so none is left holding the credential past all three (AUD-220).
+    transcript, or any tool's environment: the worker passes on no reply that
+    has it in it, in the forms it knows (AUD-249). This process bounds the
+    call: a wall clock, an output cap, and a kill of the worker's whole
+    process group on timeout or cancellation. The worker ends with this
+    process however it ends, so none is left holding the credential past all
+    three (AUD-220).
 
     ``mode="live"`` refuses until the owner chooses a provider (OD-1).
     ``mode="fixture"`` replays a reply file and requires the credential to be

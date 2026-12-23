@@ -14,12 +14,15 @@ around it, is refused on every load.
 """
 from __future__ import annotations
 
+import base64
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -49,6 +52,9 @@ CALLER = "researcher-a"
 MODEL = "fixture-model"
 PROVIDER = "fixture-provider"
 KEY = "sk-test-" + "Q" * 24
+#: Credentials with no shape a search for one knows: 32 hex digits, as some
+#: providers issue them, and one with characters that every encoding changes.
+UNSHAPED = ("0f1e2d3c4b5a69788796a5b4c3d2e1f0", 'k/9+x?Q=~zZ\\"a/b-_c')
 
 RESPONSE = {"kind": "MODEL_RUN", "provider": "some-provider",
             "model": "some-model",
@@ -832,11 +838,12 @@ def test_a_request_body_is_closed():
 
 # ------------------------------------------------- B4 the process boundary
 
-def _worker_world(tmp_path, replies, *, mode="fixture", readable=True):
+def _worker_world(tmp_path, replies, *, mode="fixture", readable=True,
+                  key=KEY):
     root = tmp_path / "secrets"
     root.mkdir()
     if readable:
-        (root / "provider-key").write_text(KEY + "\n")
+        (root / "provider-key").write_text(key + "\n")
     fixture = tmp_path / "replies.json"
     fixture.write_text(json.dumps({"replies": replies}))
     prov = I.SubprocessProvider(PROVIDER, mode=mode, secret_root=str(root),
@@ -877,13 +884,51 @@ def test_without_the_credential_the_worker_cannot_answer(tmp_path):
     assert "credential is not readable" in out.error
 
 
-def test_a_worker_that_leaks_the_credential_is_refused(tmp_path):
+@pytest.mark.parametrize("key", [UNSHAPED[0], KEY])
+def test_a_worker_passes_on_no_reply_with_its_credential(tmp_path, key):
+    """The gateway knows a credential by its shape. One of no known shape,
+    repeated by the provider, was answered with OK and kept in the transcript
+    store: only the worker knows it for what it is."""
     leak = dict(RESPONSE, rationale="the key is @@KEY@@")
     w = _worker_world(tmp_path, [{"body": leak, "usage": USAGE,
-                                  "echo_credential": True}])
+                                  "echo_credential": True}], key=key)
     out = w.infer(w.request(max_attempts=1))
-    assert out.outcome == I.SCHEMA_REFUSED
-    assert KEY.encode() not in _everywhere(tmp_path)
+    assert out.outcome == I.PROVIDER_ERROR and out.response is None
+    assert "has the credential in it" in out.error
+    assert key.encode() not in _everywhere(tmp_path)
+
+
+def _worker():
+    spec = importlib.util.spec_from_file_location("_worker_asked", I.WORKER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize("key", [KEY, *UNSHAPED, "two words of it"])
+@pytest.mark.parametrize("write", [
+    lambda k: k, lambda k: json.dumps(k)[1:-1],
+    lambda k: "".join(f"\\u{ord(c):04x}" for c in k),
+    urllib.parse.quote, lambda k: urllib.parse.quote(k, safe=""),
+    lambda k: k.encode().hex(), lambda k: k.encode().hex().upper(),
+    lambda k: base64.b64encode(k.encode()).decode(),
+    lambda k: base64.urlsafe_b64encode(b"me:" + k.encode()).decode(),
+    lambda k: json.dumps(base64.encodebytes(
+        b"x" * 50 + k.encode()).decode())[1:-1],
+], ids=["itself", "escaped", "escaped whole", "quote", "quote all", "hex",
+        "HEX", "base64", "basic", "base64 in lines"])
+def test_a_worker_knows_its_credential_however_it_is_written(write, key):
+    carries = _worker()._carries
+    assert carries(f'{{"error": "no such key: {write(key)}."}}', key)
+    assert not carries('{"error": "no such key", "n": [1, "\\u00e4\\n"]}', key)
+
+
+@pytest.mark.parametrize("key", ["", "short"])
+def test_a_credential_too_short_to_be_known_is_not_used(tmp_path, key):
+    w = _worker_world(tmp_path, [{"body": RESPONSE, "usage": USAGE}], key=key)
+    out = w.infer(w.request(max_attempts=1))
+    assert out.outcome == I.PROVIDER_ERROR
+    assert "credential is not readable" in out.error
 
 
 def _workers(mark) -> list:
@@ -1000,8 +1045,7 @@ def test_a_worker_whose_gateway_is_already_gone_reads_nothing(tmp_path):
     Its parent is then another process than the one that started it."""
     (tmp_path / "provider-key").write_text(KEY + "\n")
     fixture = tmp_path / "replies.json"
-    fixture.write_text(json.dumps({"replies": [
-        {"body": "@@KEY@@", "echo_credential": True}]}))
+    fixture.write_text(json.dumps({"replies": [{"body": "here"}]}))
 
     def worker(parent):
         return subprocess.run(

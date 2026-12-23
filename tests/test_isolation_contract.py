@@ -228,6 +228,23 @@ def test_the_quota_probe_sees_each_quota_gone(quota, loosened, observed,
     assert got["observed"][key] == value, got
 
 
+@pytest.mark.skipif(not NAMESPACED, reason="the probe runs under "
+                    "high_assurance, which this host cannot provide")
+@pytest.mark.parametrize("dimension, tool, instead", [
+    ("network", "_CONNECT", "pass"), ("namespaces", "_NAMESPACES", "pass"),
+    ("syscalls", "_SECCOMP", "pass"), ("credentials", "_ENV_AND_FILES", "pass"),
+    ("quotas", "_CPU", "raise SystemExit(3)"),
+    ("quotas", "_MEMORY", "pass"), ("quotas", "_DISK", "pass"),
+])
+def test_a_tool_that_says_nothing_shows_no_boundary(dimension, tool, instead,
+                                                    tmp_path, monkeypatch):
+    """The network probe took no answer for a refusal, and a run that failed
+    by itself for one the CPU bound had stopped."""
+    monkeypatch.setattr(IC, tool, instead)
+    got = IC.PROBES[dimension](tmp_path)
+    assert not got["holds"], (dimension, got)
+
+
 def test_a_pass_is_reported_as_this_host_s_and_no_deployment_s():
     assert "nothing about a deployment" in CONTRACT["note"]
     assert "RUN-3" in BY_ID["filesystem"]["deployment_requirement"]

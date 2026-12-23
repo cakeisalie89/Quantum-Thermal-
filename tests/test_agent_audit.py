@@ -148,17 +148,21 @@ def test_a_log_showing_self_verification_is_flagged(gov, tmp_path):
     assert any("executor and verifier are both" in g for g in exp.gaps), exp.gaps
 
 
-def test_audit_all_puts_the_incomplete_chains_first(gov, tmp_path):
-    """An auditor should not have to sort the findings themselves."""
-    log2 = EventLog(tmp_path / "mixed.jsonl")
-    log2.append(actor="w", action="task.create", target="task-b",
-                payload={"task_id": "task-b", "tool_id": "t",
-                         "submitter": "w", "inputs_digest": "a" * 64})
-    log2.append(actor="w", action="task.transition", target="task-b",
-                payload={"task_id": "task-b", "src": "EXECUTING",
-                         "dst": "VERIFIED", "role": "VERIFIER"})
-    results = AuditIndex.from_log(log2).audit_all()
-    assert results and not results[0].complete
+def test_audit_all_puts_the_incomplete_chains_first(gov):
+    """An auditor should not have to sort the findings themselves. The
+    incomplete one is the later in the log and by name: with one chain
+    alone, any order was the right one."""
+    run = _run(gov)
+    gov.log.append(actor="w", action="task.create", target="zz-task",
+                   payload={"task_id": "zz-task", "tool_id": "t",
+                            "submitter": "w", "inputs_digest": "a" * 64})
+    gov.log.append(actor="w", action="task.transition", target="zz-task",
+                   payload={"task_id": "zz-task", "src": "EXECUTING",
+                            "dst": "VERIFIED", "role": "VERIFIER"})
+    assert run.task_id < "zz-task"
+    assert [(e.subject, e.complete) for e in
+            AuditIndex.from_log(gov.log).audit_all()] == [
+        ("zz-task", False), (run.task_id, True)]
 
 
 # --- an audit over an unverified log is worse than none ---------------------
@@ -254,15 +258,23 @@ def test_redaction_matches_keys_not_values(gov):
         ["verification/stage10"]
 
 
-def test_an_explanation_redacts_on_the_way_out(gov):
-    run = _run(gov)
-    exp = AuditIndex.from_log(gov.log).explain_task(run.task_id)
-    rec = exp.to_record()
-    blob = json.dumps(rec)
-    assert "hunter2" not in blob
+def test_an_explanation_redacts_on_the_way_out(tmp_path):
+    """A record of this task holds a key shaped like a credential's, and the
+    explanation shows the record without what the key says. This looked for
+    a value that no record of its run held."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="w", action="task.create", target="t1",
+               payload={"task_id": "t1", "tool_id": "x", "submitter": "w",
+                        "inputs_digest": "a" * 64})
+    log.append(actor="w", action="context.build", target="t1",
+               payload={"task_id": "t1", "manifest_digest": "b" * 64,
+                        "client_secret": "hunter2"})
+    rec = AuditIndex.from_log(log).explain_task("t1").to_record()
+    assert "hunter2" not in json.dumps(rec)
+    (step,) = [s for s in rec["steps"] if s["action"] == "context.build"]
+    assert step["detail"]["client_secret"] == REDACTED
     # And the digests are still there to be read.
-    assert any(s["detail"].get("tool_digest") for s in rec["steps"]
-               if s["action"] == "task.execution")
+    assert step["detail"]["manifest_digest"] == "b" * 64
 
 
 def test_the_audit_is_part_of_the_production_path():
@@ -979,10 +991,14 @@ def test_a_backwards_range_is_refused(tmp_path):
 
 
 def test_a_wall_clock_range_finds_a_region(tmp_path):
-    idx = AuditIndex.from_log(_busy_log(tmp_path))
-    stamps = sorted(ev.wall_time for ev in idx.events)
-    hits = idx.between_wall(stamps[0], stamps[-1])
-    assert len(hits) == len(idx.events)
+    """Both ends included, and nothing outside them."""
+    log = EventLog(tmp_path / "timed.jsonl")
+    for i in range(9):
+        log.append(actor="a", action="record.create", target=f"r{i}",
+                   payload={"record_id": f"r{i}"}, wall_time=100.0 + i)
+    idx = AuditIndex.from_log(log)
+    assert [s.seq for s in idx.between_wall(102.0, 105.0)] == [2, 3, 4, 5]
+    assert len(idx.between_wall(100.0, 108.0)) == 9
     assert idx.between_wall(0.0, 1.0) == ()
 
 
@@ -1081,6 +1097,24 @@ def test_the_sink_redacts_on_the_way_out(tmp_path):
     AuditIndex.from_log(log).emit(buf)
     assert "hunter2-and-then-some" not in buf.getvalue()
     assert "[REDACTED]" in buf.getvalue()
+
+
+def test_a_sink_is_given_no_value_the_redactor_knows(tmp_path):
+    """In whatever part of a record it is: the payload alone was asked. And
+    the net of key names is still there, for what no redactor knows."""
+    import io
+
+    from agent_substrate.secrets import Redactor
+    value = "a-value-nobody-named"
+    log = EventLog(tmp_path / "s.jsonl")
+    log.append(actor=f"key={value}", action="file.read", target=f"in/{value}",
+               payload={"path": f"in/{value}", "api_token": "hunter2"})
+    buf = io.StringIO()
+    AuditIndex.from_log(log).emit(buf, redactor=Redactor({"k": value}))
+    out = json.loads(buf.getvalue())
+    assert value not in buf.getvalue() and "hunter2" not in buf.getvalue()
+    assert out["target"] == "in/<redacted:k>" == out["payload"]["path"]
+    assert out["actor"] == "key=<redacted:k>" and out["seq"] == 0
 
 
 def test_a_sink_that_cannot_be_written_to_is_refused(tmp_path):

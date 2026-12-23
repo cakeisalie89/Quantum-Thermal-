@@ -17,7 +17,7 @@
       "path": "agent_substrate/capability.py",
       "find": "        if self._root is None:\n            raise NotTheIssuer(\n                f\"seq {ev.seq}: capability {cap.capability_id!r} is the \"",
       "replace": "        if False:\n            raise NotTheIssuer(\n                f\"seq {ev.seq}: capability {cap.capability_id!r} is the \"",
-      "rationale": "a hand-written log that skips the root event mints freely, and skipping it is the cheapest attack there is"
+      "rationale": "a grant in a log that never recorded a root is refused as minted by somebody who is not the root None, and not because nothing established one"
     },
     {
       "name": "D3_a_root_record_may_anoint_a_third_party",
@@ -92,8 +92,8 @@
     {
       "name": "D13_a_missing_parent_is_treated_as_no_parent",
       "path": "agent_substrate/capability.py",
-      "find": "            parent = self.issued.get(parent_id)\n            if parent is None:\n                raise CapabilityUnknown(",
-      "replace": "            parent = self.issued.get(parent_id)\n            if parent is None and False:\n                raise CapabilityUnknown(",
+      "find": "            parent = self.issued.get(parent_id)\n            if parent is None:\n                raise CapabilityUnknown(\n                    f\"capability {current.capability_id!r} was delegated from \"\n",
+      "replace": "            parent = self.issued.get(parent_id)\n            if parent is None:\n                return\n                raise CapabilityUnknown(\n                    f\"capability {current.capability_id!r} was delegated from \"\n",
       "rationale": "a CapabilitySet assembled without the parent authorizes the child, so trimming the set is how you strip a chain"
     },
     {

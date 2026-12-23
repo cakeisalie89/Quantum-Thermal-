@@ -29,10 +29,13 @@ retried tool call cannot double-apply a transition.
 """
 from __future__ import annotations
 
+import copy
 import json
 import time
+from collections import ChainMap
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
+from typing import cast
 
 from . import actions, learned_rules, result_rules
 from .authority import (
@@ -470,13 +473,34 @@ class AuthorityStore:
             self._fold_new()
             return build()
 
-        ev = self.log.append_decided(under_lock)
-        self._apply(ev)
+        # An admission asks where its evidence came from three times: before
+        # the record is made, of the record, and as it is folded. Each asks
+        # as of the record's position, so one view answers them.
+        with self._one_origin_view():
+            ev = self.log.append_decided(under_lock, judge=self._judge)
+            self._apply(ev)
         # The anchor is NOT updated here, and does not need to be: the fold
         # inside the lock above already moved it, so it lags this projection
         # by exactly the one record just written. The next catch-up re-reads
         # that record and skips it by sequence number, which is O(1).
         return ev
+
+    def _judge(self, ev: Event) -> None:
+        """Put the record itself to the reducer every load uses, before a
+        byte of it is written (AUD-246).
+
+        ``build`` asks what somebody thought to ask, and what the reducer
+        then refused was durable already. It is folded over a copy of this
+        store whose maps take what the fold sets, so a record that is
+        refused, or that fails to be written, leaves nothing here. What the
+        store holds of policies and roles is not copied: no record it writes
+        changes either.
+        """
+        trial = copy.copy(self)
+        trial._records = cast(dict, ChainMap({}, self._records))
+        trial._applied_keys = cast(dict, ChainMap({}, self._applied_keys))
+        trial._key_requests = cast(dict, ChainMap({}, self._key_requests))
+        trial._apply(ev)
 
     def _apply(self, ev: Event) -> None:
         """Fold one event into the projection, or refuse it as a StoreError.
@@ -1060,7 +1084,7 @@ class AuthorityStore:
                     "payload": {"through_seq": cp.seq, "state_digest": dg,
                                 "head_hash": cp.head_hash}}
 
-        self.log.append_decided(under_lock)
+        self.log.append_decided(under_lock, judge=self._judge)
         checkpoints.write(made["cp"])
         return made["cp"]
 

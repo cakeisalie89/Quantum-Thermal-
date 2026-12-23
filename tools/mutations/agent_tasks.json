@@ -16,13 +16,13 @@
       "path": "agent_substrate/tasks.py",
       "find": "    if req.src in TERMINAL:",
       "replace": "    if False:",
-      "rationale": "a rejected or cancelled task is revived instead of a new one being created"
+      "rationale": "a caller that would revive a finished task is told that the edge does not exist, and not that the task is over and that the way on is a new one"
     },
     {
       "name": "Q2_missing_edge_ignored",
       "path": "agent_substrate/tasks.py",
-      "find": "    if edge is None:",
-      "replace": "    if False:",
+      "find": "    if edge is None:\n        if req.src in TERMINAL:\n",
+      "replace": "    if edge is None:\n        return edge\n        if req.src in TERMINAL:\n",
       "rationale": "any task state reaches any other; the lifecycle becomes advisory"
     },
     {
@@ -114,7 +114,7 @@
       "path": "agent_substrate/governed_tasks.py",
       "find": "            spec.validate_inputs(inputs)",
       "replace": "            pass",
-      "rationale": "work is scheduled and executed on inputs the contract rejects"
+      "rationale": "a task is created, queued and leased on inputs its contract rejects, and what stops the run is the executor's own check, raised out of it"
     },
     {
       "name": "G5_non_completed_outcome_treated_as_success",

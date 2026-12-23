@@ -170,9 +170,20 @@ def test_seeded_initialisation_is_reproducible_and_order_independent():
                for x, y in zip(la, lb))
     assert not all(np.array_equal(np.asarray(x), np.asarray(y))
                    for x, y in zip(la, ld) if x.size > 1)
-    k1 = network._key_for(jax.random.key(7), "layers/1/attn/q")
-    k2 = network._key_for(jax.random.key(7), "layers/1/attn/q")
-    assert np.array_equal(jax.random.key_data(k1), jax.random.key_data(k2))
+
+    # Each tensor is drawn from the root and its own path. A shared expert
+    # puts three more into every layer, and what is drawn after them is what
+    # it was; and one path's draw is not another's.
+    def drawn(tree):
+        return {jax.tree_util.keystr(k): np.asarray(v) for k, v in
+                jax.tree_util.tree_flatten_with_path(tree)[0]}
+    mine = drawn(a)
+    more = drawn(meta.materialize(VARIANTS["shared_expert"],
+                                  jax.random.key(7))[0])
+    assert set(mine) < set(more)
+    assert all(np.array_equal(v, more[k]) for k, v in mine.items())
+    q = [v for k, v in mine.items() if k.endswith("['attn']['q']")]
+    assert len(q) >= 2 and not np.array_equal(q[0], q[1])
 
 
 def test_save_and_reload_reproduce_the_outputs_exactly():

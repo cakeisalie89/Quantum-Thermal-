@@ -46,7 +46,7 @@
       "path": "agent_substrate/policy.py",
       "find": "            if doc.version != expected:\n                raise PolicyVersionError(\n                    f\"{doc.policy_id!r} is at version {expected - 1}; the \"",
       "replace": "            if False:\n                raise PolicyVersionError(\n                    f\"{doc.policy_id!r} is at version {expected - 1}; the \"",
-      "rationale": "a version can be republished with different content under the same number; anchor moved by D-2026-148"
+      "rationale": "a version out of turn is refused as a record at a position the log does not have, and its publisher is not told which version is next (the ledger's own reader refuses the record before it is written, AUD-229); anchor moved by D-2026-148"
     },
     {
       "name": "P7_document_digest_not_verified",
@@ -128,8 +128,8 @@
     {
       "name": "P19_a_decision_without_a_request_is_accepted",
       "path": "agent_substrate/policy.py",
-      "find": "        req = rec.get(\"request\")\n        if not isinstance(req, dict):",
-      "replace": "        req = rec.get(\"request\")\n        if False:",
+      "find": "        req = rec.get(\"request\")\n        if not isinstance(req, dict):\n            raise PolicyError(\n                f\"seq {ev.seq}: decision records no request, so its verdict \"\n",
+      "replace": "        req = rec.get(\"request\")\n        if not isinstance(req, dict):\n            return\n            raise PolicyError(\n                f\"seq {ev.seq}: decision records no request, so its verdict \"\n",
       "rationale": "a verdict nobody can re-derive reads exactly like one that was checked"
     },
     {
@@ -178,8 +178,8 @@
       "name": "P26_one_discharge_covers_two_actions",
       "path": "agent_substrate/policy.py",
       "find": "        if name not in self.outstanding:\n            raise PolicyError(\n                f\"obligation {name!r} is already discharged by \"",
-      "replace": "        if name not in ():\n            raise PolicyError(\n                f\"obligation {name!r} is already discharged by \"",
-      "rationale": "one piece of evidence stands for every occurrence"
+      "replace": "        if False:\n            raise PolicyError(\n                f\"obligation {name!r} is already discharged by \"",
+      "rationale": "an obligation already discharged is discharged again, and one piece of evidence can stand for two actions (AUD-237: the mutant refused every discharge instead, the first among them)"
     },
     {
       "name": "P27_a_deny_may_carry_obligations",

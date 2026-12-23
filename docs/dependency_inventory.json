@@ -46,7 +46,7 @@
    "version": "6.158.1",
    "dependency_class": "dev",
    "reason": "bounded property tests (deterministic profile)",
-   "use": "tests/test_agent_checkpoint.py, tests/test_agent_idempotency.py, tests/test_agent_machine_properties.py (+20 more)",
+   "use": "tests/test_agent_checkpoint.py, tests/test_agent_idempotency.py, tests/test_agent_machine_properties.py (+21 more)",
    "behavior_sensitive": null,
    "version_authority": "uv.lock"
   },

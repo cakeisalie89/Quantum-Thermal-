@@ -49,15 +49,18 @@ from agent_substrate.canonical import (  # noqa: E402
 )
 from agent_substrate.capability import CapabilityLedger  # noqa: E402
 from agent_substrate.checkpoint import CheckpointStore  # noqa: E402
-from agent_substrate.events import ChainBroken, Event, EventLog  # noqa: E402
+from agent_substrate.events import Event, EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.idempotency import IdempotencyLedger  # noqa: E402
+from agent_substrate.inference import InferenceGateway  # noqa: E402
 from agent_substrate.memory import MemoryStore  # noqa: E402
 from agent_substrate.netauth import NetworkAuthority  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
 from agent_substrate.reconstruct import (  # noqa: E402
     reconstruct, reconstruct_subsystems, reconstruct_tasks,
 )
+from agent_substrate.research import ResearchLedger  # noqa: E402
+from agent_substrate.roles import RoleDelegations, RoleRegistry  # noqa: E402
 from agent_substrate.scheduler import Scheduler  # noqa: E402
 from agent_substrate.secrets import SecretStore  # noqa: E402
 from agent_substrate.store import AuthorityStore  # noqa: E402
@@ -188,7 +191,27 @@ PROJECTIONS = {
     "scheduler": (lambda log: Scheduler(
         log, policy=PolicyStore(log).load(), policy_id="scheduler.default"),
         Scheduler, "apply"),
+    "roles": (lambda log: RoleDelegations(log, RoleRegistry([])),
+              RoleDelegations, "apply"),
+    "research": (lambda log: ResearchLedger(log), ResearchLedger, "apply"),
+    "inference": (lambda log: InferenceGateway(
+        log, transcripts=None, policies=PolicyStore(log), provider=None),
+        InferenceGateway, "apply"),
 }
+
+
+def test_every_class_that_loads_a_log_is_asked_here():
+    """Those with a ``load`` that folds a history: a ledger added is in the
+    table above, or this fails."""
+    import re
+    found = set()
+    for path in sorted((Path(ROOT) / "agent_substrate").glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for m in re.finditer(r"^    @projection_load\n    def load\(", text,
+                             re.M):
+            found.add(re.findall(r"^class (\w+)", text[:m.start()],
+                                 re.M)[-1])
+    assert found == {cls.__name__ for _, cls, _ in PROJECTIONS.values()}
 
 
 @pytest.mark.parametrize("name", sorted(PROJECTIONS))
@@ -315,15 +338,10 @@ def test_catching_up_folds_only_the_verified_tail(tmp_path, monkeypatch,
     _append_record(log, 90)             # something new for catch_up to fold
     window = _Window(monkeypatch, log.path, "_read_tail")
     seen = _spy(monkeypatch, cls, reducer)
-    try:
-        proj.catch_up(force=True)
-    except ChainBroken:
-        # Refusing is stronger and also correct; the forgery must simply
-        # never become state.
-        pass
+    proj.catch_up(force=True)
     window.assert_opened_and_real()
-    assert window.forged not in seen
-    assert all(s in window.lines() for s in seen)
+    _assert_folded_exactly_the_verified_bytes(window, seen)
+    assert len(seen) == 1, "the new record, and nothing folded before it"
 
 
 @pytest.mark.parametrize("name", ["authority_store", "scheduler"])

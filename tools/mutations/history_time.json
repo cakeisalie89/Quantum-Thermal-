@@ -61,14 +61,14 @@
    "path": "agent_substrate/store.py",
    "find": "                    self._loaded_through + 1,\n                    judged_at(self._latest_wall, now))",
    "replace": "                    self._loaded_through + 1,\n                    now)",
-   "rationale": "D-2026-168: a promotion under an expired policy is written by a writer whose clock was set back"
+   "rationale": "D-2026-168: a writer whose clock was set back does not see that the policy has expired, and what refuses its promotion speaks of a record the log cannot hold (the store's own reader refuses the record before it is written, AUD-246)"
   },
   {
    "name": "HT9_a_snapshot_forgets_the_history_s_time",
    "path": "agent_substrate/store.py",
    "find": "            \"latest_wall\": self._latest_wall,\n            **({} if self._role_view is None",
    "replace": "            **({} if self._role_view is None",
-   "rationale": "D-2026-168: loaded from a checkpoint, the tail's clock alone judges the expiry"
+   "rationale": "D-2026-168: a snapshot leaves out the latest time its history reached, so a load from it has the tail's clock alone to judge an expiry by"
   },
   {
    "name": "HT10_a_restore_drops_the_history_s_time",

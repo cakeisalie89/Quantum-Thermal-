@@ -1,11 +1,10 @@
 """A second implementation for the subsystems that had none.
 
-HOW MUCH IT COVERS, MEASURED. 31 of the 38 durable actions are
-independently reconstructed. The nine that are not are named in
-docs/identity_inventory.json and the count is checked by
-tools/identity_inventory.py, so "the second reader covers every subsystem"
-cannot be said here again without the check failing first. Escalations were
-among the nine until this session.
+HOW MUCH IT COVERS is counted by tools/identity_inventory.py: every durable
+action, and for each whether this reader folds it. The count is held in
+docs/identity_inventory.json, so "the second reader covers every subsystem"
+stays true only while that check passes. It was 31 of 38 when this file was
+begun.
 
 R42 and R53 said the same thing from two directions: the independent
 reconstruction rebuilt authority records and tasks, and the scheduler,
@@ -36,7 +35,9 @@ from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
 from agent_substrate.reconstruct import (  # noqa: E402
     compare_subsystems, reconstruct_subsystems,
 )
-from agent_substrate.tasks import TaskState  # noqa: E402
+from agent_substrate.tasks import (  # noqa: E402
+    TaskState, TaskTransitionError,
+)
 
 WS = "verification/stage10/_pytest_second_reader"
 
@@ -836,9 +837,9 @@ def test_a_report_at_the_LAST_legal_position_is_not_flagged(gov):
 # admission was checked and removal was not -- which is the same authority
 # reached from the other direction.
 #
-# For secret grants this reader is not a second opinion but the ONLY one:
-# SecretStore has no reducer, so a secret.grant revocation appended around
-# its write path is re-read by nothing else in the system.
+# For secret grants this reader was the only one: SecretStore had no reducer
+# then, so a secret.grant revocation appended around its write path was
+# re-read by nothing else. Its load refuses one now.
 # --------------------------------------------------------------------------
 
 def _rooted(gov):
@@ -881,7 +882,7 @@ def test_the_second_reader_refuses_an_egress_revocation_by_a_stranger(gov):
 
 
 def test_the_second_reader_refuses_a_secret_revocation_by_a_stranger(gov):
-    """The case where this reader is the only reader there is."""
+    """Its own rule, beside the one the store's load has now."""
     gov.log.append(actor="control", action="secret.grant", target="t1",
                    payload=_granted(gov, "sg1", secret=True))
     recon = _forge(gov, "secret.grant",
@@ -1502,19 +1503,16 @@ def test_the_second_reader_refuses_a_compensation_citing_no_escalation(gov):
 
 
 def test_the_second_reader_refuses_a_compensation_citing_a_ghost(gov):
-    """Stricter than the primary, deliberately.
-
-    The primary looks the escalation up and, when the lookup fails, checks
-    nothing -- so a compensation authorized by a question nobody asked
-    passes it silently. Saying what the log does not support is this
-    reader's job.
-    """
+    """Both readers, each in its own words. The primary looked the question
+    up and, when there was none, checked nothing (AUD-204)."""
     _answered(gov)
     recon = _forge(gov, ACT_COMPENSATION,
                    _compensation(authorized_by_escalation="e-nonexistent"),
                    actor="A", target="t1")
     assert any("this log never carried" in a for a in recon.anomalies), \
         recon.anomalies
+    with pytest.raises(TaskTransitionError, match="does not hold"):
+        gov.projection()
 
 
 def test_the_second_reader_refuses_a_compensation_citing_an_open_question(
