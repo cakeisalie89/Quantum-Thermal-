@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT_PATH = Path(ROOT)
 sys.path.insert(0, ROOT)
 
+from agent_substrate.audit import AuditIndex  # noqa: E402
 from agent_substrate.authority import (  # noqa: E402
     EDGES, INITIAL, TERMINAL, Role, State, TransitionError,
     TransitionRequest, allowed_targets, check,
@@ -520,6 +521,85 @@ def test_I3_a_stale_report_written_past_the_gate_is_refused_on_replay(
     assert any("fresh evidence" in u for u in recon.unauthorized), (
         recon.unauthorized)
     assert recon.records["r1"]["state"] == "UNDER_REVIEW"
+
+
+# I6: what a record cites is its proposer's (AUD-309). The evidence of a move
+# is laid over the record's, and nothing asked what it changed there. A
+# reviewer put another digest under the proposer's key and verified that, and
+# the record was PROMOTED as the claim of somebody who had never seen it. The
+# parties were distinct, and both readers agreed.
+CITED, OTHER = digest({"claim": "the proposer's"}), digest({"claim": "other"})
+_WALK = [("UNDER_REVIEW", "bob", "VERIFIER", {}),
+         ("VERIFIED", "bob", "VERIFIER", {"verification_report": FRESH}),
+         ("PROMOTED", "carol", "PROMOTER", {"policy_id": "p1"}),
+         ("STALE", "system", "SYSTEM", {"invalidated_by": DIG}),
+         ("SUPERSEDED", "carol", "PROMOTER", {"superseded_by": DIG}),
+         ("REVOKED", "carol", "PROMOTER", {"revocation_reason": DIG})]
+
+
+def _step(s, n: int, **also):
+    dst, actor, role, evidence = _WALK[n]
+    return s.transition(record_id="r1", dst=State(dst), actor=actor,
+                        role=Role(role), evidence={**evidence, **also},
+                        policy_id="p1" if dst == "PROMOTED" else None)
+
+
+def _cited(tmp_path, n: int):
+    """A record that cites ``CITED``, through the first ``n`` moves."""
+    s = _store(tmp_path)
+    s.create(record_id="r1", kind="claim", proposer="alice",
+             evidence={"result": CITED})
+    for k in range(n):
+        _step(s, k)
+    return s
+
+
+@pytest.mark.parametrize("n, also", [
+    *[(n, {"result": OTHER}) for n in range(len(_WALK))],
+    *[(n, {"another_result": OTHER}) for n in range(len(_WALK))],
+    (2, {"verification_report": OTHER}),
+], ids=lambda x: _WALK[x][0] if isinstance(x, int) else next(iter(x)))
+def test_I6_a_move_changes_nothing_that_the_record_cites(tmp_path, n, also):
+    s = _cited(tmp_path, n)
+    with pytest.raises(TransitionError, match="brings evidence"):
+        _step(s, n, **also)
+    src, (dst, actor, role, evidence) = s.get("r1").state.value, _WALK[n]
+    s.log.append(actor=actor, action="record.transition", target="r1",
+                 payload={"record_id": "r1", "src": src, "dst": dst,
+                          "role": role, "evidence": {**evidence, **also},
+                          "policy_id": "p1"})
+    with pytest.raises(StoreError, match="brings evidence"):
+        AuthorityStore(EventLog(s.log.path)).load()
+    recon = reconstruct(EventLog(s.log.path))
+    (key,) = also
+    assert any("would be refused today: I6" in u and repr(key) in u
+               for u in recon.unauthorized), recon.unauthorized
+    assert recon.records["r1"]["state"] == src
+    gaps = AuditIndex.from_log(EventLog(s.log.path)).explain_record("r1").gaps
+    assert any("brings evidence" in g and key in g and actor in g
+               for g in gaps), gaps
+
+
+def test_I6_a_move_may_say_again_what_is_cited_and_carry_a_note(tmp_path):
+    """CONTROL: every move of the walk, with the record's own evidence
+    repeated and a note in words beside its own."""
+    s = _cited(tmp_path, 0)
+    for n in range(len(_WALK)):
+        _step(s, n, result=CITED, note="as read on Tuesday")
+    assert s.get("r1").evidence["result"] == CITED
+    assert compare(s, reconstruct(EventLog(s.log.path))) == ()
+    gaps = AuditIndex.from_log(EventLog(s.log.path)).explain_record("r1").gaps
+    assert not any("brings evidence" in g for g in gaps), gaps
+
+
+def test_I6_a_verification_that_failed_brings_its_report(tmp_path):
+    """CONTROL: what a rejection is made on is a reason, and the report."""
+    s = _cited(tmp_path, 1)
+    s.transition(record_id="r1", dst=State.REJECTED, actor="bob",
+                 role=Role.VERIFIER, evidence={"rejection_reason": DIG,
+                                               "verification_report": FRESH})
+    assert s.get("r1").state is State.REJECTED
+    assert compare(s, reconstruct(EventLog(s.log.path))) == ()
 
 
 def _transition_requests_without_prior(source: str) -> list:

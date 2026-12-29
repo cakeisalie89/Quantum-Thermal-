@@ -141,6 +141,9 @@ class _Rule:
     #: record did not already carry (I3): the merge satisfies ``evidence``
     #: with what the record had, and that is not a fresh verification.
     fresh: frozenset = frozenset()
+    #: Evidence keys the transition may set anew, when they are not the
+    #: ones it needs (I6, AUD-309).
+    brings: frozenset | None = None
 
 
 #: The authority transition graph. (src, dst) -> the rule that permits it.
@@ -156,11 +159,13 @@ _AUTH_EDGES = {
         frozenset({"VERIFIER"}), frozenset({"verification_report"}), True,
         frozenset({"verification_report"})),
     ("UNDER_REVIEW", "REJECTED"): _Rule(
-        frozenset({"VERIFIER"}), frozenset({"rejection_reason"}), True),
+        frozenset({"VERIFIER"}), frozenset({"rejection_reason"}), True,
+        brings=frozenset({"rejection_reason", "verification_report"})),
     # I1: the ONLY edge into PROMOTED, and it needs a different actor.
     ("VERIFIED", "PROMOTED"): _Rule(
         frozenset({"PROMOTER"}),
-        frozenset({"verification_report", "policy_id"}), True),
+        frozenset({"verification_report", "policy_id"}), True,
+        brings=frozenset({"policy_id"})),
     ("VERIFIED", "STALE"): _Rule(
         frozenset({"SYSTEM"}), frozenset({"invalidated_by"})),
     ("PROMOTED", "STALE"): _Rule(
@@ -309,6 +314,19 @@ def _auth_refusal(*, record_id, src, dst, actor, role, evidence, proposer,
             return (f"I6: evidence {key!r} must be a sha256 digest, got "
                     f"{type(val).__name__}; evidence is referenced by content "
                     "so it cannot be altered after being cited")
+
+    # Restated, AUD-309: what the record cites is its proposer's, and a
+    # transition brings what it is decided on, or a note.
+    anew = rule.evidence if rule.brings is None else rule.brings
+    for key, val in sorted(evidence.items()):
+        if key in anew or key in prior and val == prior[key]:
+            continue
+        if key in prior:
+            return (f"I6: {src} -> {dst} changes the {key!r} that "
+                    f"{record_id} cites; that is its proposer's")
+        if key not in rule.evidence and _is_digest(val):
+            return (f"I6: {src} -> {dst} adds a {key!r} to what {record_id} "
+                    "cites, and is not decided on one")
 
     if dst == _AUTH_PROMOTED and policy_id is None:
         return "I5: promotion requires an explicit policy identity in force"
@@ -5418,27 +5436,34 @@ def _ctx_manifest_held(m) -> TypeGuard[dict]:
                                                      m["omissions"])
 
 
+def _citable_context(p: dict) -> str | None:
+    """The digest by which a context.build is cited: the one it states, where
+    that is its manifest's own. A record that states one digest and carries
+    another cannot be cited, and nor can a manifest the gateway would not
+    hold: indexed on its digest alone, one the gateway's reader refuses stood
+    here as a context, and a reservation naming it, which the gateway
+    refuses, was granted here."""
+    manifest = p.get("manifest")
+    if not _ctx_manifest_held(manifest):
+        return None
+    try:
+        own = _sci_json_digest(manifest)
+    except (TypeError, ValueError):
+        return None
+    return own if own == p.get("manifest_digest") else None
+
+
 def _sub_context(ev, p: dict, out) -> None:
     manifest = p.get("manifest")
-    digest_ = p.get("manifest_digest")
     task = (manifest or {}).get("task_id") if isinstance(manifest, dict) \
         else None
     out.contexts.setdefault(task or ev.target, []).append(
-        {"digest": digest_, "seq": ev.seq})
-    # Indexed by digest only where the digest is the manifest's own, so a
-    # record that states one digest and carries another cannot be cited,
-    # and only a manifest the gateway would hold: indexed on its digest
-    # alone, one the gateway's reader refuses stood here as a context, and a
-    # reservation naming it, which the gateway refuses, was granted here.
-    if _ctx_manifest_held(manifest):
-        try:
-            own = _sci_json_digest(manifest)
-        except (TypeError, ValueError):
-            return
-        if own == digest_:
-            out.context_manifests.setdefault(own, {
-                "seq": ev.seq,
-                "policy_identity": manifest.get("policy_identity")})
+        {"digest": p.get("manifest_digest"), "seq": ev.seq})
+    own = _citable_context(p)
+    if own is not None:
+        out.context_manifests.setdefault(own, {
+            "seq": ev.seq,
+            "policy_identity": p["manifest"].get("policy_identity")})
 
 
 #: The proposal envelope, restated rather than imported from
@@ -7084,6 +7109,36 @@ def _prefix_roots(authenticator, roles) -> dict:
             else _PrefixAuthenticator(authenticator), "roles": roles}
 
 
+def _spoken_of(note: str) -> int | None:
+    """The record that a replay's ``note`` is about: it begins with where
+    that one is."""
+    head = note.removeprefix("unauthenticated: ").partition(":")[0]
+    at = head.removeprefix("seq ")
+    return int(at) if at != head and at.isdecimal() else None
+
+
+def _heard(report, events: list, before: int, evidence, roots) -> list:
+    """The records before ``before`` as a proof may quote them (AUD-312).
+
+    One that a replay refuses, that nobody attests, or that a replay never
+    came to, keeps its place and its time and says nothing. What a decision
+    rested on was taken from the log as it lay, by the last record under an
+    id. An observation appended again by anybody, with other values, was
+    refused by both readers and stood in the proof of the verdict, and the
+    separate process confirmed it."""
+    import dataclasses
+    log = _at(report, events, before - 1)
+    silent: set = set()
+    for out in (reconstruct(log, evidence=evidence, **roots),
+                reconstruct_tasks(log, **roots),
+                reconstruct_subsystems(log, **roots)):
+        silent |= {_spoken_of(x) for x in (
+            *out.anomalies, *getattr(out, "unauthorized", ()))}
+        silent |= {e.seq for e in events[out.events_replayed:]}
+    return [dataclasses.replace(e, actor="", action="", target="", payload={})
+            if e.seq in silent else e for e in events if e.seq < before]
+
+
 def _resolves(evidence, digest_) -> bool:
     """``evidence`` holds bytes for ``digest_`` that re-hash to it. Re-hashed
     HERE: whatever ``evidence`` is, it is not trusted to say so."""
@@ -7162,9 +7217,11 @@ def _proposal_chain(events: list, proposal_id, before: int) -> dict | None:
         "granted": bool(reserve and reserve.payload.get("granted") is True),
         "outcome": result.payload.get("outcome") if result else None}
     md = inf.get("context_manifest_digest")
+    # the manifest of that digest, not the first record that states it: a
+    # proof quoted the policy of another's (AUD-312)
     built = next((e for e in events if e.action == "context.build"
-                  and e.payload.get("manifest_digest") == md
-                  and e.seq < rec.seq), None)
+                  and e.seq < rec.seq
+                  and _citable_context(e.payload) == md), None)
     manifest = (built.payload.get("manifest") or {}) if built else {}
     identity = manifest.get("policy_identity", "")
     at = reserve.seq if reserve else rec.seq
@@ -7211,7 +7268,12 @@ def _execution(events: list, bundle, before: int) -> dict | None:
     verifier = next((e.actor for e in reversed(mine)
                      if e.action == "task.transition"
                      and e.payload.get("dst") == "VERIFIED"), None)
-    bind = next((e for e in mine if e.action == "idempotency.bind"), None)
+    # the key it was submitted under: a binding may name a task that is not
+    # there yet, and then it is the request of nobody
+    made = min((e.seq for e in mine if e.action == "task.create"),
+               default=before)
+    bind = next((e for e in mine if e.action == "idempotency.bind"
+                 and e.seq > made), None)
     out: dict = {"task_id": tid, "captured_seq": cap.seq,
                  "executor": executor, "task_verifier": verifier,
                  "capabilities": sorted(
@@ -7281,8 +7343,9 @@ def _record_proof(base, report, events, ev, p, evidence, roots):
         "distinct": rec.get("proposer") != ev.actor}
     base["evidence_held"] = {k: _resolves(evidence, v)
                              for k, v in sorted(cited.items())}
-    base["execution"] = _execution(events, cited.get("result_bundle"),
-                                   rec.get("created_seq") or ev.seq)
+    base["execution"] = _execution(
+        _heard(report, events, ev.seq, evidence, roots),
+        cited.get("result_bundle"), rec.get("created_seq") or ev.seq)
     return base
 
 
@@ -7292,12 +7355,11 @@ def _research_proof(base, report, events, ev, p, evidence, roots):
                                  roles=roots["roles"],
                                  authenticator=roots["authenticator"])
     recs = reconstruct(_at(report, events, ev.seq), **roots).records
-    hyp = next((e.payload.get("hypothesis") or {} for e in events
-                if e.action == "research.hypothesis" and e.target == hid
-                and e.seq < ev.seq), {})
+    told = _heard(report, events, ev.seq, evidence, roots)
+    hyp = next((e.payload.get("hypothesis") or {} for e in told
+                if e.action == "research.hypothesis" and e.target == hid), {})
     observed = {e.target: e.payload.get("observation") or {}
-                for e in events
-                if e.action == "research.observation" and e.seq < ev.seq}
+                for e in told if e.action == "research.observation"}
     base["decision"].update(kind="research", outcome=outcome)
     base["accepted"] = ((sub.research.get(hid) or {}).get("status")
                         == outcome and not any(
@@ -7328,8 +7390,7 @@ def _research_proof(base, report, events, ev, p, evidence, roots):
                       "freshness": _rs_standing(before, oid, at)
                       if known else None})
     base["basis"] = basis
-    base["proposal"] = _proposal_chain(events, hyp.get("proposal_id"),
-                                       ev.seq)
+    base["proposal"] = _proposal_chain(told, hyp.get("proposal_id"), ev.seq)
     return base
 
 

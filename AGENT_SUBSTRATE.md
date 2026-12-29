@@ -166,12 +166,12 @@ specifications:
 | Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 34 |
 | Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 81 |
 | Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 63 |
-| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 74 |
+| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 86 |
 | Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 40 |
 | The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
 | workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 21 |
 
-**856 mutations across these 16 matrices**, each count the number its
+**868 mutations across these 16 matrices**, each count the number its
 specification declares, as `tests/test_mutation_reach.py` holds. Other
 specifications mutate this layer too, and
 `.github/workflows/agent-substrate.yml` runs every specification in

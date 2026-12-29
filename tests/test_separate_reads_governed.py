@@ -252,6 +252,15 @@ def test_a_decision_of_a_governed_history_is_proved_under_its_roots(g):
     bare = derive_decision_proof(g.open(), verified.seq,
                                  evidence=g.evidence)
     assert bare["accepted"] is False
+    # and has nothing of it to quote (AUD-312)
+    from agent_substrate.reconstruct import _heard, _prefix_roots
+    report, events = g.open().read_verified()
+    for roots, quotable in (((None, None), False),
+                            ((g.auth(), g.roles), True)):
+        told = _heard(report, events, verified.seq, g.evidence,
+                      _prefix_roots(*roots))
+        assert len(told) == verified.seq
+        assert [bool(e.action) for e in told] == [quotable] * len(told)
     # and the other process re-derives it from the log on disk
     v = g.separately(proof=proof, evidence_root=g.evidence.root)
     assert v.ok, (v.reason, v.findings)

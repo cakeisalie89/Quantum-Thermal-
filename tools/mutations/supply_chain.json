@@ -47,7 +47,7 @@
    "path": "tools/offline_verify.py",
    "find": "    if probs:\n        raise Refused(f\"SBOM: {probs}\")\n",
    "replace": "    if False:\n        raise Refused(f\"SBOM: {probs}\")\n",
-   "rationale": "an SBOM that adds or drops a locked package verifies"
+   "rationale": "AUD-339. an SBOM that adds or drops a locked package is refused with no word of which package that is"
   },
   {
    "name": "SC7_source_members_are_not_compared",
@@ -61,7 +61,7 @@
    "path": "tools/offline_verify.py",
    "find": "        if rel not in members or _sha(members[rel]) != index.get(key):",
    "replace": "        if False:",
-   "rationale": "the index can name a manifest digest other than the archived manifest's"
+   "rationale": "AUD-339. an archive that lost the description which the index gives a digest of ends the verifier in a traceback, and an index with another digest is refused with no word of the file"
   },
   {
    "name": "SC9_a_missing_signature_is_skipped",

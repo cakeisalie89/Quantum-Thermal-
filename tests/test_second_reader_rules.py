@@ -310,6 +310,8 @@ def test_a_report_attached_by_anyone_but_the_runner_is_no_capture(
     # and when it was made, is all that is wrong
     w = _world(tmp_path, left_too=True, **{when: _launder(actor)})
     w.decided(w.fake)
+    (why,) = w.origins(w.fake)
+    assert "not an artefact of any VERIFIED governed verification" in why
     for authenticated in (False, True):
         r = w.second(authenticated)
         assert _admission(r) == ("UNDER_REVIEW", None), r.unauthorized

@@ -215,7 +215,9 @@ def test_the_sbom_is_judged_against_the_releases_own_declarations(rc,
     _repack(c, bump)
     assert SC.sbom_problems(json.loads((c / "sbom.cdx.json").read_text())) \
         == [], "the forgery must still match the checkout's lock"
-    with pytest.raises(OV.Refused, match="SBOM"):
+    with pytest.raises(OV.Refused, match=r"SBOM: \['components the locks do "
+                                         r"not name: .*numpy.*locked "
+                                         r"components missing: .*numpy"):
         _verify(c)
 
 

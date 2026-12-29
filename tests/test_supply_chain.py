@@ -115,7 +115,9 @@ def test_a_consistently_re_summed_forgery_is_caught_beneath_the_sums(
     (c / "index.json").write_text(json.dumps(idx))
     (c / SC.SIGNED).write_text("".join(
         f"{SC._sha((c / n).read_bytes())}  {n}\n" for n in SC.ARTIFACTS))
-    with pytest.raises(SC.Refused, match="SBOM"):
+    # which package it is, and not that two documents differ (AUD-339)
+    with pytest.raises(SC.Refused, match=r"SBOM: \['components the locks do "
+                                         r"not name: .*evil"):
         SC.verify(c, SC.load_policy(POLICY), mode="digests")
 
 
@@ -239,6 +241,13 @@ def test_a_member_whose_bytes_are_not_the_commits_is_refused(rc, tmp_path):
     # nothing: every per-file comparison passes by examining zero files
     ("empty", lambda m: {n: m[n] for n in SC.MANIFEST_DETACHED},
      {}, "lists no files"),
+    # the description that the index gives a digest of: another one, or none.
+    # The check of the index whole reads it, and would end in a traceback
+    # where it is not there (AUD-339).
+    ("crate changed", _with("ro-crate/ro-crate-metadata.json", b"{}"),
+     {}, "index ro_crate_sha256 is not the digest of ro-crate/"),
+    ("crate lost", _without("ro-crate/ro-crate-metadata.json"),
+     {}, "index ro_crate_sha256 is not the digest of ro-crate/"),
 ])
 def test_the_archive_is_what_its_own_manifest_says(rc, tmp_path, name, edit,
                                                    kw, why):
@@ -371,7 +380,7 @@ def _commit(doc):
         {"sbom.cdx.json": "0" * 64})), False, "index digest of"),
     ("manifest", _json_edit("index.json", lambda d: d.update(
         {"final_manifest_sha256": "0" * 64})), True,
-     "final_manifest_sha256"),
+     "index final_manifest_sha256 is not the digest of final_manifest.json"),
 ])
 def test_each_layer_refuses_a_forgery_consistent_everywhere_else(
         rc, tmp_path, name, edit, reindex, why):

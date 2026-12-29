@@ -547,12 +547,13 @@ def test_the_restated_authority_edges_match_production():
         (e.src.value, e.dst.value): (
             frozenset(r.value for r in e.roles),
             frozenset(e.requires_evidence),
-            e.requires_distinct_actor,
+            e.requires_distinct_actor, e.requires_fresh, e.brings,
         )
         for e in _authority.EDGES
     }
     mine = {
-        pair: (rule.roles, rule.evidence, rule.distinct_actor)
+        pair: (rule.roles, rule.evidence, rule.distinct_actor, rule.fresh,
+               rule.brings)
         for pair, rule in _R._AUTH_EDGES.items()
     }
     assert sorted(live) == sorted(mine), (
@@ -958,7 +959,8 @@ _GATE_ROWS = [
     ("a-known-proposer", {}, None),
     ("no-proposer-on-record", {"proposer": None},
      "the record's proposer is unknown"),
-    ("a-state-it-knows", {"src": "PROPOSED", "dst": "UNDER_REVIEW"}, None),
+    ("a-state-it-knows", {"src": "PROPOSED", "dst": "UNDER_REVIEW",
+                          "evidence": {}}, None),
     ("moving-out-of-a-state-nobody-defined",
      {"src": "LIMBO", "dst": "UNDER_REVIEW"},
      "'LIMBO' is not an authority state this reader knows"),

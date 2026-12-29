@@ -369,8 +369,10 @@ def test_a_history_bound_to_another_authority_is_a_finding_left_unwritten(
                                              publishers=("mallory",))
     before = _files(base)
     found = _verify(base)
-    assert any("refuses the history" in f and "mallory" in f
-               for f in found["RECONSTRUCTION"]), found
+    # as a refusal of the runner's, and not as an error that some ledger
+    # raised, which is what a fault of the verifier's own reads as (AUD-339)
+    assert any(f.startswith("the live store refuses the history: ") and
+               "mallory" in f for f in found["RECONSTRUCTION"]), found
     assert _files(base) == before
 
 

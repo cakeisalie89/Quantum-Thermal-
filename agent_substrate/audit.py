@@ -65,7 +65,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Sequence
 
-from .authority import CANONICAL, INITIAL, State, find_edge
+from .authority import (CANONICAL, INITIAL, State, find_edge,
+                        not_its_own)
 from .canonical import CanonicalizationError, digest, is_digest
 
 #: Patterns that must never leave this module intact. Deliberately coarse: a
@@ -814,7 +815,11 @@ class AuditIndex:
         # before appending, so it CANNOT produce a discontinuity; one in the
         # log means the history was written around the store.
         expected = INITIAL.value if created else None
+        cites: dict = {}
         for s in steps:
+            brought = s.detail.get("evidence")
+            brought = brought if isinstance(brought, dict) else {}
+            had, cites = cites, {**cites, **brought}
             if s.action != ACT_RECORD_TRANSITION:
                 continue
             src, dst = s.detail.get("src"), s.detail.get("dst")
@@ -856,6 +861,12 @@ class AuditIndex:
                 gaps.append(
                     f"seq {s.seq}: {src} -> {dst} requires evidence "
                     f"{missing}, and the record does not carry it (I6)")
+            others = not_its_own(edge, had, brought)
+            if others:
+                gaps.append(
+                    f"seq {s.seq}: {src} -> {dst} brings evidence {others}, "
+                    f"by {s.actor!r}; what {record_id} cites is its "
+                    "proposer's, and this moved it on something else (I6)")
 
         # The cross-record hole. Nothing in store.py watches dependents.
         if outcome in _CANONICAL_NAMES and depends_on:

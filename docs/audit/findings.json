@@ -9920,6 +9920,91 @@
    ]
   },
   {
+   "id": "AUD-309",
+   "title": "Whoever moved a record could replace the evidence that its proposer cited",
+   "severity": "P1",
+   "subsystem": "the authority store",
+   "files": [
+    {
+     "path": "agent_substrate/authority.py",
+     "lines": "Edge.brings, not_its_own, check"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_Rule.brings, the evidence rules of the second reader"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "the gaps of an explanation"
+    },
+    {
+     "path": "tests/test_agent_substrate.py",
+     "lines": "the moves that change, add to, or say again what a record cites"
+    }
+   ],
+   "behavior": "A record is moved on the word of others: a reviewer verifies it, a promoter promotes it. What it is about is its proposer's, in the evidence that the proposer cited. The evidence that a move carries is laid over the record's.",
+   "invariant": "What a record cites is what its proposer cited, whoever moves it.",
+   "mechanism": "The gate asked whether the evidence a move needs is there and holds. What the move changed in the evidence that was there already, nobody asked: not the gate, not the second reader, and not the auditor.",
+   "reproduction": "tests/test_agent_substrate.py::test_I6_a_move_changes_nothing_that_the_record_cites, failing at 8800033",
+   "observed": "At 8800033 a reviewer put another digest under the key that the proposer had cited, and verified that. The record was PROMOTED as the claim of somebody who had never seen it. The rule that whoever proposes may not decide was kept to the letter, by name, and both readers agreed with the store.",
+   "expected": "The move is refused, by the store and by both readers, and the auditor names it.",
+   "correction": "A move brings what its own decision is made on, by a list that each edge of the lifecycle has: a verification its report, a rejection its reason and the report of the check that failed, a promotion its policy. Anything else that it says must be what the record says already. A note in words, under a name of its own, may stand beside it. A promotion that names another report than the one the record was verified on is refused by this rule, before the rule of admission is asked, so the tests of that rule ask it directly as well.",
+   "regression_tests": [
+    "tests/test_agent_substrate.py::test_I6_a_move_changes_nothing_that_the_record_cites",
+    "tests/test_agent_substrate.py::test_I6_a_move_may_say_again_what_is_cited_and_carry_a_note",
+    "tests/test_agent_substrate.py::test_I6_a_verification_that_failed_brings_its_report",
+    "tests/test_scientific_authority_replay.py::test_a_forged_promotion_is_refused_by_both_readers",
+    "tests/test_agent_differential.py::test_the_restated_authority_edges_match_production"
+   ],
+   "residual_risk": "What a report says is not read here: that a verification's report is of the evidence the record cites is asked by the rules of admission, for the kinds of record that have one. A note is text, and is taken for nothing. tools/verify_assurance.py, which reads a packaged history alone, asks this of a move only with AUD-308's rules, which are written again after these.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_substrate.json: M82 to M93"
+   ]
+  },
+  {
+   "id": "AUD-312",
+   "title": "The proof of a scientific decision was read from records that the readers refuse",
+   "severity": "P1",
+   "subsystem": "the proof of a decision",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_heard, _record_proof, _research_proof, _proposal_chain, _execution, _citable_context"
+    },
+    {
+     "path": "tests/test_decision_proof.py",
+     "lines": "the forgeries, a record nobody attests, a history nothing is folded of"
+    },
+    {
+     "path": "tests/test_separate_reads_governed.py",
+     "lines": "the governed history that is read again"
+    }
+   ],
+   "behavior": "The proof of a decision says what it rested on: the run and its check, the hypothesis, the observations, the reservation and the policy of the proposal. A process of its own derives the proof again from the log and compares.",
+   "invariant": "A proof quotes nothing that the readers of the history do not take.",
+   "mechanism": "Whether the decision was accepted was asked of the replays. What it rested on was taken from the log as it lay, by the last record under an id, or by the first that states a digest. Both derivations read it so, and they agreed.",
+   "reproduction": "tests/test_decision_proof.py::test_a_proof_quotes_no_record_that_the_readers_refuse, failing at 8800033",
+   "observed": "At 8800033 an observation appended again by anybody, with -40 K in it, was refused by both readers and stood in the proof of the verdict, and the separate process said that the proof holds. So did a prediction, a run, a reservation, a result and a policy that the readers refuse. Two more were found while this was written again: a context.build that states a digest, and whose manifest is another, gave the proof its policy when it came first, and a key that was bound to a task before the task was there was named as the request that the run answers.",
+   "expected": "Each keeps its place and its time in the history, and the proof says nothing of it.",
+   "correction": "Before a proof is derived the three replays are asked about the history up to the decision. A record that one of them refuses, that nobody attests under signed events, or that a replay never came to is there with no actor, no action and no words. The context is the one whose own manifest has the digest, and the key is one that was bound once its task was there.",
+   "regression_tests": [
+    "tests/test_decision_proof.py::test_every_forgery_is_tried",
+    "tests/test_decision_proof.py::test_a_proof_quotes_no_record_that_the_readers_refuse",
+    "tests/test_decision_proof.py::test_a_proof_quotes_no_record_that_nobody_attests",
+    "tests/test_decision_proof.py::test_a_proof_quotes_no_record_that_a_replay_never_came_to",
+    "tests/test_separate_reads_governed.py::test_a_decision_of_a_governed_history_is_proved_under_its_roots"
+   ],
+   "residual_risk": "What the readers take, the proof quotes: a record that is well formed, attested and false is quoted as it stands. The notes of a replay are read for the place of the record that each is about, and a test holds that every kind of note names one. tools/verify_assurance.py reads the packaged proofs by rules of its own, which are AUD-314's and are written again after these.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/decision_proof.json: DP15 to DP25",
+    "tools/mutations/inference_gateway.json: MX2, moved to the changed line"
+   ]
+  },
+  {
    "id": "AUD-316",
    "title": "The release verifier established an SBOM with other hashes and a provenance with another builder",
    "severity": "P1",
@@ -10193,6 +10278,53 @@
    "resolution": "FIXED",
    "mutations": [
     "tools/mutations/agent_fault_injection.json: F11 and F12"
+   ]
+  },
+  {
+   "id": "AUD-339",
+   "title": "Four older rules could be taken away and no test would fail, because a newer rule answered before them",
+   "severity": "P2",
+   "subsystem": "the tests",
+   "files": [
+    {
+     "path": "tests/test_generic_consistency.py",
+     "lines": "a history bound to another authority"
+    },
+    {
+     "path": "tests/test_offline_verify.py",
+     "lines": "a release judged against its own declarations"
+    },
+    {
+     "path": "tests/test_supply_chain.py",
+     "lines": "the forgeries beneath the sums, and the archive's own manifest"
+    },
+    {
+     "path": "tests/test_second_reader_rules.py",
+     "lines": "a capture by anyone but the runner"
+    }
+   ],
+   "behavior": "Each rule of a reader has a mutation that takes it away, and a test that fails without it. Hosted CI runs every mutation. Here a pass ran the ones whose text it had changed.",
+   "invariant": "A rule that is taken away is missed by a test, whatever other rule refuses the same.",
+   "mechanism": "The seventy-eighth and the seventy-ninth pass put three wider rules beside older ones: a release's documents are compared whole, a tool says what it could not read, and a capture counts for what the run left. What the older rules refused was then refused in any case, in other words or by the reader beside, and the tests asked only whether it was refused.",
+   "reproduction": "mutations GC16, SC6 and SC8 at 17bac60 and at 8800033, and SR4, SR5 and SR6 at 8800033",
+   "observed": "All six SURVIVED: the first three in shards 5 and 7 of hosted CI at 17bac60, and the last three here at 8800033, where the whole specifications were run. Without the third of them the standalone check of a release ends in a traceback on an archive that lost its crate, and says nothing of the file.",
+   "expected": "Each of them is killed.",
+   "correction": "The tests ask for what the older rule alone says, and the store is asked beside the second reader. Two cases are new: an archive whose crate document was changed, and one that lost it. The specifications that a pass touches are run whole before it is pushed.",
+   "regression_tests": [
+    "tests/test_generic_consistency.py::test_a_history_bound_to_another_authority_is_a_finding_left_unwritten",
+    "tests/test_offline_verify.py::test_the_sbom_is_judged_against_the_releases_own_declarations",
+    "tests/test_supply_chain.py::test_a_consistently_re_summed_forgery_is_caught_beneath_the_sums",
+    "tests/test_supply_chain.py::test_each_layer_refuses_a_forgery_consistent_everywhere_else",
+    "tests/test_supply_chain.py::test_the_archive_is_what_its_own_manifest_says",
+    "tests/test_second_reader_rules.py::test_a_report_attached_by_anyone_but_the_runner_is_no_capture"
+   ],
+   "residual_risk": "A specification that no pass touches is run by hosted CI alone, and a mutation of it that a change elsewhere has made survive is found there, after the push.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/generic_consistency.json: GC16",
+    "tools/mutations/supply_chain.json: SC6 and SC8",
+    "tools/mutations/second_reader_rules.json: SR4 to SR6"
    ]
   }
  ]

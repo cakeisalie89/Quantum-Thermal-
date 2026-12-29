@@ -527,6 +527,90 @@
       "find": "        self._check_witness([anchored, *(ev for ev, _, _ in tail)], head_seq,\n",
       "replace": "        self._check_witness([ev for ev, _, _ in tail], head_seq,\n",
       "rationale": "AUD-298. a witness of the anchor's own position is not compared with the record there"
+    },
+    {
+      "name": "M82_a_move_changes_what_a_record_cites",
+      "path": "agent_substrate/authority.py",
+      "find": "        k for k, v in evidence.items() if k not in brings\n        and (v != prior[k] if k in prior\n             else k not in edge.requires_evidence and is_digest(v)))\n",
+      "replace": "        k for k, v in evidence.items() if k not in brings\n        and (False if k in prior\n             else k not in edge.requires_evidence and is_digest(v)))\n",
+      "rationale": "AUD-309. a reviewer puts another result under the key that the proposer cited, and verifies that"
+    },
+    {
+      "name": "M83_a_move_adds_to_what_a_record_cites",
+      "path": "agent_substrate/authority.py",
+      "find": "        k for k, v in evidence.items() if k not in brings\n        and (v != prior[k] if k in prior\n             else k not in edge.requires_evidence and is_digest(v)))\n",
+      "replace": "        k for k, v in evidence.items() if k not in brings\n        and (v != prior[k] if k in prior\n             else False))\n",
+      "rationale": "AUD-309. a promoter adds a result of its own to the record that it promotes"
+    },
+    {
+      "name": "M84_a_note_beside_a_move_is_evidence",
+      "path": "agent_substrate/authority.py",
+      "find": "        k for k, v in evidence.items() if k not in brings\n        and (v != prior[k] if k in prior\n             else k not in edge.requires_evidence and is_digest(v)))\n",
+      "replace": "        k for k, v in evidence.items() if k not in brings\n        and (v != prior[k] if k in prior\n             else k not in edge.requires_evidence))\n",
+      "rationale": "AUD-309. a move that carries a note in words is refused as one that brings evidence"
+    },
+    {
+      "name": "M85_what_an_edge_needs_is_brought_in_addition",
+      "path": "agent_substrate/authority.py",
+      "find": "        k for k, v in evidence.items() if k not in brings\n        and (v != prior[k] if k in prior\n             else k not in edge.requires_evidence and is_digest(v)))\n",
+      "replace": "        k for k, v in evidence.items() if k not in brings\n        and (v != prior[k] if k in prior\n             else is_digest(v)))\n",
+      "rationale": "AUD-309. a promotion that names the report it needs, of a record that carries none, is refused as one that adds to it, and not for what it lacks"
+    },
+    {
+      "name": "M86_a_rejection_brings_no_report",
+      "path": "agent_substrate/authority.py",
+      "find": "          reason=\"verification failed\",\n          brings=frozenset({\"rejection_reason\", \"verification_report\"})),\n",
+      "replace": "          reason=\"verification failed\"),\n",
+      "rationale": "AUD-309. a verifier whose check failed cannot cite the check that failed"
+    },
+    {
+      "name": "M87_a_promotion_brings_a_report_of_its_own",
+      "path": "agent_substrate/authority.py",
+      "find": "          reason=\"I1: promotion requires prior verification\",\n          brings=frozenset({\"policy_id\"})),\n",
+      "replace": "          reason=\"I1: promotion requires prior verification\"),\n",
+      "rationale": "AUD-309. a promoter puts another report in the place of the one the record was verified on"
+    },
+    {
+      "name": "M88_the_gate_asks_nothing_of_what_a_move_brings",
+      "path": "agent_substrate/authority.py",
+      "find": "    others = not_its_own(edge, req.prior_evidence, req.evidence)\n    if others:\n",
+      "replace": "    others = not_its_own(edge, req.prior_evidence, req.evidence)\n    if False:\n",
+      "rationale": "AUD-309. whoever moves a record replaces what it cites, and it is promoted as its proposer's claim"
+    },
+    {
+      "name": "M89_reader_a_move_changes_what_a_record_cites",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if key in anew or key in prior and val == prior[key]:\n",
+      "replace": "        if key in anew or key in prior:\n",
+      "rationale": "AUD-309. the second reader takes a move that puts another result under the key the proposer cited"
+    },
+    {
+      "name": "M90_reader_a_move_adds_to_what_a_record_cites",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if key not in rule.evidence and _is_digest(val):\n            return (f\"I6: {src} -> {dst} adds",
+      "replace": "        if False:\n            return (f\"I6: {src} -> {dst} adds",
+      "rationale": "AUD-309. the second reader takes a move that adds a result to what the record cites"
+    },
+    {
+      "name": "M91_reader_a_note_beside_a_move_is_evidence",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if key not in rule.evidence and _is_digest(val):\n            return (f\"I6: {src} -> {dst} adds",
+      "replace": "        if key not in rule.evidence:\n            return (f\"I6: {src} -> {dst} adds",
+      "rationale": "AUD-309. the second reader refuses a move that carries a note in words, which the store took"
+    },
+    {
+      "name": "M92_auditor_explains_a_move_that_changed_the_evidence",
+      "path": "agent_substrate/audit.py",
+      "find": "            if others:\n                gaps.append(\n                    f\"seq {s.seq}: {src} -> {dst} brings",
+      "replace": "            if False:\n                gaps.append(\n                    f\"seq {s.seq}: {src} -> {dst} brings",
+      "rationale": "AUD-309. a record promoted on evidence that its proposer never cited is explained as complete"
+    },
+    {
+      "name": "M93_auditor_reads_the_move_into_what_was_cited_before_it",
+      "path": "agent_substrate/audit.py",
+      "find": "            had, cites = cites, {**cites, **brought}\n",
+      "replace": "            had = cites = {**cites, **brought}\n",
+      "rationale": "AUD-309. the auditor compares what a move brings with itself"
     }
   ]
 }

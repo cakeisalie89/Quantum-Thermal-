@@ -115,7 +115,7 @@
       "path": "tools/generic_consistency.py",
       "find": "    except (StoreError, ModelRunRefused) as exc:",
       "replace": "    except StoreError as exc:",
-      "rationale": "AUD-122. A history bound to another policy authority makes the verifier raise rather than report"
+      "rationale": "AUD-122, AUD-339. A history that the runner refuses is reported as an error that some ledger raised, which is what a fault in the verifier itself reads as"
     },
     {
       "name": "GC17_what_the_task_replay_refuses_is_not_said",

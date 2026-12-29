@@ -102,6 +102,83 @@
       "find": "        if not d[\"basis\"]:",
       "replace": "        if False:",
       "rationale": "a verdict that cites nothing would pass"
+    },
+    {
+      "name": "DP15_a_proof_quotes_what_the_readers_refuse",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if e.seq in silent else e for e in events if e.seq < before]\n",
+      "replace": "            if False else e for e in events if e.seq < before]\n",
+      "rationale": "AUD-312. an observation appended again by anybody, with other values, stands in the proof of the verdict"
+    },
+    {
+      "name": "DP16_a_task_records_refusal_is_not_heard",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, **roots)):\n",
+      "replace": "                reconstruct_subsystems(log, **roots)):\n",
+      "rationale": "AUD-312. a proof names whoever appended a run of a finished task as the one that ran it"
+    },
+    {
+      "name": "DP17_a_subsystem_records_refusal_is_not_heard",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, **roots)):\n",
+      "replace": "                reconstruct_tasks(log, **roots)):\n",
+      "rationale": "AUD-312. a proof quotes a proposal, a reservation or an observation that no ledger took"
+    },
+    {
+      "name": "DP18_a_record_nobody_attests_is_quoted",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    head = note.removeprefix(\"unauthenticated: \").partition(\":\")[0]\n",
+      "replace": "    head = note.partition(\":\")[0]\n",
+      "rationale": "AUD-312. a proof quotes the values of an observation that nobody signed"
+    },
+    {
+      "name": "DP19_what_no_replay_came_to_is_quoted",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        silent |= {e.seq for e in events[out.events_replayed:]}\n",
+      "replace": "        silent |= set()\n",
+      "rationale": "AUD-312. a history of which the readers fold nothing, for want of its roots, still says what a decision rested on"
+    },
+    {
+      "name": "DP20_the_run_is_read_from_the_log_as_it_lies",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        _heard(report, events, ev.seq, evidence, roots),\n        cited.get(\"result_bundle\")",
+      "replace": "        [e for e in events if e.seq < ev.seq],\n        cited.get(\"result_bundle\")",
+      "rationale": "AUD-312. a proof names whoever appended a run of a finished task as the one that ran it"
+    },
+    {
+      "name": "DP21_the_hypothesis_is_read_from_the_log_as_it_lies",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    hyp = next((e.payload.get(\"hypothesis\") or {} for e in told\n",
+      "replace": "    hyp = next((e.payload.get(\"hypothesis\") or {} for e in events\n",
+      "rationale": "AUD-312. a proof quotes a prediction that no ledger took, because it was appended first"
+    },
+    {
+      "name": "DP22_the_observations_are_read_from_the_log_as_it_lies",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                for e in told if e.action == \"research.observation\"}\n",
+      "replace": "                for e in events if e.action == \"research.observation\"}\n",
+      "rationale": "AUD-312. a proof quotes the values that anybody appended for an observation"
+    },
+    {
+      "name": "DP23_the_proposal_is_read_from_the_log_as_it_lies",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    base[\"proposal\"] = _proposal_chain(told, hyp",
+      "replace": "    base[\"proposal\"] = _proposal_chain(events, hyp",
+      "rationale": "AUD-312. a proof quotes a reservation, a result or a policy that no ledger took"
+    },
+    {
+      "name": "DP24_a_context_is_whatever_states_its_digest",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                  and _citable_context(e.payload) == md), None)\n",
+      "replace": "                  and e.payload.get(\"manifest_digest\") == md), None)\n",
+      "rationale": "AUD-312. a proof says that the agent was asked under the policy of another manifest, which states the digest of the one it was asked on"
+    },
+    {
+      "name": "DP25_a_key_bound_before_its_task_is_the_request",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    bind = next((e for e in mine if e.action == \"idempotency.bind\"\n                 and e.seq > made), None)\n",
+      "replace": "    bind = next((e for e in mine if e.action == \"idempotency.bind\"), None)\n",
+      "rationale": "AUD-312. a proof names the proposal of whoever bound a key to the task before it was submitted"
     }
   ]
 }

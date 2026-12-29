@@ -33,17 +33,24 @@ import test_research_loop as RL  # noqa: E402
 from agent_substrate import proposals as PR  # noqa: E402
 from agent_substrate import research as R  # noqa: E402
 from agent_substrate import research_loop as L  # noqa: E402
+from agent_substrate.agents import AgentDirectory  # noqa: E402
 from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
 from agent_substrate.reconstruct import (  # noqa: E402
-    PROOF_SCHEMA, derive_decision_proof, verify_decision_proof,
+    PROOF_SCHEMA, derive_decision_proof, reconstruct,
+    reconstruct_subsystems, reconstruct_tasks, verify_decision_proof,
 )
 from agent_substrate.separate_verify import (  # noqa: E402
     verify_in_separate_process,
 )
 from agent_substrate.store import AuthorityStore  # noqa: E402
+
+
+#: An agent that does nothing, registered before the run. Where its record
+#: stands a test puts another.
+SPARE = "a-bystander"
 
 
 class Decided:
@@ -71,6 +78,9 @@ class Decided:
 def decided():
     w = RL.World("decision-proof", L.scripted_agent(
         hypothesis=RL.hypothesis(), run=RL.SLAB["request"]))
+    AgentDirectory(w.log).load().register(RL.identity(
+        agent_id=SPARE, instance_id=SPARE, kind=RL.PrincipalKind.AGENT,
+        roles={RL.AgentRole.PROPOSER}), by="system")
     assert w.controller().run("slab-q").status == "CONCLUDED"
     yield Decided(w)
     w.clean()
@@ -263,6 +273,209 @@ def test_a_decision_the_gates_refuse_cannot_be_proved_sound(decided,
                                   evidence=EvidenceStore(evidence))
     assert any("not one this reader accepted" in f for f in found)
     assert any("proposer" in f for f in found)
+
+
+# ---------------------------------- records that the readers refuse (AUD-312)
+
+def _told_again(decided, tmp_path, decision, early=None, proposed=None,
+                late=None):
+    """The history up to ``decision`` once more, record by record, with
+    ``early`` where the spare record stands, ``proposed`` where the note of
+    the run does, right before its result was proposed, and ``late`` right
+    before the decision; and where the decision is now."""
+    log = EventLog(tmp_path / "log.jsonl")
+
+    def put(actor, action, target, payload, at):
+        return log.append(actor=actor, action=action, target=target,
+                          payload=payload, wall_time=at)
+    for e in decided.w.events():
+        if e.target == SPARE and early is not None:
+            forged = put(*early, e.wall_time)
+            continue
+        if e.action == "memory.write" and proposed is not None:
+            forged, proposed = put(*proposed, e.wall_time), None
+            continue
+        if e.seq == decision.seq:
+            if late is not None:
+                forged = put(*late, e.wall_time)
+            put(e.actor, e.action, e.target, e.payload, e.wall_time)
+            break
+        put(e.actor, e.action, e.target, e.payload, e.wall_time)
+    return log, forged, log.read_verified()[1][-1].seq
+
+
+def _of(decided, action, **says):
+    """The history's first record of ``action`` whose payload says so."""
+    return next(e for e in decided.w.events() if e.action == action
+                and says.items() <= {**e.payload, "target": e.target}.items())
+
+
+def _again(e, actor="mallory", **over):
+    """``e`` as somebody else writes it, and with other words."""
+    return actor, e.action, e.target, {**e.payload, **over}
+
+
+def _quoted(decided, log, seq) -> dict:
+    """The proof, less where its records stand."""
+    proof = derive_decision_proof(log, seq,
+                                  evidence=EvidenceStore(decided.evidence))
+    return {k: v for k, v in proof.items() if k not in ("head", "decision")}
+
+
+def _task(decided) -> str:
+    return decided.proof(decided.verified)["execution"]["task_id"]
+
+
+def _forgeries(d) -> dict:
+    """what is forged -> (the decision whose proof quotes one like it, where
+    the forged one stands, and the record)"""
+    tid = _task(d)
+    hyp = _of(d, "research.hypothesis")
+    got = _of(d, "proposal.receive", target=hyp.payload["hypothesis"][
+        "proposal_id"])
+    asked = got.payload["envelope"]["inference"]
+    rid = asked["request_id"]
+    built = _of(d, "context.build",
+                manifest_digest=asked["context_manifest_digest"])
+    seen = _of(d, "research.observation")
+    ran = _of(d, "task.execution", target=tid)
+    done = _of(d, "task.transition", target=tid, dst="VERIFIED")
+    grant = _of(d, "capability.issue", target=tid)
+    policy = _of(d, "policy.publish", target="research.default")
+    values = {k: {**v, "value": 1.0}
+              for k, v in seen.payload["observation"]["values"].items()}
+    return {
+        "an observation again, with other values": (d.verdict, "late", _again(
+            seen, observation={**seen.payload["observation"],
+                               "values": values})),
+        "the hypothesis, before it was proposed": (d.verdict, "early", _again(
+            hyp, hypothesis={**hyp.payload["hypothesis"], "prediction": {
+                **hyp.payload["hypothesis"]["prediction"], "value": 1.0}})),
+        "the proposal, before the agent was asked": (d.verdict, "early", _again(
+            got, envelope={**got.payload["envelope"],
+                           "agent_id": "the-owner"})),
+        "a reservation that was not granted": (d.verdict, "early", _again(
+            _of(d, "inference.reserve", target=rid), granted=False)),
+        "a result before the call": (d.verdict, "early", _again(
+            _of(d, "inference.result", target=rid), outcome="TIMEOUT")),
+        "a context built under another policy": (d.verdict, "early", _again(
+            built, manifest={**built.payload["manifest"],
+                             "policy_identity": "anything.goes@1"})),
+        "a policy published by somebody else": (d.verdict, "early", _again(
+            policy, document={**policy.payload["document"], "version": 7})),
+        "a policy withdrawn by somebody else": (d.verdict, "early", (
+            "mallory", "policy.withdraw", policy.target,
+            {"policy_id": "research.default", "reason": "none"})),
+        "a run by somebody else, of a verified task": (
+            d.verified, "proposed", _again(ran)),
+        "a verification by somebody else": (
+            d.verified, "proposed", _again(done)),
+        "a capability that was not granted": (d.verified, "proposed", _again(
+            grant, capability_id="cap-root")),
+        "a key bound to a task by somebody else": (d.verified, "early", _again(
+            _of(d, "idempotency.bind", target=tid), owner="mallory",
+            key="no such proposal")),
+        "a key bound before its task was there": (d.verified, "early", _again(
+            _of(d, "idempotency.bind", target=tid), actor=RL.AGENT,
+            key="no such proposal")),
+    }
+
+
+FORGED = (
+    "an observation again, with other values",
+    "the hypothesis, before it was proposed",
+    "the proposal, before the agent was asked",
+    "a reservation that was not granted",
+    "a result before the call",
+    "a context built under another policy",
+    "a policy published by somebody else",
+    "a policy withdrawn by somebody else",
+    "a run by somebody else, of a verified task",
+    "a verification by somebody else",
+    "a capability that was not granted",
+    "a key bound to a task by somebody else",
+    "a key bound before its task was there",
+)
+
+
+#: What no reader refuses, and nothing cites: a context's record that states
+#: another manifest's digest, and a key bound to a task that is not there yet.
+STANDS_ALONE = {"a context built under another policy",
+                "a key bound to a task by somebody else",
+                "a key bound before its task was there"}
+
+
+def test_every_forgery_is_tried(decided):
+    assert set(_forgeries(decided)) == set(FORGED)
+
+
+@pytest.mark.parametrize("what", FORGED)
+def test_a_proof_quotes_no_record_that_the_readers_refuse(decided, tmp_path,
+                                                          what):
+    """Whether the decision was accepted was asked of the replays, and what it
+    rested on was taken from the log as it lay: by the last record under an
+    id, or the first. A record that is refused says nothing here."""
+    decision, where, record = _forgeries(decided)[what]
+    log, forged, at = _told_again(decided, tmp_path, decision,
+                                  **{where: record})
+    says = [line for out in (reconstruct(log), reconstruct_tasks(log),
+                             reconstruct_subsystems(log))
+            for line in (*out.anomalies, *getattr(out, "unauthorized", ()))]
+    refused = any(line.startswith(f"seq {forged.seq}: ") for line in says)
+    assert refused == (what not in STANDS_ALONE), says
+    assert _quoted(decided, log, at) == _quoted(decided, decided.w.log,
+                                                decision.seq)
+
+
+class _NotAttested:
+    """An authenticator that has everything attested but one record."""
+    registry = require = None
+
+    def __init__(self, seq):
+        self.refused = {seq}
+
+    def __call__(self, events, *, complete=True):
+        return self
+
+    def lines(self):
+        return [f"seq {s}: NOT_ATTESTED: nobody signed it"
+                for s in self.refused]
+
+
+def test_a_proof_quotes_no_record_that_nobody_attests(decided):
+    seen = _of(decided, "research.observation")
+    honest = decided.proof(decided.verdict)["basis"]
+    proof = derive_decision_proof(
+        decided.w.log, decided.verdict.seq, authenticator=_NotAttested(
+            seen.seq), evidence=EvidenceStore(decided.evidence))
+    assert [b["values"] for b in honest] == [
+        seen.payload["observation"]["values"]]
+    assert [b["values"] for b in proof["basis"]] == [None]
+    assert proof["proposal"] == decided.proof(decided.verdict)["proposal"]
+
+
+def test_a_proof_quotes_no_record_that_a_replay_never_came_to(
+        decided, monkeypatch):
+    """A reader stops at one more record that it cannot read than it sets
+    aside, and folds nothing after it."""
+    from agent_substrate import reconstruct as rc
+    hyp = _of(decided, "research.hypothesis")
+    held = {b: decided.proof(decided.verdict)[b]
+            for b in ("hypothesis", "proposal")}
+
+    asked, fold = _of(decided, "research.objective"), rc._sub_research
+    assert asked.seq < hyp.seq < decided.verdict.seq
+
+    def unread(ev, *rest):
+        if ev.seq == asked.seq:
+            raise RecursionError("this record cannot be read")
+        return fold(ev, *rest)
+    monkeypatch.setattr(rc, "_UNREADABLE_LIMIT", 0)
+    monkeypatch.setattr(rc, "_sub_research", unread)
+    proof = decided.proof(decided.verdict)
+    assert held["hypothesis"]["prediction"] and held["proposal"]
+    assert proof["hypothesis"]["prediction"] is None
+    assert proof["proposal"] is None
 
 
 def test_a_proof_is_json_and_survives_transport(decided):

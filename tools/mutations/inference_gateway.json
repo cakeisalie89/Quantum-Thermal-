@@ -374,8 +374,8 @@
     {
       "name": "MX2_the_second_reader_holds_any_manifest",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    if _ctx_manifest_held(manifest):",
-      "replace": "    if isinstance(manifest, dict):",
+      "find": "    if not _ctx_manifest_held(manifest):\n        return None\n",
+      "replace": "    if not isinstance(manifest, dict):\n        return None\n",
       "rationale": "the second reader would hold a context the gateway's reader refuses, and grant a reservation the gateway refuses"
     },
     {

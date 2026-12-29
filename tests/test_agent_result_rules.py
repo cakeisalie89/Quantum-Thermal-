@@ -224,23 +224,28 @@ def test_other_record_kinds_are_untouched(world):
     assert _verify(store, rid, fail).state is State.VERIFIED
 
 
-def test_promotion_is_held_to_the_same_rule(world):
+def test_promotion_is_held_to_the_same_rule(world, monkeypatch):
+    """The report is the one the result was verified on, and no other
+    (AUD-309); and of that one the rule is asked again."""
     store, ev, bundle, report = world
     rid = _under_review(store, ev, bundle)
     good = _put(ev, report)
     _verify(store, rid, good)
-    with pytest.raises(TransitionError, match="reported FAIL"):
-        store.transition(record_id=rid, dst=State.PROMOTED, actor="promoter",
-                         role=Role.PROMOTER, policy_id="p",
-                         evidence={"verification_report":
-                                   _put(ev, {**report, "status": "FAIL"}),
-                                   "policy_id": "p"})
-    rec = store.transition(record_id=rid, dst=State.PROMOTED,
-                           actor="promoter", role=Role.PROMOTER,
-                           policy_id="p",
-                           evidence={"verification_report": good,
-                                     "policy_id": "p"})
-    assert rec.state is State.PROMOTED
+
+    def promote(cited):
+        return store.transition(
+            record_id=rid, dst=State.PROMOTED, actor="promoter",
+            role=Role.PROMOTER, policy_id="p",
+            evidence={"verification_report": cited, "policy_id": "p"})
+    with pytest.raises(TransitionError,
+                       match=r"brings evidence \['verification_report'\]"):
+        promote(_put(ev, {**report, "status": "FAIL"}))
+    with monkeypatch.context() as since:
+        since.setattr(_EveryArtefactGoverned, "problems",
+                      lambda self, **_: ["its check was withdrawn"])
+        with pytest.raises(TransitionError, match="check was withdrawn"):
+            promote(good)
+    assert promote(good).state is State.PROMOTED
 
 
 def test_a_bundle_with_no_invariants_is_not_verified(world):

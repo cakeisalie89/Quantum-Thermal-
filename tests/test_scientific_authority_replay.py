@@ -272,17 +272,25 @@ def test_each_forgery_fails_for_its_own_reason(world):
     assert "not one this code can decide under" in reasons["unknown-policy"]
 
 
-def test_a_forged_promotion_is_refused_by_both_readers(world):
+@pytest.mark.parametrize("case, says", [
+    ("another-report", "brings evidence \\['verification_report'\\]"),
+    ("its-check-withdrawn", "not admissible")])
+def test_a_forged_promotion_is_refused_by_both_readers(world, case, says):
     """PROMOTED is held to the same rule: a genuine VERIFIED record promoted
-    by a line citing a report nobody's governed verification produced."""
+    by a line citing a report nobody's governed verification produced, and
+    by one citing its own once the check that made it was withdrawn."""
     run, chk = world
-    base = _copy("forged-promotion")
-    forged = _put(base, _genuine_report(base, chk))
+    base = _copy(case)
+    cited = {"policy_id": POLICY_ID}
+    if case == "another-report":
+        cited["verification_report"] = _put(base, _genuine_report(base, chk))
+    else:
+        _invalidate(base, _check_task(base, chk))
+        cited["verification_report"] = chk.report_sha256
     _append_transition(base, run.record_id, src="VERIFIED", dst="PROMOTED",
                        actor=PROMOTER, role="PROMOTER", policy_id=POLICY_ID,
-                       evidence={"verification_report": forged,
-                                 "policy_id": POLICY_ID})
-    with pytest.raises(StoreError, match="not admissible"):
+                       evidence=cited)
+    with pytest.raises(StoreError, match=says):
         _open(base)
     recon = _second_reader(base)
     assert any(run.record_id in u and "PROMOTED" in u

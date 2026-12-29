@@ -432,6 +432,11 @@ TO_PROMOTED = (("PROPOSED", "UNDER_REVIEW", "VERIFIER", "bob"),
                ("VERIFIED", "PROMOTED", "PROMOTER", "carol"))
 
 
+def _cited(dst) -> dict:
+    """The report, from the step that is decided on it."""
+    return {} if dst == "UNDER_REVIEW" else {"verification_report": "a" * 64}
+
+
 @pytest.mark.parametrize("named, gaps", [({"policy_id": ""}, 1), ({}, 2)])
 def test_promotion_without_a_policy_is_a_gap(tmp_path, named, gaps):
     """The evidence check reads which keys a transition carries, so it sees
@@ -446,8 +451,7 @@ def test_promotion_without_a_policy_is_a_gap(tmp_path, named, gaps):
         log.append(actor=actor, action="record.transition", target="r1",
                    payload={"record_id": "r1", "src": src, "dst": dst,
                             "role": role, "policy_id": None,
-                            "evidence": {"verification_report": "a" * 64,
-                                         **named}})
+                            "evidence": {**_cited(dst), **named}})
     exp = AuditIndex.from_log(log).explain_record("r1")
     assert any("names no policy (I5)" in g for g in exp.gaps), exp.gaps
     assert len(exp.gaps) == gaps, exp.gaps
@@ -532,7 +536,7 @@ def test_a_dependency_on_something_unrecorded_is_a_gap(tmp_path):
         log.append(actor=actor, action="record.transition", target="r1",
                    payload={"record_id": "r1", "src": src, "dst": dst,
                             "role": role, "policy_id": "p1",
-                            "evidence": {"verification_report": "a" * 64,
+                            "evidence": {**_cited(dst),
                                          "policy_id": "p1"}})
     exp = AuditIndex.from_log(log).explain_record("r1")
     assert exp.outcome == "PROMOTED" and not exp.complete

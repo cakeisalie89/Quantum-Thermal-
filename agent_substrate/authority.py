@@ -37,7 +37,14 @@ I5  Policy cannot self-authorize.
 
 I6  Every transition requires the evidence its edge declares.
     Evidence is referenced by digest, so a transition cannot cite evidence
-    that does not exist or has since changed.
+    that does not exist or has since changed. And it changes none that the
+    record cites: a record is moved on the word of others, and what it is
+    about is its proposer's. A transition's evidence is laid over the
+    record's, and a reviewer put another digest under the key the proposer
+    had cited, and verified that; the record was PROMOTED as the claim of
+    somebody who had never seen it (AUD-309). A transition brings what its
+    own decision is made on (:attr:`Edge.brings`), and a note in words may
+    stand beside it.
 
 CONCURRENCY
 
@@ -104,6 +111,9 @@ class Edge:
     #: record did not already carry (I3). A key the record carries satisfies
     #: ``requires_evidence`` through the merge; it does not satisfy this.
     requires_fresh: FrozenSet[str] = frozenset()
+    #: Evidence keys the transition may set, whatever the record carried:
+    #: what its own decision is made on (I6). None: those it requires.
+    brings: FrozenSet[str] | None = None
 
 
 def _edges() -> tuple:
@@ -127,12 +137,14 @@ def _edges() -> tuple:
         E(State.UNDER_REVIEW, State.REJECTED, frozenset({Role.VERIFIER}),
           requires_evidence=frozenset({"rejection_reason"}),
           requires_distinct_actor=True,
-          reason="verification failed"),
+          reason="verification failed",
+          brings=frozenset({"rejection_reason", "verification_report"})),
         # I1: the ONLY edge into PROMOTED.
         E(State.VERIFIED, State.PROMOTED, frozenset({Role.PROMOTER}),
           requires_evidence=frozenset({"verification_report", "policy_id"}),
           requires_distinct_actor=True,
-          reason="I1: promotion requires prior verification"),
+          reason="I1: promotion requires prior verification",
+          brings=frozenset({"policy_id"})),
         E(State.VERIFIED, State.STALE, frozenset({Role.SYSTEM}),
           requires_evidence=frozenset({"invalidated_by"}),
           reason="a dependency changed before promotion"),
@@ -172,6 +184,19 @@ _BY_PAIR = {(e.src, e.dst): e for e in EDGES}
 
 #: The initial state of any newly created record.
 INITIAL: State = State.PROPOSED
+
+
+def not_its_own(edge: Edge, prior: dict, evidence: dict) -> list:
+    """The keys of ``evidence`` that a transition along ``edge`` may not
+    bring: one that changes what the record carried, ``prior``, and a digest
+    that is not what the transition is decided on. Free text under a name of
+    its own is a note."""
+    from .canonical import is_digest
+    brings = edge.requires_evidence if edge.brings is None else edge.brings
+    return sorted(
+        k for k, v in evidence.items() if k not in brings
+        and (v != prior[k] if k in prior
+             else k not in edge.requires_evidence and is_digest(v)))
 
 
 def allowed_targets(src: State) -> FrozenSet[State]:
@@ -280,6 +305,13 @@ def check(req: TransitionRequest, *, resolve=None) -> Edge:
                 f"I6: evidence {key!r} must be a sha256 digest, got "
                 f"{type(val).__name__}; evidence is referenced by content so "
                 "it cannot be altered after being cited")
+
+    others = not_its_own(edge, req.prior_evidence, req.evidence)
+    if others:
+        raise TransitionError(
+            f"I6: {req.src.value} -> {req.dst.value} brings evidence "
+            f"{others}; what {req.record_id} cites is what its proposer "
+            "cited, and a transition brings what its own decision is made on")
 
     if req.dst is State.PROMOTED and req.policy_id is None:
         raise TransitionError(

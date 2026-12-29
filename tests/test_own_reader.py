@@ -309,7 +309,7 @@ def records(log, tmp):
                        evidence={"basis": D1}, depends_on=("r1",),
                        policy_id="p1", idempotency_key="k"),
         "transition": dict(record_id="r1", dst=State.UNDER_REVIEW, actor="v",
-                           role=Role.VERIFIER, evidence={"note": D2},
+                           role=Role.VERIFIER, evidence={"note": "seen"},
                            policy_id="p1", expected_revision=1,
                            idempotency_key="k"),
         "add_dependency": dict(record_id="r1", depends_on=("r2",),

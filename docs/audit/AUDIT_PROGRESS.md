@@ -15518,3 +15518,113 @@ gate is asked that question directly.
   is AUD-308's and AUD-313's.
 - How a run ended, and what it left, are its worker's own words. A
   re-execution finds one that lies, and these rules do not.
+
+### Stage 5, eightieth pass: what a record cites, what a proof quotes, and five rules no test asked for (AUD-309, AUD-312 and AUD-339)
+
+The third part of the findings that were lost and are written again: two P1,
+under the numbers they had. A third, P2, is of the two parts before: hosted CI
+found three of its five cases, and the runs of this part the other two. What
+is said here of the code before was measured again at 8800033.
+
+**Hosted CI.** At 17bac60, the seventy-eighth pass's commit, all 44 check runs
+had ended by 12:11 UTC on 29 December, 28 passed and 16 failed, and Gate I is
+not met there. Ten of the sixteen are the two runs of agent-substrate,
+second-interpreter (3.13), full-suite, dispatch-sensitivity and mutation shard
+1, which failed for AUD-337. Shards 5 and 7 failed for GC16, SC6 and SC8, and
+the job that sums the shards up failed with them. At 8800033, the
+seventy-ninth's, the first four of those jobs passed in both runs. 26 of the
+42 check runs listed there had passed at 19:34 UTC and none had failed. The
+sixteen mutation shards were still running, so nothing is said of Gate I
+there. Shards 4, 5 and 7 run the six mutations of AUD-339 without the tests
+that this pass brings, and are expected to fail. No job was run again.
+
+**AUD-309, fixed (P1).** A record is moved on the word of others, and what it
+is about is its proposer's. The evidence of a move is laid over the record's,
+and nothing asked what it changed there. A reviewer put another digest under
+the key the proposer had cited, verified that, and the record was PROMOTED as
+the claim of somebody who had never seen it. The rule that whoever proposes
+may not decide was kept to the letter, by name, and both readers agreed. A
+move brings what its own decision is made on now, and what the record cited
+stays as it was. A note may stand beside it.
+
+**AUD-312, fixed (P1).** The proof of a decision says what it rested on, and a
+process of its own derives the proof again. Whether the decision was accepted
+was asked of the replays. What it rested on was taken from the log as it lay,
+by the last record under an id. An observation appended again by anybody, with
+-40 K in it, was refused by both readers and stood in the proof of the
+verdict, and the separate process said that the proof holds. A record that is
+refused, or that nobody attests, keeps its place and its time there now and
+says nothing.
+
+Two more ways into a proof were found while this was written again, and are
+closed with it. A record of a context that states a digest, and carries
+another manifest, gave the proof its policy where it came first. A key that
+was bound to a task before the task was there was named as the request that
+its run answers.
+
+**AUD-339, fixed (P2).** Each rule of a reader has a mutation that takes it
+away, and a test that fails without it. The two passes before this one put
+three wider rules beside older ones: a release's documents are compared whole,
+a tool says what it could not read, and a capture counts for what the run
+left. What the older rules refused was then refused in any case, in other
+words or by the reader beside, and the tests asked only whether it was
+refused. Six mutations survived for that. Three of them, GC16, SC6 and SC8,
+were found by hosted CI at 17bac60, in shards 5 and 7. The other three, SR4 to
+SR6, were found here. Before each of those pushes only the mutations had been
+run whose text had changed. The tests ask now for what the older rule alone
+says, and the store is asked beside the second reader. An archive that lost
+its crate document is a case of its own: without SC8's rule the standalone
+check of a release ends in a traceback on it. The specifications that a pass
+touches are run whole now before it is pushed.
+
+**The code before.** The thirteen test files that this pass changes were run
+on the code of 8800033 on 29 December, twelve from 18:54 to 18:56 UTC and the
+last at 19:34. 33 tests fail there and 789 pass. Two of the 33 fail only for a
+name that this pass adds, and two only for which of two rules refuses first.
+The other 29:
+
+- 14 for a move that changes what the record cites (AUD-309)
+- 15 for a proof that quotes what the readers refuse (AUD-312)
+
+AUD-339 changes no code, and its tests pass there. What they are for is shown
+by the mutations.
+
+**The mutations.** The five specifications that this pass touches were run
+whole here, and the one entry of a sixth that moved: 278 mutations, from 18:14
+to 19:00 UTC, on this code. 273 were killed. Of the five that were not, three
+are the SR4 to SR6 of AUD-339. The other two, DP16 and DP20, showed the new
+tests of AUD-312 to be at fault: the forged task records stood after the
+result had been proposed, where a proof does not look. The tests were
+corrected and the code was not touched. Then decision_proof.json was run whole
+again, 25 of 25 killed, and so were SR4 to SR6. model_check.json was run whole
+at 19:34, 9 of 9 killed.
+
+**The gates, twice.** They were run on a first tree of this pass from 19:09 to
+19:33 UTC, and one test of 9,909 failed there, in tests/test_model_check.py.
+It asked whether the model checker tries more than one subset of evidence, and
+read that off how many of them one edge permits, which took anything before
+AUD-309 was fixed and takes one now. It counts the questions since: every
+subset, of every move, for every role, for the proposer and for another. The
+checker's own text says too that the record carries nothing before the move.
+The gates are run again on the tree that is committed, and what came of it is
+in the pull request's text.
+
+**Tests that moved.** Three older test files stood up moves by hand that
+brought more than a move may. In two of them the report came with the step
+that takes a record up for review, and it comes with the verdict now, as it
+does in every history that the runner writes. In the third a digest stood
+where a note does, and a note is words. Two tests promoted a result on another
+report than the one it was verified on, to see the rule of admission refuse
+it. The rule of what a move may bring refuses that first, so each asks for
+this rule there, and asks the rule of admission of the result's own report
+once the check that made it was withdrawn.
+
+**What is not established.**
+
+- Fifty-eight of the sixty-eight are not in this commit. Among them are four
+  P1: AUD-308, AUD-313, AUD-314 and AUD-330, which are all the standalone
+  verifier's, tools/verify_assurance.py. It still has each of those defects.
+- A record that is well formed, attested and false is quoted as it stands.
+- Whether the report that a verification brings is of the evidence the record
+  cites is asked for the kinds of record that have rules of admission, and of
+  no other.

@@ -13,6 +13,7 @@ Each test below breaks one thing and requires the checker to name it.
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import subprocess
 import sys
 from pathlib import Path
@@ -122,7 +123,8 @@ def test_an_edge_out_of_a_terminal_state_is_caught(mc):
     assert any("I2" in p and "REVOKED" in p for p in problems), problems
 
 
-def test_the_interrogation_tries_more_than_one_evidence_subset(mc):
+def test_the_interrogation_tries_more_than_one_evidence_subset(
+        mc, monkeypatch):
     """What makes I6 exhaustive rather than a spot check.
 
     "No permitted way into VERIFIED lacks a verification_report" is only a
@@ -130,16 +132,37 @@ def test_the_interrogation_tries_more_than_one_evidence_subset(mc):
     offered the full key set and nothing else would derive exactly one way
     per edge, all of them carrying everything, and the I6 checks would pass
     over a question nobody asked.
+
+    So what was ASKED is counted: every subset, of every move, for every role,
+    the proposer's own and another's. It was read off what one edge permits,
+    which took anything while a move could bring evidence that is none of its
+    business (AUD-309), and is one subset since.
     """
+    asked: dict = {}
+    real = A.check
+
+    def heard(req, **kw):
+        asked.setdefault((req.src, req.dst, req.role,
+                          req.actor == req.proposer), set()).add(
+            frozenset(req.evidence))
+        return real(req, **kw)
+
+    monkeypatch.setattr(A, "check", heard)
     graph = mc.authority_graph()
+    every = {frozenset(keys) for r in range(len(mc.EVIDENCE_KEYS) + 1)
+             for keys in itertools.combinations(mc.EVIDENCE_KEYS, r)}
+    assert frozenset() in every and len(every) == 2 ** len(
+        mc.EVIDENCE_KEYS) > 4
+    states = len(A.State)
+    assert len(asked) == states * (states - 1) * len(A.Role) * 2
+    short = {move: len(sets) for move, sets in asked.items() if sets != every}
+    assert not short, (
+        f"{len(short)} of {len(asked)} questions were not asked with each of "
+        f"the {len(every)} subsets: {list(short.items())[:3]}")
     ways = graph[(A.State.PROPOSED, A.State.UNDER_REVIEW)]
-    sets = {w["evidence"] for w in ways}
-    assert len(sets) > 4, (
-        f"this edge requires no evidence and should be permitted under many "
-        f"subsets; only {len(sets)} were tried")
-    assert frozenset() in sets, (
-        "the empty subset is the one that answers 'is this permitted with "
-        "no evidence at all', which is the question I6 exists to ask")
+    assert {w["evidence"] for w in ways} == {frozenset()}, (
+        "this edge asks for no evidence: it is permitted with none at all, "
+        "and refuses what is not its own to bring")
 
 
 def test_a_route_around_a_terminal_state_is_caught(mc):

@@ -845,6 +845,7 @@
      "tests/test_agent_toctou.py",
      "tests/test_agent_writers.py",
      "tests/test_authenticated_history.py",
+     "tests/test_decision_proof.py",
      "tests/test_every_action.py",
      "tests/test_gate_b_acceptance.py",
      "tests/test_hostile_composition.py",
@@ -914,6 +915,7 @@
      "tools/mutations/agent_audit.json",
      "tools/mutations/agent_idempotency.json",
      "tools/mutations/agent_snapshot_coherence.json",
+     "tools/mutations/agent_substrate.json",
      "tools/mutations/documents_by_digest.json",
      "tools/mutations/policy_binding.json",
      "tools/mutations/task_execution_phase.json"
@@ -928,6 +930,7 @@
      "tests/test_agent_readers_never_raise.py",
      "tests/test_agent_separate_verify.py",
      "tests/test_agent_snapshot_coherence.py",
+     "tests/test_agent_substrate.py",
      "tests/test_authenticated_history.py",
      "tests/test_completion_matrix.py",
      "tests/test_documents_by_digest.py",
@@ -4717,7 +4720,9 @@
    "verification": {
     "findings": [],
     "mutation_specs": [],
-    "tests": []
+    "tests": [
+     "tests/test_supply_chain.py"
+    ]
    }
   },
   {

@@ -29,11 +29,12 @@ either is a change to the graph, and there is nothing to keep in step.
 WHAT IS BOUNDED, STATED PLAINLY
 
 Evidence is enumerated over SUBSETS OF THE KEYS THE EDGES NAME, not over
-arbitrary dictionaries; actors are enumerated as "is the proposer" and "is
-not"; the scheduler's arithmetic (attempts, backoff, lease expiry) is
-carried by its reducer rather than its edge table and is not part of this
-graph. Those are the limits, and they are why the row calls this a bounded
-model check and not a proof.
+arbitrary dictionaries, and is what the move brings: the record carried none
+before it; actors are enumerated as "is the proposer" and "is not"; the
+scheduler's arithmetic (attempts, backoff, lease expiry) is carried by its
+reducer rather than its edge table and is not part of this graph. Those are
+the limits, and they are why the row calls this a bounded model check and not
+a proof.
 
 USAGE
 
