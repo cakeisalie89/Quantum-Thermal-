@@ -495,7 +495,8 @@ class AuditIndex:
                 detail = {k: p.get(k) for k in
                           ("outcome", "tool_id", "tool_version", "tool_digest",
                            "exit_status", "signal_number", "determinism",
-                           "limits", "stdout_digest", "stderr_digest")}
+                           "limits", "stdout_digest", "stderr_digest",
+                           "result_digest")}
             elif ev.action == "task.evidence":
                 arts = p.get("artifacts", {})
                 summary = f"captured {len(arts)} artifact(s) as evidence"
@@ -561,12 +562,42 @@ class AuditIndex:
         and its outcome. One anywhere else -- after the verdict above all --
         names an executor for work that was not running, and the executor is
         what verification is judged against.
+
+        And a completion is of the run of its own attempt, that completed
+        (AUD-321). This printed how each run had ended, and a task completed
+        on one that had failed was explained as complete.
         """
         found = []
         state = None
+        run: tuple | None = None     # the attempt's: how it ended, its result
         for s in steps:
             if s.action == "task.transition":
                 state = s.detail.get("dst")
+                if state == "EXECUTING":
+                    run = None
+                elif state == "COMPLETED" and run is None:
+                    found.append(
+                        f"seq {s.seq}: {task_id} is completed by an attempt "
+                        "that has no execution record; nothing says that its "
+                        "tool was run")
+                elif state == "COMPLETED" and run is not None and run != (
+                        "COMPLETED", s.detail.get("result_digest")):
+                    found.append(
+                        f"seq {s.seq}: {task_id} is completed on a run "
+                        f"recorded as {run[0]!r}, with result "
+                        f"{str(run[1])[:12]}, where it cites "
+                        f"{str(s.detail.get('result_digest'))[:12]}; a task "
+                        "is completed on what its own run gave, if that "
+                        "completed")
+            elif s.action == "task.execution" and state == "EXECUTING":
+                if run is not None:
+                    found.append(
+                        f"seq {s.seq}: a second execution record for one "
+                        f"attempt at {task_id}; an attempt has one run, and "
+                        "this one says again how it ended")
+                else:
+                    run = (s.detail.get("outcome"),
+                           s.detail.get("result_digest"))
             elif s.action == "task.execution" and state != "EXECUTING":
                 found.append(
                     f"seq {s.seq}: execution record by {s.actor!r} while "

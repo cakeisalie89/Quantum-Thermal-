@@ -209,6 +209,48 @@
       "find": "    if claimed_seq != ev.seq:\n        out.anomalies.append(\n            f\"seq {ev.seq}: binding claims bound_seq {claimed_seq!r}, which \"",
       "replace": "    if False:\n        out.anomalies.append(\n            f\"seq {ev.seq}: binding claims bound_seq {claimed_seq!r}, which \"",
       "rationale": "a new binding naming an earlier position than its own is projected here, backdated"
+    },
+    {
+      "name": "I30_a_key_stands_for_anybodys_task",
+      "path": "agent_substrate/idempotency.py",
+      "find": "        if made is not None and made != (binding.owner, binding.tool_id):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-320. a submitter binds a key of its own to another's task, which is then done on its inputs"
+    },
+    {
+      "name": "I31_a_key_stands_for_a_task_of_any_tool",
+      "path": "agent_substrate/idempotency.py",
+      "find": "        if made is not None and made != (binding.owner, binding.tool_id):\n",
+      "replace": "        if made is not None and made[0] != binding.owner:\n",
+      "rationale": "AUD-320. a key of one tool is bound to a task that runs another"
+    },
+    {
+      "name": "I32_reader_a_key_stands_for_anybodys_task",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if made is not None and (made[\"submitter\"], made[\"tool_id\"]) != (\n            ev.actor, tool_id):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-320. the second reader takes a key bound to another submitter's task"
+    },
+    {
+      "name": "I33_a_task_is_done_on_whatever_is_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if task is not None and (\n                task.submitter, task.tool_id, task.inputs_digest) != (\n                submitter, tool_id, digest(inputs)):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-320. a task is run on other inputs than it was submitted for, and stands as done"
+    },
+    {
+      "name": "I34_another_submitters_job_is_taken_up",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        why = _not_its_job(job, task)\n",
+      "replace": "        why = None\n",
+      "rationale": "AUD-320. a job that somebody else had queued under the id a binding names is taken for the task's"
+    },
+    {
+      "name": "I35_a_job_found_under_a_new_tasks_id_is_its_own",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        why = _not_its_job(found, task)\n",
+      "replace": "        why = None\n",
+      "rationale": "AUD-320. a job that somebody else had queued under a new task's id is taken for it"
     }
   ]
 }

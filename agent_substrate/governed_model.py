@@ -304,7 +304,12 @@ class GovernedOrigins:
         transition in this read -- it raises otherwise -- so these positions
         are of transitions the task machine admits. ``captured[sha]`` lists
         ``(seq, task_id)`` for every capture of ``sha``: a ``task.evidence``
-        record its runner wrote while the task executed (AUD-062). A task
+        record its runner wrote while the task executed (AUD-062), of what
+        the attempt's own run left (AUD-329). The runner sweeps the directory
+        the tool writes in, and captures whatever is there: a bundle that lay
+        there before the run was admitted on the verdict of a run that had
+        not made it, and so was one that an attempt cut short by a crash had
+        swept, once the attempt after it was verified. A task
         executes only before its one verdict -- VERIFIED is entered once,
         from COMPLETED, and left only for INVALIDATED -- so every capture
         listed here precedes the verdict it is asked about, and the readers
@@ -314,7 +319,8 @@ class GovernedOrigins:
             return self._shared[0]
         report, events = self.gov.log.read_verified()
         report.raise_if_bad()
-        captured: dict = {}
+        held: dict = {}
+        left: dict = {}
         when: dict = {}
         ran: dict = {}
         state: dict = {}
@@ -330,12 +336,19 @@ class GovernedOrigins:
                         state.get(tid) != TaskState.EXECUTING.value:
                     continue
                 for sha in (p.get("artifacts") or {}).values():
-                    captured.setdefault(sha, []).append((ev.seq, tid))
+                    if sha in left.get(tid, ()):
+                        held.setdefault(tid, []).append((sha, ev.seq))
             elif ev.action == ACT_EXECUTION:
                 ran[p.get("task_id")] = ev.actor
+                left[p.get("task_id")] = tuple(
+                    (p.get("output_digests") or {}).values())
             elif ev.action == ACT_TASK_TRANSITION:
                 tid = p.get("task_id")
                 state[tid] = p.get("dst")
+                if p.get("dst") == TaskState.EXECUTING.value:
+                    # an attempt begins with nothing that one before it left
+                    held.pop(tid, None)
+                    left.pop(tid, None)
                 if p.get("dst") == TaskState.VERIFIED.value:
                     # Who ran the work THIS verdict judged: an execution
                     # record appended after the verdict does not change it.
@@ -343,6 +356,10 @@ class GovernedOrigins:
                 elif p.get("src") == TaskState.VERIFIED.value \
                         and tid in when:
                     when[tid] = (when[tid][0], ev.seq, when[tid][2])
+        captured: dict = {}
+        for tid, files in held.items():
+            for sha, seq in files:
+                captured.setdefault(sha, []).append((seq, tid))
         view = (self.gov._project(events), when, captured)
         self.views_built += 1
         if self._shared is not None:
@@ -353,7 +370,8 @@ class GovernedOrigins:
         """Tasks of ``tools`` that produced ``sha`` and stood VERIFIED at
         ``before_seq`` (None: now).
 
-        Produced means CAPTURED BY ITS RUNNER WHILE IT EXECUTED: the
+        Produced means LEFT BY ITS RUN, by that run's own record, and
+        captured by its runner while it executed: the
         artefacts a governed verification examined are those, and they are
         captured before its verdict. The projection does not fold
         ``task.evidence`` records, so a record naming a new artefact for a

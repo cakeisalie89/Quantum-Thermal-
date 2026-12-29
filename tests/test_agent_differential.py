@@ -44,6 +44,7 @@ from agent_substrate.reconstruct import (  # noqa: E402
     compare_tasks, reconstruct_tasks,
 )
 from agent_substrate.tasks import TaskState, TaskTransitionError  # noqa: E402
+from test_task_execution_phase import run_record  # noqa: E402
 
 WS = "verification/stage10/_pytest_diff"
 
@@ -332,6 +333,7 @@ def _forged_history(tmp_path, *, execution_record: bool):
     log = EventLog(tmp_path / "log.jsonl")
     tid = "t-forged"
     dg = digest_bytes(b"a result nobody produced")
+    ran = run_record(tid, "probe")
 
     def tr(src, dst, role, **extra):
         payload = {"task_id": tid, "src": src, "dst": dst, "role": role}
@@ -350,10 +352,9 @@ def _forged_history(tmp_path, *, execution_record: bool):
     tr("LEASED", "EXECUTING", "WORKER", lease_id="L1")
     if execution_record:
         log.append(actor="mallory", action="task.execution", target=tid,
-                   payload={"task_id": tid, "result_digest": dg,
-                            "outcome": "COMPLETED", "tool_id": "probe"})
+                   payload=ran)
     tr("EXECUTING", "COMPLETED", "WORKER", lease_id="L1",
-       executed_by="a-ghost", result_digest=dg)
+       executed_by="a-ghost", result_digest=ran["result_digest"])
     tr("COMPLETED", "VERIFIED", "VERIFIER")
     return log, tid
 
@@ -798,15 +799,14 @@ _TO_EXECUTING = [
     _tr("worker", "LEASED", "EXECUTING", "WORKER", lease_id="L1"),
 ]
 
-_EXECUTION = ("worker", "task.execution",
-              {"result_digest": _DG2, "outcome": "COMPLETED",
-               "tool_id": "probe"})
+_EXECUTION = ("worker", "task.execution", run_record("t1", "probe"))
+_GAVE = _EXECUTION[2]["result_digest"]
 
 #: ...and through a legitimate completion.
 _TO_COMPLETED = _TO_EXECUTING + [
     _EXECUTION,
     _tr("worker", "EXECUTING", "COMPLETED", "WORKER", lease_id="L1",
-        result_digest=_DG2),
+        result_digest=_GAVE),
 ]
 
 #: The executor verifying its own work.
@@ -1014,12 +1014,17 @@ _TASK_MATRIX = [
 
     ("verified-by-the-actor-that-executed-it", _SELF_VERIFIED_CHAIN,
      "may not also perform COMPLETED -> VERIFIED"),
-    ("verified-with-no-executor-on-record",
+    ("completed-with-no-run-on-record",
      _TO_EXECUTING + [
          _tr("worker", "EXECUTING", "COMPLETED", "WORKER", lease_id="L1",
-             result_digest=_DG2),
-         _tr("checker", "COMPLETED", "VERIFIED", "VERIFIER")],
-     "no executor is recorded"),
+             result_digest=_GAVE)],
+     "this attempt has no execution record"),
+    ("completed-on-another-result-than-its-run-gave",
+     _TO_EXECUTING + [
+         _EXECUTION,
+         _tr("worker", "EXECUTING", "COMPLETED", "WORKER", lease_id="L1",
+             result_digest=_DG2)],
+     "it cites result"),
 
     ("invalidating-a-verified-task-is-allowed",
      _TO_COMPLETED + [_tr("checker", "COMPLETED", "VERIFIED", "VERIFIER"),
@@ -1077,6 +1082,21 @@ _TASK_MATRIX = [
      [_tr("alice", "CREATED", "VALIDATED", "BOSS")],
      "'BOSS' is not a task role this reader knows"),
 ]
+
+
+@pytest.mark.parametrize("executed_by, expected", [
+    ("worker", None), (None, "no executor is recorded")])
+def test_the_restated_task_gate_decides_a_request_a_log_can_no_longer_make(
+        executed_by, expected):
+    """A task is completed on its run's own record now (AUD-321), and that
+    record says who ran it: a log brings no COMPLETED task without one."""
+    from agent_substrate.reconstruct import _task_refusal
+    got = _task_refusal(
+        task_id="t1", src="COMPLETED", dst="VERIFIED", actor="checker",
+        role="VERIFIER", at_seq=9, lease=None, lease_id=None,
+        executed_by=executed_by, result_digest=None, submitter="alice",
+        granted=None)
+    assert (got is None) if expected is None else expected in got, got
 
 
 @pytest.mark.parametrize(

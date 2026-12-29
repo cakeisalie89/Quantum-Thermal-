@@ -129,6 +129,9 @@ mark("checkpointed")
 BOUNDARIES = ["proposal", "queued", "leased", "evidence_stored",
               "completed", "verified", "checkpointed"]
 
+#: Seconds a worker has to reach its boundary.
+LIMIT = 60.0
+
 
 def _run_until_killed(tmp_path, boundary):
     """Drive the real substrate to ``boundary``, then SIGKILL it there.
@@ -144,17 +147,21 @@ def _run_until_killed(tmp_path, boundary):
         [sys.executable, str(script), boundary],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         start_new_session=True, text=True)
-    seen = []
+    seen, rest = [], b""
     try:
-        deadline = time.monotonic() + 60
-        while select.select([proc.stdout], [], [],
-                            max(0.0, deadline - time.monotonic()))[0]:
-            line = proc.stdout.readline()
-            if not line:
+        deadline = time.monotonic() + LIMIT
+        # The pipe is read by its descriptor, and what is over is kept here.
+        # select() answers for what the kernel still holds: a buffered reader
+        # had taken two marks out of it for the one it returned, and the
+        # second was waited for until the limit passed (AUD-338).
+        while boundary not in seen and select.select(
+                [proc.stdout], [], [],
+                max(0.0, deadline - time.monotonic()))[0]:
+            got = os.read(proc.stdout.fileno(), 1 << 16)
+            if not got:
                 break
-            seen.append(line.strip())
-            if seen[-1] == boundary:
-                break
+            *lines, rest = (rest + got).split(b"\n")
+            seen += [line.decode().strip() for line in lines]
     finally:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
         proc.wait(timeout=30)
@@ -163,6 +170,26 @@ def _run_until_killed(tmp_path, boundary):
         f"the worker never reached {boundary!r}; it printed {seen} and "
         f"said: {err[-2000:]}")
     return seen
+
+
+@pytest.mark.parametrize("written", [
+    [b"leased\nevidence_stored\n"], [b"leased\nevidence_", b"stored\n"]],
+    ids=["two marks at once", "a mark in two halves"])
+def test_a_worker_is_seen_at_the_boundary_it_has_reached(
+        tmp_path, monkeypatch, written):
+    """AUD-338. What the pipe holds is read whole, however the marks came
+    into it, and the worker is not waited for at a boundary it has reached.
+    Between two marks of the real worker there may be less than a
+    millisecond."""
+    monkeypatch.setitem(globals(), "WORKER", (
+        "import os, time\n"
+        f"for part in {written!r}:\n"
+        "    os.write(1, part)\n"
+        "    time.sleep(0.2)\n"
+        "time.sleep(600)\n"))
+    monkeypatch.setitem(globals(), "LIMIT", 20.0)
+    assert _run_until_killed(tmp_path, "evidence_stored") == [
+        "leased", "evidence_stored"]
 
 
 class Recovered:

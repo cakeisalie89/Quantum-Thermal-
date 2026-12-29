@@ -199,8 +199,8 @@
     {
       "name": "V24_the_byte_is_the_processs_lock",
       "path": "agent_substrate/hostid.py",
-      "find": "                    _ask(fd, \"F_OFD_SETLK\", byte)\n",
-      "replace": "                    _ask(fd, \"F_SETLK\", byte)\n",
+      "find": "                    _ask(fd, _SETLK, byte)\n",
+      "replace": "                    _ask(fd, fcntl.F_SETLK, byte)\n",
       "rationale": "AUD-303. the kernel lets go of the byte when the log's writer closes its own descriptor, at the first append"
     },
     {
@@ -230,6 +230,34 @@
       "find": "            == fcntl.F_UNLCK else ALIVE\n",
       "replace": "            != fcntl.F_UNLCK else ALIVE\n",
       "rationale": "AUD-303. a worker of another container reads as gone while it lives, and as alive once it has ended"
+    },
+    {
+      "name": "V29_the_lock_is_taken_only_where_the_interpreter_names_it",
+      "path": "agent_substrate/hostid.py",
+      "find": "    if not sys.platform.startswith(\"linux\"):\n        return None\n",
+      "replace": "    if not hasattr(fcntl, \"F_OFD_SETLK\"):\n        return None\n",
+      "rationale": "AUD-337. a worker run by an interpreter that was built against an older C library than its machine's holds nothing, and from another container nobody can tell that it has ended"
+    },
+    {
+      "name": "V30_the_lock_is_asked_only_where_the_interpreter_names_it",
+      "path": "agent_substrate/hostid.py",
+      "find": "            or not sys.platform.startswith(\"linux\"):\n        return UNKNOWN\n",
+      "replace": "            or not hasattr(fcntl, \"F_OFD_GETLK\"):\n        return UNKNOWN\n",
+      "rationale": "AUD-337. a recovering supervisor that such an interpreter runs cannot tell whether a worker in another container still holds its byte, which its kernel would say"
+    },
+    {
+      "name": "V31_a_byte_is_taken_on_any_platform",
+      "path": "agent_substrate/hostid.py",
+      "find": "    if not sys.platform.startswith(\"linux\"):\n        return None\n",
+      "replace": "    if False:\n        return None\n",
+      "rationale": "AUD-337. the numbers are Linux's, and on another platform they are some other command of its own"
+    },
+    {
+      "name": "V32_a_byte_is_asked_after_on_any_platform",
+      "path": "agent_substrate/hostid.py",
+      "find": "            or not sys.platform.startswith(\"linux\"):\n        return UNKNOWN\n",
+      "replace": "            or False:\n        return UNKNOWN\n",
+      "rationale": "AUD-337. what another platform answers to a command of Linux's is taken for whether a worker lives"
     }
   ]
 }

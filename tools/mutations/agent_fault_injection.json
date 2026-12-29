@@ -81,6 +81,20 @@
       "find": "            if start and not self._ends_with_newline(start):",
       "replace": "            if False:",
       "rationale": "AUD-002, the write itself. Bytes an unlocked writer left after the head check are not seen, and the record is written onto their line: neither can be read again"
+    },
+    {
+      "name": "F11_the_workers_marks_are_read_through_a_buffer",
+      "path": "tests/test_agent_fault_injection.py",
+      "find": "            got = os.read(proc.stdout.fileno(), 1 << 16)\n",
+      "replace": "            got = proc.stdout.buffer.readline()\n",
+      "rationale": "AUD-338. The buffer takes both marks out of the pipe and gives one. select() then says that nothing is there, and a worker that stands at its boundary is waited for until the limit passes and said never to have come."
+    },
+    {
+      "name": "F12_the_first_half_of_a_mark_is_lost",
+      "path": "tests/test_agent_fault_injection.py",
+      "find": "            *lines, rest = (rest + got).split(b\"\\n\")\n",
+      "replace": "            *lines, rest = got.split(b\"\\n\")\n",
+      "rationale": "AUD-338. What a read ends with is the start of the next mark. Without it the boundary's name is never seen whole."
     }
   ]
 }

@@ -74,6 +74,146 @@
       "find": "                if s.action == \"task.execution\" and verified_by is None:\n",
       "replace": "                if s.action == \"task.execution\":\n",
       "rationale": "a record after the verdict renames the executor the separation-of-duties check judges, silencing or inventing self-verification"
+    },
+    {
+      "name": "EP11_a_run_that_failed_completes_a_task",
+      "path": "agent_substrate/tasks.py",
+      "find": "        if task.outcome != RAN_TO_COMPLETION:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-321. a task is completed and verified on a run that its own record says had failed"
+    },
+    {
+      "name": "EP12_an_attempt_begins_with_the_last_ones_run",
+      "path": "agent_substrate/tasks.py",
+      "find": "    begins = req.dst is TaskState.EXECUTING     # with no run, and no result\n",
+      "replace": "    begins = False\n",
+      "rationale": "AUD-321. an attempt that recorded no run is completed on the run of the one before it"
+    },
+    {
+      "name": "EP13_a_completion_cites_any_result",
+      "path": "agent_substrate/tasks.py",
+      "find": "        if req.result_digest != task.result_digest:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-321. a task is completed on a digest that its run did not give"
+    },
+    {
+      "name": "EP14_an_attempt_has_a_second_run",
+      "path": "agent_substrate/tasks.py",
+      "find": "    if task.outcome is not None:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: a second",
+      "replace": "    if False:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: a second",
+      "rationale": "AUD-329. a run that failed is recorded again as one that completed, and the task stands on it"
+    },
+    {
+      "name": "EP15_a_run_of_any_tool_is_the_tasks",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p.get(\"tool_id\") != tool_id:\n        return f\"is of tool",
+      "replace": "    if False:\n        return f\"is of tool",
+      "rationale": "AUD-321. a run of another tool completes the task"
+    },
+    {
+      "name": "EP16_a_run_ends_as_nothing_ends",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p.get(\"outcome\") not in [o.value for o in Outcome]:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. a run that ended in a word no run ends in is recorded"
+    },
+    {
+      "name": "EP17_a_run_that_exited_1_completed",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p[\"outcome\"] == Outcome.COMPLETED.value and (\n            p.get(\"exit_status\") != 0 or p.get(\"signal_number\") is not None):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. a run that a signal ended says that it completed, and is believed"
+    },
+    {
+      "name": "EP18_a_result_is_any_digest",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p.get(\"result_digest\") != digest(\n",
+      "replace": "    if False and p.get(\"result_digest\") != digest(\n",
+      "rationale": "AUD-321. what a completion cites is not the digest of what the run's record says"
+    },
+    {
+      "name": "EP19_reader_a_run_that_failed_completes_a_task",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if dst == _TASK_COMPLETED and ended != \"COMPLETED\":\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader has a task completed on a run that failed"
+    },
+    {
+      "name": "EP20_reader_an_attempt_begins_with_the_last_ones_run",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            cur[\"outcome\"] = cur[\"result_digest\"] = None\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-321. the second reader has an attempt completed on the run of the one before it"
+    },
+    {
+      "name": "EP21_reader_a_completion_cites_any_result",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if dst == _TASK_COMPLETED and result_digest != gave:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader takes a completion on a digest that its run did not give"
+    },
+    {
+      "name": "EP22_reader_an_attempt_has_a_second_run",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                if why is None and cur[\"outcome\"] is not None:\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-329. the second reader takes a run that failed recorded again as one that completed"
+    },
+    {
+      "name": "EP23_reader_a_run_of_any_tool_is_the_tasks",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"tool_id\") != tool:\n        return f\"is of tool",
+      "replace": "    if False:\n        return f\"is of tool",
+      "rationale": "AUD-321. the second reader takes a run of another tool"
+    },
+    {
+      "name": "EP24_reader_a_run_ends_as_nothing_ends",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(p.get(\"outcome\"), str) or \\\n            p[\"outcome\"] not in _RUN_ENDS:\n",
+      "replace": "    if not isinstance(p.get(\"outcome\"), str):\n",
+      "rationale": "AUD-321. the second reader takes a run that ended in a word no run ends in"
+    },
+    {
+      "name": "EP25_reader_a_run_ends_in_no_word",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(p.get(\"outcome\"), str) or \\\n            p[\"outcome\"] not in _RUN_ENDS:\n",
+      "replace": "    if isinstance(p.get(\"outcome\"), str) and \\\n            p[\"outcome\"] not in _RUN_ENDS:\n",
+      "rationale": "AUD-321. the second reader takes a run whose record does not say how it ended"
+    },
+    {
+      "name": "EP26_reader_a_run_that_exited_1_completed",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p[\"outcome\"] == \"COMPLETED\" and (\n            p.get(\"exit_status\") != 0 or p.get(\"signal_number\") is not None):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader believes a run that a signal ended when it says that it completed"
+    },
+    {
+      "name": "EP27_reader_a_result_is_any_digest",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"result_digest\") != _sci_json_digest(\n            {k: v for k, v in p.items()\n             if k not in (\"task_id\", \"result_digest\")}):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader takes a result that is not the digest of what the run's record says"
+    },
+    {
+      "name": "EP28_auditor_explains_a_completion_on_a_failed_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                elif state == \"COMPLETED\" and run is not None and run != (\n                        \"COMPLETED\", s.detail.get(\"result_digest\")):\n",
+      "replace": "                elif False and run is not None:\n",
+      "rationale": "AUD-321. a task completed on a run that failed is explained as complete"
+    },
+    {
+      "name": "EP29_auditor_an_attempt_begins_with_the_last_ones_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                if state == \"EXECUTING\":\n                    run = None\n",
+      "replace": "                if state == \"EXECUTING\":\n                    pass\n",
+      "rationale": "AUD-321. the auditor has an attempt with no run completed on the run of the one before it"
+    },
+    {
+      "name": "EP30_auditor_an_attempt_has_a_second_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                if run is not None:\n                    found.append(\n                        f\"seq {s.seq}: a second execution record",
+      "replace": "                if False:\n                    found.append(\n                        f\"seq {s.seq}: a second execution record",
+      "rationale": "AUD-329. a run recorded twice in one attempt is explained as one"
     }
   ]
 }

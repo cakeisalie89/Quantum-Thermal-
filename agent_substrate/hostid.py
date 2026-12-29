@@ -61,6 +61,7 @@ from __future__ import annotations
 import os
 import secrets
 import struct
+import sys
 import threading
 from dataclasses import dataclass
 
@@ -151,6 +152,12 @@ _FIRST_BYTE = 1 << 40
 #: ``struct flock`` where a file offset has eight bytes: type, whence, start,
 #: length, pid.
 _FLOCK = struct.Struct("hhqqi4x")
+#: Linux's numbers for asking after a lock that is an open file's and for
+#: taking one (``F_OFD_GETLK`` and ``F_OFD_SETLK``), the same on each of its
+#: architectures. ``fcntl`` is not asked for them: an interpreter built
+#: against a C library older than they are has no names for them, on a kernel
+#: that has the locks, and a worker it ran held nothing (AUD-337).
+_GETLK, _SETLK = 36, 37
 
 
 class _Held:
@@ -177,13 +184,13 @@ if hasattr(os, "register_at_fork"):
     os.register_at_fork(after_in_child=_forget_in_child)
 
 
-def _ask(fd: int, command: str, byte: int) -> int:
+def _ask(fd: int, command: int, byte: int) -> int:
     """The lock ``command`` at ``byte`` of ``fd``, exclusive: the type of the
-    lock that answers. The lock is the open file's and not the process's
-    (``F_OFD_*``): a process's own lock ends when it closes any descriptor
-    of the file, as the log's writer does after every append."""
+    lock that answers. The lock is the open file's and not the process's: a
+    process's own lock ends when it closes any descriptor of the file, as
+    the log's writer does after every append."""
     want = _FLOCK.pack(fcntl.F_WRLCK, os.SEEK_SET, byte, 1, 0)
-    return _FLOCK.unpack(fcntl.fcntl(fd, getattr(fcntl, command), want))[0]
+    return _FLOCK.unpack(fcntl.fcntl(fd, command, want))[0]
 
 
 def presence(lock_path) -> Presence | None:
@@ -193,7 +200,7 @@ def presence(lock_path) -> Presence | None:
     has no such lock or the file cannot be opened: the lease then names no
     byte, and from another namespace nobody can tell what became of its
     holder."""
-    if not hasattr(fcntl, "F_OFD_SETLK"):  # pragma: no cover - not Linux
+    if not sys.platform.startswith("linux"):
         return None
     try:
         fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
@@ -206,7 +213,7 @@ def presence(lock_path) -> Presence | None:
             for _ in range(16):
                 byte = _FIRST_BYTE + secrets.randbelow(_FIRST_BYTE)
                 try:
-                    _ask(fd, "F_OFD_SETLK", byte)
+                    _ask(fd, _SETLK, byte)
                 except OSError:
                     continue
                 _held.files[key] = (fd, Presence(*key, byte))
@@ -219,7 +226,7 @@ def _holds(recorded: "Presence | None", lock_path) -> str:
     """Whether the byte ``recorded`` is held in ``lock_path``: ALIVE, GONE,
     or UNKNOWN where the file is another one than it was held in."""
     if recorded is None or lock_path is None \
-            or not hasattr(fcntl, "F_OFD_GETLK"):
+            or not sys.platform.startswith("linux"):
         return UNKNOWN
     try:
         fd = os.open(str(lock_path), os.O_RDWR)
@@ -229,7 +236,7 @@ def _holds(recorded: "Presence | None", lock_path) -> str:
         st = os.fstat(fd)
         if (st.st_dev, st.st_ino) != (recorded.device, recorded.inode):
             return UNKNOWN
-        return GONE if _ask(fd, "F_OFD_GETLK", recorded.byte) \
+        return GONE if _ask(fd, _GETLK, recorded.byte) \
             == fcntl.F_UNLCK else ALIVE
     except OSError:
         return UNKNOWN

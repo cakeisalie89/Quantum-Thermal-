@@ -72,8 +72,8 @@
   {
    "name": "PCR10_an_enqueued_job_is_enqueued_twice",
    "path": "agent_substrate/governed_tasks.py",
-   "find": "        if job_id not in self.scheduler.catch_up().all_jobs():",
-   "replace": "        if True:",
+   "find": "        if found is None:\n            self.scheduler.enqueue(",
+   "replace": "        if True:\n            self.scheduler.enqueue(",
    "rationale": "a job already in the queue is enqueued again under its own id, which the queue refuses: the proposal stalls"
   },
   {

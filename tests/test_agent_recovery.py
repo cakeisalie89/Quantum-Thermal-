@@ -31,6 +31,7 @@ from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.execution import namespace_isolation  # noqa: E402
 from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
+from agent_substrate import hostid  # noqa: E402
 from agent_substrate.hostid import (  # noqa: E402
     ALIVE, GONE, UNKNOWN, Presence, ProcessIdentity, boot_id, identify,
     liveness, parse_stat_start_ticks, pid_namespace, presence, start_ticks,
@@ -223,6 +224,38 @@ def test_a_byte_is_held_once_a_file_and_past_the_writers_descriptors(
     there = replace(identify(held=held), pid_namespace="pid:[1]")
     assert liveness(there, log.lock_path) is ALIVE
     assert presence(tmp_path / "no" / "such" / "directory") is None
+
+
+def test_a_byte_is_held_where_the_interpreter_does_not_name_its_lock(
+        tmp_path, monkeypatch):
+    """One built against a C library older than the lock has no name for it
+    in ``fcntl``, on a kernel that has it. A worker it ran held nothing, and
+    from another container nobody could tell that it had ended."""
+    for name in ("F_OFD_GETLK", "F_OFD_SETLK"):
+        monkeypatch.delattr(hostid.fcntl, name, raising=False)
+    lock = tmp_path / "lock"
+    held = presence(lock)
+    there = replace(identify(held=held), pid_namespace="pid:[1]")
+    assert liveness(there, lock) is ALIVE
+    nobodys = replace(held, byte=held.byte + 1)
+    assert liveness(replace(there, held=nobodys), lock) is GONE
+
+
+def test_the_numbers_of_the_lock_are_the_ones_an_interpreter_names():
+    """CONTROL: wherever this one has the names."""
+    assert (hostid._GETLK, hostid._SETLK) == (
+        getattr(hostid.fcntl, "F_OFD_GETLK", 36),
+        getattr(hostid.fcntl, "F_OFD_SETLK", 37))
+
+
+def test_a_platform_without_the_lock_holds_nothing_and_says_nothing(
+        tmp_path, monkeypatch):
+    lock = tmp_path / "lock"
+    there = replace(identify(held=presence(lock)), pid_namespace="pid:[1]")
+    monkeypatch.setattr(hostid.sys, "platform", "darwin")
+    assert presence(tmp_path / "other") is None
+    assert not (tmp_path / "other").exists()
+    assert liveness(there, lock) is UNKNOWN
 
 
 def test_a_forked_child_holds_its_own_byte_and_not_its_parents(tmp_path):

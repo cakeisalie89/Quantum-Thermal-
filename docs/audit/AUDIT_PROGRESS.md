@@ -15413,3 +15413,108 @@ this commit, and the suite was run whole again on the tree of it.
   container runtime was run.
 - The head that AUD-298 compares lies beside the log. Whoever can rewrite one
   can rewrite the other, and the witnesses are for that.
+
+### Stage 5, seventy-ninth pass: whose key a key is, what a run left, and a lock with no name (AUD-320, AUD-321, AUD-329, AUD-337 and AUD-338)
+
+The second part of the findings that were lost and are written again: three
+P1, under the numbers they had. Two more, P2, were found since: one by hosted
+CI in the part before, and one by the gates of this part. Both are put right
+here. What is said here of the code before was measured again at 17bac60.
+
+**Hosted CI at 17bac60**, the seventy-eighth pass's commit. Gate I is not met
+there: agent-substrate and second-interpreter (3.13) each failed the same ten
+tests of tests/test_agent_recovery.py in both of their runs (AUD-337, below).
+The other check runs had not all completed when these records were written.
+Neither job was run again, because the failure is the code's.
+
+**AUD-320, fixed (P1).** A key stands for a task, and whoever binds it names
+the task. A submitter bound a key of its own to another's queued task and
+submitted under it. The task was done on the binder's inputs, and stood
+VERIFIED as the other's work. Bound to a finished one, the key was answered
+with what the other's work had made. The ledger and the second reader refuse
+such a binding now, and the runner asks again before it takes up a task or a
+job: that the task is the submitter's, of the tool and on the inputs asked
+for, and that the job was queued by it for that work.
+
+**AUD-321, fixed (P1).** A task is completed on the digest of a result, and
+what was under the digest nobody asked: not the gate, not either reader, and
+not the auditor, which prints how a run ended. A run recorded as failed, or
+timed out, or of another tool, or an earlier attempt's, completed a task that
+was then VERIFIED, and a scientific result was admitted on one. The governed
+runner writes no such history, so the rule was its own alone. A completion
+rests now on the one run of its own attempt, by the task's tool, that says it
+completed and carries the digest of all it says.
+
+**AUD-329, fixed (P1).** A scientific result is admitted when its bundle is an
+artefact of a verified run of the model, and its report of a governed check.
+The runner captures every file in the directory a tool writes in, and each of
+them was what the task had produced. A bundle that lay there before the run
+was admitted on the verdict of a run that had not made it. So was one that an
+attempt had swept before its supervisor ended, once the attempt after it had
+been verified, an honest one. The independent check compares temperatures, and
+passed both. What a task produced is now what the run it was completed on
+left, by that run's own record. A decision proof named the last task to
+capture the bundle as the one that made it, a check whose runner had swept it
+among them, and names a run that left it now.
+
+**AUD-337, fixed (P2).** The part before gave a worker a byte of the log's
+lock file to hold, so that its end can be told from another container
+(AUD-303). The lock was asked for by the name that Python's fcntl module has
+for it, and a module without the name was read as a platform without the lock.
+The Python that uv installs, on which hosted CI runs those two jobs, is built
+against a C library older than the lock and has no name for it. Its workers
+held nothing. No task went to a second worker for that: such a worker reads as
+UNKNOWN, and is left alone. The kernel is asked by its own numbers now. A
+Python of that kind was installed here, 3.13.14 where hosted CI's are 3.12.16
+and 3.13.18: the same ten tests fail on it at 17bac60, and the file passes on
+it whole at this commit. The agent suites are run on it here from now on
+before a commit, as that job runs them.
+
+**AUD-338, fixed (P2).** The crash tests drive a worker to a boundary, wait
+for it to say that it is there, and kill it. They waited with select() and
+read through a buffer. Where the worker had printed two marks before the
+reader came, the buffer took both and gave one, and the test waited a minute
+for the other and failed. It had been so since b09a222, and is a matter of
+chance: in the first run of this part's gates it happened twice, in two
+checkouts, and in no hosted run so far. The pipe is read by its descriptor
+now.
+
+**The code before.** The nine test files that this pass changes were run on
+the code of 17bac60 on 29 December, seven of them from 09:37 to 09:44 UTC and
+the other two at 10:17. 45 tests fail there and 646 pass. Seven of the 45 fail
+only for a name that this pass adds, and show no defect. AUD-338 is the reader
+of its own test file, and that file's 31 tests pass on the code before with
+the reader as it is now; with the reader as it was, the test of it fails
+(F11). The other 38:
+
+- 6 for a key that is bound to what is not its owner's (AUD-320)
+- 22 for a completion on a run that did not complete, or on none (AUD-321)
+- 9 for what the run did not leave (AUD-329)
+- 1 for a lock that the interpreter does not name (AUD-337)
+
+**Mutation runs.** Each of the 46 mutations that this pass adds, moves to a
+changed line or gives another reason was run on its code on 29 December, from
+09:29 to 09:47 UTC, by the repository's own matrix, in checkouts of one tree
+each. All were killed. The 39 of the three P1 ran before AUD-337's change,
+which is in a file that none of them touches. One of them was run again: the
+first time its tests failed without it, for a list of documents that was not
+derived anew in that checkout. AUD-338's two were run from 10:17 to 10:18.
+
+**Tests that wrote no run.** Six older test files stood a task or its history
+up by hand, completed on a record that no run writes, or on none. Three are
+given a run's own record now, through one helper, and in the other three the
+task says how its run ended. One rule can no longer be reached from a log:
+that a verification is refused where nobody is recorded as having run the
+task. A completion without a run is refused before it. The second reader's
+gate is asked that question directly.
+
+**What is not established.**
+
+- Sixty of the sixty-eight are not in this commit. Among them are six P1:
+  AUD-308, AUD-309, AUD-312, AUD-313, AUD-314 and AUD-330. The code here still
+  has each of those defects.
+- The verifier that reads a packaged history alone, tools/verify_assurance.py,
+  asks nothing of a run yet, and takes any record of a capture for one. That
+  is AUD-308's and AUD-313's.
+- How a run ended, and what it left, are its worker's own words. A
+  re-execution finds one that lies, and these rules do not.

@@ -134,10 +134,11 @@ from .policy import (Effect, PolicyDocument, PolicyRequest, PolicyStore,
                      document, rule)
 from .hostid import (GONE, ProcessIdentity, identify, pid_namespace, presence,
                      liveness)
-from .idempotency import (IdempotencyConflict, IdempotencyLedger,
-                          request_identity)
-from .scheduler import (FailureClass, JobState, RETRYABLE as SCHED_RETRYABLE,
-                        Scheduler)
+from .idempotency import (IdempotencyConflict, IdempotencyError,
+                          IdempotencyLedger, request_identity)
+from .scheduler import (FailureClass, Job, JobState,
+                        RETRYABLE as SCHED_RETRYABLE, Scheduler,
+                        SchedulerError)
 from .tasks import (
     Lease, Task, TaskProjection, TaskRole, TaskState, TaskTransition,
     TaskTransitionError, apply_transition, check, check_execution,
@@ -232,6 +233,37 @@ OWNED = frozenset({ACT_TASK_CREATE, ACT_TASK_TRANSITION,
 _TASK_REGISTRY_ROLES = {TaskRole.SUBMITTER: PROPOSER,
                         TaskRole.WORKER: EXECUTOR,
                         TaskRole.VERIFIER: ROLE_VERIFIER}
+
+
+def _not_its_run(p: dict, tool_id: str) -> str | None:
+    """Why an execution record is none of a run of ``tool_id``, or None
+    (AUD-321): it is of that tool, ended as a run ends, with the exit status
+    of one that completed where it says it did, and the digest a completion
+    cites is the digest of all it says."""
+    if p.get("tool_id") != tool_id:
+        return f"is of tool {p.get('tool_id')!r}, and it runs {tool_id!r}"
+    if p.get("outcome") not in [o.value for o in Outcome]:
+        return f"ended as {p.get('outcome')!r}, which is no way a run ends"
+    if p["outcome"] == Outcome.COMPLETED.value and (
+            p.get("exit_status") != 0 or p.get("signal_number") is not None):
+        return (f"completed, and exited {p.get('exit_status')!r} on signal "
+                f"{p.get('signal_number')!r}")
+    if p.get("result_digest") != digest(
+            {k: v for k, v in p.items()
+             if k not in ("task_id", "result_digest")}):
+        return "names a result that is not the digest of what it says"
+    return None
+
+
+def _not_its_job(job: Job | None, task: Task) -> str | None:
+    """Why the job found under a task's name is not the one its submitter
+    queued for it, or None: it is, or there is none (AUD-320)."""
+    if job is None or (job.task_id, job.submitter, job.work_digest) == (
+            task.task_id, task.submitter, task.inputs_digest):
+        return None
+    return (f"{job.submitter!r} queued for task {job.task_id!r}, on work "
+            f"{job.work_digest[:12]}; it is not {task.submitter!r}'s for "
+            f"{task.task_id!r}")
 
 
 def _task_id_of(ev, p: dict) -> str:
@@ -883,10 +915,14 @@ class GovernedTasks:
                     raise TaskTransitionError(
                         f"seq {ev.seq}: {task.task_id!r} was executed by "
                         f"{ev.actor!r}: {refusal[0]}: {refusal[1]}")
+                why = _not_its_run(p, task.tool_id)
+                if why is not None:
+                    raise TaskTransitionError(
+                        f"seq {ev.seq}: {task.task_id!r} is given a run "
+                        f"that {why}")
                 tasks[p["task_id"]] = replace(
                     task, executed_by=ev.actor,
-                    result_digest=p.get("result_digest")
-                    or task.result_digest,
+                    result_digest=p["result_digest"], outcome=p["outcome"],
                     updated_seq=ev.seq)
             elif ev.action == ACT_COMPENSATION_AUTHORIZE:
                 # ONE ANSWER, ONE UNDO (D-2026-156). The answer is consumed
@@ -1250,7 +1286,14 @@ class GovernedTasks:
         # Passing them here means readiness is decided by reconcile() against
         # the log, so a step whose parent failed is BLOCKED by the scheduler
         # rather than skipped by a loop that happened to notice.
-        if job_id not in self.scheduler.catch_up().all_jobs():
+        found = self.scheduler.catch_up().all_jobs().get(job_id)
+        why = _not_its_job(found, task)
+        if why is not None:
+            # another's job under the id this task's would have: taken for
+            # it, the work was done on what the other had queued (AUD-320)
+            raise SchedulerError(f"job {job_id!r} is not enqueued again, and "
+                                 f"it {why}")
+        if found is None:
             self.scheduler.enqueue(job_id=job_id, work_digest=digest(inputs),
                                    submitter=submitter, task_id=task_id,
                                    depends_on=tuple(depends_on),
@@ -1693,6 +1736,18 @@ class GovernedTasks:
         attempt runs under the rules in force when it runs.
         """
         task = self.projection().tasks.get(prior.task_id)
+        # WHOSE IT IS, AND ON WHAT (AUD-320). The ledger holds a key to its
+        # owner's task and tool; the inputs only this call knows. A task on
+        # others was done on these ones, and stood as what it was made for.
+        if task is not None and (
+                task.submitter, task.tool_id, task.inputs_digest) != (
+                submitter, tool_id, digest(inputs)):
+            raise IdempotencyError(
+                f"idempotency key {prior.key!r} is bound to task "
+                f"{prior.task_id!r}, which {task.submitter!r} submitted to "
+                f"run {task.tool_id!r} on {task.inputs_digest[:12]}; this "
+                f"request is {submitter!r}'s for {tool_id!r} on "
+                f"{digest(inputs)[:12]}")
         if task is None or spec.side_effect is SideEffect.EXTERNAL:
             return self._report_duplicate(prior, spec)
         # The queue brought into agreement with the facts first, as a
@@ -1701,6 +1756,11 @@ class GovernedTasks:
         self.scheduler.reconcile(resolve=self.evidence.contains)
         job = (self.scheduler.catch_up().all_jobs().get(prior.job_id)
                if prior.job_id else None)
+        why = _not_its_job(job, task)
+        if why is not None:
+            raise IdempotencyError(
+                f"idempotency key {prior.key!r} names job {prior.job_id!r}, "
+                f"which {why}")
         held = (job is not None and job.state is JobState.DISPATCHED
                 and job.lease_holder == worker
                 and job.lease_is_live(self.scheduler.at_seq()))

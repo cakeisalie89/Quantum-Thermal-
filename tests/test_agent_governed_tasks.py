@@ -785,7 +785,8 @@ def test_an_established_executor_is_never_replaced_by_a_request():
 def test_only_the_lease_holder_may_report_on_the_work():
     """Q5: the lease names a holder, and the holder is checked."""
     lease = Lease("L1", "worker-1", granted_seq=1, expires_after_seq=100)
-    task = _task(state=TaskState.EXECUTING, lease=lease)
+    task = _task(state=TaskState.EXECUTING, lease=lease, result_digest=DIG,
+                 outcome="COMPLETED")            # its run, recorded
     req = dict(src=TaskState.EXECUTING, dst=TaskState.COMPLETED,
                role=TaskRole.WORKER, lease_id="L1", result_digest=DIG)
     with pytest.raises(LeaseError, match="is held by"):

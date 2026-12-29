@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate.agents import (  # noqa: E402
+    AgentRole, PrincipalKind, identity,
+)
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
@@ -33,6 +37,7 @@ from agent_substrate.idempotency import (  # noqa: E402
     binding_from_record, request_identity, scope_identity,
 )
 from agent_substrate.reconstruct import compare_bindings, reconstruct_tasks  # noqa: E402,E501
+from agent_substrate.scheduler import SchedulerError  # noqa: E402
 from agent_substrate.tasks import TaskState  # noqa: E402
 
 WS = "verification/stage10/_pytest_idem"
@@ -977,3 +982,115 @@ def test_a_binding_naming_no_job_is_held_with_the_empty_one_by_both(
     assert not recon.anomalies, recon.anomalies
     assert recon.bindings[("alice", "t1", "k")]["job_id"] == ""
     assert compare_bindings(held, recon) == ()
+
+
+# --- a key stands for its owner's own request (AUD-320) ----------------------
+
+TOOL, SECOND = "stage10.emit_artifact", "a-second-submitter"
+
+
+class _Died(RuntimeError):
+    """The supervisor's end, in the test's own words."""
+
+
+def _left(gov, monkeypatch, where: str, inputs: dict, **kw) -> tuple:
+    """A task whose supervisor ended at ``where``: its id, and its job's."""
+    def die(*a, **k):
+        raise _Died
+
+    with monkeypatch.context() as m:
+        m.setattr(gov, where, die)
+        with pytest.raises(_Died):
+            gov.run(tool_id=TOOL, inputs=inputs, **kw)
+    tid = [e for e in gov.log.read() if e.action == "task.create"][-1].target
+    return tid, f"job-{tid[5:]}"
+
+
+def _second_submitter(gov) -> None:
+    gov.agents.register(identity(
+        agent_id=SECOND, instance_id=SECOND, kind=PrincipalKind.AGENT,
+        roles={AgentRole.PROPOSER}), by="system")
+
+
+def test_a_submitter_has_nothing_of_its_own_done_as_anothers_task(
+        gov, monkeypatch):
+    """Whoever binds a key names the task it stands for, and any task was
+    one. A second submitter's inputs were run as a queued task of the first,
+    and what they gave stood VERIFIED as the first one's work."""
+    _second_submitter(gov)
+    tid, job = _left(gov, monkeypatch, "_attempt", _inputs(gov))
+    theirs = _inputs(gov, payload={"label": "MODEL_ONLY", "value": -1})
+    before = gov.log.verify().head_seq
+    with pytest.raises(IdempotencyError, match="its owner's own request"):
+        gov.idempotency.bind(
+            owner=SECOND, tool_id=TOOL, key="k", task_id=tid, job_id=job,
+            request_digest=request_identity(tool_id=TOOL, inputs=theirs))
+    assert gov.log.verify().head_seq == before
+    task = gov.projection().get(tid)
+    assert (task.state.value, task.inputs_digest) == (
+        "QUEUED", digest(_inputs(gov)))
+
+
+@pytest.mark.parametrize("actor, tool", [(SECOND, TOOL),
+                                         (SUBMITTER_ID, "another.tool")],
+                         ids=["another's task", "a task of another tool"])
+def test_a_binding_to_what_is_not_its_owners_is_refused_by_both(
+        gov, actor, tool):
+    run = gov.run(tool_id=TOOL, inputs=_inputs(gov))
+    gov.log.append(actor=actor, action="idempotency.bind", target=run.task_id,
+                   payload={"key": "k", "owner": actor, "tool_id": tool,
+                            "request_digest": RD_A, "task_id": run.task_id,
+                            "job_id": run.job_id})
+    with pytest.raises(IdempotencyError, match="its owner's own request"):
+        IdempotencyLedger(gov.log).load()
+    recon = reconstruct_tasks(gov.log)
+    assert any("binds idempotency key 'k'" in a and "not applied" in a
+               for a in recon.anomalies), recon.anomalies
+    assert recon.bindings == {}
+
+
+def test_a_key_is_not_taken_up_for_a_task_on_other_inputs(gov, monkeypatch):
+    """The ledger holds a key to its owner's task and tool. What the task is
+    on, and what was asked for under the key, only the runner has both of."""
+    tid, job = _left(gov, monkeypatch, "_attempt", _inputs(gov))
+    other = _inputs(gov, payload={"label": "MODEL_ONLY", "value": -1})
+    gov.idempotency.bind(
+        owner=SUBMITTER_ID, tool_id=TOOL, key="k", task_id=tid, job_id=job,
+        request_digest=request_identity(tool_id=TOOL, inputs=other))
+    with pytest.raises(IdempotencyError, match="is bound to task"):
+        gov.run(tool_id=TOOL, inputs=other, idempotency_key="k")
+    assert gov.projection().get(tid).state.value == "QUEUED"
+    assert _count(gov, "task.execution") == 0
+
+
+def test_another_submitters_job_is_not_taken_for_a_tasks(gov, monkeypatch):
+    """A crash between the binding and the queue leaves the job's id free,
+    and anybody may queue one under it."""
+    tid, job = _left(gov, monkeypatch, "_admit", _inputs(gov),
+                     idempotency_key="k")
+    gov.scheduler.enqueue(job_id=job, work_digest="f" * 64, submitter=SECOND,
+                          task_id="another-task", resources={"slots": 1})
+    with pytest.raises(IdempotencyError, match="queued for task"):
+        gov.run(tool_id=TOOL, inputs=_inputs(gov), idempotency_key="k")
+    assert gov.projection().get(tid).state.value == "CREATED"
+
+
+def test_a_job_under_a_new_tasks_id_is_not_taken_for_its_own(
+        gov, monkeypatch):
+    fixed = uuid.UUID(int=7)
+    gov.scheduler.enqueue(job_id=f"job-{fixed.hex[:12]}", work_digest="f" * 64,
+                          submitter=SECOND, task_id="another-task",
+                          resources={"slots": 1})
+    monkeypatch.setattr("agent_substrate.governed_tasks.uuid.uuid4",
+                        lambda: fixed)
+    with pytest.raises(SchedulerError, match="is not enqueued again"):
+        gov.run(tool_id=TOOL, inputs=_inputs(gov))
+    assert _count(gov, "task.execution") == 0
+
+
+def test_the_owners_own_request_is_still_finished(gov, monkeypatch):
+    """CONTROL: the binding, the task and the job are the submitter's."""
+    tid, _job = _left(gov, monkeypatch, "_attempt", _inputs(gov),
+                      idempotency_key="k")
+    run = gov.run(tool_id=TOOL, inputs=_inputs(gov), idempotency_key="k")
+    assert (run.task_id, run.state.value) == (tid, "VERIFIED")

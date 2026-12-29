@@ -727,7 +727,7 @@ def test_the_same_invariant_holds_for_the_task_machine():
         task = Task(task_id="t", tool_id="x", submitter="o",
                     inputs_digest="0" * 64, state=edge.src,
                     executed_by="worker",
-                    result_digest="1" * 64)
+                    result_digest="1" * 64, outcome="COMPLETED")
         if edge.requires_lease:
             from agent_substrate.tasks import Lease
             task = __import__("dataclasses").replace(

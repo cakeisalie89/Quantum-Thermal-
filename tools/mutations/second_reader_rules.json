@@ -57,8 +57,8 @@
   {
    "name": "SR8_a_proof_names_whoever_named_the_bundle",
    "path": "agent_substrate/reconstruct.py",
-   "find": "        if e.action == \"task.evidence\" and e.actor == _CAPTURER and \\\n                state.get(e.payload.get(\"task_id\")) == _TASK_EXECUTING \\\n                and bundle in (e.payload.get(\"artifacts\") or {}).values():\n",
-   "replace": "        if e.action == \"task.evidence\" and \\\n                bundle in (e.payload.get(\"artifacts\") or {}).values():\n",
+   "find": "        elif e.action == \"task.evidence\" and e.actor == _CAPTURER and \\\n                state.get(of) == _TASK_EXECUTING \\\n",
+   "replace": "        elif e.action == \"task.evidence\" \\\n",
    "rationale": "the decision proof names as the bundle's producer the task of the last record naming it, by anyone"
   },
   {
@@ -487,6 +487,83 @@
    "find": "        at = self._at_seq if at_seq is None else at_seq\n",
    "replace": "        at = self._at_seq\n",
    "rationale": "the position a recorded use lands at is ignored, and a grant expiring at the head reveals"
+  },
+  {
+   "name": "SR70_the_store_takes_whatever_was_swept",
+   "path": "agent_substrate/governed_model.py",
+   "find": "                    if sha in left.get(tid, ()):\n",
+   "replace": "                    if True:\n",
+   "rationale": "AUD-329. a bundle that lay in the directory before the run is admitted as what the run made"
+  },
+  {
+   "name": "SR71_the_store_takes_what_an_earlier_attempt_had_swept",
+   "path": "agent_substrate/governed_model.py",
+   "find": "                    held.pop(tid, None)\n",
+   "replace": "                    pass\n",
+   "rationale": "AUD-329. what an attempt cut short had captured is admitted on the verdict of the one after it"
+  },
+  {
+   "name": "SR72_the_store_holds_an_attempt_to_what_the_last_one_left",
+   "path": "agent_substrate/governed_model.py",
+   "find": "                    left.pop(tid, None)\n",
+   "replace": "                    pass\n",
+   "rationale": "AUD-329. what lay there before this attempt's run is what it made, because the attempt before had left it"
+  },
+  {
+   "name": "SR73_reader_takes_whatever_was_swept",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            cur[\"captured\"].extend((ev.seq, dg) for dg in _file_digests(arts)\n                                   if dg in cur[\"left\"])\n",
+   "replace": "            cur[\"captured\"].extend((ev.seq, dg) for dg in _file_digests(arts))\n",
+   "rationale": "AUD-329. the second reader admits a bundle that lay in the directory before the run"
+  },
+  {
+   "name": "SR74_reader_takes_what_an_earlier_attempt_had_swept",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            cur[\"left\"], cur[\"captured\"], cur[\"artifacts\"] = (), [], {}\n",
+   "replace": "            cur[\"left\"], cur[\"artifacts\"] = (), {}\n",
+   "rationale": "AUD-329. the second reader admits what an attempt cut short had captured on the verdict of the next"
+  },
+  {
+   "name": "SR75_reader_holds_an_attempt_to_what_the_last_one_left",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            cur[\"left\"], cur[\"captured\"], cur[\"artifacts\"] = (), [], {}\n",
+   "replace": "            cur[\"captured\"], cur[\"artifacts\"] = [], {}\n",
+   "rationale": "AUD-329. the second reader has what lay there before this attempt's run made by it"
+  },
+  {
+   "name": "SR76_a_proof_names_the_sweep_of_a_directory",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                and bundle in _file_digests(e.payload.get(\"artifacts\")) \\\n                and bundle in left.get(of, ()):\n",
+   "replace": "                and bundle in _file_digests(e.payload.get(\"artifacts\")):\n",
+   "rationale": "AUD-329. a proof says of a check, whose runner swept a directory that held the bundle, that it ran the model"
+  },
+  {
+   "name": "SR77_a_proof_names_what_an_earlier_attempt_had_swept",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                caps.pop(of, None)\n",
+   "replace": "                pass\n",
+   "rationale": "AUD-329. a proof says of a run that it made what an attempt before it had left"
+  },
+  {
+   "name": "SR78_a_proof_holds_an_attempt_to_what_the_last_one_left",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                left.pop(of, None)      # an attempt begins with nothing\n",
+   "replace": "                pass\n",
+   "rationale": "AUD-329. a proof says of a run that it made what lay there before it, because the attempt before had left it"
+  },
+  {
+   "name": "SR104_a_proof_takes_anybodys_capture",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        elif e.action == \"task.evidence\" and e.actor == _CAPTURER and \\\n                state.get(of) == _TASK_EXECUTING \\\n",
+   "replace": "        elif e.action == \"task.evidence\" and \\\n                state.get(of) == _TASK_EXECUTING \\\n",
+   "rationale": "a proof says that a run whose runner captured another file made the bundle, because somebody else's record names it"
+  },
+  {
+   "name": "SR105_a_proof_takes_a_capture_made_at_any_time",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        elif e.action == \"task.evidence\" and e.actor == _CAPTURER and \\\n                state.get(of) == _TASK_EXECUTING \\\n",
+   "replace": "        elif e.action == \"task.evidence\" and e.actor == _CAPTURER \\\n",
+   "rationale": "a proof says that a run verified before made the bundle, because a record in the runner's name names it since"
   }
  ]
 }

@@ -191,6 +191,10 @@ def _edges() -> tuple:
     )
 
 
+#: How a run ended that a task may be completed on, as its execution record
+#: says it (execution.Outcome.COMPLETED).
+RAN_TO_COMPLETION = "COMPLETED"
+
 EDGES: tuple = _edges()
 _BY_PAIR = {(e.src, e.dst): e for e in EDGES}
 INITIAL: TaskState = TaskState.CREATED
@@ -258,6 +262,9 @@ class Task:
     executed_by: str | None = None
     #: Digest of the ExecutionResult record, once there is one.
     result_digest: str | None = None
+    #: How the run of the attempt the task is in ended, by its execution
+    #: record. None until there is one: an attempt begins with no run.
+    outcome: str | None = None
     depends_on: tuple = ()
     created_seq: int = -1
     updated_seq: int = -1
@@ -270,7 +277,7 @@ class Task:
             "state": self.state.value, "revision": self.revision,
             "lease": self.lease.to_record() if self.lease else None,
             "executed_by": self.executed_by,
-            "result_digest": self.result_digest,
+            "result_digest": self.result_digest, "outcome": self.outcome,
             "depends_on": list(self.depends_on),
             "created_seq": self.created_seq, "updated_seq": self.updated_seq,
             "reason": self.reason,
@@ -393,6 +400,26 @@ def check(req: TaskTransition, task: Task) -> TaskEdge:
         raise TaskTransitionError(
             "COMPLETED requires the digest of the execution result; a "
             "completion with no result to point at is an assertion")
+
+    # AND OF A RUN THAT COMPLETED (AUD-321). What was under the digest nobody
+    # asked: a run recorded as failed or timed out, another tool's, or an
+    # earlier attempt's completed a task that was then VERIFIED. The runner
+    # writes no such history, so the rule was its own alone. Here it is one
+    # of the attempt the task is in, and the digest is that run's.
+    if req.dst is TaskState.COMPLETED:
+        if task.outcome is None:
+            raise TaskTransitionError(
+                f"{req.task_id} is completed, and this attempt has no "
+                "execution record; nothing says that its tool was run")
+        if task.outcome != RAN_TO_COMPLETION:
+            raise TaskTransitionError(
+                f"{req.task_id} is completed on a run that is recorded as "
+                f"{task.outcome}; what did not complete completes no task")
+        if req.result_digest != task.result_digest:
+            raise TaskTransitionError(
+                f"{req.task_id} is completed on result "
+                f"{str(req.result_digest)[:12]}, and its run gave "
+                f"{str(task.result_digest)[:12]}")
     return edge
 
 
@@ -404,13 +431,16 @@ def apply_transition(task: Task, edge: TaskEdge, req: TaskTransition, *,
         new_lease = lease
     elif req.dst in (TaskState.QUEUED,) or req.dst in TERMINAL:
         new_lease = None
+    begins = req.dst is TaskState.EXECUTING     # with no run, and no result
     return replace(
         task, state=req.dst, revision=task.revision + 1, lease=new_lease,
         # Established value first: check() has already refused a request
         # that disagrees, so the only thing `or` can add here is a NEW
         # executor named by a record that is not an execution record.
         executed_by=task.executed_by or req.executed_by,
-        result_digest=req.result_digest or task.result_digest,
+        result_digest=None if begins
+        else req.result_digest or task.result_digest,
+        outcome=None if begins else task.outcome,
         updated_seq=seq, reason=edge.reason)
 
 
@@ -424,7 +454,8 @@ def check_execution(task: Task, actor: str, *, at_seq: int) -> None:
     that never held the task it named the wrong one. The governed runner
     writes it at exactly one point -- in EXECUTING, by the worker holding the
     lease, between the tool's run and its outcome -- and a record anywhere
-    else was not written by it.
+    else was not written by it. And once: a second record of one attempt
+    would say again how its run ended and what it left (AUD-329).
     """
     if task.state is not TaskState.EXECUTING:
         raise TaskTransitionError(
@@ -438,6 +469,11 @@ def check_execution(task: Task, actor: str, *, at_seq: int) -> None:
             f"seq {at_seq}: {actor!r} records executing {task.task_id!r}, "
             f"whose lease is held by {holder!r}; only the holder runs the "
             "task, so any other actor would be naming itself the executor")
+    if task.outcome is not None:
+        raise TaskTransitionError(
+            f"seq {at_seq}: a second execution record for this attempt at "
+            f"{task.task_id!r}, whose run is recorded as {task.outcome}; an "
+            "attempt has one run")
 
 
 @dataclass(frozen=True)

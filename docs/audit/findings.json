@@ -9991,6 +9991,209 @@
    "mutations": [
     "tools/mutations/generic_consistency.json: GC17 to GC21"
    ]
+  },
+  {
+   "id": "AUD-320",
+   "title": "A submitter had its own inputs done as another submitter's task",
+   "severity": "P1",
+   "subsystem": "idempotency",
+   "files": [
+    {
+     "path": "agent_substrate/idempotency.py",
+     "lines": "IdempotencyLedger._fold: a new binding"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "_resume, run, _not_its_job"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_replay_binding"
+    },
+    {
+     "path": "tests/test_agent_idempotency.py",
+     "lines": "a key stands for its owner's own request"
+    }
+   ],
+   "behavior": "A key stands for a task: a submission under a key that is bound finishes the bound task, or answers with what it gave. Whoever binds a key names the task. The ledger held a binding to its writer, its form and its position, and not to whose the task was.",
+   "invariant": "A key stands for its owner's own request.",
+   "mechanism": "The binding and the task were each checked alone. That the one's owner is the other's submitter, and that the task is on the inputs asked for, was true of every binding that the runner writes, and asked by nobody.",
+   "reproduction": "tests/test_agent_idempotency.py::test_a_submitter_has_nothing_of_its_own_done_as_anothers_task, failing at 17bac60",
+   "observed": "At 17bac60 a second submitter bound a key of its own to a queued task of the first and submitted under it. The task was run on the second one's inputs and stood VERIFIED as the first one's work, whose inputs digest named something else. Bound to a finished task, the key was answered with what the other's work had made.",
+   "expected": "The binding is refused, and nothing is done on the inputs of anyone but the task's submitter.",
+   "correction": "The ledger knows who submitted each task and which tool it runs, from the record that made it, and refuses a new binding to a task that its owner did not submit or that runs another tool. The second reader restates it. The runner, which alone has both, asks before it takes up a bound task that it is the submitter's, of that tool and on those inputs; and asks of a job it finds under a task's name that the submitter queued it for that task and that work.",
+   "regression_tests": [
+    "tests/test_agent_idempotency.py::test_a_submitter_has_nothing_of_its_own_done_as_anothers_task",
+    "tests/test_agent_idempotency.py::test_a_binding_to_what_is_not_its_owners_is_refused_by_both",
+    "tests/test_agent_idempotency.py::test_a_key_is_not_taken_up_for_a_task_on_other_inputs",
+    "tests/test_agent_idempotency.py::test_another_submitters_job_is_not_taken_for_a_tasks",
+    "tests/test_agent_idempotency.py::test_a_job_under_a_new_tasks_id_is_not_taken_for_its_own"
+   ],
+   "residual_risk": "A binding to a task that the history has not made yet is taken as before: the runner writes the task first, and nothing can be resumed under a task that is not there. That the binding names a request digest which is not the one of its own inputs is found when the request is made, and not when the key is bound.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_idempotency.json: I30 to I35",
+    "tools/mutations/proposal_crash_recovery.json: PCR10, moved to the changed line"
+   ]
+  },
+  {
+   "id": "AUD-321",
+   "title": "A task was completed and verified on a run that its own record says had failed",
+   "severity": "P1",
+   "subsystem": "the task lifecycle",
+   "files": [
+    {
+     "path": "agent_substrate/tasks.py",
+     "lines": "check, apply_transition, Task.outcome"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "_not_its_run, the fold of an execution record"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_task_refusal, _strange_run"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex._execution_phase_gaps"
+    },
+    {
+     "path": "tests/test_task_execution_phase.py",
+     "lines": "of a run that completed, of its own attempt"
+    },
+    {
+     "path": "tests/test_second_reader_rules.py",
+     "lines": "a completion is of a run that completed"
+    }
+   ],
+   "behavior": "A worker completes its task on the digest of a result, and a verifier other than the worker gives the verdict. What the digest was of nobody asked: a run recorded as failed, timed out, cancelled or denied, a run of another tool, or the run of an attempt before.",
+   "invariant": "A task is completed on a run of its own attempt, by its own tool, that completed.",
+   "mechanism": "The runner completes a task only where its tool's run completed, so no history of its own is otherwise, and the rule was the runner's alone. The lifecycle asked for a digest, and both readers and the auditor, which prints how each run ended, asked for the same.",
+   "reproduction": "tests/test_task_execution_phase.py::test_a_run_that_did_not_complete_completes_no_task and tests/test_second_reader_rules.py::test_a_result_is_not_admitted_on_a_run_that_did_not_complete, failing at 17bac60",
+   "observed": "At 17bac60 a task whose one execution record says FAILED, exit status 1, was COMPLETED on that record's digest and VERIFIED, by the projection and by the second reader alike, and the auditor found no gap. A scientific result was admitted under scientific_result.admission/1 on such a run of the model, and on such a check.",
+   "expected": "The completion is refused by both readers, and the auditor names it.",
+   "correction": "The projection keeps how the attempt's run ended and what it gave. A completion with no run in its attempt, on a run that did not end COMPLETED, or on another digest than the run gave, is refused. An execution record has to be of the task's tool, end as a run ends, exit 0 with no signal where it says COMPLETED, and carry the digest of all it says. An attempt has one, and the next attempt begins with none. The second reader restates each of them, and the auditor reports the completion and the second record as gaps.",
+   "regression_tests": [
+    "tests/test_task_execution_phase.py::test_a_run_that_did_not_complete_completes_no_task",
+    "tests/test_task_execution_phase.py::test_a_completion_is_of_its_own_attempts_one_run",
+    "tests/test_task_execution_phase.py::test_a_record_that_is_no_run_of_the_tool_is_none",
+    "tests/test_task_execution_phase.py::test_a_second_attempt_is_completed_on_its_own_run",
+    "tests/test_second_reader_rules.py::test_a_result_is_not_admitted_on_a_run_that_did_not_complete"
+   ],
+   "residual_risk": "How a run ended is its worker's own word, and a worker that lies in the record is found by a re-execution and not here. tools/verify_assurance.py, which reads a packaged history alone, asks nothing of a run yet: it takes any record of a capture for one. That is AUD-308's and AUD-313's, which are written again after these.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/task_execution_phase.json: EP11 to EP30"
+   ]
+  },
+  {
+   "id": "AUD-329",
+   "title": "A result was admitted on the verdict of a run that had not made it",
+   "severity": "P1",
+   "subsystem": "scientific admission",
+   "files": [
+    {
+     "path": "agent_substrate/governed_model.py",
+     "lines": "GovernedOrigins._view, captured_by"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "the captures of reconstruct_tasks, _execution"
+    },
+    {
+     "path": "agent_substrate/tasks.py",
+     "lines": "check_execution"
+    },
+    {
+     "path": "tests/test_second_reader_rules.py",
+     "lines": "what a task produced is what its run left"
+    }
+   ],
+   "behavior": "A scientific result is admitted when its bundle is an artefact of a VERIFIED run of the model, and its report one of a governed check. A task's artefacts are what its runner captured while it executed, and the runner captures every file in the directory that the tool writes in.",
+   "invariant": "What a task produced is what the run it was completed on left there.",
+   "mechanism": "The run's own record names the files it left and their digests, hashed when its process ended. The capture was not compared with it, nor bound to the attempt it was made in.",
+   "reproduction": "tests/test_second_reader_rules.py::test_what_the_run_did_not_leave_is_not_what_its_task_produced, failing at 17bac60",
+   "observed": "At 17bac60 a bundle that lay in the directory before the run was admitted on the verdict of a run that had not made it. So was one that an attempt had swept before its supervisor ended, after the attempt that followed was verified. The independent check compares temperatures and passed both. A decision proof named, for who ran the model, the check whose runner had swept the bundle too.",
+   "expected": "Neither is admitted, and a proof names the run that left the bundle.",
+   "correction": "A capture counts for the digests that the attempt's own run left, by its record, in the store's rule, in the second reader and in the decision proof. An attempt begins with nothing that one before it left, and has one run: a second record of it would say again what it left.",
+   "regression_tests": [
+    "tests/test_second_reader_rules.py::test_what_the_run_did_not_leave_is_not_what_its_task_produced",
+    "tests/test_second_reader_rules.py::test_a_proof_names_the_run_and_not_a_later_sweep_of_its_directory",
+    "tests/test_second_reader_rules.py::test_a_proof_names_the_task_that_captured_the_bundle",
+    "tests/test_second_reader_rules.py::test_the_runners_capture_of_what_the_run_left_still_counts"
+   ],
+   "residual_risk": "What a run left is its worker's word, checked by the runner against the files when it captures them. A file that a tool finds in the directory and leaves as it was is one it left. tools/verify_assurance.py, which reads a packaged history alone, asks nothing of a run yet: it takes any record of a capture for one. That is AUD-308's and AUD-313's, which are written again after these.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR8, SR70 to SR78, SR104 and SR105",
+    "tools/mutations/task_execution_phase.json: EP14, EP22 and EP30"
+   ]
+  },
+  {
+   "id": "AUD-337",
+   "title": "A worker held nothing where its interpreter has no name for the lock",
+   "severity": "P2",
+   "subsystem": "the process that holds a lease",
+   "files": [
+    {
+     "path": "agent_substrate/hostid.py",
+     "lines": "presence, _holds, _ask"
+    },
+    {
+     "path": "tests/test_agent_recovery.py",
+     "lines": "the interpreter that names no lock, the numbers, another platform"
+    }
+   ],
+   "behavior": "Since AUD-303 a supervisor holds one byte of the log's lock file while it lives, and its lease names the byte, so that whoever is in another container of the machine can ask the kernel whether the worker is still there.",
+   "invariant": "Whether a worker holds its byte depends on its kernel, and not on who built its interpreter.",
+   "mechanism": "The lock was asked for by the name that Python's fcntl module gives it, and a module without the name was read as a platform without the lock. An interpreter built against a C library older than the lock has no name for it, on a kernel that has had it since 3.15. The Python that uv installs is one.",
+   "reproduction": "tests/test_agent_recovery.py::test_a_byte_is_held_where_the_interpreter_does_not_name_its_lock, failing at 17bac60. On such a Python itself, 3.13.14 here and 3.13.18 and 3.12.16 in hosted CI's two jobs, ten tests of the file fail at 17bac60.",
+   "observed": "At 17bac60 presence() gave None under such an interpreter, and the lease named no byte. A worker in another container was UNKNOWN whether it lived or not. That is the safe answer, and nothing was given to a second worker, but the work of one that had died stayed where it was until its lease ran out.",
+   "expected": "The byte is held, and can be asked after, under any interpreter on a kernel that has the lock.",
+   "correction": "The two commands go to the kernel by its own numbers, which are the same on every architecture of Linux, and the platform is what decides whether there is such a lock.",
+   "regression_tests": [
+    "tests/test_agent_recovery.py::test_a_byte_is_held_where_the_interpreter_does_not_name_its_lock",
+    "tests/test_agent_recovery.py::test_the_numbers_of_the_lock_are_the_ones_an_interpreter_names",
+    "tests/test_agent_recovery.py::test_a_platform_without_the_lock_holds_nothing_and_says_nothing"
+   ],
+   "residual_risk": "A kernel before 3.15, or a file system that refuses such a lock, still gives a worker no byte. Its lease then names none, and from another container its end cannot be told, which is said as UNKNOWN.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_recovery.json: V24 and V29 to V32"
+   ]
+  },
+  {
+   "id": "AUD-338",
+   "title": "A crash test waited a minute for a mark that it had already read, and failed",
+   "severity": "P2",
+   "subsystem": "the crash tests",
+   "files": [
+    {
+     "path": "tests/test_agent_fault_injection.py",
+     "lines": "_run_until_killed"
+    }
+   ],
+   "behavior": "The crash tests drive a worker to a boundary, where it says so and stops, and kill it there. They wait for each of its lines with select(), a minute at most.",
+   "invariant": "A test fails for what it is named for.",
+   "mechanism": "select() answers for what the kernel still holds, and the line was read through a buffer that takes all there is. Where the worker had printed two marks before the reader came to the pipe, the buffer gave the first and kept the second. select() then waited for a third, which a worker that stands at its boundary never prints.",
+   "reproduction": "tests/test_agent_fault_injection.py::test_a_worker_is_seen_at_the_boundary_it_has_reached, failing with the reader of 17bac60, which mutation F11 puts back",
+   "observed": "Since b09a222 any test of that file that drives a worker could fail after a minute with nothing wrong, most of all on a busy machine. Two did in one run of the gates here, in two checkouts, at evidence_stored and at completed. No hosted run has failed for it.",
+   "expected": "The worker is seen at the boundary it has reached, however its marks came into the pipe.",
+   "correction": "The pipe is read by its descriptor, and what a read ends with is kept for the next one.",
+   "regression_tests": [
+    "tests/test_agent_fault_injection.py::test_a_worker_is_seen_at_the_boundary_it_has_reached"
+   ],
+   "residual_risk": "A worker that does not come to its boundary within a minute fails the test still. Each of these tests takes a fifth of a second here.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_fault_injection.json: F11 and F12"
+   ]
   }
  ]
 }

@@ -72,6 +72,9 @@ from .events import (
 
 #: The one durable action this module owns.
 ACT_BIND = "idempotency.bind"
+#: The record that says whose a task is and what it runs: read here for that
+#: alone, and the task ledger's to refuse (AUD-320).
+_TASK_CREATE = "task.create"
 
 MINE: FrozenSet[str] = frozenset({ACT_BIND})
 
@@ -214,6 +217,8 @@ class IdempotencyLedger:
     def __init__(self, log):
         self.log = log
         self._bindings: dict = {}
+        #: task id -> who submitted it, and the tool it runs
+        self._tasks: dict = {}
         self._at_seq = -1
         #: The last record folded, of any kind, and an anchor there: what
         #: :meth:`catch_up` reads on from.
@@ -229,6 +234,7 @@ class IdempotencyLedger:
         report, events = self.log.read_verified()
         report.raise_if_bad()
         self._bindings = {}
+        self._tasks = {}
         self._at_seq = -1
         for ev in events:
             self.apply(ev)
@@ -268,6 +274,10 @@ class IdempotencyLedger:
         ``commit`` it is judged and nothing is folded (AUD-229)."""
         require_known(ev.action, mine=MINE, where=f"seq {ev.seq}")
         if ev.action != ACT_BIND:
+            tid = ev.payload.get("task_id")
+            if ev.action == _TASK_CREATE and commit and isinstance(tid, str):
+                self._tasks.setdefault(tid, (ev.actor,
+                                             ev.payload.get("tool_id")))
             return False
         binding = binding_from_record(ev.payload, actor=ev.actor, seq=ev.seq)
 
@@ -295,6 +305,19 @@ class IdempotencyLedger:
                 "of the ORIGINAL request would be answered with this task "
                 "instead. The write path refuses it, so a history containing "
                 "it was not produced by the write path.")
+
+        # A KEY STANDS FOR ITS OWNER'S OWN REQUEST (AUD-320). Whoever binds
+        # one names the task it stands for, and any task was one. A submitter
+        # bound a key of its own to another's queued task and submitted under
+        # it: the task was done on the binder's inputs, and stood VERIFIED as
+        # the other's work.
+        made = self._tasks.get(binding.task_id)
+        if made is not None and made != (binding.owner, binding.tool_id):
+            raise IdempotencyError(
+                f"seq {ev.seq}: {binding.owner!r} binds idempotency key "
+                f"{binding.key!r} of tool {binding.tool_id!r} to task "
+                f"{binding.task_id!r}, which {made[0]!r} submitted to run "
+                f"{made[1]!r}. A key stands for its owner's own request")
 
         # A NEW binding starts where the log says it starts. One appended at
         # seq 900 claiming seq 5 answers "had this been submitted by seq 5?"

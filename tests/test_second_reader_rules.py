@@ -8,6 +8,12 @@ one record by another principal made a report no check produced read as
 the check's, and the store admitted a result on it. A capture is the
 runner's, made while the task executes.
 
+AUD-329. And it is of what the run left. The runner sweeps the directory a
+tool writes in, so its capture holds whatever lay there; and one it made in an
+attempt that ended with its supervisor stood on the verdict of the next.
+Both readers admitted a bundle that no verified run had made. What a task
+produced is what the run it was completed on left, by that run's own record.
+
 AUD-063. Given an authenticator, the second reader refused the records whose
 writers it does not attest, and decided admissions on a task replay, and
 research proofs on a subsystem replay, that read the history without one.
@@ -60,7 +66,7 @@ from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_model import (  # noqa: E402
-    VERIFIER_TOOLS, GovernedModelRuns, ModelRunRefused,
+    VERIFIER_TOOLS, GovernedModelRuns, GovernedOrigins, ModelRunRefused,
 )
 from agent_substrate.governed_tasks import (  # noqa: E402
     CAPTURER, SUBMITTER_ID, VERIFIER_ID, WORKER_ID, GovernedTasks,
@@ -71,6 +77,7 @@ from agent_substrate.separate_verify import (  # noqa: E402
 )
 from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 from agent_substrate.tasks import TaskTransitionError  # noqa: E402
+from test_task_execution_phase import run_record  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "tests"))
 from governed_case import CHECK, MODEL, PARAMS  # noqa: E402
@@ -80,8 +87,8 @@ DIG = "d" * 64
 
 # ============================================= a history written by hand
 # A scientific result admitted under admission/1 on a governed run and a
-# governed check, every record signed unless a test says otherwise. Only
-# the second reader is asked of it.
+# governed check, every record signed unless a test says otherwise. The
+# second reader is asked of it, and of who made what the store's own rule.
 
 class _Store(dict):
     def put(self, doc) -> str:
@@ -145,31 +152,53 @@ class _World:
                  {"task_id": tid, "src": src, "dst": dst, "role": role,
                   **extra}, signed=signed)
 
-    def task(self, tid, tool, executor, captured, *, verdict_signed=True,
-             while_completed=None, while_executing=None):
-        self.put("submitter", "task.create", tid,
-                 {"task_id": tid, "tool_id": tool, "submitter": "submitter",
-                  "inputs_digest": D0, "depends_on": []})
-        self.move("scheduler", tid, "CREATED", "VALIDATED", "SCHEDULER")
-        self.move("scheduler", tid, "VALIDATED", "QUEUED", "SCHEDULER")
+    def attempt(self, tid, tool, executor, captured, left, ended="COMPLETED",
+                while_executing=None, k="", too_soon=None):
+        """Taken from the queue, run, and swept: the lease, and the run."""
         n = self.log.verify().head_seq + 1
-        lease = {"lease_id": f"L-{tid}", "holder": executor,
+        lease = {"lease_id": f"L-{tid}{k}", "holder": executor,
                  "granted_seq": n, "expires_after_seq": n + 1000}
         self.move("scheduler", tid, "QUEUED", "LEASED", "SCHEDULER",
                   lease=lease)
         self.move(executor, tid, "LEASED", "EXECUTING", "WORKER",
                   lease_id=lease["lease_id"])
-        self.put(executor, "task.execution", tid,
-                 {"task_id": tid, "result_digest": D0})
+        if too_soon:
+            self.put(CAPTURER, "task.evidence", tid,
+                     {"task_id": tid, "artifacts": {f"{tid}/old": too_soon}})
+        ran = run_record(tid, tool, ended, output_digests={
+            f"out{i}": sha for i, sha in enumerate(left)})
+        self.put(executor, "task.execution", tid, ran)
         if while_executing:
             while_executing(self, tid)
         self.put(CAPTURER, "task.evidence", tid,
-                 {"task_id": tid, "artifacts": {f"{tid}/out": captured}})
+                 {"task_id": tid, "artifacts": {f"{tid}/out{k}": captured}})
+        return lease, ran
+
+    def task(self, tid, tool, executor, captured, *, verdict_signed=True,
+             while_completed=None, while_executing=None, ended="COMPLETED",
+             ran_tool=None, left=None, before=None, too_soon=None,
+             verdict="VERIFIED"):
+        """``left``: what the run's own record says it left, when that is not
+        what was captured. ``before``: what an attempt before it left, which
+        its supervisor swept and did not live to complete. ``too_soon``: what
+        the runner captures in this attempt with no run of it recorded."""
+        self.put("submitter", "task.create", tid,
+                 {"task_id": tid, "tool_id": tool, "submitter": "submitter",
+                  "inputs_digest": D0, "depends_on": []})
+        self.move("scheduler", tid, "CREATED", "VALIDATED", "SCHEDULER")
+        self.move("scheduler", tid, "VALIDATED", "QUEUED", "SCHEDULER")
+        if before:
+            self.attempt(tid, tool, executor, before, (before,), k="-0")
+            self.move("scheduler", tid, "EXECUTING", "QUEUED", "SCHEDULER")
+        lease, ran = self.attempt(
+            tid, ran_tool or tool, executor, captured,
+            left or (captured,), ended, while_executing, too_soon=too_soon)
         self.move(executor, tid, "EXECUTING", "COMPLETED", "WORKER",
-                  lease_id=lease["lease_id"], result_digest=D0)
+                  lease_id=lease["lease_id"],
+                  result_digest=ran["result_digest"])
         if while_completed:
             while_completed(self, tid)
-        self.move("verifier2", tid, "COMPLETED", "VERIFIED", "VERIFIER",
+        self.move("verifier2", tid, "COMPLETED", verdict, "VERIFIER",
                   signed=verdict_signed)
 
     def decided(self, report):
@@ -190,15 +219,36 @@ class _World:
                   "admission_policy": "scientific_result.admission/1"})
         return self
 
+    def origins(self, report, bundle=None):
+        """What the store's rule finds wrong with where the evidence came
+        from, asked of the production reader over a copy of this history."""
+        d = self.log.path.parent / "asked"
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir()
+        for p in self.log.path.parent.glob("log.jsonl*"):
+            if p.is_file():
+                shutil.copy(p, d / p.name)
+        gov = GovernedTasks(root=ROOT, log=EventLog(d / "log.jsonl"),
+                            evidence=EvidenceStore(d / "evidence"))
+        return GovernedOrigins(gov).problems(
+            report_sha=report, bundle_sha=bundle or self.bundle,
+            proposer="proposer", actor="reviewer", before_seq=None)
+
     def second(self, authenticated=False):
         auth = pr.Authenticator(self.att, _KEYS) if authenticated else None
         return rc.reconstruct(EventLog(self.log.path), evidence=self.ev,
                               authenticator=auth)
 
 
-def _world(tmp_path, **chk) -> _World:
+_MODEL, _CHECK = "model.thermal.slab_transient.run", "model.independent_check"
+
+
+def _world(tmp_path, left_too=False, **chk) -> _World:
+    """``left_too``: the check's run says that it left the other report."""
     w = _World(tmp_path)
     w.task("run", "model.thermal.slab_transient.run", "runner", w.bundle)
+    if left_too:
+        chk["left"] = (w.report, w.fake)
     w.task("chk", "model.independent_check", "checker", w.report, **chk)
     return w
 
@@ -217,6 +267,30 @@ def test_the_history_written_by_hand_is_admitted_as_written(tmp_path):
         "VERIFIED", "ADMITTED")
 
 
+# --------------------------- AUD-321: a completion is of a run that completed
+@pytest.mark.parametrize("over", [{"ended": "FAILED"},
+                                  {"ended": "TIMED_OUT"},
+                                  {"ran_tool": "stage10.emit_artifact"}],
+                         ids=lambda o: next(iter(o.values())))
+@pytest.mark.parametrize("which", ["run", "chk"])
+def test_a_result_is_not_admitted_on_a_run_that_did_not_complete(
+        tmp_path, which, over):
+    """What a completion cited nobody looked at: a result was admitted on a
+    run of the model, or on a check, that its own record says had failed."""
+    w = _World(tmp_path)
+    w.task("run", _MODEL, "runner", w.bundle,
+           **(over if which == "run" else {}))
+    w.task("chk", _CHECK, "checker", w.report,
+           **(over if which == "chk" else {}))
+    w.decided(w.report)
+    r = w.second()
+    assert _admission(r) == ("UNDER_REVIEW", None), r.unauthorized
+    t = rc.reconstruct_tasks(EventLog(w.log.path))
+    assert t.verified_ids() == (("chk",) if which == "run" else ("run",))
+    with pytest.raises(TaskTransitionError):
+        w.origins(w.report)
+
+
 # ------------------------------------------ AUD-062: what a capture is
 def _launder(actor):
     def go(w, tid):
@@ -232,7 +306,9 @@ def _launder(actor):
 ])
 def test_a_report_attached_by_anyone_but_the_runner_is_no_capture(
         tmp_path, when, actor):
-    w = _world(tmp_path, **{when: _launder(actor)})
+    # its run says that it left the other report too: whose capture that is,
+    # and when it was made, is all that is wrong
+    w = _world(tmp_path, left_too=True, **{when: _launder(actor)})
     w.decided(w.fake)
     for authenticated in (False, True):
         r = w.second(authenticated)
@@ -244,18 +320,78 @@ def test_a_report_attached_by_anyone_but_the_runner_is_no_capture(
     assert any("recorded by the runner" in u for u in t.unauthorized)
 
 
-def test_the_runners_capture_while_it_executes_still_counts(tmp_path):
-    w = _world(tmp_path, while_executing=_launder(CAPTURER))
+def test_the_runners_capture_of_what_the_run_left_still_counts(tmp_path):
+    w = _world(tmp_path, left_too=True, while_executing=_launder(CAPTURER))
     w.decided(w.fake)
     assert _admission(w.second()) == ("VERIFIED", "ADMITTED")
 
 
-def test_a_proof_names_the_task_that_captured_the_bundle(tmp_path):
-    """The decision proof's account of who ran the work is read from the
-    capture of the bundle: the last record naming it, by anyone, until
-    now. Mallory's naming it for the check made the check its producer."""
-    w = _world(tmp_path, while_completed=lambda w, tid: w.put(
-        "mallory", "task.evidence", tid,
+# ------------------------- AUD-329: what a task produced is what its run left
+@pytest.mark.parametrize("which", ["run", "chk"])
+@pytest.mark.parametrize("how", [
+    "it lay where the run left its own",
+    "an attempt before it left it, and it lay there still",
+    "it was swept before the run",
+    "an attempt before it left it, and it was swept before the run"])
+def test_what_the_run_did_not_leave_is_not_what_its_task_produced(
+        tmp_path, which, how):
+    """The runner captures every file in the directory a tool writes in. A
+    bundle that lay there before the run was admitted on the verdict of a run
+    that had not made it; and so was one changed before the sweep, in an
+    attempt that ended with its supervisor, once an honest attempt after it
+    had been verified."""
+    w = _World(tmp_path)
+    other = {**_BUNDLE, "warnings": ["none that matter"]}
+    fake = w.fake if which == "chk" else w.ev.put(other)
+
+    def swept(w, tid):
+        w.put(CAPTURER, "task.evidence", tid,
+              {"task_id": tid, "artifacts": {f"{tid}/other": fake}})
+
+    said = {"it lay where the run left its own": {"while_executing": swept},
+            "an attempt before it left it, and it lay there still":
+            {"before": fake, "while_executing": swept},
+            "it was swept before the run": {"too_soon": fake},
+            "an attempt before it left it, and it was swept before the run":
+            {"before": fake, "too_soon": fake}}[how]
+    w.task("run", _MODEL, "runner", w.bundle,
+           **(said if which == "run" else {}))
+    report = w.report
+    if which == "run":
+        report = w.ev.put(_report(subject_digest=rc._sci_json_digest(other)))
+    w.task("chk", _CHECK, "checker", report,
+           **(said if which == "chk" else {}))
+    genuine = w.bundle
+    if which == "run":
+        w.bundle = fake
+    cited = fake if which == "chk" else report
+    w.decided(cited)
+    (why,) = w.origins(cited)
+    assert "not an artefact of any VERIFIED governed " + (
+        "verification" if which == "chk" else "model run") in why
+    assert w.origins(report, genuine) == []
+    r = w.second()
+    assert _admission(r) == ("UNDER_REVIEW", None), r.unauthorized
+    assert any(("captured by no governed verification" if which == "chk"
+                else "captured by no governed model run") in u
+               for u in r.unauthorized), r.unauthorized
+    t = rc.reconstruct_tasks(EventLog(w.log.path))
+    assert not t.unauthorized
+    assert [d for _, d in t.tasks[which]["captured"]] == [
+        genuine if which == "run" else report]
+    assert f"{which}/out-0" not in t.tasks[which]["artifacts"]
+    # and a proof does not say of the run that it made it
+    events = EventLog(w.log.path).read_verified()[1]
+    assert rc._execution(events, fake, 10 ** 6) is None
+    assert rc._execution(events, genuine, 10 ** 6)["task_id"] == "run"
+
+
+def test_a_proof_names_the_run_and_not_a_later_sweep_of_its_directory(
+        tmp_path):
+    """The last capture of a bundle was its producer: a check whose runner
+    swept a directory that held the bundle had run the model."""
+    w = _world(tmp_path, while_executing=lambda w, tid: w.put(
+        CAPTURER, "task.evidence", tid,
         {"task_id": tid, "artifacts": {"x/bundle.json": w.bundle}}))
     w.decided(w.report)
     seq = next(e.seq for e in EventLog(w.log.path).read_verified()[1]
@@ -263,8 +399,38 @@ def test_a_proof_names_the_task_that_captured_the_bundle(tmp_path):
                and e.payload.get("dst") == "VERIFIED")
     proof = rc.derive_decision_proof(EventLog(w.log.path), seq,
                                      evidence=w.ev)
-    assert proof["execution"]["task_id"] == "run"
-    assert proof["execution"]["executor"] == "runner"
+    assert (proof["execution"]["task_id"],
+            proof["execution"]["executor"]) == ("run", "runner")
+
+
+def test_a_proof_names_the_task_that_captured_the_bundle(tmp_path):
+    """The decision proof's account of who ran the work is read from the
+    capture of the bundle: the last record naming it, by anyone, until
+    now. Mallory's naming it for the check made the check its producer."""
+    w = _World(tmp_path)
+
+    def named(who, tid):
+        w.put(who, "task.evidence", tid,
+              {"task_id": tid, "artifacts": {"x/bundle.json": w.bundle}})
+
+    # three runs of the model left it and stand verified, so whose capture a
+    # record is, and when it was made, is all that is wrong with these: for
+    # the first run, once its verdict was given; for the last while it ran,
+    # of whose files the runner captured another; and for the check
+    w.task("first", _MODEL, "mallory", w.bundle)
+    w.task("run", _MODEL, "runner", w.bundle)
+    named(CAPTURER, "first")
+    w.task("last", _MODEL, "mallory", w.fake, left=(w.fake, w.bundle),
+           while_executing=lambda w, tid: named("mallory", tid))
+    w.task("chk", _CHECK, "checker", w.report, left=(w.report, w.bundle),
+           while_completed=lambda w, tid: named("mallory", tid))
+    w.decided(w.report)
+    seq = next(e.seq for e in EventLog(w.log.path).read_verified()[1]
+               if e.action == "record.transition"
+               and e.payload.get("dst") == "VERIFIED")
+    events = EventLog(w.log.path).read_verified()[1]
+    made = rc._execution(events, w.bundle, seq)
+    assert (made["task_id"], made["executor"]) == ("run", "runner")
 
 
 # ------------------------------------- AUD-063: authenticated throughout

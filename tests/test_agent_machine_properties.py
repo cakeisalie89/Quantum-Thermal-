@@ -175,6 +175,7 @@ def test_the_permitted_task_moves_are_the_declared_edges():
     permitted = set()
     for src, dst, role in itertools.product(TaskState, TaskState, TaskRole):
         task = _task(src, executed_by="w", submitter="a",
+                     outcome=tk.RAN_TO_COMPLETION, result_digest=DIG,
                      lease=Lease(lease_id="L1", holder="a", granted_seq=0,
                                  expires_after_seq=10_000))
         try:
@@ -201,6 +202,7 @@ def test_a_party_moves_only_what_is_its_own():
                 lease_id="L1", holder="mine", granted_seq=0,
                 expires_after_seq=10_000)
             task = _task(edge.src, executed_by="mine", submitter="mine",
+                         outcome=tk.RAN_TO_COMPLETION, result_digest=DIG,
                          lease=held)
             def ask(actor, src=edge.src, dst=edge.dst, role=role, task=task):
                 return tk.check(TaskTransition(

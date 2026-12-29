@@ -2598,6 +2598,7 @@
      "tests/test_agent_fuzz.py",
      "tests/test_agent_governed_tasks.py",
      "tests/test_agent_hostile_campaign.py",
+     "tests/test_agent_idempotency.py",
      "tests/test_agent_incremental.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_agent_machine_properties.py",
@@ -6863,7 +6864,9 @@
    "trust_boundary": "verification only",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/agent_fault_injection.json"
+    ],
     "tests": [
      "tests/test_agent_substrate_isolation.py"
     ]

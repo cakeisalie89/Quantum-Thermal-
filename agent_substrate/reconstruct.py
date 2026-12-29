@@ -407,9 +407,43 @@ def _parse_lease(raw):
     return dict(raw)
 
 
+#: How a run ends, as its execution record says it, restated.
+_RUN_ENDS = frozenset({"COMPLETED", "FAILED", "TIMED_OUT", "CANCELLED",
+                       "DENIED"})
+
+
+def _strange_run(p: dict, tool) -> str | None:
+    """Why an execution record is none of a run of ``tool``, or None,
+    restated (AUD-321)."""
+    if p.get("tool_id") != tool:
+        return f"is of tool {p.get('tool_id')!r}, and it runs {tool!r}"
+    if not isinstance(p.get("outcome"), str) or \
+            p["outcome"] not in _RUN_ENDS:
+        return f"ended as {p.get('outcome')!r}, which is no way a run ends"
+    if p["outcome"] == "COMPLETED" and (
+            p.get("exit_status") != 0 or p.get("signal_number") is not None):
+        return (f"completed, and exited {p.get('exit_status')!r} on signal "
+                f"{p.get('signal_number')!r}")
+    if p.get("result_digest") != _sci_json_digest(
+            {k: v for k, v in p.items()
+             if k not in ("task_id", "result_digest")}):
+        return "names a result that is not the digest of what it says"
+    return None
+
+
+def _file_digests(files) -> tuple:
+    """The digests in a table of files by name, and nothing of another
+    shape."""
+    return tuple(d for d in files.values() if isinstance(d, str)) \
+        if isinstance(files, dict) else ()
+
+
 def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
-                  executed_by, result_digest, submitter, granted):
-    """Why this task transition would be refused, or None if it stands."""
+                  executed_by, result_digest, submitter, granted, gave=None,
+                  ended=None):
+    """Why this task transition would be refused, or None if it stands.
+    ``gave`` and ``ended`` are what the run of the attempt the task is in
+    gave, and how it ended: None where the attempt has no run yet."""
     if src not in _TASK_STATES:
         return (f"{src!r} is not a task state this reader knows, so it "
                 "cannot say what may follow it")
@@ -484,6 +518,16 @@ def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
     if dst == _TASK_COMPLETED and not _is_digest(result_digest or ""):
         return ("COMPLETED requires the digest of the execution result; a "
                 "completion with no result to point at is an assertion")
+    # Restated (AUD-321): on a run of this attempt, that completed.
+    if dst == _TASK_COMPLETED and ended is None:
+        return ("this attempt has no execution record; nothing says that "
+                "its tool was run")
+    if dst == _TASK_COMPLETED and ended != "COMPLETED":
+        return (f"its run is recorded as {ended!r}; what did not complete "
+                "completes no task")
+    if dst == _TASK_COMPLETED and result_digest != gave:
+        return (f"it cites result {str(result_digest)[:12]}, and its run "
+                f"gave {str(gave)[:12]}")
     return None
 
 
@@ -1837,7 +1881,7 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
         p = ev.payload
 
         if action == "idempotency.bind":
-            _replay_binding(ev, p, bindings, out)
+            _replay_binding(ev, p, bindings, out, tasks)
             continue
 
         tid = p.get("task_id", ev.target)
@@ -1895,14 +1939,16 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 "inputs_digest": p.get("inputs_digest"),
                 "state": _TASK_INITIAL, "revision": 1,
                 "executed_by": None, "result_digest": None,
-                "lease": None, "depends_on": list(p.get("depends_on") or ()),
+                "outcome": None, "lease": None,
+                "depends_on": list(p.get("depends_on") or ()),
                 "created_seq": ev.seq, "updated_seq": ev.seq,
                 "artifacts": {}, "history": [(ev.seq, _TASK_INITIAL)],
-                # (seq, digest) of every artefact captured, and (seq, actor)
+                # (seq, digest) of every artefact this attempt's run left
+                # and its runner captured, what the run left, and (seq, actor)
                 # of every execution record: WHEN matters to a scientific
                 # admission, which asks what had been captured and who had
                 # run the task at the moment of its verdict.
-                "captured": [], "executions": [],
+                "captured": [], "left": (), "executions": [],
                 # (seq, action, actor) of every check record this reader
                 # accepted: a re-execution or a separate-process verification
                 # made while the task stood COMPLETED.
@@ -1934,7 +1980,10 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                     "executes; not applied")
                 continue
             cur["artifacts"].update(arts)
-            cur["captured"].extend((ev.seq, dg) for dg in arts.values())
+            # and it is of what the run left, by the run's own record: the
+            # runner sweeps a directory, whatever lay in it (AUD-329)
+            cur["captured"].extend((ev.seq, dg) for dg in _file_digests(arts)
+                                   if dg in cur["left"])
             continue
         if action == "task.execution":
             # Restated, not imported: the tool runs in EXECUTING, under the
@@ -1965,8 +2014,19 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                         f"seq {ev.seq}: {tid} executed by {ev.actor!r}: "
                         f"{r[0]}: {r[1]}; not applied")
                     continue
+                why = _strange_run(p, cur["tool_id"])
+                if why is None and cur["outcome"] is not None:
+                    why = ("is this attempt's second: its run is recorded "
+                           f"already, as {cur['outcome']}")
+                if why is not None:
+                    out.unauthorized.append(
+                        f"seq {ev.seq}: {tid} is given a run that {why}; "
+                        "not applied")
+                    continue
             cur["executed_by"] = ev.actor
             cur["result_digest"] = p.get("result_digest")
+            cur["outcome"] = p.get("outcome")
+            cur["left"] = _file_digests(p.get("output_digests"))
             cur["executions"].append((ev.seq, ev.actor))
             continue
         if action in ("task.reexecution", "task.separate_verification"):
@@ -2034,7 +2094,8 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                           else p.get("lease_id")),
                 executed_by=cur["executed_by"],
                 result_digest=p.get("result_digest"),
-                submitter=cur["submitter"], granted=lease)
+                submitter=cur["submitter"], granted=lease,
+                gave=cur["result_digest"], ended=cur["outcome"])
             if refusal is not None:
                 out.unauthorized.append(
                     f"seq {ev.seq}: {tid} {cur['state']} -> {p.get('dst')} "
@@ -2066,6 +2127,11 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 f"seq {ev.seq}: {tid} moves to {dst!r}, which is not a task "
                 "state this reader knows; not applied")
             continue
+        if dst == _TASK_EXECUTING:
+            # An attempt begins with no run, no result, and nothing that one
+            # before it left behind.
+            cur["outcome"] = cur["result_digest"] = None
+            cur["left"], cur["captured"], cur["artifacts"] = (), [], {}
         if dst == _TASK_LEASED:
             cur["lease"] = dict(p["lease"]) if p.get("lease") else None
         elif dst == _TASK_QUEUED or dst in _TASK_TERMINAL:
@@ -6684,7 +6750,7 @@ def compare_subsystems(primary: dict, recon: SubsystemReconstruction) -> tuple:
     return tuple(out)
 
 
-def _replay_binding(ev, p: dict, bindings: dict, out) -> None:
+def _replay_binding(ev, p: dict, bindings: dict, out, tasks: dict) -> None:
     """Project one idempotency.bind, in this reader's own words.
 
     Shares no code with
@@ -6759,6 +6825,16 @@ def _replay_binding(ev, p: dict, bindings: dict, out) -> None:
             "record that is not the binding's retry rebinds it, and every "
             "later resubmission of the original request would resolve to "
             "the new work")
+        return
+    made = tasks.get(task_id)
+    if made is not None and (made["submitter"], made["tool_id"]) != (
+            ev.actor, tool_id):
+        # Restated, AUD-320: a key stands for its owner's own request.
+        out.anomalies.append(
+            f"seq {ev.seq}: {ev.actor!r} binds idempotency key {key!r} of "
+            f"tool {tool_id!r} to task {task_id!r}, which "
+            f"{made['submitter']!r} submitted to run {made['tool_id']!r}; "
+            "not applied")
         return
     if claimed_seq != ev.seq:
         out.anomalies.append(
@@ -7101,23 +7177,33 @@ def _proposal_chain(events: list, proposal_id, before: int) -> dict | None:
 
 
 def _execution(events: list, bundle, before: int) -> dict | None:
-    """The governed task that captured ``bundle``: who executed it, who
-    verified it, under which capabilities, and the proposal it answered."""
-    cap = None
+    """The governed task whose run left ``bundle``, the last to have it
+    captured before ``before``: who executed it, who verified it, under which
+    capabilities, and the proposal it answered."""
+    caps: dict = {}
     state: dict = {}
+    left: dict = {}
     for e in events:
         if e.seq >= before:
             break
+        of = (e.payload or {}).get("task_id")
         if e.action == "task.transition":
-            state[(e.payload or {}).get("task_id")] = e.payload.get("dst")
-        # a capture is the runner's, while its task executes (restated)
-        if e.action == "task.evidence" and e.actor == _CAPTURER and \
-                state.get(e.payload.get("task_id")) == _TASK_EXECUTING \
-                and bundle in (e.payload.get("artifacts") or {}).values():
-            cap = e
-    if cap is None:
+            state[of] = e.payload.get("dst")
+            if state[of] == _TASK_EXECUTING:
+                left.pop(of, None)      # an attempt begins with nothing
+                caps.pop(of, None)
+        elif e.action == "task.execution":
+            left[of] = _file_digests(e.payload.get("output_digests"))
+        # what the run left, and its runner captured while the task executed
+        # (restated, AUD-062, AUD-329)
+        elif e.action == "task.evidence" and e.actor == _CAPTURER and \
+                state.get(of) == _TASK_EXECUTING \
+                and bundle in _file_digests(e.payload.get("artifacts")) \
+                and bundle in left.get(of, ()):
+            caps[of] = e
+    if not caps:
         return None
-    tid = cap.payload.get("task_id")
+    tid, cap = max(caps.items(), key=lambda of: of[1].seq)
     mine = [e for e in events if e.seq < before
             and (e.payload or {}).get("task_id") == tid]
     executor = next((e.actor for e in reversed(mine)
