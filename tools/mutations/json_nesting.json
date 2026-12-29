@@ -176,8 +176,8 @@
   {
    "name": "JN25_a_verdict_past_the_parser_raises",
    "path": "agent_substrate/separate_verify.py",
-   "find": "    except (ValueError, RecursionError):\n        return SeparateVerification(\n",
-   "replace": "    except ValueError:\n        return SeparateVerification(\n",
+   "find": "    except (ValueError, RecursionError):\n        doc = None\n",
+   "replace": "    except ValueError:\n        doc = None\n",
    "rationale": "the separate verifier's answer, nested past the parser, raises RecursionError where it is no verdict"
   },
   {

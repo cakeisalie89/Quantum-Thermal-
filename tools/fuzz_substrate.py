@@ -833,6 +833,7 @@ READERS = {
     "capability.py:capability_from_record": "capability",
     "context.py:manifest_from_record": "context_manifest",
     "hostid.py:parse_stat_start_ticks": "stat_line",
+    "hostid.py:Presence.from_record": "process_identity",
     "hostid.py:ProcessIdentity.from_record": "process_identity",
     "idempotency.py:binding_from_record": "idempotency_binding",
     "inference.py:parse_response": "inference_response",
@@ -1114,7 +1115,9 @@ def _targets() -> dict:
                              common,
                              [_seed({"pid": 7, "pgid": 7,
                                      "host_boot_id": "b", "start_ticks": 9,
-                                     "machine_id": "m"})]),
+                                     "machine_id": "m", "pid_namespace": "n",
+                                     "held": {"device": 1, "inode": 2,
+                                              "byte": 3}})]),
         "stat_line": (_stat_line, common,
                       [b"7 (a) b) S 1 7 7 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 "
                        b"1 0 4242 1 1 1"]),

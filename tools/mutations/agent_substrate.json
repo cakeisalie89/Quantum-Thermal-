@@ -506,6 +506,27 @@
       "find": "        if req.root_id != self.root_id:\n",
       "replace": "        if False:\n",
       "rationale": "AUD-258: a read of one root is recorded as a read of another"
+    },
+    {
+      "name": "M79_a_witness_is_compared_at_the_head_alone",
+      "path": "agent_substrate/events.py",
+      "find": "                      if ev.seq == witness.seq), None)\n",
+      "replace": "                      if ev.seq == witness.seq == head_seq), None)\n",
+      "rationale": "AUD-298. a history rewritten from its first record and made longer is a witness that lags, and verifies"
+    },
+    {
+      "name": "M80_an_anchored_read_compares_no_witness",
+      "path": "agent_substrate/events.py",
+      "find": "        self._check_witness([anchored, *(ev for ev, _, _ in tail)], head_seq,\n",
+      "replace": "        self._check_witness([], head_seq,\n",
+      "rationale": "AUD-298. a read from an anchor says of every witness that the two were not compared"
+    },
+    {
+      "name": "M81_the_anchors_own_record_is_not_compared",
+      "path": "agent_substrate/events.py",
+      "find": "        self._check_witness([anchored, *(ev for ev, _, _ in tail)], head_seq,\n",
+      "replace": "        self._check_witness([ev for ev, _, _ in tail], head_seq,\n",
+      "rationale": "AUD-298. a witness of the anchor's own position is not compared with the record there"
     }
   ]
 }

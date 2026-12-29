@@ -154,6 +154,17 @@ def test_the_other_process_reads_a_governed_history_under_its_roots(g):
     assert v.events_replayed == 5
 
 
+def test_the_roots_are_found_from_where_the_caller_stands(
+        tmp_path, monkeypatch):
+    """AUD-279: the attestations beside a log named by a relative path."""
+    monkeypatch.chdir(tmp_path)
+    Path("here").mkdir()
+    g = Governed(Path("here"))
+    g.walk()
+    v = g.separately()
+    assert v.ok and v.events_replayed == 5, (v.reason, v.findings)
+
+
 @pytest.mark.parametrize("given", ["no roots", "no role registry",
                                    "another role registry",
                                    "another key registry"])

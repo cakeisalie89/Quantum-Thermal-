@@ -14,8 +14,10 @@ It answers, for one event log and its evidence store:
 * RECONSTRUCTION -- does the independent reader
   (``agent_substrate.reconstruct``),
   re-deciding every transition and every scientific admission from the
-  evidence, refuse nothing and find nothing anomalous -- and does it agree
-  with the live store's own projection, record by record?
+  evidence, refuse nothing and find nothing anomalous, of the records, the
+  tasks and every other ledger the history holds (AUD-317) -- does every live
+  ledger the harness opens load it, and does the reader agree with the live
+  store's own projection, record by record, and with the task ledger's?
 * SCIENTIFIC_ARTIFACTS -- does every scientific result's bundle parse as a
   ResultBundle and its report as a VerificationResult, the report about that
   bundle?
@@ -81,16 +83,16 @@ class _ReadOnlyLog(EventLog):
                          "takes first")
 
 
-def _live_store(log: EventLog, evidence: EvidenceStore):
-    """The store's own projection of the log, with governed origin attached
-    as production has it -- built on a handle that cannot write, so that
-    verifying a history never changes it (AUD-122)."""
+def _live_runs(log: EventLog, evidence: EvidenceStore):
+    """The harness's own ledgers of the log, the store's projection among
+    them with governed origin attached as production has it -- built on a
+    handle that cannot write, so that verifying a history never changes it
+    (AUD-122)."""
     from agent_substrate.governed_model import GovernedModelRuns
     read_only = _ReadOnlyLog(log.path, authenticator=log.authenticator,
                              required_profile=log.required_profile,
                              roles=log.roles)
-    return GovernedModelRuns(root=ROOT, log=read_only,
-                             evidence=evidence).authority
+    return GovernedModelRuns(root=ROOT, log=read_only, evidence=evidence)
 
 
 def _scientific(recon) -> dict:
@@ -173,12 +175,20 @@ def verify(log_path: Path, evidence_dir: Path) -> dict:
                 except Exception as exc:        # noqa: BLE001 -- reported
                     out["EVIDENCE"].append(f"{rid}: {name} {value[:12]} "
                                            f"does not resolve: {exc}")
-    out["RECONSTRUCTION"] += [f"refused: {u}" for u in recon.unauthorized]
-    out["RECONSTRUCTION"] += [f"anomaly: {a}" for a in recon.anomalies]
-    out["RECONSTRUCTION"] += [f"undecidable: {u}"
-                              for u in recon.unverifiable]
+    # Each of the reader's replays, and not the records' alone: evidence that
+    # a stranger had captured for a task was asked about by nothing here
+    # (AUD-317).
+    tasks = rc.reconstruct_tasks(log)
+    subs = rc.reconstruct_subsystems(log)
+    for what, said in (
+            ("refused", [*recon.unauthorized, *tasks.unauthorized]),
+            ("anomaly", [*recon.anomalies, *tasks.anomalies,
+                         *subs.anomalies]),
+            ("undecidable", recon.unverifiable)):
+        out["RECONSTRUCTION"] += [f"{what}: {s}" for s in said]
     try:
-        live = _live_store(log, evidence)
+        runs = _live_runs(log, evidence)
+        live, held = runs.authority, runs.gov.projection()
     except WouldWrite as exc:
         # a history the harness produced carries its governed policy, its
         # binding and its parties; this one lacks one, and the runner would
@@ -192,10 +202,19 @@ def verify(log_path: Path, evidence_dir: Path) -> dict:
         # -- and the runner one bound to another policy authority
         out["RECONSTRUCTION"].append(f"the live store refuses the history: "
                                      f"{exc}")
+    except Exception as exc:                    # noqa: BLE001 -- reported
+        # Any other ledger's refusal is a finding as well. The ledgers' error
+        # types have no common parent, and one that was not named here ended
+        # the verifier in a traceback, with nothing said of the history.
+        out["RECONSTRUCTION"].append(f"a live ledger refuses the history: "
+                                     f"{type(exc).__name__}: {exc}")
     else:
-        for d in rc.compare(live, recon):
-            out["RECONSTRUCTION"].append(f"the live store and the "
-                                         f"independent reader disagree: {d}")
+        for name, diffs in (
+                ("store", rc.compare(live, recon)),
+                ("task ledger", rc.compare_tasks(held, tasks))):
+            out["RECONSTRUCTION"] += [
+                f"the live {name} and the independent reader disagree: {d}"
+                for d in diffs]
 
     registry = catalog.models()
     for rid, r in _scientific(recon).items():

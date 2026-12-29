@@ -37,11 +37,12 @@ it, reported separately and never collapsed into one boolean:
   ARTIFACT_INTEGRITY    every artifact's bytes are the digest SHA256SUMS
                         lists, and source.zip is exactly what the manifest
                         inside it says it is;
-  PROVENANCE_STRUCTURE  the provenance is an in-toto statement of the
-                        expected type, its subjects are the signed digests,
-                        it names the policy's builder and the index's
-                        commit, and the SBOM is exactly what the release's
-                        OWN dependency declarations (inside source.zip) name;
+  PROVENANCE_STRUCTURE  the SBOM is the document that the release's OWN
+                        dependency declarations (inside source.zip) give,
+                        the provenance the one that the policy's builder
+                        writes for these artifacts and this commit, and the
+                        index the one that describes them. Each is derived
+                        here again and compared WHOLE (AUD-316);
   SIGNATURE_VERIFIED    a Sigstore signature over SHA256SUMS chains to the
                         provisioned trusted root, with its transparency-log
                         inclusion proven;
@@ -56,6 +57,10 @@ SIGNATURE_VERIFIED and SIGNER_TRUSTED are decided by one Sigstore call,
 which checks the chain, the inclusion proof, the signature and the
 identity together; they are named separately because they answer
 different questions.
+
+Two things in a candidate can only be its builder's word, and the report
+says them as that: which run built it, and whether the tree it was built from
+had been edited. One that says it was authorizes no release.
 
 A valid signature attests origin and integrity of these bytes. It does not
 attest that any number in them is correct.
@@ -420,6 +425,82 @@ def sbom_from(read: Callable[[str], bytes]) -> dict:
             "components": comps}
 
 
+#: What a candidate's documents say of every build alike.
+BUILD_TYPE = ("https://github.com/cakeisalie89/Quantum-Thermal-"
+              "/supply-chain/v1")
+ATTESTS = ("origin: the bytes were signed by the exact workflow identity the "
+           "policy names", "integrity: no byte listed in SHA256SUMS changed "
+           "after signing")
+DOES_NOT_ATTEST = ("scientific validity of any result",
+                   "that any computation is correct",
+                   "an SLSA build level: none is claimed")
+#: A run and its attempt, or a build made outside of one.
+_INVOCATION = re.compile(r"(?:local|[0-9]{1,20})/[0-9]{1,6}")
+
+
+def provenance_from(subjects: dict, commit: str, policy: dict,
+                    invocation: str) -> dict:
+    """The provenance that the policy's builder writes for ``subjects``, by
+    name and sha256, built from ``commit`` in the run ``invocation``: written
+    so at build time, and derived so again when it is verified."""
+    repo, workflow, ref = (policy["source_repository"],
+                           policy["workflow_path"], policy["ref"])
+    return {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"name": n, "digest": {"sha256": d}}
+                    for n, d in sorted(subjects.items())],
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "predicate": {
+            "buildDefinition": {
+                "buildType": BUILD_TYPE,
+                "externalParameters": {"repository": repo,
+                                       "workflow": workflow, "ref": ref},
+                "resolvedDependencies": [{
+                    "uri": f"git+{repo}@{ref}",
+                    "digest": {"gitCommit": commit}}]},
+            "runDetails": {
+                "builder": {"id": f"github-actions://{repo[19:]}/"
+                                  f"{workflow}@{ref}"},
+                "metadata": {"invocationId": invocation}}}}
+
+
+def index_from(commit: str, *, dirty: bool, files: int, manifest: str,
+               ro_crate: str, artifacts: dict) -> dict:
+    """The index of a candidate built from ``commit``: how many files its
+    archive has, the digests of the manifest and the RO-Crate in it, and of
+    the three artifacts beside it."""
+    return {"schema": "harness-release-candidate/1",
+            "source_commit": commit, "working_tree_dirty": dirty,
+            "files_in_source_zip": files, "final_manifest_sha256": manifest,
+            "ro_crate_sha256": ro_crate, "artifacts": dict(artifacts),
+            "signature": {"signed_file": SIGNED, "bundle": BUNDLE,
+                          "attests": list(ATTESTS),
+                          "does_not_attest": list(DOES_NOT_ATTEST)},
+            "slsa_level_claimed": None}
+
+
+def _apart(have: Any, want: Any, at: str) -> str | None:
+    """Where a JSON document first differs from the one expected, or None. A
+    number, a truth value and a string are never equal."""
+    if isinstance(have, dict) and isinstance(want, dict):
+        for k in sorted({*have, *want}):
+            if k not in have or k not in want:
+                return (f"{at} has {'no' if k in want else 'a'} {k!r}"
+                        f"{'' if k in want else ' that it should not'}")
+            found = _apart(have[k], want[k], f"{at}.{k}")
+            if found:
+                return found
+        return None
+    if isinstance(have, list) and isinstance(want, list):
+        if len(have) != len(want):
+            return f"{at} has {len(have)} entries, and not {len(want)}"
+        return next((f for f in (_apart(a, b, f"{at}[{i}]") for i, (a, b)
+                                 in enumerate(zip(have, want))) if f), None)
+    if type(have) is type(want) and have == want:
+        return None
+    return f"{at} is {str(have)[:80]!r}, and not {str(want)[:80]!r}"
+
+
 def sbom_problems(doc: dict, want: dict) -> list:
     """The SBOM must name exactly what the declarations name."""
     def triples(d):
@@ -675,13 +756,48 @@ def verify_bundle(d: Path, policy: dict, *, mode: str,
             UnicodeDecodeError, RecursionError) as exc:
         raise Refused(f"the release's own dependency declarations do not "
                       f"parse: {exc}") from None
-    probs = sbom_problems(_json(blobs["sbom.cdx.json"], "sbom"), want)
+    have = _json(blobs["sbom.cdx.json"], "sbom")
+    probs = sbom_problems(have, want)
     if probs:
         raise Refused(f"SBOM: {probs}")
+    # EACH WHOLE, against the document its own inputs give (AUD-316). A name
+    # and a version were compared, and not the hash of a package; the
+    # workflow a build was asked with, and not the builder it was built by.
+    # The rest of a document said what it liked and was established with it.
+    try:
+        invocation = prov["predicate"]["runDetails"]["metadata"][
+            "invocationId"]
+    except (KeyError, TypeError):
+        invocation = None
+    if not isinstance(invocation, str) or \
+            not _INVOCATION.fullmatch(invocation):
+        raise Refused("the provenance names no run that built the candidate: "
+                      f"{str(invocation)[:80]!r}")
+    dirty = index.get("working_tree_dirty")
+    if not isinstance(dirty, bool):
+        raise Refused("the index does not say whether the tree the candidate "
+                      "was built from had been edited")
+    for what, doc, whole in (
+            ("SBOM", have, want),
+            ("provenance", prov, provenance_from(
+                {n: listed[n] for n in ("source.zip", "sbom.cdx.json")},
+                commit, policy, invocation)),
+            ("index", index, index_from(
+                commit, dirty=dirty, files=len(members),
+                manifest=_sha(members["final_manifest.json"]),
+                ro_crate=_sha(members["ro-crate/ro-crate-metadata.json"]),
+                artifacts={n: listed[n] for n in ARTIFACTS
+                           if n != "index.json"}))):
+        apart = _apart(doc, whole, f"the {what}")
+        if apart:
+            raise Refused(f"{what}: it is not the document that the release's "
+                          f"own inputs give: {apart}")
     levels["PROVENANCE_STRUCTURE"] = _level(
-        ESTABLISHED, f"subjects, commit {index['source_commit'][:12]}, "
-                     "builder and the SBOM against the release's own "
-                     "declarations")
+        ESTABLISHED, f"the SBOM, the provenance and the index, each whole, "
+                     "are what the release's own declarations, the policy's "
+                     f"builder and commit {index['source_commit'][:12]} give; "
+                     f"that run {invocation} built it, from a tree that was "
+                     f"{'' if dirty else 'not '}edited, is the builder's word")
 
     if sig_detail is None:
         why = "digests mode: nothing authenticated these bytes"
@@ -702,6 +818,11 @@ def verify_bundle(d: Path, policy: dict, *, mode: str,
                 NOT_ESTABLISHED, "the policy is CI_VALIDATION_ONLY: its "
                                  "signer exercises the mechanism and "
                                  "authorizes no release")
+        elif dirty:
+            levels["RELEASE_AUTHORIZED"] = _level(
+                NOT_ESTABLISHED, "the candidate says that the tree it was "
+                                 "built from had been edited, so it is no "
+                                 "build of the commit it names")
         else:
             levels["RELEASE_AUTHORIZED"] = _level(
                 ESTABLISHED, f"release policy issued by "
@@ -720,9 +841,12 @@ def verify_bundle(d: Path, policy: dict, *, mode: str,
         "source_commit": index["source_commit"],
         "artifacts": dict(listed),
         "manifest": manifest,
-        "does_not_attest": ["scientific validity of any result",
-                            "that any computation is correct",
-                            "an SLSA build level: none is claimed"],
+        "builders_word": {"invocation": invocation,
+                          "working_tree_dirty": dirty},
+        "does_not_attest": [*DOES_NOT_ATTEST,
+                            "which run built the candidate, or whether its "
+                            "tree had been edited: both are the builder's "
+                            "word"],
         "_members": members,
     }
 

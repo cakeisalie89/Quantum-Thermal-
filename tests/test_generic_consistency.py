@@ -165,6 +165,68 @@ def test_the_live_store_is_compared_with_the_independent_reader(
     assert any("disagree" in f for f in found), found
 
 
+def _appended(name: str, actor: str, action: str, target: str,
+              payload: dict) -> list:
+    """What is found in a copy of the genuine history with one more record,
+    written past every gate."""
+    base = _copy(name)
+    EventLog(base / "log.jsonl").append(actor=actor, action=action,
+                                        target=target, payload=payload)
+    return _verify(base)["RECONSTRUCTION"]
+
+
+def test_a_strangers_capture_is_a_finding(world):
+    """AUD-317. The reader was asked about records and results alone. Of
+    evidence that anybody had captured for a task, it was asked nothing, and
+    the history was consistent."""
+    tid = next(e.target for e in EventLog(
+        ROOT / WS / "genuine" / "log.jsonl").read_verified()[1]
+        if e.action == "task.create")
+    found = _appended("stranger", "mallory", "task.evidence", tid,
+                      {"task_id": tid,
+                       "artifacts": {"x/bundle.json": "1" * 64}})
+    assert [f for f in found if f.startswith("refused:")
+            and "'mallory'" in f], found
+
+
+@pytest.mark.parametrize("actor, action, target, payload, says", [
+    ("mallory", "agent.message", "stage10-worker", {"message": {}},
+     "message"),
+    ("mallory", "scheduler.transition", "none",
+     {"job_id": "none", "src": "READY", "dst": "DISPATCHED"}, "unknown job"),
+    ("mallory", "capability.revoke", "none", {"capability_id": "none"},
+     "unknown capability"),
+    ("mallory", "task.transition", "none",
+     {"task_id": "none", "src": "CREATED", "dst": "VALIDATED",
+      "role": "SCHEDULER"}, "unknown task"),
+], ids=["the directory", "the queue", "the grants", "the tasks"])
+def test_what_every_other_ledger_refuses_is_a_finding(
+        world, actor, action, target, payload, says):
+    """Said by the second reader; and the live ledger's own refusal is a
+    finding beside it, where it ended the verifier in a traceback."""
+    found = _appended("other", actor, action, target, payload)
+    assert [f for f in found if f.startswith("anomaly:") and says in f], found
+    assert [f for f in found if "refuses the history" in f], found
+
+
+def test_the_task_ledger_is_compared_with_the_independent_reader(
+        world, monkeypatch):
+    monkeypatch.setattr(GC.rc, "compare_tasks", lambda projection, recon: (
+        Divergence("t", "state", "VERIFIED", "COMPLETED"),))
+    found = _verify(_copy("compare-tasks"))["RECONSTRUCTION"]
+    assert ["the live task ledger and the independent reader disagree" in f
+            for f in found] == [True], found
+
+
+def test_the_cli_reports_a_ledgers_refusal_and_does_not_raise(world):
+    base = _copy("refusal")
+    EventLog(base / "log.jsonl").append(
+        actor="mallory", action="agent.message", target="stage10-worker",
+        payload={"message": {}})
+    assert GC.main([str(base / "log.jsonl"), "--evidence",
+                    str(base / "evidence")]) == GC.FINDING
+
+
 def _fetch(base: Path):
     return EvidenceStore(base / "evidence").get
 

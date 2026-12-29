@@ -29,22 +29,22 @@
     {
       "name": "GC4_refused_transitions_are_ignored",
       "path": "tools/generic_consistency.py",
-      "find": "    out[\"RECONSTRUCTION\"] += [f\"refused: {u}\" for u in recon.unauthorized]\n",
-      "replace": "\n",
+      "find": "[*recon.unauthorized, *tasks.unauthorized]",
+      "replace": "[*tasks.unauthorized]",
       "rationale": "bypass replay admission: a forged transition in the log is not reported"
     },
     {
       "name": "GC5_undecidable_admissions_are_ignored",
       "path": "tools/generic_consistency.py",
-      "find": "    out[\"RECONSTRUCTION\"] += [f\"undecidable: {u}\"\n                              for u in recon.unverifiable]\n",
-      "replace": "\n",
+      "find": "            (\"undecidable\", recon.unverifiable)):\n",
+      "replace": "            (\"undecidable\", ())):\n",
       "rationale": "an admission nobody can re-decide passes as decided"
     },
     {
       "name": "GC6_the_live_store_is_not_compared",
       "path": "tools/generic_consistency.py",
-      "find": "        for d in rc.compare(live, recon):\n",
-      "replace": "        for d in ():\n",
+      "find": "                (\"store\", rc.compare(live, recon)),\n",
+      "replace": "                (\"store\", ()),\n",
       "rationale": "the live projection and the independent reader may disagree"
     },
     {
@@ -116,6 +116,41 @@
       "find": "    except (StoreError, ModelRunRefused) as exc:",
       "replace": "    except StoreError as exc:",
       "rationale": "AUD-122. A history bound to another policy authority makes the verifier raise rather than report"
+    },
+    {
+      "name": "GC17_what_the_task_replay_refuses_is_not_said",
+      "path": "tools/generic_consistency.py",
+      "find": "[*recon.unauthorized, *tasks.unauthorized]",
+      "replace": "[*recon.unauthorized]",
+      "rationale": "AUD-317. a history with evidence that a stranger had captured for a task is consistent"
+    },
+    {
+      "name": "GC18_what_the_other_ledgers_replays_find_is_not_said",
+      "path": "tools/generic_consistency.py",
+      "find": "                         *subs.anomalies]),\n",
+      "replace": "                         ]),\n",
+      "rationale": "AUD-317. of the directory, the queue and the grants the reader is asked, and what it finds is not said"
+    },
+    {
+      "name": "GC19_another_ledgers_refusal_raises",
+      "path": "tools/generic_consistency.py",
+      "find": "    except Exception as exc:                    # noqa: BLE001 -- reported\n",
+      "replace": "    except StoreError as exc:\n",
+      "rationale": "AUD-317. a history that a ledger refuses to load ends the verifier in a traceback"
+    },
+    {
+      "name": "GC20_the_task_ledger_is_not_compared",
+      "path": "tools/generic_consistency.py",
+      "find": "                (\"task ledger\", rc.compare_tasks(held, tasks))):\n",
+      "replace": "                (\"task ledger\", ())):\n",
+      "rationale": "AUD-317. the live task ledger and the independent reader may disagree"
+    },
+    {
+      "name": "GC21_what_the_task_replay_finds_is_not_said",
+      "path": "tools/generic_consistency.py",
+      "find": "            (\"anomaly\", [*recon.anomalies, *tasks.anomalies,\n",
+      "replace": "            (\"anomaly\", [*recon.anomalies,\n",
+      "rationale": "AUD-317. a record of a task that nobody created is found, and not said"
     }
   ]
 }

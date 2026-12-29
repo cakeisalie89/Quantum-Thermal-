@@ -9799,6 +9799,198 @@
    "mutations": [
     "tools/mutations/fuzz_readers.json: FR7, FR8"
    ]
+  },
+  {
+   "id": "AUD-279",
+   "title": "The verifier in a process of its own called a log clean that it had not found",
+   "severity": "P1",
+   "subsystem": "the separate verifier",
+   "files": [
+    {
+     "path": "agent_substrate/separate_verify.py",
+     "lines": "verify_in_separate_process, _run"
+    },
+    {
+     "path": "tools/independent_verify.py",
+     "lines": "main: the log"
+    },
+    {
+     "path": "tests/test_agent_separate_verify.py",
+     "lines": "a relative path; an answer that is no verdict"
+    }
+   ],
+   "behavior": "verify_in_separate_process() handed its child the log's path as the caller had written it. The child works in the repository's directory, so a relative path was looked for there. No log was there, and a history with no records has no anomalies: the child said ok and the caller took it.",
+   "invariant": "A verifier has confirmed a history only when it has read that history.",
+   "mechanism": "The child's answer was believed for its exit status and an ok that was true of anything. What it had read was in the answer, and nobody compared it with what was asked.",
+   "reproduction": "tests/test_agent_separate_verify.py::test_a_relative_path_is_the_callers and ::test_a_log_that_is_not_there_is_refused, failing at ddc4b71",
+   "observed": "At ddc4b71 a log with a forged promotion in it, named by a relative path from its own directory, was verified: ok, exit 0, head -1. The program run by itself on a path where nothing is said ok as well.",
+   "expected": "The log that the caller names is read, or the answer is a refusal.",
+   "correction": "Every path handed to the child is whole: the log's, the evidence store's, the attestations' and the interpreter's. A log that is not there is refused by the caller and by the program. The caller reads which position the log had reached, and a child that read less has confirmed nothing. An ok is the value true, an answer is a document, a position is an integer and findings are a list.",
+   "regression_tests": [
+    "tests/test_agent_separate_verify.py::test_a_relative_path_is_the_callers",
+    "tests/test_agent_separate_verify.py::test_a_log_that_is_not_there_is_refused",
+    "tests/test_agent_separate_verify.py::test_an_answer_that_is_no_verdict_is_refused_and_does_not_raise",
+    "tests/test_agent_separate_verify.py::test_findings_that_are_no_list_are_not_read_as_one",
+    "tests/test_agent_separate_verify.py::test_a_relative_root_and_interpreter_are_the_callers",
+    "tests/test_separate_reads_governed.py::test_the_roots_are_found_from_where_the_caller_stands"
+   ],
+   "residual_risk": "The position asked about is read from the file's last whole line, before the child begins. What is appended while the child reads is its to read or not.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_separate_verify.json: S19 to S27"
+   ]
+  },
+  {
+   "id": "AUD-298",
+   "title": "A history rewritten and made longer than its kept head passed the check against that head",
+   "severity": "P1",
+   "subsystem": "the event log",
+   "files": [
+    {
+     "path": "agent_substrate/events.py",
+     "lines": "EventLog._check_witness"
+    },
+    {
+     "path": "tests/test_agent_substrate.py",
+     "lines": "a history rewritten and made longer; a witness that lags"
+    }
+   ],
+   "behavior": "A chain cannot say that it is whole, so its head is kept apart from it and compared with it. The two were compared only where the log ended at the position kept. A log that ended later had a witness 'behind the log', a note, and verified.",
+   "invariant": "What was witnessed of a log stays in it, however long the log becomes.",
+   "mechanism": "The kept head is the hash of one record at one position. The log's record at that position was not looked at unless it was the last.",
+   "reproduction": "tests/test_agent_substrate.py::test_a_history_rewritten_and_made_longer_is_not_the_one_witnessed[4], failing at ddc4b71",
+   "observed": "At ddc4b71 a history of three records was written again from its first by another hand and made four records long, and seven: verify() was ok with a note that a crash can leave the witness behind, and a writer appended to it.",
+   "expected": "FORKED, and nothing is appended.",
+   "correction": "The log's record at the witness's position is compared with it wherever the log ends. A read that begins at an anchor compares what it reads, the anchor's own record with it, and says of an older witness that the two were not compared.",
+   "regression_tests": [
+    "tests/test_agent_substrate.py::test_a_history_rewritten_and_made_longer_is_not_the_one_witnessed",
+    "tests/test_agent_substrate.py::test_a_witness_that_lags_is_a_note_where_the_record_is_its_own",
+    "tests/test_agent_substrate.py::test_an_anchored_read_compares_the_witness_where_it_read"
+   ],
+   "residual_risk": "The kept head lies beside the log, and whoever can rewrite one can rewrite the other. The witnesses of agent_substrate/witness.py are for that, and always asked for a proof that one history extends the other.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_substrate.json: M79 to M81"
+   ]
+  },
+  {
+   "id": "AUD-303",
+   "title": "A live worker in another container of the machine read as gone, and its task went to a second",
+   "severity": "P1",
+   "subsystem": "recovery",
+   "files": [
+    {
+     "path": "agent_substrate/hostid.py",
+     "lines": "pid_namespace, presence, liveness"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "the lease's holder; recover"
+    },
+    {
+     "path": "tests/test_agent_recovery.py",
+     "lines": "a process of another namespace"
+    }
+   ],
+   "behavior": "A lease names the process that took it, by boot id, number and start time, and recovery asks the operating system whether that process is there. Containers of one machine have one boot id and each its own numbers. A supervisor in one looked up the other's number among its own processes.",
+   "invariant": "A holder is said to be gone only where it could have been found.",
+   "mechanism": "The lookup of a number that is another namespace's finds nobody, or somebody else with another start time, and either answer was GONE.",
+   "reproduction": "tests/test_agent_recovery.py::test_a_worker_in_another_container_is_not_reclaimed, with a supervisor in a process namespace of its own, failing at ddc4b71",
+   "observed": "At ddc4b71 a supervisor running a tool under unshare --pid had its task moved back to the queue by recover() outside it while the tool was still writing.",
+   "expected": "The task stays with the worker that has it, and goes back once that worker has ended.",
+   "correction": "The record names the process namespace, and a number is looked up only in its own. A supervisor holds one byte of the log's lock file from its first lease until it ends, and the lease names the byte and the file. From any other namespace that byte is asked. The lock is the open file's (F_OFD_SETLK), so the log's writer, which opens and closes the same file, does not end it, and a forked child lets go of its copy.",
+   "regression_tests": [
+    "tests/test_agent_recovery.py::test_a_worker_in_another_container_is_not_reclaimed",
+    "tests/test_agent_recovery.py::test_a_container_does_not_reclaim_from_its_host",
+    "tests/test_agent_recovery.py::test_a_worker_recorded_in_another_namespace_is_asked_by_its_byte",
+    "tests/test_agent_recovery.py::test_a_worker_of_another_namespace_that_died_at_once_is_recovered",
+    "tests/test_agent_recovery.py::test_a_number_of_another_namespace_says_nothing",
+    "tests/test_agent_recovery.py::test_what_a_holder_holds_is_asked_from_any_namespace",
+    "tests/test_agent_recovery.py::test_another_file_in_the_place_of_the_first_says_nothing",
+    "tests/test_agent_recovery.py::test_a_byte_is_held_once_a_file_and_past_the_writers_descriptors",
+    "tests/test_agent_recovery.py::test_a_child_that_outlives_its_parent_does_not_hold_its_byte"
+   ],
+   "residual_risk": "A lease written before names no namespace and is reclaimed when it lapses, not on its holder's end. The containers of the tests are process namespaces on one host; no container runtime was run. Where the platform has no such lock the lease names no byte. A network file system that turns the log's own lock into byte ranges was not tried.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_recovery.json: V20 to V28"
+   ]
+  },
+  {
+   "id": "AUD-316",
+   "title": "The release verifier established an SBOM with other hashes and a provenance with another builder",
+   "severity": "P1",
+   "subsystem": "release verification",
+   "files": [
+    {
+     "path": "tools/offline_verify.py",
+     "lines": "provenance_from, index_from, _apart, verify_bundle"
+    },
+    {
+     "path": "tools/supply_chain.py",
+     "lines": "provenance, build"
+    },
+    {
+     "path": "tests/test_supply_chain.py",
+     "lines": "each document whole"
+    }
+   ],
+   "behavior": "The report said that a candidate's SBOM is exactly what the release's own locks name, and that its provenance names the policy's builder. Of a component the name, the version and the environment were compared, and not its hash or its purl. Of the provenance the workflow a build was asked with was compared, and not the builder it says it was built by. What else either document or the index said was not read.",
+   "invariant": "A document that is established is the document its own inputs give.",
+   "mechanism": "Each check named the fields it knew. A field that no check named was part of a document that was then called established.",
+   "reproduction": "tests/test_supply_chain.py::test_what_a_document_says_besides_is_refused, failing at ddc4b71",
+   "observed": "At ddc4b71 a candidate whose first conda package has another sha256, one built by the agent's workflow, and one whose index says that the results are correct each verified to PROVENANCE_STRUCTURE, with every digest above them made to follow. A release policy admitted a candidate that says its working tree had been edited.",
+   "expected": "Each is refused, and the last authorizes no release.",
+   "correction": "The SBOM, the provenance and the index are derived again, by the functions the build writes them with, from the declarations in the signed archive, the policy and the digests, and each is compared whole. Which run built a candidate, and whether its tree had been edited, are its builder's word: the first has to have a run's form, the second to be said, and the report lists both as that. A candidate that says it was edited authorizes no release.",
+   "regression_tests": [
+    "tests/test_supply_chain.py::test_what_a_document_says_besides_is_refused",
+    "tests/test_supply_chain.py::test_every_value_of_every_document_is_held_or_is_the_builders_word",
+    "tests/test_release_admission.py::test_a_candidate_whose_tree_was_edited_authorizes_no_release"
+   ],
+   "residual_risk": "A signed candidate cannot be changed in this way without its signature failing. What was wrong was what the verifier said it had established, and what a signer could sign.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/supply_chain.json: SC57 to SC65"
+   ]
+  },
+  {
+   "id": "AUD-317",
+   "title": "The consistency verifier asked one ledger of a history and called all of it consistent",
+   "severity": "P1",
+   "subsystem": "the consistency verifier",
+   "files": [
+    {
+     "path": "tools/generic_consistency.py",
+     "lines": "verify"
+    },
+    {
+     "path": "tests/test_generic_consistency.py",
+     "lines": "a stranger's capture; what every other ledger refuses"
+    }
+   ],
+   "behavior": "tools/generic_consistency.py had the second reader replay the records and the scientific results, and compared them with the live store. The tasks, the queue, the grants, the directory and every other ledger of the same history were asked about by nobody.",
+   "invariant": "A history is called consistent when each of its ledgers has been asked.",
+   "mechanism": "The second reader has three replays, and the verifier called one. A live ledger was opened with the store, and its refusal was an exception that no clause named.",
+   "reproduction": "tests/test_generic_consistency.py::test_a_strangers_capture_is_a_finding and ::test_what_every_other_ledger_refuses_is_a_finding, failing at ddc4b71",
+   "observed": "At ddc4b71 a genuine history with one more record, in which a stranger captures evidence for a task, had no finding, and exit status 0. With a message that is none, a move of a job nobody queued, or a grant revoked that nobody issued, the verifier ended in a traceback.",
+   "expected": "Each is a finding.",
+   "correction": "All three replays are asked, and what they refuse or find is reported. The live task ledger is compared with the reader's, as the store is, and any ledger's refusal to load the history is a finding.",
+   "regression_tests": [
+    "tests/test_generic_consistency.py::test_a_strangers_capture_is_a_finding",
+    "tests/test_generic_consistency.py::test_what_every_other_ledger_refuses_is_a_finding",
+    "tests/test_generic_consistency.py::test_the_task_ledger_is_compared_with_the_independent_reader",
+    "tests/test_generic_consistency.py::test_the_cli_reports_a_ledgers_refusal_and_does_not_raise"
+   ],
+   "residual_risk": "The live queue, grants and directory are loaded and not compared with the reader's row by row, as the tests of the second reader do.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/generic_consistency.json: GC17 to GC21"
+   ]
   }
  ]
 }

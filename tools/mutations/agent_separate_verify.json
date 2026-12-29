@@ -36,8 +36,8 @@
     {
       "name": "S5_a_crashed_verifier_is_a_pass",
       "path": "agent_substrate/separate_verify.py",
-      "find": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\"):",
-      "replace": "    if True:",
+      "find": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") is True and not short:\n",
+      "replace": "    if True:\n",
       "rationale": "every non-zero exit, timeout and unreadable answer becomes agreement"
     },
     {
@@ -50,8 +50,8 @@
     {
       "name": "S7_an_unparseable_answer_is_a_verdict",
       "path": "agent_substrate/separate_verify.py",
-      "find": "    except (ValueError, RecursionError):\n        return SeparateVerification(\n            ok=False, exit_status=proc.returncode,",
-      "replace": "    except (ValueError, RecursionError):\n        return SeparateVerification(\n            ok=True, exit_status=proc.returncode,",
+      "find": "    if not isinstance(doc, dict):\n        return SeparateVerification(\n            ok=False, exit_status=proc.returncode,",
+      "replace": "    if not isinstance(doc, dict):\n        return SeparateVerification(\n            ok=True, exit_status=proc.returncode,",
       "rationale": "an unparseable verdict is not a verdict"
     },
     {
@@ -130,6 +130,69 @@
       "find": "    if evidence is None or not _is_digest(digest_):",
       "replace": "    if evidence is None or not isinstance(digest_, str) or len(digest_) != 64:",
       "rationale": "AUD-029: the second reader would hand a store any 64 characters the log carries, and a store that builds a path from them is led out of itself"
+    },
+    {
+      "name": "S19_the_child_looks_for_the_log_where_it_stands",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    log_path = Path(log_path).absolute()\n",
+      "replace": "    log_path = Path(log_path)\n",
+      "rationale": "AUD-279. a relative path is looked for in the repository's directory, and the log its caller named is not the one that is read"
+    },
+    {
+      "name": "S20_a_log_that_is_not_there_is_clean",
+      "path": "tools/independent_verify.py",
+      "find": "    if not path.is_file():\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. the program that reads a history finds none, and says that it has no anomalies"
+    },
+    {
+      "name": "S21_a_child_that_read_less_has_confirmed_the_log",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    short = asked is not None and head < asked\n",
+      "replace": "    short = False\n",
+      "rationale": "AUD-279. a child that read fewer records than there were has confirmed all of them"
+    },
+    {
+      "name": "S22_a_verdict_of_any_kind_is_one",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "doc.get(\"ok\") is True and not short:\n",
+      "replace": "doc.get(\"ok\") and not short:\n",
+      "rationale": "AUD-279. a child that answers ok with the word no has confirmed the log"
+    },
+    {
+      "name": "S23_an_answer_of_any_shape_is_read",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if not isinstance(doc, dict):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. an answer that is JSON and no document raises out of a function that says it never does"
+    },
+    {
+      "name": "S24_a_position_of_any_kind_is_one",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    return value if isinstance(value, int) and not isinstance(value, bool) \\\n        else None\n",
+      "replace": "    return None if value is None else int(value)\n",
+      "rationale": "AUD-279. a position that is not a number is read as one"
+    },
+    {
+      "name": "S25_findings_of_any_shape_are_a_list",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    findings = tuple(said) if isinstance(said, list) else ()\n",
+      "replace": "    findings = tuple(said or ())\n",
+      "rationale": "AUD-279. findings given as a string are read as its letters"
+    },
+    {
+      "name": "S26_the_child_is_asked_to_find_what_its_caller_did_not",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if not log_path.is_file():\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. a process is started to read a log that its caller could see is not there"
+    },
+    {
+      "name": "S27_a_relative_interpreter_is_looked_for_where_the_child_stands",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if python is not None and os.sep in python:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. an interpreter named from where the caller stands is not found, and the log is refused for it"
     }
   ]
 }

@@ -513,12 +513,13 @@ def test_the_child_is_recorded_by_identity_and_not_by_pid_alone(env):
 
     rec = r.to_record()["child_process"]
     assert set(rec) == {"pid", "pgid", "host_boot_id", "start_ticks",
-                        "machine_id"}, rec
+                        "machine_id", "pid_namespace"}, rec
     assert rec["pid"] == r.pid and rec["pgid"] == r.pgid
     # The two fields a bare pid does not have, and the reason the record
     # exists at all. Both are recorded from /proc on Linux; asserting they
     # are merely PRESENT would pass on the mutation, so each is asserted to
     # carry a real value.
+    assert rec["pid_namespace"], "whose number it is (AUD-303)"
     assert rec["host_boot_id"], (
         "no boot id, so a pid recorded before a reboot is indistinguishable "
         "from the same pid after one")

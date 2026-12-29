@@ -12,11 +12,13 @@ lease that would authorise recovery is expired by the very thing that died.
 """
 from __future__ import annotations
 
+import ast
 import os
 import shutil
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -30,8 +32,8 @@ from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.execution import namespace_isolation  # noqa: E402
 from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
 from agent_substrate.hostid import (  # noqa: E402
-    ALIVE, GONE, UNKNOWN, ProcessIdentity, boot_id, identify,
-    liveness, parse_stat_start_ticks, start_ticks,
+    ALIVE, GONE, UNKNOWN, Presence, ProcessIdentity, boot_id, identify,
+    liveness, parse_stat_start_ticks, pid_namespace, presence, start_ticks,
 )
 from agent_substrate.tasks import TaskState  # noqa: E402
 
@@ -124,8 +126,7 @@ def test_a_record_that_cannot_prove_identity_is_unknown_not_gone():
     """
     me = identify()
     assert liveness(None) is UNKNOWN
-    assert liveness(ProcessIdentity(pid=me.pid,
-                                    host_boot_id=me.host_boot_id)) is UNKNOWN
+    assert liveness(replace(me, start_ticks=None)) is UNKNOWN
     assert liveness(ProcessIdentity(pid=me.pid, host_boot_id="",
                                     start_ticks=me.start_ticks)) is UNKNOWN
 
@@ -133,9 +134,154 @@ def test_a_record_that_cannot_prove_identity_is_unknown_not_gone():
 def test_a_reused_pid_is_not_the_process_that_was_recorded():
     """What start_ticks is for. Same pid, different process, different time."""
     me = identify()
-    impostor = ProcessIdentity(pid=me.pid, host_boot_id=me.host_boot_id,
-                               start_ticks=(me.start_ticks or 0) + 1)
+    impostor = replace(me, start_ticks=(me.start_ticks or 0) + 1)
     assert liveness(impostor) is GONE
+
+
+# --- a process of another namespace (AUD-303) --------------------------------
+
+NO_PID = 2 ** 22 + 1                # past any number a kernel gives a process
+
+
+def _holder(lock) -> tuple:
+    """A process that holds a byte of ``lock`` until it is killed, and the
+    byte it says it holds."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", "import sys, time; "
+         f"sys.path.insert(0, {str(ROOT)!r}); "
+         "from agent_substrate.hostid import presence; "
+         f"print(presence({str(lock)!r}).to_record(), flush=True); "
+         "time.sleep(60)"], stdout=subprocess.PIPE, text=True)
+    return p, Presence.from_record(ast.literal_eval(p.stdout.readline()))
+
+
+def test_a_number_of_another_namespace_says_nothing(tmp_path):
+    """Two containers of one machine have one boot id and each its own
+    process numbers: the number of a live worker in one is nobody's, or
+    somebody else's, in the other, and was taken for its end."""
+    me, lock = identify(), tmp_path / "lock"
+    for namespace in ("pid:[1]", ""):       # another one, and none recorded
+        for pid in (NO_PID, me.pid):
+            assert liveness(replace(me, pid=pid, start_ticks=1,
+                                    pid_namespace=namespace), lock) is UNKNOWN
+    assert liveness(replace(me, pid=NO_PID), lock) is GONE
+
+
+def test_what_a_holder_holds_is_asked_from_any_namespace(tmp_path):
+    """The kernel lets go of the byte when its holder ends, however it
+    ends. Two holders of one file hold two bytes."""
+    lock = tmp_path / "lock"
+    (one, mine), (two, theirs) = _holder(lock), _holder(lock)
+    try:
+        there = replace(identify(held=mine), pid=NO_PID,
+                        pid_namespace="pid:[1]")
+        assert mine != theirs
+        assert liveness(there, lock) is ALIVE
+        # a caller that says no file, and a record that says no byte
+        assert liveness(there) is UNKNOWN
+        assert liveness(replace(there, held=None), lock) is UNKNOWN
+        one.kill()
+        one.wait()
+        assert liveness(there, lock) is GONE
+        assert liveness(replace(there, held=theirs), lock) is ALIVE
+    finally:
+        for p in (one, two):
+            p.kill()
+            p.wait()
+            p.stdout.close()
+
+
+def test_another_file_in_the_place_of_the_first_says_nothing(tmp_path):
+    """A lock file removed and made again holds nobody's bytes."""
+    lock = tmp_path / "lock"
+    p, held = _holder(lock)
+    try:
+        there = replace(identify(held=held), pid_namespace="pid:[1]")
+        assert liveness(there, lock) is ALIVE
+        lock.rename(tmp_path / "moved")
+        assert liveness(there, lock) is UNKNOWN          # there is none
+        lock.touch()
+        assert liveness(there, lock) is UNKNOWN          # there is another
+        assert liveness(there, tmp_path / "moved") is ALIVE
+    finally:
+        p.kill()
+        p.wait()
+        p.stdout.close()
+
+
+def test_a_byte_is_held_once_a_file_and_past_the_writers_descriptors(
+        tmp_path):
+    """The log's writer opens and closes the same file at every append, and
+    a lock that is the process's ends with the first descriptor closed."""
+    log = EventLog(tmp_path / "log.jsonl")
+    held = presence(log.lock_path)
+    assert presence(log.lock_path) == held
+    assert presence(tmp_path / "other") != held
+    for i in range(2):
+        log.append(actor="a", action="record.create", target=f"r{i}",
+                   payload={"record_id": f"r{i}", "proposer": "a"})
+    there = replace(identify(held=held), pid_namespace="pid:[1]")
+    assert liveness(there, log.lock_path) is ALIVE
+    assert presence(tmp_path / "no" / "such" / "directory") is None
+
+
+def test_a_forked_child_holds_its_own_byte_and_not_its_parents(tmp_path):
+    """It outlives its parent, and would have held its byte for it."""
+    lock = tmp_path / "lock"
+    mine = presence(lock)
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid == 0:                                         # pragma: no cover
+        os.write(w, repr([h.to_record() for h in (
+            presence(lock), presence(lock))]).encode())
+        os._exit(0)
+    os.waitpid(pid, 0)
+    os.close(w)
+    first, again = ast.literal_eval(os.read(r, 4096).decode())
+    os.close(r)
+    assert first == again != mine.to_record()
+    there = replace(identify(held=mine), pid_namespace="pid:[1]")
+    assert liveness(there, lock) is ALIVE
+    assert liveness(replace(there, held=Presence.from_record(first)),
+                    lock) is GONE
+
+
+def test_a_child_that_outlives_its_parent_does_not_hold_its_byte(tmp_path):
+    lock = tmp_path / "lock"
+    src = ("import os, sys, time; "
+           f"sys.path.insert(0, {str(ROOT)!r}); "
+           "from agent_substrate.hostid import presence; "
+           f"held = presence({str(lock)!r})\n"
+           "if os.fork() == 0:\n    print(os.getpid(), flush=True)\n"
+           "    os.close(1); os.close(2); time.sleep(30); os._exit(0)\n"
+           "print(held.to_record(), flush=True)\n")
+    out = subprocess.run([sys.executable, "-c", src], capture_output=True,
+                         text=True, timeout=60).stdout.split("\n")
+    child = next(int(x) for x in out if x.isdigit())
+    held = Presence.from_record(
+        ast.literal_eval(next(x for x in out if x.startswith("{"))))
+    try:
+        assert start_ticks(child) is not None
+        assert liveness(replace(identify(held=held),
+                                pid_namespace="pid:[1]"), lock) is GONE
+    finally:
+        os.kill(child, 9)
+
+
+@pytest.mark.parametrize("raw", [
+    None, [], {}, {"device": 1, "inode": 2}, {"device": 1, "inode": 2,
+                                              "byte": "3"},
+    {"device": 1, "inode": 2, "byte": True},
+    {"device": 1, "inode": 2, "byte": -3},
+    {"device": 1, "inode": 2, "byte": 1 << 63}])
+def test_a_byte_that_is_none_is_read_as_none(raw):
+    assert Presence.from_record(raw) is None
+
+
+def test_an_identity_reads_back_as_it_was_recorded(tmp_path):
+    me = identify(held=presence(tmp_path / "lock"))
+    assert me.pid_namespace == pid_namespace() != ""
+    assert ProcessIdentity.from_record(me.to_record()) == me
 
 
 def test_start_ticks_reads_this_process_and_refuses_an_impossible_pid():
@@ -200,7 +346,7 @@ def test_boot_id_is_empty_rather_than_invented_when_unavailable(monkeypatch):
 #: machine this host can name (AUD-030)
 _ELSEWHERE = '''
 _real_identify = g10.identify
-def _elsewhere(pid=None):
+def _elsewhere(pid=None, held=None):
     me = _real_identify(pid)
     return g10.ProcessIdentity(pid=me.pid, pgid=me.pgid,
                                host_boot_id="0" * 36,
@@ -209,7 +355,17 @@ g10.identify = _elsewhere
 '''
 
 
-def _crash_child(base, at_state="COMPLETED", elsewhere=False):
+#: a supervisor as one of another namespace records itself: a number that is
+#: nobody's here, and the byte it does hold
+_CONTAINED = f'''
+from dataclasses import replace
+_real_identify = g10.identify
+g10.identify = lambda pid=None, held=None: replace(
+    _real_identify(pid, held=held), pid={NO_PID}, pid_namespace="pid:[1]")
+'''
+
+
+def _crash_child(base, at_state="COMPLETED", elsewhere=""):
     """Run a REAL governed supervisor that dies mid-run via os._exit."""
     src = f'''
 import sys
@@ -218,7 +374,7 @@ from agent_substrate.events import EventLog
 from agent_substrate.evidence import EvidenceStore
 import agent_substrate.governed_tasks as g10
 from agent_substrate.tasks import TaskState
-{_ELSEWHERE if elsewhere else ""}
+{elsewhere}
 g = g10.GovernedTasks(root={str(ROOT)!r},
     log=EventLog({str(base / "log.jsonl")!r}),
     evidence=EvidenceStore({str(base / "evidence")!r}))
@@ -310,10 +466,11 @@ def test_recovery_is_idempotent(base):
     assert g.log.verify().head_seq == head
 
 
-def _supervisor(base, *, isolate=True):
+def _supervisor(base, *, isolate=True, within=(), elsewhere=""):
     """A real governed supervisor, in a process of its own, whose tool counts
     into a file until something ends it; returned once the count has begun:
-    ``(the process, the file)``."""
+    ``(the process, the file)``. ``within``: a command to run it under;
+    ``elsewhere``: lines that have it record itself as another."""
     beat = base / "out" / "beat"
     beat.parent.mkdir(parents=True)
     tool = ("import time\n"
@@ -327,6 +484,7 @@ from agent_substrate.events import EventLog
 from agent_substrate.evidence import EvidenceStore
 from agent_substrate.execution import Limits
 import agent_substrate.governed_tasks as g10
+{elsewhere}
 g = g10.GovernedTasks(root={str(ROOT)!r},
     log=EventLog({str(base / "log.jsonl")!r}),
     evidence=EvidenceStore({str(base / "evidence")!r}))
@@ -340,7 +498,7 @@ g.run(tool_id="stage10.emit_artifact",
       inputs={{"out_dir": {f"{base.relative_to(ROOT).as_posix()}/out"!r},
                "name": "a.json", "payload": {{"v": 1}}}})
 '''
-    proc = subprocess.Popen([sys.executable, "-c", src],
+    proc = subprocess.Popen([*within, sys.executable, "-c", src],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     end = time.monotonic() + 60
     while not (beat.exists() and beat.read_text()):
@@ -387,13 +545,96 @@ def test_a_live_holder_is_never_reclaimed(base):
         _end(sup, beat)
 
 
+def _container() -> list:
+    """A command that runs another with process numbers of its own, as a
+    container of this machine has them."""
+    cmd = ["unshare", "--user", "--map-root-user", "--pid", "--fork",
+           "--kill-child", "--mount-proc"]
+    try:
+        r = subprocess.run([*cmd, "true"], capture_output=True, text=True)
+    except OSError as exc:
+        pytest.skip(f"no unshare here: {exc}")
+    if r.returncode != 0:
+        pytest.skip(f"this host makes no process namespace: {r.stderr[:80]}")
+    return cmd
+
+
+def test_a_worker_in_another_container_is_not_reclaimed(base):
+    """AUD-303. Its number is another process's here, or nobody's, and that
+    read as its end: a second worker was given the task it was running. Once
+    it has ended, its byte says so."""
+    sup, beat = _supervisor(base, isolate=False, within=_container())
+    try:
+        g = _gov(base)
+        (task,) = g.projection().tasks.values()
+        assert task.state is TaskState.EXECUTING
+        holder = ProcessIdentity.from_record(task.lease.holder_process)
+        assert holder.pid_namespace not in ("", pid_namespace())
+        assert g.recover() == ()
+        assert g.projection().get(task.task_id).state is TaskState.EXECUTING
+        assert _counting(beat), "the work it was spared for had stopped"
+    finally:
+        _end(sup, beat)
+    (done,) = _gov(base).recover()
+    assert (done["task_id"], done["to"]) == (task.task_id, "QUEUED")
+    moved = [e for e in _gov(base).log.read()
+             if e.action == "task.transition"][-1]
+    assert f"(pid {holder.pid} of {holder.pid_namespace})" \
+        in moved.payload["note"]
+
+
+def test_a_worker_recorded_in_another_namespace_is_asked_by_its_byte(base):
+    """The same without a namespace, on a host that makes none: the record is
+    one that another namespace's supervisor writes."""
+    sup, beat = _supervisor(base, isolate=False, elsewhere=_CONTAINED)
+    try:
+        assert _gov(base).recover() == ()
+        assert _counting(beat)
+    finally:
+        _end(sup, beat)
+    assert len(_gov(base).recover()) == 1
+
+
+def test_a_worker_of_another_namespace_that_died_at_once_is_recovered(base):
+    _crash_child(base, "COMPLETED", elsewhere=_CONTAINED)
+    (done,) = _gov(base).recover()
+    assert done["to"] == "QUEUED" and done["had_execution_record"]
+
+
+def test_a_container_does_not_reclaim_from_its_host(base):
+    """The same question from the other side."""
+    within = _container()
+    ask = ("import sys; "
+           f"sys.path.insert(0, {str(ROOT)!r}); "
+           "from agent_substrate.events import EventLog; "
+           "from agent_substrate.evidence import EvidenceStore; "
+           "from agent_substrate.governed_tasks import GovernedTasks; "
+           f"g = GovernedTasks(root={str(ROOT)!r}, "
+           f"log=EventLog({str(base / 'log.jsonl')!r}), "
+           f"evidence=EvidenceStore({str(base / 'evidence')!r})); "
+           "print(len(g.recover()))")
+
+    def reclaimed() -> str:
+        r = subprocess.run([*within, sys.executable, "-c", ask],
+                           capture_output=True, text=True, timeout=120)
+        return r.stdout.strip() or r.stderr[-400:]
+
+    sup, beat = _supervisor(base, isolate=False)
+    try:
+        assert reclaimed() == "0"
+        assert _counting(beat)
+    finally:
+        _end(sup, beat)
+    assert reclaimed() == "1"
+
+
 def test_an_unknown_holder_is_not_reclaimed(base, monkeypatch):
     """A record from another host is not evidence that the holder is dead."""
     _crash_child(base, "COMPLETED")
     g = _gov(base)
     # Make every liveness answer UNKNOWN, as it would be off-host.
     monkeypatch.setattr("agent_substrate.governed_tasks.liveness",
-                        lambda _identity: UNKNOWN)
+                        lambda _identity, _lock: UNKNOWN)
     assert g.recover() == (), (
         "an inconclusive answer authorised a reclaim; that is how two "
         "workers end up running one task")
@@ -407,7 +648,7 @@ def test_a_lease_held_on_another_machine_is_not_reclaimed(base):
     real liveness says that is not evidence it died -- on another machine
     sharing the log it may be running still. Reclaimed, two workers would
     run one task."""
-    _crash_child(base, "COMPLETED", elsewhere=True)
+    _crash_child(base, "COMPLETED", elsewhere=_ELSEWHERE)
     g = _gov(base)
     (task,) = list(g.projection().tasks.values())
     assert task.state is TaskState.EXECUTING
@@ -482,6 +723,9 @@ def test_the_lease_records_the_process_that_took_it(base):
     assert proc["pid"] == os.getpid()
     assert proc["host_boot_id"] and proc["start_ticks"] is not None, (
         "a pid with no boot id and no start time cannot be asked about later")
+    # and what another namespace can ask about (AUD-303)
+    assert proc["pid_namespace"] == pid_namespace()
+    assert Presence.from_record(proc["held"]) == presence(g.log.lock_path)
 
 
 # --- the two recovery paths, isolated from each other -----------------------
@@ -507,7 +751,7 @@ def test_a_lapsed_lease_is_recovered_without_asking_the_operating_system(
                      target="tick", payload={"to": "nobody", "body": "tick"})
 
     monkeypatch.setattr("agent_substrate.governed_tasks.liveness",
-                        lambda _identity: UNKNOWN)
+                        lambda _identity, _lock: UNKNOWN)
     proj = g.projection()
     assert proj.expired_leases(), "the premise: the lease has now lapsed"
     (action,) = g.recover()

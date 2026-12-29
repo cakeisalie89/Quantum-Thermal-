@@ -206,8 +206,8 @@ to obtain them; use container-level isolation instead.
 | Signal | Command or API | What a failure means |
 |---|---|---|
 | completion and evidence state | `uv run python tools/harness_status.py verify` | a requirement's hosted evidence predates its implementation |
-| history consistency | `tools/generic_consistency.py`, `tools/independent_verify.py` (separate process) | the second reader disagrees with the store |
-| head witness | `EventLog.head()` against the external witness | truncation or substitution of the log tail |
+| history consistency | `tools/generic_consistency.py`, `tools/independent_verify.py` (separate process) | the second reader refuses something in a ledger of the history, or disagrees with the live store or the task ledger |
+| head witness | `EventLog.head()` against the external witness | the log was cut short, or its record at the witnessed position is another one, however long it is now |
 | checkpoint audit | `AuthorityStore.recover` (reports `mode`, `healthy`) | a checkpoint the log does not pin, or from another reducer |
 | undelivered escalations | `AgentDirectory.undelivered()` | a person was not told about a decision only they can make |
 | containment achieved | `ExecutionResult.isolation` in each execution record | tools ran without kernel namespaces |

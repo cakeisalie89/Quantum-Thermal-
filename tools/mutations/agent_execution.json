@@ -444,8 +444,8 @@
     {
       "name": "X63_the_machine_id_is_not_recorded",
       "path": "agent_substrate/hostid.py",
-      "find": "                           machine_id=machine_id())",
-      "replace": "                           machine_id=\"\")",
+      "find": "                           machine_id=machine_id(),\n",
+      "replace": "                           machine_id=\"\",\n",
       "rationale": "AUD-030: a process record that names no machine makes a later boot of this machine and another machine indistinguishable, and recovery can conclude neither"
     },
     {

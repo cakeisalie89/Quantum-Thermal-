@@ -398,6 +398,69 @@
    "find": "        if b_.startswith(a + \"\\0\"):\n",
    "replace": "        if False:\n",
    "rationale": "AUD-228: an archive names one path as a file and as a directory, and what it extracts to depends on the tool"
+  },
+  {
+   "name": "SC57_the_sbom_is_compared_by_name_and_version",
+   "path": "tools/offline_verify.py",
+   "find": "            (\"SBOM\", have, want),\n",
+   "replace": "            (\"SBOM\", {}, {}),\n",
+   "rationale": "AUD-316. a package under another hash is established"
+  },
+  {
+   "name": "SC58_the_provenance_is_compared_in_parts",
+   "path": "tools/offline_verify.py",
+   "find": "            (\"provenance\", prov, provenance_from(\n                {n: listed[n] for n in (\"source.zip\", \"sbom.cdx.json\")},\n                commit, policy, invocation)),\n",
+   "replace": "            (\"provenance\", {}, {}),\n",
+   "rationale": "AUD-316. a builder that is another workflow than the policy's is established"
+  },
+  {
+   "name": "SC59_the_index_is_compared_in_parts",
+   "path": "tools/offline_verify.py",
+   "find": "            (\"index\", index, index_from(\n",
+   "replace": "            (\"index\", {}, {} and index_from(\n",
+   "rationale": "AUD-316. an index says that the results are correct, and is established"
+  },
+  {
+   "name": "SC60_a_truth_value_is_a_number",
+   "path": "tools/offline_verify.py",
+   "find": "    if type(have) is type(want) and have == want:\n",
+   "replace": "    if have == want:\n",
+   "rationale": "AUD-316. a document in which a number is a truth value is the one expected"
+  },
+  {
+   "name": "SC61_a_list_is_compared_as_far_as_the_shorter",
+   "path": "tools/offline_verify.py",
+   "find": "        if len(have) != len(want):\n            return f\"{at} has",
+   "replace": "        if False:\n            return f\"{at} has",
+   "rationale": "AUD-316. a component named twice, or a disclaimer left out, is not seen"
+  },
+  {
+   "name": "SC62_what_a_document_says_besides_is_passed_over",
+   "path": "tools/offline_verify.py",
+   "find": "        for k in sorted({*have, *want}):\n",
+   "replace": "        for k in sorted(want):\n",
+   "rationale": "AUD-316. an index says that it was reviewed, and is established"
+  },
+  {
+   "name": "SC63_any_words_name_a_run",
+   "path": "tools/offline_verify.py",
+   "find": "    if not isinstance(invocation, str) or \\\n            not _INVOCATION.fullmatch(invocation):\n",
+   "replace": "    if not isinstance(invocation, str):\n",
+   "rationale": "AUD-316. the run that built a candidate is called approved by its owner"
+  },
+  {
+   "name": "SC64_a_candidate_of_an_edited_tree_is_a_release",
+   "path": "tools/offline_verify.py",
+   "find": "        elif dirty:\n",
+   "replace": "        elif False:\n",
+   "rationale": "AUD-316. a candidate that says its tree had been edited is admitted as a release"
+  },
+  {
+   "name": "SC65_whether_a_tree_was_edited_need_not_be_said",
+   "path": "tools/offline_verify.py",
+   "find": "    if not isinstance(dirty, bool):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-316. an index that says neither yes nor no is established, and authorizes a release"
   }
  ]
 }

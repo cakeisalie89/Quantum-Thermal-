@@ -15,6 +15,11 @@ bundle; the manifest pair; the RO-Crate.
   everywhere else, so no deleted check hides behind the one above it;
   `tools/supply_chain.py tamper` changes one thing per copy and requires
   every copy refused (tested, and mutated by `tools/mutations/supply_chain.json`).
+  The SBOM, the provenance and the index are each derived again from the
+  release's own inputs and compared WHOLE (AUD-316): a test changes every
+  value of the three. Which run built a candidate, and whether its tree had
+  been edited, are its builder's word, which the report says; one that says
+  it was edited authorizes no release.
 - Substitution / wrong-subject provenance -> the provenance subjects carry
   exact digests, and the archive is checked against the commit's tree in
   both directions (D-2026-127).
@@ -22,7 +27,7 @@ bundle; the manifest pair; the RO-Crate.
   the policy pins the exact signer identity and OIDC issuer; a wildcard or
   non-GitHub policy is refused by the verifier itself (tested).
 - Dependency drift / lockfile swap -> the SBOM is generated from `uv.lock`
-  and cross-validated package by package against the lock (tested); the
+  and compared whole with what the lock in the archive gives (tested); the
   numeric pins (numpy 2.4.4, scipy 1.17.1) are declared in `pyproject.toml`.
 - Malicious build steps -> least-privilege workflow: only the signing job
   holds `id-token: write`; no secrets in the build; NO SLSA level claimed,

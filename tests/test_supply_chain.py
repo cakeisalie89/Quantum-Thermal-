@@ -380,6 +380,147 @@ def test_each_layer_refuses_a_forgery_consistent_everywhere_else(
         SC.verify(c, SC.load_policy(POLICY), mode="digests")
 
 
+# ---- each document whole (AUD-316) ----------------------------------------
+
+def _forged(rc, tmp_path, name, fn):
+    """``rc`` with one document edited, and every digest of it above."""
+    def edit(c):
+        _json_edit(name, fn)(c)
+        if name == "sbom.cdx.json":
+            _json_edit("provenance.intoto.json", lambda d: [
+                s["digest"].update(sha256=SC._sha((c / name).read_bytes()))
+                for s in d["subject"] if s["name"] == name])(c)
+    # an index is left as it was edited, its digests among the rest
+    return _forge(rc, tmp_path, edit, reindex=name != "index.json")
+
+
+def _at(doc, path):
+    for step in path[:-1]:
+        doc = doc[step]
+    return doc, path[-1]
+
+
+def _set(*path, to):
+    def fn(doc):
+        holder, last = _at(doc, path)
+        holder[last] = to
+    return fn
+
+
+def _conda(doc) -> dict:
+    return next(c for c in doc["components"] if "hashes" in c)
+
+
+@pytest.mark.parametrize("name, fn, why", [
+    ("sbom.cdx.json", lambda d: _conda(d)["hashes"][0].update(
+        content="0" * 64), r"SBOM: .*hashes\[0\]\.content is '0000"),
+    ("sbom.cdx.json", lambda d: d["components"][0].update(
+        purl="pkg:pypi/other@1"), r"SBOM: .*components\[0\]\.purl"),
+    ("sbom.cdx.json", lambda d: d.update(vulnerabilities=[]),
+     "SBOM: .*has a 'vulnerabilities' that it should not"),
+    ("sbom.cdx.json", lambda d: d["metadata"]["component"].update(
+        name="another"), r"SBOM: .*metadata\.component\.name"),
+    ("sbom.cdx.json", _set("version", to=True),
+     "SBOM: .*version is 'True', and not '1'"),
+    ("sbom.cdx.json", lambda d: d["components"].append(
+        dict(d["components"][0])), "SBOM: .*entries, and not"),
+    ("provenance.intoto.json", _set(
+        "predicate", "runDetails", "builder", "id",
+        to="github-actions://cakeisalie89/Quantum-Thermal-/.github/"
+           "workflows/claude.yml@refs/heads/x"),
+     r"provenance: .*runDetails\.builder\.id"),
+    ("provenance.intoto.json", _set(
+        "predicate", "buildDefinition", "buildType", to="https://e.org/v1"),
+     r"provenance: .*buildType"),
+    ("provenance.intoto.json", _set(
+        "predicate", "buildDefinition", "resolvedDependencies", 0, "uri",
+        to="git+https://e.org/x@refs/heads/x"), r"provenance: .*uri"),
+    ("provenance.intoto.json", lambda d: d["predicate"][
+        "buildDefinition"].update(internalParameters={"skipped": "tests"}),
+     "provenance: .*has a 'internalParameters' that it should not"),
+    ("provenance.intoto.json", _set(
+        "predicate", "runDetails", "metadata", "invocationId",
+        to="approved by the owner"), "names no run that built"),
+    ("provenance.intoto.json", lambda d: d["predicate"].pop("runDetails"),
+     "names no run that built"),
+    ("index.json", _set("signature", "attests", 0,
+                        to="the results are correct"),
+     r"index: .*signature\.attests\[0\]"),
+    ("index.json", lambda d: d["signature"]["does_not_attest"].pop(),
+     r"index: .*does_not_attest has 2 entries, and not 3"),
+    ("index.json", lambda d: d.update(reviewed_by="nobody"),
+     "index: .*has a 'reviewed_by' that it should not"),
+    ("index.json", lambda d: d.pop("schema"), "index: .*has no 'schema'"),
+    ("index.json", lambda d: d.update(working_tree_dirty=0),
+     "does not say whether the tree"),
+], ids=lambda v: v if isinstance(v, str) and v.endswith(".json") else "")
+def test_what_a_document_says_besides_is_refused(rc, tmp_path, name, fn, why):
+    """A package under another hash, or a builder that is another workflow,
+    was established: names were compared, and not the documents."""
+    c = _forged(rc, tmp_path, name, fn)
+    with pytest.raises(SC.Refused, match=why):
+        SC.verify(c, SC.load_policy(POLICY), mode="digests", repo=None)
+
+
+def _leaves(doc, at=()):
+    if isinstance(doc, dict) and doc:
+        for k, v in doc.items():
+            yield from _leaves(v, (*at, k))
+    elif isinstance(doc, list) and doc:
+        for i, v in enumerate(doc):
+            yield from _leaves(v, (*at, i))
+    else:
+        yield at, doc
+
+
+def test_every_value_of_every_document_is_held_or_is_the_builders_word(
+        rc, tmp_path, monkeypatch):
+    """Each value of the three documents changed, one at a time (of the
+    SBOM's components, the first of each environment). Two pass: which run
+    built it, and that its tree had been edited. The report says that they
+    are the builder's word."""
+    read, held = SC.OV.read_archive, {}
+    monkeypatch.setattr(SC.OV, "read_archive",
+                        lambda raw: held.setdefault("members", read(raw)))
+    policy, passed = SC.load_policy(POLICY), []
+    c = tmp_path / "rc"
+    shutil.copytree(rc, c)
+    first = {}
+    comps = json.loads((c / "sbom.cdx.json").read_text())["components"]
+    for i, comp in enumerate(comps):
+        first.setdefault(comp["properties"][0]["value"], i)
+    assert len(first) == 4
+    asked = 0
+    for name in ("sbom.cdx.json", "provenance.intoto.json", "index.json"):
+        for at, value in _leaves(json.loads((rc / name).read_text())):
+            if at[0] == "components" and at[1] not in first.values():
+                continue
+            other = (not value if isinstance(value, bool) else
+                     value + 1 if isinstance(value, int) else
+                     "1" if value is None else
+                     "7/7" if at[-1] == "invocationId" else value + "x")
+            work = tmp_path / "one"
+            forged = _forged(c, work, name, _set(*at, to=other))
+            asked += 1
+            try:
+                SC.verify(forged, policy, mode="digests", repo=None)
+            except SC.Refused:
+                pass
+            else:
+                passed.append((name, at[-1]))
+            shutil.rmtree(work)
+    assert asked > 60
+    assert passed == [("provenance.intoto.json", "invocationId"),
+                      ("index.json", "working_tree_dirty")]
+    rep = SC.verify(rc, policy, mode="digests", repo=None)
+    assert rep["builders_word"] == {
+        "invocation": json.loads((rc / "provenance.intoto.json").read_text())[
+            "predicate"]["runDetails"]["metadata"]["invocationId"],
+        "working_tree_dirty": json.loads((rc / "index.json").read_text())[
+            "working_tree_dirty"]}
+    assert "the builder's word" in rep["does_not_attest"][-1]
+
+
 def test_sums_that_list_another_set_of_files_are_refused(rc, tmp_path):
     c = tmp_path / "rc"
     shutil.copytree(rc, c)

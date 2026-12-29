@@ -226,6 +226,21 @@ def _declaration_problem(payload) -> str | None:
     return None
 
 
+def last_position(path: Path) -> int | None:
+    """The position that the last whole line of a log's file names, as the
+    file is now, or None where that line names none.
+
+    UNVERIFIED, and a position alone: it is what a caller asks another reader
+    about, which then has to have read that far (AUD-279). What is wrong with
+    a log whose last line is no record is that reader's to say."""
+    try:
+        whole = path.read_bytes().rpartition(b"\n")[0].rstrip()
+        seq = json.loads(whole.rpartition(b"\n")[2])["seq"]
+    except (OSError, ValueError, RecursionError, KeyError, TypeError):
+        return None
+    return seq if isinstance(seq, int) and not isinstance(seq, bool) else None
+
+
 def judged_at(latest: float | None, wall_time: float) -> float:
     """The time an expiry is judged at, for a record carrying ``wall_time``
     on a history whose latest wall time so far is ``latest`` (None before
@@ -1038,7 +1053,7 @@ class EventLog:
 
         head_seq = events[-1].seq if events else -1
         head_hash = events[-1].hash if events else ZERO_DIGEST
-        self._check_witness(head_seq, head_hash, witness, problems, notes)
+        self._check_witness(events, head_seq, witness, problems, notes)
         admitted = self._security_gate(events[:verified], problems,
                                        whole=True)
         anchor = None
@@ -1262,13 +1277,23 @@ class EventLog:
                 "wall time")
         return True
 
-    def _check_witness(self, head_seq: int, head_hash: str, witness,
+    def _check_witness(self, events: list, head_seq: int, witness,
                        problems: list, notes: list) -> None:
-        """Compare the log's head against the independently held witness.
+        """Compare the log with the independently held witness, at the
+        position the witness records.
 
         Takes the witness ALREADY SAMPLED. Reading it here would put the
         sample after the log read, which is the ordering that turns another
         process's append into a TRUNCATED report -- see :meth:`verify`.
+
+        WHEREVER THE LOG ENDS (AUD-298). The two were compared only where the
+        log ended at the witness's position. A history rewritten from its
+        first record and made one record longer was a witness "behind the
+        log", a note, and its verification was clean. A witness that lags is
+        still a record this log had: the log's record there has its hash, or
+        the log is another one. ``events`` are the records read. An anchored
+        read holds none before its anchor, and says of an older witness that
+        it was not compared.
         """
         if witness is None:
             return
@@ -1278,16 +1303,21 @@ class EventLog:
                 "the log "
                 f"ends at {head_seq}; {witness.seq - head_seq} record(s) "
                 "are missing")
-        elif witness.seq == head_seq and witness.head_hash != head_hash:
+            return
+        there = next((ev.hash for ev in reversed(events)
+                      if ev.seq == witness.seq), None)
+        if there is not None and there != witness.head_hash:
             problems.append(
                 f"FORKED: witness head {witness.head_hash[:12]} != "
-                "log head "
-                f"{head_hash[:12]} at the same seq")
+                f"log record {there[:12]} at the same seq ({witness.seq}); "
+                "this is not the history the witness recorded")
         elif witness.seq < head_seq:
             notes.append(
                 f"witness is behind the log ({witness.seq} < {head_seq}); "
                 "expected only if a crash occurred between append and "
-                "witness update")
+                "witness update" + ("" if there is not None else
+                                    ", and it is before what was read here, "
+                                    "so the two were not compared"))
 
     # ---- appending ----------------------------------------------------
     def anchor_at(self, seq: int, *,
@@ -1500,7 +1530,8 @@ class EventLog:
 
         head_seq = tail[-1][0].seq if tail else anchor.seq
         head_hash = tail[-1][0].hash if tail else anchor.head_hash
-        self._check_witness(head_seq, head_hash, witness, problems, notes)
+        self._check_witness([anchored, *(ev for ev, _, _ in tail)], head_seq,
+                            witness, problems, notes)
         admitted = self._security_gate(
             [ev for ev, _, _ in tail[:verified]], problems, whole=False)
 

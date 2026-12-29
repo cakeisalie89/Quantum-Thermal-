@@ -93,13 +93,7 @@ MANIFEST_DETACHED = OV.MANIFEST_DETACHED
 LEVELS = OV.LEVELS
 Refused = OV.Refused
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
-ATTESTS = ("origin: the bytes were signed by the exact workflow identity the "
-           "policy names", "integrity: no byte listed in SHA256SUMS changed "
-           "after signing")
 CONTRACT = ROOT / "docs" / "security" / "reproducibility_contract.json"
-DOES_NOT_ATTEST = ("scientific validity of any result",
-                   "that any computation is correct",
-                   "an SLSA build level: none is claimed")
 
 
 def _sha(b: bytes) -> str:
@@ -164,31 +158,11 @@ def sbom_problems(doc: dict, root: Path = ROOT) -> list:
 
 
 def provenance(subjects: dict, commit: str, policy: dict) -> dict:
+    """The provenance of a build in this environment, as the verifier
+    derives it again."""
     run = os.environ.get("GITHUB_RUN_ID", "local")
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "0")
-    return {
-        "_type": "https://in-toto.io/Statement/v1",
-        "subject": [{"name": n, "digest": {"sha256": d}}
-                    for n, d in sorted(subjects.items())],
-        "predicateType": "https://slsa.dev/provenance/v1",
-        "predicate": {
-            "buildDefinition": {
-                "buildType": "https://github.com/cakeisalie89/Quantum-Thermal-"
-                             "/supply-chain/v1",
-                "externalParameters": {
-                    "repository": policy["source_repository"],
-                    "workflow": policy["workflow_path"],
-                    "ref": policy["ref"]},
-                "resolvedDependencies": [{
-                    "uri": f"git+{policy['source_repository']}@"
-                           f"{policy['ref']}",
-                    "digest": {"gitCommit": commit}}]},
-            "runDetails": {
-                "builder": {"id": f"github-actions://"
-                                  f"{policy['source_repository'][19:]}/"
-                                  f"{policy['workflow_path']}@"
-                                  f"{policy['ref']}"},
-                "metadata": {"invocationId": f"{run}/{attempt}"}}}}
+    return OV.provenance_from(subjects, commit, policy, f"{run}/{attempt}")
 
 
 def build(out: Path, *, allow_dirty: bool = False,
@@ -215,18 +189,13 @@ def build(out: Path, *, allow_dirty: bool = False,
                                     f"{commit}:{rel}"], cwd=ROOT,
                                    check=True, capture_output=True).stdout)
 
-    index = {"schema": "harness-release-candidate/1",
-             "source_commit": commit, "working_tree_dirty": dirty,
-             "files_in_source_zip": len(names),
-             "final_manifest_sha256": in_commit("final_manifest.json"),
-             "ro_crate_sha256": in_commit("ro-crate/ro-crate-metadata.json"),
-             "artifacts": {n: _sha((out / n).read_bytes()) for n in
-                           ("source.zip", "sbom.cdx.json",
-                            "provenance.intoto.json")},
-             "signature": {"signed_file": SIGNED, "bundle": BUNDLE,
-                           "attests": list(ATTESTS),
-                           "does_not_attest": list(DOES_NOT_ATTEST)},
-             "slsa_level_claimed": None}
+    index = OV.index_from(
+        commit, dirty=dirty, files=len(names),
+        manifest=in_commit("final_manifest.json"),
+        ro_crate=in_commit("ro-crate/ro-crate-metadata.json"),
+        artifacts={n: _sha((out / n).read_bytes()) for n in
+                   ("source.zip", "sbom.cdx.json",
+                    "provenance.intoto.json")})
     (out / "index.json").write_text(json.dumps(index, indent=1,
                                                sort_keys=True) + "\n",
                                     encoding="utf-8")

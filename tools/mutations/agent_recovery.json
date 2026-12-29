@@ -52,14 +52,14 @@
     {
       "name": "V7_recovery_never_asks_the_operating_system",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "            if liveness(ProcessIdentity.from_record(\n                    task.lease.holder_process)) is GONE:",
+      "find": "            if liveness(ProcessIdentity.from_record(\n                    task.lease.holder_process), self.log.lock_path) is GONE:",
       "replace": "            if False:",
       "rationale": "the sequence number is the only expiry again, so a crashed supervisor's task is stranded forever -- the gap this closes"
     },
     {
       "name": "V8_recovery_reclaims_a_live_lease",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "            if liveness(ProcessIdentity.from_record(\n                    task.lease.holder_process)) is GONE:",
+      "find": "            if liveness(ProcessIdentity.from_record(\n                    task.lease.holder_process), self.log.lock_path) is GONE:",
       "replace": "            if True:",
       "rationale": "every in-flight task is reclaimed regardless of who holds it, which is a second worker rather than a recovery"
     },
@@ -80,7 +80,7 @@
     {
       "name": "V12_the_lease_does_not_record_its_holders_process",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "                      holder_process=identify().to_record())",
+      "find": "                      holder_process=identify(\n                          held=presence(self.log.lock_path)).to_record())",
       "replace": "                      holder_process=None)",
       "rationale": "nothing later can ask whether the holder is still there, so recovery is back to a sequence number that stopped advancing"
     },
@@ -143,8 +143,8 @@
     {
       "name": "V16_a_holder_at_work_is_reclaimed",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "                    task.lease.holder_process)) is GONE:\n",
-      "replace": "                    task.lease.holder_process)) != \"UNKNOWN\":\n",
+      "find": "                    task.lease.holder_process), self.log.lock_path) is GONE:\n",
+      "replace": "                    task.lease.holder_process),\n                    self.log.lock_path) != \"UNKNOWN\":\n",
       "rationale": "AUD-219. recovery takes the task of a supervisor that is alive and running its tool"
     },
     {
@@ -167,6 +167,69 @@
       "find": "        if not asked or os.getppid() != supervisor:\n",
       "replace": "        if os.getppid() != supervisor:\n",
       "rationale": "AUD-219. where the kernel will not be asked, the tool runs as it did, and nothing says so"
+    },
+    {
+      "name": "V20_a_number_of_another_namespace_is_looked_up_here",
+      "path": "agent_substrate/hostid.py",
+      "find": "    if not namespace or recorded.pid_namespace != namespace:\n",
+      "replace": "    if not namespace:\n",
+      "rationale": "AUD-303. a worker in another container of the machine reads as gone, and its task goes to a second"
+    },
+    {
+      "name": "V21_a_record_that_names_no_namespace_is_this_ones",
+      "path": "agent_substrate/hostid.py",
+      "find": "    if not namespace or recorded.pid_namespace != namespace:\n",
+      "replace": "    if not namespace or recorded.pid_namespace not in (\"\", namespace):\n",
+      "rationale": "AUD-303. a number recorded before the namespace was is looked up here, whichever container it was written in"
+    },
+    {
+      "name": "V22_the_byte_is_not_asked",
+      "path": "agent_substrate/hostid.py",
+      "find": "        return _holds(recorded.held, lock_path)\n    now = start_ticks(recorded.pid)\n",
+      "replace": "        return UNKNOWN\n    now = start_ticks(recorded.pid)\n",
+      "rationale": "AUD-303. nobody outside its container can tell that a worker has ended, and its work waits for a lease that does not lapse"
+    },
+    {
+      "name": "V23_the_byte_is_asked_of_any_file",
+      "path": "agent_substrate/hostid.py",
+      "find": "        if (st.st_dev, st.st_ino) != (recorded.device, recorded.inode):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-303. a lock file made again holds nobody's bytes, and every worker reads as gone"
+    },
+    {
+      "name": "V24_the_byte_is_the_processs_lock",
+      "path": "agent_substrate/hostid.py",
+      "find": "                    _ask(fd, \"F_OFD_SETLK\", byte)\n",
+      "replace": "                    _ask(fd, \"F_SETLK\", byte)\n",
+      "rationale": "AUD-303. the kernel lets go of the byte when the log's writer closes its own descriptor, at the first append"
+    },
+    {
+      "name": "V25_a_forked_child_holds_its_parents_byte",
+      "path": "agent_substrate/hostid.py",
+      "find": "    os.register_at_fork(after_in_child=_forget_in_child)\n",
+      "replace": "    pass\n",
+      "rationale": "AUD-303. a child that outlives its parent holds the parent's byte, and names it as its own"
+    },
+    {
+      "name": "V26_the_lease_names_no_byte",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                      holder_process=identify(\n                          held=presence(self.log.lock_path)).to_record())",
+      "replace": "                      holder_process=identify().to_record())",
+      "rationale": "AUD-303. a lease names a number alone, which says nothing outside its container"
+    },
+    {
+      "name": "V27_recovery_does_not_say_which_file",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            if liveness(ProcessIdentity.from_record(\n                    task.lease.holder_process), self.log.lock_path) is GONE:",
+      "replace": "            if liveness(ProcessIdentity.from_record(\n                    task.lease.holder_process), None) is GONE:",
+      "rationale": "AUD-303. the byte is asked of no file, and a worker of another container that has ended is never found to have"
+    },
+    {
+      "name": "V28_a_held_byte_reads_as_free",
+      "path": "agent_substrate/hostid.py",
+      "find": "            == fcntl.F_UNLCK else ALIVE\n",
+      "replace": "            != fcntl.F_UNLCK else ALIVE\n",
+      "rationale": "AUD-303. a worker of another container reads as gone while it lives, and as alive once it has ended"
     }
   ]
 }

@@ -69,6 +69,16 @@ def _release_policy(tmp: Path, tc: Path, **over) -> Path:
     return out
 
 
+def _says_edited(out: Path, edited: bool) -> None:
+    """The candidate's word on whether its tree had been edited, whatever
+    this checkout's is while the suite runs."""
+    idx = json.loads((out / "index.json").read_text())
+    idx["working_tree_dirty"] = edited
+    (out / "index.json").write_text(json.dumps(idx))
+    (out / OV.SIGNED).write_text("".join(
+        f"{OV._sha((out / n).read_bytes())}  {n}\n" for n in OV.ARTIFACTS))
+
+
 def _placeholder_bundle(out: Path) -> None:
     """A signature bundle FILE, so verification reaches the signature
     step. Only an injected checker accepts it; Sigstore would not."""
@@ -91,6 +101,7 @@ def release_rc(tmp_path_factory):
     pol = _release_policy(tmp, tc)
     out = tmp / "rc"
     SC.build(out, allow_dirty=True, policy_path=pol)
+    _says_edited(out, False)
     _placeholder_bundle(out)
     return out, pol, tc
 
@@ -156,6 +167,23 @@ def test_control_the_gate_admits_a_release_against_an_external_policy(
     assert res["admitted"] is True
     assert res["levels"]["RELEASE_AUTHORIZED"]["status"] == OV.ESTABLISHED
     assert "INJECTED" in res["levels"]["RELEASE_AUTHORIZED"]["detail"]
+
+
+def test_a_candidate_whose_tree_was_edited_authorizes_no_release(
+        release_rc, tmp_path):
+    """AUD-316. The candidate says it of itself, nothing else can say it, and
+    it was admitted all the same."""
+    out, pol, tc = release_rc
+    c = tmp_path / "rc"
+    shutil.copytree(out, c)
+    _says_edited(c, True)
+    res = SC.admit(c, pol, mode="offline", trust_config=tc,
+                   signature_checker=_passes)
+    level = res["levels"]["RELEASE_AUTHORIZED"]
+    assert res["admitted"] is False
+    assert level["status"] == OV.NOT_ESTABLISHED
+    assert "had been edited" in level["detail"]
+    assert res["levels"]["SIGNER_TRUSTED"]["status"] == OV.ESTABLISHED
 
 
 def test_the_same_release_is_refused_when_the_signature_fails(release_rc):

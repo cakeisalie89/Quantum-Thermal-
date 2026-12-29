@@ -981,8 +981,10 @@ IO_LAYER = {
     # check because there is no caller-supplied path.
     "execution": "its own subprocess capture files",
     # /proc, for process identity. Not a workspace path and not something a
-    # capability could scope: it is the kernel answering about a pid.
-    "hostid": "/proc, for process identity",
+    # capability could scope: it is the kernel answering about a pid. And the
+    # log's lock file, which has nothing in it: a byte of it is held or not
+    # (AUD-303).
+    "hostid": "/proc and the log's lock file, for process identity",
     # The package's OWN source files, located from sys.modules and the
     # package directory, never from a caller-supplied path: a reducer's
     # identity is a digest of the code that folds events (D-2026-71).

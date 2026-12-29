@@ -72,19 +72,19 @@
   {
    "id": "REL-3",
    "capability": "reproducibility contract: which release bytes are identical across builds",
-   "status": "HOSTED_TESTED",
+   "status": "IMPLEMENTED",
    "tests": [
     "tests/test_release_reproducibility.py"
    ],
    "mutation_specs": [],
    "ledger": "D-2026-145",
-   "note": "hosted at the commit named; what ran is in hosted.what",
+   "note": "Was hosted at the commit hosted_before names; what ran is in hosted_before.what. Returned to IMPLEMENTED by the PR #17 audit's seventy-eighth pass (AUD-316): tools/supply_chain.py changed, so the hosted runs at 40440ce, kept as hosted_before, no longer describe it. Re-attached by tools/readiness.py attach once hosted CI has run the commit that changed it.",
    "implementation": [
     "tools/supply_chain.py",
     "docs/security/reproducibility_contract.json",
     ".github/workflows/supply-chain.yml"
    ],
-   "hosted": {
+   "hosted_before": {
     "commit": "40440ced49c5e47d201c0fd039fe5774c2f4443f",
     "runs": [
      "39092564444",

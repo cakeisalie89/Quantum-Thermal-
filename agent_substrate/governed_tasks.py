@@ -132,7 +132,7 @@ from .safeio import ReadRoot, SafeIOError, SourceChanged, make_beneath
 from .separate_verify import verify_in_separate_process
 from .policy import (Effect, PolicyDocument, PolicyRequest, PolicyStore,
                      document, rule)
-from .hostid import (GONE, ProcessIdentity, identify,
+from .hostid import (GONE, ProcessIdentity, identify, pid_namespace, presence,
                      liveness)
 from .idempotency import (IdempotencyConflict, IdempotencyLedger,
                           request_identity)
@@ -1289,7 +1289,10 @@ class GovernedTasks:
                       # operating system about it rather than guessing from
                       # a sequence number that stopped advancing when this
                       # process died.
-                      holder_process=identify().to_record())
+                      # and the byte it holds from now until it ends, which
+                      # another namespace can ask about (AUD-303)
+                      holder_process=identify(
+                          held=presence(self.log.lock_path)).to_record())
         task = self._move(task, TaskState.LEASED, worker, TaskRole.WORKER,
                           lease=lease)
 
@@ -2187,7 +2190,7 @@ class GovernedTasks:
             # lapsed and never will, because the log stopped advancing when
             # its holder died. Ask the operating system instead.
             if liveness(ProcessIdentity.from_record(
-                    task.lease.holder_process)) is GONE:
+                    task.lease.holder_process), self.log.lock_path) is GONE:
                 stranded.append(task)
                 seen.add(task.task_id)
 
@@ -2203,7 +2206,9 @@ class GovernedTasks:
             elif lapsed:
                 basis = "it holds no lease record at all"
             else:
-                pid = proc.pid if proc else "?"
+                pid = str(proc.pid) if proc else "?"
+                if proc and proc.pid_namespace != pid_namespace():
+                    pid += f" of {proc.pid_namespace or 'no namespace'}"
                 basis = (
                     f"the process that took it (pid {pid}) no longer exists "
                     "on this boot, so the sequence-number expiry it was "

@@ -238,6 +238,12 @@ def main() -> int:
         return 3
 
     path = Path(args.log)
+    if not path.is_file():
+        # a history with no records has no anomalies, and one that is not
+        # there is not a history with no records (AUD-279)
+        print(json.dumps({
+            "ok": False, "reason": f"there is no log at {path}"}))
+        return 2
     try:
         authenticator, roles = _roots(args)
         log = EventLog(path, authenticator=authenticator, roles=roles)

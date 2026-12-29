@@ -322,6 +322,98 @@ def test_an_unparseable_answer_is_not_a_verdict(log, monkeypatch):
     assert "not a verdict" in v.reason
 
 
+def _answers(monkeypatch, stdout: str, returncode: int = 0) -> None:
+    class _Proc:
+        stderr = ""
+
+    _Proc.stdout, _Proc.returncode = stdout, returncode
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _Proc())
+
+
+@pytest.mark.parametrize("answer, why", [
+    ('{"ok": "no", "head_seq": 2}', "while reporting ok='no'"),
+    ("null", "an unparseable verdict is not a verdict"),
+    ('["ok"]', "an unparseable verdict is not a verdict"),
+    ('{"ok": true, "head_seq": "2"}', "read the log through seq -1"),
+    ('{"ok": true, "head_seq": true}', "read the log through seq -1"),
+    ('{"ok": true, "head_seq": 1}', "read the log through seq 1, and was "
+                                    "asked about it through seq 2"),
+    ('{"ok": true}', "it has confirmed nothing of what it did not read"),
+])
+def test_an_answer_that_is_no_verdict_is_refused_and_does_not_raise(
+        log, monkeypatch, answer, why):
+    """AUD-279. A child that answers in another shape, or that read less than
+    the log held when it was asked, has confirmed nothing."""
+    _answers(monkeypatch, answer)
+    v = verify_in_separate_process(log.path, root=ROOT)
+    assert not v.ok and why in v.reason, v.reason
+
+
+def test_an_answer_about_every_record_there_was_is_taken(log, monkeypatch):
+    """CONTROL: the log may have grown since, and the child read more."""
+    for head in (2, 5):
+        _answers(monkeypatch, json.dumps({"ok": True, "head_seq": head,
+                                          "events_replayed": head + 1}))
+        v = verify_in_separate_process(log.path, root=ROOT)
+        assert v.ok and (v.head_seq, v.events_replayed) == (head, head + 1)
+
+
+def test_findings_that_are_no_list_are_not_read_as_one(log, monkeypatch):
+    _answers(monkeypatch, json.dumps({"ok": False, "findings": "broken"}),
+             EXIT_FINDINGS)
+    v = verify_in_separate_process(log.path, root=ROOT)
+    assert (v.ok, v.findings) == (False, ())
+
+
+def test_a_relative_path_is_the_callers(log, monkeypatch):
+    """AUD-279. The child stands in the repository's directory, and looked
+    there for the path as its caller wrote it. No log was there, a history
+    with no records has no anomalies, and the log was called clean."""
+    monkeypatch.chdir(log.path.parent)
+    v = verify_in_separate_process(log.path.name, root=ROOT)
+    assert v.ok and v.head_seq == 2, v
+    log.append(actor="mallory", action="record.transition", target="r0",
+               payload={"record_id": "r0", "src": "PROPOSED",
+                        "dst": "PROMOTED", "role": "PROMOTER",
+                        "evidence": {}})
+    v = verify_in_separate_process(log.path.name, root=ROOT)
+    assert not v.ok and v.exit_status == EXIT_FINDINGS, v
+
+
+def test_a_relative_root_and_interpreter_are_the_callers(
+        log, tmp_path, monkeypatch):
+    monkeypatch.chdir(ROOT.parent)
+    v = verify_in_separate_process(log.path, root=Path(ROOT.name))
+    assert v.ok, v
+    here = tmp_path / "python-here"
+    here.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    here.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    v = verify_in_separate_process(log.path, root=ROOT,
+                                   python="./python-here")
+    assert v.ok, v
+
+
+def test_a_log_that_is_not_there_is_refused(tmp_path):
+    """By the caller, and by the program whoever runs it."""
+    v = verify_in_separate_process(tmp_path / "none.jsonl", root=ROOT)
+    assert not v.ok and v.exit_status is None
+    assert "a history nobody found has not been verified" in v.reason
+    p = subprocess.run([sys.executable, str(VERIFIER),
+                        str(tmp_path / "none.jsonl")], capture_output=True,
+                       text=True, timeout=120)
+    assert p.returncode == EXIT_UNREADABLE
+    assert json.loads(p.stdout)["ok"] is False
+    assert "there is no log at" in json.loads(p.stdout)["reason"]
+
+
+def test_a_log_whose_last_line_is_no_record_is_the_childs_to_refuse(log):
+    with open(log.path, "ab") as fh:
+        fh.write(b"[1]\n")
+    v = verify_in_separate_process(log.path, root=ROOT)
+    assert not v.ok and v.exit_status in (EXIT_FINDINGS, EXIT_UNREADABLE), v
+
+
 def test_exit_zero_with_ok_false_is_refused(log, monkeypatch):
     """A status and a verdict that disagree are not evidence."""
     class _Proc:

@@ -145,6 +145,71 @@ def test_a_forked_head_is_detected(tmp_path):
                for p in log.verify(expected_head=forged).problems)
 
 
+def _written_again(log, n: int) -> None:
+    """Another history of ``n`` records in the log's file, every link of it
+    whole, and the head that was kept of the first left as it was."""
+    kept = log.head_path.read_bytes()
+    log.path.unlink()
+    log.head_path.unlink()
+    other = EventLog(log.path)
+    for i in range(n):
+        other.append(actor="mallory", action="record.create", target=f"m{i}",
+                     payload={"record_id": f"m{i}", "proposer": "mallory",
+                              "kind": "note"})
+    log.head_path.write_bytes(kept)
+
+
+@pytest.mark.parametrize("n", [3, 4, 7])
+def test_a_history_rewritten_and_made_longer_is_not_the_one_witnessed(
+        tmp_path, n):
+    """AUD-298. The kept head was compared with the log only where the log
+    ended at it. A history rewritten from its first record and made one
+    longer was a witness that lags, a note, and its verification clean."""
+    log = _log_with(tmp_path, n=3)
+    assert log.head().seq == 2
+    _written_again(log, n)
+    again = EventLog(log.path)
+    rep = again.verify()
+    assert not rep.ok
+    assert any(p.startswith("FORKED") and "(2)" in p for p in rep.problems), \
+        rep.problems
+    with pytest.raises(ChainBroken, match="FORKED"):
+        again.append(actor="a", action="record.create", target="x",
+                     payload={"record_id": "x", "proposer": "a"})
+    # and only the witness can say so
+    assert again.verify(use_witness=False).ok
+
+
+def test_a_witness_that_lags_is_a_note_where_the_record_is_its_own(tmp_path):
+    """CONTROL: what a crash between the append and the witness leaves."""
+    log = _log_with(tmp_path, n=3)
+    kept = log.head_path.read_bytes()
+    log.append(actor="a", action="record.create", target="late",
+               payload={"record_id": "late", "proposer": "a"})
+    log.head_path.write_bytes(kept)
+    rep = EventLog(log.path).verify()
+    assert rep.ok, rep.problems
+    assert any("behind the log (2 < 3)" in n and "not compared" not in n
+               for n in rep.notes), rep.notes
+
+
+def test_an_anchored_read_compares_the_witness_where_it_read(tmp_path):
+    """From the anchor on it asks what the whole read asks, and of a witness
+    older than its anchor it says that it did not."""
+    log = _log_with(tmp_path, n=5)
+    kept = log.head()
+    lagging = ChainState(seq=3, head_hash="c" * 64)
+    log._write_head(lagging)
+    for seq in (1, 2, 3):
+        rep = EventLog(log.path).verify_from(log.anchor_at(seq))
+        assert any(p.startswith("FORKED") for p in rep.problems), (seq, rep)
+    rep = EventLog(log.path).verify_from(log.anchor_at(4))
+    assert rep.ok and any("not compared" in n for n in rep.notes), rep
+    log._write_head(kept)
+    rep = EventLog(log.path).verify_from(log.anchor_at(4))
+    assert rep.ok and not rep.notes, rep
+
+
 def test_unhashed_extra_fields_are_refused(tmp_path):
     """An extra field is not covered by the hash, so it is unverified content."""
     log = _log_with(tmp_path, n=1)
@@ -858,9 +923,9 @@ def test_state_survives_a_crash_between_append_and_witness_update(tmp_path):
     """Simulates dying after the durable append but before the head write."""
     s = _store(tmp_path)
     _promote(s, "r1")
-    stale_witness = json.loads(s.log.head_path.read_text())
-    stale_witness["seq"] -= 1
-    s.log.head_path.write_text(json.dumps(stale_witness))
+    # the head as it stood one record earlier: that record's own hash
+    before = s.log.read_verified()[1][-2]
+    s.log._write_head(ChainState(seq=before.seq, head_hash=before.hash))
     rep = s.log.verify()
     assert rep.ok, rep.problems           # a lagging witness is not corruption
     assert any("witness is behind" in n for n in rep.notes)

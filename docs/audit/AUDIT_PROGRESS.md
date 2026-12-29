@@ -15308,3 +15308,108 @@ measured first by a probe on the code as it was, and each probe is a test now.
   failures were kept have not been compared with what fails.
 - container-verify stays red at the sixty-ninth pass's commit and at the
   seventy-fourth's until the owner runs it again.
+
+### Stage 5, seventy-eighth pass: verifiers that answered for what they had not read, and a worker that was still there (AUD-279, AUD-298, AUD-303, AUD-316 and AUD-317)
+
+A pass of sixty-eight findings, AUD-268 to AUD-335, was finished here on 24
+December and never committed. The container it was in was replaced before its
+gates were read, and nothing of it had been pushed. Its account of each
+finding outlived it. The code, the tests and the mutations are written again
+from that account, the P1 findings first, under the numbers it gave them, and
+each part is pushed when it is done. This is the first part: five P1. What is
+said here of the code before was measured again at ddc4b71.
+
+Hosted CI at ddc4b71, the seventy-seventh pass's commit: all 44 check runs
+completed and passed by 16:45 on 23 December, read at 19:19, each of its eight
+workflow runs on its first attempt, so Gate I is met there.
+
+**AUD-279, fixed (P1).** The verifier that reads a history again in a process
+of its own was handed the log's path as the caller wrote it, and works in the
+repository's directory. A relative path was read from there, where no log was,
+and a history that is not there has no anomalies: the answer was that the log
+is clean. Every path is whole now, a log that is not there is refused, and a
+child that read less than it was asked about has confirmed nothing. An answer
+of another shape, an ok with the word no in it among them, is no answer.
+
+**AUD-298, fixed (P1).** A chain cannot say that it is whole, so its head is
+kept apart from it and compared with it. The two were compared only where the
+log ended at that head. A history rewritten from its first record and made one
+record longer was a head "behind the log", a note, and its verification was
+clean. The log's record at the head's place is compared now, wherever the log
+ends. A test of this suite had written such a head by hand, with the hash of
+another record, to stand for a crash; no crash leaves one.
+
+**AUD-303, fixed (P1).** A lease names the process that took it, and recovery
+asks the operating system whether it is there. Two containers of one machine
+have one boot id, and each its own process numbers. A supervisor in one did
+not find the other's number among its own processes, took that for its end,
+and gave a task whose worker was running to a second one. The namespace is
+recorded now, and a number of another one says nothing. What can be asked from
+any namespace is a lock: a supervisor holds one byte of the log's lock file
+while it lives, its lease names the byte, and the kernel lets go of it when
+the supervisor ends, however it ends.
+
+**AUD-316, fixed (P1).** The release verifier said that a candidate's SBOM is
+exactly what its locks name, and that its provenance names the policy's
+builder. It compared neither whole. A package under another hash, or a builder
+that was another workflow, was established. It derives the SBOM, the
+provenance and the index again now and compares each whole. Which run made the
+candidate, and whether its tree was edited, are the builder's word, and the
+report says so. A candidate that says its tree was edited authorizes no
+release. A test changes every value of the three documents, one at a time.
+
+**AUD-317, fixed (P1).** The consistency verifier asked the second reader
+about records and results, and not about tasks or any other ledger. A history
+with evidence that a stranger had captured was consistent, and one that a
+ledger refuses to load ended the verifier in a traceback. All of the reader's
+replays are asked now, the live task ledger is compared with it as the store
+is, and a refusal is a finding.
+
+**Before the tests.** The ten test files this pass changes, as it ends with
+them, were run on the code as it stood at ddc4b71, on 29 December from 08:28
+to 08:29 UTC. They failed 64 and passed 509. Of the failures, 18 are of tests
+that use a name which this pass adds, and say nothing of the code before. The
+other 46 show its defects:
+
+- 11 for a log that nobody read, or an answer that is none (AUD-279), and one
+  for the roots beside it
+- 4 for a history rewritten and made longer (AUD-298)
+- 4 for a worker of another namespace (AUD-303)
+- 19 for what a release's documents say besides (AUD-316)
+- 7 for ledgers that nobody asked (AUD-317)
+
+**Mutation runs.** Each of the 47 mutations that this pass adds, moves to a
+changed line or gives another reason was run on its code on 29 December, from
+08:19 to 08:28 UTC, and those that the corrections named below could touch
+again from 08:51 to 08:54, by the repository's own matrix, four at a time, in
+checkouts of one tree each. All were killed. Two had survived at first. One
+had a relative interpreter looked for where the child stands: its test's
+interpreter was relative only where the environment lies beside the
+repository, and is a file of its own now. The other left out a step that said
+once what two replays say alike. No two say anything alike, so the step is
+gone, and the mutation with it. The rest of the repository's mutations are run
+by the hosted shards, whole, on this commit.
+
+**Readiness.** REL-3 goes back from HOSTED_TESTED to IMPLEMENTED, because
+tools/supply_chain.py changed. The runs it stood on are kept in its row, and
+evidence is attached again only from a hosted run of the code as it is now. No
+row is HOSTED_TESTED until then. The control that holds such a row's digest to
+its commit had nothing left to read, and reads what every row keeps of an
+earlier run as well now.
+
+**What the whole suite found.** On this pass's first tree it failed seven
+tests, in five files that the pass had not touched. The record of a held byte
+had no fuzz target. Two tests that read the package's imports could not read a
+`global` statement in it. The substrate's table of mutations still gave the
+former number, and the control above had nothing to read. Each is put right in
+this commit, and the suite was run whole again on the tree of it.
+
+**What is not established.**
+
+- Sixty-three of the sixty-eight are not in this commit. Among them are nine
+  P1: AUD-308, AUD-309, AUD-312, AUD-313, AUD-314, AUD-320, AUD-321, AUD-329
+  and AUD-330. The code here still has each of those defects.
+- The containers of AUD-303's tests are process namespaces on one host. No
+  container runtime was run.
+- The head that AUD-298 compares lies beside the log. Whoever can rewrite one
+  can rewrite the other, and the witnesses are for that.

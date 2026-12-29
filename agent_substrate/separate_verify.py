@@ -25,14 +25,23 @@ THE RULES THIS MODULE KEEPS
   re-derive anything; if it did, the separation would be decorative.
 * **Bounded.** A verifier that hangs is a verifier that never says no, so it
   runs under a wall clock and a timeout is a failure like any other.
+* **It read what it was asked about (AUD-279).** The child works in the
+  repository's directory, and was handed the log's path as the caller wrote
+  it: a relative one was looked for there, was not there, and a history with
+  no records has no anomalies. Every path is whole, a log that is not there is
+  refused, and a child that read fewer records than the log held when it was
+  asked has confirmed nothing.
 """
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .events import last_position
 
 #: Wall-clock bound for one verification. Generous, because a long log is
 #: legitimately slow, and finite, because a hang must not read as success.
@@ -108,14 +117,24 @@ def verify_in_separate_process(
     """
     root = (Path(root) if root is not None
             else Path(__file__).resolve().parent.parent)
-    script = root / "tools" / "independent_verify.py"
+    # Whole paths, from where the caller stands: the child stands elsewhere.
+    log_path = Path(log_path).absolute()
+    script = root.absolute() / "tools" / "independent_verify.py"
+    if not log_path.is_file():
+        return SeparateVerification(
+            ok=False, exit_status=None,
+            reason=f"there is no log at {log_path}; a history nobody found "
+                   "has not been verified")
     if not script.is_file():
         return SeparateVerification(
             ok=False, exit_status=None,
             reason=f"the independent verifier is not at {script}; a verifier "
                    "that is missing has not agreed with anything")
+    if python is not None and os.sep in python:
+        python = str(Path(python).absolute())
+    asked = last_position(log_path)
     argv = [python or sys.executable, str(script), str(log_path),
-            "--root", str(root)]
+            "--root", str(root.absolute())]
     import tempfile
     roots_dir = tempfile.TemporaryDirectory(prefix="separate-roots-")
     try:
@@ -133,9 +152,9 @@ def verify_in_separate_process(
             json.dump(proof, held, sort_keys=True)
         argv += ["--proof", held.name]
         if evidence_root is not None:
-            argv += ["--evidence", str(evidence_root)]
+            argv += ["--evidence", str(Path(evidence_root).absolute())]
     try:
-        return _run(argv, root=root, timeout_s=timeout_s)
+        return _run(argv, root=root, timeout_s=timeout_s, asked=asked)
     finally:
         if held is not None:
             Path(held.name).unlink(missing_ok=True)
@@ -163,7 +182,8 @@ def _root_args(authenticator, roles, into: Path) -> list:
         doc = document()
         keys = into / "key-registry.json"
         keys.write_text(json.dumps(doc, sort_keys=True), encoding="utf-8")
-        argv += ["--attestations", str(att), "--key-registry", str(keys)]
+        argv += ["--attestations", str(Path(att).absolute()),
+                 "--key-registry", str(keys)]
         if any(str(k.get("key_id", "")).startswith("test:")
                for k in doc.get("keys") or () if isinstance(k, dict)):
             # a document holding a TEST key was built where test keys are
@@ -180,7 +200,14 @@ def _root_args(authenticator, roles, into: Path) -> list:
     return argv
 
 
-def _run(argv: list, *, root: Path, timeout_s: float) -> SeparateVerification:
+def _position(value) -> int | None:
+    """A log position, or None: a number of another kind is none."""
+    return value if isinstance(value, int) and not isinstance(value, bool) \
+        else None
+
+
+def _run(argv: list, *, root: Path, timeout_s: float,
+         asked: int | None = None) -> SeparateVerification:
     try:
         proc = subprocess.run(
             argv, capture_output=True, text=True, timeout=timeout_s,
@@ -201,6 +228,8 @@ def _run(argv: list, *, root: Path, timeout_s: float) -> SeparateVerification:
     try:
         doc = json.loads(proc.stdout or "")
     except (ValueError, RecursionError):
+        doc = None
+    if not isinstance(doc, dict):
         return SeparateVerification(
             ok=False, exit_status=proc.returncode,
             reason=(f"the independent verifier exited {proc.returncode} and "
@@ -208,17 +237,21 @@ def _run(argv: list, *, root: Path, timeout_s: float) -> SeparateVerification:
                     "not a verdict"),
             stderr_excerpt=err)
 
-    findings = tuple(doc.get("findings") or ())
+    said = doc.get("findings")
+    findings = tuple(said) if isinstance(said, list) else ()
+    through = _position(doc.get("head_seq"))
+    head = -1 if through is None else through
+    replayed = _position(doc.get("events_replayed")) or 0
     counts = {k: v for k, v in doc.items()
               if k in ("jobs", "capabilities", "services", "agents",
                        "memory", "records", "tasks")}
 
-    if proc.returncode == EXIT_CLEAN and doc.get("ok"):
+    short = asked is not None and head < asked
+    if proc.returncode == EXIT_CLEAN and doc.get("ok") is True and not short:
         return SeparateVerification(
             ok=True, exit_status=0,
             reason=str(doc.get("reason", "no anomalies")),
-            head_seq=int(doc.get("head_seq", -1)),
-            events_replayed=int(doc.get("events_replayed", 0)),
+            head_seq=head, events_replayed=replayed,
             counts=counts, stderr_excerpt=err)
 
     # EVERY other shape is a refusal. Spelled out one by one so the message
@@ -234,14 +267,18 @@ def _run(argv: list, *, root: Path, timeout_s: float) -> SeparateVerification:
         why = (f"the independent verifier's import guard fired: "
                f"{doc.get('reason')}. It reached for the implementation it "
                "exists to check, so its agreement would have meant nothing")
+    elif proc.returncode == EXIT_CLEAN and doc.get("ok") is not True:
+        why = ("the independent process exited 0 while reporting "
+               f"ok={doc.get('ok')!r}; a status and a verdict that disagree "
+               "are not evidence")
     elif proc.returncode == EXIT_CLEAN:
-        why = ("the independent process exited 0 while reporting ok=False; "
-               "a status and a verdict that disagree are not evidence")
+        why = (f"the independent process read the log through seq {head}, and "
+               f"was asked about it through seq {asked}; it has confirmed "
+               "nothing of what it did not read")
     else:
         why = (f"the independent verifier exited {proc.returncode}. A "
                "crashed verifier is not a pass")
     return SeparateVerification(
         ok=False, exit_status=proc.returncode, reason=why, findings=findings,
-        head_seq=int(doc.get("head_seq", -1)),
-        events_replayed=int(doc.get("events_replayed", 0)),
+        head_seq=head, events_replayed=replayed,
         counts=counts, stderr_excerpt=err)

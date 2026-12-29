@@ -18,7 +18,7 @@ else, it may not.
 A PID IS NOT AN IDENTITY
 
 Pids are reused, and a reused pid is a different program wearing a dead
-one's name. Four facts together are an identity strong enough to act on,
+one's name. Five facts together are an identity strong enough to act on,
 and each is cheap:
 
   boot id       from /proc/sys/kernel/random/boot_id. A machine that
@@ -34,6 +34,19 @@ and each is cheap:
                 later boot of THIS machine -- its earlier processes are all
                 gone -- or another machine, whose processes nothing here
                 can see. Only the machine id tells the two apart (AUD-030).
+  namespace     from /proc/self/ns/pid. Two containers of one machine have
+                one boot id and each its own process numbers. A supervisor
+                in one did not find the other's number among its own
+                processes, took that for its end, and gave a task whose
+                worker was running to a second one (AUD-303). A number of
+                another namespace says nothing here.
+
+WHAT CAN BE ASKED FROM ANY NAMESPACE
+
+A lock. A supervisor holds one byte of the log's lock file while it lives
+(:func:`presence`), and its lease names the byte. Whoever can open that file
+on this machine can ask whether the byte is held, and the kernel lets go of
+it when the supervisor ends, however it ends.
 
 THREE ANSWERS, NOT TWO
 
@@ -46,7 +59,15 @@ exact failure a lease exists to prevent.
 from __future__ import annotations
 
 import os
+import secrets
+import struct
+import threading
 from dataclasses import dataclass
+
+try:
+    import fcntl
+except ImportError:                 # pragma: no cover - non-POSIX platforms
+    fcntl = None                    # type: ignore[assignment]
 
 #: The process is running and is the same one that was recorded.
 ALIVE = "ALIVE"
@@ -56,6 +77,7 @@ GONE = "GONE"
 UNKNOWN = "UNKNOWN"
 
 _BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id"
+_PID_NAMESPACE_PATH = "/proc/self/ns/pid"
 _MACHINE_ID_PATHS = ("/etc/machine-id", "/var/lib/dbus/machine-id")
 
 
@@ -89,6 +111,130 @@ def machine_id() -> str:
         if found:
             return found
     return ""
+
+
+def pid_namespace() -> str:
+    """The namespace this process's numbers belong to, or '' when the
+    platform names none. Empty rather than invented, as :func:`boot_id`."""
+    try:
+        return os.readlink(_PID_NAMESPACE_PATH)
+    except OSError:
+        return ""
+
+
+@dataclass(frozen=True)
+class Presence:
+    """One byte of one file, held by a process for as long as it lives. The
+    file is named as the kernel names it: another one put in its place holds
+    nobody's bytes, and says nothing of who held one in the first."""
+
+    device: int
+    inode: int
+    byte: int
+
+    def to_record(self) -> dict:
+        return {"device": self.device, "inode": self.inode,
+                "byte": self.byte}
+
+    @classmethod
+    def from_record(cls, raw: object) -> "Presence | None":
+        if not isinstance(raw, dict):
+            return None
+        said = [v for v in map(raw.get, ("device", "inode", "byte"))
+                if isinstance(v, int) and not isinstance(v, bool)
+                and 0 <= v < 1 << 63]
+        return cls(*said) if len(said) == 3 else None
+
+
+#: The bytes held lie past anything a lock file has in it, which is nothing.
+_FIRST_BYTE = 1 << 40
+#: ``struct flock`` where a file offset has eight bytes: type, whence, start,
+#: length, pid.
+_FLOCK = struct.Struct("hhqqi4x")
+
+
+class _Held:
+    """The bytes this process holds, by the file each is of."""
+
+    def __init__(self) -> None:
+        self.files: dict = {}       # (device, inode) -> (fd, Presence)
+        self.guard = threading.Lock()
+
+
+_held = _Held()
+
+
+def _forget_in_child() -> None:
+    """A forked child holds no byte of its own, and lets go of its copy of
+    its parent's: the parent still has it."""
+    _held.guard = threading.Lock()
+    for fd, _ in _held.files.values():
+        os.close(fd)
+    _held.files.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_forget_in_child)
+
+
+def _ask(fd: int, command: str, byte: int) -> int:
+    """The lock ``command`` at ``byte`` of ``fd``, exclusive: the type of the
+    lock that answers. The lock is the open file's and not the process's
+    (``F_OFD_*``): a process's own lock ends when it closes any descriptor
+    of the file, as the log's writer does after every append."""
+    want = _FLOCK.pack(fcntl.F_WRLCK, os.SEEK_SET, byte, 1, 0)
+    return _FLOCK.unpack(fcntl.fcntl(fd, getattr(fcntl, command), want))[0]
+
+
+def presence(lock_path) -> Presence | None:
+    """Hold a byte of ``lock_path`` until this process ends, and say which.
+
+    One for each file, however often it is asked for. None where the platform
+    has no such lock or the file cannot be opened: the lease then names no
+    byte, and from another namespace nobody can tell what became of its
+    holder."""
+    if not hasattr(fcntl, "F_OFD_SETLK"):  # pragma: no cover - not Linux
+        return None
+    try:
+        fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError:
+        return None
+    st = os.fstat(fd)
+    key = (st.st_dev, st.st_ino)
+    with _held.guard:
+        if key not in _held.files:
+            for _ in range(16):
+                byte = _FIRST_BYTE + secrets.randbelow(_FIRST_BYTE)
+                try:
+                    _ask(fd, "F_OFD_SETLK", byte)
+                except OSError:
+                    continue
+                _held.files[key] = (fd, Presence(*key, byte))
+                return _held.files[key][1]
+        os.close(fd)
+        return _held.files[key][1] if key in _held.files else None
+
+
+def _holds(recorded: "Presence | None", lock_path) -> str:
+    """Whether the byte ``recorded`` is held in ``lock_path``: ALIVE, GONE,
+    or UNKNOWN where the file is another one than it was held in."""
+    if recorded is None or lock_path is None \
+            or not hasattr(fcntl, "F_OFD_GETLK"):
+        return UNKNOWN
+    try:
+        fd = os.open(str(lock_path), os.O_RDWR)
+    except OSError:
+        return UNKNOWN
+    try:
+        st = os.fstat(fd)
+        if (st.st_dev, st.st_ino) != (recorded.device, recorded.inode):
+            return UNKNOWN
+        return GONE if _ask(fd, "F_OFD_GETLK", recorded.byte) \
+            == fcntl.F_UNLCK else ALIVE
+    except OSError:
+        return UNKNOWN
+    finally:
+        os.close(fd)
 
 
 def parse_stat_start_ticks(raw: str) -> int | None:
@@ -146,12 +292,19 @@ class ProcessIdentity:
     #: The machine the boot belongs to. Empty when unavailable, and in every
     #: record written before AUD-030.
     machine_id: str = ""
+    #: The namespace the pid is a number of. Empty when unavailable, and in
+    #: every record written before AUD-303.
+    pid_namespace: str = ""
+    #: The byte it holds while it lives, when it holds one.
+    held: Presence | None = None
 
     def to_record(self) -> dict:
         return {"pid": self.pid, "pgid": self.pgid,
                 "host_boot_id": self.host_boot_id,
                 "start_ticks": self.start_ticks,
-                "machine_id": self.machine_id}
+                "machine_id": self.machine_id,
+                "pid_namespace": self.pid_namespace,
+                **({"held": self.held.to_record()} if self.held else {})}
 
     @classmethod
     def from_record(cls, raw: object) -> "ProcessIdentity | None":
@@ -166,11 +319,15 @@ class ProcessIdentity:
                    pgid=pgid if isinstance(pgid, int) else None,
                    host_boot_id=str(raw.get("host_boot_id") or ""),
                    start_ticks=ticks if isinstance(ticks, int) else None,
-                   machine_id=str(raw.get("machine_id") or ""))
+                   machine_id=str(raw.get("machine_id") or ""),
+                   pid_namespace=str(raw.get("pid_namespace") or ""),
+                   held=Presence.from_record(raw.get("held")))
 
 
-def identify(pid: int | None = None) -> ProcessIdentity:
-    """Identity of ``pid``, defaulting to this process."""
+def identify(pid: int | None = None, *,
+             held: Presence | None = None) -> ProcessIdentity:
+    """Identity of ``pid``, defaulting to this process; ``held`` is the byte
+    it holds, when it is one that holds one."""
     real = os.getpid() if pid is None else int(pid)
     try:
         pgid = os.getpgid(real)
@@ -178,16 +335,22 @@ def identify(pid: int | None = None) -> ProcessIdentity:
         pgid = None
     return ProcessIdentity(pid=real, pgid=pgid, host_boot_id=boot_id(),
                            start_ticks=start_ticks(real),
-                           machine_id=machine_id())
+                           machine_id=machine_id(),
+                           pid_namespace=pid_namespace(), held=held)
 
 
-def liveness(recorded: ProcessIdentity | None) -> str:
+def liveness(recorded: ProcessIdentity | None, lock_path=None) -> str:
     """ALIVE, GONE or UNKNOWN for a previously recorded process.
 
     The order of the checks is the argument. Boot comes first because a
     reboot invalidates every pid at once and needs no per-process lookup.
     Start time comes last because it is the only thing that separates
     "still running" from "that number belongs to somebody else now".
+
+    A number is looked up only where it is one of this process's own
+    namespace. Of a process of another one, or of one whose record cannot
+    say, the byte it holds in ``lock_path`` is asked, and where that says
+    nothing nothing is concluded (AUD-303).
     """
     if recorded is None:
         return UNKNOWN
@@ -206,6 +369,9 @@ def liveness(recorded: ProcessIdentity | None) -> str:
         if mine and recorded.machine_id == mine:
             return GONE
         return UNKNOWN
+    namespace = pid_namespace()
+    if not namespace or recorded.pid_namespace != namespace:
+        return _holds(recorded.held, lock_path)
     now = start_ticks(recorded.pid)
     if now is None:
         # No such pid on a boot we KNOW is the same one: the process ended.
@@ -214,5 +380,5 @@ def liveness(recorded: ProcessIdentity | None) -> str:
         # The pid exists, but the record cannot say it is the same process.
         # Refusing here costs a stalled recovery; guessing costs two
         # workers on one task.
-        return UNKNOWN
+        return _holds(recorded.held, lock_path)
     return ALIVE if now == recorded.start_ticks else GONE

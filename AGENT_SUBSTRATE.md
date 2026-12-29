@@ -37,7 +37,7 @@ rather than a web:
 | `canonical.py` | one byte representation, therefore one digest |
 | `projection.py` | which reducer produced a projection; a snapshot from other code is replayed, never restored |
 | `safeio.py` | confined reads: symlink-refusing, descriptor-relative, bound to an inode rather than a name |
-| `hostid.py` | whether a process that held a lease is still there: boot id, pid and start ticks |
+| `hostid.py` | whether a process that held a lease is still there: boot id, pid and start ticks in its own process namespace, and from any other a byte of the log's lock file that it holds while it lives |
 | `actions.py` | every durable action name, and which reducer owns it |
 | `result_rules.py` | what a `scientific_result` must show before its record is VERIFIED or PROMOTED -- the named, versioned admission policy `scientific_result.admission/2` (a history admitted under `/1` is decided under `/1`, never reread): a PASS from independent code about that exact bundle, every invariant holding, the check's own value and error for each output it compared (AUD-025), and ORIGIN: both documents captured by governed tasks before their verdicts, the check run by none of the proposer, the decider and the run's executor. Decided by the store on the live edge, again on replay and on snapshot restore (unreadable evidence: UNVERIFIABLE, never silently VERIFIED), and again by `reconstruct.py` in its own code |
 | `learned_rules.py` | no `learned_*` record becomes VERIFIED or PROMOTED (NF-1T): no admission policy for learned models exists, and every learned output is `LEARNED_PREDICTION`, `NON_AUTHORITATIVE`, `REQUIRES_EXTERNAL_VERIFICATION`. Refused by the store on the live edge before the append and again on replay; restated, not imported, by `reconstruct.py` |
@@ -166,12 +166,12 @@ specifications:
 | Versioned policy: rules that decide, and decisions that survive | `tools/mutations/agent_policy.json` | 34 |
 | Durable scheduling: readiness, ownership, retry, cancellation | `tools/mutations/agent_scheduler.json` | 81 |
 | Secrets: references that travel, values that do not | `tools/mutations/agent_secrets.json` | 63 |
-| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 71 |
+| Agent substrate: state machine, log, projection, invalidation, reconstruction | `tools/mutations/agent_substrate.json` | 74 |
 | Durable task lifecycle and the governed production path | `tools/mutations/agent_tasks.json` | 40 |
 | The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
 | workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 21 |
 
-**853 mutations across these 16 matrices**, each count the number its
+**856 mutations across these 16 matrices**, each count the number its
 specification declares, as `tests/test_mutation_reach.py` holds. Other
 specifications mutate this layer too, and
 `.github/workflows/agent-substrate.yml` runs every specification in
@@ -1032,6 +1032,19 @@ pid is a different program wearing a dead one's name. Three facts together
 can: the **boot id** (a reboot invalidates every pid at once), the **pid**,
 and the process's **start time in clock ticks** (reuse gives a different
 one).
+
+They are facts of one process namespace. Two containers of a machine have one
+boot id and each its own numbers, and a supervisor in one did not find the
+other's number among its own processes, took that for its end, and gave a
+task whose worker was running to a second one (AUD-303). The lease names the
+**namespace** now, and a number is looked up only in its own. What can be
+asked from any namespace of the machine is a lock: a supervisor holds one
+**byte** of the log's lock file from its first lease until it ends, the lease
+names the byte, and the kernel lets go of it however the supervisor ends. The
+lock is the open file's and not the process's, because the log's writer opens
+and closes that file at every append, which would end the other kind. A lease
+written before names no namespace: it is reclaimed when it lapses, and not on
+its holder's end.
 
 `liveness()` returns `ALIVE`, `GONE` or `UNKNOWN`, and the third is
 load-bearing. A record from another host, or a kernel that does not publish
