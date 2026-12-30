@@ -227,6 +227,141 @@ def test_a_compensation_runs_when_a_person_answered_COMPENSATE(
     assert recs[0].payload["compensated_tool"] == "stage10.emit_artifact"
 
 
+# ---- who runs one (AUD-342) ------------------------------------------------
+UNDO, MAIN = "stage10.revoke_artifact", "stage10.emit_artifact"
+
+
+def _granted(**also):
+    """A registry for the task's three parties, and for ``also``: who may run
+    which tool."""
+    from agent_substrate import roles as R
+    from agent_substrate.governed_tasks import (
+        POLICY_ID, SUBMITTER_ID, VERIFIER_ID, WORKER_ID)
+    rows = [("owner", R.POLICY_OWNER, f"policy:{POLICY_ID}"),
+            (SUBMITTER_ID, R.PROPOSER, f"tool:{MAIN}"),
+            (WORKER_ID, R.EXECUTOR, f"tool:{MAIN}"),
+            (VERIFIER_ID, R.VERIFIER, f"tool:{MAIN}")] + [
+        (who, R.EXECUTOR, f"tool:{tool}") for who, tool in also.items()]
+    return R.RoleRegistry([
+        R.RoleGrant(f"g{i}", who, role, (scope,), valid_from_seq=0)
+        for i, (who, role, scope) in enumerate(rows)])
+
+
+def _answered(gov, monkeypatch):
+    run = _timed_out_run(gov, monkeypatch)
+    gov.agents.answer(escalation_id=run.escalation_id, answered_by=_human(gov),
+                      answer="COMPENSATE", reason="the record was published")
+    return run
+
+
+def _under(gov, roles):
+    """The same history, opened by a supervisor that is given ``roles``."""
+    g = GovernedTasks(root=ROOT, log=EventLog(gov.log.path),
+                      evidence=gov.evidence, roles=roles)
+    _external_with_undo(g)
+    return g
+
+
+def _forged_undo(gov, run, actor):
+    esc = gov.agents.escalation(run.escalation_id)
+    gov.log.append(
+        actor=actor, action="task.compensation.authorize",
+        target=run.task_id, payload={
+            "task_id": run.task_id,
+            "authorized_by_escalation": run.escalation_id,
+            "answered_by": esc.answered_by, "compensated_tool": MAIN,
+            "compensating_tool": UNDO,
+            "contract_digest": gov.registry.get(UNDO).digest()})
+
+
+def _second_reader(log, roles=None):
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    return reconstruct_subsystems(log, roles=roles)
+
+
+def test_an_undo_is_run_by_whom_the_registry_grants_the_tool_that_undoes(
+        gov, monkeypatch):
+    """An undo is an external action. Under a registry that granted nobody
+    the tool that undoes, whoever asked ran it on a person's answer. The
+    party that ran the task holds the task's tool, which is another."""
+    from agent_substrate import roles as R
+    from agent_substrate.governed_tasks import WORKER_ID
+    run = _answered(gov, monkeypatch)
+    roles = _granted(undoer=UNDO)
+    g = _under(gov, roles)
+    head, ran = g._head_seq(), []
+    with monkeypatch.context() as m:
+        m.setattr(type(g.executor), "run", lambda self, **kw: ran.append(kw))
+        for who, kind in (("mallory", R.NOT_GRANTED), ("system", R.NOT_GRANTED),
+                          (WORKER_ID, R.OUT_OF_SCOPE)):
+            with pytest.raises(R.RoleRefused) as refused:
+                g.compensate(task_id=run.task_id, actor=who,
+                             escalation_id=run.escalation_id)
+            assert refused.value.kind == kind and UNDO in str(refused.value)
+    assert (ran, g._head_seq()) == ([], head), "an undo refused is not begun"
+    out = g.compensate(task_id=run.task_id, actor="undoer",
+                       escalation_id=run.escalation_id)
+    assert out["tool_id"] == UNDO
+    comp = _under(gov, roles).projection().compensations[run.escalation_id]
+    assert comp["by"] == "undoer" and comp["ran_seq"] is not None
+    assert not [a for a in _second_reader(gov.log, roles).anomalies
+                if "undo" in a or "EXECUTOR" in a]
+
+
+@pytest.mark.parametrize("who, kind", [
+    ("mallory", "NOT_GRANTED"), ("stage10-worker", "OUT_OF_SCOPE")])
+def test_an_undo_that_nobody_granted_is_in_no_replay(gov, monkeypatch, who,
+                                                     kind):
+    from agent_substrate.tasks import TaskTransitionError
+    run = _answered(gov, monkeypatch)
+    _forged_undo(gov, run, who)
+    at, roles = gov._head_seq(), _granted(undoer=UNDO)
+    with pytest.raises(TaskTransitionError,
+                       match=f"seq {at}: the undo of .* is run by '{who}': "
+                             f"{kind}"):
+        _under(gov, roles).projection()
+    second = _second_reader(gov.log, roles)
+    assert run.escalation_id not in second.compensation_authorizations
+    assert any(f"{who!r} acts as EXECUTOR over 'tool:{UNDO}': {kind}" in a
+               for a in second.anomalies), second.anomalies
+    # without a registry the name is only a name, and both take it
+    assert gov.projection().compensations[run.escalation_id]["by"] == who
+    assert run.escalation_id in \
+        _second_reader(gov.log).compensation_authorizations
+
+
+@pytest.mark.parametrize("case, why", [
+    ("registered to verify", "registered "), ("had left", "had left at seq ")])
+def test_an_undo_is_run_by_a_party_that_is_here_to_run_tools(
+        gov, monkeypatch, case, why):
+    from agent_substrate.audit import AuditIndex
+    from agent_substrate.tasks import TaskTransitionError
+    run = _answered(gov, monkeypatch)
+    role = AgentRole.VERIFIER if "verify" in case else AgentRole.EXECUTOR
+    gov.agents.register(identity(agent_id="h", instance_id="helper",
+                                 kind=PrincipalKind.AGENT, roles={role}),
+                        by="system")
+    if case == "had left":
+        gov.agents.retire("helper", by="system", reason="gone")
+    head = gov._head_seq()
+    with pytest.raises(AgentError, match=f"not run by 'helper', who .*{why}"):
+        gov.compensate(task_id=run.task_id, actor="helper",
+                       escalation_id=run.escalation_id)
+    assert gov._head_seq() == head
+    _forged_undo(gov, run, "helper")
+    with pytest.raises(TaskTransitionError,
+                       match=f"seq {head + 1}: the undo of .* is run by "
+                             f"'helper', who .*{why}"):
+        gov.projection()
+    second = _second_reader(gov.log)
+    assert run.escalation_id not in second.compensation_authorizations
+    assert any("is run by 'helper', who " in a and why in a
+               for a in second.anomalies), second.anomalies
+    gaps = AuditIndex.from_log(gov.log).explain_task(run.task_id).gaps
+    assert any(f"seq {head + 1}: task.compensation.authorize" in g
+               and why in g for g in gaps), gaps
+
+
 def test_a_compensation_will_not_run_on_an_unanswered_escalation(
         gov, monkeypatch):
     """THE rule. Running the undo automatically would perform an external

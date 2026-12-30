@@ -43,7 +43,8 @@ follows that position, and says so.
 SCOPE. Each grant ranges over values in a namespace:
 
 - ``kind:<record kind>`` for proposing, verifying and promoting a record;
-- ``tool:<tool id>`` for a governed task's parties;
+- ``tool:<tool id>`` for a governed task's parties, and for whoever runs the
+  tool that undoes one;
 - ``budget:<budget id>`` for the EXECUTOR that spends an inference budget;
 - ``objective:<objective id>`` for the EXECUTOR that runs a research objective
   and records what became of it;
@@ -64,6 +65,13 @@ Only PROPOSER, EXECUTOR, VERIFIER and PROMOTER may be delegated. The issuing
 roles, policy ownership, human approval and release authority are the
 root's to give. A delegation holds only while its parent holds, and its
 delegator revokes it in the log (``role.revoke``) from that position on.
+
+REGISTRATION. The agent directory says what a party is registered to do,
+which agent it is a run of, and that it has left. Under a registry that
+confers nothing, and it takes nothing away. Of a party that the registry
+names (:meth:`RoleView.names`) only the party itself, an active human or the
+bootstrap says any of it. The first word on a name binds, and anybody could
+have shut a granted party out with it (AUD-345).
 
 WHAT IS PENDING, AND EXTERNAL. No production registry exists here, and none
 is invented. :func:`production_role_registry` refuses until a deployment
@@ -560,6 +568,15 @@ class RoleView:
             if i == 0:
                 first = r
         raise RoleRefused(first[0], f"{what}{first[1]}")
+
+    def names(self, principal, seq: int) -> bool:
+        """Whether ``principal`` is somebody that this registry knows of at
+        ``seq``: a grant whose window had begun names it, or a delegation
+        made before. A grant that has ended since still does."""
+        return any(g.principal == principal and g.valid_from_seq <= seq
+                   for g in self.registry.grants()) or any(
+            d.principal == principal and d.seq < seq
+            for d in self.delegations.values())
 
     # ---- delegation, folded from the log --------------------------------
     def delegation_refusal(self, actor, p, seq: int) -> str | None:

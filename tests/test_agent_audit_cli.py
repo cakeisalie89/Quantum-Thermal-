@@ -32,13 +32,18 @@ if str(ROOT) not in sys.path:
 sys.path.insert(0, str(ROOT / "tools"))
 import audit_log as CLI  # noqa: E402
 
+from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.canonical import digest_bytes  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
+from agent_substrate.audit import one_line  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
     ACT_TASK_TRANSITION, SUBMITTER_ID, VERIFIER_ID, WORKER_ID,
     GovernedTasks,
 )
+
+from agent_substrate.store import (  # noqa: E402
+    ACT_CREATE, ACT_TRANSITION, AuthorityStore)
 
 WS = "verification/stage10/_pytest_auditcli"
 
@@ -194,6 +199,29 @@ def test_the_replay_reports_what_it_refused(forged, capsys):
     assert "0 verified" in out
 
 
+def test_an_admission_nobody_could_decide_is_a_finding(tmp_path, capsys):
+    """A scientific result that the log walked into VERIFIED, and no store to
+    read what it cites. The replay leaves it where the log put it and decides
+    nothing: a command that succeeded would have it taken for admitted."""
+    log = EventLog(tmp_path / "log.jsonl")
+    store = AuthorityStore(log).load()
+    store.create(record_id="r1", kind="scientific_result", proposer="ann",
+                 evidence={"result_bundle": digest_bytes(b"a bundle")})
+    store.transition(record_id="r1", dst=State.UNDER_REVIEW, actor="bob",
+                     role=Role.VERIFIER)
+    # recorded around the store, which decides no admission without evidence
+    log.append(actor="bob", action=ACT_TRANSITION, target="r1", payload={
+        "record_id": "r1", "src": "UNDER_REVIEW", "dst": "VERIFIED",
+        "role": "VERIFIER", "stale_reason": None, "edge_reason": "",
+        "evidence": {"verification_report": digest_bytes(b"a report")},
+        "policy_id": None, "idempotency_key": None,
+        "admission_policy": "scientific_result.admission/1"})
+    assert _run(log.path, "replay") == CLI.FINDING
+    out = capsys.readouterr().out
+    assert "scientific admission: r1 UNVERIFIABLE" in out
+    assert "FINDING: seq 2: r1 -> VERIFIED: no evidence store was given" in out
+
+
 def test_explaining_the_forged_task_is_also_a_finding(forged, capsys):
     log, tid = forged
     assert _run(log.path, "explain", tid) == CLI.FINDING
@@ -314,3 +342,66 @@ def test_the_workflow_runs_the_auditor_over_the_governed_run():
              for ln in steps[0].splitlines()
              if ln.strip().startswith("uv run python tools/audit_log.py ")}
     assert asked == {"verify", "gaps", "replay", "decisions"}, asked
+
+
+# ---- AUD-349: what a name may do to a report ---------------------------------
+
+#: What a writer may call a record, and what each does to a page that shows it
+#: as it is: a line that no record says, a line taken back, a line that is read
+#: the other way round, and text that UTF-8 does not hold.
+NAMES = {
+    "a line of its own": "r1\nseq 99    bob                record.create"
+                         "          r9",
+    "a line taken back": "r1\x1b[1A\x1b[2K",
+    "read backwards": "r1\u202e",
+    "no text": "r1\ud800",
+}
+#: Every command, over the record of that name.
+ASKED = [["verify"], ["subjects"], ["actors"], ["gaps"],
+         ["explain", "NAME", "--kind", "record"], ["decisions", "--all"],
+         ["timeline"], ["replay"]]
+
+
+def _named(tmp_path, name):
+    """A record of that name, by a party of that name, and one that cannot
+    be explained whole, whose anomaly names it."""
+    log = EventLog(tmp_path / "named.jsonl")
+    AuthorityStore(log, evidence=EvidenceStore(
+        tmp_path / "evidence")).load().create(
+            record_id=name, kind="claim", proposer=name)
+    log.append(actor=name, action=ACT_CREATE, target=name,
+               payload={"record_id": name})
+    return log
+
+
+@pytest.mark.parametrize("name", NAMES.values(), ids=list(NAMES))
+@pytest.mark.parametrize("argv", ASKED, ids=[a[0] for a in ASKED])
+def test_a_name_in_the_log_writes_no_line_of_the_report(tmp_path, capsys,
+                                                       name, argv):
+    log = _named(tmp_path, name)
+    argv = [name if a == "NAME" else a for a in argv]
+    assert CLI.main([str(log.path), *argv]) in (CLI.OK, CLI.FINDING)
+    said = capsys.readouterr().out
+    assert said.endswith("\n")
+    lines = said[:-1].split("\n")
+    assert all(line.isprintable() for line in lines), said
+    assert not [x for x in lines if x.startswith("seq 99")]
+    if argv[0] == "timeline":
+        assert [x.split()[:2] for x in lines] == [["seq", "0"], ["seq", "1"]]
+    if argv[0] in ("subjects", "actors"):
+        assert len(lines) == 1 and one_line(name) in lines[0]
+
+
+def test_control_the_report_shows_an_ordinary_name_as_it_is(tmp_path, capsys):
+    log = _named(tmp_path, "Zoë's record: 40 K")
+    assert CLI.main([str(log.path), "subjects"]) == CLI.OK
+    assert capsys.readouterr().out == "Zoë's record: 40 K\n"
+
+
+def test_an_explanation_gives_each_thing_it_says_one_line(tmp_path):
+    from agent_substrate.audit import AuditIndex
+    name = NAMES["a line of its own"]
+    e = AuditIndex.from_log(_named(tmp_path, name)).explain_record(name)
+    assert e.steps and e.gaps
+    # its subject, its steps, the word before its gaps, and its gaps
+    assert len(e.render().split("\n")) == 2 + len(e.steps) + len(e.gaps)

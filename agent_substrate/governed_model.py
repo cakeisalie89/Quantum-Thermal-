@@ -54,7 +54,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from .agents import AgentRole, PrincipalKind, identity, same_agent
+from .agents import (AgentRole, PrincipalKind, identity, no_judge, party,
+                     same_agent)
 from .authority import Role, State
 from .canonical import canonical_bytes, digest, json_object
 from .events import EventLog
@@ -67,7 +68,7 @@ from .result_rules import record_problems
 from .governed_tasks import (
     ACT_EVIDENCE, ACT_EXECUTION, ACT_TASK_TRANSITION, CAPTURER, POLICY_ID,
     SUBMITTER_ID, VERIFIER_ID, WORKER_ID, WORKSPACE_PREFIX, GovernedRun,
-    GovernedTasks, no_judge, party,
+    GovernedTasks,
 )
 from .store import AuthorityStore, UnknownRecord
 from .tasks import TaskState
@@ -536,7 +537,7 @@ class GovernedModelRuns:
                 self.gov.agents.register(
                     identity(agent_id=iid, instance_id=iid,
                              kind=PrincipalKind.AGENT, roles={role}),
-                    by="system")
+                    by=iid)
 
     def checkpoint(self, checkpoints, *, actor: str = "system"):
         """Checkpoint the authority projection: a cached verification

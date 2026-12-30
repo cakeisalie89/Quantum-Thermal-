@@ -48,13 +48,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import FrozenSet
+from typing import FrozenSet, NamedTuple
 
 from . import actions
 from .canonical import digest, is_digest
 from .events import (
     EventLogError, projection_fold, projection_load, require_extends,
 )
+from .roles import ACTIONS as ROLE_ACTIONS, RoleError, RoleView, enforced
 
 ACT_AGENT_REGISTER = "agent.register"
 ACT_AGENT_RETIRE = "agent.retire"
@@ -552,8 +553,13 @@ class AgentDirectory:
     not in the log did not participate, whatever it claims about itself.
     """
 
-    def __init__(self, log, *, notifier=None):
+    def __init__(self, log, *, notifier=None, roles=None):
         self.log = log
+        #: The role registry this directory is held to, if any: who a party
+        #: is that it names is not for anybody to say (AUD-345).
+        self.roles = enforced(log, roles)
+        self._role_view = (None if self.roles is None
+                           else RoleView(self.roles))
         self._identities: dict = {}
         self._messages: dict = {}
         self._claims: dict = {}
@@ -582,6 +588,7 @@ class AgentDirectory:
         self._messages = {}
         self._claims = {}
         self._escalations = {}
+        self._role_view = None if self.roles is None else RoleView(self.roles)
         self._at_seq = -1
         self._folded_through = -1
         self._folded_hash = None
@@ -646,6 +653,13 @@ class AgentDirectory:
         if commit and ev.seq > self._folded_through:
             self._folded_through, self._folded_hash = ev.seq, ev.hash
         p = ev.payload
+        if (commit and self._role_view is not None
+                and ev.action in ROLE_ACTIONS):
+            try:
+                self._role_view.fold(ev)
+            except RoleError as exc:
+                raise IdentityError(str(exc)) from exc
+            return False
         if ev.action == ACT_AGENT_REGISTER:
             rec = p.get("identity")
             if not isinstance(rec, dict):
@@ -1009,7 +1023,9 @@ class AgentDirectory:
         protecting against.
 
         A name this log never registered may admit an agent. One that it
-        registered and saw leave admits nobody (AUD-268).
+        registered and saw leave admits nobody (AUD-268). And under a role
+        registry a party that it names is admitted by
+        :meth:`_speaks_for` alone (AUD-345).
         """
         if by == BOOTSTRAP:
             return
@@ -1017,6 +1033,7 @@ class AgentDirectory:
         if registrar is not None:
             self._acting(by, f"register a {ident.kind.value} principal",
                          seq=seq)
+        self._speaks_for(by, ident.instance_id, "register", seq)
         if ident.kind is not PrincipalKind.HUMAN:
             return
         if registrar is None or registrar.kind is not PrincipalKind.HUMAN:
@@ -1074,6 +1091,7 @@ class AgentDirectory:
             self._acting(by, f"retire {instance_id!r}", seq=seq)
         actor_is_live_human = (actor is not None
                                and actor.kind is PrincipalKind.HUMAN)
+        self._speaks_for(by, instance_id, "retire", seq)
         if (target is not None and target.kind is PrincipalKind.HUMAN
                 and not actor_is_live_human):
             raise IdentityError(
@@ -1091,6 +1109,36 @@ class AgentDirectory:
             f"admitted by {getattr(target, 'registered_by', None)!r}. A "
             "principal is retired by whoever admitted it, by itself, or by "
             "an active human.")
+
+    def _speaks_for(self, by: str, who: str, what: str,
+                    seq: int | None) -> None:
+        """May ``by`` say who ``who`` is, or that it has left? Or raise.
+
+        Under a role registry the directory's word shuts a party out: whoever
+        submits, runs or judges is asked whether it is registered to, whose
+        run it is and whether it has left. The registry says from outside the
+        log who may act, and anybody could be the first to register a name
+        that it grants a role, for something else or as a run of another
+        agent, and have it leave. A party is registered once and leaves for
+        good, so that was the end of the grant (AUD-345). A party that the
+        registry names speaks for itself, and the bootstrap or an active
+        human speaks for it.
+
+        Asked of the record, where it stands: one of this directory's own is
+        put to :meth:`apply` before it is written.
+        """
+        if (seq is None or self._role_view is None or by == who
+                or not self._role_view.names(who, seq)):
+            return
+        actor = self._identities.get(by)
+        if actor is not None and actor.kind is PrincipalKind.HUMAN:
+            return                          # and active: _acting has asked
+        raise IdentityError(
+            f"seq {seq}: {by!r} may not {what} {who!r}, whom the role "
+            "registry names: who it is and that it has left is said by "
+            f"itself, by an active human or by the explicit {BOOTSTRAP!r} "
+            "bootstrap. Anybody else could take its grant away in one "
+            "record.")
 
     def register(self, ident: AgentIdentity, *, by: str) -> AgentIdentity:
         """Record a participating instance. See :meth:`_check_may_register`."""
@@ -1599,3 +1647,93 @@ def same_agent(directory: AgentDirectory, a: str, b: str) -> bool:
         # An unregistered party cannot be shown to be different, so it is
         # treated as the same. Fail closed.
         return True
+
+
+# ---- who a party of a record is, for whoever folds the directory's records
+
+class Party(NamedTuple):
+    """An instance as the directory registered it."""
+
+    agent: str
+    roles: tuple
+    since: int
+    left: int | None = None
+
+
+def introduced(ev, p: dict, parties: dict) -> None:
+    """Who each instance is, from the directory's own records, as the task
+    ledger and the authority store keep it. They are the directory's to
+    refuse: the first of each kind is what it holds."""
+    if ev.action == ACT_AGENT_REGISTER:
+        who = p.get("identity")
+        if isinstance(who, dict):
+            roles = who.get("roles")
+            parties.setdefault(str(who.get("instance_id")), Party(
+                str(who.get("agent_id")),
+                tuple(map(str, roles)) if isinstance(roles, list) else (),
+                ev.seq))
+        return
+    name = str(p.get("instance_id"))
+    if name in parties and parties[name].left is None:
+        parties[name] = parties[name]._replace(left=ev.seq)
+
+
+def party(parties: dict, who: str | None, at: int | None = None):
+    """The agent that ``who`` is a run of, as the directory had it before
+    ``at`` (None: now); ``who`` itself where nobody had registered it."""
+    was = parties.get(who)
+    return who if was is None or at is not None and was.since >= at \
+        else was.agent
+
+
+#: What a party registered for each role is registered to do.
+REGISTERED_TO = {"PROPOSER": "propose", "EXECUTOR": "execute",
+                 "VERIFIER": "verify"}
+
+
+def no_part(parties: dict, who: str, role: str | None,
+            at: int | None = None) -> str | None:
+    """Why ``who`` may not act in ``role``, or None (AUD-336): it had left, or
+    the directory has it registered for something else. The gate asks both of
+    whoever submits, runs and verifies a task before the run begins, and a
+    record is asked where it stands.
+
+    ``at`` is where: what the directory was told later says nothing of it.
+    Without one a party is asked about as it is known now, and that it has
+    left since takes nothing from what it did. ``role`` is None for an act
+    that the directory has no role for. A party that nobody registered is
+    taken for itself (AUD-277)."""
+    was = parties.get(who)
+    if was is None or at is not None and was.since >= at:
+        return None
+    if was.left is not None and at is not None and was.left < at:
+        return f"who had left at seq {was.left}"
+    if role is not None and role not in was.roles:
+        return (f"who is registered as {sorted(was.roles)}, not to "
+                f"{REGISTERED_TO[role]}")
+    return None
+
+
+def no_judge(parties: dict, who: str, made_by, at: int | None = None, *,
+             role: str | None = "VERIFIER") -> str | None:
+    """Why ``who`` may not judge what ``made_by`` made, or None (AUD-331).
+
+    The gate asks the directory before a run begins: whoever verifies is
+    registered to, has not left, and is no run of the agent that did the
+    work. The replays compared two names. An agent registered twice gave the
+    verdict on its own work, and so did one that had left.
+
+    ``at`` and ``role`` are :func:`no_part`'s: the verdict is asked about
+    where it stands, or as it stands now, and a promotion is an act that the
+    directory has no role for."""
+    if who in made_by:
+        return "whose own work it is"
+    why = no_part(parties, who, role, at)
+    if why is not None:
+        return why
+    its = party(parties, who, at)
+    for name in made_by:
+        if party(parties, name, at) == its:
+            return (f"another run of agent {its!r}, as is {name!r}, whose "
+                    "work it is")
+    return None

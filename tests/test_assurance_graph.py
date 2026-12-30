@@ -345,6 +345,23 @@ def test_a_claim_a_request_or_a_view_exposes_and_never_stales():
     assert gone["exposed"] == {"proposal:p1", "context:c1", "task:t9"}
 
 
+def test_a_context_s_source_is_bytes_only_where_it_is_a_digest():
+    """AUD-348. An item names its source as the caller likes. One of
+    sixty-four letters was taken for the digest of some bytes, and the graph
+    held bytes that no record names."""
+    path = "docs/" + "x" * 56 + ".md"
+    assert len(path) == 64
+    g = AG.build([_ev(0, "context.build", {
+        "manifest_digest": "c1", "manifest": {"task_id": "t1", "items": [
+            {"item_id": "named", "source": path},
+            {"item_id": "read", "source": B1},
+            {"item_id": "remembered", "source": "memory:m1"}]}})])
+    assert {(x.src, x.dst, x.note) for x in g.links} == {
+        (f"bytes:{B1}", "context:c1", "read"),
+        ("memory:m1", "context:c1", "remembered"),
+        ("context:c1", "task:t1", "shown to the task's run")}
+
+
 def test_what_came_of_an_exposed_context_is_exposed_too():
     """AUD-294. The context that showed it was reported, and neither the
     answer given on that context, nor the proposal it made, nor the task

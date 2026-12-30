@@ -12348,6 +12348,130 @@
    ]
   },
   {
+   "id": "AUD-341",
+   "title": "An agent registered twice took up, verified and promoted its own claim, if the claim was no scientific result",
+   "severity": "P2",
+   "subsystem": "the authority store",
+   "files": [
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "Party, introduced, party, no_part, no_judge"
+    },
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "AuthorityStore._apply, snapshot, _restore"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct: a create, a transition and a dependency"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex._record_gaps"
+    }
+   ],
+   "behavior": "A verdict on a claim is a second party's, and so is its promotion: the lifecycle asks it of the edges into UNDER_REVIEW, VERIFIED and PROMOTED.",
+   "invariant": "Who a second party is, is the directory's to say, for a record of any kind.",
+   "mechanism": "The store compared the actor's name with the proposer's. That two names are two runs of one agent, that a party had left, or that it is registered to do something else, was asked of a scientific result alone (AUD-331) and of a task (AUD-336).",
+   "reproduction": "tests/test_record_parties.py::test_the_store_writes_no_move_of_one_who_is_no_other_party and ::test_no_reader_takes_the_move_from_a_history, failing at 496dbe0",
+   "observed": "At 496dbe0 a claim whose verifier or promoter was another run of its proposer's agent was PROMOTED by the store, by the second reader and in its explanation. So was one whose parties had left before it was proposed, and one that a party registered to execute had proposed or verified.",
+   "expected": "The store writes none of these moves, no reader takes one from a history, and an explanation names it.",
+   "correction": "The store folds the directory's records, and asks of whoever proposes, moves and extends a record what the task ledger asks of a task's parties. The question is one function, in agents.py, for both. The second reader restates it, and the auditor asks it of every kind. A snapshot carries who each party is, so that a load from a checkpoint asks the same: its version is 6, and one of version 5 is replayed in full.",
+   "regression_tests": [
+    "tests/test_record_parties.py::test_the_store_writes_no_move_of_one_who_is_no_other_party",
+    "tests/test_record_parties.py::test_no_reader_takes_the_move_from_a_history",
+    "tests/test_record_parties.py::test_a_load_from_a_checkpoint_knows_who_each_party_is",
+    "tests/test_record_parties.py::test_one_that_had_left_says_nothing_of_what_a_record_rests_on",
+    "tests/test_record_parties.py::test_a_withdrawal_may_be_the_proposer_s_agent_s",
+    "tests/test_agent_checkpoint.py::test_a_malformed_snapshot_is_refused_rather_than_guessed_at"
+   ],
+   "residual_risk": "A party that nobody registered is taken for itself. The directory has no role for a promoter, so what one is registered to do is not asked. Two agents, or two keys, may be one person's: nothing in a log says so.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/record_parties.json: RP1 to RP26",
+    "tools/mutations/second_reader_rules.json: SR79, SR83 to SR85, SR92 and SR106, moved to the changed lines",
+    "tools/mutations/task_execution_phase.json: EP32 to EP34, moved to agents.py"
+   ]
+  },
+  {
+   "id": "AUD-342",
+   "title": "Under a role registry an undo, which is an external action, was run by whoever asked for it",
+   "severity": "P2",
+   "subsystem": "governed tasks under a role registry",
+   "files": [
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "GovernedTasks.compensate, and the fold of its authorization"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems: task.compensation.authorize"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex._party_gaps"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "governed_acts"
+    }
+   ],
+   "behavior": "Where a tool has an effect outside, a person may answer that it is to be undone, and the tool that undoes it is run on that answer.",
+   "invariant": "Whoever runs a tool is asked whether it may, whatever the run is for.",
+   "mechanism": "The answer was asked about: whose it is, of which task, and that it was given once. Whoever then ran the undo was not. The capability for it is minted to the caller, whoever that is.",
+   "reproduction": "tests/test_agent_compensation.py::test_an_undo_is_run_by_whom_the_registry_grants_the_tool_that_undoes, failing at 496dbe0",
+   "observed": "At 496dbe0, under a registry that granted nobody the tool that undoes, the undo ran for any name, and both readers took its record. So did one by a party that had left, and one by a party registered to verify.",
+   "expected": "It is refused before anything is written or run, and a history that holds such a record is refused by the task ledger, noted by the second reader, named by the auditor, and refused by the standalone verifier.",
+   "correction": "An undo is a run of the tool that undoes. Whoever runs it is asked what whoever runs a task is asked: it has not left, it is not registered for something else, and under a role registry it is an EXECUTOR of that tool, which is another than the task's own.",
+   "regression_tests": [
+    "tests/test_agent_compensation.py::test_an_undo_is_run_by_whom_the_registry_grants_the_tool_that_undoes",
+    "tests/test_agent_compensation.py::test_an_undo_that_nobody_granted_is_in_no_replay",
+    "tests/test_agent_compensation.py::test_an_undo_is_run_by_a_party_that_is_here_to_run_tools",
+    "tests/test_assurance_package.py::test_a_consistent_forgery_of_authority_is_refused"
+   ],
+   "residual_risk": "The outcome of an undo is recorded by whoever was authorized, and is not asked for the grant again: the action was taken, and a record that says so is worth more than its absence. Without a role registry a name is only a name. `system`, the default, is granted to nobody, so a deployment with a registry names who runs its undos.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_compensation.json: X19 to X30",
+    "tools/mutations/verify_assurance.json: VA285",
+    "tools/mutations/task_execution_phase.json: EP37, its anchor extended"
+   ]
+  },
+  {
+   "id": "AUD-343",
+   "title": "An explanation found a hole in a sound promotion: it asked the move for the report that the verdict had brought",
+   "severity": "P3",
+   "subsystem": "the auditor",
+   "files": [
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex._record_gaps"
+    }
+   ],
+   "behavior": "An explanation says which link of a record's history is missing, and calls itself complete where there is none.",
+   "invariant": "A gap that is reported is one.",
+   "mechanism": "The evidence that an edge requires was looked for in what the move itself brought. The gate looks for it in all that the record cites by then: a promotion needs the verdict's report, and the verdict had brought it.",
+   "reproduction": "tests/test_record_parties.py::test_three_parties_are_taken_by_every_reader, failing at 496dbe0",
+   "observed": "At 496dbe0 the explanation of a claim that three parties proposed, verified and promoted said that its promotion requires evidence which the record does not carry. A verdict given on a report that the record had before, which the gate refuses, was not named.",
+   "expected": "The first has no gap, and the second has one.",
+   "correction": "The auditor merges what each move brings into what the record cites, as the gate does, and asks the edge's evidence of that. What an edge asks to be brought fresh is asked, too.",
+   "regression_tests": [
+    "tests/test_record_parties.py::test_three_parties_are_taken_by_every_reader",
+    "tests/test_record_parties.py::test_what_a_party_did_before_it_left_stands",
+    "tests/test_record_parties.py::test_one_registered_later_was_nobodys_run_before",
+    "tests/test_record_parties.py::test_the_auditor_asks_for_all_that_a_record_cites_by_then"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/record_parties.json: RP27 and RP28",
+    "tools/mutations/agent_audit.json: A12, moved to the changed line"
+   ]
+  },
+  {
    "id": "AUD-344",
    "title": "A test failed by chance where Python's output is unbuffered",
    "severity": "P3",
@@ -12373,6 +12497,347 @@
    "resolution": "FIXED",
    "mutations": [
     "tools/mutations/agent_recovery.json: run whole again, as it was"
+   ]
+  },
+  {
+   "id": "AUD-345",
+   "title": "Under a role registry anybody could say first who a granted party is, or that it had left, and shut it out for good",
+   "severity": "P2",
+   "subsystem": "the directory of parties under a role registry",
+   "files": [
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "AgentDirectory._speaks_for, _check_may_register, _check_may_retire, and the fold of the delegations"
+    },
+    {
+     "path": "agent_substrate/roles.py",
+     "lines": "RoleView.names"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "GovernedTasks: the directory it opens, and the parties it registers"
+    },
+    {
+     "path": "agent_substrate/governed_model.py",
+     "lines": "GovernedModelRuns: the parties it registers"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_not_spoken_for"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "_level_authorization"
+    }
+   ],
+   "behavior": "The directory says what a party is registered to do, which agent it is a run of, and that it has left. A name is registered once. Every reader asks it about whoever judges, runs and submits.",
+   "invariant": "What a registry grants a party is not taken from it by the word of another that the registry does not know.",
+   "mechanism": "The registry was asked who may act, and the directory who a party is. Who may write in the directory was asked of no registry: the first to register a name says what it is, for good, and may have it leave.",
+   "reproduction": "tests/test_role_authority.py::test_the_runner_holds_its_directory_to_the_registry, failing at 496dbe0, and the same measured with the directory alone",
+   "observed": "At 496dbe0 a name that no grant names registered a party that the registry lets verify as one that runs tools, or registered it and had it leave. The store refused that party's verdicts from then on, and so would every reader. It could not be registered again.",
+   "expected": "The registration is refused before it is written, and a history that holds one is refused by the directory, noted by the second reader and refused by the standalone verifier.",
+   "correction": "Who a party is that the registry names, and that it has left, is said by itself, by an active human, or by the bootstrap that admits the first one. The registry names a party from where its first grant begins, and whoever a role is delegated to from there on. What was said of a name before that stands. A party that no grant names is anybody's to register, as before. The governed runner's own parties register themselves.",
+   "regression_tests": [
+    "tests/test_role_authority.py::test_nobody_else_says_who_a_granted_party_is",
+    "tests/test_assurance_package.py::test_a_consistent_forgery_of_authority_is_refused",
+    "tests/test_assurance_package_places.py::test_every_place_is_read_or_said_not_to_be",
+    "tests/test_role_authority.py::test_control_a_granted_party_is_spoken_for_by_itself_or_a_person",
+    "tests/test_role_authority.py::test_a_party_is_spoken_for_from_where_its_grant_begins",
+    "tests/test_role_authority.py::test_a_party_is_spoken_for_from_where_a_role_is_delegated_to_it",
+    "tests/test_role_authority.py::test_a_delegation_nobody_may_make_names_nobody_to_the_directory",
+    "tests/test_role_authority.py::test_the_runner_holds_its_directory_to_the_registry"
+   ],
+   "residual_risk": "What a party says of itself is taken: two instances of one agent that register as two agents are two. The store and the task ledger fold the directory's records for the questions they ask, and leave it to the directory to refuse a history that holds such a one. Without a role registry the first word on any name still stands.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/role_authority.json: RF48 to RF71",
+    "tools/mutations/verify_assurance.json: VA286 to VA296"
+   ]
+  },
+  {
+   "id": "AUD-346",
+   "title": "Under a role registry anybody could record first where a secret comes from",
+   "severity": "P3",
+   "subsystem": "the secret store under a role registry",
+   "files": [
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "SecretStore._may_source, provision, and the fold of its record"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems: secret.provision"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "UNREAD_GOVERNED_ACTS"
+    }
+   ],
+   "behavior": "The first record of a secret's source binds every process after it: from another source the secret is refused.",
+   "invariant": "What binds everybody is said by whom the registry lets say it.",
+   "mechanism": "A grant of a secret takes a SECRET_ISSUER over it. The record of where it comes from took nothing, and was folded from whoever wrote it.",
+   "reproduction": "tests/test_role_authority.py::test_where_a_secret_comes_from_is_said_by_its_issuer, failing at 496dbe0",
+   "observed": "At 496dbe0, under a registry that grants one principal the secret, any name recorded its own source for it. Every process that then asked the real source was refused.",
+   "expected": "It is refused before the value is read, and a history that holds one is refused by the store and noted by the second reader.",
+   "correction": "To say where a secret comes from takes the grant that granting it takes, over the same secret. It is asked before the provider is, so that nobody else is handed the value, and of the record where it stands. The standalone verifier refuses a history that holds such a record, as it does every governed act whose rule it does not restate.",
+   "regression_tests": [
+    "tests/test_role_authority.py::test_where_a_secret_comes_from_is_said_by_its_issuer",
+    "tests/test_assurance_package.py::test_a_consistent_forgery_of_authority_is_refused",
+    "tests/test_role_authority.py::test_an_issuer_whose_grant_has_ended_is_not_given_the_value"
+   ],
+   "residual_risk": "A value that is put in a process with no source (`register`) is written nowhere and binds nobody else.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/role_authority.json: RF72 to RF76",
+    "tools/mutations/verify_assurance.json: VA297"
+   ]
+  },
+  {
+   "id": "AUD-347",
+   "title": "The names under which new evidence is found were not made durable",
+   "severity": "P3",
+   "subsystem": "the evidence store, and the log and its attestations",
+   "files": [
+    {
+     "path": "agent_substrate/evidence.py",
+     "lines": "EvidenceStore._write_blob, _list"
+    },
+    {
+     "path": "agent_substrate/events.py",
+     "lines": "EventLog._append"
+    },
+    {
+     "path": "agent_substrate/principals.py",
+     "lines": "Attestations._append"
+    },
+    {
+     "path": "agent_substrate/witness.py",
+     "lines": "Witness.__post_init__"
+    }
+   ],
+   "behavior": "A blob is written under another name, synced and renamed, and the directory it lies in is synced. The log syncs its own directory when its first record makes the file (AUD-299).",
+   "invariant": "What a durable record cites is still found after a loss of power.",
+   "mechanism": "The first blob in a directory makes the directory, one of 256 by the first two characters of a digest, and nothing asked the system to write out what lists it. In a small store nearly every blob is the first in its own. And who synced a name was whoever had found the file empty: if that one had died in between, nobody did.",
+   "reproduction": "tests/test_agent_fault_injection.py::test_where_new_evidence_is_found_lasts_as_its_bytes_do, failing at 496dbe0",
+   "observed": "At 496dbe0 a new store synced the directory that a new blob lay in, and neither the store's own nor what lists the store. Bytes that another process had stored were answered for with no name synced at all. A log whose first writer had died after its record was appended to by the next with its name written out by neither. The directory in which a witness keeps what it cosigned was made and listed nowhere that was synced.",
+   "expected": "Every directory that is made for evidence is synced where it is listed, and so is the blob's name, before its digest is given to anybody.",
+   "correction": "The store makes its directories as the log does, and syncs the blob's directory and its own for each blob, whoever had put it there. Each handle of a log, or of a file of attestations, sees to the name once, at its first append. A witness makes its directory the same way.",
+   "regression_tests": [
+    "tests/test_agent_fault_injection.py::test_where_new_evidence_is_found_lasts_as_its_bytes_do",
+    "tests/test_agent_fault_injection.py::test_evidence_that_was_put_there_by_another_lasts_too",
+    "tests/test_agent_fault_injection.py::test_a_name_whose_maker_died_is_written_out_by_the_next",
+    "tests/test_agent_fault_injection.py::test_the_directory_of_a_witness_s_state_lasts_as_the_state_does"
+   ],
+   "residual_risk": "No loss of power was simulated: the tests ask which files were synced, and in what order. A directory above the store that was made by a process that died before it synced it is not looked for.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_fault_injection.json: F17 to F23, and F4, F13 and F15, moved to the changed lines"
+   ]
+  },
+  {
+   "id": "AUD-348",
+   "title": "An assessment of a memory said that a key vouched for a writer whom nobody had asked to sign",
+   "severity": "P2",
+   "subsystem": "memory and its assessment",
+   "files": [
+    {
+     "path": "agent_substrate/memory_trust.py",
+     "lines": "assess: the authenticated actor, the evidence"
+    },
+    {
+     "path": "agent_substrate/principals.py",
+     "lines": "AuthenticationReport.vouched, authenticate"
+    },
+    {
+     "path": "agent_substrate/assurance_graph.py",
+     "lines": "build: context.build"
+    }
+   ],
+   "behavior": "`assess` answers six questions about a remembered statement. Whether a key vouches for whoever wrote it is one, and whether the evidence that it cites resolves is another.",
+   "invariant": "YES is said of what was checked.",
+   "mechanism": "An authenticator is told whose signature to ask for. The assessment looked for the record among those that it refused, and took its absence for a voucher. A record that was never asked about is absent too. And a citation was told for a digest by its length, there and in the assurance graph; one that is no list of names raised.",
+   "reproduction": "tests/test_memory_trust.py::test_an_author_the_authenticator_does_not_ask_is_vouched_for_by_no_key, ::test_citations_that_are_no_list_of_names_support_nothing and ::test_what_reads_as_a_digest_is_what_the_writer_takes_for_one, and tests/test_assurance_graph.py::test_a_context_s_source_is_bytes_only_where_it_is_a_digest, failing at 496dbe0",
+   "observed": "At 496dbe0 an unsigned entry by an actor whom the authenticator does not ask was answered YES, \"and the authenticator vouches for that record\". Citations given as a number ended the assessment with TypeError. A name of sixty-four letters was called a digest that the store does not hold, and in the graph it was bytes that no record names.",
+   "expected": "An actor who is not asked to sign is NOT_ESTABLISHED, and the answer says why. Citations that are no list of names support nothing. A digest is known by its form.",
+   "correction": "`authenticate` reports which records a key vouched for, and the assessment answers YES for those alone. The other two are asked with the functions by which a writer's digests are told.",
+   "regression_tests": [
+    "tests/test_memory_trust.py::test_an_author_the_authenticator_does_not_ask_is_vouched_for_by_no_key",
+    "tests/test_memory_trust.py::test_citations_that_are_no_list_of_names_support_nothing",
+    "tests/test_memory_trust.py::test_what_reads_as_a_digest_is_what_the_writer_takes_for_one",
+    "tests/test_assurance_graph.py::test_a_context_s_source_is_bytes_only_where_it_is_a_digest"
+   ],
+   "residual_risk": "Nothing in the repository but its tests asks for an assessment, and nothing decides on one. Who must sign is the caller's to say.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/memory_trust.json: MT29 to MT31",
+    "tools/mutations/evidence_terms.json: ET8, moved to the changed lines",
+    "tools/mutations/assurance_graph.json: AG25"
+   ]
+  },
+  {
+   "id": "AUD-349",
+   "title": "A record's name could write lines of its own into an auditor's report, or end it",
+   "severity": "P2",
+   "subsystem": "the tools that report on a history",
+   "files": [
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "one_line, Explanation.render"
+    },
+    {
+     "path": "tools/audit_log.py",
+     "lines": "_say, _out"
+    },
+    {
+     "path": "tools/generic_consistency.py",
+     "lines": "main"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "_one_line, _say"
+    },
+    {
+     "path": "agent_substrate/prov_export.py",
+     "lines": "the names, written and read back"
+    },
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "prompt_problems"
+    }
+   ],
+   "behavior": "The auditor's command, the consistency check and the package's verifier print what they find, and a finding names records and parties.",
+   "invariant": "A line of a report is the reporter's.",
+   "mechanism": "Names are their writers' to choose, and were printed as they are. A newline in one began a line that reads as the report's own, an escape sequence took back the line above, and a lone surrogate, which JSON carries and UTF-8 does not hold, ended the printing.",
+   "reproduction": "tests/test_agent_audit_cli.py::test_a_name_in_the_log_writes_no_line_of_the_report and ::test_an_explanation_gives_each_thing_it_says_one_line, tests/test_generic_consistency.py::test_a_name_in_the_history_writes_no_line_of_the_report, tests/test_assurance_package.py::test_a_name_in_a_package_writes_no_line_of_the_verifiers, and tests/test_prov_export.py::test_a_name_that_is_no_text_ends_no_export, failing at 496dbe0",
+   "observed": "At 496dbe0 the auditor's timeline showed a record that the history does not hold. The consistency check printed that a check it had just failed was consistent. The verifier printed VERIFIED beside its refusal of the package. One surrogate in a name ended the timeline, an explanation, and the PROV export of the whole history, with UnicodeEncodeError. The JSON was right throughout, and so was the exit status of whatever came to its end.",
+   "expected": "Each thing that a report says is one line, and a name in it is shown as what it is.",
+   "correction": "What is not printable is shown escaped, as Python's `repr` shows it: by one function for the auditor and the consistency check, and by the verifier's own, since it takes nothing from the package it reads. Its version is 6. The export writes a name that is no text by the bytes that it would have, and reads it back. The check of a prompt reports such a text as one that the context does not show.",
+   "regression_tests": [
+    "tests/test_agent_audit_cli.py::test_a_name_in_the_log_writes_no_line_of_the_report",
+    "tests/test_agent_audit_cli.py::test_control_the_report_shows_an_ordinary_name_as_it_is",
+    "tests/test_agent_audit_cli.py::test_an_explanation_gives_each_thing_it_says_one_line",
+    "tests/test_generic_consistency.py::test_a_name_in_the_history_writes_no_line_of_the_report",
+    "tests/test_assurance_package.py::test_a_name_in_a_package_writes_no_line_of_the_verifiers",
+    "tests/test_prov_export.py::test_a_name_that_is_no_text_ends_no_export",
+    "tests/test_inference_gateway.py::test_a_prompt_that_its_context_does_not_show_is_not_sent"
+   ],
+   "residual_risk": "A name can still be spelled to look like another one. Whoever has to be sure reads the exit status and the JSON.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_audit_cli.json: AL1 to AL10, a new specification: the auditor's command had none",
+    "tools/mutations/generic_consistency.json: GC22 and GC23",
+    "tools/mutations/verify_assurance.json: VA298, and VA101 moved to the changed lines",
+    "tools/mutations/prov_export.json: PX14 and PX15, and PX11 moved",
+    "tools/mutations/inference_gateway.json: IG52, and IG25 moved"
+   ]
+  },
+  {
+   "id": "AUD-350",
+   "title": "A record that a store refuses could end its load with Python's own error, and the second reader held one such memory",
+   "severity": "P3",
+   "subsystem": "the acting readers, and memory's second reader",
+   "files": [
+    {
+     "path": "agent_substrate/memory.py",
+     "lines": "MemoryStore._check_write"
+    },
+    {
+     "path": "agent_substrate/policy.py",
+     "lines": "PolicyStore._fold"
+    },
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "SecretStore._fold"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems: memory.write"
+    }
+   ],
+   "behavior": "Each store reads its own records again when it is loaded, and refuses one that it would not have written.",
+   "invariant": "What one reader refuses, the other notes, and a refusal is an error of the store's own.",
+   "mechanism": "Whoever fails closed handles the store's refusal. JSON carries a lone surrogate as an escape, so a remembered text can hold one, and the store asked for its bytes, which UTF-8 does not give. A policy's publication was read for a document that it need not have, and a secret grant's record for its grant. Each raised an error of Python's, which goes past that handler. The second reader measured the text in a way that takes a surrogate.",
+   "reproduction": "tests/test_memory_trust.py::test_both_readers_refuse_the_same_records and ::test_the_write_path_refuses_text_that_is_none, and tests/test_every_action.py::test_an_acting_reader_refuses_in_its_own_words, failing at 496dbe0",
+   "observed": "At 496dbe0 such a memory raised UnicodeEncodeError from `MemoryStore.load`, from `remember` and from `assess`, and the second reader held the entry as ACTIVE and noted nothing. A `policy.publish` with no document and a `secret.grant` with no grant raised KeyError from their stores' loads.",
+   "expected": "Each store refuses the record, and says so. The second reader notes the memory and does not hold it.",
+   "correction": "Both readers ask whether UTF-8 holds the text. The two stores hand what is missing to the function that judges the document, or the grant, and it refuses it. The test that asks this changes each field of the records of twelve modules in turn, and what their reader raises must be its own.",
+   "regression_tests": [
+    "tests/test_memory_trust.py::test_both_readers_refuse_the_same_records",
+    "tests/test_memory_trust.py::test_the_write_path_refuses_text_that_is_none",
+    "tests/test_every_action.py::test_an_acting_reader_refuses_in_its_own_words"
+   ],
+   "residual_risk": "A record that the store refuses still ends the load, as every other one does: nothing is taken out of a history.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/memory_trust.json: MT32 to MT34",
+    "tools/mutations/acting_readers.json: AR14 and AR15"
+   ]
+  },
+  {
+   "id": "AUD-351",
+   "title": "The refusal of a secret that is no text carried the secret",
+   "severity": "P3",
+   "subsystem": "secrets",
+   "files": [
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "_check_secret_bytes, _secret_bytes, SecretStore.register, MappingSecretProvider"
+    }
+   ],
+   "behavior": "A secret's value is checked where it is registered, or loaded from its source, and a value that is not UTF-8 is refused.",
+   "invariant": "An error says which secret, and holds none of it.",
+   "mechanism": "A password that is not UTF-8 comes from the environment as text that UTF-8 does not hold. Python's error for it carries the text, whole, and shows it in its `repr`. An error raised while another one is handled carries that one with it, also with `from None`.",
+   "reproduction": "tests/test_agent_secret_provider.py::test_the_refusal_of_a_value_that_is_no_text_holds_none_of_it, failing at 496dbe0",
+   "observed": "At 496dbe0 a value given as text raised UnicodeEncodeError, with the value in it. The store's own refusal of one given as bytes, or read from a file, held the bytes in its context.",
+   "expected": "The refusal is the provider's own, names the secret, and nothing that can be reached from it holds the value.",
+   "correction": "Both conversions are made by functions that raise the refusal after the error is handled.",
+   "regression_tests": [
+    "tests/test_agent_secret_provider.py::test_the_refusal_of_a_value_that_is_no_text_holds_none_of_it"
+   ],
+   "residual_risk": "A report of an error that shows the variables of each frame shows the value too. Nothing here makes one.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_secret_provider.json: P21 to P24, and P6 moved to the changed lines"
+   ]
+  },
+  {
+   "id": "AUD-364",
+   "title": "A test of a recorded report asked a run for the patch release of Python that the record was made under, so it failed on the hosted runner",
+   "severity": "P2",
+   "subsystem": "the tests and hosted CI",
+   "files": [
+    {
+     "path": "tests/test_neural_distributed.py",
+     "lines": "test_the_recorded_report_is_what_a_run_gives"
+    },
+    {
+     "path": "docs/neural/distributed_readiness.json",
+     "lines": "framework"
+    }
+   ],
+   "behavior": "The report on the distributed checks is recorded in docs/neural, and since AUD-328 a test holds it to a run.",
+   "invariant": "What a test asks of a run is what the repository fixes, and nothing that is a host's own.",
+   "mechanism": "The comparison left out the differences that a run measures and compared all the rest, in which the report says which Python ran it. The project asks for Python 3.12 and for no patch release of it, and the lock pins the packages alone: the record was made under 3.12.3, and the hosted runner has 3.12.16.",
+   "reproduction": "Hosted CI at 496dbe0, the jobs full-suite and dispatch-sensitivity; here test_a_report_is_held_to_no_hosts_own_interpreter gives the comparison the report of another patch release",
+   "observed": "At 496dbe0 both jobs failed at this one test, and Gate I is not met there. The whole suite had passed on the host that the record was made on, and could not have shown it.",
+   "expected": "The test passes wherever the locked packages run, and fails for a record that was made with others or that says another check than a run makes.",
+   "correction": "The comparison asks that a report names the release that ran it, and leaves it out. Everything else that the record says is still compared.",
+   "regression_tests": [
+    "tests/test_neural_distributed.py::test_a_report_is_held_to_no_hosts_own_interpreter",
+    "tests/test_neural_distributed.py::test_the_recorded_report_is_what_a_run_gives"
+   ],
+   "residual_risk": "What a suite that passes on one host says of another is only what both have in common. Hosted CI is the second host, and it runs after the push.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_parallel.json: NP7 and NP8, which change the record"
    ]
   }
  ]

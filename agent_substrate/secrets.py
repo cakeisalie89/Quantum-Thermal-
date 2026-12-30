@@ -677,12 +677,30 @@ def _check_secret_bytes(secret_id: str, buf: bytearray) -> bytearray:
             "silently truncated later is worse than one refused now")
     try:
         bytes(buf).decode("utf-8")
+        return buf
     except UnicodeDecodeError as exc:
-        raise ProviderRefused(
-            f"secret {secret_id!r} is not valid UTF-8 ({exc}); reveal() "
-            "decodes as UTF-8, so this would fail at the moment of use "
-            "rather than at the moment of loading") from None
-    return buf
+        at = exc.start
+    raise ProviderRefused(          # outside the handler: see _secret_bytes
+        f"secret {secret_id!r} is not valid UTF-8 (byte {at}); reveal() "
+        "decodes as UTF-8, so this would fail at the moment of use rather "
+        "than at the moment of loading")
+
+
+def _secret_bytes(secret_id: str, value: str) -> bytearray:
+    """The bytes of a value given as text, or a refusal that holds none of it.
+
+    Python's error for text it cannot encode carries the text, whole, and
+    shows it in its ``repr``; an environment variable that is not UTF-8 is
+    such text. An error raised while another is handled carries that one, so
+    the refusal is raised after it (AUD-351)."""
+    try:
+        return bytearray(value.encode("utf-8"))
+    except UnicodeEncodeError as exc:
+        at = exc.start
+    raise ProviderRefused(
+        f"secret {secret_id!r} is not text that UTF-8 holds (character "
+        f"{at}): bytes that were read as text and are not? Hand its bytes to "
+        "the provider, or correct them")
 
 
 class SecretProvider:
@@ -799,9 +817,8 @@ class MappingSecretProvider(SecretProvider):
     kind = "mapping"
 
     def __init__(self, values: dict, *, source: str = "in-process"):
-        self._values = {k: bytearray(v.encode("utf-8")
-                                     if isinstance(v, str) else v)
-                        for k, v in values.items()}
+        self._values = {k: _secret_bytes(k, v) if isinstance(v, str)
+                        else bytearray(v) for k, v in values.items()}
         self.source = source
 
     def describe(self) -> dict:
@@ -929,6 +946,7 @@ class SecretStore(DecidedWriter):
                     f"{desc!r}, and was provisioned from {first!r}; one id "
                     "resolving to two credentials is two secrets under one "
                     "name")
+            self._may_source(ev.actor, sid, ev.seq)
             if not commit:
                 return False
             self._provisioned.setdefault(sid, desc)
@@ -960,7 +978,7 @@ class SecretStore(DecidedWriter):
             self._revoked.add(gid)
             self._at_seq = ev.seq
             return True
-        g = grant_from_record(p["grant"])
+        g = grant_from_record(p.get("grant"))
         claimed = p.get("grant_digest")
         if claimed != g.digest():
             raise SecretError(
@@ -1013,7 +1031,7 @@ class SecretStore(DecidedWriter):
                 f"{type(value).__name__}")
         self._check_not_registered(secret_id)
         self._values[secret_id] = _check_secret_bytes(
-            secret_id, bytearray(value.encode("utf-8")))
+            secret_id, _secret_bytes(secret_id, value))
         return SecretRef(secret_id)
 
     def _check_not_registered(self, secret_id: str) -> None:
@@ -1022,6 +1040,23 @@ class SecretStore(DecidedWriter):
                 f"secret {secret_id!r} is already registered; replacing it "
                 "silently would leave holders resolving a different value "
                 "than the one they were granted")
+
+    def _may_source(self, actor: str, secret_id, seq: int) -> None:
+        """SECRET_ISSUER over the secret, or a refusal (AUD-346).
+
+        The first record of where a secret comes from binds every process
+        after it: from another source the secret is refused. Under a role
+        registry whoever issues a secret's grants is a principal that it
+        names, and anybody could say what the grants are over.
+        """
+        if self._role_view is None:
+            return
+        try:
+            self._role_view.require(
+                actor, SECRET_ISSUER, f"secret:{secret_id}", seq,
+                what=f"seq {seq}: the source of secret {secret_id!r}: ")
+        except RoleRefused as exc:
+            raise SecretError(str(exc)) from exc
 
     def provision(self, provider: SecretProvider, secret_id: str, *,
                   actor: str = "deployment") -> SecretRef:
@@ -1042,9 +1077,11 @@ class SecretStore(DecidedWriter):
                 "provider's own description, so it has to be one")
         if not isinstance(secret_id, str) or not secret_id:
             raise SecretError("secret_id must be a non-empty str")
-        # BEFORE the fetch. Reading a value that cannot be stored would put
-        # a credential in this process for nothing.
+        # BEFORE the fetch. Reading a value that cannot be stored, or that
+        # this actor may not say the source of, would put a credential in
+        # this process for nothing.
         self._check_not_registered(secret_id)
+        self._may_source(actor, secret_id, self._folded_through + 1)
         buf = provider.fetch(secret_id)
         if not isinstance(buf, bytearray):
             raise ProviderError(

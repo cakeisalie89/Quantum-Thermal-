@@ -78,7 +78,7 @@
   {
    "name": "PX11_identifiers_are_not_encoded",
    "path": "agent_substrate/prov_export.py",
-   "find": "    return f\"qt:{kind}/{quote(ident, safe='-._~')}\"",
+   "find": "    return f\"qt:{kind}/{quote(ident, safe='-._~', errors='surrogatepass')}\"",
    "replace": "    return f\"qt:{kind}/{ident}\"",
    "rationale": "J: an id holding '%', a space or non-ASCII maps to a name that reads back as another"
   },
@@ -95,6 +95,20 @@
    "find": "    if undated:\n",
    "replace": "    if False:\n",
    "rationale": "AUD-297. the document does not say which activities it gives no time for"
+  },
+  {
+   "name": "PX14_a_name_that_is_no_text_ends_the_export",
+   "path": "agent_substrate/prov_export.py",
+   "find": "    return f\"qt:{kind}/{quote(ident, safe='-._~', errors='surrogatepass')}\"\n",
+   "replace": "    return f\"qt:{kind}/{quote(ident, safe='-._~')}\"\n",
+   "rationale": "AUD-349: one name that UTF-8 does not hold ends the export of the whole history"
+  },
+  {
+   "name": "PX15_such_a_name_is_read_back_as_another",
+   "path": "agent_substrate/prov_export.py",
+   "find": "    return f\"{kind}:{unquote(ident, errors='surrogatepass')}\"\n",
+   "replace": "    return f\"{kind}:{unquote(ident)}\"\n",
+   "rationale": "AUD-349: a name that UTF-8 does not hold reads back as a row of question marks"
   }
  ]
 }

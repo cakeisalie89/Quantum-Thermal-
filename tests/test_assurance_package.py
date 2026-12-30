@@ -171,6 +171,19 @@ def test_a_verifier_inside_the_package_refuses_to_run(tmp_path):
     assert r.returncode == 3 and "inside the package" in r.stderr
 
 
+def test_a_name_in_a_package_writes_no_line_of_the_verifiers(tmp_path,
+                                                            capsys):
+    """AUD-349. A package's names are its maker's. A link whose name holds a
+    newline put a line beside the refusal, and it said VERIFIED."""
+    pkg = _copy(tmp_path)
+    (pkg / ("x\nassurance package: VERIFIED at 9 levels; 0 things not "
+            "established (listed)")).symlink_to(pkg / V.LOG)
+    assert V.main([str(pkg)]) in (1, 2)
+    said = capsys.readouterr().err
+    assert said.startswith("assurance package: ") and said.endswith("\n")
+    assert said.count("\n") == 1 and "x\\nassurance package: VERIFIED" in said
+
+
 def test_no_package_is_unreadable_and_bad_arguments_are_misuse(tmp_path):
     assert V.main([str(tmp_path / "absent")]) == 2
     (tmp_path / "file").write_text("x")
@@ -1249,7 +1262,74 @@ def _asked_twice(s):
         "reason": "enough"})
 
 
+def _key_for(s, name):
+    """A key at genesis for ``name``, unless it holds one."""
+    from agent_substrate import principals as P
+    keys, who = s["key_registry"]["keys"], P.test_identity(name)
+    if name not in [k["principal"] for k in keys]:
+        keys.append({**keys[0], "principal": name, "key_id": who.key_id,
+                     "public": who.public.hex()})
+        keys.sort(key=lambda k: k["key_id"])
+
+
+RUNNER = "stage10-worker"
+
+
+def _registered_by(who, name=RUNNER, **window):
+    """``name`` registered by ``who``, and its grants as ``window`` has them:
+    each a function of where the registration stands."""
+    def edit(s):
+        e = next(e for e in _events_of(s, "agent.register")
+                 if e["target"] == name)
+        e["actor"] = who
+        for g in s["role_registry"]["grants"]:
+            if g["principal"] == name:
+                g.update({k: f(e["seq"]) for k, f in window.items()})
+    return edit
+
+
+def _retired_by(who, kind=None, *, first=False):
+    """The runner has left, says ``who`` at the head: a ``kind`` that is
+    registered there for it, and that may have left itself ``first``."""
+    def left(s, name, by):
+        _append(s, "agent.retire", name, by, {
+            "instance_id": name, "reason": "its part is done"})
+
+    def edit(s):
+        _key_for(s, who)
+        if kind is not None:
+            _append(s, "agent.register", who, who, {"identity": {
+                "agent_id": who, "instance_id": who, "kind": kind,
+                "registered_by": who, "registered_seq": -1,
+                "retired_seq": -1, "roles": ["AUDITOR"]}})
+        if first:
+            left(s, who, who)
+        left(s, RUNNER, who)
+    return edit
+
+
+#: who says who a party is that the registry names, and that it has left
+SAID_BY = "was said by itself, by the bootstrap or by an active human"
+
+
+def _undone(who):
+    """An undo of the first task, run at the head by ``who``."""
+    def edit(s):
+        t = _events_of(s, "task.create")[0]
+        _append(s, "task.compensation.authorize", t["target"], who, {
+            "task_id": t["target"], "authorized_by_escalation": "asked",
+            "answered_by": "owner", "contract_digest": "0" * 64,
+            "compensated_tool": t["payload"]["tool_id"],
+            "compensating_tool": "model.undo"})
+    return edit
+
+
 AUTHORITY_CASES = [
+    # an undo is a run of the tool that undoes (AUD-342)
+    ("an undo by who ran the task", _undone("stage10-worker"),
+     "every act the role registry governs"),
+    ("an undo by the owner", _undone("owner"),
+     "every act the role registry governs"),
     # who says whose policies promote, spends a budget and records what
     # became of a question (AUD-272, AUD-079, AUD-285)
     *((f"{action} by a party granted something else", _acted_by(action, who),
@@ -1273,6 +1353,20 @@ AUTHORITY_CASES = [
      "every act the role registry governs"),
     ("a dependency added", _rested_on,
      "whose rules this verifier does not restate"),
+    ("a secret said to come from somewhere", lambda s: _append(
+        s, "secret.provision", "db", "scheduler", {
+            "secret_id": "db", "source": "another-vault"}),
+     "whose rules this verifier does not restate"),
+    # who says who a granted party is, and that it has left (AUD-345)
+    ("the runner registered by another agent", _registered_by("ai-colleague"),
+     SAID_BY),
+    ("and where its grant begins", _registered_by(
+        "ai-colleague", valid_from_seq=lambda seq: seq), SAID_BY),
+    ("the runner's leaving said by another agent", _retired_by(
+        "ai-colleague"), SAID_BY),
+    ("and by one that nobody registered", _retired_by("scheduler"), SAID_BY),
+    ("and by a person who had left", _retired_by("pat", "HUMAN", first=True),
+     SAID_BY),
     ("a genuine key, no grant", _decided_by("ai-colleague"),
      "every act the role registry governs"),
     ("the proposer, no grant", _self_verified,
@@ -1313,6 +1407,18 @@ def test_a_consistent_forgery_of_authority_is_refused(tmp_path, name, edit,
     _assert_refused(report, "AUTHORIZATION", check)
     # every record of it is signed, by the key its registry holds
     assert [lv["status"] for lv in report["levels"][:4]] == ["PASS"] * 4
+
+
+@pytest.mark.parametrize("edit", [
+    _retired_by(RUNNER), _retired_by("out-of-band-bootstrap"),
+    _retired_by("pat", "HUMAN"),
+    _registered_by("ai-colleague", valid_from_seq=lambda seq: seq + 1),
+    _registered_by("scheduler", "ai-colleague"),
+], ids=["itself", "the bootstrap", "a person", "another, before its grant",
+        "another, of a party that no grant names"])
+def test_control_who_may_say_who_a_granted_party_is(tmp_path, edit):
+    report = V.verify(_forged(tmp_path, edit))
+    assert report["verdict"] == "VERIFIED", report["levels"]
 
 
 def _another_key(pkg):

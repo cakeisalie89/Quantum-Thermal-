@@ -1,0 +1,79 @@
+{
+  "title": "The read-only auditor: its exit status, and a line for each thing it says",
+  "note": "tools/audit_log.py had tests and no mutation. Each of these lets a finding exit 0, answers a question that could not be asked, or shows a name as it is, so that a record's name writes a line of the report (AUD-349). tests/test_agent_audit_cli.py holds each.",
+  "suites": [
+    "tests/test_agent_audit_cli.py"
+  ],
+  "mutations": [
+    {
+      "name": "AL1_a_name_is_shown_as_it_is",
+      "path": "agent_substrate/audit.py",
+      "find": "    return \"\".join(c if c.isprintable() else\n",
+      "replace": "    return \"\".join(c if c else\n",
+      "rationale": "AUD-349: a name writes lines of its own into the auditor's report, or ends it"
+    },
+    {
+      "name": "AL2_only_a_line_break_is_escaped",
+      "path": "agent_substrate/audit.py",
+      "find": "    return \"\".join(c if c.isprintable() else\n",
+      "replace": "    return \"\".join(c if c != \"\\n\" else\n",
+      "rationale": "AUD-349: an escape sequence in a name takes back the line before it"
+    },
+    {
+      "name": "AL3_an_explanation_shows_names_as_they_are",
+      "path": "agent_substrate/audit.py",
+      "find": "        return \"\\n\".join(map(one_line, lines))\n",
+      "replace": "        return \"\\n\".join(lines)\n",
+      "rationale": "AUD-349: a newline in a name is a step of the explanation that no record is"
+    },
+    {
+      "name": "AL4_a_row_is_printed_as_its_names_are",
+      "path": "tools/audit_log.py",
+      "find": "    print(\"\\n\".join(map(one_line, lines)))\n",
+      "replace": "    print(\"\\n\".join(lines))\n",
+      "rationale": "AUD-349: a newline in a name is a row of the timeline that no record is"
+    },
+    {
+      "name": "AL5_a_broken_chain_exits_0",
+      "path": "tools/audit_log.py",
+      "find": "    return OK if r.ok else FINDING\n",
+      "replace": "    return OK\n",
+      "rationale": "the exit status carries the finding, and a pipeline reads nothing else"
+    },
+    {
+      "name": "AL6_a_provenance_gap_exits_0",
+      "path": "tools/audit_log.py",
+      "find": "    return FINDING if found else OK\n",
+      "replace": "    return OK\n",
+      "rationale": "the sweep finds a hole and says so only in prose that nobody pipes"
+    },
+    {
+      "name": "AL7_what_the_replay_refused_exits_0",
+      "path": "tools/audit_log.py",
+      "find": "    return FINDING if findings else OK\n",
+      "replace": "    return OK\n",
+      "rationale": "two readers disagree, and the command succeeds"
+    },
+    {
+      "name": "AL8_an_admission_nobody_could_decide_is_no_finding",
+      "path": "tools/audit_log.py",
+      "find": "    findings = (rec.unauthorized + rec.anomalies + rec.unverifiable\n",
+      "replace": "    findings = (rec.unauthorized + rec.anomalies\n",
+      "rationale": "a scientific admission that was not decided passes as though it had been"
+    },
+    {
+      "name": "AL9_what_the_task_replay_refused_is_not_said",
+      "path": "tools/audit_log.py",
+      "find": "                + tasks.unauthorized + tasks.anomalies)\n",
+      "replace": "                + tasks.anomalies)\n",
+      "rationale": "a transition that a second reader refuses is left out of the finding"
+    },
+    {
+      "name": "AL10_a_subject_that_is_not_there_is_answered",
+      "path": "tools/audit_log.py",
+      "find": "        print(f\"no {args.kind} {args.subject!r} in this log\", file=sys.stderr)\n        return CANNOT_ASK\n",
+      "replace": "        print(f\"no {args.kind} {args.subject!r} in this log\", file=sys.stderr)\n        return OK\n",
+      "rationale": "a question that could not be asked reads as one that was answered"
+    }
+  ]
+}

@@ -589,8 +589,8 @@
   {
    "name": "VA101_a_verifier_error_exits_zero",
    "path": "tools/verify_assurance.py",
-   "find": "              f\"{type(exc).__name__}: {exc}\", file=sys.stderr)\n        return 4",
-   "replace": "              f\"{type(exc).__name__}: {exc}\", file=sys.stderr)\n        return 0",
+   "find": "        _say(f\"VERIFIER ERROR, not a pass: {type(exc).__name__}: {exc}\")\n        return 4",
+   "replace": "        _say(f\"VERIFIER ERROR, not a pass: {type(exc).__name__}: {exc}\")\n        return 0",
    "rationale": "a crashed verifier reports success"
   },
   {
@@ -1079,8 +1079,8 @@
   {
    "name": "VA276_a_dependency_is_passed_over",
    "path": "tools/verify_assurance.py",
-   "find": "                        \"network.grant\", \"policy.withdraw\", \"record.depend\")\n",
-   "replace": "                        \"network.grant\", \"policy.withdraw\")\n",
+   "find": "                        \"policy.withdraw\", \"record.depend\")\n",
+   "replace": "                        \"policy.withdraw\")\n",
    "rationale": "AUD-271. a history is taken that holds a dependency, whose rule this verifier does not restate, and its report does not say so"
   },
   {
@@ -1089,6 +1089,104 @@
    "find": "                  \"research.step\", \"research.status\")\n",
    "replace": "                  \"research.status\")\n",
    "rationale": "AUD-285. a history is taken in which a party that no question is granted to spent the steps of one"
+  },
+  {
+   "name": "VA285_an_undo_is_no_governed_act",
+   "path": "tools/verify_assurance.py",
+   "find": "        elif a == \"task.compensation.authorize\":\n",
+   "replace": "        elif a == \"task.compensation.authorized\":\n",
+   "rationale": "AUD-342. a history is taken in which a party that the registry grants no undo ran one"
+  },
+  {
+   "name": "VA286_anybody_said_who_a_granted_party_is",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"left, was said by itself, by the bootstrap or by an active human\",\n          not for_others, \"; \".join(for_others[:3]))\n",
+   "replace": "          \"left, was said by itself, by the bootstrap or by an active human\",\n          True, \"; \".join(for_others[:3]))\n",
+   "rationale": "AUD-345: a package is taken in which a stranger registered the party that ran the task"
+  },
+  {
+   "name": "VA287_the_bootstrap_may_not_say_it",
+   "path": "tools/verify_assurance.py",
+   "find": "            if by not in (of, _BOOTSTRAP) and not person and any(\n",
+   "replace": "            if by != of and not person and any(\n",
+   "rationale": "AUD-345: the bootstrap speaks for a party that the registry names"
+  },
+  {
+   "name": "VA288_the_party_may_not_say_it",
+   "path": "tools/verify_assurance.py",
+   "find": "            if by not in (of, _BOOTSTRAP) and not person and any(\n",
+   "replace": "            if by != _BOOTSTRAP and not person and any(\n",
+   "rationale": "AUD-345: a party speaks for itself"
+  },
+  {
+   "name": "VA289_an_agent_says_it",
+   "path": "tools/verify_assurance.py",
+   "find": "            person = who and who[\"kind\"] == \"HUMAN\" and not who[\"left\"]\n",
+   "replace": "            person = who and not who[\"left\"]\n",
+   "rationale": "AUD-345: any registered agent is taken for a person"
+  },
+  {
+   "name": "VA290_a_person_who_has_left_says_it",
+   "path": "tools/verify_assurance.py",
+   "find": "            person = who and who[\"kind\"] == \"HUMAN\" and not who[\"left\"]\n",
+   "replace": "            person = who and who[\"kind\"] == \"HUMAN\"\n",
+   "rationale": "AUD-345: one that has left speaks for nobody"
+  },
+  {
+   "name": "VA291_a_person_may_not_say_it",
+   "path": "tools/verify_assurance.py",
+   "find": "            person = who and who[\"kind\"] == \"HUMAN\" and not who[\"left\"]\n",
+   "replace": "            person = who and who[\"kind\"] == \"ROBOT\"\n",
+   "rationale": "AUD-345: an active human speaks for a party that the registry names"
+  },
+  {
+   "name": "VA292_a_party_is_named_before_its_grant_begins",
+   "path": "tools/verify_assurance.py",
+   "find": "                    g[\"principal\"] == of and g[\"valid_from_seq\"] <= e[\"seq\"]\n",
+   "replace": "                    g[\"principal\"] == of and e[\"seq\"] >= 0\n",
+   "rationale": "AUD-345: what was said of a party before the registry named it stands"
+  },
+  {
+   "name": "VA293_a_party_is_not_named_where_its_grant_begins",
+   "path": "tools/verify_assurance.py",
+   "find": "                    g[\"principal\"] == of and g[\"valid_from_seq\"] <= e[\"seq\"]\n",
+   "replace": "                    g[\"principal\"] == of and g[\"valid_from_seq\"] < e[\"seq\"]\n",
+   "rationale": "AUD-345: at the position where the grant begins anybody speaks for the party"
+  },
+  {
+   "name": "VA294_everybody_is_held_to_it",
+   "path": "tools/verify_assurance.py",
+   "find": "                    g[\"principal\"] == of and g[\"valid_from_seq\"] <= e[\"seq\"]\n",
+   "replace": "                    g[\"valid_from_seq\"] <= e[\"seq\"]\n",
+   "rationale": "AUD-345: a party that the registry does not name is anybody's to register"
+  },
+  {
+   "name": "VA295_it_is_not_asked_of_a_registration",
+   "path": "tools/verify_assurance.py",
+   "find": "        if e[\"action\"] in (\"agent.register\", \"agent.retire\"):\n            of, by, who",
+   "replace": "        if e[\"action\"] in (\"agent.retire\", \"agent.retired\"):\n            of, by, who",
+   "rationale": "AUD-345: who a party is"
+  },
+  {
+   "name": "VA296_it_is_not_asked_of_a_retirement",
+   "path": "tools/verify_assurance.py",
+   "find": "        if e[\"action\"] in (\"agent.register\", \"agent.retire\"):\n            of, by, who",
+   "replace": "        if e[\"action\"] == \"agent.register\":\n            of, by, who",
+   "rationale": "AUD-345: that a party has left"
+  },
+  {
+   "name": "VA297_a_secret_s_source_is_read_as_authorized",
+   "path": "tools/verify_assurance.py",
+   "find": "                        \"secret.provision\", \"network.grant\",\n",
+   "replace": "                        \"network.grant\",\n",
+   "rationale": "AUD-346: a history is taken that holds where a secret comes from, whose rule this verifier does not restate"
+  },
+  {
+   "name": "VA298_a_name_in_a_package_writes_a_line_of_its_own",
+   "path": "tools/verify_assurance.py",
+   "find": "    print(_one_line(f\"assurance package: {text}\"), file=sys.stderr)\n",
+   "replace": "    print(f\"assurance package: {text}\", file=sys.stderr)\n",
+   "rationale": "AUD-349: a package whose file is so named says VERIFIED beside the refusal"
   }
  ]
 }

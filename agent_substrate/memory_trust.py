@@ -18,7 +18,9 @@ the log, and says why:
     The record that wrote the entry was appended by the author it names, AND
     the log's authenticator vouches for THAT record. Without an
     authenticator the first half is all there is, and the answer is
-    NOT_ESTABLISHED: the actor is a name a record states.
+    NOT_ESTABLISHED: the actor is a name a record states. So it is where the
+    authenticator does not ask that actor to sign: "not refused" was read as
+    "vouched for", and an entry that nobody signed answered YES (AUD-348).
 ``policy_authorized``
     Nothing here gates a memory write by policy -- memory is not authority,
     and the gates are for what is. NOT_APPLICABLE, said rather than implied.
@@ -26,7 +28,8 @@ the log, and says why:
     Every digest the entry cites resolves in the evidence store and still
     hashes to itself. An entry that cites nothing is NOT_ESTABLISHED; one
     citing a digest the store does not hold is NO -- a false citation reads
-    exactly like a true one to anybody who does not look it up. The name is
+    exactly like a true one to anybody who does not look it up, and so is one
+    whose citations are no list of names. The name is
     historical and says more than the check: YES establishes that the cited
     bytes verify (``evidence_terms.Property.CITED_BYTES_VERIFY``), not that
     they concern the entry or support what it says.
@@ -46,6 +49,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .canonical import reads_as_digest
 from .events import EventLog, EventLogError
 from .memory import ACT_MEMORY_WRITE, MemoryError_, MemoryStore
 from .reconstruct import reconstruct_subsystems
@@ -144,7 +148,12 @@ def assess(log: EventLog, memory_id: str, *, evidence=None,
                        + "; ".join(found or ["refused"]))
             if ev.seq in report.refused else
             Answer(YES, f"appended by {ev.actor!r}, the author it names, "
-                        "and the authenticator vouches for that record"))
+                        "and the authenticator vouches for that record")
+            if ev.seq in report.vouched else
+            Answer(NOT_ESTABLISHED,
+                   f"appended by {ev.actor!r}, the author it names; the "
+                   "authenticator does not ask that actor to sign, so no "
+                   "key vouches for the record"))
 
     # -- policy
     answers["policy_authorized"] = Answer(
@@ -152,9 +161,14 @@ def assess(log: EventLog, memory_id: str, *, evidence=None,
                         "authority, and the gates are for what is")
 
     # -- evidence
-    cited = tuple(entry.get("derived_from") or ())
-    digests = [c for c in cited if isinstance(c, str) and len(c) == 64]
-    if not digests:
+    cited = entry.get("derived_from", [])
+    named = isinstance(cited, list) and all(isinstance(c, str) for c in cited)
+    digests = [c for c in cited if reads_as_digest(c)] if named else []
+    if not named:
+        answers["evidence_supported"] = Answer(
+            NO, "the entry's citations are not a list of names, so there is "
+                "nothing to look up")
+    elif not digests:
         answers["evidence_supported"] = Answer(
             NOT_ESTABLISHED, "the entry cites no evidence")
     elif evidence is None:

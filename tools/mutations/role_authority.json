@@ -680,8 +680,8 @@
   {
    "name": "RF44_the_second_reader_takes_a_dependency_from_anybody",
    "path": "agent_substrate/reconstruct.py",
-   "find": "            why = None if roles is None else _may_not_depend(\n                cur, ev, role_grants, delegations)\n",
-   "replace": "            why = None\n",
+   "find": "                None if roles is None else _may_not_depend(\n                    cur, ev, role_grants, delegations))\n",
+   "replace": "                None)\n",
    "rationale": "AUD-271. the independent reader applies a dependency that the store refuses"
   },
   {
@@ -704,6 +704,209 @@
    "find": "    fresh = cur[\"state\"] == \"PROPOSED\"\n    asked = [",
    "replace": "    fresh = True\n    asked = [",
    "rationale": "AUD-271. the independent reader takes a dependency of a judged record from its proposer and from nobody else"
+  },
+  {
+   "name": "RF48_anybody_says_who_a_granted_party_is",
+   "path": "agent_substrate/agents.py",
+   "find": "        self._speaks_for(by, ident.instance_id, \"register\", seq)\n",
+   "replace": "        self._speaks_for(by, ident.instance_id, \"register\", None)\n",
+   "rationale": "AUD-345: whoever is first registers a party that the registry names, for something else"
+  },
+  {
+   "name": "RF49_whoever_admitted_a_granted_party_has_it_leave",
+   "path": "agent_substrate/agents.py",
+   "find": "        self._speaks_for(by, instance_id, \"retire\", seq)\n",
+   "replace": "        self._speaks_for(by, instance_id, \"retire\", None)\n",
+   "rationale": "AUD-345: whoever had registered a name before the registry named it retires it afterwards"
+  },
+  {
+   "name": "RF50_the_directory_is_given_no_registry",
+   "path": "agent_substrate/agents.py",
+   "find": "        if (seq is None or self._role_view is None or by == who\n",
+   "replace": "        if (seq is None or self._role_view is not None or by == who\n",
+   "rationale": "AUD-345: the rule is asked of no history"
+  },
+  {
+   "name": "RF51_a_granted_party_does_not_speak_for_itself",
+   "path": "agent_substrate/agents.py",
+   "find": "        if (seq is None or self._role_view is None or by == who\n",
+   "replace": "        if (seq is None or self._role_view is None\n",
+   "rationale": "AUD-345: a party that the registry names cannot say who it is"
+  },
+  {
+   "name": "RF52_a_person_does_not_speak_for_a_granted_party",
+   "path": "agent_substrate/agents.py",
+   "find": "        if actor is not None and actor.kind is PrincipalKind.HUMAN:\n            return                          # and active: _acting has asked\n",
+   "replace": "        if actor is None:\n            return                          # and active: _acting has asked\n",
+   "rationale": "AUD-345: an active human is refused, and a name that nobody knows is not"
+  },
+  {
+   "name": "RF53_an_agent_speaks_for_a_granted_party",
+   "path": "agent_substrate/agents.py",
+   "find": "        if actor is not None and actor.kind is PrincipalKind.HUMAN:\n            return                          # and active: _acting has asked\n",
+   "replace": "        if actor is not None:\n            return                          # and active: _acting has asked\n",
+   "rationale": "AUD-345: any registered agent says who a granted party is"
+  },
+  {
+   "name": "RF54_a_party_is_named_before_its_grant_begins",
+   "path": "agent_substrate/roles.py",
+   "find": "        return any(g.principal == principal and g.valid_from_seq <= seq\n",
+   "replace": "        return any(g.principal == principal and seq >= 0\n",
+   "rationale": "AUD-345: what was said of a party before the registry named it is refused"
+  },
+  {
+   "name": "RF55_a_party_is_not_named_where_its_grant_begins",
+   "path": "agent_substrate/roles.py",
+   "find": "        return any(g.principal == principal and g.valid_from_seq <= seq\n",
+   "replace": "        return any(g.principal == principal and g.valid_from_seq < seq\n",
+   "rationale": "AUD-345: at the position where the grant begins anybody speaks for the party"
+  },
+  {
+   "name": "RF56_a_grant_names_everybody",
+   "path": "agent_substrate/roles.py",
+   "find": "        return any(g.principal == principal and g.valid_from_seq <= seq\n",
+   "replace": "        return any(g.valid_from_seq <= seq\n",
+   "rationale": "AUD-345: a party that the registry does not name is held to its rule"
+  },
+  {
+   "name": "RF57_a_delegation_names_nobody",
+   "path": "agent_substrate/roles.py",
+   "find": "                   for g in self.registry.grants()) or any(\n            d.principal == principal and d.seq < seq\n",
+   "replace": "                   for g in self.registry.grants()) or any(\n            d.principal == principal and d.seq < 0\n",
+   "rationale": "AUD-345: whom a role is delegated to is anybody's to register"
+  },
+  {
+   "name": "RF58_a_later_delegation_names_a_party",
+   "path": "agent_substrate/roles.py",
+   "find": "            d.principal == principal and d.seq < seq\n            for d in self.delegations.values())\n",
+   "replace": "            d.principal != principal and d.seq < seq\n            for d in self.delegations.values())\n",
+   "rationale": "AUD-345: a delegation protects every name but the one that it was made to"
+  },
+  {
+   "name": "RF59_the_directory_folds_no_delegation",
+   "path": "agent_substrate/agents.py",
+   "find": "        if (commit and self._role_view is not None\n                and ev.action in ROLE_ACTIONS):\n",
+   "replace": "        if (commit and self._role_view is None\n                and ev.action in ROLE_ACTIONS):\n",
+   "rationale": "AUD-345: the directory does not know to whom a role is delegated"
+  },
+  {
+   "name": "RF60_the_runner_s_directory_is_held_to_no_registry",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "            self.log, notifier=notifier or StreamNotifier(),\n            roles=roles).load()\n",
+   "replace": "            self.log, notifier=notifier or StreamNotifier(),\n            roles=None).load()\n",
+   "rationale": "AUD-345: the runner's directory takes anybody's word"
+  },
+  {
+   "name": "RF61_the_runner_speaks_for_its_parties",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                             kind=PrincipalKind.AGENT, roles={role}),\n                    by=instance_id)\n",
+   "replace": "                             kind=PrincipalKind.AGENT, roles={role}),\n                    by=\"system\")\n",
+   "rationale": "AUD-345: the runner registers the parties that the registry names in a name that it does not"
+  },
+  {
+   "name": "RF62_the_second_reader_takes_anybody_s_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if out.agents.get(ev.actor, {}).get(\"kind\") == \"HUMAN\":\n        return False                 # and whether active is asked with others\n",
+   "replace": "    if out.agents.get(ev.actor, {}).get(\"kind\") != \"HUMAN\":\n        return False                 # and whether active is asked with others\n",
+   "rationale": "AUD-345, restated: the second reader takes anybody's word on a party that the registry names"
+  },
+  {
+   "name": "RF63_the_second_reader_refuses_a_person_s_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if out.agents.get(ev.actor, {}).get(\"kind\") == \"HUMAN\":\n        return False                 # and whether active is asked with others\n",
+   "replace": "    if out.agents.get(ev.actor, {}).get(\"kind\") == \"ROBOT\":\n        return False                 # and whether active is asked with others\n",
+   "rationale": "AUD-345, restated: an active human speaks for a party that the registry names"
+  },
+  {
+   "name": "RF64_the_second_reader_refuses_the_party_s_own_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if ev.actor in (iid, _BOOTSTRAP) or not (any(\n",
+   "replace": "    if ev.actor == _BOOTSTRAP or not (any(\n",
+   "rationale": "AUD-345, restated: a party speaks for itself"
+  },
+  {
+   "name": "RF65_the_second_reader_refuses_the_bootstrap_s_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if ev.actor in (iid, _BOOTSTRAP) or not (any(\n",
+   "replace": "    if ev.actor == iid or not (any(\n",
+   "rationale": "AUD-345, restated: the bootstrap speaks for a party"
+  },
+  {
+   "name": "RF66_the_second_reader_names_a_party_before_its_grant",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            g[\"principal\"] == iid and g[\"valid_from_seq\"] <= ev.seq\n",
+   "replace": "            g[\"principal\"] == iid and ev.seq >= 0\n",
+   "rationale": "AUD-345, restated: what was said before the registry named it stands"
+  },
+  {
+   "name": "RF67_the_second_reader_names_nobody_where_a_grant_begins",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            g[\"principal\"] == iid and g[\"valid_from_seq\"] <= ev.seq\n",
+   "replace": "            g[\"principal\"] == iid and g[\"valid_from_seq\"] < ev.seq\n",
+   "rationale": "AUD-345, restated: from the position where the grant begins"
+  },
+  {
+   "name": "RF68_the_second_reader_holds_everybody_to_it",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            g[\"principal\"] == iid and g[\"valid_from_seq\"] <= ev.seq\n",
+   "replace": "            g[\"valid_from_seq\"] <= ev.seq\n",
+   "rationale": "AUD-345, restated: a party that the registry does not name is anybody's to register"
+  },
+  {
+   "name": "RF69_the_second_reader_forgets_a_delegation",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            d[\"principal\"] == iid and d[\"seq\"] < ev.seq\n            for d in delegations.values())):\n",
+   "replace": "            d[\"principal\"] == iid and d[\"seq\"] < 0\n            for d in delegations.values())):\n",
+   "rationale": "AUD-345, restated: whom a role was delegated to"
+  },
+  {
+   "name": "RF70_the_second_reader_asks_it_of_no_registration",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        elif a in (\"agent.register\", \"agent.retire\") and _not_spoken_for(\n",
+   "replace": "        elif a in (\"agent.retire\", \"agent.retired\") and _not_spoken_for(\n",
+   "rationale": "AUD-345, restated: who a party is"
+  },
+  {
+   "name": "RF71_the_second_reader_asks_it_of_no_retirement",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        elif a in (\"agent.register\", \"agent.retire\") and _not_spoken_for(\n",
+   "replace": "        elif a == \"agent.register\" and _not_spoken_for(\n",
+   "rationale": "AUD-345, restated: that a party has left"
+  },
+  {
+   "name": "RF72_anybody_says_where_a_secret_comes_from",
+   "path": "agent_substrate/secrets.py",
+   "find": "            self._may_source(ev.actor, sid, ev.seq)\n            if not commit:\n",
+   "replace": "            if not commit:\n",
+   "rationale": "AUD-346: a source that anybody recorded binds whoever holds a grant"
+  },
+  {
+   "name": "RF73_the_value_is_read_before_the_issuer_is_asked",
+   "path": "agent_substrate/secrets.py",
+   "find": "        self._may_source(actor, secret_id, self._folded_through + 1)\n        buf = provider.fetch(secret_id)\n",
+   "replace": "        buf = provider.fetch(secret_id)\n",
+   "rationale": "AUD-346: a credential is put in the process of whoever may not record its source"
+  },
+  {
+   "name": "RF74_the_issuer_is_asked_for_where_the_history_ends",
+   "path": "agent_substrate/secrets.py",
+   "find": "        self._may_source(actor, secret_id, self._folded_through + 1)\n",
+   "replace": "        self._may_source(actor, secret_id, self._folded_through)\n",
+   "rationale": "AUD-346: a grant that ends before the record is written is taken for one that holds"
+  },
+  {
+   "name": "RF75_any_secret_s_issuer_says_where_each_comes_from",
+   "path": "agent_substrate/secrets.py",
+   "find": "                actor, SECRET_ISSUER, f\"secret:{secret_id}\", seq,\n                what=f\"seq {seq}: the source of secret {secret_id!r}: \")\n",
+   "replace": "                actor, SECRET_ISSUER, \"secret:db\", seq,\n                what=f\"seq {seq}: the source of secret {secret_id!r}: \")\n",
+   "rationale": "AUD-346: the scope of the issuer's grant is not asked about"
+  },
+  {
+   "name": "RF76_the_second_reader_takes_any_source",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if not refused(ev, \"SECRET_ISSUER\",\n                           [f\"secret:{p.get('secret_id')}\"]):\n                _sub_secret_provision(ev, p, out)\n",
+   "replace": "            if not refused(ev, \"SECRET_ISSUER\", []):\n                _sub_secret_provision(ev, p, out)\n",
+   "rationale": "AUD-346, restated: the second reader takes a secret's source from whoever recorded it"
   }
  ]
 }

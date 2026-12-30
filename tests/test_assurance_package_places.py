@@ -67,8 +67,7 @@ UNREAD = {
         "role_registry.grants.#.may_delegate",
         "role_registry.grants.#.scope",
         "role_registry.grants.#.valid_from_seq",
-        "key_registry.registry_version", "key_registry.keys.#.principal",
-        "key_registry.keys.#.valid_from_seq"),
+        "key_registry.registry_version", "key_registry.keys.#.valid_from_seq"),
     "WALL_TIMES": ("log.*.wall_time", "log.task.execution.payload.*_wall",
                    "log.task.execution.payload.duration_s"),
     "HISTORY_SEMANTICS": (

@@ -151,6 +151,20 @@
       "find": "            (\"anomaly\", [*recon.anomalies, *tasks.anomalies,\n",
       "replace": "            (\"anomaly\", [*recon.anomalies,\n",
       "rationale": "AUD-317. a record of a task that nobody created is found, and not said"
+    },
+    {
+      "name": "GC22_a_finding_is_printed_as_its_names_are",
+      "path": "tools/generic_consistency.py",
+      "find": "            print(one_line(f\"  {f}\"))\n",
+      "replace": "            print(f\"  {f}\")\n",
+      "rationale": "AUD-349: a newline in a record's name begins a line that calls the next check consistent"
+    },
+    {
+      "name": "GC23_a_note_is_printed_as_its_names_are",
+      "path": "tools/generic_consistency.py",
+      "find": "            print(one_line(f\"  note: {n}\"))\n",
+      "replace": "            print(f\"  note: {n}\")\n",
+      "rationale": "AUD-349: a newline in a record's name begins a line of its own under the notes"
     }
   ]
 }

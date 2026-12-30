@@ -711,6 +711,8 @@ class EventLog:
                  required_profile: str | None = None, roles=None,
                  signing=None):
         self.path = Path(path)
+        #: whether this handle has had the log's name written out
+        self._listed = False
         if required_profile is not None and required_profile not in PROFILES:
             raise EventLogError(
                 f"unknown security profile {required_profile!r}")
@@ -1964,10 +1966,13 @@ class EventLog:
             fh.flush()
             os.fsync(fh.fileno())
             end = fh.tell()
-        if not start:
+        if not self._listed:
             # The first record made the file. Its bytes were durable and its
             # name was not, with everything appended under it (AUD-299).
+            # Whoever wrote it may have died before this, so each handle sees
+            # to it once, and not the one that found the file empty (AUD-347).
             sync_dir(self.path.parent)
+            self._listed = True
         self._write_head(ChainState(ev.seq, ev.hash))
         return ev, Anchor(ev.seq, ev.hash, start, end)
 

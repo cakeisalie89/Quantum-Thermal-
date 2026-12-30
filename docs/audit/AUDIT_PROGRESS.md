@@ -16172,3 +16172,198 @@ was declared compromised under that status, and under no other (AUD-282).
   That repair is to follow, too.
 - container-verify stays red at the sixty-ninth pass's commit and at the
   seventy-fourth's until the owner runs it again.
+
+### Stage 5, eighty-fifth pass: whose verdict a record of any kind is, who runs an undo, who says who a party is, and what a name does to a report (AUD-341 to AUD-343, AUD-345 to AUD-351 and AUD-364)
+
+The first pass after the lost findings were written again. The eleven are new.
+Six were found while the lost ones were written, and noted for later. Hosted
+CI found one, in a test that the pass before this one had added. The other
+four came of reading again the modules that judge a memory and that report on
+a history, and of putting text that UTF-8 does not hold, and values of other
+types, into each field of each kind of record that this repository writes, and
+asking every reader of it. What is said here of the code before was measured
+at 496dbe0.
+
+**Hosted CI.** At de22ffd, the eighty-second pass's commit, 42 of the 44 had
+passed by 14:09 UTC on 30 December; at 1bd3afe, the eighty-third pass's
+commit, 39 of the 44 had passed by then, and the others were still running.
+Gate I is not met there yet. At 496dbe0, the eighty-fourth pass's commit,
+full-suite and dispatch-sensitivity failed, each for one test that this audit
+had added there, which asked for the patch release of Python of the host that
+it was written on (AUD-364, fixed in this pass); 20 of the 44 had passed by
+14:09 UTC on 30 December, and 21 had not ended. Gate I is not met there, and
+no job was run again.
+
+**AUD-364, fixed (P2).** A test that came with AUD-328 holds the recorded
+report on the distributed checks to a run. It compared all that the report
+says but the differences it measured, and the report says which Python ran it.
+That is the host's own: 3.12.3 here, 3.12.16 on the hosted runner, and the
+project asks for no patch release. The test passed on the one host and failed
+on the other, in two jobs. The comparison asks that a report names the release
+and leaves it out. All else that the record says is compared, and two
+mutations of the record ask that it is.
+
+**AUD-341, fixed (P2).** The directory says which agent a registered instance
+is a run of. Since AUD-331 that is asked of whoever judges a task, or a
+scientific result. For a record of any other kind the store compared two
+names. An agent registered twice proposed a claim as one, and took it up,
+verified it and promoted it as the other. A party that had left, or that is
+registered to run tools, did as much. The store, the second reader and the
+explanation of the record took it. The store folds the directory now, and asks
+of whoever moves a record what the task ledger asks of a task's parties, with
+the same function. A load from a checkpoint asks it too: the snapshot says who
+each party is, and one that does not is not used.
+
+**AUD-342, fixed (P2).** A tool that acts outside is undone by another tool,
+on a person's answer. The answer was asked about: whose it is, of which task,
+and that it is given once. Whoever then ran the undo was not. Under a role
+registry that granted nobody the tool that undoes, it ran for any name, for a
+party that had left, and for one that is registered to verify. To undo is to
+run a tool. Whoever does it is asked what whoever runs a task is asked, before
+anything is written, and by each of the four that read the record afterwards.
+
+**AUD-343, fixed (P3).** An explanation of a record says which link of its
+history is missing. It looked for the evidence that a move requires in what
+that move had brought. A promotion needs the verdict's report, which the
+verdict had brought, so every sound promotion was called incomplete. And a
+verdict that was given on a report which the record had before, which the gate
+refuses, was not named. The auditor asks what the gate asks now, of what the
+record cites by then.
+
+**AUD-345, fixed (P2).** The directory says what a party is registered to do,
+which agent it is a run of, and that it has left. A name is registered once,
+by whoever comes first. Since AUD-336 and AUD-341 every reader asks the
+directory about whoever judges, runs and submits. So under a role registry a
+name that no grant names could register a party that the registry lets verify,
+as one that runs tools, or register it and have it leave. The party was shut
+out of what it is granted, for good. Who a party is that the registry names,
+and that it has left, is said now by itself, by an active human, or by the
+bootstrap that admits the first one. That holds from where its grant begins,
+and for whomever a role is delegated to. It was an attack on what a party may
+do, and not a way to do more.
+
+**AUD-346, fixed (P3).** The first record of where a secret comes from binds
+every process after it. Under a registry, a grant of the secret took a role
+over it and that record took none, so any name could record its own source,
+and whoever asked the real one was refused. It takes the same role now. It is
+asked for before the value is read.
+
+**AUD-347, fixed (P3).** AUD-299 made the name of a new log last as its
+records do. The evidence that the records cite had the same gap. A blob lies
+in one of 256 directories, the first in each makes it, and nothing wrote out
+what lists it. And the name was seen to by whoever had found the file empty:
+had that one died in between, by nobody. The store writes out both names for
+each blob, and each handle of a log or of its attestations does so once. So is
+the directory in which a witness keeps what it cosigned.
+
+**AUD-348, fixed (P2).** A memory can be assessed: six questions, answered one
+by one. One asks whether a key vouches for whoever wrote it. The authenticator
+is told whose signatures to ask for. The assessment took "not among the
+refused" for "vouched for", so an unsigned entry by somebody who is never
+asked was answered YES. The authenticator says now which records a key vouched
+for, and only those are answered so. Citations that are no list of names ended
+the assessment, and a name of sixty-four letters was taken for a digest, here
+and in the assurance graph.
+
+**AUD-349, fixed (P2).** A record's name is its writer's to choose, and the
+auditor's command, the consistency check and the package's verifier printed
+names as they are. A newline in one wrote a line that no record says: an entry
+of the timeline, a check that is consistent, VERIFIED beside a refusal. One
+that is no text ended the report, and the PROV export of the whole history.
+Each thing that a report says is one line now, and what is not printable in it
+is shown escaped. The auditor's command had no mutations. It has ten.
+
+**AUD-350, fixed (P3).** Whoever fails closed handles a store's refusal. Three
+records raised Python's own error out of their store's load, which goes past
+that: a memory whose text UTF-8 does not hold, a policy's publication with no
+document, and a secret grant with no grant. The second reader held the memory.
+Each store refuses in its own words now, and both readers refuse the memory. A
+test changes each field of the records of twelve modules in turn, and asks
+that what their reader raises is its own.
+
+**AUD-351, fixed (P3).** Python's error for such text carries the text. A
+secret that is not UTF-8 was refused with an error that held the secret. The
+refusal names the secret and holds none of it.
+
+**Before the tests.** Twenty-one of the twenty-two test files that this pass
+changes were run, as it ends with them, on the code of the pass before it, on
+30 December from 12:44 to 12:46 UTC; one of them again at 13:20, with the test
+that a mutation showed to be missing; and two only at 13:44 and 13:47, when
+the whole suite had shown that they had to change. Of the 1,715 tests 107
+failed. Three of them ask for the words in which the auditor names a party
+now, and one for which of two refusals a party meets first. The other 103 say
+what the code did. A name, printed as it is, wrote lines of a report or ended
+it (25). A move by no other party was taken, or a snapshot that says nothing
+of the parties (23). A stranger said who a granted party is, or that it had
+left (20). An assessment, or the graph, said of a writer, a citation or a
+source what nobody had asked (8). An undo was run by one whom nobody had let
+(7). A store's load ended with Python's own error (5). Four each are of a
+sound promotion that was called incomplete, of a directory that was not
+written out, and of a refusal that held the secret. Three are of who says
+where a secret comes from. In the twenty-second file the defect was the test's
+own (AUD-364): to the comparison that it had, the recorded report and the same
+report of another patch release are two, and to the one that it has they are
+one.
+
+**What the whole suite found.** It was run on the tree that was to be
+committed, on 30 December from 13:23 to 13:47 UTC: 10,848 tests passed, 22
+were skipped, and three failed, in two files. Each forged a review by a party
+that the directory has for something else, and asked that an older rule refuse
+it: the missing grant, or the rule that whoever ran a check does not decide on
+it. What the party is registered to do refuses it first now (AUD-341). The two
+files ask for that, and they ask the older rules of a party of which the
+directory has nothing. What the suite said of the corrected tree is in the
+message of this pass's commit.
+
+**Mutations.** Of the specifications, 35 were run whole here, for this pass
+changes their entries or their tests, and of 28 others the 140 entries that
+mutate a function it changes: 1,846 mutations. Each was asked with the test
+that had killed it before, by itself: that test passes with a comment added to
+the file, and fails under the mutant. The 125 that it did not kill, most of
+them new, were asked with the whole suites, and so were the 85 of the four
+specifications whose tests were changed last. Two lived. One leaves an
+admission that nobody could decide out of what `tools/audit_log.py` finds,
+which the new specification had no test of; it has one now. The other is
+older. It has every branch of a function answer under another key, and this
+pass had given that function one branch more, which the mutation covers now.
+Each of the mutations is killed.
+
+**The package was built again.** The standalone verifier is version 6. It asks
+of whoever ran an undo that a role registry grants the tool (AUD-342), and it
+shows each thing that it says as one line (AUD-349). The numbers in the
+package are the ones it had.
+
+**What is not established.**
+
+- Everything here was read by one reader. Nobody but the audit has read what
+  the audit wrote.
+- Without a role registry a name is only a name. Anybody may add a dependency,
+  name the policy authorities, spend a budget, or register a second agent.
+- Two agents, or two keys, may be one person's. Nothing in a log says so. A
+  party that the registry names says itself whose run it is, and what it says
+  is taken.
+- Parties are told apart by agent where a task gets its verdict, where a
+  record of any kind is checked, verified or promoted, and where what became
+  of a research objective is recorded.
+- A registry made before the eighty-second pass grants nobody a budget or an
+  objective, and one made before this pass may grant nobody the tool that
+  undoes, or a secret's source. What is not granted is refused until the owner
+  adds the grants. No production registry exists.
+- A worker writes the record of its own run. One that records a run it did not
+  make, and leaves its files, is held to what the verifier's second run gives,
+  and only for a tool that gives the same bytes twice.
+- A witness's lock is on one host. Every witness here is a fixture.
+- A prompt's digest is on the log and the prompt is not, so no replay can ask
+  what AUD-284 asks. A reader given the transcripts can.
+- The containers of AUD-303's tests are process namespaces on one host. No
+  container runtime was run, and no power loss was simulated for AUD-299 and
+  AUD-347.
+- The ledgers still fold a record filed under another's name: it is well
+  formed, and authorized for what its payload names.
+- An observation of a verified record that rests on a withdrawn one is
+  current: a record's state is asked, and not what it rests on. No governed
+  path makes such a dependency.
+- A name that is printable can still be spelled to look like another one.
+  Whoever has to be sure reads a report's exit status and its JSON.
+- container-verify stays red at the sixty-ninth pass's commit and at the
+  seventy-fourth's until the owner runs it again.

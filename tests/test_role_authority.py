@@ -27,6 +27,9 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import principals as pr  # noqa: E402
 from agent_substrate import roles as R  # noqa: E402
+from agent_substrate.agents import (BOOTSTRAP, AgentDirectory,  # noqa: E402
+                                    AgentRole, IdentityError, PrincipalKind,
+                                    identity)
 from agent_substrate.authority import Role, State, TransitionError  # noqa: E402
 from agent_substrate.checkpoint import CheckpointStore  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
@@ -38,7 +41,8 @@ from agent_substrate.policy import (Effect, PolicyError,  # noqa: E402
 from agent_substrate.reconstruct import (reconstruct,  # noqa: E402
                                          reconstruct_subsystems,
                                          reconstruct_tasks)
-from agent_substrate.secrets import SecretError, SecretGrant, SecretStore  # noqa: E402
+from agent_substrate.secrets import (MappingSecretProvider,  # noqa: E402
+                                     SecretError, SecretGrant, SecretStore)
 from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 
 
@@ -805,6 +809,57 @@ def test_only_a_secret_issuer_grants_a_secret(tmp_path):
         SecretStore(None, roles=_reg())
 
 
+class _Asked(MappingSecretProvider):
+    """A provider that says how often it was asked for a value."""
+
+    asked = 0
+
+    def fetch(self, secret_id):
+        self.asked += 1
+        return super().fetch(secret_id)
+
+
+def test_where_a_secret_comes_from_is_said_by_its_issuer(tmp_path):
+    """The first record of a secret's source binds every process after it:
+    from another source the secret is refused. Under a registry that grants
+    one principal the secret, anybody could write that record (AUD-346)."""
+    vault = {"db": "s3cret-value", "ops": "other-value"}
+    theirs, its_own = _Asked(vault, source="mallory"), _Asked(vault)
+    log = EventLog(tmp_path / "log.jsonl")
+    store = SecretStore(log, roles=_reg()).load()
+    with pytest.raises(SecretError, match="^" + R.NOT_GRANTED):
+        store.provision(theirs, "db", actor="mallory")
+    with pytest.raises(SecretError, match="^" + R.OUT_OF_SCOPE):
+        store.provision(theirs, "ops", actor="sam")
+    # refused before the value is read, with nothing kept and nothing written
+    assert theirs.asked == 0 and not log.read() and not store.secret_ids()
+    store.provision(its_own, "db", actor="sam")              # control
+    assert its_own.asked == 1 and store.secret_ids() == ("db",)
+    assert reconstruct_subsystems(log, roles=_reg()).anomalies == []
+    # past the store: one that is given no registry writes it for anybody
+    past = EventLog(tmp_path / "past.jsonl")
+    SecretStore(past).load().provision(theirs, "db", actor="mallory")
+    with pytest.raises(SecretError, match="^" + R.NOT_GRANTED):
+        SecretStore(EventLog(past.path), roles=_reg()).load()
+    SecretStore(EventLog(past.path)).load()              # baseline: it loads
+    sub = reconstruct_subsystems(past, roles=_reg())
+    assert not sub.provisioned and not sub.provision_sources
+    assert [_kind_of(a) for a in sub.anomalies] == [R.NOT_GRANTED]
+
+
+def test_an_issuer_whose_grant_has_ended_is_not_given_the_value(tmp_path):
+    """The grant is asked for where the record would stand."""
+    log = EventLog(tmp_path / "log.jsonl")
+    ends = R.RoleRegistry([_g("g", "sam", R.SECRET_ISSUER, ["secret:db"],
+                              valid_until_seq=0)])
+    vault = _Asked({"db": "s3cret-value"})
+    log.append(actor="x", action="checkpoint.state", target="t", payload={})
+    with pytest.raises(SecretError, match="^" + R.EXPIRED):
+        SecretStore(log, roles=ends).load().provision(vault, "db",
+                                                      actor="sam")
+    assert vault.asked == 0 and len(log.read()) == 1
+
+
 def _egress(gid="eg1", hosts=("api.example.org",)) -> EgressGrant:
     return EgressGrant(grant_id=gid, subject="worker", task_id="t1",
                        tool_id="tool", schemes=("https",), hosts=hosts,
@@ -900,6 +955,142 @@ def test_an_authenticated_principal_without_a_grant_cannot_promote(tmp_path):
     assert [_kind_of(u) for u in rec.unauthorized] == [R.NOT_GRANTED]
 
 
+# ---- who a granted party is, and that it has left (AUD-345) ----------------
+# The directory's word shuts a party out of what it is granted: it is
+# registered for something else, is a run of the agent whose work it would
+# judge, or has left. Anybody could be the first to say so, and once is for
+# good.
+def _party(name: str, *roles, agent: str = "", human: bool = False):
+    return identity(agent_id=agent or name, instance_id=name,
+                    kind=PrincipalKind.HUMAN if human
+                    else PrincipalKind.AGENT, roles=set(roles))
+
+
+def _company(path) -> EventLog:
+    """A person, seq 0, and an agent that the person admitted, seq 1."""
+    log = EventLog(path)
+    d = AgentDirectory(log)
+    d.register(_party("pat", AgentRole.AUDITOR, human=True), by=BOOTSTRAP)
+    d.register(_party("bot", AgentRole.EXECUTOR), by="pat")
+    return log
+
+
+#: bob, whom the registry lets verify notes, as somebody else would have him
+_NO_VERIFIER = _party("bob", AgentRole.EXECUTOR, agent="alice")
+_NAMED = "whom the role registry names"
+
+
+@pytest.mark.parametrize("by", ["mallory", "alice", "bot"])
+def test_nobody_else_says_who_a_granted_party_is(by, tmp_path):
+    """Not a name that nothing here knows, nor another party that the
+    registry names, nor an agent that a person admitted."""
+    log = _company(tmp_path / "log.jsonl")
+    before = log.path.read_bytes()
+    with pytest.raises(IdentityError, match=f"^seq 2: {by!r} may not regi"):
+        AgentDirectory(log, roles=_reg()).load().register(_NO_VERIFIER, by=by)
+    assert log.path.read_bytes() == before
+    AgentDirectory(log).load().register(_NO_VERIFIER, by=by)   # no registry
+    with pytest.raises(IdentityError, match=f"^seq 2: .*{_NAMED}"):
+        AgentDirectory(EventLog(log.path), roles=_reg()).load()
+    sub = reconstruct_subsystems(log, roles=_reg())
+    assert len(sub.anomalies) == 1 and _NAMED in sub.anomalies[0]
+    assert "bob" not in sub.agents
+    sub = reconstruct_subsystems(log)
+    assert sub.anomalies == [] and "bob" in sub.agents
+
+
+@pytest.mark.parametrize("by", ["bob", "pat", BOOTSTRAP])
+def test_control_a_granted_party_is_spoken_for_by_itself_or_a_person(
+        by, tmp_path):
+    log = _company(tmp_path / "log.jsonl")
+    d = AgentDirectory(log, roles=_reg()).load()
+    d.register(_party("bob", AgentRole.VERIFIER), by=by)
+    d.retire("bob", by=by, reason="gone")
+    # and one that the registry does not name is anybody's, as it was
+    d.register(_party("nell", AgentRole.VERIFIER), by="mallory")
+    d.retire("nell", by="mallory", reason="gone")
+    read = AgentDirectory(EventLog(log.path), roles=_reg()).load()
+    assert [read.get(n).retired_seq for n in ("bob", "nell")] == [3, 5]
+    sub = reconstruct_subsystems(log, roles=_reg())
+    assert sub.anomalies == []
+    assert [sub.agents[n]["retired_seq"] for n in ("bob", "nell")] == [3, 5]
+
+
+def _registered_and_retired(path) -> EventLog:
+    """bob registered by mallory at seq 2, and retired by the same, who had
+    admitted him, at seq 3."""
+    log = _company(path)
+    d = AgentDirectory(log).load()
+    d.register(_NO_VERIFIER, by="mallory")
+    d.retire("bob", by="mallory", reason="gone")
+    return log
+
+
+@pytest.mark.parametrize("window, refused", [
+    ({"valid_from_seq": 2}, (2, 3)), ({"valid_from_seq": 3}, (3,)),
+    ({"valid_from_seq": 4}, ()), ({"valid_until_seq": 1}, (2, 3))],
+    ids=["named-by-then", "named-since", "named-later", "ended-before"])
+def test_a_party_is_spoken_for_from_where_its_grant_begins(
+        window, refused, tmp_path):
+    """Whoever registered it before may not have it leave afterwards. What
+    was said of it before the registry named it stands, and a grant that has
+    ended names it still."""
+    log = _registered_and_retired(tmp_path / "log.jsonl")
+    reg = R.RoleRegistry([_g("g", "bob", R.VERIFIER, ["kind:note"],
+                             **window)])
+    read = AgentDirectory(EventLog(log.path), roles=reg)
+    sub = reconstruct_subsystems(log, roles=reg)
+    assert [a.split(":")[0] for a in sub.anomalies] == \
+        [f"seq {n}" for n in refused]
+    if not refused:
+        assert read.load().get("bob").retired_seq == 3
+        assert sub.agents["bob"]["retired_seq"] == 3
+        return
+    with pytest.raises(IdentityError, match=f"^seq {refused[0]}: 'mallory' "
+                                            f"may not .*{_NAMED}"):
+        read.load()
+    assert all(_NAMED in a for a in sub.anomalies)
+    assert sub.agents.get("bob", {}).get("retired_seq") is None
+
+
+@pytest.mark.parametrize("first", ["the role", "the name"])
+def test_a_party_is_spoken_for_from_where_a_role_is_delegated_to_it(
+        first, tmp_path):
+    log = EventLog(tmp_path / "log.jsonl")
+
+    def delegated():
+        R.RoleDelegations(log, _reg()).load().delegate(
+            actor="vic", delegation_id="d1", parent="g-vic",
+            principal="walt", scope=["kind:note"])
+
+    def registered():
+        AgentDirectory(log).load().register(
+            _party("walt", AgentRole.EXECUTOR), by="mallory")
+    acts = [delegated, registered]
+    for act in acts if first == "the role" else acts[::-1]:
+        act()
+    read = AgentDirectory(EventLog(log.path), roles=_reg())
+    sub = reconstruct_subsystems(log, roles=_reg())
+    if first == "the name":
+        assert read.load().get("walt").registered_by == "mallory"
+        assert sub.anomalies == []
+        return
+    with pytest.raises(IdentityError, match=f"^seq 1: .*{_NAMED}"):
+        read.load()
+    assert len(sub.anomalies) == 1 and _NAMED in sub.anomalies[0]
+
+
+def test_a_delegation_nobody_may_make_names_nobody_to_the_directory(tmp_path):
+    """The directory folds the delegations by the registry's rules, as every
+    ledger that asks for a role does."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="mallory", action=R.ACT_DELEGATE, target="d",
+               payload=dict(_D2))
+    with pytest.raises(IdentityError, match="only a grant's holder dele"):
+        AgentDirectory(EventLog(log.path), roles=_reg()).load()
+    assert AgentDirectory(EventLog(log.path)).load().instances() == ()
+
+
 # ---- the governed runner: a registration is not a grant (AUD-011) --------------
 WS = "verification/stage10/_pytest_roles"
 
@@ -968,6 +1159,24 @@ def test_an_agent_anyone_registers_as_verifier_holds_no_role(workspace):
     assert run.state.value == "VERIFIED"
     assert reconstruct_tasks(gov.log, roles=_governed_registry()) \
         .unauthorized == []
+
+
+def test_the_runner_holds_its_directory_to_the_registry(workspace):
+    """Its own parties each say who they are, and nobody says it of another
+    that the registry lets verify (AUD-345)."""
+    base, _ = workspace
+    reg = R.RoleRegistry([*_governed_registry().grants(), _g(
+        "g-second", "checker-2", R.VERIFIER, ["tool:stage10.emit_artifact"])])
+    gov = _governed(base, reg)
+    assert len(gov.agents.instances()) == 3
+    assert all(a.registered_by == a.instance_id
+               for a in gov.agents.instances())
+    with pytest.raises(IdentityError, match=_NAMED):
+        gov.agents.register(_party("checker-2", AgentRole.EXECUTOR),
+                            by="mallory")
+    gov.agents.register(_party("checker-2", AgentRole.VERIFIER),
+                        by="checker-2")
+    assert reconstruct_subsystems(gov.log, roles=reg).anomalies == []
 
 
 def test_a_task_verified_by_a_party_without_the_role_is_refused_on_replay(

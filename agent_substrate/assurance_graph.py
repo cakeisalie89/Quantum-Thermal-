@@ -65,6 +65,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from .canonical import is_digest
+
 
 class Edge(str, Enum):
     DIRECT_EVIDENCE = "DIRECT_EVIDENCE"
@@ -265,8 +267,10 @@ def _read(g: Graph, proposals: set, w: _Written, a: str, s: int, ev,
         ctx = of("context", "manifest_digest")
         for item in w.each(m.get("items"), dict):
             src = w.text(item.get("source"))
+            # What else a source may be is a name of the caller's: a path of
+            # sixty-four letters was a digest here (AUD-348).
             node = (src if src.startswith("memory:") else _b(src)
-                    if len(src) == 64 else "")
+                    if is_digest(src) else "")
             g.add(node, ctx, Edge.CONTEXT_INCLUSION, s,
                   w.text(item.get("item_id")))
         g.add(ctx, f"task:{w.text(m.get('task_id'))}",

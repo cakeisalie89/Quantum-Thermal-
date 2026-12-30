@@ -475,7 +475,10 @@ def prompt_problems(prompt: bytes, manifest) -> list:
                 shown.get("tier") != rec.tier.value:
             out.append(f"prompt item {shown.get('item_id')!r} is not "
                        f"manifest item {rec.item_id!r}")
-        if digest_bytes(shown["text"].encode("utf-8")) != rec.content_digest:
+        # A lone surrogate is no text a context shows, and is a finding here
+        # rather than an error (AUD-349).
+        if digest_bytes(shown["text"].encode("utf-8", "surrogatepass")) != \
+                rec.content_digest:
             out.append(f"item {rec.item_id!r}: the text shown is not the "
                        "text the manifest records")
     return out

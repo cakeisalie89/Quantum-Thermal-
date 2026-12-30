@@ -14,9 +14,12 @@ Two things are asked of them, each of which used to be asked by reading:
 * **AUD-216**, the same the other way: what the acting reader refuses, the
   second one notes. An audit is asked of a history nothing will load any
   more, and it said nothing of a registration as proposer and verifier both.
+* **AUD-350**, and in its own words: a record without what it is about ended
+  the load of two stores with KeyError.
 """
 from __future__ import annotations
 
+import builtins
 import copy
 import json
 import shutil
@@ -54,6 +57,7 @@ from agent_substrate.netauth import (  # noqa: E402
     service,
 )
 from agent_substrate.policy import PolicyStore  # noqa: E402
+from agent_substrate.research import ResearchLedger  # noqa: E402
 from agent_substrate.scheduler import Scheduler, default_policy  # noqa: E402
 from agent_substrate.secrets import (  # noqa: E402
     MappingSecretProvider, SecretRef, SecretStore,
@@ -324,6 +328,7 @@ ACTING = {
     "memory": lambda p: MemoryStore(EventLog(p)).load(),
     "netauth": lambda p: NetworkAuthority(EventLog(p)).load(),
     "policy": lambda p: PolicyStore(EventLog(p)).load(),
+    "research": lambda p: ResearchLedger(EventLog(p)).load(),
     "roles": lambda p: R.RoleDelegations(EventLog(p), RA._reg()).load(),
     "scheduler": _scheduler,
     "secrets": lambda p: SecretStore(EventLog(p)).load(),
@@ -365,7 +370,7 @@ def _values(v, who) -> list:
     if isinstance(v, int):
         return [-1, v + 1, True, str(v), None]
     if isinstance(v, str):
-        return ["", "zzz", who, 7, None]
+        return ["", "zzz", who, 7, None, v + "\ud800"]
     if isinstance(v, list):
         return [[], [None], "abc", None]
     return [{}, None] if isinstance(v, dict) else ["zzz", who, 7]
@@ -422,10 +427,7 @@ def _sealed(payload: dict) -> dict:
 def compared(histories, tmp_path_factory):
     """For each record changed, in its place and then after the honest one it
     is a copy of: the action and the field, what the acting reader raised or
-    None, and what the second one noted. Of the records that change what
-    anyone may do, the inventory's ``authority_changing``: an audit trail may
-    be read more strictly than it is folded, and the second reader says where
-    it is."""
+    None, and what the second one noted."""
     done: dict = {}
 
     def of(name):
@@ -436,9 +438,8 @@ def compared(histories, tmp_path_factory):
         events, lines = _events(path), path.read_bytes().splitlines(True)
         first: dict = {}
         for i, e in enumerate(events):
-            if ENTRIES[e["action"]]["authority_changing"] and \
-                    (e["action"], "") not in TOLERATED and \
-                    ASKED[name] in (None, actions.owner(e["action"])):
+            if (e["action"], "") not in TOLERATED and \
+                    ASKED.get(name) in (None, actions.owner(e["action"])):
                 first.setdefault(e["action"], i)
         out = done[name] = []
 
@@ -476,9 +477,30 @@ def compared(histories, tmp_path_factory):
     return of
 
 
+def _deciding(cases) -> list:
+    """Those of records that change what anyone may do, the inventory's
+    ``authority_changing``: an audit trail may be read more strictly than it
+    is folded, and the second reader says where it is."""
+    return [x for x in cases if ENTRIES[x[0]]["authority_changing"]]
+
+
+@pytest.mark.parametrize("name", [*ASKED, "questions"])
+def test_an_acting_reader_refuses_in_its_own_words(compared, name):
+    """AUD-350. Whoever fails closed handles the store's refusal, and Python's
+    own error for what a record lacks or holds goes past it: of a policy with
+    no document, a secret grant with no grant, a memory that is no text."""
+    raised = [x for x in compared(name) if x[2] is not None]
+    assert raised, "nothing here was refused by the acting reader"
+    own = {x.__name__ for x in vars(builtins).values()
+           if isinstance(x, type) and issubclass(x, Exception)}
+    assert "KeyError" in own and "UnicodeEncodeError" in own
+    raw = [x[:3] for x in raised if x[2].split(":")[0] in own]
+    assert not raw, raw
+
+
 @pytest.mark.parametrize("name", ASKED)
 def test_the_acting_reader_refuses_what_the_second_does(compared, name):
-    noted = [x for x in compared(name)
+    noted = [x for x in _deciding(compared(name))
              if x[3] and (x[0], x[1]) not in TOLERATED]
     assert noted, "nothing here was refused by the second reader"
     taken = [(action, field, said[0])
@@ -488,7 +510,7 @@ def test_the_acting_reader_refuses_what_the_second_does(compared, name):
 
 @pytest.mark.parametrize("name", ASKED)
 def test_the_second_reader_notes_what_the_acting_one_refuses(compared, name):
-    refused = [x for x in compared(name) if x[2] is not None]
+    refused = [x for x in _deciding(compared(name)) if x[2] is not None]
     assert refused, "nothing here was refused by the acting reader"
     unsaid = [(action, field, raised)
               for action, field, raised, said in refused if not said]

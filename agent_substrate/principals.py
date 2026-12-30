@@ -534,18 +534,21 @@ class Attestations:
 
     def __init__(self, path):
         self.path = Path(path)
+        #: whether this handle has had the file's name written out
+        self._listed = False
 
     def _append(self, record: dict) -> None:
         make_dirs(self.path.parent)
         with self.path.open("ab") as fh:
-            new = not fh.tell()
             fh.write(canonical_bytes(record) + b"\n")
             fh.flush()
             os.fsync(fh.fileno())
-        if new:
+        if not self._listed:
             # and its name (AUD-299): the record that this attests is written
-            # next, and stands without it if the name is lost
+            # next, and stands without it if the name is lost. Once for each
+            # handle, for whoever made the file may have died (AUD-347)
             sync_dir(self.path.parent)
+            self._listed = True
 
     def add(self, attestation: dict) -> None:
         """Append an attestation of an event ALREADY in the log. The signed
@@ -751,6 +754,10 @@ class AuthenticationReport:
     findings: list = field(default_factory=list)
     #: Events refused: required to authenticate, and not.
     refused: set = field(default_factory=set)
+    #: Events a key of their actor's vouches for. An event in neither set is
+    #: one of an actor that ``require`` does not ask, and nothing is said of
+    #: it.
+    vouched: set = field(default_factory=set)
 
     @property
     def ok(self) -> bool:
@@ -819,6 +826,7 @@ def authenticate(events, attestations: Attestations, registry: KeyRegistry,
                 break
         if authenticated:
             out.authenticated += 1
+            out.vouched.add(ev.seq)
         else:
             out.findings.extend((ev.seq, k, d) for k, d in why)
             out.refused.add(ev.seq)

@@ -200,6 +200,48 @@
       "find": "    if not isinstance(new, (str, type(None))):\n        # AUD-045, as in the write above.",
       "replace": "    if False:\n        # AUD-045, as in the write above.",
       "rationale": "AUD-045: a move whose status is a list raises TypeError in the second reader"
+    },
+    {
+      "name": "MT29_not_refused_is_vouched_for",
+      "path": "agent_substrate/memory_trust.py",
+      "find": "            if ev.seq in report.vouched else\n",
+      "replace": "            if ev.seq not in report.refused else\n",
+      "rationale": "AUD-348: an author that the authenticator does not ask to sign is said to be vouched for by a key"
+    },
+    {
+      "name": "MT30_citations_of_any_form_are_read",
+      "path": "agent_substrate/memory_trust.py",
+      "find": "    named = isinstance(cited, list) and all(isinstance(c, str) for c in cited)\n",
+      "replace": "    named = True\n",
+      "rationale": "AUD-348: a record whose citations are a number ends the assessment, and one that is no name among them is passed over"
+    },
+    {
+      "name": "MT31_a_name_is_told_from_a_digest_by_its_length",
+      "path": "agent_substrate/memory_trust.py",
+      "find": "    digests = [c for c in cited if reads_as_digest(c)] if named else []\n",
+      "replace": "    digests = [c for c in cited if len(c) == 64] if named else []\n",
+      "rationale": "AUD-348: a note's name of sixty-four letters is called a digest that the store does not hold"
+    },
+    {
+      "name": "MT32_a_memory_is_text_that_utf8_does_not_hold",
+      "path": "agent_substrate/memory.py",
+      "find": "            size = len(entry.text.encode(\"utf-8\"))\n        except",
+      "replace": "            size = len(entry.text.encode(\"utf-8\", \"surrogatepass\"))\n        except",
+      "rationale": "AUD-350: the store takes a memory that no file holds and no context shows"
+    },
+    {
+      "name": "MT33_the_error_for_such_text_is_raised_as_it_is",
+      "path": "agent_substrate/memory.py",
+      "find": "        except UnicodeEncodeError:\n            # A lone surrogate, as an escaped one in JSON decodes to. No\n",
+      "replace": "        except UnicodeDecodeError:\n            # A lone surrogate, as an escaped one in JSON decodes to. No\n",
+      "rationale": "AUD-350: one record raises Python's own error out of every load, past whoever handles a refusal"
+    },
+    {
+      "name": "MT34_the_second_reader_holds_such_a_memory",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        size = len(entry[\"text\"].encode(\"utf-8\"))\n    except",
+      "replace": "        size = len(entry[\"text\"].encode(\"utf-8\", \"surrogatepass\"))\n    except",
+      "rationale": "AUD-350: the second reader holds an entry that the store refuses"
     }
   ]
 }

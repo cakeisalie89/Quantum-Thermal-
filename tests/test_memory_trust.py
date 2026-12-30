@@ -155,12 +155,73 @@ def test_a_removed_attestation_is_an_unauthenticated_writer_and_nothing_else(
     assert t.answers["consistently_reconstructed"].value == NO
 
 
+def test_an_author_the_authenticator_does_not_ask_is_vouched_for_by_no_key(
+        tmp_path):
+    """AUD-348. An authenticator may ask only some principals to sign.
+    Of the others it says nothing, and "not refused" was read as "vouched
+    for": an entry that nobody signed was its author's, by the key."""
+    owner, bob = pr.test_identity("owner"), pr.test_identity("bob")
+    log = EventLog(tmp_path / "log.jsonl", authenticator=pr.Authenticator(
+        pr.Attestations(tmp_path / "log.attestations.jsonl"),
+        pr.KeyRegistry([owner.registered(), bob.registered()],
+                       allow_test_keys=True), require=frozenset({"owner"})))
+    ev = EvidenceStore(tmp_path / "evidence")
+    MemoryStore(log, evidence=ev).load().remember(
+        memory_id="m1", text=TEXT, author="bob")
+    said = assess(log, "m1", evidence=ev).answers["authenticated_actor"]
+    assert said.value == NOT_ESTABLISHED
+    assert "does not ask that actor to sign" in said.why
+
+
+@pytest.mark.parametrize("cited", [5, None, "f" * 64, {"f" * 64: 1},
+                                   ["f" * 64, 5], [["f" * 64]]],
+                         ids=["a number", "nothing", "a text", "a mapping",
+                              "a number among them", "a list among them"])
+def test_citations_that_are_no_list_of_names_support_nothing(tmp_path, cited):
+    """AUD-348. The assessment raised a TypeError on a number, and passed
+    over what is no name: a record that says so was written by hand."""
+    log, ev, _ = _world(tmp_path)
+    dg = ev.put(b"a verification report")
+    entry = MemoryEntry(memory_id="m1", text=TEXT, author="alice").to_record()
+    entry["derived_from"] = [dg if c == "f" * 64 else c for c in cited] \
+        if isinstance(cited, list) else cited
+    log.append(actor="alice", action=ACT_MEMORY_WRITE, target="m1",
+               payload={"entry": entry})
+    t = assess(log, "m1", evidence=ev)
+    assert t.answers["evidence_supported"].value == NO
+    assert t.answers["consistently_reconstructed"].value == NO
+
+
+@pytest.mark.parametrize("name,said", [
+    ("note-" + "n" * 59, NOT_ESTABLISHED), ("F" * 64, NO)],
+    ids=["a name as long as a digest", "a digest in upper case"])
+def test_what_reads_as_a_digest_is_what_the_writer_takes_for_one(
+        tmp_path, name, said):
+    """AUD-348. A note's name of sixty-four letters was called a digest that
+    the store does not hold; one in upper case is one (AUD-224)."""
+    log = EventLog(tmp_path / "log.jsonl")
+    ev = EvidenceStore(tmp_path / "evidence")
+    assert len(name) == 64
+    MemoryStore(log).load().remember(memory_id="m1", text=TEXT,
+                                     author="alice", derived_from=(name,))
+    assert assess(log, "m1", evidence=ev).answers[
+        "evidence_supported"].value == said
+
+
 def test_an_entry_that_cites_nothing_is_not_supported(tmp_path):
     log, ev, mem = _world(tmp_path)
     mem.remember(memory_id="m1", text=TEXT, author="alice")
     t = assess(log, "m1", evidence=ev)
     assert t.answers["evidence_supported"].value == NOT_ESTABLISHED
     assert "cites no evidence" in t.answers["evidence_supported"].why
+
+
+def test_the_write_path_refuses_text_that_is_none(tmp_path):
+    """AUD-350. In the store's own words, and nothing is written."""
+    log, _, mem = _world(tmp_path)
+    with pytest.raises(MemoryError_, match="lone surrogate"):
+        mem.remember(memory_id="m1", text="40 K\udce9", author="alice")
+    assert list(log.read()) == []
 
 
 def test_control_the_write_path_refuses_that_citation(tmp_path):
@@ -372,6 +433,12 @@ RECORDS = [
                 "status": ["ACTIVE"]}}, True),
     ("alice", ACT_MEMORY_STATUS,                         # AUD-045
      {"memory_id": "m1", "status": ["RETRACTED"]}, True),
+    ("mallory", ACT_MEMORY_WRITE,                        # AUD-350
+     {"entry": {"memory_id": "m9", "text": "t\ud800", "author": "mallory"}},
+     True),
+    ("mallory", ACT_MEMORY_WRITE,                        # its control
+     {"entry": {"memory_id": "m9", "text": "t\U00010000é",
+                "author": "mallory"}}, False),
 ]
 
 

@@ -1,6 +1,6 @@
 {
  "title": "Distributed software readiness on simulated devices (NF-1T)",
- "note": "NP1-NP5: the expert-parallel dispatch regrouped wrongly, a plan whose experts or layers do not divide accepted, a simulated profile allowed to claim hardware, data-parallel ranks given the same samples. AUD-146: the expert-parallel layer left out the shared experts without refusing a configuration that has them; NP6 attacks the refusal.",
+ "note": "NP1-NP5: the expert-parallel dispatch regrouped wrongly, a plan whose experts or layers do not divide accepted, a simulated profile allowed to claim hardware, data-parallel ranks given the same samples. AUD-146: the expert-parallel layer left out the shared experts without refusing a configuration that has them; NP6 attacks the refusal. NP7 and NP8 change the recorded report: the comparison leaves out the release of Python, which is each host's own (AUD-364), and nothing else.",
  "suites": [
   "tests/test_neural_distributed.py"
  ],
@@ -46,6 +46,20 @@
    "find": "    if m.num_shared_experts:\n",
    "replace": "    if False:\n",
    "rationale": "AUD-146. a configuration with shared experts runs under expert parallelism without them"
+  },
+  {
+   "name": "NP7_the_record_names_another_jax",
+   "path": "docs/neural/distributed_readiness.json",
+   "find": "  \"jax\": \"0.11.2\",\n",
+   "replace": "  \"jax\": \"0.11.1\",\n",
+   "rationale": "AUD-364. a record made with another release of a locked package is taken for a run's; the patch release of Python alone is each host's own"
+  },
+  {
+   "name": "NP8_the_record_says_fewer_shards",
+   "path": "docs/neural/distributed_readiness.json",
+   "find": "   \"shards\": 8\n",
+   "replace": "   \"shards\": 4\n",
+   "rationale": "AUD-328. the recorded report says that another check was made than the one a run makes"
   }
  ]
 }

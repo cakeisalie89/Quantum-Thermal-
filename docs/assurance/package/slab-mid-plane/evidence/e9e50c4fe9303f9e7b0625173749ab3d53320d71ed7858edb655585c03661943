@@ -99,7 +99,7 @@
     "the slab equations: rho c T_t = k T_xx + q, insulated at x = 0, convective at x = L"
   ],
   "status": "PASS",
-  "subject_digest": "f206caa77a4cf63ea58d1b78754545811e854cba46d90acadbc066988296c659",
+  "subject_digest": "e2b16507149c4ee68a3f5107091ecb7362df0c9fc903a266976826ca2a67b74e",
   "subject_model": "thermal.slab_transient@1.0.0",
   "threshold": {
     "exact": true,

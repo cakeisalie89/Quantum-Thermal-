@@ -114,17 +114,40 @@ def _append_transition(base: Path, rid: str, *, src: str, dst: str,
 
 
 def _under_review(base: Path, rid: str, bundle_sha) -> None:
-    g = _open(base)
-    g.authority.create(record_id=rid, kind=result_rules.KIND,
-                       proposer=SUBMITTER_ID,
-                       evidence=({"result_bundle": bundle_sha}
-                                 if bundle_sha else {}))
-    g.authority.transition(record_id=rid, dst=State.UNDER_REVIEW,
-                           actor=REVIEWER_ID, role=Role.VERIFIER)
+    # by a store alone: a governed run introduces whom the directory lacks
+    store = AuthorityStore(EventLog(base / "log.jsonl")).load()
+    store.create(record_id=rid, kind=result_rules.KIND,
+                 proposer=SUBMITTER_ID,
+                 evidence=({"result_bundle": bundle_sha}
+                           if bundle_sha else {}))
+    store.transition(record_id=rid, dst=State.UNDER_REVIEW,
+                     actor=REVIEWER_ID, role=Role.VERIFIER)
 
 
 def _check_task(base: Path, chk) -> str:
     return chk.governed.task_id
+
+
+def _nobody_registered(base: Path, who: str) -> None:
+    """The history at ``base``, appended anew, in which somebody else is
+    introduced where ``who`` was: the directory of agents has nothing of it
+    then. Every record keeps its place, for a grant names its own."""
+    path = base / "log.jsonl"
+    events = EventLog(path).read()
+    path.unlink()
+    log, other = EventLog(path), "somebody-else"
+    met = 0
+    for ev in events:
+        target, payload = ev.target, ev.payload
+        if ev.action == "agent.register" and \
+                payload["identity"]["instance_id"] == who:
+            target, met = other, met + 1
+            payload = {**payload, "identity": {
+                **payload["identity"], "instance_id": other,
+                "agent_id": other}}
+        log.append(actor=ev.actor, action=ev.action, target=target,
+                   payload=payload, wall_time=ev.wall_time)
+    assert met == 1
 
 
 def _invalidate(base: Path, task_id: str) -> None:
@@ -192,9 +215,13 @@ def _forged(case: str, base: Path, run, chk) -> dict:
         # other bytes. No governed verification captured THESE bytes.
         report_sha = _put(base, report)
         assert report_sha != chk.report_sha256
-    elif case == "self-verified":
+    elif case in ("self-verified", "registered-to-run-it"):
         # The genuine report, decided by the actor that executed the check.
+        # It is registered to run it, and refused for that first (AUD-341);
+        # of whom the directory has nothing, the admission rule is asked.
         actor = CHECK_WORKER_ID
+        if case == "self-verified":
+            _nobody_registered(base, actor)
     elif case == "late-evidence":
         # A well-formed PASS attached to the genuine check task AFTER its
         # verdict: the task replay ignores task.evidence, so nothing but
@@ -224,8 +251,8 @@ def _forged(case: str, base: Path, run, chk) -> dict:
 
 FORGERIES = ["wrong-subject", "fail", "not-run", "same-producer",
              "experimental-validation", "failed-invariant", "forged-pass",
-             "self-verified", "late-evidence", "invalidated-check",
-             "unknown-policy", "no-policy", "no-bundle"]
+             "self-verified", "registered-to-run-it", "late-evidence",
+             "invalidated-check", "unknown-policy", "no-policy", "no-bundle"]
 
 
 @pytest.mark.parametrize("case", FORGERIES)
@@ -238,7 +265,9 @@ def test_a_forged_admission_is_refused_by_both_readers(world, case):
                        actor=f["actor"], role="VERIFIER",
                        evidence={"verification_report": f["report_sha"]},
                        policy=f["policy"])
-    with pytest.raises(StoreError, match="not admissible"):
+    why = ("who is registered as" if case == "registered-to-run-it"
+           else "not admissible")
+    with pytest.raises(StoreError, match=why):
         _open(base)
     recon = _second_reader(base)
     refused = [u for u in recon.unauthorized if f["rid"] in u]

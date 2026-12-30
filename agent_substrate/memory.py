@@ -620,7 +620,16 @@ class MemoryStore:
             raise MemoryError_(
                 "a memory entry must have text; an empty one is a record that "
                 "something was remembered without recording what")
-        size = len(entry.text.encode("utf-8"))
+        try:
+            size = len(entry.text.encode("utf-8"))
+        except UnicodeEncodeError:
+            # A lone surrogate, as an escaped one in JSON decodes to. No
+            # file holds it and no context shows it (AUD-084). A record with
+            # one raised this error out of every load, past whoever handles
+            # a refusal, and the second reader held the entry (AUD-350).
+            raise MemoryError_(
+                f"memory entry {entry.memory_id!r} is not text: it holds a "
+                "lone surrogate, which UTF-8 does not") from None
         if size > MAX_ENTRY_BYTES:
             raise MemoryError_(
                 f"memory entry is over the {MAX_ENTRY_BYTES}-byte bound")

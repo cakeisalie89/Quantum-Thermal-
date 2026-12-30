@@ -186,7 +186,7 @@ def _known(s, name, agent=None, *roles):
     keys.append({**keys[0], "principal": name, "key_id": who.key_id,
                  "public": who.public.hex()})
     keys.sort(key=lambda k: k["key_id"])
-    _append(s, "agent.register", name, "system", _identity(
+    _append(s, "agent.register", name, name, _identity(
         name, agent or name, *(roles or ("EXECUTOR",))))
 
 
@@ -197,7 +197,7 @@ def _told_before(e, action, name, payload):
         next(x for x in reversed(s["events"][:e(s)["seq"]]) if x["action"] in (
             "memory.write", "scheduler.enqueue", "scheduler.transition",
             "policy.decision", "file.read")).update(
-                action=action, target=name, actor="system", payload=payload)
+                action=action, target=name, actor=name, payload=payload)
     return edit
 
 
@@ -760,7 +760,7 @@ DECISION_CASES = [
         lambda s: _promoted(s, "another-promoter")), OTHERS),
     ("promoted by a party that had left", _edits(
         lambda s: _known(s, "another-promoter"),
-        lambda s: _append(s, "agent.retire", "another-promoter", "system", {
+        lambda s: _append(s, "agent.retire", *["another-promoter"] * 2, {
             "instance_id": "another-promoter", "reason": "gone"}),
         lambda s: _promoted(s, "another-promoter")), OTHERS),
     ("run by another run of who verified it", _registered(
@@ -775,7 +775,7 @@ DECISION_CASES = [
         _registered(CHECKER, agent_id=RUNNER),
         lambda s: _events_of(s, "agent.register", RUNNER)[0].update(
             target="nobody", payload=_identity("nobody", "nobody")),
-        lambda s: _append(s, "agent.register", RUNNER, "system", _identity(
+        lambda s: _append(s, "agent.register", RUNNER, RUNNER, _identity(
             RUNNER, "another", "EXECUTOR"))), APART),
     ("promoted by another run of who checked it", _edits(
         lambda s: _known(s, "another-promoter", CHECKER, "AUDITOR"),
@@ -988,7 +988,7 @@ DECISION_CASES = [
     ("its run withdrawn under another name", _under_another_name(
         lambda s: _withdraw(s, RUN)), FILED),
     ("the party that ran it left under another name", _under_another_name(
-        lambda s: _append(s, "agent.retire", RUNNER, "system", {
+        lambda s: _append(s, "agent.retire", RUNNER, RUNNER, {
             "instance_id": RUNNER, "reason": "gone"})), FILED),
     ("its verdict withdrawn under another name", _under_another_name(
         _said_of("h1", "STALE")), FILED),
@@ -1228,7 +1228,7 @@ def test_a_package_decided_under_admission_1_still_verifies(tmp_path):
     lambda s: _verified_again(s, "1" * 64, "2" * 64, stale=(
         {"invalidated_by": "a" * 64}, {})),
     _put_to("ai-colleague", RESEARCHER), _fresh_for("another"),
-    lambda s: [_append(s, "agent.retire", name, "system", {
+    lambda s: [_append(s, "agent.retire", name, name, {
         "instance_id": name, "reason": "its part is done"}) for name in (
             RESEARCHER, SUBMITTER, RUNNER, CHECKER, TASK_JUDGE, REVIEWER)],
     _edits(lambda s: _known(s, "another-promoter"),

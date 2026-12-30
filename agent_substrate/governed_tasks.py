@@ -110,7 +110,7 @@ from . import actions
 from .agents import (
     ACT_AGENT_REGISTER, ACT_AGENT_RETIRE, AgentDirectory, AgentError,
     AgentRole, EscalationState, PrincipalKind, StreamNotifier,
-    check_separation, identity,
+    check_separation, identity, introduced, no_judge, no_part,
 )
 from .canonical import digest, is_digest
 from . import capability as _cap_actions
@@ -239,94 +239,6 @@ _UNDO = ("compensated_tool", "compensating_tool", "contract_digest")
 _TASK_REGISTRY_ROLES = {TaskRole.SUBMITTER: PROPOSER,
                         TaskRole.WORKER: EXECUTOR,
                         TaskRole.VERIFIER: ROLE_VERIFIER}
-
-
-class Party(NamedTuple):
-    """An instance as the directory registered it."""
-
-    agent: str
-    roles: tuple
-    since: int
-    left: int | None = None
-
-
-def _introduced(ev, p: dict, parties: dict) -> None:
-    """Who each instance is, from the directory's own records, as
-    :class:`~agent_substrate.tasks.TaskProjection` keeps it. They are the
-    directory's to refuse: the first of each kind is what it holds."""
-    if ev.action == ACT_AGENT_REGISTER:
-        who = p.get("identity")
-        if isinstance(who, dict):
-            roles = who.get("roles")
-            parties.setdefault(str(who.get("instance_id")), Party(
-                str(who.get("agent_id")),
-                tuple(map(str, roles)) if isinstance(roles, list) else (),
-                ev.seq))
-        return
-    name = str(p.get("instance_id"))
-    if name in parties and parties[name].left is None:
-        parties[name] = parties[name]._replace(left=ev.seq)
-
-
-def party(parties: dict, who: str | None, at: int | None = None):
-    """The agent that ``who`` is a run of, as the directory had it before
-    ``at`` (None: now); ``who`` itself where nobody had registered it."""
-    was = parties.get(who)
-    return who if was is None or at is not None and was.since >= at \
-        else was.agent
-
-
-#: What a party registered for each role is registered to do.
-_REGISTERED_TO = {PROPOSER: "propose", EXECUTOR: "execute",
-                  ROLE_VERIFIER: "verify"}
-
-
-def no_part(parties: dict, who: str, role: str | None,
-            at: int | None = None) -> str | None:
-    """Why ``who`` may not act in ``role``, or None (AUD-336): it had left, or
-    the directory has it registered for something else. The gate asks both of
-    whoever submits, runs and verifies a task before the run begins, and a
-    record is asked where it stands.
-
-    ``at`` is where: what the directory was told later says nothing of it.
-    Without one a party is asked about as it is known now, and that it has
-    left since takes nothing from what it did. ``role`` is None for an act
-    that the directory has no role for. A party that nobody registered is
-    taken for itself (AUD-277)."""
-    was = parties.get(who)
-    if was is None or at is not None and was.since >= at:
-        return None
-    if was.left is not None and at is not None and was.left < at:
-        return f"who had left at seq {was.left}"
-    if role is not None and role not in was.roles:
-        return (f"who is registered as {sorted(was.roles)}, not to "
-                f"{_REGISTERED_TO[role]}")
-    return None
-
-
-def no_judge(parties: dict, who: str, made_by, at: int | None = None, *,
-             role: str | None = ROLE_VERIFIER) -> str | None:
-    """Why ``who`` may not judge what ``made_by`` made, or None (AUD-331).
-
-    The gate asks the directory before a run begins: whoever verifies is
-    registered to, has not left, and is no run of the agent that did the
-    work. The replays compared two names. An agent registered twice gave the
-    verdict on its own work, and so did one that had left.
-
-    ``at`` and ``role`` are :func:`no_part`'s: the verdict is asked about
-    where it stands, or as it stands now, and a promotion is an act that the
-    directory has no role for."""
-    if who in made_by:
-        return "whose own work it is"
-    why = no_part(parties, who, role, at)
-    if why is not None:
-        return why
-    its = party(parties, who, at)
-    for name in made_by:
-        if party(parties, name, at) == its:
-            return (f"another run of agent {its!r}, as is {name!r}, whose "
-                    "work it is")
-    return None
 
 
 def _not_its_run(p: dict, tool_id: str) -> str | None:
@@ -774,7 +686,8 @@ class GovernedTasks:
         # actually keep it; the seam is replaceable, and this is the sink
         # this repository can honestly provide.
         self.agents = AgentDirectory(
-            self.log, notifier=notifier or StreamNotifier()).load()
+            self.log, notifier=notifier or StreamNotifier(),
+            roles=roles).load()
         self.scheduler = Scheduler(self.log, policy=self.policy,
                                    policy_id=POLICY_ID,
                                    capacity={"slots": 2}).load()
@@ -815,7 +728,7 @@ class GovernedTasks:
                 self.agents.register(
                     identity(agent_id=instance_id, instance_id=instance_id,
                              kind=PrincipalKind.AGENT, roles={role}),
-                    by="system")
+                    by=instance_id)
 
     # ---- projection ----------------------------------------------------
     def _head_seq(self) -> int:
@@ -1178,6 +1091,20 @@ class GovernedTasks:
                         f"{tid!r}, which runs {tasks[tid].tool_id!r}; an "
                         "authorization names the task's tool and, by its "
                         "contract, the tool that undoes it")
+                # AND BY WHOM (AUD-342). An undo is a run of a tool, by
+                # whoever authorizes it. Under a role registry anybody ran
+                # one, and nobody could run the task that it undoes.
+                why = no_part(parties, ev.actor, EXECUTOR, ev.seq)
+                if why is not None:
+                    raise TaskTransitionError(
+                        f"seq {ev.seq}: the undo of {tid!r} is run by "
+                        f"{ev.actor!r}, {why}")
+                refusal = self._role_refusal(
+                    ev.actor, EXECUTOR, p["compensating_tool"], ev.seq)
+                if refusal is not None:
+                    raise TaskTransitionError(
+                        f"seq {ev.seq}: the undo of {tid!r} is run by "
+                        f"{ev.actor!r}: {refusal[0]}: {refusal[1]}")
                 comps[eid] = {"task_id": tid, "authorized_seq": ev.seq,
                               "ran_seq": None, "by": ev.actor,
                               **{k: p[k] for k in _UNDO}}
@@ -1267,7 +1194,7 @@ class GovernedTasks:
                                      ACT_LEASE_RENEW):
                         _hand_out(ev, p, jobs, queued)
                     elif ev.action in (ACT_AGENT_REGISTER, ACT_AGENT_RETIRE):
-                        _introduced(ev, p, parties)
+                        introduced(ev, p, parties)
                     continue
                 raise ValueError(                # pragma: no cover - closed
                     f"seq {ev.seq}: {ev.action!r} is listed as owned by this "
@@ -2267,6 +2194,14 @@ class GovernedTasks:
                     f"compensation of {task_id!r}, at seq "
                     f"{prior['authorized_seq']}, and {ran}. One answer "
                     "authorizes one undo; another needs a new decision")
+            # Whoever runs it holds the tool that undoes, which is another
+            # than the one that the task ran (AUD-342).
+            why = no_part(self.projection().parties, actor, EXECUTOR,
+                          head_seq + 1)
+            if why is not None:
+                raise AgentError(f"the undo of {task_id!r} is not run by "
+                                 f"{actor!r}, {why}")
+            self._require_role(actor, EXECUTOR, undo.tool_id, head_seq + 1)
             decided["esc"] = esc
             return {"actor": actor, "action": ACT_COMPENSATION_AUTHORIZE,
                     "target": task_id,

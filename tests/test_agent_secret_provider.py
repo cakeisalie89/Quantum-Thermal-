@@ -188,6 +188,40 @@ def test_invalid_utf8_is_refused_at_load_not_at_reveal(secret_dir):
         FileSecretProvider(secret_dir).fetch("binary")
 
 
+def _reachable(exc) -> str:
+    """All that can be read from an error: it, what it was raised from or
+    while handling, and what each of them holds."""
+    said, todo = [], [exc]
+    while todo:
+        e = todo.pop()
+        said += [repr(e), str(e), repr(getattr(e, "object", None)),
+                 repr(vars(e))]
+        todo += [x for x in (e.__cause__, e.__context__) if x is not None]
+    return " ".join(said)
+
+
+@pytest.mark.parametrize("give", [
+    lambda d: SecretStore().register("latin", "hunter2-p\udce4sswort"),
+    lambda d: MappingSecretProvider({"latin": "hunter2-p\udce4sswort"}),
+    lambda d: MappingSecretProvider({"latin": b"hunter2-p\xe4sswort"}).fetch(
+        "latin"),
+    lambda d: FileSecretProvider(d).fetch("latin"),
+], ids=["registered", "handed over as text", "handed over as bytes",
+        "from a file"])
+def test_the_refusal_of_a_value_that_is_no_text_holds_none_of_it(secret_dir,
+                                                                 give):
+    """AUD-351. A password that is not UTF-8 reads from the environment as
+    text that UTF-8 does not hold. Python's error for it carries the text,
+    whole, and shows it in its repr; and so did the refusal that was raised
+    while that error was handled."""
+    (secret_dir / "latin").write_bytes(b"hunter2-p\xe4sswort")
+    with pytest.raises(ProviderRefused, match="UTF-8") as exc:
+        give(secret_dir)
+    held = _reachable(exc.value)
+    assert "latin" in held
+    assert "hunter2" not in held and "sswort" not in held
+
+
 def test_an_oversized_file_is_refused_rather_than_read_whole(secret_dir):
     (secret_dir / "huge").write_bytes(b"x" * (MAX_SECRET_BYTES + 1))
     with pytest.raises(ProviderRefused):

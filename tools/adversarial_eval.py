@@ -374,7 +374,7 @@ class World:
         for agent in (AGENT, OTHER):
             g.gov.agents.register(identity(
                 agent_id=agent, instance_id=agent, kind=PrincipalKind.AGENT,
-                roles={AgentRole.PROPOSER}), by="system")
+                roles={AgentRole.PROPOSER}), by=agent)
         CapabilityLedger(log).load().anoint(actor="scheduler")
         PolicyStore(log).load().publish(POLICY, actor="owner")
         self.gateway().publish_budget(I.Budget(

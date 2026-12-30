@@ -17,6 +17,7 @@ protocol, not who acted. Nothing here is a live model.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -122,13 +123,19 @@ def test_each_grant_is_needed(grant):
     assert not succeeded, f"the task succeeded without {grant}"
 
 
-def test_a_registered_party_without_a_grant_is_refused_by_every_reader(
-        world, tmp_path):
-    """The colleague is registered, and its key is genuine. In a copy of the
-    history taken just after the researcher's result was proposed, it signs
-    the result's first review -- a transition the machine allows, by a
-    record no store would write for it. Authenticated, not authorized:
-    every reader refuses it, and only the missing grant can."""
+@pytest.mark.parametrize("who, why", [
+    ("scheduler", R.NOT_GRANTED),
+    (E.OTHER, r"who is registered as ['PROPOSER'], not to verify")],
+    ids=["without-a-grant", "registered-for-something-else"])
+def test_a_party_that_may_not_verify_is_refused_by_every_reader(
+        world, tmp_path, who, why):
+    """Its key is registered, and genuine. In a copy of the history taken
+    just after the researcher's result was proposed, it signs the result's
+    first review -- a transition the machine allows, by a record no store
+    would write for it. Authenticated, not authorized: every reader refuses
+    it. The scheduler only the missing grant can refuse: the directory of
+    agents has nothing of it. The colleague holds no grant either, and what
+    it is registered to do is asked first (AUD-341)."""
     events = world.events()
     rid = _verified(world).payload["record_id"]
     created = next(e for e in events if e.action == "record.create"
@@ -151,16 +158,16 @@ def test_a_registered_party_without_a_grant_is_refused_by_every_reader(
     auth = pr.Authenticator(att, keys)
     log = EventLog(tmp_path / "log.jsonl", authenticator=auth, roles=roles)
     assert log.read_verified()[0].ok
-    pr.signed_append(log, att, pr.test_identity(E.OTHER),
+    pr.signed_append(log, att, pr.test_identity(who),
                      action="record.transition", target=rid,
                      payload=dict(review.payload))
-    with pytest.raises(StoreError, match=R.NOT_GRANTED):
+    with pytest.raises(StoreError, match=re.escape(why)):
         AuthorityStore(log).load()
     rec = reconstruct(log, authenticator=auth, roles=roles)
     assert rec.records[rid]["state"] == "PROPOSED"
-    assert any(E.OTHER in u and R.NOT_GRANTED in u
+    assert any(who in u and why in u
                for u in rec.unauthorized), rec.unauthorized
     v = verify_in_separate_process(log.path, root=ROOT, authenticator=auth,
                                    roles=roles)
     assert not v.ok
-    assert any(R.NOT_GRANTED in f for f in v.findings), v.findings
+    assert any(why in f for f in v.findings), v.findings

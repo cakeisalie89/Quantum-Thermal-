@@ -111,7 +111,7 @@ except ImportError:                 # pragma: no cover - non-POSIX
     fcntl = None  # type: ignore[assignment]  # no module: nothing is cosigned
 
 from . import transparency as T
-from .events import Event
+from .events import Event, make_dirs
 from .signature import ReferenceEd25519, SignatureProvider
 
 SCHEME = "witness-cosignature/1"
@@ -260,7 +260,7 @@ class Witness:
                 not _ID.match(self.witness_id):
             raise WitnessError(f"witness id {self.witness_id!r} is not an id")
         self.state_dir = Path(self.state_dir)
-        self.state_dir.mkdir(parents=True, exist_ok=True)
+        make_dirs(self.state_dir)       # its state is worth no less (AUD-347)
 
     @property
     def public_key(self) -> bytes:

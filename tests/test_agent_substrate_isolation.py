@@ -337,6 +337,9 @@ ALLOWED_IMPORTERS = {
     "tests/test_record_forms.py",
     # AUD-229: what a ledger writes, its own reader takes.
     "tests/test_own_reader.py",
+    # AUD-341: whose verdict a record of any kind is, asked of the store,
+    # the second reader and the auditor.
+    "tests/test_record_parties.py",
 }
 
 #: THE FILE SET THIS CHECK ASKS ABOUT, and why it is not "tracked".
@@ -405,7 +408,10 @@ LAYERS = ("canonical", "projection", "hostid",
           # nothing internal; read by the store on the same edge.
           "learned_rules",
           "policy", "secrets",
-          "netauth", "store",
+          "netauth",
+          # Who a party is, and which agent it is a run of. The store folds
+          # it, to ask who moves a record (AUD-341).
+          "agents", "store",
           # NF-1T: a learned model's documents as records, through the
           # existing record actions. HANDED a store; imports none.
           "learned_lifecycle",
@@ -422,7 +428,7 @@ LAYERS = ("canonical", "projection", "hostid",
           # answered from the log. Reads memory, the chain and the second
           # reader; nothing imports it, and it writes nothing.
           "memory_trust",
-          "context", "agents", "audit",
+          "context", "audit",
           "_artifact_tool", "_index_tool", "governed_tasks",
           # Read-only retrieval over the reviewed corpus. Imports nothing
           # internal; its one crossing is the workspace guard's read side.
@@ -441,7 +447,7 @@ LAYERS = ("canonical", "projection", "hostid",
           # reads; nothing below can reach it, and it holds no credential.
           "inference",
           # Section 6.1: the causal assurance graph. A projection of the
-          # verified history; imports nothing internal and decides nothing.
+          # verified history; imports only canonical and decides nothing.
           "assurance_graph",
           # Assurance J: a read-only W3C PROV export of the verified
           # history, through the graph above it; nothing imports it.

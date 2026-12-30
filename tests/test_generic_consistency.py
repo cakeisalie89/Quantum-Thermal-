@@ -310,6 +310,24 @@ def test_it_reads_and_says_nothing_of_the_retired_programme():
     assert hits == [], hits
 
 
+def test_a_name_in_the_history_writes_no_line_of_the_report(
+        tmp_path, monkeypatch, capsys):
+    """AUD-349. A finding names a record, and a record's name is what its
+    writer gave: a newline in one began a line that called the next check
+    consistent."""
+    (tmp_path / "log.jsonl").write_text("")
+    forged = "r1\nIDENTITY               consistent"
+    monkeypatch.setattr(GC, "verify", lambda log, evidence: {
+        **{c: [] for c in GC.CHECKS}, "IDENTITY": [forged],
+        "notes": [forged]})
+    assert GC.main([str(tmp_path / "log.jsonl"), "--evidence",
+                    str(tmp_path)]) == GC.FINDING
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == len(GC.CHECKS) + 2
+    assert [x for x in lines if x.startswith("IDENTITY")] == [
+        "IDENTITY               FINDING"]
+
+
 def test_the_cli_cannot_ask_without_a_log(tmp_path):
     assert GC.main([str(tmp_path / "none.jsonl"), "--evidence",
                     str(tmp_path)]) == GC.CANNOT_ASK

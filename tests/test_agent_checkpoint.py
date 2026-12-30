@@ -578,7 +578,7 @@ def _snap(**over):
     base = {"snapshot_version": SNAPSHOT_VERSION,
             "projection": AuthorityStore.reducer_identity().to_record(),
             "records": {}, "applied_keys": {}, "applied_requests": {},
-            "loaded_through": 0}
+            "parties": {}, "loaded_through": 0}
     base.update(over)
     return {k: v for k, v in base.items() if v is not _DROP}
 
@@ -623,6 +623,18 @@ def test_the_valid_base_snapshot_is_accepted(tmp_path):
     _snap(records={"r1": "not an object"}),
     # a record missing a required field
     _snap(records={"r1": {"record_id": "r1"}}),
+    # who each party is: a snapshot that does not say was made by nobody
+    _snap(parties=_DROP),
+    # ...or that says it of nobody's run
+    _snap(parties={"v": [None, ["VERIFIER"], 1, None]}),
+    # ...with roles that are not a list
+    _snap(parties={"v": ["one", "VERIFIER", 1, None]}),
+    # ...registered nowhere
+    _snap(parties={"v": ["one", ["VERIFIER"], None, None]}),
+    # ...that left at no position
+    _snap(parties={"v": ["one", ["VERIFIER"], 1, "2"]}),
+    # ...or that does not say whether it left
+    _snap(parties={"v": ["one", ["VERIFIER"], 1]}),
 ])
 def test_a_malformed_snapshot_is_refused_rather_than_guessed_at(tmp_path, bad):
     s = AuthorityStore(EventLog(tmp_path / "l.jsonl"))

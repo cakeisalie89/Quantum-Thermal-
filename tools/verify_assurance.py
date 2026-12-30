@@ -106,7 +106,7 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
-VERSION = 5
+VERSION = 6
 RECORD_SCHEMA = "scientific-assurance-record/2"
 REPORT_SCHEMA = "assurance-verification/2"
 #: the one problem this verifier can recheck, by name; a package about any
@@ -1847,7 +1847,10 @@ _CHECK_TOOL = "model.independent_check"
 #: Acts the registry governs whose rules this verifier does not restate. A
 #: history holding one is refused rather than read as authorized.
 UNREAD_GOVERNED_ACTS = ("role.delegate", "role.revoke", "secret.grant",
-                        "network.grant", "policy.withdraw", "record.depend")
+                        "secret.provision", "network.grant",
+                        "policy.withdraw", "record.depend")
+#: the name under which whoever starts a history admits its first person
+_BOOTSTRAP = "out-of-band-bootstrap"
 
 
 def _seq_ok(value) -> bool:
@@ -2011,6 +2014,10 @@ def governed_acts(events: list) -> tuple:
                          f"tool:{tools.get(e['target'])}",
                          f"{e['target']} {p.get('src')} -> {p.get('dst')} "
                          f"as {p.get('role')}"))
+        elif a == "task.compensation.authorize":
+            acts.append((seq, who, ("EXECUTOR",),
+                         f"tool:{p.get('compensating_tool')}",
+                         f"the undo of {p.get('task_id')} run"))
         elif a == "task.execution":
             acts.append((seq, who, ("EXECUTOR",),
                          f"tool:{tools.get(e['target'])}",
@@ -2084,6 +2091,21 @@ def _level_authorization(ctx, check):
     check("every act the role registry governs was made by a party it "
           "granted, over that scope, at that position", not refused,
           "; ".join(refused[:3]))
+    told: dict = {}
+    for_others = []
+    for e in events:
+        if e["action"] in ("agent.register", "agent.retire"):
+            of, by, who = e["target"], e["actor"], told.get(e["actor"])
+            person = who and who["kind"] == "HUMAN" and not who["left"]
+            if by not in (of, _BOOTSTRAP) and not person and any(
+                    g["principal"] == of and g["valid_from_seq"] <= e["seq"]
+                    for g in grants):
+                for_others.append(f"seq {e['seq']}: {e['action']} of "
+                                  f"{of!r} by {by!r}")
+        introduce(told, e)
+    check("who a party is that the role registry names, and that it has "
+          "left, was said by itself, by the bootstrap or by an active human",
+          not for_others, "; ".join(for_others[:3]))
     creates = [e for e in events if e["action"] == "record.create"]
     named = [e["seq"] for e in creates
              if (e["payload"] or {}).get("proposer") != e["actor"]]
@@ -2282,7 +2304,7 @@ def introduce(known: dict, e: dict) -> None:
         who = _body(e)
         known.setdefault(e["target"], {
             "agent": who["agent_id"], "left": False,
-            "roles": list(who["roles"])})
+            "kind": who["kind"], "roles": list(who["roles"])})
     elif e["action"] == "agent.retire":
         known.get(e["target"], {})["left"] = True
 
@@ -3280,6 +3302,18 @@ def _first_failure(report: dict) -> str:
     return ""
 
 
+def _one_line(text: str) -> str:
+    """``text`` as one line of a terminal. A package's names are its
+    maker's, and a newline in one wrote a line of its own beside this
+    program's: "VERIFIED", say (AUD-349)."""
+    return "".join(c if c.isprintable() else
+                   c.encode("unicode_escape").decode("ascii") for c in text)
+
+
+def _say(text: str) -> None:
+    print(_one_line(f"assurance package: {text}"), file=sys.stderr)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("package")
@@ -3293,23 +3327,21 @@ def main(argv=None) -> int:
         report = verify(args.package, expect_digest=args.expect_package_digest,
                         expect_head=args.expect_head)
     except Misuse as exc:
-        print(f"assurance package: MISUSE: {exc}", file=sys.stderr)
+        _say(f"MISUSE: {exc}")
         return 3
     except Unreadable as exc:
-        print(f"assurance package: UNREADABLE: {exc}", file=sys.stderr)
+        _say(f"UNREADABLE: {exc}")
         return 2
     except Exception as exc:                        # noqa: BLE001
-        print(f"assurance package: VERIFIER ERROR, not a pass: "
-              f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        _say(f"VERIFIER ERROR, not a pass: {type(exc).__name__}: {exc}")
         return 4
     print(json.dumps(report, indent=1, sort_keys=True))
     if report["verdict"] == "VERIFIED":
-        print(f"assurance package: VERIFIED at {len(LEVELS)} levels; "
-              f"{len(report['not_established'])} things not established "
-              "(listed)", file=sys.stderr)
+        _say(f"VERIFIED at {len(LEVELS)} levels; "
+             f"{len(report['not_established'])} things not established "
+             "(listed)")
         return 0
-    print(f"assurance package: REFUSED: {_first_failure(report)}",
-          file=sys.stderr)
+    _say(f"REFUSED: {_first_failure(report)}")
     return 1
 
 

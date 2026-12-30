@@ -737,7 +737,7 @@ class PolicyStore:
                 raise PolicyError(str(exc)) from exc
             return False
         if ev.action == ACT_POLICY_PUBLISH:
-            doc = document_from_record(ev.payload["document"])
+            doc = document_from_record(ev.payload.get("document"))
             claimed = ev.payload.get("policy_digest")
             if claimed != doc.digest():
                 raise PolicyError(

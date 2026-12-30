@@ -91,6 +91,19 @@ _SECRET_HINTS = re.compile(
 REDACTED = "[REDACTED]"
 
 
+def one_line(text: str) -> str:
+    """``text`` as one line for a person to read, each character that is not
+    printed as itself shown by its escape, as ``repr`` does.
+
+    A record's names are what its writer gave. Shown as they are, a newline
+    in one began a line of its own, so a report said what no record does; an
+    escape sequence could hide the line before it; and a lone surrogate,
+    which JSON carries and UTF-8 does not, ended the report there
+    (AUD-349)."""
+    return "".join(c if c.isprintable() else
+                   c.encode("unicode_escape").decode("ascii") for c in text)
+
+
 def _looks_secret(key: object) -> bool:
     """Does this key name suggest a credential?
 
@@ -159,14 +172,15 @@ class Explanation:
                 "gaps": list(self.gaps), "actors": list(self.actors)}
 
     def render(self) -> str:
-        """A plain-text chain, for an incident note or a terminal."""
+        """A plain-text chain, for an incident note or a terminal: a line
+        for each thing that is said, whatever the names in it hold."""
         lines = [f"{self.subject}: {self.outcome}"]
         for s in self.steps:
             lines.append(f"  seq {s.seq:<5} {s.actor:<18} {s.summary}")
         if self.gaps:
             lines.append("  PROVENANCE GAPS:")
             lines.extend(f"    - {g}" for g in self.gaps)
-        return "\n".join(lines)
+        return "\n".join(map(one_line, lines))
 
 
 #: What a task in each terminal state must be able to show. A state reached
@@ -853,12 +867,14 @@ class AuditIndex:
     def _party_gaps(self, task_id: str, steps: Sequence[Step]) -> tuple:
         """What was done for the task by a party that had left, or that the
         directory has registered for something else (AUD-336). The gate asks
-        it of whoever submits, runs and verifies."""
+        it of whoever submits, runs and verifies, and runs an undo."""
         parts = {"SUBMITTER": "PROPOSER", "WORKER": "EXECUTOR",
                  "VERIFIER": "VERIFIER"}
         found = []
         for s in steps:
             part = {"task.create": "PROPOSER", "task.execution": "EXECUTOR",
+                    # an undo is a run of a tool, too (AUD-342)
+                    "task.compensation.authorize": "EXECUTOR",
                     "task.transition": parts.get(str(s.detail.get("role")))
                     }.get(s.action)
             why = self._no_part(s.actor, part, s.seq) if part else None
@@ -1050,6 +1066,11 @@ class AuditIndex:
             brought = brought if isinstance(brought, dict) else {}
             had, cites = cites, {**cites, **brought}
             if s.action != ACT_RECORD_TRANSITION:
+                part = "PROPOSER" if s.action == ACT_RECORD_CREATE else None
+                why = self._no_part(s.actor, part, s.seq)
+                if why is not None:
+                    gaps.append(f"seq {s.seq}: {s.action} by {s.actor!r}, "
+                                f"{why}; the store refuses it")
                 continue
             src, dst = s.detail.get("src"), s.detail.get("dst")
             if expected is not None and src != expected:
@@ -1073,16 +1094,18 @@ class AuditIndex:
                     f"performed {src} -> {dst}, which requires a distinct "
                     "actor (I4); the state machine forbids this, so a log "
                     "containing it was not written through the gate")
-            elif kind == "scientific_result" and dst in (
-                    State.VERIFIED.value, State.PROMOTED.value):
-                verdict = dst == State.VERIFIED.value
-                why = (self._no_part(s.actor, "VERIFIER" if verdict else None,
-                                     s.seq)
-                       or self._another_run(s.actor, proposer, s.seq))
+            else:
+                # Who the two are, and not only what they are called: asked
+                # of a scientific result alone at first (AUD-331, AUD-341).
+                role = s.detail.get("role")
+                why = self._no_part(
+                    s.actor, role if role == "VERIFIER" else None, s.seq)
+                if why is None and edge.requires_distinct_actor:
+                    why = self._another_run(s.actor, proposer, s.seq)
                 if why is not None:
                     gaps.append(
                         f"seq {s.seq}: {src} -> {dst} by {s.actor!r}, {why}; "
-                        "the store takes neither from its proposer's agent")
+                        "the store refuses it")
             if dst == State.PROMOTED.value and not (
                     s.detail.get("policy_id")
                     or (s.detail.get("evidence") or {}).get("policy_id")):
@@ -1090,8 +1113,10 @@ class AuditIndex:
                     f"seq {s.seq}: promotion of {record_id} names no policy "
                     "(I5); nothing records under which rules it became "
                     "canonical")
-            missing = sorted(edge.requires_evidence
-                             - set(s.detail.get("evidence") or {}))
+            # The gate asks it of all that the record cites by then. This
+            # asked it of what the move itself brought, and found a hole in
+            # the promotion of every record that its verdict stays with.
+            missing = sorted(edge.requires_evidence - set(cites))
             # policy_id may be carried on the record rather than repeated in
             # the transition's evidence; the dedicated check above covers it.
             missing = [m for m in missing
@@ -1100,6 +1125,13 @@ class AuditIndex:
                 gaps.append(
                     f"seq {s.seq}: {src} -> {dst} requires evidence "
                     f"{missing}, and the record does not carry it (I6)")
+            stale = sorted(k for k in edge.requires_fresh
+                           if k in cites and cites[k] == had.get(k))
+            if stale:
+                gaps.append(
+                    f"seq {s.seq}: {src} -> {dst} brings no {stale} of its "
+                    "own; one that was there before is no verification made "
+                    "by this move (I3)")
             others = not_its_own(edge, had, brought)
             if others:
                 gaps.append(

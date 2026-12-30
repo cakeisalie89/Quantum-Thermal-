@@ -1448,18 +1448,18 @@ def test_the_second_reader_follows_an_honest_compensation(gov):
     authorization, then the outcome citing it."""
     _asked_for(gov)
     _answered_compensate(gov)
-    gov.log.append(actor="A", action=ACT_COMPENSATION_AUTHORIZE,
+    gov.log.append(actor="system", action=ACT_COMPENSATION_AUTHORIZE,
                    target="t1", payload=_authorization())
     auth_seq = gov.log.verify().head_seq
     recon = _forge(gov, ACT_COMPENSATION,
-                   _compensation(authorization_seq=auth_seq), actor="A",
-                   target="t1")
+                   _compensation(authorization_seq=auth_seq),
+                   actor="system", target="t1")
     assert recon.anomalies == [], recon.anomalies
     (rec,) = recon.compensations["t1"]
     assert (rec["answered_by"], rec["authorized_by_escalation"]) == ("H", "e1")
     assert recon.compensation_authorizations["e1"] == {
         "task_id": "t1", "authorized_seq": auth_seq,
-        "ran_seq": recon.head_seq, "by": "A",
+        "ran_seq": recon.head_seq, "by": "system",
         "compensated_tool": "stage10.emit_artifact",
         "compensating_tool": "stage10.remove_artifact",
         "contract_digest": _dg(b"what undoes it")}
@@ -1473,7 +1473,7 @@ def test_the_second_reader_refuses_an_undo_of_a_task_nobody_created(
     does not hold (AUD-322)."""
     _answered_compensate(gov)
     recon = _forge(gov, ACT_COMPENSATION_AUTHORIZE,
-                   {**_authorization(), **over}, actor="A", target="t1")
+                   {**_authorization(), **over}, actor="system", target="t1")
     (why,) = recon.anomalies
     assert "which runs None" in why
 
@@ -1484,7 +1484,7 @@ def test_the_second_reader_refuses_an_authorization_of_an_answer_to_leave_it(
     authorizes no undo."""
     _answered(gov)
     recon = _forge(gov, ACT_COMPENSATION_AUTHORIZE, _authorization(),
-                   actor="A", target="t1")
+                   actor="system", target="t1")
     assert any("answered COMPENSATE" in a for a in recon.anomalies), \
         recon.anomalies
 
@@ -1493,7 +1493,8 @@ def test_the_second_reader_refuses_an_authorization_naming_another_answerer(
         gov):
     _answered_compensate(gov)
     recon = _forge(gov, ACT_COMPENSATION_AUTHORIZE,
-                   _authorization(answered_by="H2"), actor="A", target="t1")
+                   _authorization(answered_by="H2"), actor="system",
+                   target="t1")
     assert any("it was answered by 'H'" in a for a in recon.anomalies), \
         recon.anomalies
 
@@ -1502,7 +1503,7 @@ def test_the_second_reader_refuses_an_authorization_citing_no_escalation(gov):
     _answered_compensate(gov)
     recon = _forge(gov, ACT_COMPENSATION_AUTHORIZE,
                    _authorization(authorized_by_escalation=None),
-                   actor="A", target="t1")
+                   actor="system", target="t1")
     assert any("names no escalation" in a for a in recon.anomalies), \
         recon.anomalies
 
@@ -1512,7 +1513,7 @@ def test_the_second_reader_refuses_a_compensation_naming_another_answerer(
     """The field names a PERSON as having authorized destroying something."""
     _answered(gov)
     recon = _forge(gov, ACT_COMPENSATION, _compensation(answered_by="H2"),
-                   actor="A", target="t1")
+                   actor="system", target="t1")
     assert any("was answered by 'H2'" in a for a in recon.anomalies), \
         recon.anomalies
     # Recorded anyway: a compensation is a fact about the task, and hiding
@@ -1524,7 +1525,7 @@ def test_the_second_reader_refuses_a_compensation_citing_no_escalation(gov):
     _answered(gov)
     recon = _forge(gov, ACT_COMPENSATION,
                    _compensation(authorized_by_escalation=None),
-                   actor="A", target="t1")
+                   actor="system", target="t1")
     assert any("names no escalation" in a for a in recon.anomalies), \
         recon.anomalies
 
@@ -1535,7 +1536,7 @@ def test_the_second_reader_refuses_a_compensation_citing_a_ghost(gov):
     _answered(gov)
     recon = _forge(gov, ACT_COMPENSATION,
                    _compensation(authorized_by_escalation="e-nonexistent"),
-                   actor="A", target="t1")
+                   actor="system", target="t1")
     assert any("this log never carried" in a for a in recon.anomalies), \
         recon.anomalies
     with pytest.raises(TaskTransitionError, match="does not hold"):
@@ -1547,7 +1548,7 @@ def test_the_second_reader_refuses_a_compensation_citing_an_open_question(
     """A question nobody answered authorizes nothing."""
     _opened(gov)
     recon = _forge(gov, ACT_COMPENSATION, _compensation(answered_by=None),
-                   actor="A", target="t1")
+                   actor="system", target="t1")
     assert any("which is 'OPEN'" in a for a in recon.anomalies), \
         recon.anomalies
 

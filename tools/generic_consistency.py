@@ -51,6 +51,7 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import reconstruct as rc  # noqa: E402
 from agent_substrate import result_rules  # noqa: E402
+from agent_substrate.audit import one_line  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore, is_digest  # noqa: E402
 from agent_substrate.store import StoreError  # noqa: E402
@@ -251,10 +252,10 @@ def main(argv=None) -> int:
     else:
         for c in CHECKS:
             print(f"{c:<22} {'FINDING' if result[c] else 'consistent'}")
-        for f in found:
-            print(f"  {f}")
+        for f in found:             # one line each, whatever names it holds
+            print(one_line(f"  {f}"))
         for n in result["notes"]:
-            print(f"  note: {n}")
+            print(one_line(f"  note: {n}"))
     return FINDING if found else OK
 
 

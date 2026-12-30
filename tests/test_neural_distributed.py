@@ -40,23 +40,39 @@ def test_every_parallel_check_passes_on_eight_simulated_devices(report):
     assert len(report["devices"]) == 8
 
 
+def _split(doc):
+    """What a report says that is no host's own, and the differences that it
+    measured. The lock pins each package, and not which patch release of
+    Python runs them; how far two computations of one gradient are apart is
+    each processor's own."""
+    far, doc = [], json.loads(json.dumps(doc))
+    assert doc["framework"].pop("python")
+    for c in doc["checks"]:
+        for k in [k for k, v in c.items() if type(v) is float]:
+            far.append((c["check"], k, c.pop(k)))
+    return doc, far
+
+
+def test_a_report_is_held_to_no_hosts_own_interpreter(report):
+    """AUD-364. The comparison below asked a run for the patch release of
+    Python that the record was made under, so it passed on one host and
+    failed on the hosted runner."""
+    other = json.loads(json.dumps(report))
+    other["framework"]["python"] = "3.12.0"
+    assert _split(other) == _split(report)
+    other["framework"]["jax"] = "0"
+    assert _split(other)[0] != _split(report)[0]
+
+
 def test_the_recorded_report_is_what_a_run_gives(report):
     """AUD-328. The status says what docs/neural/distributed_readiness.json
     says, and no run was held to it. Its checks, their verdicts and what each
-    was run on are this run's; how far two computations of one gradient are
-    apart is each processor's own, and as small in the one as in the
-    other."""
+    was run on are this run's, and the differences are as small in the one as
+    in the other."""
     recorded = json.loads(
         (ROOT / "docs" / "neural" / "distributed_readiness.json").read_text(
             encoding="utf-8"))
-
-    def split(doc):
-        far, doc = [], json.loads(json.dumps(doc))
-        for c in doc["checks"]:
-            for k in [k for k, v in c.items() if type(v) is float]:
-                far.append((c["check"], k, c.pop(k)))
-        return doc, far
-    (was, then), (is_, now) = split(recorded), split(report)
+    (was, then), (is_, now) = _split(recorded), _split(report)
     assert was == is_
     assert [x[:2] for x in then] == [x[:2] for x in now] and then
     assert all(abs(a[2] - b[2]) <= 1e-3 for a, b in zip(then, now))

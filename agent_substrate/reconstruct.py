@@ -1686,6 +1686,12 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                 # the store refuses is not a record.
                 out.anomalies.append(f"seq {ev.seq}: {rid!r} {refused}")
                 continue
+            why = _no_part(known, ev.actor, "PROPOSER")
+            if why is not None:
+                out.unauthorized.append(
+                    f"seq {ev.seq}: {rid!r} is proposed by {ev.actor!r}, "
+                    f"{why}; not applied")
+                continue
             if roles is not None:
                 r = _role_refusal(role_grants, delegations, ev.actor,
                                   "PROPOSER", f"kind:{p.get('kind')}",
@@ -1769,6 +1775,17 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                         f"would be refused today: {refusal}")
                     # Do NOT apply. An unauthorized transition must not become
                     # canonical merely because it is present in the log.
+                    continue
+                # Who the two are, and not only what they are called,
+                # restated (AUD-341).
+                two = _AUTH_EDGES[(cur["state"], p["dst"])].distinct_actor
+                why = _judges_itself(
+                    known, ev.actor, (cur["proposer"],) if two else (),
+                    p.get("role") == "VERIFIER")
+                if why is not None:
+                    out.unauthorized.append(
+                        f"seq {ev.seq}: {rid} {cur['state']} -> "
+                        f"{p.get('dst')} by {ev.actor!r}, {why}; not applied")
                     continue
             if reauthorize and roles is not None:
                 # The edge permits the role; the registry says whether this
@@ -1890,8 +1907,9 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                     f"{unrecorded[0]!r}, which nothing has recorded; not "
                     "applied")
                 continue
-            why = None if roles is None else _may_not_depend(
-                cur, ev, role_grants, delegations)
+            why = _no_part(known, ev.actor, None) or (
+                None if roles is None else _may_not_depend(
+                    cur, ev, role_grants, delegations))
             if why is not None:
                 out.unauthorized.append(
                     f"seq {ev.seq}: {ev.actor!r} makes {rid!r} rest on "
@@ -2719,6 +2737,8 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
                                f"{value!r}: {r[0]}: {r[1]}; not applied")
                 return True
         return False
+    #: instance -> who the directory has it for, up to here
+    known: dict = {}
     # The record immediately before the one being folded, as (seq, hash).
     #
     # Held rather than a full seq -> hash index, deliberately: an index over
@@ -2773,9 +2793,14 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
             _sub_capability_issue(ev, p, out)
         elif a == "capability.revoke":
             _sub_capability_revoke(ev, p, out)
+        elif a in ("agent.register", "agent.retire") and _not_spoken_for(
+                ev, p, out, role_grants, delegations):
+            pass                             # noted there, and not taken
         elif a == "agent.register":
+            _told_apart(ev, p, known)
             _sub_agent_register(ev, p, out)
         elif a == "agent.retire":
+            _told_apart(ev, p, known)
             _sub_agent_retire(ev, p, out)
         elif a == "checkpoint.state":
             _sub_checkpoint(ev, p, out, prev)
@@ -2788,7 +2813,14 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
         elif a == "task.compensation":
             _sub_compensation(ev, p, out)
         elif a == "task.compensation.authorize":
-            _sub_compensation_authorize(ev, p, out)
+            # an undo is a run of the tool that undoes (AUD-342), restated
+            why = _no_part(known, ev.actor, "EXECUTOR")
+            if why is not None:
+                _note(out, ev, f"the undo of {p.get('task_id')!r} is run by "
+                               f"{ev.actor!r}, {why}; not applied")
+            elif not refused(ev, "EXECUTOR",
+                             [f"tool:{p.get('compensating_tool')}"]):
+                _sub_compensation_authorize(ev, p, out)
         elif a == "agent.escalation":
             _sub_escalation(ev, p, out)
         elif a == "agent.escalation.answer":
@@ -2820,7 +2852,9 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
         elif a == "secret.access":
             _sub_secret_access(ev, p, out)
         elif a == "secret.provision":
-            _sub_secret_provision(ev, p, out)
+            if not refused(ev, "SECRET_ISSUER",
+                           [f"secret:{p.get('secret_id')}"]):
+                _sub_secret_provision(ev, p, out)
         elif a == "network.grant":
             body = p.get("grant") if not p.get("revoke") else None
             hosts = body.get("hosts") if isinstance(body, dict) else None
@@ -4483,6 +4517,28 @@ def _sub_capability_revoke(ev, p: dict, out) -> None:
         cur["revoked_seq"] = ev.seq
 
 
+def _not_spoken_for(ev, p: dict, out, grants: dict,
+                    delegations: dict) -> bool:
+    """Whether somebody else than itself, the bootstrap or an active human
+    says who a party is that the role registry names, or that it has left:
+    restated (AUD-345), and a finding. The registry names a party from where
+    its first grant begins, or a delegation to it was made."""
+    ident = p.get("identity") if ev.action == "agent.register" else p
+    iid = ident.get("instance_id") if isinstance(ident, dict) else None
+    if ev.actor in (iid, _BOOTSTRAP) or not (any(
+            g["principal"] == iid and g["valid_from_seq"] <= ev.seq
+            for g in grants.values()) or any(
+            d["principal"] == iid and d["seq"] < ev.seq
+            for d in delegations.values())):
+        return False
+    if out.agents.get(ev.actor, {}).get("kind") == "HUMAN":
+        return False                 # and whether active is asked with others
+    _note(out, ev, f"{ev.actor!r} says of {iid!r}, whom the role registry "
+                   "names, who it is or that it has left: that is its own to "
+                   "say, or an active human's; not applied")
+    return True
+
+
 def _sub_agent_register(ev, p: dict, out) -> None:
     ident = p.get("identity")
     if not isinstance(ident, dict):
@@ -5080,7 +5136,12 @@ def _sub_memory_write(ev, p: dict, out) -> None:
     # AUD-262. What the store's writer refuses, restated: an entry with
     # nothing in it, one over its bound, one that would put what is live over
     # the bound on all of it, and a summary of what is not there.
-    size = len(entry["text"].encode("utf-8", "surrogatepass"))
+    try:
+        size = len(entry["text"].encode("utf-8"))
+    except UnicodeEncodeError:              # a lone surrogate (AUD-350)
+        _note(out, ev, f"memory {mid!r} is not text that UTF-8 holds; its "
+                       "store writes no such entry")
+        return
     absent = [m for m in entry.get("summarizes") or () if m not in out.memory]
     if not entry["text"].strip() or size > _MEMORY_MAX_ENTRY \
             or out.memory_live + size > _MEMORY_MAX_LIVE or absent:

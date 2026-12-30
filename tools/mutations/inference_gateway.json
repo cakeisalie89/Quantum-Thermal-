@@ -178,7 +178,7 @@
     {
       "name": "IG25_prompt_text_not_held_to_the_manifest",
       "path": "agent_substrate/inference.py",
-      "find": "        if digest_bytes(shown[\"text\"].encode(\"utf-8\")) != rec.content_digest:",
+      "find": "        if digest_bytes(shown[\"text\"].encode(\"utf-8\", \"surrogatepass\")) != \\\n                rec.content_digest:",
       "replace": "        if False:",
       "rationale": "a prompt could show text the manifest does not record and still pass"
     },
@@ -846,6 +846,13 @@
       "find": "    return m[\"used_bytes\"] == sum(i[\"byte_len\"] for i in m[\"items\"])",
       "replace": "    return True",
       "rationale": "AUD-292. the second reader takes a context's word for the bytes it used"
+    },
+    {
+      "name": "IG52_a_prompt_that_is_no_text_ends_the_check",
+      "path": "agent_substrate/inference.py",
+      "find": "        if digest_bytes(shown[\"text\"].encode(\"utf-8\", \"surrogatepass\")) != \\\n",
+      "replace": "        if digest_bytes(shown[\"text\"].encode(\"utf-8\")) != \\\n",
+      "rationale": "AUD-349: text that UTF-8 does not hold ends the check, where it is a finding"
     }
   ]
 }

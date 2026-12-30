@@ -35,6 +35,12 @@ that ignores it. The exit status is:
 
 A finding is not a crash. It is the tool working.
 
+A LINE SAYS ONE THING
+
+A record's names are what its writer gave. Each row is printed as one line,
+with what no terminal shows as itself escaped: a newline in a name wrote a
+line of its own here, which said what no record does (AUD-349).
+
 WHAT IT DOES NOT ESTABLISH
 
 That the outcomes are CORRECT. Every answer here is about the history: what
@@ -55,16 +61,23 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_substrate.audit import AuditIndex  # noqa: E402
+from agent_substrate.audit import AuditIndex, one_line  # noqa: E402
 from agent_substrate.events import ChainBroken, EventLog  # noqa: E402
 from agent_substrate.reconstruct import reconstruct, reconstruct_tasks  # noqa: E402
 
 OK, FINDING, CANNOT_ASK = 0, 1, 2
 
 
-def _out(payload, *, as_json: bool, text: str) -> None:
-    print(json.dumps(payload, indent=2, sort_keys=True, default=str)
-          if as_json else text)
+def _say(*lines: str) -> None:
+    """Each of ``lines`` as one line, whatever the names in it hold."""
+    print("\n".join(map(one_line, lines)))
+
+
+def _out(payload, *, as_json: bool, lines) -> None:
+    if as_json:
+        print(json.dumps(payload, indent=2, sort_keys=True, default=str))
+    else:
+        _say(*lines)
 
 
 # --- the commands ----------------------------------------------------------
@@ -76,19 +89,18 @@ def cmd_verify(log, args) -> int:
           "head_hash": r.head_hash, "problems": r.problems, "notes": r.notes,
           "prefix_verified": r.prefix_verified},
          as_json=args.json,
-         text="\n".join(
-             [f"chain: {'ok' if r.ok else 'BROKEN'}  "
-              f"{r.count} events, head seq {r.head_seq}, "
-              f"hash {r.head_hash[:12]}"]
-             + [f"  PROBLEM: {p}" for p in r.problems]
-             + [f"  note: {n}" for n in r.notes]))
+         lines=[f"chain: {'ok' if r.ok else 'BROKEN'}  "
+                f"{r.count} events, head seq {r.head_seq}, "
+                f"hash {r.head_hash[:12]}"]
+         + [f"  PROBLEM: {p}" for p in r.problems]
+         + [f"  note: {n}" for n in r.notes])
     return OK if r.ok else FINDING
 
 
 def cmd_subjects(log, args) -> int:
     ix = AuditIndex.from_log(log)
     subjects = ix.subjects()
-    _out(list(subjects), as_json=args.json, text="\n".join(subjects))
+    _out(list(subjects), as_json=args.json, lines=subjects)
     return OK
 
 
@@ -96,7 +108,7 @@ def cmd_actors(log, args) -> int:
     ix = AuditIndex.from_log(log)
     rows = [(a, len(ix.actions_by(a))) for a in ix.actors()]
     _out({a: n for a, n in rows}, as_json=args.json,
-         text="\n".join(f"{n:>5}  {a}" for a, n in rows))
+         lines=[f"{n:>5}  {a}" for a, n in rows])
     return OK
 
 
@@ -112,7 +124,7 @@ def cmd_explain(log, args) -> int:
     if exp.outcome == "UNKNOWN" and not exp.steps:
         print(f"no {args.kind} {args.subject!r} in this log", file=sys.stderr)
         return CANNOT_ASK
-    _out(exp.to_record(), as_json=args.json, text=exp.render())
+    _out(exp.to_record(), as_json=args.json, lines=exp.render().split("\n"))
     return OK if exp.complete else FINDING
 
 
@@ -132,14 +144,13 @@ def cmd_gaps(log, args) -> int:
                 found.append({"subject": subject, "kind": kind,
                               "outcome": exp.outcome, "gaps": list(exp.gaps)})
     if args.json:
-        _out(found, as_json=True, text="")
+        _out(found, as_json=True, lines=())
     elif not found:
-        print("no provenance gaps")
+        _say("no provenance gaps")
     else:
         for f in found:
-            print(f"{f['kind']} {f['subject']}: {f['outcome']}")
-            for g in f["gaps"]:
-                print(f"    - {g}")
+            _say(f"{f['kind']} {f['subject']}: {f['outcome']}",
+                 *(f"    - {g}" for g in f["gaps"]))
     return FINDING if found else OK
 
 
@@ -148,8 +159,7 @@ def cmd_decisions(log, args) -> int:
     allowed = None if args.all else not args.denied
     steps = ix.decisions(allowed=allowed)
     _out([s.to_record() for s in steps], as_json=args.json,
-         text="\n".join(f"seq {s.seq:<5} {s.actor:<18} {s.summary}"
-                        for s in steps))
+         lines=[f"seq {s.seq:<5} {s.actor:<18} {s.summary}" for s in steps])
     return OK
 
 
@@ -160,7 +170,7 @@ def cmd_decision(log, args) -> int:
     if exp.outcome == "UNKNOWN":
         print(f"no policy decision at seq {args.at_seq}", file=sys.stderr)
         return CANNOT_ASK
-    _out(exp.to_record(), as_json=args.json, text=exp.render())
+    _out(exp.to_record(), as_json=args.json, lines=exp.render().split("\n"))
     return OK if exp.complete else FINDING
 
 
@@ -170,8 +180,8 @@ def cmd_timeline(log, args) -> int:
     rows = [{"seq": e.seq, "actor": e.actor, "action": e.action,
              "target": e.target} for e in events]
     _out(rows, as_json=args.json,
-         text="\n".join(f"seq {r['seq']:<5} {r['actor']:<18} "
-                        f"{r['action']:<22} {r['target']}" for r in rows))
+         lines=[f"seq {r['seq']:<5} {r['actor']:<18} "
+                f"{r['action']:<22} {r['target']}" for r in rows])
     return OK
 
 
@@ -219,18 +229,17 @@ def cmd_replay(log, args) -> int:
     findings = (rec.unauthorized + rec.anomalies + rec.unverifiable
                 + tasks.unauthorized + tasks.anomalies)
     if args.json:
-        _out(payload, as_json=True, text="")
+        _out(payload, as_json=True, lines=())
     else:
-        print(f"authority records: {len(rec.records)} "
-              f"({len(rec.canonical_ids())} canonical)")
-        for rid, verdict in payload["records"]["admission"].items():
-            print(f"  scientific admission: {rid} {verdict}")
-        print(f"tasks: {len(tasks.tasks)} "
-              f"({len(tasks.verified_ids())} verified)")
-        for f in findings:
-            print(f"  FINDING: {f}")
+        _say(f"authority records: {len(rec.records)} "
+             f"({len(rec.canonical_ids())} canonical)",
+             *(f"  scientific admission: {rid} {verdict}" for rid, verdict
+               in payload["records"]["admission"].items()),
+             f"tasks: {len(tasks.tasks)} "
+             f"({len(tasks.verified_ids())} verified)",
+             *(f"  FINDING: {f}" for f in findings))
         if not findings:
-            print("the independent replay found nothing to report")
+            _say("the independent replay found nothing to report")
     return FINDING if findings else OK
 
 

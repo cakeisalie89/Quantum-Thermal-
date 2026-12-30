@@ -165,6 +165,13 @@
    "find": "                gone = bool(left & lost) and not any(\n                    g.state.get(t) == \"VERIFIED\" for t in left - lost)\n",
    "replace": "                gone = not any(\n                    g.state.get(t) == \"VERIFIED\" for t in left - lost)\n",
    "rationale": "AUD-333. what one withdrawal had taken is said to be reached by every other"
+  },
+  {
+   "name": "AG25_a_name_of_a_digests_length_is_bytes",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "                    if is_digest(src) else \"\")\n",
+   "replace": "                    if len(src) == 64 else \"\")\n",
+   "rationale": "AUD-348: a path of sixty-four letters is a node of bytes that no record names"
   }
  ]
 }

@@ -231,12 +231,13 @@ class _World:
                   "depends_on": [], "policy_id": None})
         return self
 
-    def decided(self, report, by="reviewer", proposed=False):
+    def decided(self, report, by="reviewer", proposed=False, taken_by=None):
+        """Taken up, and VERIFIED, by ``by``; or taken up by another."""
         base = {"record_id": "sr", "policy_id": None, "stale_reason": None,
                 "edge_reason": "x", "idempotency_key": None}
         if not proposed:
             self.proposed()
-        self.put(by, "record.transition", "sr",
+        self.put(taken_by or by, "record.transition", "sr",
                  {**base, "src": "PROPOSED", "dst": "UNDER_REVIEW",
                   "role": "VERIFIER", "evidence": {}})
         self.put(by, "record.transition", "sr",
@@ -397,12 +398,15 @@ def test_a_result_is_verified_by_a_second_party(tmp_path, told, by, why,
     """AUD-331. Whoever gives the verdict on a result has neither proposed it
     nor run it, under any name, and is a verifier that is still here."""
     w = _here(tmp_path, *told)
-    w.decided(w.report, by=by)
+    w.decided(w.report, by=by, taken_by="verifier2")
     at = w.log.verify().head_seq
     (live,) = w.origins(w.report, actor=by, before_seq=at)
     assert f"it is decided by {by!r}, " in live and why in live
     second = _not_admitted(w)
-    assert f"it is decided by {by!r}, " in second and why in second
+    # what is asked of a record of any kind is asked first (AUD-341), and it
+    # is all that the auditor asks
+    asked = "UNDER_REVIEW -> VERIFIED" if said else "it is decided"
+    assert f"{asked} by {by!r}, " in second and why in second
     gaps = AuditIndex.from_log(w.log).explain_record("sr").gaps
     assert len(gaps) == said and all(
         f"UNDER_REVIEW -> VERIFIED by {by!r}, " in g for g in gaps), gaps
@@ -445,7 +449,7 @@ def test_the_first_that_the_directory_is_told_counts(tmp_path, before, after,
     the readers that go on past one, neither gives the party another agent
     or has it here until then."""
     w = _here(tmp_path, *_all(reviewer=before[0][1:]), *before[1:])
-    w.decided(w.report)
+    w.decided(w.report, taken_by="verifier2")
     w.told(*after)
     with pytest.raises(A.IdentityError):
         w.origins(w.report)

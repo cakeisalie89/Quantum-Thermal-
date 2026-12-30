@@ -89,8 +89,8 @@
     {
       "name": "A12_missing_transition_evidence_ignored",
       "path": "agent_substrate/audit.py",
-      "find": "            missing = sorted(edge.requires_evidence\n                             - set(s.detail.get(\"evidence\") or {}))",
-      "replace": "            missing = []",
+      "find": "            missing = sorted(edge.requires_evidence - set(cites))\n",
+      "replace": "            missing = []\n",
       "rationale": "a VERIFIED transition citing no verification report reads as supported"
     },
     {

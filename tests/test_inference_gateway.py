@@ -511,6 +511,8 @@ ANOTHER_PROMPT = [
     (lambda w: I.render_prompt(w.build_context(task="t2", policy_identity=(
         f"{POLICY}@1 as told"))), "names another manifest"),
     (lambda w: b"propose what you like", "is not JSON"),
+    (lambda w: _told(w, lambda d: d["items"][0].update(text="t\ud800")),
+     "not the text the manifest"),              # and no error (AUD-349)
 ]
 
 

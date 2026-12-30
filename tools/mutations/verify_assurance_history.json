@@ -883,8 +883,8 @@
   {
    "name": "VA255_the_last_registration_counts",
    "path": "tools/verify_assurance.py",
-   "find": "        known.setdefault(e[\"target\"], {\n            \"agent\": who[\"agent_id\"], \"left\": False,\n            \"roles\": list(who[\"roles\"])})\n",
-   "replace": "        known.update({e[\"target\"]: {\n            \"agent\": who[\"agent_id\"], \"left\": False,\n            \"roles\": list(who[\"roles\"])}})\n",
+   "find": "        known.setdefault(e[\"target\"], {\n            \"agent\": who[\"agent_id\"], \"left\": False,\n            \"kind\": who[\"kind\"], \"roles\": list(who[\"roles\"])})\n",
+   "replace": "        known.update({e[\"target\"]: {\n            \"agent\": who[\"agent_id\"], \"left\": False,\n            \"kind\": who[\"kind\"], \"roles\": list(who[\"roles\"])}})\n",
    "rationale": "AUD-277. a second record says again whose run an instance is"
   },
   {

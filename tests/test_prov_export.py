@@ -167,6 +167,18 @@ def test_a_time_no_date_holds_ends_no_export(tmp_path, wall):
     assert "prov:startTime" not in doc["activity"]["qt:event/1"]
 
 
+def test_a_name_that_is_no_text_ends_no_export(tmp_path):
+    """AUD-349. JSON carries a lone surrogate and UTF-8 does not. One in a
+    name ended the export of the whole history. It reads back as itself."""
+    log = EventLog(tmp_path / "log.jsonl")
+    for who in ("writer", "wri\ud800ter", "wri/t%er"):
+        log.append(actor=who, action="note.fixture", target="t", payload={})
+    doc = json.loads(json.dumps(PX.export_log(log)))
+    assert PX.problems(doc) == []
+    assert [who for _, who, _ in PX.activities(doc).values()] == [
+        "writer", "wri\ud800ter", "wri/t%er"]
+
+
 def test_a_history_that_does_not_verify_is_not_exported(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
     for i in range(3):

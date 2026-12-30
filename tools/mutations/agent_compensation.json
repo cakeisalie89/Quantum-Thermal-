@@ -130,6 +130,90 @@
       "find": "        except EvidenceError as exc:\n",
       "replace": "        except ZeroDivisionError as exc:\n",
       "rationale": "AUD-257: a link or an oversized file is raised out of the run, and the task stays EXECUTING"
+    },
+    {
+      "name": "X19_replay_asks_nobody_whether_it_is_here",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                why = no_part(parties, ev.actor, EXECUTOR, ev.seq)\n                if why is not None:\n                    raise TaskTransitionError(\n                        f\"seq {ev.seq}: the undo of",
+      "replace": "                why = None\n                if why is not None:\n                    raise TaskTransitionError(\n                        f\"seq {ev.seq}: the undo of",
+      "rationale": "AUD-342. an undo by a party that had left, or that is registered to verify, is replayed"
+    },
+    {
+      "name": "X20_replay_asks_nobody_for_a_grant",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                refusal = self._role_refusal(\n                    ev.actor, EXECUTOR, p[\"compensating_tool\"], ev.seq)\n",
+      "replace": "                refusal = None\n",
+      "rationale": "AUD-342. an undo that the registry grants nobody is replayed"
+    },
+    {
+      "name": "X21_replay_asks_for_the_tool_that_was_run",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    ev.actor, EXECUTOR, p[\"compensating_tool\"], ev.seq)\n",
+      "replace": "                    ev.actor, EXECUTOR, p[\"compensated_tool\"], ev.seq)\n",
+      "rationale": "AUD-342. whoever may run the task's tool may undo it, and whoever may undo it may not"
+    },
+    {
+      "name": "X22_nobody_is_asked_whether_it_is_here",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            why = no_part(self.projection().parties, actor, EXECUTOR,\n                          head_seq + 1)\n",
+      "replace": "            why = None\n",
+      "rationale": "AUD-342. a party that had left runs an undo, which is an external action"
+    },
+    {
+      "name": "X23_nobody_is_asked_for_a_grant",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            self._require_role(actor, EXECUTOR, undo.tool_id, head_seq + 1)\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-342. whoever asks for the undo runs it, under a registry that granted it nothing"
+    },
+    {
+      "name": "X24_the_grant_asked_for_is_the_run_s",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            self._require_role(actor, EXECUTOR, undo.tool_id, head_seq + 1)\n",
+      "replace": "            self._require_role(actor, EXECUTOR, spec.tool_id, head_seq + 1)\n",
+      "rationale": "AUD-342. \"may run the thing\" and \"may undo the thing\" are one authority"
+    },
+    {
+      "name": "X25_reader_asks_nobody_whether_it_is_here",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            why = _no_part(known, ev.actor, \"EXECUTOR\")\n            if why is not None:\n                _note(out, ev, f\"the undo of",
+      "replace": "            why = None\n            if why is not None:\n                _note(out, ev, f\"the undo of",
+      "rationale": "AUD-342. the second reader takes an undo by a party that had left"
+    },
+    {
+      "name": "X26_reader_asks_nobody_for_a_grant",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            elif not refused(ev, \"EXECUTOR\",\n                             [f\"tool:{p.get('compensating_tool')}\"]):\n",
+      "replace": "            else:\n",
+      "rationale": "AUD-342. the second reader takes an undo that the registry grants nobody"
+    },
+    {
+      "name": "X27_reader_asks_for_the_tool_that_was_run",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "[f\"tool:{p.get('compensating_tool')}\"]",
+      "replace": "[f\"tool:{p.get('compensated_tool')}\"]",
+      "rationale": "AUD-342. the second reader takes the undo of whoever may run the task's tool"
+    },
+    {
+      "name": "X28_reader_hears_of_no_registration",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            _told_apart(ev, p, known)\n            _sub_agent_register(ev, p, out)\n",
+      "replace": "            _sub_agent_register(ev, p, out)\n",
+      "rationale": "AUD-342. the second reader does not know what a party is registered to do when it runs an undo"
+    },
+    {
+      "name": "X29_reader_hears_of_nobody_leaving",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            _told_apart(ev, p, known)\n            _sub_agent_retire(ev, p, out)\n",
+      "replace": "            _sub_agent_retire(ev, p, out)\n",
+      "rationale": "AUD-342. the second reader does not know that a party had left when it runs an undo"
+    },
+    {
+      "name": "X30_auditor_asks_nothing_of_who_runs_an_undo",
+      "path": "agent_substrate/audit.py",
+      "find": "                    \"task.compensation.authorize\": \"EXECUTOR\",\n",
+      "replace": "                    \"task.compensation.authorized\": \"EXECUTOR\",\n",
+      "rationale": "AUD-342. an explanation says nothing of an undo by a party that had left"
     }
   ]
 }

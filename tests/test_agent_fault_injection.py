@@ -49,6 +49,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate import events, principals  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.checkpoint import CheckpointError, CheckpointStore  # noqa: E402
 from agent_substrate.events import ChainBroken, EventLog  # noqa: E402
@@ -57,11 +58,14 @@ from agent_substrate.policy import PolicyStore  # noqa: E402
 from agent_substrate.principals import Attestations  # noqa: E402
 from agent_substrate.scheduler import JobState, Scheduler  # noqa: E402
 from agent_substrate.store import AuthorityStore  # noqa: E402
+from agent_substrate.witness import Witness  # noqa: E402
 
 WORK = digest({"work": "stage10"})
 
 ENOSPC = OSError(errno.ENOSPC, "No space left on device")
 EIO = OSError(errno.EIO, "Input/output error")
+
+_SYNC_DIR = events.sync_dir
 
 
 # ==========================================================================
@@ -627,6 +631,73 @@ def test_the_name_of_new_attestations_lasts_before_their_record(tmp_path,
     assert synced == [tmp_path, at, at.parent]
     att.add({"seq": 1, "event": "b"})
     assert synced[3:] == [at]
+
+
+def test_a_name_whose_maker_died_is_written_out_by_the_next(tmp_path,
+                                                            monkeypatch,
+                                                            synced):
+    """AUD-347. The first record was durable and its writer died before the
+    name was. The next one found a log that is not empty and appended under
+    it. Each writer sees to the name once, and so of the attestations."""
+    log, att = tmp_path / "log.jsonl", tmp_path / "log.attestations.jsonl"
+
+    class Died(BaseException):
+        pass
+
+    def dies(path):
+        raise Died
+
+    for module in (events, principals):
+        monkeypatch.setattr(module, "sync_dir", dies)
+    with pytest.raises(Died):
+        EventLog(log).append(actor="w", action="probe", target="t",
+                             payload={"i": 0})
+    with pytest.raises(Died):
+        Attestations(att).add({"seq": 0, "event": "a"})
+    for module in (events, principals):
+        monkeypatch.setattr(module, "sync_dir", _SYNC_DIR)
+    del synced[:]
+    EventLog(log).append(actor="w", action="probe", target="t",
+                         payload={"i": 1})
+    assert synced.index(log) < synced.index(tmp_path)
+    del synced[:]
+    Attestations(att).add({"seq": 1, "event": "b"})
+    assert synced == [att, tmp_path]
+
+
+def test_where_new_evidence_is_found_lasts_as_its_bytes_do(tmp_path, synced):
+    """AUD-347. The first blob in a directory made the directory, and nothing
+    wrote out what lists that: a durable record could cite evidence that the
+    power had taken, with the directory it lay in."""
+    store = EvidenceStore(tmp_path / "its-own" / "evidence")
+    dg = store.put(b"a report")
+    blob = store._blob_path(dg)
+    named = [p for p in synced if p.is_dir()]
+    assert named[:3] == [tmp_path, tmp_path / "its-own", store.root], (
+        "each directory that was made is written out where it is listed")
+    kept = next(i for i, p in enumerate(synced)
+                if p.parent == blob.parent and p.name.startswith(".tmp-"))
+    assert synced[kept + 1:kept + 3] == [blob.parent, store.root], (
+        "the bytes first, and then the names")
+
+
+def test_evidence_that_was_put_there_by_another_lasts_too(tmp_path, synced):
+    """AUD-347. Whoever stored the bytes may have died before the names were
+    out, or be about to write them out: what cites them next does not ask."""
+    store = EvidenceStore(tmp_path / "evidence")
+    dg = store.put(b"a report")
+    del synced[:]
+    assert EvidenceStore(store.root).put(b"a report") == dg
+    assert synced == [store._blob_path(dg).parent, store.root]
+
+
+def test_the_directory_of_a_witness_s_state_lasts_as_the_state_does(
+        tmp_path, synced):
+    """AUD-347. What a witness cosigned is what it refuses a fork by. Its
+    state was synced, and what lists the directory of it was not."""
+    at = tmp_path / "of" / "w1"
+    Witness("w1", bytes(32), at)
+    assert at.is_dir() and synced == [tmp_path, tmp_path / "of"]
 
 
 def test_a_full_disk_during_a_blob_write_stores_no_blob(tmp_path,

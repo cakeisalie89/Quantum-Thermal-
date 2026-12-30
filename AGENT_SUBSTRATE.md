@@ -334,14 +334,13 @@ EXECUTOR and VERIFIER. Both compare IDENTITIES, which is the only thing a
 process can compare — and it is worth being explicit about what that leaves
 open.
 
-For a governed task, a `scientific_result` and a research objective, the
+For a governed task, a record of any kind and a research objective, the
 identity compared is the AGENT, not the name it acted under (AUD-277,
-AUD-331, AUD-285). The directory says which agent each registered instance is
-a run of, and another run of the agent that did the work is no second party.
-A party that nobody registered is an agent of its own, and an unregistered
-name equal to an agent's id is that agent. Every reader asks it of the
-directory as it stood at the act. For a record of any other kind the store
-still compares names.
+AUD-331, AUD-341, AUD-285). The directory says which agent each registered
+instance is a run of, and another run of the agent that did the work is no
+second party. A party that nobody registered is an agent of its own, and an
+unregistered name equal to an agent's id is that agent. Every reader asks it
+of the directory as it stood at the act.
 
 Three registered identities, each holding one role, all operated by the same
 adversary drive a task to VERIFIED. Three colluding service accounts are
@@ -385,9 +384,10 @@ is written and again on every replay:
 | say what a record rests on | PROPOSER, being its proposer, until a verifier takes it up; then VERIFIER or PROMOTER | `kind:<kind>` | `AuthorityStore`, `reconstruct` |
 | name whose policies promote | POLICY_OWNER, over every policy | `policy:*` | `AuthorityStore`, `reconstruct` |
 | publish a policy version | POLICY_OWNER | `policy:<id>` | `PolicyStore`, `AuthorityStore`, `reconstruct`, `reconstruct_subsystems` |
-| issue a secret grant | SECRET_ISSUER | `secret:<id>` | `SecretStore`, `reconstruct_subsystems` |
+| issue a secret grant, or say where the secret comes from | SECRET_ISSUER | `secret:<id>` | `SecretStore`, `reconstruct_subsystems` |
 | issue an egress grant | EGRESS_ISSUER, over every host it names | `egress:<host>` | `NetworkAuthority`, `reconstruct_subsystems` |
 | submit, execute and verify a governed task | PROPOSER, EXECUTOR, VERIFIER | `tool:<tool id>` | `GovernedTasks`, `reconstruct_tasks` |
+| undo what a governed task did | EXECUTOR of the tool that undoes | `tool:<tool id>` | `GovernedTasks`, `reconstruct_subsystems` |
 | reserve spending | EXECUTOR | `budget:<budget id>` | `InferenceGateway`, `reconstruct_subsystems` |
 | record a hypothesis, an observation, a step or a status | EXECUTOR; for a status, its owner needs no grant | `objective:<objective id>` | `ResearchLedger`, `reconstruct_subsystems` |
 
@@ -403,7 +403,10 @@ The other rules:
   earlier acts stand.
 - **Recovery.** A checkpoint folded under other grants is not restored: the
   history is replayed under the reader's own.
-- **Registration.** Under a registry, agent registration confers nothing.
+- **Registration.** Under a registry, agent registration confers nothing. It
+  takes nothing away either. Who a party is that the registry names, and that
+  it has left, is said by itself, by an active human or by the bootstrap, from
+  where its grant begins (AUD-345).
 - **Signatures.** A signature is not an authorization: an authenticated
   principal holding no grant is refused like any other name.
 
@@ -1133,7 +1136,11 @@ re-run nor called successful.
 A person's answer to that is consumed by an authorization that names the tool
 to be undone, the tool that undoes it, and the contract of that one. The
 record of what was then run repeats all three, is written by whom it was
-authorized to, and ends as a run does (AUD-322).
+authorized to, and ends as a run does (AUD-322). Whoever runs it is asked what
+whoever runs a task is asked (AUD-342): it has not left, the directory does
+not have it registered for something else, and under a role registry it is an
+EXECUTOR of the tool that undoes. A grant to run the task's own tool is not
+one to undo it.
 
 ## 6c. The production caller
 

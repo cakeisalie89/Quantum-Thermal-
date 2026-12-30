@@ -64,14 +64,19 @@ class ProvExportError(ValueError):
 
 
 def _qn(node: str) -> str:
-    """The graph's ``kind:id`` -> ``qt:kind/id``, the id percent-encoded."""
+    """The graph's ``kind:id`` -> ``qt:kind/id``, the id percent-encoded.
+
+    An id is whatever its writer gave, and JSON carries a lone surrogate,
+    which UTF-8 does not: a name with one ended the export of the whole
+    history (AUD-349). It is encoded as any other character is, and read
+    back as itself."""
     kind, _, ident = node.partition(":")
-    return f"qt:{kind}/{quote(ident, safe='-._~')}"
+    return f"qt:{kind}/{quote(ident, safe='-._~', errors='surrogatepass')}"
 
 
 def _node(qn: str) -> str:
     kind, _, ident = qn[len("qt:"):].partition("/")
-    return f"{kind}:{unquote(ident)}"
+    return f"{kind}:{unquote(ident, errors='surrogatepass')}"
 
 
 def _event(seq: int) -> str:

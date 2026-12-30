@@ -38,6 +38,8 @@ from dataclasses import dataclass, field, replace
 from typing import cast
 
 from . import actions, learned_rules, result_rules
+from .agents import (ACT_AGENT_REGISTER, ACT_AGENT_RETIRE, Party, introduced,
+                     no_judge, no_part)
 from .authority import (
     INITIAL,
     Role,
@@ -64,7 +66,9 @@ PROJECTION_KIND = "authority_store"
 #: a policy's expiry from the tail's times alone (D-2026-168). 5 added the
 #: request each idempotency key completed: without it, a load from a
 #: checkpoint could not tell a key's retry from another request (AUD-102).
-SNAPSHOT_VERSION = 5
+#: 6 added who each party is: without it, a load from a checkpoint would take
+#: an agent registered twice for two parties (AUD-341).
+SNAPSHOT_VERSION = 6
 #: Bump when ``_apply``'s semantics change ON PURPOSE. The source digest
 #: already changes with the code; this is the declaration for what it cannot
 #: see -- a behaviour change arriving through a dependency outside the package.
@@ -299,6 +303,8 @@ class AuthorityStore:
         #: not_after]], "withdrawn_seq"}``, from the log's policy records;
         #: ``publisher`` is the latest version's.
         self._policy_view: dict = {}
+        #: instance -> who the directory has it for, up to here (AUD-341)
+        self._parties: dict = {}
         #: The latest wall time folded: what a policy's expiry is judged
         #: against (events.judged_at, D-2026-168).
         self._latest_wall: float | None = None
@@ -379,6 +385,7 @@ class AuthorityStore:
         self._anchor = None
         self._binding = None
         self._policy_view = {}
+        self._parties = {}
         self._latest_wall = None
         self._role_view = None if self.roles is None else RoleView(self.roles)
         self._authenticate(events)
@@ -572,6 +579,10 @@ class AuthorityStore:
                     self._role_view.fold(ev)
                 except RoleError as exc:
                     raise StoreError(str(exc)) from exc
+            # And who each party is (AUD-341): whose run an instance is, what
+            # it is registered to do, and when it left.
+            if ev.action in (ACT_AGENT_REGISTER, ACT_AGENT_RETIRE):
+                introduced(ev, ev.payload, self._parties)
             self._loaded_through, self._loaded_hash = ev.seq, ev.hash
             return
         p = ev.payload
@@ -669,6 +680,10 @@ class AuthorityStore:
                     f"its proposer but was appended by {ev.actor!r}; who "
                     "proposed a record is the log's to say, and separation "
                     "of duties is measured from it")
+            why = no_part(self._parties, ev.actor, PROPOSER, ev.seq)
+            if why is not None:
+                raise StoreError(f"seq {ev.seq}: {rid!r} is proposed by "
+                                 f"{ev.actor!r}, {why}")
             if self._role_view is not None:
                 refusal = self._role_view.refusal(
                     ev.actor, PROPOSER, f"kind:{p['kind']}", ev.seq)
@@ -761,7 +776,7 @@ class AuthorityStore:
                     f"{reason!r}; a reason is a string")
             merged_evidence = {**cur.evidence, **p.get("evidence", {})}
             try:
-                check(TransitionRequest(
+                edge = check(TransitionRequest(
                     record_id=rid, src=cur.state, dst=State(p["dst"]),
                     actor=ev.actor, role=Role(p["role"]),
                     evidence=merged_evidence, proposer=cur.proposer,
@@ -772,6 +787,18 @@ class AuthorityStore:
                     f"seq {ev.seq}: {rid!r} {cur.state.value} -> "
                     f"{p.get('dst')} would be refused today: {exc}. Presence "
                     "in the log is not authority.") from exc
+            # WHO THE TWO ARE, and not only what they are called (AUD-341):
+            # an agent registered twice verified and promoted what it had
+            # proposed, and so did one that had left.
+            why = no_judge(
+                self._parties, ev.actor,
+                (cur.proposer,) if edge.requires_distinct_actor else (),
+                ev.seq,
+                role=VERIFIER if p["role"] == Role.VERIFIER.value else None)
+            if why is not None:
+                raise StoreError(
+                    f"seq {ev.seq}: {rid!r} {cur.state.value} -> {p['dst']} "
+                    f"by {ev.actor!r}, {why}")
             # WHO HOLDS THE ROLE CLAIMED (AUD-011), at this position.
             if self._role_view is not None:
                 try:
@@ -835,6 +862,10 @@ class AuthorityStore:
                     raise StoreError(
                         f"seq {ev.seq}: {rid!r} is made to depend on "
                         "itself, which add_dependency refuses")
+            why = no_part(self._parties, ev.actor, None, ev.seq)
+            if why is not None:
+                raise StoreError(f"seq {ev.seq}: {rid!r} is made to depend on "
+                                 f"another record by {ev.actor!r}, {why}")
             self._require_may_depend(cur, ev.actor, ev.seq)
             merged = tuple(dict.fromkeys(cur.depends_on + deps))
             self._records[rid] = replace(
@@ -882,6 +913,8 @@ class AuthorityStore:
                                "withdrawn_seq": v["withdrawn_seq"]}
                          for pid, v in sorted(self._policy_view.items())},
             "latest_wall": self._latest_wall,
+            "parties": {who: [*was._replace(roles=list(was.roles))]
+                        for who, was in sorted(self._parties.items())},
             **({} if self._role_view is None
                else {"roles": self._role_view.export()}),
         }
@@ -1007,7 +1040,16 @@ class AuthorityStore:
         if latest is not None and (isinstance(latest, bool) or
                                    not isinstance(latest, (int, float))):
             raise StoreError("snapshot latest_wall is malformed")
+        parties = snap.get("parties")
+        if not isinstance(parties, dict) or not all(
+                isinstance(v, list) and len(v) == 4 and isinstance(v[0], str)
+                and isinstance(v[1], list) and type(v[2]) is int
+                and (v[3] is None or type(v[3]) is int)
+                for v in parties.values()):
+            raise StoreError("snapshot parties are malformed")
         self._latest_wall = latest
+        self._parties = {who: Party(v[0], tuple(v[1]), v[2], v[3])
+                         for who, v in parties.items()}
         self._binding = binding
         if self._role_view is not None:
             # Same registry, or load_from would not have restored it

@@ -55,6 +55,7 @@ from pathlib import Path
 from typing import Iterator
 
 from .canonical import digest_bytes, is_digest, reads_as_digest
+from .events import make_dirs, sync_dir
 from .safeio import (
     NotARegularFile,
     ReadRoot,
@@ -259,9 +260,14 @@ class EvidenceStore:
         then renamed. A crash therefore leaves either nothing or a complete
         blob -- never a prefix that a later reader would have to distinguish
         from real evidence.
+
+        AND WHERE IT IS FOUND LASTS TOO (AUD-347). The first blob in a
+        directory made the directory, and what lists that was not written
+        out: a loss of power could take evidence that a durable record cites,
+        and in a small store nearly every blob is the first in its own.
         """
         blob = self._blob_path(dg)
-        blob.parent.mkdir(parents=True, exist_ok=True)
+        make_dirs(blob.parent)
 
         if blob.exists():
             # Already held. Do not rewrite: the existing bytes are what any
@@ -271,6 +277,7 @@ class EvidenceStore:
             existing = self._read_verified(dg)
             if digest_bytes(existing) != dg:   # pragma: no cover
                 raise CorruptEvidence(f"{dg[:12]} is already stored corrupt")
+            self._list(blob)            # whoever stored it may not have yet
             self._write_meta_if_absent(dg, len(content), media_type)
             return
 
@@ -297,8 +304,14 @@ class EvidenceStore:
         except BaseException:
             tmp.unlink(missing_ok=True)
             raise
-        self._fsync_dir(blob.parent)
+        self._list(blob)
         self._write_meta_if_absent(dg, len(content), media_type)
+
+    def _list(self, blob: Path) -> None:
+        """Have the names written out that ``blob`` is found under: its own,
+        and that of the directory it lies in."""
+        sync_dir(blob.parent)
+        sync_dir(self.root)
 
     def _write_meta_if_absent(self, dg: str, size: int,
                               media_type: str) -> None:
@@ -337,20 +350,7 @@ class EvidenceStore:
         except BaseException:
             tmp.unlink(missing_ok=True)
             raise
-        self._fsync_dir(meta.parent)
-
-    @staticmethod
-    def _fsync_dir(path: Path) -> None:
-        try:
-            fd = os.open(str(path), os.O_RDONLY)
-        except OSError:                 # pragma: no cover
-            return
-        try:
-            os.fsync(fd)
-        except OSError:                 # pragma: no cover
-            pass
-        finally:
-            os.close(fd)
+        sync_dir(meta.parent)
 
     # ---- reading ------------------------------------------------------
     def get(self, dg: str) -> bytes:

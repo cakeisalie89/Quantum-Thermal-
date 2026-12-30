@@ -230,8 +230,8 @@
     {
       "name": "M32_store_replay_does_not_reauthorize",
       "path": "agent_substrate/store.py",
-      "find": "                check(TransitionRequest(\n                    record_id=rid, src=cur.state, dst=State(p[\"dst\"]),",
-      "replace": "                _unused = (TransitionRequest(\n                    record_id=rid, src=cur.state, dst=State(p[\"dst\"]),",
+      "find": "                edge = check(TransitionRequest(\n                    record_id=rid, src=cur.state, dst=State(p[\"dst\"]),",
+      "replace": "                edge = type(\"Any\", (), {\"requires_distinct_actor\": 0}) or (\n                    TransitionRequest(\n                    record_id=rid, src=cur.state, dst=State(p[\"dst\"]),",
       "rationale": "THE DEFECT: presence in the log becomes authority. One appended line moved a record from UNDER_REVIEW to PROMOTED -- the state carrying canonical authority, reachable only from VERIFIED by I1"
     },
     {

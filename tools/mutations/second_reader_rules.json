@@ -567,7 +567,7 @@
   },
   {
    "name": "SR79_two_runs_of_an_agent_are_two_parties",
-   "path": "agent_substrate/governed_tasks.py",
+   "path": "agent_substrate/agents.py",
    "find": "        else was.agent\n",
    "replace": "        else who\n",
    "rationale": "AUD-277. an agent registered twice runs the model as one party and its check as another, and the store admits the result"
@@ -588,21 +588,21 @@
   },
   {
    "name": "SR83_an_agent_is_asked_about_as_it_is_now",
-   "path": "agent_substrate/governed_tasks.py",
+   "path": "agent_substrate/agents.py",
    "find": "    return who if was is None or at is not None and was.since >= at \\\n",
    "replace": "    return who if was is None \\\n",
    "rationale": "AUD-331. a verdict falls for what the directory was told after it: that its judge is another run of the runner's agent"
   },
   {
    "name": "SR84_a_role_is_asked_about_as_it_is_now",
-   "path": "agent_substrate/governed_tasks.py",
+   "path": "agent_substrate/agents.py",
    "find": "    if was is None or at is not None and was.since >= at:\n        return None\n",
    "replace": "    if was is None:\n        return None\n",
    "rationale": "AUD-331. a verdict falls because its judge was registered for something else after it"
   },
   {
    "name": "SR85_a_party_has_left_before_it_leaves",
-   "path": "agent_substrate/governed_tasks.py",
+   "path": "agent_substrate/agents.py",
    "find": "    if was.left is not None and at is not None and was.left < at:\n",
    "replace": "    if was.left is not None:\n",
    "rationale": "AUD-331. a verdict falls once whoever gave it has left"
@@ -694,15 +694,15 @@
   {
    "name": "SR92_the_auditor_asks_nothing_of_who_decides",
    "path": "agent_substrate/audit.py",
-   "find": "                why = (self._no_part(s.actor, \"VERIFIER\" if verdict else None,\n                                     s.seq)\n                       or self._another_run(s.actor, proposer, s.seq))\n",
+   "find": "                why = self._no_part(\n                    s.actor, role if role == \"VERIFIER\" else None, s.seq)\n",
    "replace": "                why = None\n",
    "rationale": "AUD-331. the explanation of a result that its proposer's other run verified is complete"
   },
   {
    "name": "SR106_the_auditor_asks_a_promoter_to_be_a_verifier",
    "path": "agent_substrate/audit.py",
-   "find": "                why = (self._no_part(s.actor, \"VERIFIER\" if verdict else None,\n",
-   "replace": "                why = (self._no_part(s.actor, \"VERIFIER\",\n",
+   "find": "                    s.actor, role if role == \"VERIFIER\" else None, s.seq)\n",
+   "replace": "                    s.actor, \"VERIFIER\", s.seq)\n",
    "rationale": "AUD-331. the promotion of a result by a party that is registered as an auditor is a gap in its explanation"
   },
   {
