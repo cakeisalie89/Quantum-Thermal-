@@ -837,7 +837,7 @@ class GovernedModelRuns:
                     continue
             roots.append(rid)
         plan = plan_from(self.authority.all_records(), roots, origin=origin)
-        apply_plan(self.authority, plan, reason=reason, actor=actor)
+        plan = apply_plan(self.authority, plan, reason=reason, actor=actor)
         # What was REMEMBERED of the withdrawn bytes goes the same way
         # (D-2026-171). Every governed run files a note derived from its
         # artefacts, and later runs are shown the current notes; left

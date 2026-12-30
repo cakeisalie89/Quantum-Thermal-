@@ -611,6 +611,62 @@
       "find": "            had, cites = cites, {**cites, **brought}\n",
       "replace": "            had = cites = {**cites, **brought}\n",
       "rationale": "AUD-309. the auditor compares what a move brings with itself"
+    },
+    {
+      "name": "M94_a_record_moved_meanwhile_ends_the_invalidation",
+      "path": "agent_substrate/invalidation.py",
+      "find": "                if state in INVALIDATABLE:\n                    raise ",
+      "replace": "                if True:\n                    raise ",
+      "rationale": "AUD-280: every record after the one another writer had revoked stays canonical on the same dead input"
+    },
+    {
+      "name": "M95_an_invalidation_refused_for_any_reason_goes_on",
+      "path": "agent_substrate/invalidation.py",
+      "find": "                if state in INVALIDATABLE:\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-280: a refusal by the registry is passed over as if the record could not go stale any more"
+    },
+    {
+      "name": "M96_what_came_to_rest_on_the_origin_meanwhile_is_left",
+      "path": "agent_substrate/invalidation.py",
+      "find": "        todo = _anew(store.all_records(), plan, {*moved, *left})\n",
+      "replace": "        todo = None\n",
+      "rationale": "AUD-280: a record promoted on the dead input after the plan was made is in no plan, and stays canonical"
+    },
+    {
+      "name": "M97_a_record_is_made_stale_as_often_as_it_is_verified",
+      "path": "agent_substrate/invalidation.py",
+      "find": "    rest = tuple(r for r in now.affected if r not in done)\n",
+      "replace": "    rest = tuple(now.affected)\n",
+      "rationale": "AUD-280: a writer who verifies a record again as often as it goes stale keeps the invalidation from ending"
+    },
+    {
+      "name": "M98_an_invalidation_says_it_moved_what_it_had_planned",
+      "path": "agent_substrate/invalidation.py",
+      "find": "    return replace(plan, affected=tuple(moved), skipped={\n",
+      "replace": "    return replace(plan, skipped={\n",
+      "rationale": "AUD-280: the plan that is returned names a record that was not moved"
+    },
+    {
+      "name": "M99_a_record_passed_over_is_not_named",
+      "path": "agent_substrate/invalidation.py",
+      "find": "        **{r: s for r, s in plan.skipped.items() if r not in moved}, **left})\n",
+      "replace": "        **{r: s for r, s in plan.skipped.items() if r not in moved}})\n",
+      "rationale": "AUD-280: nobody is told that a record in the plan had been moved by another writer"
+    },
+    {
+      "name": "M100_a_record_that_was_moved_after_all_is_named_as_skipped",
+      "path": "agent_substrate/invalidation.py",
+      "find": "        **{r: s for r, s in plan.skipped.items() if r not in moved}, **left})\n",
+      "replace": "        **plan.skipped, **left})\n",
+      "rationale": "AUD-280: a draft that was verified meanwhile and made stale is said to have been left as it was"
+    },
+    {
+      "name": "M101_the_path_to_a_record_found_later_is_lost",
+      "path": "agent_substrate/invalidation.py",
+      "find": "            plan = replace(plan, paths={**todo.paths, **plan.paths},\n",
+      "replace": "            plan = replace(plan, paths={**plan.paths},\n",
+      "rationale": "AUD-280: why a record found on the second look went stale is not said"
     }
   ]
 }

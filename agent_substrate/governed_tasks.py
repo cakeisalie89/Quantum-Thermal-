@@ -112,7 +112,7 @@ from .agents import (
     AgentRole, EscalationState, PrincipalKind, StreamNotifier,
     check_separation, identity,
 )
-from .canonical import digest
+from .canonical import digest, is_digest
 from . import capability as _cap_actions
 from .capability import Action, CapabilityLedger, issue
 from .context import ACT_CONTEXT_BUILD, ContextBuilder, Tier, record_context
@@ -137,7 +137,8 @@ from .hostid import (GONE, ProcessIdentity, identify, pid_namespace, presence,
                      liveness)
 from .idempotency import (IdempotencyConflict, IdempotencyError,
                           IdempotencyLedger, request_identity)
-from .scheduler import (FailureClass, Job, JobState,
+from .scheduler import (ACT_ENQUEUE, ACT_JOB_TRANSITION, ACT_LEASE_RENEW,
+                        FailureClass, Job, JobState,
                         RETRYABLE as SCHED_RETRYABLE, Scheduler,
                         SchedulerError)
 from .tasks import (
@@ -222,6 +223,10 @@ OWNED = frozenset({ACT_TASK_CREATE, ACT_TASK_TRANSITION,
                    ACT_EXECUTION, ACT_EVIDENCE, ACT_COMPENSATION,
                    ACT_COMPENSATION_AUTHORIZE, ACT_SEPARATE_VERIFY,
                    ACT_REEXECUTION})
+
+#: What an authorization says is undone, and with what. The record of the
+#: undo repeats it (AUD-322).
+_UNDO = ("compensated_tool", "compensating_tool", "contract_digest")
 
 #: The registry role behind each task role a record claims, under a role
 #: registry (AUD-011). SCHEDULER and SYSTEM move a task for the control plane
@@ -353,6 +358,71 @@ def _not_its_job(job: Job | None, task: Task) -> str | None:
     return (f"{job.submitter!r} queued for task {job.task_id!r}, on work "
             f"{job.work_digest[:12]}; it is not {task.submitter!r}'s for "
             f"{task.task_id!r}")
+
+
+class Queued(NamedTuple):
+    """A job as the queue has it: the task it is for, who queued it, on what
+    work, and the lease it is out under, None while it is not."""
+
+    task_id: str
+    submitter: str
+    work: str | None
+    out: tuple | None = None
+
+
+def _hand_out(ev, p: dict, jobs: dict, queued: dict) -> None:
+    """Whose each job is and until when, from the queue's own records, as
+    :class:`~agent_substrate.tasks.TaskProjection` keeps it. They are the
+    queue's to refuse: the first job under an id is what it holds, and whoever
+    wrote the record is who queued it."""
+    if ev.action == ACT_ENQUEUE:
+        job = p.get("job")
+        if not isinstance(job, dict):
+            return
+        jid, tid = job.get("job_id"), job.get("task_id")
+        if isinstance(jid, str) and isinstance(tid, str) and jid not in jobs:
+            jobs[jid] = Queued(tid, ev.actor, job.get("work_digest"))
+            queued[tid] = (*queued.get(tid, ()), jid)
+        return
+    was = jobs.get(str(p.get("job_id")))
+    if was is None:
+        return
+    if ev.action == ACT_JOB_TRANSITION:
+        out = (p.get("lease_id"), p.get("lease_holder"),
+               p.get("lease_expires_after_seq")) if p.get(
+                   "dst") == JobState.DISPATCHED.value else None
+    else:
+        out = was.out and (*was.out[:2], ev.seq + p["lease_seqs"]) \
+            if type(p.get("lease_seqs")) is int else was.out
+    jobs[str(p["job_id"])] = was._replace(out=out)
+
+
+def _not_handed(task: Task, lease: Lease | None, jobs: dict,
+                queued: dict) -> str | None:
+    """Why ``lease`` is not one the queue has this task's work out under, or
+    None: it is, or this history holds no job for it (AUD-326).
+
+    The queue hands work out to a worker, until a position. The task's record
+    of that is the worker's to write: it was taken as it came, under any
+    lease, for as long as the worker liked, with nothing handed out. That end
+    is what a late report is refused by and stranded work is freed by.
+
+    A job is for a task when the task's submitter queued it, for the task's
+    work. Anybody may queue one for any task: taken for the task's, a job of
+    a worker's own handed it the work before what its submitter said it waits
+    for, and took it from whoever held it."""
+    own = [job for job in (jobs[j] for j in queued.get(task.task_id, ()))
+           if job[:3] == (task.task_id, task.submitter, task.inputs_digest)]
+    if not own:
+        return None
+    mine = None if lease is None else (lease.lease_id, lease.holder,
+                                       lease.expires_after_seq)
+    out = [job.out for job in own if job.out is not None]
+    if mine in out:
+        return None
+    return (f"it is taken under {mine}, and the queue "
+            + (f"has it out under {out}" if out else "has not handed it out")
+            + "; whose the work is, and until when, is the queue's to say")
 
 
 def _task_id_of(ev, p: dict) -> str:
@@ -836,6 +906,8 @@ class GovernedTasks:
         comps: dict = (dict(start.compensations) if start is not None
                        else {})
         parties: dict = dict(start.parties) if start is not None else {}
+        jobs: dict = dict(start.jobs) if start is not None else {}
+        queued: dict = dict(start.queued) if start is not None else {}
         for ev in events:
             seq = ev.seq
             p = ev.payload
@@ -983,6 +1055,12 @@ class GovernedTasks:
                 # today is not applied, so a forged log entry cannot become
                 # state simply by being present.
                 edge = check(req, task)
+                if req.dst is TaskState.LEASED:
+                    why = _not_handed(task, lease, jobs, queued)
+                    if why is not None:
+                        raise TaskTransitionError(
+                            f"seq {ev.seq}: {task.task_id!r} -> LEASED by "
+                            f"{ev.actor!r}: {why}")
                 if req.role is TaskRole.VERIFIER:
                     why = no_judge(parties, ev.actor, (task.executed_by,),
                                    ev.seq)
@@ -1087,8 +1165,22 @@ class GovernedTasks:
                         f"{prior['authorized_seq']}. One answer authorizes "
                         "one undo; a second is an external action nobody "
                         "decided")
+                # AND OF WHAT, WITH WHAT (AUD-322): the task's own tool, by
+                # a tool named with its contract. The outcome is held to it.
+                if p.get("compensated_tool") != tasks[tid].tool_id \
+                        or not isinstance(p.get("compensating_tool"), str) \
+                        or not p["compensating_tool"] \
+                        or not is_digest(p.get("contract_digest")):
+                    raise TaskTransitionError(
+                        f"seq {ev.seq}: an undo of "
+                        f"{p.get('compensated_tool')!r} by "
+                        f"{p.get('compensating_tool')!r} is authorized for "
+                        f"{tid!r}, which runs {tasks[tid].tool_id!r}; an "
+                        "authorization names the task's tool and, by its "
+                        "contract, the tool that undoes it")
                 comps[eid] = {"task_id": tid, "authorized_seq": ev.seq,
-                              "ran_seq": None}
+                              "ran_seq": None, "by": ev.actor,
+                              **{k: p[k] for k in _UNDO}}
                 continue
             elif ev.action in (ACT_EVIDENCE, ACT_COMPENSATION,
                                ACT_SEPARATE_VERIFY, ACT_REEXECUTION):
@@ -1130,6 +1222,21 @@ class GovernedTasks:
                             f"authorized at seq {granted['authorized_seq']} "
                             f"was already recorded, at seq "
                             f"{granted['ran_seq']}")
+                    # AS WHAT WAS AUTHORIZED, by who was (AUD-322). It could
+                    # name other tools, end as no run does and be written by
+                    # anybody.
+                    apart = [k for k in _UNDO if p.get(k) != granted[k]]
+                    if ev.actor != granted["by"]:
+                        apart.append("actor")
+                    if p.get("outcome") not in [o.value for o in Outcome]:
+                        apart.append("outcome")
+                    if apart:
+                        raise TaskTransitionError(
+                            f"seq {ev.seq}: the undo of {p.get('task_id')!r} "
+                            f"is recorded with a {' and a '.join(apart)} "
+                            "that the authorization at seq "
+                            f"{granted['authorized_seq']} did not give, or "
+                            "that no run has")
                     comps[eid] = {**granted, "ran_seq": ev.seq}
                 # A compensation does not move the task. The task's outcome
                 # was and remains whatever it reached; what a compensation
@@ -1153,16 +1260,20 @@ class GovernedTasks:
                     raise ValueError(str(exc)) from exc
                 if kind == actions.FOREIGN:
                     # Another subsystem sharing this log. Skipped here and
-                    # projected by its own reducer; who the directory says
-                    # that each party is, is kept.
-                    if ev.action in (ACT_AGENT_REGISTER, ACT_AGENT_RETIRE):
+                    # projected by its own reducer; what the queue says of a
+                    # task's work is kept, and who the directory says that
+                    # each party is.
+                    if ev.action in (ACT_ENQUEUE, ACT_JOB_TRANSITION,
+                                     ACT_LEASE_RENEW):
+                        _hand_out(ev, p, jobs, queued)
+                    elif ev.action in (ACT_AGENT_REGISTER, ACT_AGENT_RETIRE):
                         _introduced(ev, p, parties)
                     continue
                 raise ValueError(                # pragma: no cover - closed
                     f"seq {ev.seq}: {ev.action!r} is listed as owned by this "
                     "projection and has no branch handling it")
         return TaskProjection(tasks=tasks, at_seq=seq, compensations=comps,
-                              parties=parties)
+                              parties=parties, jobs=jobs, queued=queued)
 
     def _check_compensation_answerer(self, ev, p: dict) -> None:
         """A DIAGNOSTIC DUPLICATE MUST AGREE WITH ITS SOURCE.
@@ -1489,10 +1600,6 @@ class GovernedTasks:
                          expires_after_seq=lease.expires_after_seq,
                          issued_wall_time=time.time())
         self.capabilities.issue(read_cap, actor="scheduler")
-        # Projected back out of the log. If the issuance were not recorded,
-        # or were recorded with different terms, the executor would be
-        # checking against something that does not exist.
-        caps = self.capabilities.in_force(self._head_seq())
 
         # What was available to this run, recorded by digest. The manifest is
         # not the prompt -- nothing here calls a model -- but the question it
@@ -1503,6 +1610,12 @@ class GovernedTasks:
 
         task = self._move(task, TaskState.EXECUTING, worker, TaskRole.WORKER,
                           lease_id=lease.lease_id)
+        # Projected back out of the log. If the issuance were not recorded,
+        # or were recorded with different terms, the executor would be
+        # checking against something that does not exist. AS IT STANDS WHERE
+        # THE WORK BEGINS (AUD-323): read before that was recorded, a grant
+        # revoked in between let the tool run.
+        caps = self.capabilities.in_force(self._head_seq())
 
         argv = self._argv(tool_id, inputs)
         env = self._tool_environment()
@@ -2913,6 +3026,26 @@ class GovernedTasks:
                 return False, f"there is nowhere to re-execute into: {exc}"
             again = dict(inputs)
             again["out_dir"] = scratch_rel
+            # The tool's DECLARED outputs, not the whole capture. The
+            # capture sweeps the output directory, which in a graph holds
+            # the previous step's artifacts too -- and a tool cannot be
+            # expected to reproduce files it never claimed to write.
+            #
+            # EACH WHERE THE CONTRACT PUTS IT (AUD-325), now and before. They
+            # were matched by file name: of two outputs in two directories
+            # under one name, one was compared, and the tool had reproduced
+            # its outputs.
+            cited = {os.path.relpath(now, scratch_rel): declared[before]
+                     for (_a, before, _b), (_c, now, _d) in zip(
+                         spec.resolve_outputs(inputs),
+                         spec.resolve_outputs(again), strict=True)
+                     if before in declared}
+            if len(cited) != len(declared) or any(
+                    rel.split("/")[0] == ".." for rel in cited):
+                return False, (
+                    f"the run cites {sorted(declared)}, and the contract does "
+                    "not put each of them in out_dir; a second run would "
+                    "leave one out or write over it")
             argv = self._argv(tool_id, again)
             # THE VERIFIER MINTS ITS OWN GRANT, and does not borrow the
             # worker's. A grant is not a bearer token -- the ledger refuses
@@ -2954,17 +3087,12 @@ class GovernedTasks:
                         for name in sorted(names):
                             rel = (Path(dirpath) / name).relative_to(
                                 scratch).as_posix()
-                            produced[Path(rel).name] = root.read(
+                            produced[rel] = root.read(
                                 rel, require_unique_link=False).digest
             except SafeIOError as exc:
                 return False, (
                     "re-execution wrote something the verifier will not "
                     f"read: {exc}")
-            # The tool's DECLARED outputs, not the whole capture. The
-            # capture sweeps the output directory, which in a graph holds
-            # the previous step's artifacts too -- and a tool cannot be
-            # expected to reproduce files it never claimed to write.
-            cited = {Path(rel).name: dg for rel, dg in declared.items()}
             # AN EMPTY COMPARISON IS NOT AGREEMENT. Without this, a run that
             # declared no output files reaches the loop below, iterates over
             # nothing and returns "0 artifact(s) reproduced byte-for-byte" --
@@ -2977,7 +3105,7 @@ class GovernedTasks:
                     "the run declared no output files, so re-execution has "
                     "nothing to compare; agreement over an empty comparison "
                     "is not agreement")
-            # DELIBERATELY REDUNDANT with the per-name check below, and kept
+            # DELIBERATELY REDUNDANT with the check of each below, and kept
             # for the diagnostic: "produced no files at all" and "did not
             # reproduce a.json" are different things to be told. A mutation
             # of this line cannot be killed independently, which is the
@@ -2986,13 +3114,13 @@ class GovernedTasks:
                 return False, ("re-execution produced no files, so there is "
                                "nothing to compare against the artifacts "
                                "this run cited")
-            for name, dg in sorted(cited.items()):
-                if name not in produced:
-                    return False, (f"re-execution did not reproduce {name}, "
+            for rel, dg in sorted(cited.items()):
+                if rel not in produced:
+                    return False, (f"re-execution did not reproduce {rel}, "
                                    "which the run cited as an artifact")
-                if produced[name] != dg:
+                if produced[rel] != dg:
                     return False, (
-                        f"{name} re-executed to {produced[name][:12]}... and "
+                        f"{rel} re-executed to {produced[rel][:12]}... and "
                         f"the run cited {dg[:12]}...; a tool declared "
                         "BYTE_IDENTICAL produced different bytes from the "
                         "same declared inputs")

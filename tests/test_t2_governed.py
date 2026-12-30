@@ -43,6 +43,7 @@ from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
     ACT_COMPENSATION, ACT_COMPENSATION_AUTHORIZE, GovernedTasks,
 )
+from agent_substrate.scheduler import FailureClass  # noqa: E402
 from agent_substrate.tasks import (Lease, TaskRole, TaskState,  # noqa: E402
                                    TaskTransitionError)
 
@@ -83,6 +84,180 @@ def _actions(gov, action):
 def _task_id(gov) -> str:
     (create,) = _actions(gov, "task.create")
     return create.payload["task_id"]
+
+
+def _let(job, **over) -> Lease:
+    """The lease that a worker takes a task under, as the queue has it."""
+    return Lease(**{"lease_id": job.lease_id, "holder": job.lease_holder,
+                    "granted_seq": job.updated_seq,
+                    "expires_after_seq": job.lease_expires_after_seq, **over})
+
+
+# ---- whose the work is, and until when, is the queue's to say (AUD-326) -----
+
+def _stopped(gov, monkeypatch, before: str):
+    """A run that ended ``before`` its job was handed out, or before its task
+    was taken: the task, and its job as the queue has it."""
+    real = GovernedTasks._move
+
+    def died(self, task, dst, *a, **kw):
+        if dst is TaskState.LEASED:
+            raise SystemExit("the worker died")
+        return real(self, task, dst, *a, **kw)
+
+    with monkeypatch.context() as m:
+        if before == "taken":
+            m.setattr(GovernedTasks, "_move", died)
+        else:
+            m.setattr(type(gov.scheduler), "dispatch",
+                      lambda self, **kw: died(gov, None, TaskState.LEASED))
+        with pytest.raises(SystemExit):
+            gov.run(tool_id="stage10.emit_artifact", inputs=C._inputs(gov))
+    (job,) = gov.scheduler.catch_up().all_jobs().values()
+    return gov.projection().get(_task_id(gov)), job
+
+
+def _takes(gov, task, lease: Lease) -> None:
+    """The record that ``lease``'s holder takes the task, as it writes it."""
+    gov.log.append(actor=lease.holder, action="task.transition",
+                   target=task.task_id, payload={
+                       "task_id": task.task_id, "src": "QUEUED",
+                       "dst": "LEASED", "role": "WORKER", "note": "",
+                       "lease": lease.to_record()})
+
+
+def _refused_by_each(gov, words: str) -> None:
+    with pytest.raises(TaskTransitionError, match=words):
+        _second(gov).projection()
+    said = rc.reconstruct_tasks(gov.log)
+    (why,) = [u for u in said.unauthorized if "the queue's to say" in u]
+    assert "-> LEASED by" in why
+    assert said.tasks[_task_id(gov)]["state"] == "QUEUED"
+
+
+@pytest.mark.parametrize("over", [
+    {"lease_id": "lease-mine"}, {"holder": "stage10-worker-2"},
+    {"expires_after_seq": 1_000_000}, {"expires_after_seq": 60}],
+    ids=["another", "of-another-worker", "for-longer", "for-less"])
+def test_work_is_taken_under_the_lease_it_was_handed_out_under(
+        gov, monkeypatch, over):
+    """The task's record of its lease is its worker's to write. It could be
+    under any, for as long as the worker liked: a late report was in time,
+    and nobody was let free the work."""
+    task, job = _stopped(gov, monkeypatch, "taken")
+    before = gov.log.path.read_bytes()
+    lease = _let(job, **over)
+    with pytest.raises(TaskTransitionError, match="the queue has it out un"):
+        gov._move(task, TaskState.LEASED, lease.holder, TaskRole.WORKER,
+                  lease=lease)
+    assert gov.log.path.read_bytes() == before
+    _takes(gov, task, lease)
+    _refused_by_each(gov, "the queue has it out under")
+
+
+@pytest.mark.parametrize("again", [False, True], ids=["", "renewed"])
+def test_control_the_queue_s_lease_is_the_task_s(gov, monkeypatch, again):
+    task, job = _stopped(gov, monkeypatch, "taken")
+    if again:
+        first = _let(job)
+        job = gov.scheduler.renew_lease(
+            job_id=job.job_id, worker=job.lease_holder,
+            lease_id=job.lease_id, lease_seqs=900)
+        assert job.lease_expires_after_seq > first.expires_after_seq
+        with pytest.raises(TaskTransitionError, match="has it out under"):
+            gov._move(task, TaskState.LEASED, first.holder, TaskRole.WORKER,
+                      lease=first)
+    _takes(gov, task, _let(job))
+    assert _second(gov).projection().get(task.task_id).lease == _let(job)
+    said = rc.reconstruct_tasks(gov.log)
+    assert not said.unauthorized and not said.anomalies
+    assert said.tasks[task.task_id]["state"] == "LEASED"
+
+
+def test_work_that_was_not_handed_out_is_nobody_s_to_take(gov, monkeypatch):
+    task, job = _stopped(gov, monkeypatch, "handed out")
+    assert job.state.value == "READY"
+    _takes(gov, task, Lease(lease_id="lease-mine", holder="stage10-worker",
+                            granted_seq=1, expires_after_seq=500))
+    _refused_by_each(gov, "has not handed it out")
+
+
+def test_work_that_went_back_to_the_queue_is_not_taken_under_its_old_lease(
+        gov, monkeypatch):
+    task, job = _stopped(gov, monkeypatch, "taken")
+    gov.scheduler.report(job_id=job.job_id, worker=job.lease_holder,
+                         failure=FailureClass.TIMEOUT)
+    _takes(gov, task, _let(job))
+    _refused_by_each(gov, "has not handed it out")
+
+
+@pytest.mark.parametrize("over", [
+    {"submitter": "stage10-worker"}, {"work_digest": "0" * 64}],
+    ids=["another-s", "of-other-work"])
+def test_a_job_is_the_task_s_when_its_submitter_queued_it_for_its_work(
+        gov, monkeypatch, over):
+    """Anybody may queue a job for any task. Taken for the task's, one of a
+    worker's own handed it the work before what its submitter said the task
+    waits for."""
+    task, job = _stopped(gov, monkeypatch, "handed out")
+    gov.scheduler.enqueue(**{
+        "job_id": "job-mine", "submitter": task.submitter,
+        "work_digest": task.inputs_digest, "task_id": task.task_id,
+        "resources": {"slots": 1}, **over})
+    gov.scheduler.reconcile(resolve=gov.evidence.contains)
+    mine = gov.scheduler.dispatch(
+        job_id="job-mine", worker="stage10-worker", lease_id="lease-mine",
+        lease_seqs=500, resolve=gov.evidence.contains)
+    assert mine.task_id == task.task_id
+    _takes(gov, task, _let(mine))
+    _refused_by_each(gov, "has not handed it out")
+
+
+def test_a_second_job_under_its_id_does_not_take_the_work_back(
+        gov, monkeypatch):
+    """The queue refuses the record, and holds the first."""
+    task, job = _stopped(gov, monkeypatch, "taken")
+    (first,) = _actions(gov, "scheduler.enqueue")
+    gov.log.append(actor=first.actor, action=first.action,
+                   target=first.target, payload=dict(first.payload))
+    _takes(gov, task, _let(job))
+    assert gov.projection().get(task.task_id).state is TaskState.LEASED
+    said = rc.reconstruct_tasks(gov.log)
+    assert not said.unauthorized
+    assert said.tasks[task.task_id]["state"] == "LEASED"
+
+
+def test_a_second_job_under_its_id_does_not_keep_the_work_out(
+        gov, monkeypatch):
+    """What the queue says of the job after it is said of the first: work
+    that went back is nobody's to take under the lease it was out under."""
+    task, job = _stopped(gov, monkeypatch, "taken")
+    (first,) = _actions(gov, "scheduler.enqueue")
+    gov.log.append(actor=first.actor, action=first.action,
+                   target=first.target, payload=dict(first.payload))
+    gov.log.append(actor=job.lease_holder, action="scheduler.transition",
+                   target=job.job_id, payload={
+                       "job_id": job.job_id, "src": "DISPATCHED",
+                       "dst": "READY"})
+    _takes(gov, task, _let(job))
+    with pytest.raises(TaskTransitionError, match="has not handed it out"):
+        gov.projection()
+    said = rc.reconstruct_tasks(gov.log)
+    assert [u for u in said.unauthorized if "the queue's to say" in u]
+    assert said.tasks[task.task_id]["state"] == "QUEUED"
+
+
+def test_whose_the_work_is_is_kept_between_two_folds(gov, monkeypatch):
+    """The writer folds its record onto the projection it decided against."""
+    task, job = _stopped(gov, monkeypatch, "taken")
+    now = gov.projection()
+    lease = _let(job)
+    assert now.jobs == {job.job_id: (
+        task.task_id, task.submitter, task.inputs_digest,
+        (lease.lease_id, lease.holder, lease.expires_after_seq))}
+    assert now.queued == {task.task_id: (job.job_id,)}
+    after = gov._project([], start=now)
+    assert (after.jobs, after.queued) == (now.jobs, now.queued)
 
 
 # ---- the execution record ---------------------------------------------------
@@ -128,9 +303,16 @@ def test_an_execution_record_under_a_lease_since_replaced_is_refused(
     def requeue_and_relet(other, task, worker):
         _recover(other, task, worker)
         task = other.projection().get(task.task_id)
-        head = other.log.verify().head_seq
-        lease = Lease(lease_id="lease-relet", holder=worker,
-                      granted_seq=head, expires_after_seq=head + 500)
+        (job,) = other.scheduler.catch_up().all_jobs().values()
+        job = other.scheduler.report(job_id=job.job_id, worker=worker,
+                                     failure=FailureClass.TIMEOUT)
+        while (head := other.log.verify().head_seq) < job.backoff_until_seq:
+            C._human(other, f"bystander-{head}")
+        other.scheduler.reconcile(resolve=other.evidence.contains)
+        job = other.scheduler.dispatch(
+            job_id=job.job_id, worker=worker, lease_id="lease-relet",
+            lease_seqs=500, resolve=other.evidence.contains)
+        lease = _let(job)
         task = other._move(task, TaskState.LEASED, worker, TaskRole.WORKER,
                            lease=lease)
         other._move(task, TaskState.EXECUTING, worker, TaskRole.WORKER,
@@ -343,6 +525,91 @@ def test_a_second_outcome_for_one_authorization_is_refused_on_replay(
         _second(gov).projection()
     assert any("already recorded" in a
                for a in rc.reconstruct_subsystems(gov.log).anomalies)
+
+
+# ---- an undo is recorded as what was authorized (AUD-322) -------------------
+
+def _undone_as(gov, monkeypatch, over: dict, by: str | None = None):
+    """An undo authorized and run, whose record says ``over`` and is ``by``
+    another: the supervisor that ran it died before it wrote its own."""
+    run = _answered(gov, monkeypatch)
+    seen: list = []
+    real = EventLog.append
+
+    def died(self, *, action, payload, **kw):
+        if action == ACT_COMPENSATION:
+            seen.append((kw, payload))
+            raise SystemExit("the supervisor died before it recorded it")
+        return real(self, action=action, payload=payload, **kw)
+
+    with monkeypatch.context() as m:
+        m.setattr(EventLog, "append", died)
+        with pytest.raises(SystemExit):
+            gov.compensate(task_id=run.task_id,
+                           escalation_id=run.escalation_id)
+    (kw, payload), = seen
+    gov.log.append(action=ACT_COMPENSATION, target=kw["target"],
+                   actor=by or kw["actor"], payload={**payload, **over})
+    return run
+
+
+@pytest.mark.parametrize("over, by, field", [
+    ({"compensated_tool": "stage10.other"}, None, "compensated_tool"),
+    ({"compensating_tool": "stage10.other"}, None, "compensating_tool"),
+    ({"contract_digest": "0" * 64}, None, "contract_digest"),
+    ({"outcome": "SUCCEEDED"}, None, "outcome"),
+    ({"outcome": None}, None, "outcome"),
+    ({"outcome": ["COMPLETED"]}, None, "outcome"),
+    ({}, "stage10-worker", "actor"),
+], ids=["of-another-tool", "by-another-tool", "of-another-contract",
+        "ended-as-nothing-does", "with-no-ending", "with-a-list",
+        "written-by-another"])
+def test_an_undo_is_recorded_as_what_was_authorized(
+        gov, monkeypatch, over, by, field):
+    """A person's answer is consumed by an authorization that names what is
+    undone and with what. The record of what was then run could name other
+    tools, end as no run does, and be written by anybody."""
+    _undone_as(gov, monkeypatch, over, by)
+    with pytest.raises(TaskTransitionError,
+                       match=f"recorded with a {field} that the author"):
+        _second(gov).projection()
+    (why,) = rc.reconstruct_subsystems(gov.log).anomalies
+    assert f"is recorded with another {field} than it was authorized" in why
+
+
+def test_control_an_undo_recorded_as_authorized_is_taken_by_both(
+        gov, monkeypatch):
+    run = _undone_as(gov, monkeypatch, {})
+    done = _second(gov).projection().compensations[run.escalation_id]
+    sub = rc.reconstruct_subsystems(gov.log)
+    assert not sub.anomalies
+    assert sub.compensation_authorizations[run.escalation_id] == done
+    assert done["ran_seq"] == gov.log.verify().head_seq
+
+
+@pytest.mark.parametrize("over", [
+    {"compensated_tool": "stage10.other"}, {"compensated_tool": None},
+    {"compensating_tool": ""}, {"compensating_tool": None},
+    {"compensating_tool": 7}, {"contract_digest": None},
+    {"contract_digest": "the usual one"}],
+    ids=["another-task-s-tool", "of-no-tool", "by-no-tool", "by-none",
+         "by-a-number", "under-no-contract", "under-prose"])
+def test_an_undo_is_authorized_of_the_task_s_tool_by_a_named_one(
+        gov, monkeypatch, over):
+    run = _answered(gov, monkeypatch)
+    payload = {"task_id": run.task_id,
+               "authorized_by_escalation": run.escalation_id,
+               "answered_by": "operator-1",
+               "compensated_tool": "stage10.emit_artifact",
+               "compensating_tool": "stage10.revoke_artifact",
+               "contract_digest": "0" * 64}
+    gov.log.append(actor="system", action=ACT_COMPENSATION_AUTHORIZE,
+                   target=run.task_id, payload={**payload, **over})
+    with pytest.raises(TaskTransitionError,
+                       match="names the task's tool and, by its contract"):
+        _second(gov).projection()
+    (why,) = rc.reconstruct_subsystems(gov.log).anomalies
+    assert "names the task's tool and, by its contract" in why
 
 
 # ---- the governed read ------------------------------------------------------

@@ -12,7 +12,7 @@
    {
     "action": "record.transition",
     "actor": "model-result-reviewer",
-    "hash": "c5ad8781d5f105e40fa3a9096e0fa355f7f51d595dc49e6899440064fb5d8a7a",
+    "hash": "282488515ec8220227e7fbe17e7bcfcabb3653d95214e9542fcbbf6eaa48b112",
     "name": "verified",
     "outcome": "VERIFIED",
     "proof": "decision_proof_verified",
@@ -22,7 +22,7 @@
    {
     "action": "research.status",
     "actor": "research-controller",
-    "hash": "157951517095f5ec2eaaf8221b08f460973e4b6086cbed6e81100761d0950583",
+    "hash": "7ceb0cda0edcb9428263751fd4e3ddf2dee4534a498e49e0c68ba88610d5508f",
     "name": "supported",
     "outcome": "SUPPORTED",
     "proof": "decision_proof_supported",
@@ -34,7 +34,7 @@
    "created_seq": 50,
    "kind": "scientific_result",
    "proposer": "ai-researcher",
-   "record_id": "result-task-b75d006eda90"
+   "record_id": "result-task-8ab8501d6536"
   },
   "roots": {
    "attestations": "history/attestations.jsonl",
@@ -63,8 +63,8 @@
   "NUMERICALLY_VERIFIED": "CLAIMED: an independent method-of-lines check passed, and the closed-form series measured the discretization; the verifier re-derives the agreement"
  },
  "evidence": {
-  "decision_proof_supported": "2acf6d515ab0baf0b8fa90678382e9d794734f11bbd20bbb7dd5ca2bb40f42ca",
-  "decision_proof_verified": "8baba15655718fc826da446ff1d90ce132f32f146adeb79adf339fecd42ef978",
+  "decision_proof_supported": "1b9137f03a55c335ad938b69cf9e6dbf9a14e2b36a169b7d6f90a42697f2b400",
+  "decision_proof_verified": "699d0cd9ae27bef3703fb3e9dded3e5a519c0e6fb59fc2b0fdcf4596064661c8",
   "error_budget": "e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
   "result_bundle": "843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
   "run_identity": "b957cd2c3ad5c27d1bb183f6497a9a806f79bc81aeeee8b9d6b6ce20fa46bcd2",
@@ -79,7 +79,7 @@
   "anchored_by": "nothing outside this package: compare the head with one obtained independently (--expect-head)",
   "events": 86,
   "head": {
-   "hash": "9e293ed9cda19ec334e1664a914d076d551794276100afffc591deeccf728087",
+   "hash": "ed4f81cbfd4d637ab3b5b25b259c1736d620def1cc58cd3a86f6674005c5121d",
    "seq": 85
   },
   "log": "history/log.jsonl"

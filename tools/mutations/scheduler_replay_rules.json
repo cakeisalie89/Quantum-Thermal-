@@ -431,6 +431,27 @@
    "find": "    return min(1024, 4 << (attempts - 1)) if attempts > 0 else 0\n",
    "replace": "    return min(1024, 4 * attempts) if attempts > 0 else 0\n",
    "rationale": "AUD-265: the second reader refuses the third retry of every job"
+  },
+  {
+   "name": "SK62_a_job_is_handed_out_for_another_task",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    if dst is JobState.DISPATCHED and \"task_id\" in payload and (\n            payload[\"task_id\"] or None) != (job.task_id or None):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-326: a job is closed on the verdict of a task it was not queued for"
+  },
+  {
+   "name": "SK63_the_second_reader_takes_a_job_for_another_task",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if dst == \"DISPATCHED\" and \"task_id\" in p and (\n            p[\"task_id\"] or None) != (cur.get(\"task_id\") or None):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-326, restated: the second reader hands out a job for a task that it was not queued for"
+  },
+  {
+   "name": "SK64_a_hand_out_names_the_caller_s_task_alone",
+   "path": "agent_substrate/scheduler.py",
+   "find": "            task_id=job.task_id if task_id is None else task_id,\n",
+   "replace": "            task_id=task_id,\n",
+   "rationale": "a caller that says nothing of the task is refused its job, which was queued for one"
   }
  ]
 }

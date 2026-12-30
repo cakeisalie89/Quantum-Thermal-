@@ -646,6 +646,11 @@ def _output_size(*paths) -> int:
 _HASH_BLOCK = 1024 * 1024
 
 
+def _stamp(st: os.stat_result) -> tuple:
+    """What says that a file is the one it was, not written since."""
+    return (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
+
+
 def _inventory(cwd: Path, scopes) -> dict:
     """``{relative path: (size, mtime_ns, ctime_ns, inode)}`` under each
     writable scope.
@@ -700,8 +705,7 @@ def _inventory(cwd: Path, scopes) -> dict:
                 # Relative to CWD, not to the scope, so these are the same
                 # strings the declared output paths are expressed in.
                 rel = os.path.relpath(full, cwd)
-                out[rel] = (st.st_size, st.st_mtime_ns, st.st_ctime_ns,
-                            st.st_ino)
+                out[rel] = _stamp(st)
     return out
 
 
@@ -766,7 +770,7 @@ def _undeclared_writes(before: dict, after: dict, declared_paths,
     return tuple(found)
 
 
-def _collect_outputs(cwd: Path, declared: tuple) -> tuple:
+def _collect_outputs(cwd: Path, declared: tuple, before: dict) -> tuple:
     """Hash each declared output, or say precisely why it was not collected.
 
     ``declared`` is ``(name, relative path, required)`` triples already
@@ -777,6 +781,14 @@ def _collect_outputs(cwd: Path, declared: tuple) -> tuple:
     ``cwd``, because a relative path with no ``..`` in it reaches anywhere at
     all once a symlink is involved, and a tool that wrote the symlink chose
     where.
+
+    ``before`` is the inventory made before the run. WHAT LIES AT THE PLACE IS
+    NOT THEREFORE THIS RUN'S (AUD-300). A first attempt wrote the output and
+    timed out, and a second wrote nothing and exited 0: the file was hashed as
+    the second one's, which was COMPLETED on the bytes of the first. A file
+    that was there before, and is the same one with nothing written to it
+    since, is no output of this run. Nor is one that the path reaches through
+    a link: the link is what the run left there, and the file is another's.
 
     Returns ``(digests, paths, missing)``. Nothing raises: a collection
     problem is evidence about the run, and turning it into an exception would
@@ -808,6 +820,13 @@ def _collect_outputs(cwd: Path, declared: tuple) -> tuple:
                 "rather than hashed -- the contract named a place, and this "
                 "is not it.")
             continue
+        at = os.path.normpath(rel)
+        if real != root / at:
+            missing[name] = (
+                f"{rel}: is reached through a link, and lies at "
+                f"{real.relative_to(root)}. A declared output is the file "
+                "that the run wrote where the contract says.")
+            continue
         try:
             st = os.stat(real, follow_symlinks=False)
         except OSError:
@@ -818,6 +837,12 @@ def _collect_outputs(cwd: Path, declared: tuple) -> tuple:
                 f"{rel}: is not a regular file. A declared output has to be "
                 "bytes somebody can re-read; a device or a FIFO in its place "
                 "would hang the reader instead of failing it.")
+            continue
+        if before.get(at) == _stamp(st):
+            missing[name] = (
+                f"{rel}: not produced by this run: the file there is the one "
+                "that was there before it started, and nothing was written "
+                "to it since")
             continue
         try:
             h = hashlib.sha256()
@@ -1186,7 +1211,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
         # conditional -- a run that was already not a success is not made
         # worse by an output it never had the chance to write.
         out_digests, out_paths, missing = _collect_outputs(
-            Path(cwd), tuple(collect))
+            Path(cwd), tuple(collect), before_inventory)
         undeclared = _undeclared_writes(
             before_inventory, _inventory(Path(cwd), spec.writable_scope),
             [rel for _n, rel, _r in collect], ignore_writes)

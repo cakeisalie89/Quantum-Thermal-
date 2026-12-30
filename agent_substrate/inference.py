@@ -69,7 +69,10 @@ WHAT THE MODEL SAW
 :func:`render_prompt` turns a built :class:`~agent_substrate.context.Context`
 into canonical bytes that name the manifest and carry each shown item.
 :func:`prompt_problems` checks those bytes against the recorded manifest, item
-by item and digest by digest. The reservation refuses a request whose
+by item and digest by digest. The gateway asks it of every prompt before it
+grants the call, and again of the prompt a proposal's call was made with; the
+log has the prompt's digest alone, so a replay cannot ask it. The reservation
+refuses a request whose
 manifest was never recorded, or was built under a policy no longer in force
 at the head the reservation is written onto (CONTEXT_STALE). A model answering
 under rules that have since changed is answering a different question.
@@ -1257,7 +1260,7 @@ class InferenceGateway(DecidedWriter):
                     f"{doc.identity} is in force now")
         return None
 
-    def _reserve(self, req: InferenceRequest) -> _Attempt:
+    def _reserve(self, req: InferenceRequest, prompt: bytes) -> _Attempt:
         made: dict = {}
 
         def decide(head_seq: int) -> dict:
@@ -1287,6 +1290,20 @@ class InferenceGateway(DecidedWriter):
                                reason=why[1][:MAX_ERROR_CHARS],
                                reserved=None, lease_until=None)
             else:
+                # AUD-284. A call names the context its prompt was rendered
+                # from, and the prompt was held to its own digest alone: any
+                # text was sent under a context that shows something else,
+                # past the builder's refusal of secrets, and the record said
+                # that the context was what the model saw. Asked of the
+                # context the grant is decided by, and before the prompt is
+                # kept.
+                wrong = prompt_problems(
+                    prompt, self._contexts[req.context_manifest_digest][1])
+                if wrong:
+                    raise InferenceError(
+                        "the prompt does not show what the context it names "
+                        f"records: {'; '.join(wrong)}"[:MAX_ERROR_CHARS])
+                self.transcripts.put(prompt, media_type="application/json")
                 b = self._budgets[req.budget_id].budget
                 tin = input_bound(req.prompt_bytes)
                 tout = req.max_output_tokens
@@ -1442,11 +1459,10 @@ class InferenceGateway(DecidedWriter):
                 len(prompt) != req.prompt_bytes:
             raise InferenceError("the prompt is not the one the request "
                                  "names")
-        self.transcripts.put(prompt, media_type="application/json")
         cancel = cancel or threading.Event()
         while True:
             try:
-                att = self._reserve(req)
+                att = self._reserve(req, prompt)
             except _Answered:
                 done = self.outcome(req.request_id)
                 if done is None:
@@ -1540,6 +1556,12 @@ class InferenceGateway(DecidedWriter):
             out.append("the proposal names a response the log does not")
         if req.context_manifest_digest != inf.get("context_manifest_digest"):
             out.append("the proposal names another context")
+        try:
+            out += prompt_problems(
+                self.transcripts.get(req.prompt_sha256),
+                self._contexts[req.context_manifest_digest][1])
+        except Exception as exc:                  # noqa: BLE001 - a finding
+            out.append(f"the prompt does not verify: {exc}")
         if req.caller != env.agent_id:
             out.append(f"the proposal is {env.agent_id!r}'s and the call "
                        f"was {req.caller!r}'s")

@@ -49,7 +49,7 @@ def test_a_history_the_gateway_wrote_reads_clean_and_agrees(tmp_path):
         w.infer(w.request("c"))            # rate window: a and b took two
     req = w.request("d")
     w.clock.t += 120
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     w.clock.t += req.timeout_s + I.LEASE_GRACE_S + 1
     w.gateway().recover()                              # LOST
@@ -133,7 +133,7 @@ def test_a_caller_reserving_its_own_spending(tmp_path):
 def test_a_second_attempt_while_the_first_is_open(tmp_path):
     w = G.World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)
+    w.gw._reserve(req, w.prompt)
     G._append_raw(w, I.ACT_RESERVE, req.request_id, G._granted(
         w, req, attempt=2))
     _both_refuse(w, "an attempt is open", "while an attempt is open")
@@ -142,7 +142,7 @@ def test_a_second_attempt_while_the_first_is_open(tmp_path):
 def test_an_answer_without_a_dispatch(tmp_path):
     w = G.World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)
+    w.gw._reserve(req, w.prompt)
     G._append_raw(w, I.ACT_RESULT, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "outcome": I.OK,
         "dispatched": False, "usage": G.USAGE, "cost_micro": 0,
@@ -155,7 +155,7 @@ def test_an_answer_without_a_dispatch(tmp_path):
 def test_a_settlement_at_the_wrong_cost(tmp_path):
     w = G.World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     G._append_raw(w, I.ACT_RESULT, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "outcome": I.TIMEOUT,
@@ -169,7 +169,7 @@ def test_a_settlement_at_the_wrong_cost(tmp_path):
 def test_a_recovery_inside_the_lease(tmp_path):
     w = G.World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     G._append_raw(w, I.ACT_RESULT, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "outcome": I.LOST,
@@ -183,7 +183,7 @@ def test_a_recovery_inside_the_lease(tmp_path):
 def test_a_dispatch_by_another_actor(tmp_path):
     w = G.World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)
+    w.gw._reserve(req, w.prompt)
     G._append_raw(w, I.ACT_DISPATCH, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "reserve_seq": 3},
         actor="mallory")
@@ -389,7 +389,7 @@ def test_an_answer_naming_its_response_by_no_digest(tmp_path, named):
     (AUD-114)."""
     w = G.World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     cost, _, _, over = I.settlement(att, I.OK, G.USAGE, G.budget().prices,
                                     G.MODEL)

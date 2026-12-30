@@ -1589,7 +1589,8 @@ class Scheduler:
             # moved after it was read, and that is what it should be told.
             expected_revision=job.revision, holds=room,
             reason=f"leased to {worker}", lease_id=lease_id,
-            lease_holder=worker, task_id=task_id,
+            lease_holder=worker,
+            task_id=job.task_id if task_id is None else task_id,
             lease_expires_after_seq=at + 1 + lease_seqs,
             # A new lease starts a new budget. Carrying the count across
             # dispatches would make a job that has been retried a few times
@@ -2011,6 +2012,14 @@ def reauthorize_job_edge(job: Job, dst: JobState, payload: dict, *,
             raise JobTransitionError(
                 f"seq {seq}: {job.job_id!r} records {name} "
                 f"{payload[name]!r}; an id or a reason is text")
+    # FOR THE TASK IT WAS QUEUED FOR (AUD-326). A job is closed on its task's
+    # verdict: handed out for another, it was closed on that one's.
+    if dst is JobState.DISPATCHED and "task_id" in payload and (
+            payload["task_id"] or None) != (job.task_id or None):
+        raise JobTransitionError(
+            f"seq {seq}: {job.job_id!r} was queued for task {job.task_id!r} "
+            f"and is handed out for {payload['task_id']!r}; what work a job "
+            "is for is said by whoever queues it")
     # The write path decides at head_seq and the record it writes lands at
     # head_seq + 1. Evaluating liveness at ``seq`` would therefore refuse a
     # report that ``report`` had just accepted, at exactly the boundary seq.

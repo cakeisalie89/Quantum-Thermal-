@@ -826,6 +826,123 @@ def test_invalidation_is_transitive_not_just_immediate_children(tmp_path):
     assert sorted(s.canonical()) == ["param"]
 
 
+class _Meanwhile:
+    """A second writer's store on the log of ``store``, which acts once,
+    right before the first record is moved."""
+
+    def __init__(self, store, act):
+        self.other = AuthorityStore(EventLog(store.log.path)).load()
+        self.was, self.act = store.transition, act
+        store.transition = self
+
+    def __call__(self, **kw):
+        act, self.act = self.act, None
+        if act is not None:
+            act(self.other)
+        return self.was(**kw)
+
+
+def _revoke(rid):
+    return lambda s: s.transition(
+        record_id=rid, dst=State.REVOKED, actor="carol", role=Role.PROMOTER,
+        evidence={"revocation_reason": DIG})
+
+
+def test_an_invalidation_goes_on_past_a_record_moved_meanwhile(tmp_path):
+    """AUD-280. The move of a record that another writer had revoked since
+    the plan was made was refused, and the plan ended there: every record
+    after it stayed canonical on the same dead input."""
+    s = _store(tmp_path)
+    _promote(s, "param")
+    _promote(s, "first", ("param",))
+    _promote(s, "second", ("param",))
+    _promote(s, "third", ("first",))
+    _Meanwhile(s, _revoke("first"))
+    plan = apply_invalidation(s, "param", reason="bound changed")
+    assert plan.affected == ("second", "third")
+    assert plan.skipped == {"first": "REVOKED"}
+    assert plan.explain("third") == "param -> first -> third"
+    assert {r: s.get(r).state for r in ("first", "second", "third")} == {
+        "first": State.REVOKED, "second": State.STALE, "third": State.STALE}
+    assert compare(s, reconstruct(s.log)) == ()
+
+
+def test_an_invalidation_takes_in_what_came_to_rest_on_it_meanwhile(
+        tmp_path):
+    """AUD-280. A record that another writer promoted on the origin, or on
+    what rests on it, after the plan was made was in no plan."""
+    s = _store(tmp_path)
+    _promote(s, "param")
+    _promote(s, "first", ("param",))
+    s.create(record_id="draft", kind="result", proposer="alice",
+             policy_id="p1", depends_on=("param",))
+
+    def other(o):
+        _promote(o, "late", ("param",))
+        _promote(o, "later", ("late",))
+        o.transition(record_id="draft", dst=State.UNDER_REVIEW, actor="bob",
+                     role=Role.VERIFIER)
+        o.transition(record_id="draft", dst=State.VERIFIED, actor="bob",
+                     role=Role.VERIFIER,
+                     evidence={"verification_report": DIG})
+    _Meanwhile(s, other)
+    plan = apply_invalidation(s, "param", reason="bound changed")
+    assert plan.affected == ("first", "draft", "late", "later")
+    assert plan.skipped == {}
+    assert plan.explain("later") == "param -> late -> later"
+    assert sorted(s.canonical()) == ["param"]
+    assert {s.get(r).state for r in plan.affected} == {State.STALE}
+
+
+def test_an_invalidation_refused_for_another_reason_says_so(tmp_path):
+    """Only a record that cannot go stale any more is passed over."""
+    from agent_substrate.invalidation import apply_plan
+    s = _store(tmp_path)
+    _promote(s, "param")
+    _promote(s, "first", ("param",))
+    plan = plan_invalidation(s.all_records(), "param")
+    was = s.transition
+
+    def refused(**kw):
+        raise TransitionError("the registry does not grant it")
+    s.transition = refused
+    with pytest.raises(TransitionError, match="does not grant it"):
+        apply_plan(s, plan, reason="bound changed")
+    s.transition = was
+    assert s.get("first").state is State.PROMOTED
+
+
+def test_a_record_verified_again_meanwhile_does_not_keep_it_from_ending(
+        tmp_path):
+    """Each record is moved once. A writer who verifies one again as often
+    as it goes stale is the next invalidation's to answer (AUD-213)."""
+    s = _store(tmp_path)
+    _promote(s, "param")
+    _promote(s, "first", ("param",))
+    other = AuthorityStore(EventLog(s.log.path)).load()
+    was, moves = s.catch_up, []
+
+    def catch_up(**kw):
+        got = was(**kw)
+        if s.get("first").state is State.STALE:
+            moves.append(1)
+            assert len(moves) < 5, "it does not end"
+            other.transition(record_id="first", dst=State.UNDER_REVIEW,
+                             actor="bob", role=Role.VERIFIER)
+            other.transition(record_id="first", dst=State.VERIFIED,
+                             actor="bob", role=Role.VERIFIER, evidence={
+                                 "verification_report": digest("again")})
+            got = was(**kw)
+        return got
+    s.catch_up = catch_up
+    plan = apply_invalidation(s, "param", reason="bound changed")
+    assert plan.affected == ("first",) and moves == [1]
+    s.catch_up = was
+    assert s.get("first").state is State.VERIFIED
+    assert apply_invalidation(s, "param", reason="again").affected == (
+        "first",)
+
+
 def test_invalidation_explains_why(tmp_path):
     s = _store(tmp_path)
     _promote(s, "a")

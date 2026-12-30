@@ -114,8 +114,8 @@
     {
       "name": "G16_a_re_execution_disagreement_is_reported_as_verified",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "                if produced[name] != dg:\n                    return False, (",
-      "replace": "                if produced[name] != dg and False:\n                    return False, (",
+      "find": "                if produced[rel] != dg:\n                    return False, (",
+      "replace": "                if produced[rel] != dg and False:\n                    return False, (",
       "rationale": "the tool is re-run, the bytes differ, and verification passes anyway -- the comparison becomes a record that a comparison happened"
     },
     {
@@ -124,6 +124,41 @@
       "find": "            if not cited:\n                return False, (",
       "replace": "            if cited is None:\n                return False, (",
       "rationale": "a run that declared no output files iterates over nothing and returns '0 artifact(s) reproduced byte-for-byte' -- the same sentence a real comparison produces, which is the vacuous-success shape this repository has shipped once"
+    },
+    {
+      "name": "G18_a_tool_is_run_again_over_what_it_wrote",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            if len(cited) != len(declared) or any(\n                    rel.split(\"/\")[0] == \"..\" for rel in cited):\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-325: a second run writes over the first one's output, or leaves one out"
+    },
+    {
+      "name": "G19_an_output_that_the_contract_does_not_name_is_left_out",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            if len(cited) != len(declared) or any(\n                    rel.split(\"/\")[0] == \"..\" for rel in cited):\n",
+      "replace": "            if any(rel.split(\"/\")[0] == \"..\" for rel in cited):\n",
+      "rationale": "AUD-325: one of the outputs that the run cites is not compared, and nothing says so"
+    },
+    {
+      "name": "G20_an_output_outside_the_scratch_directory_is_run_again",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            if len(cited) != len(declared) or any(\n                    rel.split(\"/\")[0] == \"..\" for rel in cited):\n",
+      "replace": "            if len(cited) != len(declared):\n",
+      "rationale": "AUD-325: an output at one place is written over by the run that checks it"
+    },
+    {
+      "name": "G21_an_output_that_was_not_reproduced_is_read_anyway",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                if rel not in produced:\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-325: an output that the second run left out ends the check in an error, and no verdict is given"
+    },
+    {
+      "name": "G22_two_outputs_of_one_name_are_one",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                            produced[rel] = root.read(\n",
+      "replace": "                            produced[Path(rel).name] = root.read(\n",
+      "rationale": "AUD-325: outputs are kept by file name, and one of two under one name stands for both"
     }
   ]
 }

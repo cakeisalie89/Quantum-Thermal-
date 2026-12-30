@@ -15912,3 +15912,118 @@ adds the grants. No production registry exists.
 - The explanation of a sound promotion names a hole in it: it asks the
   promotion for the report that the verdict had brought. The repair is to
   follow, too.
+
+### Stage 5, eighty-third pass: what a witness, a queue, a run and an explanation answer for (AUD-274, AUD-280, AUD-284, AUD-286, AUD-300, AUD-322, AUD-323, AUD-325 and AUD-326)
+
+The sixth part of the findings that were lost and are written again: nine P2,
+under the numbers they had. What is said here of the code before was measured
+again at de22ffd.
+
+**Hosted CI.** At f77a5f8, the eighty-first pass's commit, all 44 check runs
+had ended by 04:58 UTC on 30 December, and passed. So Gate I is met there. The
+three mutations that no test had seen at c5468f9 are killed there (AUD-340),
+as are the other 4,449. No job was run again. At de22ffd, the eighty-second
+pass's, 19 of the 44 had ended by 10:50 UTC on 30 December and passed. The
+others were still running, so Gate I is not met there yet.
+
+**AUD-274, fixed (P2).** A witness cosigns what extends its last checkpoint
+and records it before it answers. It read that checkpoint, asked and wrote
+with nothing between two requests, so two sides of a fork shown at the same
+time were each cosigned. It answers one request at a time now.
+
+**AUD-280, fixed (P2).** An invalidation makes a plan and carries it out. When
+another writer had meanwhile revoked one of the records in it, the move was
+refused, the plan ended there, and every record after it stayed canonical on
+the same dead input. One that came to rest on it meanwhile was in no plan. It
+goes on past the first and takes in the second.
+
+**AUD-284, fixed (P2).** A model call names a recorded context, and the
+gateway held the prompt to its own digest alone. Any text was sent under a
+context that shows something else, past the builder's refusal of secrets, and
+the record said that the context was what the model saw. The function that
+compares the two was there, and a demonstration was all that called it.
+
+**AUD-286, fixed (P2).** The ledgers fold a record for the task or the record
+its payload names, and the auditor looked for it by its target. A move of one
+task filed under another was missing from the explanation of the first, which
+called itself complete. It is shown where it belongs and named as a gap in
+both. The standalone verifier refuses a history that holds one.
+
+**AUD-300, fixed (P2).** When a tool ended, the file at each declared output's
+place was hashed as the run's, whether or not the run had written it. A first
+attempt that timed out after it wrote, and a second that wrote nothing and
+exited 0: the second was COMPLETED, and its record named the bytes of the
+first. An output is a run's when it is not the same file, unchanged, in the
+inventory made before it, and a link is not one.
+
+**AUD-326, fixed (P2).** The queue hands work out to a worker, under a lease
+with an end. The task's own record of that is the worker's to write, and it
+could be under any lease, for as long as the worker liked, or with nothing
+handed out. That end is what a late report is refused by and stranded work is
+freed by. Where a job is for the task the lease is the queue's now, in both
+readers. A job is for a task when the task's submitter queued it, for the
+task's work: anybody may queue one, and a worker's own would hand it the task
+before what its submitter said it waits for. And a job is handed out for the
+task it was queued for: handed out for another, it was closed on that one's
+verdict.
+
+**AUD-322, fixed (P2).** A person's answer is consumed by an authorization
+that names what is to be undone, and with what. The record of what was then
+run could name other tools, end as no run does, and be written by anybody. It
+repeats the authorization now.
+
+**AUD-323, fixed (P2).** An explanation of a finished task asks for the grant
+it ran under, and any grant that named the task was one. The grant its
+verifier reads under is on every task. The auditor asks now for the one that
+let whoever ran the tool run it, when the work began. The runner asks there
+too: it had read its grant before it recorded that the work begins, and one
+that was revoked in between let the tool run.
+
+**AUD-325, fixed (P2).** A tool run again was compared with a task's outputs
+by file name. Of two outputs in two directories under one name, one was
+compared, and the tool had reproduced its output. Each is compared where it
+lies now.
+
+**Before the tests.** The twenty-one test files that this pass changes were
+run, as it ends with them, on the code of the pass before it, on 30 December
+from 04:13 to 04:16 UTC, and 176 of their 1,339 tests failed. For 82 of them
+the reason was a parameter that this pass adds: a reservation is given its
+prompt, and what collects a run's outputs the inventory made before it. The
+six files that give a prompt were run there again until 04:21, with the prompt
+taken and not used, and all 79 that had failed for it passed. Of the 94 that
+are left, five ask for something that was not there. The other 89 say what the
+code did. The auditor explained a run by a grant that had let nobody make it,
+and left out what was filed under another name (29). The task ledger took work
+under a lease that the queue had not given, and an undo of anything by anybody
+(24). A second run was compared by file name (8), the gateway sent a prompt
+that its context does not show (7), a run was completed on what an earlier one
+had left (4), and a witness cosigned both sides of a fork (4). The other 13
+are of the scheduler (4), the second reader (3), the invalidation (4), a
+compensation, and the auditor's own reading of what it is given.
+
+**Mutations.** Of the specifications, 27 were run whole here, for this pass
+changes their entries or their tests, and of 23 others the 71 entries that
+mutate a function it changes: 1,195 mutations. Each was asked with the test
+that had killed it before, by itself: that test passes with a comment added to
+the file, and fails under the mutant. What its own test did not kill was asked
+with the whole suites. Two survived at first. TC71 lets a second job under the
+first one's id take a task's work back, and the forged history that asked for
+it was refused by an earlier rule; a test of a work item that went back was
+added. SI4 is older: the plan of an invalidation names a revoked result as one
+that is to be moved. Since AUD-280 a move that is refused is named as skipped,
+so what came of the plan was the same, and its test asks the plan itself now.
+Each of the mutations is killed.
+
+**What is not established.**
+
+- Thirty-six of the sixty-eight are not in this commit. All of them are P3.
+- A witness's lock is on one host. Every witness here is a fixture.
+- A prompt's digest is on the log and the prompt is not, so no replay can ask
+  what AUD-284 asks. A reader given the transcripts can.
+- The ledgers still fold a record filed under another's name: it is well
+  formed, and authorized for what its payload names.
+- Neither reader's replay asks for the grant that a run ran under. The auditor
+  does, and does not ask whether the grant covered where the tool wrote.
+- Under a role registry nobody asks whether whoever runs or records an undo
+  holds a role over the tool that undoes it.
+- A task that no job was queued for is asked nothing of the queue.

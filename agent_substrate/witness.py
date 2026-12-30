@@ -31,8 +31,9 @@ last is the new head. It cosigns only when
 * the records re-hash, run contiguously from its last head, and end at
   the new head (the new head extends the old one).
 
-It records the new checkpoint BEFORE it returns the cosignature, so a
-cosignature it gave is never one it has forgotten. Asked again for the
+It answers one request at a time: what it read is what it still holds when
+it records. It records the new checkpoint BEFORE it returns the cosignature,
+so a cosignature it gave is never one it has forgotten. Asked again for the
 checkpoint it last cosigned, it signs it again: a caller that lost the
 answer to a crash loses nothing.
 
@@ -95,6 +96,7 @@ FAILURE AND RECOVERY
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -102,6 +104,11 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
+
+try:
+    import fcntl
+except ImportError:                 # pragma: no cover - non-POSIX
+    fcntl = None  # type: ignore[assignment]  # no module: nothing is cosigned
 
 from . import transparency as T
 from .events import Event
@@ -260,6 +267,26 @@ class Witness:
         return self.provider.public_key(self.secret)
 
     # -- state ---------------------------------------------------------------
+    @contextlib.contextmanager
+    def _one_at_a_time(self):
+        """Nobody else reads this witness's state to move it, in this process
+        or in another, until the block has ended (AUD-274).
+
+        It read its last checkpoint, asked whether the new one extends it and
+        recorded that, with nothing between two requests: of a fork whose two
+        sides were shown to it at the same time, both extended what it had
+        read, and it cosigned both. The lock is on the directory that holds
+        the state, and goes with the process that holds it."""
+        if fcntl is None:                       # pragma: no cover - non-POSIX
+            raise WitnessError(f"{self.witness_id} has no lock to answer one "
+                               "request at a time by, on this platform")
+        fd = os.open(self.state_dir, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)                        # and with it the lock
+
     def _path(self, origin: str) -> Path:
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", origin)
         return self.state_dir / f"{safe}.json"
@@ -299,13 +326,14 @@ class Witness:
     def provision(self, genesis: Checkpoint) -> None:
         """The owner's act: start witnessing ``genesis.origin`` from its first
         record. Refused for an origin it already holds state for."""
-        if self._path(genesis.origin).exists():
-            raise WitnessError(f"{self.witness_id} already witnesses "
-                               f"{genesis.origin!r}")
         if genesis.seq != 0 or not genesis.origin.endswith("/" + genesis.head):
             raise WitnessError("a witness is provisioned at a log's first "
                                "record, the one its origin names")
-        self._store(genesis)
+        with self._one_at_a_time():
+            if self._path(genesis.origin).exists():
+                raise WitnessError(f"{self.witness_id} already witnesses "
+                                   f"{genesis.origin!r}")
+            self._store(genesis)
 
     def latest(self, origin: str) -> Cosignature:
         """The last checkpoint it cosigned for ``origin``, signed again now:
@@ -315,6 +343,10 @@ class Witness:
 
     # -- the one operation ---------------------------------------------------
     def add_checkpoint(self, new: Checkpoint, proof: list) -> Cosignature:
+        with self._one_at_a_time():
+            return self._answer(new, proof)
+
+    def _answer(self, new: Checkpoint, proof: list) -> Cosignature:
         last = self._load(new.origin)
         if new.seq < last.seq:
             raise Rollback(f"{new.origin}: seq {new.seq} is below seq "
@@ -635,22 +667,28 @@ class TreeWitness(Witness):
     def provision_tree(self, genesis: TreeCheckpoint) -> None:
         """The owner's act: witness ``genesis.origin`` from the tree of its
         first record, whose root is that record's leaf."""
-        if self._tree_path(genesis.origin).exists():
-            raise WitnessError(f"{self.witness_id} already witnesses the "
-                               f"tree of {genesis.origin!r}")
         first = genesis.origin.rsplit("/", 1)[-1]
         if genesis.size != 1 or not _HEX64.match(first) or genesis.root != \
                 T.leaf_hash(bytes.fromhex(first)).hex():
             raise WitnessError("a witness is provisioned at the tree of a "
                                "log's first record, the one its origin "
                                "names")
-        self._store_tree(genesis)
+        with self._one_at_a_time():
+            if self._tree_path(genesis.origin).exists():
+                raise WitnessError(f"{self.witness_id} already witnesses the "
+                                   f"tree of {genesis.origin!r}")
+            self._store_tree(genesis)
 
     def latest_tree(self, origin: str) -> TreeCosignature:
         return self._tree_cosign(self._load_tree(origin))
 
     def add_tree_checkpoint(self, new: TreeCheckpoint,
                             proof: list) -> TreeCosignature:
+        with self._one_at_a_time():
+            return self._answer_tree(new, proof)
+
+    def _answer_tree(self, new: TreeCheckpoint,
+                     proof: list) -> TreeCosignature:
         last = self._load_tree(new.origin)
         if new.size < last.size:
             raise Rollback(f"{new.origin}: size {new.size} is below size "

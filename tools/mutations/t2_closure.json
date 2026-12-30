@@ -301,6 +301,216 @@
       "find": "        for entry in self.memory.catch_up().current()[-3:]:\n",
       "replace": "        for entry in self.memory.current()[-3:]:\n",
       "rationale": "AUD-092: a note retracted by another process is put in front of a run as current memory, and the run's context record names it"
+    },
+    {
+      "name": "TC42_an_undo_of_another_tool_than_the_task_s_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                if p.get(\"compensated_tool\") != tasks[tid].tool_id \\\n                        or not isinstance(",
+      "replace": "                if not isinstance(",
+      "rationale": "AUD-322: a person's answer about one tool authorizes the undoing of another"
+    },
+    {
+      "name": "TC43_an_undo_by_a_tool_of_no_name_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        or not p[\"compensating_tool\"] \\\n                        or not is_digest(",
+      "replace": "                        or not is_digest(",
+      "rationale": "AUD-322, of an empty name"
+    },
+    {
+      "name": "TC44_an_undo_by_something_that_is_no_name_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        or not isinstance(p.get(\"compensating_tool\"), str) \\\n                        or not p[\"compensating_tool\"] \\\n",
+      "replace": "                        or not p.get(\"compensating_tool\") \\\n",
+      "rationale": "AUD-322, of a name that is no text"
+    },
+    {
+      "name": "TC45_an_undo_with_no_contract_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        or not p[\"compensating_tool\"] \\\n                        or not is_digest(p.get(\"contract_digest\")):\n",
+      "replace": "                        or not p[\"compensating_tool\"]:\n",
+      "rationale": "AUD-322: which version of the undoing tool was meant is not said"
+    },
+    {
+      "name": "TC46_an_undo_is_recorded_as_of_other_tools",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    apart = [k for k in _UNDO if p.get(k) != granted[k]]\n",
+      "replace": "                    apart: list = []\n",
+      "rationale": "AUD-322: the record of the undo names tools that nobody authorized"
+    },
+    {
+      "name": "TC47_an_undo_is_recorded_by_somebody_else",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    if ev.actor != granted[\"by\"]:\n                        apart.append(\"actor\")\n",
+      "replace": "                    if False:\n                        apart.append(\"actor\")\n",
+      "rationale": "AUD-322: anybody says how the undo ended"
+    },
+    {
+      "name": "TC48_an_undo_ends_as_no_run_does",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    if p.get(\"outcome\") not in [o.value for o in Outcome]:\n                        apart.append(\"outcome\")\n",
+      "replace": "                    if False:\n                        apart.append(\"outcome\")\n",
+      "rationale": "AUD-322: an undo is recorded with an outcome that no run of a tool has"
+    },
+    {
+      "name": "TC49_an_undo_is_recorded_under_another_contract",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "_UNDO = (\"compensated_tool\", \"compensating_tool\", \"contract_digest\")\n",
+      "replace": "_UNDO = (\"compensated_tool\", \"compensating_tool\")\n",
+      "rationale": "AUD-322, of the undoing tool's contract"
+    },
+    {
+      "name": "TC50_the_second_reader_takes_an_undo_of_other_tools",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        other = [k for k in _UNDO if p.get(k) != granted[k]]\n",
+      "replace": "        other: list = []\n",
+      "rationale": "AUD-322, restated: the second reader takes an undo whose tools are not the ones that were permitted"
+    },
+    {
+      "name": "TC51_the_second_reader_takes_an_undo_from_anybody",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if ev.actor != granted[\"by\"]:\n            other.append(\"actor\")\n",
+      "replace": "        if False:\n            other.append(\"actor\")\n",
+      "rationale": "AUD-322, restated: who wrote it"
+    },
+    {
+      "name": "TC52_the_second_reader_takes_an_undo_that_ended_as_no_run",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not isinstance(p.get(\"outcome\"), str) or \\\n                p[\"outcome\"] not in _RUN_ENDS:\n            other.append(\"outcome\")\n",
+      "replace": "        if False:\n            other.append(\"outcome\")\n",
+      "rationale": "AUD-322, restated: how it ended"
+    },
+    {
+      "name": "TC53_the_second_reader_authorizes_an_undo_of_another_tool",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if runs is None or p.get(\"compensated_tool\") != runs or \\\n            not _f_name(",
+      "replace": "    if not _f_name(",
+      "rationale": "AUD-322, restated: whose tool is undone"
+    },
+    {
+      "name": "TC54_the_second_reader_authorizes_an_undo_by_no_named_tool",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            not _f_name(p.get(\"compensating_tool\")) or \\\n            not _is_digest(p.get(\"contract_digest\")):\n",
+      "replace": "            not _is_digest(p.get(\"contract_digest\")):\n",
+      "rationale": "AUD-322, restated: with what"
+    },
+    {
+      "name": "TC55_the_second_reader_authorizes_an_undo_with_no_contract",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            not _f_name(p.get(\"compensating_tool\")) or \\\n            not _is_digest(p.get(\"contract_digest\")):\n",
+      "replace": "            not _f_name(p.get(\"compensating_tool\")):\n",
+      "rationale": "AUD-322, restated: by which contract"
+    },
+    {
+      "name": "TC56_a_task_is_taken_under_any_lease",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    why = _not_handed(task, lease, jobs, queued)\n                    if why is not None:\n",
+      "replace": "                    why = _not_handed(task, lease, jobs, queued)\n                    if False:\n",
+      "rationale": "AUD-326: a worker takes a task for as long as it likes, and a late report is in time"
+    },
+    {
+      "name": "TC57_work_that_was_not_handed_out_is_taken",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if mine in out:\n        return None\n",
+      "replace": "    if mine in out or not out:\n        return None\n",
+      "rationale": "AUD-326: a task is taken before the queue lets its work go, ahead of what it waits for"
+    },
+    {
+      "name": "TC58_somebody_else_s_job_hands_the_task_out",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "           if job[:3] == (task.task_id, task.submitter, task.inputs_digest)]\n",
+      "replace": "           if (job[0], job[2]) == (task.task_id, task.inputs_digest)]\n",
+      "rationale": "AUD-326: a worker queues a job of its own for the task and is handed the work"
+    },
+    {
+      "name": "TC59_a_job_of_other_work_hands_the_task_out",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "           if job[:3] == (task.task_id, task.submitter, task.inputs_digest)]\n",
+      "replace": "           if job[:2] == (task.task_id, task.submitter)]\n",
+      "rationale": "AUD-326: another job of the submitter's stands for this one"
+    },
+    {
+      "name": "TC60_work_that_went_back_to_the_queue_is_still_out",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                   \"dst\") == JobState.DISPATCHED.value else None\n",
+      "replace": "                   \"dst\") == JobState.DISPATCHED.value else was.out\n",
+      "rationale": "AUD-326: a task is taken under a lease that was given back"
+    },
+    {
+      "name": "TC61_a_lease_ends_where_it_first_did",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        out = was.out and (*was.out[:2], ev.seq + p[\"lease_seqs\"]) \\\n            if type(p.get(\"lease_seqs\")) is int else was.out\n",
+      "replace": "        out = was.out\n",
+      "rationale": "AUD-326: the holder of a lease that the queue extended cannot take the task under it"
+    },
+    {
+      "name": "TC62_a_second_job_under_an_id_takes_the_work_back",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if isinstance(jid, str) and isinstance(tid, str) and jid not in jobs:\n",
+      "replace": "        if isinstance(jid, str) and isinstance(tid, str):\n",
+      "rationale": "AUD-326: a record that the queue refuses unmakes the hand-out"
+    },
+    {
+      "name": "TC63_what_the_queue_says_is_not_kept",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        _hand_out(ev, p, jobs, queued)\n",
+      "replace": "                        pass\n",
+      "rationale": "AUD-326: with no job known for a task, no lease of it is asked about"
+    },
+    {
+      "name": "TC64_the_writer_forgets_whose_the_work_is",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        queued: dict = dict(start.queued) if start is not None else {}\n",
+      "replace": "        queued: dict = {}\n",
+      "rationale": "AUD-326: the replay refuses what the write path has just let through"
+    },
+    {
+      "name": "TC65_the_second_reader_takes_a_task_under_any_lease",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            why = _not_let(cur, lease, let_for.get(tid, ())) \\\n                if p.get(\"dst\") == _TASK_LEASED else None\n",
+      "replace": "            why = None\n",
+      "rationale": "AUD-326, restated: the second reader takes a task under a lease that does not let it go out"
+    },
+    {
+      "name": "TC66_the_second_reader_takes_work_that_was_not_let_out",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not out or (mine is not None and mine in out):\n        return None\n",
+      "replace": "    if not [o for o in out if o is not None] or mine in out:\n        return None\n",
+      "rationale": "AUD-326, restated: nothing was handed out"
+    },
+    {
+      "name": "TC67_the_second_reader_takes_somebody_else_s_job",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    out = [job[3] for job in jobs if job[:3] == of]\n",
+      "replace": "    out = [job[3] for job in jobs if [job[0], job[2]] == [of[0], of[2]]]\n",
+      "rationale": "AUD-326, restated: who queued it"
+    },
+    {
+      "name": "TC68_the_second_reader_takes_a_job_of_other_work",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    out = [job[3] for job in jobs if job[:3] == of]\n",
+      "replace": "    out = [job[3] for job in jobs if job[:2] == of[:2]]\n",
+      "rationale": "AUD-326, restated: on what work"
+    },
+    {
+      "name": "TC69_the_second_reader_keeps_a_lease_that_was_given_back",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                   if p.get(\"dst\") == \"DISPATCHED\" else None)\n",
+      "replace": "                   if p.get(\"dst\") == \"DISPATCHED\" else held[3])\n",
+      "rationale": "AUD-326, restated: work that went back"
+    },
+    {
+      "name": "TC70_the_second_reader_ends_a_lease_where_it_first_did",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        held[3][2] = ev.seq + p[\"lease_seqs\"]\n",
+      "replace": "        pass\n",
+      "rationale": "AUD-326, restated: a renewal"
+    },
+    {
+      "name": "TC71_the_second_reader_lets_a_second_job_take_the_work_back",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if isinstance(job, dict) and jid not in let and \\\n",
+      "replace": "        if isinstance(job, dict) and \\\n",
+      "rationale": "AUD-326, restated: the first job under an id"
     }
   ]
 }

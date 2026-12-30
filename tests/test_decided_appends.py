@@ -201,7 +201,7 @@ def test_a_supervisor_appending_while_a_tool_runs_is_not_the_tools_write(
     real = X._collect_outputs
     appended: list = []
 
-    def a_supervisor_appends_meanwhile(cwd, declared):
+    def a_supervisor_appends_meanwhile(cwd, declared, before):
         # A well-formed foreign record: another supervisor publishing a
         # policy of its own. (Until D-2026-168 this was a policy.decision
         # citing no policy, which the policy store already refused on load
@@ -217,7 +217,7 @@ def test_a_supervisor_appending_while_a_tool_runs_is_not_the_tools_write(
             actor="other-supervisor", action=ACT_POLICY_PUBLISH,
             target=appended[-1], payload={"document": doc.body(),
                                           "policy_digest": doc.digest()})
-        return real(cwd, declared)
+        return real(cwd, declared, before)
 
     monkeypatch.setattr(X, "_collect_outputs",
                         a_supervisor_appends_meanwhile)
@@ -368,10 +368,10 @@ def test_a_concurrent_appends_witness_temp_file_is_not_the_tools(
     gone.write_text("{}")                     # there when the tool starts
     came = gov.log.path.parent / ".head-appears.tmp"
 
-    def another_supervisor_mid_append(cwd, declared):
+    def another_supervisor_mid_append(cwd, declared, before):
         gone.unlink(missing_ok=True)          # the verifier re-runs too
         came.write_text("{}")                 # there when the tool ends
-        return real(cwd, declared)
+        return real(cwd, declared, before)
 
     monkeypatch.setattr(X, "_collect_outputs", another_supervisor_mid_append)
     run = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov))

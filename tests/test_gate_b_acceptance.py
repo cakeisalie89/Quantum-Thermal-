@@ -209,7 +209,7 @@ def test_a_crash_mid_call_is_recovered_without_double_spending(cycle):
         cycle["prompt"], context=ctx, budget_id="gate-b", caller=AGENT,
         model=MODEL, idempotency_key="gate-b-2", max_output_tokens=500,
         max_output_bytes=8000, timeout_s=10, max_attempts=2)
-    att = gw._reserve(req)
+    att = gw._reserve(req, cycle["prompt"])
     gw._dispatch(att)
     clock = [gw.clock() + req.timeout_s + I.LEASE_GRACE_S + 1]
     later = I.InferenceGateway(log, transcripts=cycle["transcripts"],

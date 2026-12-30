@@ -158,6 +158,20 @@
    "find": "    if not isinstance(c.checkpoint, kind):\n        raise WitnessError(f\"a cosignature covers a {kind.__name__}\")\n",
    "replace": "    if False:\n        raise WitnessError(f\"a cosignature covers a {kind.__name__}\")\n",
    "rationale": "a tree cosignature is built over a head checkpoint, or over a record nobody parsed (AUD-049)"
+  },
+  {
+   "name": "TW23_a_tree_checkpoint_is_answered_outside_the_lock",
+   "path": "agent_substrate/witness.py",
+   "find": "        with self._one_at_a_time():\n            return self._answer_tree(new, proof)\n",
+   "replace": "        return self._answer_tree(new, proof)\n",
+   "rationale": "AUD-274, of a tree's checkpoint"
+  },
+  {
+   "name": "TW24_a_tree_witness_is_provisioned_outside_the_lock",
+   "path": "agent_substrate/witness.py",
+   "find": "        with self._one_at_a_time():\n            if self._tree_path(genesis.origin).exists():\n",
+   "replace": "        if True:\n            if self._tree_path(genesis.origin).exists():\n",
+   "rationale": "AUD-274: two owners' acts at once both find that no tree is held yet"
   }
  ]
 }

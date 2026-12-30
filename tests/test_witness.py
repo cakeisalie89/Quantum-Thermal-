@@ -17,6 +17,7 @@ import hashlib
 import json
 import shutil
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -554,3 +555,65 @@ def test_detection_is_exactly_the_witnessed_prefix(tmp_path_factory, n, cut,
         assert (not rep.ok) == harmed, (rep.problems, keep, tamper)
     else:
         assert rep.witnessed_through == -1 and not rep.ok
+
+
+# -------------------------------------- two requests at once (AUD-274)
+def _at_once(monkeypatch, cls, store, *requests) -> list:
+    """The requests, each on a thread of its own, and what each was answered.
+    Whoever comes to record what it was shown waits there for the other, for
+    as long as one that is kept out may be taken to be."""
+    both, was = threading.Barrier(len(requests)), getattr(cls, store)
+
+    def slow(self, cp):
+        try:
+            both.wait(timeout=0.5)
+        except threading.BrokenBarrierError:
+            pass                    # the other is not let in, and that is it
+        return was(self, cp)
+    monkeypatch.setattr(cls, store, slow)
+    said: list = []
+
+    def ask(request):
+        try:
+            said.append(request())
+        except W.WitnessError as exc:
+            said.append(exc)
+    threads = [threading.Thread(target=ask, args=(r,)) for r in requests]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert len(said) == len(requests), "one of them was never answered"
+    return sorted(said, key=lambda x: isinstance(x, Exception))
+
+
+def test_two_sides_of_a_fork_shown_at_once_are_not_both_cosigned(
+        tmp_path, monkeypatch):
+    """It read its last checkpoint, asked, and recorded, with nothing between
+    two requests: both sides extended what it had read."""
+    a, b = World(tmp_path / "a", n=3), World(tmp_path / "b", n=0,
+                                             witnesses=())
+    shutil.copytree(a.tmp, b.tmp, dirs_exist_ok=True)
+    a.append(2)
+    b.log.append(actor="writer", action="note.fixture", target="other",
+                 payload={})
+    wit = a.witnesses["w1"]
+
+    def shown(w, upto):
+        ev = w.events()
+        return lambda: wit.add_checkpoint(w.checkpoint_at(upto),
+                                          W.proof_records(ev, 0, upto))
+    given, refused = _at_once(monkeypatch, W.Witness, "_store",
+                              shown(a, 3), shown(b, 3))
+    assert isinstance(given, W.Cosignature)
+    assert isinstance(refused, W.Fork), refused
+    assert wit.latest(given.checkpoint.origin).checkpoint == given.checkpoint
+
+
+def test_a_witness_is_provisioned_once_by_two_at_once(tmp_path, monkeypatch):
+    w = World(tmp_path, witnesses=())
+    wit = W.Witness("w1", key("w1"), tmp_path / "state", clock=w.clock)
+    done, refused = _at_once(
+        monkeypatch, W.Witness, "_store",
+        *[lambda: wit.provision(w.checkpoint_at(0))] * 2)
+    assert done is None and "already witnesses" in str(refused)

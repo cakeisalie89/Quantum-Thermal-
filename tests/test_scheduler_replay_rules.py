@@ -63,9 +63,9 @@ def _second(log: EventLog):
     return rc.reconstruct_subsystems(EventLog(log.path))
 
 
-def _ready(s: Scheduler, job_id: str) -> None:
+def _ready(s: Scheduler, job_id: str, task_id: str | None = None) -> None:
     s.enqueue(job_id=job_id, work_digest=digest({"w": job_id}),
-              submitter="owner")
+              submitter="owner", task_id=task_id)
     s.reconcile()
     assert s.get(job_id).state is JobState.READY
 
@@ -216,7 +216,7 @@ def test_a_transition_s_ids_and_reasons_are_text_in_both_readers(
     """AUD-232. A job handed out under a task id that is a list was taken by
     both, and the auditor, which keys its answers by task, raised on it."""
     log, s = _world(tmp_path)
-    _ready(s, "j")
+    _ready(s, "j", "t")
     s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=5,
                task_id="t")
     assert not _second(log).anomalies                              # control
@@ -240,6 +240,37 @@ def test_a_job_is_not_handed_out_under_a_task_that_is_a_list(tmp_path):
         s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=5,
                    task_id=["t"])
     assert log.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("queued, named", [
+    ("t", "another"), ("t", None), ("t", ""), (None, "t")],
+    ids=["another-s", "nobody-s", "nobody-s-by-a-blank", "one-it-had-not"])
+def test_a_job_is_handed_out_for_the_task_it_was_queued_for(
+        tmp_path, queued, named):
+    """AUD-326. A job is closed on its task's verdict: handed out for another,
+    it was closed on that one's."""
+    log, s = _world(tmp_path / "a")
+    _ready(s, "j", queued)
+    s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=5)
+    ev = log.read()[-1]
+    assert ev.payload.get("task_id") == queued           # who queued it said
+    assert not _second(log).anomalies                              # control
+    log, s = _world(tmp_path / "b")
+    _ready(s, "j", queued)
+    before = log.path.read_bytes()
+    if named:
+        with pytest.raises(JobTransitionError, match="was queued for task"):
+            s.dispatch(job_id="j", worker="w", lease_id="L", lease_seqs=5,
+                       task_id=named)
+    assert log.path.read_bytes() == before
+    log.append(actor=ev.actor, action=ev.action, target=ev.target,
+               payload={**ev.payload, "task_id": named})
+    with pytest.raises(JobTransitionError, match="was queued for task"):
+        _fresh(log).load()
+    sub = _second(log)
+    (why,) = sub.anomalies
+    assert f"is handed out for task {named!r}, and was queued for" in why
+    assert sub.jobs["j"]["state"] == "READY"
 
 
 def test_the_writer_refuses_an_idempotency_key_that_is_not_a_str(tmp_path):
@@ -357,7 +388,7 @@ def _dispatch_record(log: EventLog, *, end) -> None:
     log.append(actor="mallory", action="scheduler.transition", target="d",
                payload={"job_id": "d", "src": "READY", "dst": "DISPATCHED",
                         "reason": "mine", "lease_id": "Lm",
-                        "lease_holder": "mallory", "task_id": "t",
+                        "lease_holder": "mallory", "task_id": None,
                         "lease_expires_after_seq": end,
                         "lease_renewals": 0, "attempts": 1})
 
@@ -466,7 +497,7 @@ def _refused_by_both(log: EventLog, job: str, state: str, first: str,
 
 def _hand_out(log: EventLog, job: str, **more) -> None:
     _move_record(log, job, "READY", "DISPATCHED", lease_id="L",
-                 lease_holder="w", task_id="t", lease_renewals=0,
+                 lease_holder="w", task_id=None, lease_renewals=0,
                  lease_expires_after_seq=_head(log) + 50, **more)
 
 
@@ -482,7 +513,7 @@ def test_a_hand_out_counts_in_whole_numbers(tmp_path, field, value):
     writer never gives it."""
     log, s = _world(tmp_path)
     _ready(s, "j")
-    hand = {"lease_id": "L", "lease_holder": "w", "task_id": "t",
+    hand = {"lease_id": "L", "lease_holder": "w", "task_id": None,
             "lease_renewals": 0, "lease_expires_after_seq": 40,
             "attempts": 1}
     before = log.path.read_bytes()

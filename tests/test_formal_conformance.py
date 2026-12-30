@@ -342,7 +342,7 @@ class BudgetReplay:
         kind = act[0]
         key = tuple(act[1:3])
         if kind == "Reserve":
-            att = self.gw._reserve(self.req(act[1]))
+            att = self.gw._reserve(self.req(act[1]), self.w.prompt)
             assert att.attempt == act[2]
             self.atts[key] = att
             self.kind[key] = "open"
@@ -490,9 +490,9 @@ class FreshnessReplay:
         elif kind in ("Decide", "Act"):
             self.n += 1
             ctx = self.ctx[act[1]]
-            req = self.w.request(f"d{self.n}", context=ctx,
-                                 prompt=I.render_prompt(ctx))
-            att = self.gw._reserve(req)
+            prompt = I.render_prompt(ctx)
+            req = self.w.request(f"d{self.n}", context=ctx, prompt=prompt)
+            att = self.gw._reserve(req, prompt)
             self.gw._settle(att, req, I.CANCELLED)
         elif kind != "Check":
             raise AssertionError(f"unmapped action {act}")

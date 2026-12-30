@@ -165,6 +165,138 @@ def test_audit_all_puts_the_incomplete_chains_first(gov):
         ("zz-task", False), (run.task_id, True)]
 
 
+# --- whoever ran the tool was let run it (AUD-323) --------------------------
+
+@pytest.fixture(scope="module")
+def told():
+    """What the log of one governed run says, and the task it is of."""
+    base = ROOT / WS / "told"
+    if base.exists():
+        shutil.rmtree(base)
+    base.mkdir(parents=True)
+    g = GovernedTasks(root=ROOT, log=EventLog(base / "log.jsonl"),
+                      evidence=EvidenceStore(base / "evidence"))
+    g.out_rel = f"{WS}/told/out"
+    try:
+        run = _run(g)
+        yield run.task_id, tuple(
+            (e.actor, e.action, e.target, e.payload) for e in g.log.read())
+    finally:
+        shutil.rmtree(base)
+
+
+def _to_run_it(action: str, payload: dict) -> bool:
+    """Whether a record is the runner's grant to run the tool. Its verifier
+    is given one as well, to run it again."""
+    return action == "capability.issue" and (
+        payload["subject"], payload["action"]) == (WORKER_ID, "EXECUTE_TOOL")
+
+
+def _with_grant(told, tmp_path, over: dict, *, before=(), after=()):
+    """The run's explanation where its tool's grant says ``over``, with
+    ``before`` recorded just before the work began and ``after`` just
+    after."""
+    task_id, records = told
+    log = EventLog(tmp_path / "log.jsonl")
+    for actor, action, target, p in records:
+        began = action == "task.transition" and p["dst"] == "EXECUTING"
+        for b in before if began else ():
+            log.append(**b)
+        if _to_run_it(action, p):
+            p = {**p, "capability_id": "cap-run", **over}
+        log.append(actor=actor, action=action, target=target, payload=p)
+        for a in after if began else ():
+            log.append(**a)
+    return AuditIndex.from_log(log).explain_task(task_id)
+
+
+def _revoked(cap="cap-run"):
+    return dict(actor="scheduler", action="capability.revoke", target=cap,
+                payload={"capability_id": cap, "reason": "withdrawn"})
+
+
+def _parent(told, **over):
+    (p,) = [p for _a, action, _t, p in told[1] if _to_run_it(action, p)]
+    return dict(actor="scheduler", action="capability.issue",
+                target=told[0], payload={**p, "capability_id": "cap-parent",
+                                         "subject": "s", **over})
+
+
+@pytest.mark.parametrize("over, before", [
+    ({"subject": VERIFIER_ID}, ()),
+    ({"tool_id": "stage10.other"}, ()),
+    ({"action": "READ_PATHS"}, ()),
+    ({"task_id": "another-task"}, ()),
+    ({"expires_after_seq": 3}, ()),
+    ({"expires_after_seq": None}, ()),
+    ({}, [_revoked()]),
+    ({"parent_id": "cap-nobody-issued"}, ()),
+    ({"parent_id": "cap-run"}, ()),
+], ids=["another-s", "for-another-tool", "to-read", "for-another-task",
+        "that-had-ended", "with-no-end-to-read", "that-was-revoked",
+        "from-one-never-issued", "from-itself"])
+def test_a_tool_was_run_by_somebody_let_run_it(told, tmp_path, over, before):
+    """Any grant that named the task was the grant it ran under, and the one
+    that its verifier reads under names every task."""
+    exp = _with_grant(told, tmp_path, over, before=before)
+    assert exp.outcome == "VERIFIED"
+    (gap,) = [g for g in exp.gaps if "no grant to run it" in g]
+    assert repr(WORKER_ID) in gap and "'stage10.emit_artifact'" in gap
+
+
+def test_a_grant_recorded_once_the_work_had_begun_let_nobody_begin_it(
+        told, tmp_path):
+    exp = _with_grant(told, tmp_path, {"subject": "s"}, after=[
+        _parent(told, subject=WORKER_ID)])
+    assert any("no grant to run it" in g for g in exp.gaps), exp.gaps
+
+
+def test_a_grant_delegated_from_a_revoked_one_let_nobody_run(told, tmp_path):
+    parent = _parent(told)
+    over = {"parent_id": "cap-parent", "subject": "s"}
+    lent = _parent(told, capability_id="cap-lent", subject=WORKER_ID,
+                   parent_id="cap-parent")
+    held = _with_grant(told, tmp_path / "held", over, before=[parent, lent])
+    assert held.complete, held.gaps
+    withdrawn = _with_grant(told, tmp_path / "withdrawn", over, before=[
+        parent, lent, _revoked("cap-parent")])
+    assert any("no grant to run it" in g for g in withdrawn.gaps)
+
+
+@pytest.mark.parametrize("over, after", [
+    ({}, ()), ({"expires_after_seq": -1}, ()), ({}, [_revoked()])],
+    ids=["as-it-was", "with-no-end", "revoked-once-it-had-begun"])
+def test_control_the_grant_that_let_it_run_explains_the_run(
+        told, tmp_path, over, after):
+    exp = _with_grant(told, tmp_path, over, after=after)
+    assert exp.complete, exp.gaps
+    (step,) = [s for s in exp.steps if _to_run_it(s.action, s.detail)]
+    assert f"granted {WORKER_ID!r} EXECUTE_TOOL" in step.summary
+
+
+def test_a_run_that_was_denied_was_under_no_grant(gov, monkeypatch):
+    """And a grant withdrawn before the work began is no grant to begin it:
+    the runner read what was in force before that was recorded, and the tool
+    ran."""
+    import agent_substrate.governed_tasks as G
+    real = G.record_context
+
+    def withdrawn_meanwhile(log, manifest, *, actor):
+        out = real(log, manifest, actor=actor)
+        (cap,) = [e.payload["capability_id"] for e in log.read()
+                  if _to_run_it(e.action, e.payload)]
+        gov.capabilities.revoke(cap, actor="scheduler", reason="withdrawn")
+        return out
+
+    monkeypatch.setattr(G, "record_context", withdrawn_meanwhile)
+    run = _run(gov)
+    assert run.state.value == "FAILED" and "was revoked" in run.reason
+    exp = AuditIndex.from_log(gov.log).explain_task(run.task_id)
+    (ran,) = [s for s in exp.steps if s.action == "task.execution"]
+    assert ran.detail["outcome"] == "DENIED"
+    assert exp.outcome == "FAILED" and exp.complete, exp.gaps
+
+
 # --- an audit over an unverified log is worse than none ---------------------
 
 def test_an_audit_refuses_a_tampered_log(gov):
@@ -627,6 +759,108 @@ def test_a_record_created_twice_is_a_gap(tmp_path):
     assert "creates it again" in _store_refuses(log)
     exp = AuditIndex.from_log(log).explain_record("r1")
     assert any("created a second time" in g for g in exp.gaps), exp.gaps
+
+
+# ---- filed under another name (AUD-286) -------------------------------------
+
+def test_a_move_filed_under_another_task_is_in_its_own_s_explanation(gov):
+    """The ledgers fold a record for the task that its payload names, and an
+    explanation went by its target. The task was INVALIDATED, and its
+    explanation ended at VERIFIED and called itself complete."""
+    a = _run(gov).task_id
+    b = _run(gov, inputs={"out_dir": gov.out_rel + "-b", "name": "b.json",
+                          "payload": {"v": 2}}).task_id
+    seq = gov.log.append(
+        actor="system", action="task.transition", target=b,
+        payload={"task_id": a, "src": "VERIFIED", "dst": "INVALIDATED",
+                 "role": "SYSTEM", "note": "withdrawn"}).seq
+    assert gov.projection().get(a).state.value == "INVALIDATED"
+    idx = AuditIndex.from_log(gov.log)
+    of_a, of_b = idx.explain_task(a), idx.explain_task(b)
+    assert of_a.outcome == "INVALIDATED" and of_a.steps[-1].seq == seq
+    assert of_b.outcome == "VERIFIED"
+    assert seq not in [s.seq for s in of_b.steps]
+    for exp in (of_a, of_b):
+        (gap,) = exp.gaps
+        assert f"is about {a!r}" in gap and f"filed under {b!r}" in gap
+    assert not [e for e in idx.audit_all() if e.complete]
+    assert not [g for g in idx.explain_record(b).gaps if "filed" in g]
+
+
+def test_a_move_filed_under_another_record_is_in_its_own_s_explanation(
+        tmp_path):
+    log, ev, store, Role, State = _authority_world(tmp_path)
+    _promote(store, ev, Role, State, "a")
+    _promote(store, ev, Role, State, "b")
+    seq = log.append(
+        actor="carol", action="record.transition", target="b", payload={
+            "record_id": "a", "src": "PROMOTED", "dst": "REVOKED",
+            "role": "PROMOTER", "policy_id": "p1", "evidence": {
+                "revocation_reason": ev.put(b"withdrawn")}}).seq
+    store.catch_up()
+    assert store.get("a").state is State.REVOKED
+    idx = AuditIndex.from_log(log)
+    of_a, of_b = idx.explain_record("a"), idx.explain_record("b")
+    assert of_a.outcome == "REVOKED" and of_a.steps[-1].seq == seq
+    assert of_b.outcome == "PROMOTED"
+    for exp in (of_a, of_b):
+        assert [g for g in exp.gaps if "is about 'a'" in g
+                and "filed under 'b'" in g] == list(exp.gaps), exp.gaps
+    assert not [g for g in idx.explain_task("b").gaps if "filed" in g]
+
+
+@pytest.mark.parametrize("action", ["record.create", "record.transition",
+                                    "record.depend"])
+def test_every_kind_written_for_a_record_is_read_for_the_one_it_names(
+        tmp_path, action):
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="x", action=action, target="b",
+               payload={"record_id": "a"})
+    idx = AuditIndex.from_log(log)
+    assert [s.action for s in idx.explain_record("a").steps] == [action]
+    of_b = idx.explain_record("b")
+    assert of_b.steps == () and any("no authority records" in g
+                                    for g in of_b.gaps)
+    for name in ("a", "b"):
+        assert [g for g in idx.explain_record(name).gaps
+                if "filed under 'b'" in g], name
+
+
+@pytest.mark.parametrize("action", [
+    "task.create", "task.transition", "task.execution", "task.evidence",
+    "task.reexecution", "task.separate_verification", "task.compensation",
+    "task.compensation.authorize", "capability.issue", "idempotency.bind",
+    "agent.claim", "network.request"])
+def test_every_kind_written_for_a_task_is_read_for_the_one_it_names(
+        tmp_path, action):
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="x", action=action, target="b", payload={"task_id": "a"})
+    idx = AuditIndex.from_log(log)
+    assert idx.subjects() == ("a", "b")
+    assert [s.action for s in idx.explain_task("a").steps] == [action]
+    of_b = idx.explain_task("b")
+    assert of_b.steps == () and "no records for 'b'" in of_b.gaps
+    for name in ("a", "b"):
+        assert [g for g in idx.explain_task(name).gaps
+                if "filed under 'b'" in g], name
+
+
+def test_no_kind_of_a_task_s_records_is_left_out():
+    from agent_substrate.actions import OWNERS
+    from agent_substrate.audit import _TASK_ACTIONS
+    assert {a for a in OWNERS if a.startswith("task.")} == {
+        a for a in _TASK_ACTIONS if a.startswith("task.")}
+    assert _TASK_ACTIONS <= set(OWNERS)
+
+
+def test_a_job_s_record_is_filed_under_the_job(tmp_path):
+    """It names the task it is for, and is the queue's."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="scheduler", action="scheduler.transition",
+               target="job-1", payload={"job_id": "job-1", "task_id": "a"})
+    idx = AuditIndex.from_log(log)
+    assert idx.subjects() == ("job-1",)
+    assert not [g for g in idx.explain_task("job-1").gaps if "filed" in g]
 
 
 def test_audit_records_puts_the_holes_first(tmp_path):

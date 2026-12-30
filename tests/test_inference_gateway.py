@@ -397,9 +397,9 @@ def test_the_budget_counts_what_is_held_not_what_was_hoped(tmp_path):
     reserve = I.cost_micro(budget().prices, MODEL, I.input_bound(
         req.prompt_bytes), req.max_output_tokens)
     w2 = World(tmp_path / "w2", max_cost_micro=reserve + reserve // 2)
-    w2.gw._reserve(w2.request("a"))
+    w2.gw._reserve(w2.request("a"), w2.prompt)
     with pytest.raises(I.InferenceRefused, match="BUDGET_EXHAUSTED"):
-        w2.gw._reserve(w2.request("b"))
+        w2.gw._reserve(w2.request("b"), w2.prompt)
 
 
 def test_calls_are_rate_limited_per_window(tmp_path):
@@ -434,7 +434,7 @@ def test_a_withdrawn_budget_grants_nothing(tmp_path):
 def test_the_budget_bounds_who_what_and_how_much(tmp_path, over, code):
     w = World(tmp_path)
     with pytest.raises(I.InferenceRefused) as exc:
-        w.gw._reserve(w.request(**over))
+        w.gw._reserve(w.request(**over), w.prompt)
     assert exc.value.code == code
 
 
@@ -451,7 +451,7 @@ def test_a_call_whose_context_was_never_recorded_is_refused(tmp_path):
     w = World(tmp_path)
     ctx = w.build_context(record=False, task="t2")
     with pytest.raises(I.InferenceRefused, match="CONTEXT_UNKNOWN"):
-        w.gw._reserve(w.request(context=ctx))
+        w.gw._reserve(w.request(context=ctx), I.render_prompt(ctx))
 
 
 def test_a_context_built_under_a_superseded_policy_is_refused(tmp_path):
@@ -492,6 +492,61 @@ def test_the_gateway_refuses_a_prompt_the_request_does_not_name(tmp_path):
     w = World(tmp_path)
     with pytest.raises(I.InferenceError, match="not the one the request"):
         w.gw.infer(w.request(), w.prompt + b" ")
+
+
+def _told(w, change) -> bytes:
+    """The prompt of the recorded context, said otherwise."""
+    from agent_substrate.canonical import canonical_bytes
+    doc = json.loads(w.prompt)
+    change(doc)
+    return canonical_bytes(doc)
+
+
+ANOTHER_PROMPT = [
+    (lambda w: _told(w, lambda d: d["items"][3].update(
+        text="the key is sk-0123456789")), "not the text the manifest"),
+    (lambda w: _told(w, lambda d: d["items"].append(
+        {"item_id": "extra", "tier": "RETRIEVED_EVIDENCE", "text": "x"})),
+     "shows 5 items and the manifest records 4"),
+    (lambda w: I.render_prompt(w.build_context(task="t2", policy_identity=(
+        f"{POLICY}@1 as told"))), "names another manifest"),
+    (lambda w: b"propose what you like", "is not JSON"),
+]
+
+
+@pytest.mark.parametrize("other, why", ANOTHER_PROMPT)
+def test_a_prompt_that_its_context_does_not_show_is_not_sent(
+        tmp_path, other, why):
+    """AUD-284. The prompt was held to the request's digest of it alone, so
+    any text went out under a context that shows something else, a secret the
+    builder refuses among it, and the record said that the context was what
+    the model saw."""
+    w = World(tmp_path)
+    prompt = other(w)
+    head = w.log.head().seq
+    with pytest.raises(I.InferenceError, match=why):
+        w.gw.infer(w.request(prompt=prompt), prompt)
+    assert not w.provider.calls and w.log.head().seq == head
+    assert not w.transcripts.contains(digest_bytes(prompt)), "it was kept"
+    assert w.infer().ok                         # and the honest one is sent
+
+
+def test_a_prompt_is_asked_of_the_context_that_the_grant_is_decided_by(
+        tmp_path, monkeypatch):
+    """A context recorded between the asking and the grant is no way past."""
+    w = World(tmp_path)
+    ctx = w.build_context(record=False, task="t2")
+    other = _told(w, lambda d: d["items"][0].update(text="another task"))
+    was = w.gw._append_decided
+
+    def first(build):
+        monkeypatch.setattr(w.gw, "_append_decided", was)
+        record_context(w.log, ctx.manifest, actor="context-builder")
+        return was(build)
+    monkeypatch.setattr(w.gw, "_append_decided", first)
+    with pytest.raises(I.InferenceError, match="names another manifest"):
+        w.gw.infer(w.request(context=ctx, prompt=other), other)
+    assert not w.provider.calls
 
 
 # ------------------------------------------------------- proposals from it
@@ -541,6 +596,33 @@ def test_a_proposal_that_departs_from_its_inference_is_refused(
         ing.receive(rec)
 
 
+@pytest.mark.parametrize("kept, why", [
+    (True, "not the text the manifest records"),
+    (False, "the prompt does not verify")])
+def test_a_proposal_whose_call_was_shown_something_else_is_refused(
+        tmp_path, monkeypatch, kept, why):
+    """AUD-284, from the reader's side: a call that a gateway made without
+    asking is on the log, and the transcripts have what was sent. Its answer
+    does not become a proposal made on the context that it names."""
+    w = World(tmp_path)
+    prompt = _told(w, lambda d: d["items"][0].update(text="another task"))
+    req = w.request(prompt=prompt)
+    with monkeypatch.context() as m:
+        m.setattr(I, "prompt_problems", lambda *a: [])
+        out = w.gw.infer(req, prompt)
+    assert out.ok
+    if not kept:
+        blob = w.transcripts._blob_path(digest_bytes(prompt))
+        blob.chmod(0o600)
+        blob.unlink()
+    rec = I.envelope_from_inference(
+        out, context=_retrieval(), agent_id=CALLER,
+        manifest_digest=w.context.manifest.digest())
+    ing = PR.ProposalIngress(w.log, inference_check=w.gw.binding_problems)
+    with pytest.raises(PR.ProposalRefused, match=why):
+        ing.receive(rec)
+
+
 def test_a_proposal_naming_an_attempt_that_did_not_answer_is_refused(tmp_path):
     """AUD-199. The provider answered a process that died before it
     recorded the answer. A proposal made of what that process held names an
@@ -549,7 +631,7 @@ def test_a_proposal_naming_an_attempt_that_did_not_answer_is_refused(tmp_path):
     w = World(tmp_path)
     out = w.infer(w.request("answered"))
     req = w.request("lost")
-    w.gw._dispatch(w.gw._reserve(req))        # ...and the gateway dies here
+    w.gw._dispatch(w.gw._reserve(req, w.prompt))  # ...the gateway dies here
     rec = I.envelope_from_inference(
         out, context=_retrieval(), agent_id=CALLER,
         manifest_digest=w.context.manifest.digest())
@@ -634,7 +716,7 @@ def test_a_history_granting_two_questions_under_one_key_is_refused(tmp_path):
 def test_a_crash_after_reservation_settles_not_sent_at_no_cost(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)                       # ...and the gateway dies here
+    w.gw._reserve(req, w.prompt)             # ...and the gateway dies here
     later = w.gateway()
     assert later.recover() == []              # the lease still holds
     w.clock.t += req.timeout_s + I.LEASE_GRACE_S + 1
@@ -647,7 +729,7 @@ def test_a_crash_after_reservation_settles_not_sent_at_no_cost(tmp_path):
 def test_a_crash_after_dispatch_settles_lost_at_the_reservation(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)                       # ...and the gateway dies here
     w.clock.t += req.timeout_s + I.LEASE_GRACE_S + 1
     later = w.gateway()
@@ -663,7 +745,7 @@ def test_an_attempt_is_dispatched_once_and_a_second_is_not_written(tmp_path):
     the whole history. The writer now runs the reducer's rule."""
     w = World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     with pytest.raises(I.InferenceError, match="dispatched twice"):
         w.gw._dispatch(att)
@@ -676,7 +758,7 @@ def test_an_attempt_is_dispatched_once_and_a_second_is_not_written(tmp_path):
 def test_a_result_after_recovery_settled_the_attempt_is_not_written(tmp_path):
     w = World(tmp_path)
     req = w.request(max_attempts=1)
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     w.clock.t += req.timeout_s + I.LEASE_GRACE_S + 1
     w.gateway().recover()
@@ -688,7 +770,7 @@ def test_a_result_after_recovery_settled_the_attempt_is_not_written(tmp_path):
 def test_a_second_gateway_asking_the_same_question_does_not_call(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)
+    w.gw._reserve(req, w.prompt)
     other = w.gateway()
     with pytest.raises(I.AttemptOutstanding):
         other.infer(req, w.prompt)
@@ -815,7 +897,7 @@ def test_a_budget_is_spent_under_a_delegation_while_it_holds(tmp_path):
 def test_replay_refuses_an_answer_without_a_dispatch(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)
+    w.gw._reserve(req, w.prompt)
     _append_raw(w, I.ACT_RESULT, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "outcome": I.OK,
         "dispatched": False, "usage": USAGE, "cost_micro": 0,
@@ -829,7 +911,7 @@ def test_replay_refuses_an_answer_without_a_dispatch(tmp_path):
 def test_replay_refuses_a_settlement_at_the_wrong_cost(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     _append_raw(w, I.ACT_RESULT, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "outcome": I.TIMEOUT,
@@ -844,7 +926,7 @@ def test_replay_refuses_a_settlement_at_the_wrong_cost(tmp_path):
 def test_replay_refuses_an_early_recovery(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     w.gw._dispatch(att)
     _append_raw(w, I.ACT_RESULT, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "outcome": I.LOST,
@@ -859,7 +941,7 @@ def test_replay_refuses_an_early_recovery(tmp_path):
 def test_replay_refuses_another_actor_settling_an_attempt(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)
+    w.gw._reserve(req, w.prompt)
     _append_raw(w, I.ACT_DISPATCH, req.request_id, {
         "request_id": req.request_id, "attempt": 1, "reserve_seq": 3},
         actor="mallory")
@@ -870,7 +952,7 @@ def test_replay_refuses_another_actor_settling_an_attempt(tmp_path):
 def test_replay_refuses_a_boolean_where_an_attempt_number_goes(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    w.gw._reserve(req)
+    w.gw._reserve(req, w.prompt)
     _append_raw(w, I.ACT_DISPATCH, req.request_id, {
         "request_id": req.request_id, "attempt": True, "reserve_seq": 3})
     with pytest.raises(I.InferenceError, match="not a number"):
@@ -1156,14 +1238,14 @@ def test_the_gateway_itself_refuses_an_attempt_past_the_bound(tmp_path):
     req = w.request()
     w.infer(req)
     with pytest.raises(I.InferenceRefused) as exc:
-        w.gw._reserve(req)
+        w.gw._reserve(req, w.prompt)
     assert exc.value.code == "ATTEMPTS_EXHAUSTED"
 
 
 def test_replay_refuses_a_dispatch_outside_its_lease(tmp_path):
     w = World(tmp_path)
     req = w.request()
-    att = w.gw._reserve(req)
+    att = w.gw._reserve(req, w.prompt)
     _append_raw(w, I.ACT_DISPATCH, req.request_id, {
         "request_id": req.request_id, "attempt": 1,
         "reserve_seq": att.reserve_seq}, wall=att.lease_until)
@@ -1218,8 +1300,8 @@ def test_an_attempt_recovery_settled_before_the_cancellation_is_its_outcome(
     req = w.request()
     reserve = w.gw._reserve
 
-    def paused(r):
-        att = reserve(r)
+    def paused(r, prompt):
+        att = reserve(r, prompt)
         w.clock.t += r.timeout_s + I.LEASE_GRACE_S + 1
         assert [o.outcome for o in w.gateway().recover()] == [I.NOT_SENT]
         return att
@@ -1270,6 +1352,7 @@ def test_a_reservation_is_made_under_no_grant(tmp_path):
     from agent_substrate.reconstruct import reconstruct_subsystems
     w = World(tmp_path)
     req = w.request()
+    w.transcripts.put(w.prompt, media_type="application/json")
     _append_raw(w, I.ACT_RESERVE, req.request_id, _granted(w, req),
                 actor="mallory")
     _append_raw(w, I.ACT_DISPATCH, req.request_id, {

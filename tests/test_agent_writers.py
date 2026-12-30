@@ -2395,7 +2395,8 @@ class _Inference(_Search):
             p.withdraw_budget(bid, actor=who, reason="spent")
         elif kind == "reserve":
             try:
-                p._reserve(_g_request(*op[2]))
+                p._reserve(_g_request(*op[2]), I.render_prompt(
+                    _g_context(*_G_CTX[op[2][2]])))
             except I._Answered:
                 pass                  # answered already: nothing reserved
         elif kind in ("dispatch", "settle"):
@@ -2535,7 +2536,7 @@ class _Inference(_Search):
             ctx = _g_context("tx", 1, "inference.forge")
             record_context(log, ctx.manifest, actor="context-builder")
             req = _g_request("b9", "kx", 0, "researcher-a", 0, ctx=ctx)
-            att = gw._reserve(req)
+            att = gw._reserve(req, I.render_prompt(ctx))
             gw._dispatch(att)
             usage = dict(_G_USAGE["within"])
             cost, _, _, over = I.settlement(

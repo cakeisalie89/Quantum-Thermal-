@@ -1984,6 +1984,11 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
     #: job id -> (the task it was last handed out for, where), for the one
     #: thing this replay reads of the queue: whom a job's close names
     handed: dict = {}
+    #: job id -> the task it is for, who queued it, on what work, and the
+    #: lease it is out under, None while it is not (AUD-326); and the same by
+    #: the task
+    let: dict = {}
+    let_for: dict = {}
     owned = {"task.create", "task.transition", "task.execution",
              "task.evidence", "idempotency.bind", "task.reexecution",
              "task.separate_verification"}
@@ -2011,6 +2016,9 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
             why = _job_judge(ev, ev.payload, tasks, handed)
             if why is not None:
                 out.anomalies.append(f"seq {ev.seq}: {why}")
+        if action in ("scheduler.enqueue", "scheduler.transition",
+                      "scheduler.lease_renew"):
+            _let_out(action, ev, ev.payload, let, let_for)
         if action in ("agent.register", "agent.retire"):
             _told_apart(ev, ev.payload, known)
         if action not in owned:
@@ -2259,8 +2267,14 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                     f"would be refused today: {refusal}")
                 # Do NOT apply. Presence in the log is not authority.
                 continue
+            why = _not_let(cur, lease, let_for.get(tid, ())) \
+                if p.get("dst") == _TASK_LEASED else None
+            if why is not None:
+                out.unauthorized.append(
+                    f"seq {ev.seq}: {tid} {cur['state']} -> {_TASK_LEASED} "
+                    f"by {ev.actor!r}: {why}; not applied")
+                continue
             behind = _TASK_ROLE_BEHIND.get(p.get("role"))
-            why = None
             if behind == "VERIFIER":
                 why = _judges_itself(known, ev.actor, (cur["executed_by"],))
             elif behind is not None:
@@ -2324,6 +2338,46 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
     out.tasks = tasks
     out.bindings = bindings
     return out
+
+
+def _let_out(action: str, ev, p: dict, let: dict, let_for: dict) -> None:
+    """Whose each job is and the lease it is out under, restated (AUD-326).
+    What the queue would not hold is the subsystem replay's to say."""
+    job = p.get("job") if action == "scheduler.enqueue" else None
+    jid = (job if isinstance(job, dict) else p).get("job_id")
+    if not isinstance(jid, str):
+        return
+    if action == "scheduler.enqueue":
+        if isinstance(job, dict) and jid not in let and \
+                isinstance(job.get("task_id"), str):
+            let[jid] = [job["task_id"], ev.actor, job.get("work_digest"),
+                        None]
+            let_for.setdefault(job["task_id"], []).append(let[jid])
+        return
+    held = let.get(jid)
+    if held is None:
+        return
+    if action == "scheduler.transition":
+        held[3] = ([p.get("lease_id"), p.get("lease_holder"),
+                    p.get("lease_expires_after_seq")]
+                   if p.get("dst") == "DISPATCHED" else None)
+    elif held[3] is not None and type(p.get("lease_seqs")) is int:
+        held[3][2] = ev.seq + p["lease_seqs"]
+
+
+def _not_let(cur: dict, lease, jobs) -> "str | None":
+    """Why a task is taken under a lease that the queue has not let its work
+    out under, or None, restated (AUD-326). A job is a task's when the task's
+    submitter queued it, for the task's work; with none, nothing is asked."""
+    of = [cur["task_id"], cur["submitter"], cur["inputs_digest"]]
+    out = [job[3] for job in jobs if job[:3] == of]
+    mine = [lease[k] for k in ("lease_id", "holder", "expires_after_seq")] \
+        if lease else None
+    if not out or (mine is not None and mine in out):
+        return None
+    return (f"it is taken under {mine}, and its work is let out under "
+            f"{[o for o in out if o is not None] or 'no lease'}; whose it is "
+            "and until when is the queue's to say")
 
 
 def _job_judge(ev, p: dict, tasks: dict, handed: dict) -> "str | None":
@@ -2456,11 +2510,15 @@ class SubsystemReconstruction:
     #: into them. What it carries that needs a second reader is the name of
     #: the PERSON who authorized destroying something.
     compensations: dict = field(default_factory=dict)
-    #: escalation_id -> ``{"task_id", "authorized_seq", "ran_seq"}``: the
-    #: undo each answer authorized (D-2026-156). ``ran_seq`` None is an
-    #: authorization with no recorded outcome -- an undo whose effect is not
-    #: known, which is a state to report rather than an anomaly.
+    #: escalation_id -> ``{"task_id", "authorized_seq", "ran_seq"}``, who
+    #: authorized it, and what is undone with what: the undo each answer
+    #: authorized (D-2026-156). ``ran_seq`` None is an authorization with no
+    #: recorded outcome -- an undo whose effect is not known, which is a
+    #: state to report rather than an anomaly.
     compensation_authorizations: dict = field(default_factory=dict)
+    #: task_id -> the tool it was created to run, which is what an undo of
+    #: it undoes (AUD-322).
+    task_tools: dict = field(default_factory=dict)
     #: service_id -> its contract as this reader rebuilt it.
     services: dict = field(default_factory=dict)
     #: "service_id/task_id" -> permitted calls counted from the log.
@@ -2688,6 +2746,10 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
             _sub_checkpoint(ev, p, out, prev)
         elif a == "agent.claim":
             _sub_claim(ev, p, out)
+        elif a == "task.create":
+            # its lifecycle is reconstruct_tasks()'s; here, what it runs
+            if isinstance(p.get("tool_id"), str) and p["tool_id"]:
+                out.task_tools.setdefault(p.get("task_id"), p["tool_id"])
         elif a == "task.compensation":
             _sub_compensation(ev, p, out)
         elif a == "task.compensation.authorize":
@@ -3596,6 +3658,7 @@ def _sub_enqueue(ev, p: dict, out) -> None:
         "job_id": jid, "state": state,
         "work_digest": job.get("work_digest"),
         "submitter": ev.actor, "priority": job.get("priority"),
+        "task_id": job.get("task_id"),
         "attempts": job.get("attempts") or 0,
         "max_attempts": budget,
         "lease_holder": job.get("lease_holder") or "",
@@ -3647,6 +3710,13 @@ def _sub_job_transition(ev, p: dict, out) -> None:
             _note(out, ev, f"job {jid!r} records {name} {p[name]!r:.80}; an "
                            "id or a reason is text")
             return
+    if dst == "DISPATCHED" and "task_id" in p and (
+            p["task_id"] or None) != (cur.get("task_id") or None):
+        # Restated (AUD-326): a job is closed on its task's verdict.
+        _note(out, ev, f"job {jid!r} is handed out for task "
+                       f"{p['task_id']!r}, and was queued for "
+                       f"{cur.get('task_id')!r}")
+        return
 
     # WHO IS ALLOWED TO SAY THIS, AND WHAT MAY IT SAY ABOUT THE BUDGET.
     #
@@ -4802,8 +4872,13 @@ def _sub_claim(ev, p: dict, out) -> None:
     }
 
 
+#: What an authorization says is undone, and with what, restated. The record
+#: of the undo repeats it (AUD-322).
+_UNDO = ("compensated_tool", "compensating_tool", "contract_digest")
+
+
 def _sub_compensation(ev, p: dict, out) -> None:
-    """Replay one compensation, and check the name it puts on the undo.
+    """Replay one compensation, and hold it to what authorized it.
 
     A compensation does not move the task and is not folded into one here
     either: "was compensated" and "did not happen" must not become the same
@@ -4812,17 +4887,10 @@ def _sub_compensation(ev, p: dict, out) -> None:
     without joining two tables.
 
     A convenience nothing checks is a field a forged record sets freely, and
-    it names a PERSON. The primary compares it against the escalation it
-    cites; until now nothing else did, so a log the primary refuses -- which
-    is every log carrying one of these -- was read by no second opinion at
-    all.
-
-    This reader is stricter than the primary in one place, deliberately. The
-    primary looks the escalation up and, if the lookup fails, checks
-    nothing: a compensation citing an escalation that does not exist passes
-    it silently. Here that is a finding. The reader's job is to say what the
-    log does not support, and "authorized by a question nobody asked" is
-    exactly that.
+    it names a PERSON: it is compared with the escalation it cites, and one
+    citing an escalation nobody raised is a finding. So is one of other tools
+    than were authorized, one that ended as no run does, and one that another
+    than whoever was authorized wrote (AUD-322).
     """
     tid = p.get("task_id")
     eid = p.get("authorized_by_escalation")
@@ -4848,6 +4916,17 @@ def _sub_compensation(ev, p: dict, out) -> None:
                        f"at seq {granted['ran_seq']}")
     else:
         granted["ran_seq"] = ev.seq
+        other = [k for k in _UNDO if p.get(k) != granted[k]]
+        if ev.actor != granted["by"]:
+            other.append("actor")
+        if not isinstance(p.get("outcome"), str) or \
+                p["outcome"] not in _RUN_ENDS:
+            other.append("outcome")
+        if other:
+            _note(out, ev, f"the undo of {tid!r} is recorded with another "
+                           f"{' and another '.join(other)} than it was "
+                           f"authorized with at seq "
+                           f"{granted['authorized_seq']}, or than a run has")
 
     if not eid:
         _note(out, ev, f"compensation of {tid!r} names no escalation; an "
@@ -4903,8 +4982,17 @@ def _sub_compensation_authorize(ev, p: dict, out) -> None:
         _note(out, ev, f"compensation authorization for {tid!r} says "
                        f"{eid!r} was answered by {p.get('answered_by')!r}; "
                        f"it was answered by {esc.get('answered_by')!r}")
+    runs = out.task_tools.get(tid)
+    if runs is None or p.get("compensated_tool") != runs or \
+            not _f_name(p.get("compensating_tool")) or \
+            not _is_digest(p.get("contract_digest")):
+        _note(out, ev, f"compensation authorization for {tid!r}, which runs "
+                       f"{runs!r}, is of {p.get('compensated_tool')!r} by "
+                       f"{p.get('compensating_tool')!r}; it names the task's "
+                       "tool and, by its contract, the one that undoes it")
     out.compensation_authorizations[eid] = {
-        "task_id": tid, "authorized_seq": ev.seq, "ran_seq": None}
+        "task_id": tid, "authorized_seq": ev.seq, "ran_seq": None,
+        "by": ev.actor, **{k: p.get(k) for k in _UNDO}}
 
 
 #: The most text one entry holds, and all the current ones together. Restated

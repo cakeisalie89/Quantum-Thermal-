@@ -12,6 +12,15 @@ time: a dependency cycle is a modelling error worth reporting, but discovering
 one midway through invalidation must not abort the invalidation and leave the
 graph half-marked. :func:`find_cycles` reports them separately.
 
+OTHER WRITERS
+
+A plan is made in full and then carried out, a record at a time, and the log
+has other writers. Each step is decided where it is written
+(:func:`_carry_out`): a record that somebody moved meanwhile, and that cannot
+go stale any more, is named among the skipped, and what comes after it is
+moved all the same. What came to rest on the origin meanwhile is in no plan
+made before it, so the plan is made again until it has nothing to add.
+
 WHAT INVALIDATION CITES
 
 Marking a record STALE requires ``invalidated_by`` evidence, and evidence is
@@ -22,9 +31,9 @@ defect that distinction closes.
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from .authority import Role, State
+from .authority import Role, State, TransitionError
 
 
 @dataclass(frozen=True)
@@ -39,6 +48,9 @@ class InvalidationPlan:
     skipped: dict
     #: Dependency cycles observed during traversal.
     cycles: tuple = ()
+    #: The records resting directly on an origin that is no record itself;
+    #: None where the origin is one.
+    roots: tuple | None = None
 
     def explain(self, record_id: str) -> str:
         path = self.paths.get(record_id)
@@ -154,17 +166,63 @@ def apply_invalidation(store, origin: str, *, reason: str,
     The plan is computed first, in full, then applied. Computing and applying
     in one pass would let a mid-traversal failure leave the graph partially
     invalidated -- some records stale, others still canonical on the same
-    dead input.
+    dead input. Returns the plan as it was carried out.
     """
-    plan = plan_invalidation(store.all_records(), origin)
-    cited = _origin_evidence(store, origin, reason)
-    for rid in plan.affected:
-        why = plan.explain(rid)
-        store.transition(
-            record_id=rid, dst=State.STALE, actor=actor, role=Role.SYSTEM,
-            evidence={"invalidated_by": cited},
-            stale_reason=f"{reason}: {why}")
-    return plan
+    return _carry_out(store, plan_invalidation(store.all_records(), origin),
+                      reason=reason, actor=actor)
+
+
+def _carry_out(store, plan: InvalidationPlan, *, reason: str,
+               actor: str) -> InvalidationPlan:
+    """Mark STALE what the plan affects, among other writers (AUD-280).
+
+    The plan is as of the records it was made from, and each move is decided
+    against the head it is written onto. One that was refused there, because
+    somebody had revoked that record since, ended the plan: every record
+    after it stayed canonical on the same dead input. And a record that came
+    to rest on the origin while the plan was carried out was in no plan. The
+    first is named among the skipped now, and the plan is made again until
+    nothing new is in it. Each record is moved once, so that a writer who
+    verifies one again does not keep this from ending: what stands on a
+    withdrawn origin after that is the next invalidation's to find.
+    """
+    cited = _origin_evidence(store, plan.origin, reason)
+    moved: list = []
+    left: dict = {}
+    todo: InvalidationPlan | None = plan
+    while todo is not None:
+        for rid in todo.affected:
+            try:
+                store.transition(
+                    record_id=rid, dst=State.STALE, actor=actor,
+                    role=Role.SYSTEM, evidence={"invalidated_by": cited},
+                    stale_reason=f"{reason}: {todo.explain(rid)}")
+            except TransitionError:
+                state = store.get(rid).state
+                if state in INVALIDATABLE:
+                    raise                       # refused for another reason
+                left[rid] = state.value
+            else:
+                moved.append(rid)
+        store.catch_up()
+        todo = _anew(store.all_records(), plan, {*moved, *left})
+        if todo is not None:
+            plan = replace(plan, paths={**todo.paths, **plan.paths},
+                           skipped={**todo.skipped, **plan.skipped},
+                           cycles=tuple(dict.fromkeys(
+                               plan.cycles + todo.cycles)))
+    return replace(plan, affected=tuple(moved), skipped={
+        **{r: s for r, s in plan.skipped.items() if r not in moved}, **left})
+
+
+def _anew(records: dict, plan: InvalidationPlan,
+          done: set) -> InvalidationPlan | None:
+    """The same plan of the records as they are now, less what was already
+    gone through; None where that leaves nothing."""
+    now = (plan_invalidation(records, plan.origin) if plan.roots is None
+           else plan_from(records, plan.roots, origin=plan.origin))
+    rest = tuple(r for r in now.affected if r not in done)
+    return replace(now, affected=rest) if rest else None
 
 
 def plan_from(records: dict, roots, *, origin: str) -> InvalidationPlan:
@@ -203,19 +261,15 @@ def plan_from(records: dict, roots, *, origin: str) -> InvalidationPlan:
         cycles += sub.cycles
     return InvalidationPlan(origin=origin, affected=tuple(affected),
                             paths=paths, skipped=skipped,
-                            cycles=tuple(dict.fromkeys(cycles)))
+                            cycles=tuple(dict.fromkeys(cycles)),
+                            roots=tuple(roots))
 
 
 def apply_plan(store, plan: InvalidationPlan, *, reason: str,
                actor: str = "SYSTEM") -> InvalidationPlan:
-    """Execute a plan computed in full beforehand, citing its origin."""
-    cited = _origin_evidence(store, plan.origin, reason)
-    for rid in plan.affected:
-        store.transition(
-            record_id=rid, dst=State.STALE, actor=actor, role=Role.SYSTEM,
-            evidence={"invalidated_by": cited},
-            stale_reason=f"{reason}: {plan.explain(rid)}")
-    return plan
+    """Execute a plan computed in full beforehand, citing its origin.
+    Returns the plan as it was carried out."""
+    return _carry_out(store, plan, reason=reason, actor=actor)
 
 
 def _origin_evidence(store, origin: str, reason: str) -> str:

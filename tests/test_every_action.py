@@ -129,7 +129,8 @@ def _queue(log):
     policy = PolicyStore(log).load()
     policy.publish(default_policy(), actor="olive")
     q = Scheduler(log, policy=policy, policy_id="scheduler.default").load()
-    q.enqueue(job_id="j1", work_digest=digest("work"), submitter="ann")
+    q.enqueue(job_id="j1", work_digest=digest("work"), submitter="ann",
+              task_id="t1")
     q.set_priority(job_id="j1", priority=9, actor="root", role="SCHEDULER",
                    reason="it can wait")
     q.reconcile()

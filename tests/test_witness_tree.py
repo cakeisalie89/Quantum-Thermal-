@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -297,3 +298,65 @@ def test_a_trust_root_for_another_log_is_a_problem(tmp_path):
                         {"w1": w.witnesses["w1"].public_key})
     rep = W.verify_tree_witnessed(ev, w.cosigs, wrong)
     assert rep.problems and not rep.ok
+
+
+# -------------------------------------- two requests at once (AUD-274)
+def _at_once(monkeypatch, cls, store, *requests) -> list:
+    """The requests, each on a thread of its own, and what each was answered.
+    Whoever comes to record what it was shown waits there for the other, for
+    as long as one that is kept out may be taken to be."""
+    both, was = threading.Barrier(len(requests)), getattr(cls, store)
+
+    def slow(self, cp):
+        try:
+            both.wait(timeout=0.5)
+        except threading.BrokenBarrierError:
+            pass                    # the other is not let in, and that is it
+        return was(self, cp)
+    monkeypatch.setattr(cls, store, slow)
+    said: list = []
+
+    def ask(request):
+        try:
+            said.append(request())
+        except W.WitnessError as exc:
+            said.append(exc)
+    threads = [threading.Thread(target=ask, args=(r,)) for r in requests]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert len(said) == len(requests), "one of them was never answered"
+    return sorted(said, key=lambda x: isinstance(x, Exception))
+
+
+def test_two_sides_of_a_fork_shown_at_once_are_not_both_cosigned(
+        tmp_path, monkeypatch):
+    a, b = World(tmp_path / "a", n=3), World(tmp_path / "b", n=0,
+                                             witnesses=())
+    shutil.copytree(a.tmp, b.tmp, dirs_exist_ok=True)
+    a.append(2)
+    b.log.append(actor="writer", action="note.fixture", target="other",
+                 payload={})
+    wit = a.witnesses["w1"]
+
+    def shown(w):
+        ev = w.events()
+        return lambda: wit.add_tree_checkpoint(w.tree_at(4),
+                                               W.tree_proof(ev, 1, 4))
+    given, refused = _at_once(monkeypatch, W.TreeWitness, "_store_tree",
+                              shown(a), shown(b))
+    assert isinstance(given, W.TreeCosignature)
+    assert isinstance(refused, W.Fork), refused
+    assert wit.latest_tree(given.checkpoint.origin).checkpoint == \
+        given.checkpoint
+
+
+def test_a_tree_witness_is_provisioned_once_by_two_at_once(tmp_path,
+                                                           monkeypatch):
+    w = World(tmp_path, witnesses=())
+    wit = W.TreeWitness("w1", key("w1"), tmp_path / "state", clock=w.clock)
+    done, refused = _at_once(
+        monkeypatch, W.TreeWitness, "_store_tree",
+        *[lambda: wit.provision_tree(w.tree_at(1))] * 2)
+    assert done is None and "already witnesses" in str(refused)

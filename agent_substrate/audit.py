@@ -42,6 +42,13 @@ invisible to it and visible here --
     canonical authority resting on withdrawn foundations and no single
     transition is wrong.
 
+WHICH TASK, OR RECORD, A RECORD IS ABOUT
+
+A record is filed under a target, and its payload names the task or the
+authority record that it is about. The writers give both the same name. The
+ledgers go by the payload, so an explanation does too, and one that was filed
+under another name is a gap in the explanation of both.
+
 POLICY DECISIONS ARE A QUERY, NOT A CHAIN
 
 :meth:`decisions` and :meth:`denials` answer "what did this subject try, and
@@ -184,6 +191,12 @@ ACT_POLICY_WITHDRAW = "policy.withdraw"
 
 _RECORD_ACTIONS = (ACT_RECORD_CREATE, ACT_RECORD_TRANSITION,
                    ACT_RECORD_DEPEND)
+#: What is written for a task, and folded for the one that the payload names.
+_TASK_ACTIONS = frozenset({
+    "task.create", "task.transition", "task.execution", "task.evidence",
+    "task.reexecution", "task.separate_verification", "task.compensation",
+    "task.compensation.authorize", "capability.issue", "idempotency.bind",
+    "agent.claim", "network.request"})
 
 #: State names that carry canonical authority, as they appear in the log.
 _CANONICAL_NAMES = frozenset(s.value for s in CANONICAL)
@@ -216,7 +229,8 @@ def _digest_or_none(obj) -> str | None:
 _READ_AS: dict = {
     "task_id": str, "record_id": str, "src": str, "dst": str, "state": str,
     "executed_by": str, "policy_id": str, "policy_digest": str,
-    "capability_id": str, "tool_id": str, "depends_on": list,
+    "capability_id": str, "tool_id": str, "parent_id": str,
+    "depends_on": list,
     "evidence": dict, "artifacts": dict, "decision": dict, "request": dict,
     "document": dict, "capability": dict, "duration_s": float}
 #: The records inside a record whose fields are read as well.
@@ -284,13 +298,28 @@ class AuditIndex:
         #: ``(lo, hi)`` when this index covers only part of the log, else
         #: None. Carried so an answer over a slice can say it is one.
         self.window: tuple | None = None
-        self._by_target: dict = {}
+        #: subject -> its records, and those filed under another name than
+        #: the one they are about (AUD-286)
+        self._by_subject: dict = {}
+        self._misfiled: list = []
         self._by_actor: dict = {}
         #: what registers and retires a party
         self._directory = [ev for ev in self.events if ev.action in (
             "agent.register", "agent.retire")]
+        #: each grant's own record, and where it was first revoked
+        self._granted: dict = {}
+        self._revoked: dict = {}
         for ev in self.events:
-            self._by_target.setdefault(ev.target, []).append(ev)
+            if ev.action == "capability.issue":
+                self._granted.setdefault(
+                    self._says(ev).get("capability_id"), ev)
+            elif ev.action == "capability.revoke":
+                self._revoked.setdefault(
+                    self._says(ev).get("capability_id"), ev.seq)
+            subject = self._about(ev)
+            self._by_subject.setdefault(subject, []).append(ev)
+            if subject != ev.target:
+                self._misfiled.append(ev)
             self._by_actor.setdefault(ev.actor, []).append(ev)
 
     @classmethod
@@ -333,6 +362,26 @@ class AuditIndex:
     def _says(self, ev) -> dict:
         """What ``ev`` says, in the kinds its fields are written in."""
         return self._said.get(ev.seq, ev.payload)
+
+    def _about(self, ev) -> str:
+        """The task or the authority record that ``ev`` is about: the one
+        that the ledgers fold it for, which its payload names.
+
+        A move of one task that was filed under another was missing from the
+        explanation of the first, which called itself complete, and was a
+        step of the second (AUD-286)."""
+        key = ("record_id" if ev.action in _RECORD_ACTIONS else
+               "task_id" if ev.action in _TASK_ACTIONS else None)
+        return (key and self._says(ev).get(key)) or ev.target
+
+    def _misfiled_gaps(self, subject: str, *, records: bool) -> tuple:
+        return tuple(
+            f"seq {ev.seq}: a {ev.action} record is about "
+            f"{self._about(ev)!r}, which it is folded for, and is filed under "
+            f"{ev.target!r}; its writer files each under what it is about"
+            for ev in self._misfiled
+            if subject in (ev.target, self._about(ev))
+            and (ev.action in _RECORD_ACTIONS) is records)
 
     def _misread_gaps(self, events) -> tuple:
         return tuple(
@@ -445,7 +494,8 @@ class AuditIndex:
 
     # ---- queries -------------------------------------------------------
     def subjects(self) -> tuple:
-        return tuple(sorted(self._by_target))
+        return tuple(sorted({*self._by_subject,
+                             *(ev.target for ev in self._misfiled)}))
 
     def actors(self) -> tuple:
         return tuple(sorted(self._by_actor))
@@ -456,10 +506,12 @@ class AuditIndex:
 
     def explain_task(self, task_id: str) -> Explanation:
         """Reconstruct why a task ended as it did, and say what is missing."""
-        events = self._by_target.get(task_id, [])
+        events = self._by_subject.get(task_id, [])
+        misfiled = self._misfiled_gaps(task_id, records=False)
         if not events:
             return Explanation(task_id, "UNKNOWN", (),
-                               (f"no records for {task_id!r}",), ())
+                               (f"no records for {task_id!r}", *misfiled),
+                               ())
 
         steps = []
         outcome = "UNKNOWN"
@@ -484,12 +536,13 @@ class AuditIndex:
                            "executed_by")}
                 transitions.append((ev.seq, p.get("src"), p.get("dst")))
             elif ev.action == "capability.issue":
-                summary = (f"granted {p.get('action')} on tool "
+                summary = (f"granted {p.get('subject')!r} "
+                           f"{p.get('action')} on tool "
                            f"{p.get('tool_id')!r} scoped to {p.get('scope')}, "
                            f"expiring after seq {p.get('expires_after_seq')}")
                 detail = {k: p.get(k) for k in
-                          ("capability_id", "action", "tool_id", "scope",
-                           "expires_after_seq")}
+                          ("capability_id", "subject", "action", "tool_id",
+                           "scope", "expires_after_seq")}
             elif ev.action == "task.execution":
                 summary = (f"ran {p.get('tool_id')} v{p.get('tool_version')} "
                            f"-> {p.get('outcome')} "
@@ -533,8 +586,10 @@ class AuditIndex:
         gaps += self._execution_count_gaps(task_id, steps)
         gaps += self._execution_phase_gaps(task_id, steps)
         gaps += self._party_gaps(task_id, steps)
+        gaps += self._grant_gaps(task_id, steps)
         gaps += self._misread_gaps(ev for ev in events
                                    if ev.action not in _RECORD_ACTIONS)
+        gaps += misfiled
         actors = tuple(sorted({s.actor for s in steps}))
         return Explanation(task_id, outcome, tuple(steps), gaps, actors)
 
@@ -609,6 +664,56 @@ class AuditIndex:
                     f"{task_id} was {state!r}; the tool runs between "
                     "EXECUTING and its outcome, so this record was not "
                     "written through the gate")
+        return tuple(found)
+
+    def _stood(self, capability_id, at: int) -> bool:
+        """Whether a grant, and each that it was delegated from, was recorded
+        before ``at`` and had neither ended nor been revoked there."""
+        seen: set = set()
+        while capability_id not in seen:
+            seen.add(capability_id)
+            ev = self._granted.get(capability_id)
+            if ev is None or ev.seq >= at or \
+                    self._revoked.get(capability_id, at) < at:
+                return False
+            p = self._says(ev)
+            end = p.get("expires_after_seq")
+            if type(end) is not int or 0 <= end < at:
+                return False
+            if not p.get("parent_id"):
+                return True
+            capability_id = p["parent_id"]
+        return False                       # delegated from itself
+
+    def _grant_gaps(self, task_id: str, steps: Sequence[Step]) -> tuple:
+        """Runs of a tool that nobody was let run (AUD-323).
+
+        A finished task had to show a grant, and any that named it was one:
+        the grant that its verifier reads under is on every task. This asks
+        for the one that let whoever ran the tool run it: given to them, for
+        this tool and this task, and in force where the work began. A run
+        that was DENIED ran nothing."""
+        found = []
+        state, began = None, -1
+        for s in steps:
+            if s.action == "task.transition":
+                state = s.detail.get("dst")
+                if state == "EXECUTING":
+                    began = s.seq
+            elif s.action == "task.execution" and state == "EXECUTING" and \
+                    s.detail.get("outcome") != "DENIED" and not any(
+                        g.action == "capability.issue"
+                        and g.detail["subject"] == s.actor
+                        and g.detail["action"] == "EXECUTE_TOOL"
+                        and g.detail["tool_id"] == s.detail.get("tool_id")
+                        and self._stood(g.detail["capability_id"], began)
+                        for g in steps):
+                found.append(
+                    f"seq {s.seq}: {s.actor!r} ran "
+                    f"{s.detail.get('tool_id')!r} for {task_id}, and no "
+                    "grant to run it was theirs and in force at seq "
+                    f"{began}, where the work began; the gate asks for one "
+                    "before the tool starts")
         return tuple(found)
 
     def _gaps(self, task_id: str, outcome: str, seen: set,
@@ -795,12 +900,13 @@ class AuditIndex:
         for why the three checks below are not redundant with the state
         machine that already permitted every transition.
         """
-        events = [ev for ev in self._by_target.get(record_id, [])
+        events = [ev for ev in self._by_subject.get(record_id, [])
                   if ev.action in _RECORD_ACTIONS]
+        misfiled = self._misfiled_gaps(record_id, records=True)
         if not events:
             return Explanation(record_id, "UNKNOWN", (),
-                               (f"no authority records for {record_id!r}",),
-                               ())
+                               (f"no authority records for {record_id!r}",
+                                *misfiled), ())
 
         steps = []
         outcome = "UNKNOWN"
@@ -868,7 +974,7 @@ class AuditIndex:
 
         gaps = tuple(forged) + self._record_gaps(
             record_id, outcome, steps, created=created, proposer=proposer,
-            depends_on=depends_on) + self._misread_gaps(events)
+            depends_on=depends_on) + self._misread_gaps(events) + misfiled
         actors = tuple(sorted({s.actor for s in steps}))
         return Explanation(record_id, outcome, tuple(steps), gaps, actors)
 

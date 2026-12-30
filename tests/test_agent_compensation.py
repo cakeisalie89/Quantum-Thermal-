@@ -515,18 +515,24 @@ def test_a_link_to_a_directory_is_a_write(gov, monkeypatch):
 
 
 @pytest.mark.parametrize("left, said", [
-    ("a link in place of the artifact", "is a symlink"),
-    ("more than the store takes", "exceeds the 8-byte bound")])
+    ("a link in place of the artifact", "is reached through a link"),
+    ("a link that was there before", "cannot be captured: "),
+    ("more than the store takes", " bytes, over the 8-byte ")])
 def test_what_cannot_be_captured_fails_the_run(gov, monkeypatch, left, said):
-    """AUD-257. The store refuses both, and raised it out of the run: the
-    tool had its supervisor stop with the task EXECUTING, and the history
-    did not say why."""
+    """AUD-257. The store refuses a link and what is over its bound, and
+    raised it out of the run: the tool had its supervisor stop with the task
+    EXECUTING, and the history did not say why. A link in place of the
+    artifact is no output of the run, which the executor says before
+    (AUD-300)."""
     also = ""
-    if left.startswith("a link"):
-        beside = ROOT / gov.out_rel / "was-here-first.json"
+    beside = ROOT / gov.out_rel / "was-here-first.json"
+    if "a link" in left:
         beside.parent.mkdir(parents=True, exist_ok=True)
         beside.write_text("{}", encoding="utf-8")
+    if left.startswith("a link in place"):
         also = f"import os; p.unlink(); os.symlink({str(beside)!r}, p)"
+    elif left.startswith("a link"):
+        beside.with_name("older.json").symlink_to(beside)
     else:
         monkeypatch.setattr(gov.evidence, "max_blob_bytes", 8)
     _reg, patched = _scoped_tool(gov, also=also or "pass")
@@ -535,7 +541,8 @@ def test_what_cannot_be_captured_fails_the_run(gov, monkeypatch, left, said):
     run = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov))
 
     assert run.state is TaskState.FAILED, run.reason
-    assert "cannot be captured" in run.reason
+    assert said in run.reason
+    assert ("is a symlink" in run.reason) is left.endswith("before")
     assert run.artifacts == {}
     assert gov.projection().get(run.task_id).state is TaskState.FAILED
     assert gov.scheduler.get(run.job_id).state.value == "FAILED"

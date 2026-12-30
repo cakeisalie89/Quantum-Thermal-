@@ -269,7 +269,8 @@ def jobs(log, _tmp):
     PolicyStore(log).load().publish(default_policy(), actor="owner")
     s = opened(log)
     for name in ("j0", "j1", "j2", "j3"):
-        s.enqueue(job_id=name, work_digest=D1, submitter="owner")
+        s.enqueue(job_id=name, work_digest=D1, submitter="owner",
+                  task_id="t1" if name == "j1" else None)
     for name in ("j0", "j1", "j2"):
         s.mark_ready(name)
     s.dispatch(job_id="j0", worker="w", lease_id="l0", lease_seqs=40)

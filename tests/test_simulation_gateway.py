@@ -125,7 +125,7 @@ class GatewaySimulation(RuleBasedStateMachine):
     def reserve(self, p, key):
         gw, req = self.procs[p], self._req(key)
         try:
-            att = gw._reserve(req)
+            att = gw._reserve(req, self.world.prompt)
         except (I.InferenceRefused, I.AttemptOutstanding, I._Answered):
             return
         assert not self.stale, "a stale context was granted a reservation"
@@ -139,7 +139,8 @@ class GatewaySimulation(RuleBasedStateMachine):
         before = self.world.log.head().seq
         try:
             self.procs[p]._reserve(self.world.request(
-                key, context=self.other, max_attempts=3))
+                key, context=self.other, max_attempts=3),
+                I.render_prompt(self.other))
         except I.KeyHeld:
             assert self.world.log.head().seq == before, \
                 "a refused question was written"

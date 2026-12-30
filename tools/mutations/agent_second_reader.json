@@ -924,6 +924,13 @@
       "find": "    if role == \"WORKER\" and dst == _TASK_LEASED and granted \\\n            and granted.get(\"holder\") != actor:\n",
       "replace": "    if False:\n",
       "rationale": "AUD-259: the second reader takes a lease recorded by a worker who does not hold it"
+    },
+    {
+      "name": "R132_an_undo_of_no_tool_for_a_task_nobody_created",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if runs is None or p.get(\"compensated_tool\") != runs or \\\n",
+      "replace": "    if p.get(\"compensated_tool\") != runs or \\\n",
+      "rationale": "AUD-322: a task that is not in the history runs None, and an undo of None is of its tool"
     }
   ]
 }

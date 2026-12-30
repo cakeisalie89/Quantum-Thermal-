@@ -256,6 +256,94 @@ def test_a_re_execution_disagreement_is_reported_rather_than_swallowed(gov):
     assert "different bytes" in why, why
 
 
+def _two_of_one_name(gov, monkeypatch, *, again: str = "", also: str = "",
+                     required: bool = True):
+    """A run of a tool with two outputs, in two directories, under one name.
+    Run again, it does ``again`` as well. ``also`` is a third output's place,
+    in the contract alone: what is given back then is its inputs."""
+    from agent_substrate.tools import (Field_, OutputFile, Registry,
+                                       SideEffect, ToolSpec)
+    outputs = [OutputFile(side, "{out_dir}/" + f"{side}/field.json",
+                          required=required) for side in ("left", "right")]
+    if also:
+        outputs.append(OutputFile("also", also))
+    reg = Registry([ToolSpec(
+        tool_id="stage10.emit_artifact", version="1.0.0",
+        summary="writes a field on each side",
+        inputs=(Field_("out_dir", "str"),), output_files=tuple(outputs),
+        determinism=Determinism.BYTE_IDENTICAL,
+        side_effect=SideEffect.SCOPED_WRITES,
+        writable_scope=("verification/stage10",), timeout_s=20.0)])
+    monkeypatch.setattr(gov, "registry", reg)
+    monkeypatch.setattr(gov, "executor", type(gov.executor)(
+        reg, workspace=gov.root))
+    code = ("import pathlib, sys\n"
+            "out = pathlib.Path(sys.argv[1])\n"
+            "for side in ('left', 'right'):\n"
+            "    (out / side).mkdir()\n"
+            "    (out / side / 'field.json').write_text(side)\n"
+            "if '.reverify' in out.name:\n"
+            f"    {again or 'pass'}\n")
+    monkeypatch.setattr(gov, "_argv", lambda _tool, inputs: [
+        sys.executable, "-c", code, inputs["out_dir"]])
+    inputs = {"out_dir": gov.out_rel}
+    return inputs if also else gov.run(tool_id="stage10.emit_artifact",
+                                       inputs=inputs)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_two_outputs_of_one_name_are_each_compared(gov, monkeypatch, side):
+    """AUD-325. They were matched by file name, so that one of the two stood
+    for both, and the tool had reproduced its outputs byte for byte."""
+    run = _two_of_one_name(gov, monkeypatch, again=(
+        f"(out / {side!r} / 'field.json').write_text('something else')"))
+    assert run.state is TaskState.REJECTED, run.reason
+    assert f"{side}/field.json re-executed to" in run.reason
+    assert not [e for e in gov.log.read() if e.action == ACT_REEXECUTION]
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_an_output_that_a_second_run_leaves_out_is_missed(
+        gov, monkeypatch, side):
+    """One the contract lets a run leave out, and the first did not."""
+    run = _two_of_one_name(gov, monkeypatch, required=False, again=(
+        f"(out / {side!r} / 'field.json').unlink()"))
+    assert run.state is TaskState.REJECTED, run.reason
+    assert f"did not reproduce {side}/field.json" in run.reason
+
+
+def test_control_both_outputs_reproduced_are_both_named(gov, monkeypatch):
+    run = _two_of_one_name(gov, monkeypatch)
+    assert run.state is TaskState.VERIFIED, run.reason
+    assert "2 artifact(s) reproduced byte-for-byte" in run.reason
+    (rec,) = [e for e in gov.log.read() if e.action == ACT_REEXECUTION]
+    assert rec.payload["compared"] == ["left/field.json", "right/field.json"]
+
+
+@pytest.mark.parametrize("cited, also", [
+    ("nowhere.json", "{out_dir}/named.json"),
+    ("{out_dir}-fixed/fixed.json", "{out_dir}-fixed/fixed.json"),
+    (f"{WS}/fixed.json", f"{WS}/fixed.json")],
+    ids=["that-the-contract-does-not-name", "beside-the-directory",
+         "at-one-place"])
+def test_a_tool_is_not_run_again_over_what_it_wrote(
+        gov, monkeypatch, cited, also):
+    """What a second run would put elsewhere than in its own directory it
+    would write over, or leave beside it; and what the contract does not name
+    it would leave out."""
+    inputs = _two_of_one_name(gov, monkeypatch, also=also)
+    ran: list = []
+    monkeypatch.setattr(type(gov.executor), "run",
+                        lambda self, **kw: ran.append(kw))
+    ok, why = gov._reexecute_and_compare(
+        tool_id="stage10.emit_artifact", inputs=inputs,
+        declared={f"{gov.out_rel}/left/field.json": "0" * 64,
+                  cited.replace("{out_dir}", gov.out_rel): "0" * 64},
+        verifier="verifier", task_id="task-0123456789ab")
+    assert not ok and "does not put each of them in out_dir" in why
+    assert not ran
+
+
 def test_a_comparison_that_covers_nothing_is_not_agreement(gov):
     """"0 artifact(s) reproduced byte-for-byte" is the vacuous sentence."""
     files = _seed(gov)

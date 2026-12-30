@@ -59,8 +59,8 @@
     },
     {
       "filename": "AGENT_SUBSTRATE.md",
-      "size_bytes": 88876,
-      "sha256": "f2fe1ac6d328abcbeb0b85a12aa1ae18f6b11e40251932734bb2b7c447e40627"
+      "size_bytes": 90636,
+      "sha256": "3e7e36235762249c8757576813ecfb7d60466dc691ca22347ce68d2e512dc95d"
     },
     {
       "filename": "ARCHITECTURE.md",
@@ -204,8 +204,8 @@
     },
     {
       "filename": "agent_substrate/audit.py",
-      "size_bytes": 59541,
-      "sha256": "18baa73aec1b623552f1ffef4220cd07d38439c613cf7d188ca90e10975ea2b8"
+      "size_bytes": 64829,
+      "sha256": "88a18d034a9b2bc632eda0314d1dc50805f948472524fa66fa1d470ce2ec041a"
     },
     {
       "filename": "agent_substrate/authority.py",
@@ -259,8 +259,8 @@
     },
     {
       "filename": "agent_substrate/execution.py",
-      "size_bytes": 63163,
-      "sha256": "8a90f03fac6e3a65a00b2d37f54d9996eb8dea6280f1971639b2e9530f2d861e"
+      "size_bytes": 64442,
+      "sha256": "31c45d09887697800c3406277e7b670132fb510f679d71ee5bc0e27b7648b18a"
     },
     {
       "filename": "agent_substrate/freshness.py",
@@ -269,13 +269,13 @@
     },
     {
       "filename": "agent_substrate/governed_model.py",
-      "size_bytes": 49912,
-      "sha256": "34e5591a86321ae4bbbb218d6176943906306dfc1e0fc75cae15283f4ab3235f"
+      "size_bytes": 49919,
+      "sha256": "46a9bdb68cc29a55f2753786b408dfb6440a71e94310646316a08e78f8126e85"
     },
     {
       "filename": "agent_substrate/governed_tasks.py",
-      "size_bytes": 163940,
-      "sha256": "618acdf6f09e431cbb056490dcf656e16a4720d95411c1b5767488bf5b8e6dbe"
+      "size_bytes": 170691,
+      "sha256": "595c57e4cb0e3db4ef0ced37e2922ee97aa6f29d5c40bad521b79fcd2bc3318c"
     },
     {
       "filename": "agent_substrate/hostid.py",
@@ -289,13 +289,13 @@
     },
     {
       "filename": "agent_substrate/inference.py",
-      "size_bytes": 72908,
-      "sha256": "948d26b4cc6654467d8708a02007fb02d6aa539e379340f3f601b5eaf7a6cb5e"
+      "size_bytes": 74247,
+      "sha256": "9c0ed412b72ae9bca03371d13fb100a6cd5aa0b237bfb0c2575c437f24192d38"
     },
     {
       "filename": "agent_substrate/invalidation.py",
-      "size_bytes": 10525,
-      "sha256": "1173a94b7419b050628b9e2df38ab7c023702de8b7e608e58df45eba65aa8609"
+      "size_bytes": 13382,
+      "sha256": "235bae928645eb42649a29bd9b82f00bb67110783c055204f69b731ffc60008e"
     },
     {
       "filename": "agent_substrate/learned_lifecycle.py",
@@ -359,8 +359,8 @@
     },
     {
       "filename": "agent_substrate/reconstruct.py",
-      "size_bytes": 361052,
-      "sha256": "aa8c49cf8325fde973a1c1342865221351281ed03d2cde57d4bb1fd2a22d486a"
+      "size_bytes": 365537,
+      "sha256": "16cfd14388b843ab5b7e93615a9b598d70f85dc91927ae844c09788facb6b4d0"
     },
     {
       "filename": "agent_substrate/research.py",
@@ -389,8 +389,8 @@
     },
     {
       "filename": "agent_substrate/scheduler.py",
-      "size_bytes": 114802,
-      "sha256": "4d7998718884962bd8f5e458641f0abf2ff4e24bb8024431648e83c1708912e1"
+      "size_bytes": 115368,
+      "sha256": "1cb34368d93f6c206b6a710b32b112f152cbbab40d4663c19e9fb171122608c5"
     },
     {
       "filename": "agent_substrate/secrets.py",
@@ -414,8 +414,8 @@
     },
     {
       "filename": "agent_substrate/tasks.py",
-      "size_bytes": 22687,
-      "sha256": "4aa7cd8dbd7885531e885a568af6ec42e45c121d5490a17bfe23823c38da6d12"
+      "size_bytes": 22981,
+      "sha256": "4b82b1d27eb18a1918252f0da494e1bd63e0bec79e52eee79b8a096ee3fb7de9"
     },
     {
       "filename": "agent_substrate/tools.py",
@@ -434,8 +434,8 @@
     },
     {
       "filename": "agent_substrate/witness.py",
-      "size_bytes": 33245,
-      "sha256": "528a976e46cc429f96dbfe070755d986bb4c41c0d1a8b4c0c5e953ba63b4f8b8"
+      "size_bytes": 34974,
+      "sha256": "15e9746a81c8ac2923717b0de572907285c87fff7454b343a845561cd989795f"
     },
     {
       "filename": "authorities.json",
@@ -500,27 +500,27 @@
     {
       "filename": "docs/assurance/package/slab-mid-plane/SHA256SUMS",
       "size_bytes": 1502,
-      "sha256": "023b675dcb318faeeedfd634da4d2e3050bbfd7762d2a16984c49cd2fbf65e01"
+      "sha256": "14dea8ca0108ca8cd7809d59bbbe6f573b6207ec1051cfc396892d52ce880dd5"
     },
     {
       "filename": "docs/assurance/package/slab-mid-plane/assurance_record.json",
       "size_bytes": 13136,
-      "sha256": "3e93f3fd23bbf7c440bb9f2fff7c4a460eec4f09186588b44a78fe0169109f66"
+      "sha256": "94cef01c3552183284af0f03ad77241f3b93842c22f23aa6a93c61ee2371663b"
     },
     {
-      "filename": "docs/assurance/package/slab-mid-plane/evidence/2acf6d515ab0baf0b8fa90678382e9d794734f11bbd20bbb7dd5ca2bb40f42ca",
+      "filename": "docs/assurance/package/slab-mid-plane/evidence/1b9137f03a55c335ad938b69cf9e6dbf9a14e2b36a169b7d6f90a42697f2b400",
       "size_bytes": 2306,
-      "sha256": "2acf6d515ab0baf0b8fa90678382e9d794734f11bbd20bbb7dd5ca2bb40f42ca"
+      "sha256": "1b9137f03a55c335ad938b69cf9e6dbf9a14e2b36a169b7d6f90a42697f2b400"
+    },
+    {
+      "filename": "docs/assurance/package/slab-mid-plane/evidence/699d0cd9ae27bef3703fb3e9dded3e5a519c0e6fb59fc2b0fdcf4596064661c8",
+      "size_bytes": 2169,
+      "sha256": "699d0cd9ae27bef3703fb3e9dded3e5a519c0e6fb59fc2b0fdcf4596064661c8"
     },
     {
       "filename": "docs/assurance/package/slab-mid-plane/evidence/843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
       "size_bytes": 14948,
       "sha256": "843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1"
-    },
-    {
-      "filename": "docs/assurance/package/slab-mid-plane/evidence/8baba15655718fc826da446ff1d90ce132f32f146adeb79adf339fecd42ef978",
-      "size_bytes": 2169,
-      "sha256": "8baba15655718fc826da446ff1d90ce132f32f146adeb79adf339fecd42ef978"
     },
     {
       "filename": "docs/assurance/package/slab-mid-plane/evidence/b957cd2c3ad5c27d1bb183f6497a9a806f79bc81aeeee8b9d6b6ce20fa46bcd2",
@@ -545,12 +545,12 @@
     {
       "filename": "docs/assurance/package/slab-mid-plane/history/attestations.jsonl",
       "size_bytes": 24500,
-      "sha256": "93b35614e287fabb3be5124940ac3d56234901328e1b6f8ec0626f494163434a"
+      "sha256": "a98d8c95928229944bf9282601728bfeba80a8357ca33486d20d80fb371fed19"
     },
     {
       "filename": "docs/assurance/package/slab-mid-plane/history/log.jsonl",
-      "size_bytes": 70719,
-      "sha256": "bc7de2a2868a0327ff841c2afddf2c83dac01636abda3ea9f66200a6f679fa12"
+      "size_bytes": 70713,
+      "sha256": "d387a47d1bb324db1722214c808e4a7a386a00052e517040ae8e987c57337640"
     },
     {
       "filename": "docs/assurance/package/slab-mid-plane/trust/key_registry.json",
@@ -574,18 +574,18 @@
     },
     {
       "filename": "docs/audit/AUDIT_PROGRESS.md",
-      "size_bytes": 846917,
-      "sha256": "be4b6d3492dd4259b0621fef7cbee0bb15a9fe2cacc8681faee1edb37dfceffc"
+      "size_bytes": 854049,
+      "sha256": "99c952bc6bf77f586251d4d6bca3a1b27c3b489078b65b203c9d570c2070ac6b"
     },
     {
       "filename": "docs/audit/AUDIT_REPORT.md",
-      "size_bytes": 134252,
-      "sha256": "2c6c967a40852245b1397b07ca433c0a92fa11274d31a407d743588580253491"
+      "size_bytes": 137382,
+      "sha256": "8653b157258787cf5a63561c76319b68c41b5582dad7367e997fbf328c48e06f"
     },
     {
       "filename": "docs/audit/findings.json",
-      "size_bytes": 979625,
-      "sha256": "103de502a0b1dfd71e697139295088bc32bd59fe9c13247a82463fcb315cce0c"
+      "size_bytes": 1001602,
+      "sha256": "98b2ae522d49611248b697f0da3fb34b770665a964dfc1be39ab5dc0cbc5af94"
     },
     {
       "filename": "docs/audit/op_costs.json",
@@ -594,8 +594,8 @@
     },
     {
       "filename": "docs/audit/pr17_audit_ledger.json",
-      "size_bytes": 1040388,
-      "sha256": "c2f145d83260ba1f78a5ad6bdcf8f03ce5649c9c6915f88537bdc548657a42bd"
+      "size_bytes": 1043575,
+      "sha256": "dabc881d10ef33489d491fe8c109799b13d4aee3c4b6347225fe5356793080ed"
     },
     {
       "filename": "docs/audit/work_counts.json",
@@ -615,7 +615,7 @@
     {
       "filename": "docs/corpus_allowlist.json",
       "size_bytes": 5788,
-      "sha256": "e06e60f8c58632650a62994cdac533fbbd8da119e9a74c81261ca846a69488b1"
+      "sha256": "71855536e9da601dbac6e6b548b92f6d2c10150a64127c63d6f7323bafcba454"
     },
     {
       "filename": "docs/dependency_inventory.json",
@@ -874,8 +874,8 @@
     },
     {
       "filename": "docs/security/pr17_inventory.json",
-      "size_bytes": 342051,
-      "sha256": "7ea2165907572341e0785aef9bafb97750e402e2755948dff34a12f13e33763a"
+      "size_bytes": 342206,
+      "sha256": "48a0dae7361ffc2d084f18d9be40563785ac10b6e65f2e031d4c63e35a778d40"
     },
     {
       "filename": "docs/security/readiness_matrix.json",
@@ -1010,7 +1010,7 @@
     {
       "filename": "ro-crate/ro-crate-metadata.json",
       "size_bytes": 8590,
-      "sha256": "07f3f622c04494b7849e97034ed4dfa682485a54148375db51ab54f8b00c27b8"
+      "sha256": "62196667e19173632e737e0d77319ba3ef40f645ab21ff68663f15516d76fbcf"
     },
     {
       "filename": "ro_crate_tools.py",
@@ -1499,8 +1499,8 @@
     },
     {
       "filename": "tests/test_agent_audit.py",
-      "size_bytes": 50290,
-      "sha256": "939486341154ab5e3e35eb52b17b85f57eee716d9a5988adcf4fdac117de4cfa"
+      "size_bytes": 60677,
+      "sha256": "a853d533cd2762b63b67e4716ccfb2cf9aeca605b9cd4ec74b878a14569f7f5b"
     },
     {
       "filename": "tests/test_agent_audit_cli.py",
@@ -1524,8 +1524,8 @@
     },
     {
       "filename": "tests/test_agent_compensation.py",
-      "size_bytes": 26382,
-      "sha256": "10a9d86ab60becead1d932acd905a444bc700358596943646efb5e79461a0cf7"
+      "size_bytes": 26770,
+      "sha256": "384ee13869a5d16b0fed9849897c90683d3d3ce4d68a9e01c84cb7ef6752647e"
     },
     {
       "filename": "tests/test_agent_concurrency.py",
@@ -1569,8 +1569,8 @@
     },
     {
       "filename": "tests/test_agent_execution.py",
-      "size_bytes": 72061,
-      "sha256": "c40a9873009af1d5e3adba042a9541df9fb239d019392b63ba54348e2e336e7b"
+      "size_bytes": 75213,
+      "sha256": "57af2ad7c41c60864389f904b7e0832d4596324edc02d28e6a15190fe3ed0e1d"
     },
     {
       "filename": "tests/test_agent_fault_injection.py",
@@ -1584,8 +1584,8 @@
     },
     {
       "filename": "tests/test_agent_governed_breadth.py",
-      "size_bytes": 17840,
-      "sha256": "21a21993b9dc3fcc6fb1e4a42786901ad37e2c226a30302255a73c79f6d4e6a7"
+      "size_bytes": 22218,
+      "sha256": "e5bbcd4f6437c70aa86e7f017de086090aca801d3415060cbbdb32b663322f03"
     },
     {
       "filename": "tests/test_agent_governed_tasks.py",
@@ -1639,8 +1639,8 @@
     },
     {
       "filename": "tests/test_agent_readers_never_raise.py",
-      "size_bytes": 17046,
-      "sha256": "633336a6c3a812a5ab7178a83112dcbf8dd2267f6c35ac8a229c227e3075798f"
+      "size_bytes": 17223,
+      "sha256": "c0f0717e9dd2911c2fab4d67d320c89853454c5cdad8b9f9d97e1236cf416503"
     },
     {
       "filename": "tests/test_agent_readpath.py",
@@ -1669,8 +1669,8 @@
     },
     {
       "filename": "tests/test_agent_second_reader.py",
-      "size_bytes": 82639,
-      "sha256": "e90187fee67c9909a50579a32f3a5ac48f41e3489acce987c3a9666017d96f4c"
+      "size_bytes": 83790,
+      "sha256": "4eb98a0ed2694a8bde1e47a6d0c1137f0cc84a827e57085bd24d2d0797bc3cfc"
     },
     {
       "filename": "tests/test_agent_secret_provider.py",
@@ -1694,8 +1694,8 @@
     },
     {
       "filename": "tests/test_agent_substrate.py",
-      "size_bytes": 79244,
-      "sha256": "65149b1ed9cab865e306e76352fe4f3961c82e3b484f56106559c34f2547f310"
+      "size_bytes": 83965,
+      "sha256": "016ae08c77943a8e01216d478b3af9f2971a3823dbe768b58ea19c8d0dd3e2f9"
     },
     {
       "filename": "tests/test_agent_substrate_isolation.py",
@@ -1714,8 +1714,8 @@
     },
     {
       "filename": "tests/test_agent_writers.py",
-      "size_bytes": 128563,
-      "sha256": "d061462c453a4a448da2be65ac9e8dfaecda52bf7a7f90c2bc584ea1df5b24f0"
+      "size_bytes": 128654,
+      "sha256": "ad2fdcfbb73da322720f99cd43f3d8d2825ab8aa179b469cdf676ce26e1d81de"
     },
     {
       "filename": "tests/test_archive.py",
@@ -1849,8 +1849,8 @@
     },
     {
       "filename": "tests/test_decided_appends.py",
-      "size_bytes": 18140,
-      "sha256": "b3f5d63308854180242fbd5a21c12e5bef9523acd288d289304af64324afc87b"
+      "size_bytes": 18172,
+      "sha256": "cd675b83d64832d55c5cbd051dc881c2e3eb14513886f8ac4d281cadf4503d69"
     },
     {
       "filename": "tests/test_decided_under_lock.py",
@@ -1899,8 +1899,8 @@
     },
     {
       "filename": "tests/test_every_action.py",
-      "size_bytes": 21141,
-      "sha256": "59650b130df59e952b3f0c5c1ff4c5c5e225f4a96f47ac76ba33c8103c1ce294"
+      "size_bytes": 21169,
+      "sha256": "cdb61ce7c631ef4e788580b88113b1e8dda9b0bc8dea14b209da369192082e19"
     },
     {
       "filename": "tests/test_evidence_objects.py",
@@ -1929,8 +1929,8 @@
     },
     {
       "filename": "tests/test_formal_conformance.py",
-      "size_bytes": 26014,
-      "sha256": "a0ce526c268b8da2be8959010e302a24118fa5a0ce9a59e52c4156dbc7b3d06d"
+      "size_bytes": 26032,
+      "sha256": "1453dc732893921dda6dec5147eaa8e0891bef62fce10fea8e20bcc8352d92cf"
     },
     {
       "filename": "tests/test_freshness.py",
@@ -1939,8 +1939,8 @@
     },
     {
       "filename": "tests/test_gate_b_acceptance.py",
-      "size_bytes": 10299,
-      "sha256": "13a664a47b248f6c51956eba97d7056ede56049f6dc4fe7374d0c1cf847e4859"
+      "size_bytes": 10316,
+      "sha256": "314846e867bec3041d9929bf9b3858bb1565199c1302ace3d6370869c9139a91"
     },
     {
       "filename": "tests/test_generated_mutations.py",
@@ -2024,13 +2024,13 @@
     },
     {
       "filename": "tests/test_inference_gateway.py",
-      "size_bytes": 65182,
-      "sha256": "39a97bf3244bcc331f91570f270eef3651cb38f43e2ba09b58b892949b61e737"
+      "size_bytes": 68915,
+      "sha256": "4c4e1460cefa0fcd1d879fa0c543d652033fd81cb156a5db108ee08394aa56e2"
     },
     {
       "filename": "tests/test_inference_second_reader.py",
-      "size_bytes": 17176,
-      "sha256": "23fbd9f91fa68724a29af550bb905692616b6a25c321fe2ed5f2bc4270825bc9"
+      "size_bytes": 17246,
+      "sha256": "ee081b2588231c970c8c3f214643dc1862c45ccb720be364e6e3c3288b79f90c"
     },
     {
       "filename": "tests/test_integration_demo.py",
@@ -2189,8 +2189,8 @@
     },
     {
       "filename": "tests/test_own_reader.py",
-      "size_bytes": 27232,
-      "sha256": "080f03a9a46c908e4c6632d730dbba89abf0780a4c41e64d3db184f06275c0e3"
+      "size_bytes": 27290,
+      "sha256": "e061be17dfed0281465658c68c4d50a93467f39331197a446ca7fc43fd809825"
     },
     {
       "filename": "tests/test_performance_telemetry.py",
@@ -2359,8 +2359,8 @@
     },
     {
       "filename": "tests/test_scheduler_replay_rules.py",
-      "size_bytes": 32041,
-      "sha256": "48a0cacea6473d1da94c68aa6776472a61265b94282d8e61a3228883f43e2a39"
+      "size_bytes": 33533,
+      "sha256": "9fae0db35298e963807405fccaae9f0b723dbd6fe6f23f387e08e1a4291ce246"
     },
     {
       "filename": "tests/test_scientific_authority_replay.py",
@@ -2384,8 +2384,8 @@
     },
     {
       "filename": "tests/test_scientific_invalidation.py",
-      "size_bytes": 29766,
-      "sha256": "d3da33d1a5c0420ed14ffd7f37f237571eb110115b0bb0bf3f6d91cdbd4d8502"
+      "size_bytes": 31170,
+      "sha256": "a989e43001be759daeaf71a65f37521b0555a74234a0fdcae5a8844adfe1f53d"
     },
     {
       "filename": "tests/test_second_reader_audit_actions.py",
@@ -2424,8 +2424,8 @@
     },
     {
       "filename": "tests/test_simulation_gateway.py",
-      "size_bytes": 15174,
-      "sha256": "3af190713cb795ded62e5a6d09b94b2a02c8a77d3767f240b1f52bccf110213e"
+      "size_bytes": 15238,
+      "sha256": "484feb37a14048fa77d2c57e882e73e84cca1573aaaec4c6b9d05807b2e69661"
     },
     {
       "filename": "tests/test_simulation_research.py",
@@ -2459,8 +2459,8 @@
     },
     {
       "filename": "tests/test_t2_governed.py",
-      "size_bytes": 18633,
-      "sha256": "207c646abaa52015696caf0f2d20121c93b2e5200467bb569e4e2368ffdad127"
+      "size_bytes": 30948,
+      "sha256": "a625f67e915f4e59203784f0a0cd76c0339c79f7d54f0e0f8bbba27e77329dad"
     },
     {
       "filename": "tests/test_task_execution_phase.py",
@@ -2519,8 +2519,8 @@
     },
     {
       "filename": "tests/test_witness.py",
-      "size_bytes": 22709,
-      "sha256": "aea0fa360b580ade62200eaba3db9f3c2fe7d5e817a3340b529e62361d9d4612"
+      "size_bytes": 25287,
+      "sha256": "b11a48ac5151f35fba7601d72f9f5b15aecaea594ba1a89d6671c2a694043eaf"
     },
     {
       "filename": "tests/test_witness_quorum.py",
@@ -2529,8 +2529,8 @@
     },
     {
       "filename": "tests/test_witness_tree.py",
-      "size_bytes": 12001,
-      "sha256": "6f964541db7eae8dd93bb38a5c680b27850bb318181b641c98d93df7853b1804"
+      "size_bytes": 14529,
+      "sha256": "644039eb566acebc071aa5c9e013717be2c6adccc59892d5acba16e0ad496261"
     },
     {
       "filename": "tests/test_work_counts.py",
@@ -2779,8 +2779,8 @@
     },
     {
       "filename": "tools/mutations/agent_audit.json",
-      "size_bytes": 16681,
-      "sha256": "e91c72feeff1338a1cae95acdd19388614d876fdcdf7a8b72d4562e2f1dcff1f"
+      "size_bytes": 25394,
+      "sha256": "0920764172f34291ac7d4e1782286830e7d6e7d7bad3d991a8555de1c8081732"
     },
     {
       "filename": "tools/mutations/agent_checkpoint.json",
@@ -2789,8 +2789,8 @@
     },
     {
       "filename": "tools/mutations/agent_compensation.json",
-      "size_bytes": 8130,
-      "sha256": "77e45a660ae37eb57cc318d0c6a62d095260b8a77e157e1145549620f6a32e56"
+      "size_bytes": 8069,
+      "sha256": "b3bd3dedab37bd623ceb7f4803f5bde064e7a3d8a4d7ba540af0d143dfb3d04e"
     },
     {
       "filename": "tools/mutations/agent_cross_process.json",
@@ -2814,8 +2814,8 @@
     },
     {
       "filename": "tools/mutations/agent_execution.json",
-      "size_bytes": 27542,
-      "sha256": "3ae6a923cbabf1dd950ab9123067d4ed53910c47858daffd810ee25d8488cff0"
+      "size_bytes": 29261,
+      "sha256": "e0c8730d3c9372881c631b1ea8730d3211053fa6f61e0eb233a1a9686bdfab59"
     },
     {
       "filename": "tools/mutations/agent_fault_injection.json",
@@ -2874,8 +2874,8 @@
     },
     {
       "filename": "tools/mutations/agent_second_reader.json",
-      "size_bytes": 64604,
-      "sha256": "777b658fb17ee930dc88e2a4a79444056311c7219dec9887ba68197883db10d8"
+      "size_bytes": 64997,
+      "sha256": "55978dd63f2b7380483cae1cdf31099ab8cd2b5d68a9c85389b751d3bcf8a4a9"
     },
     {
       "filename": "tools/mutations/agent_secret_provider.json",
@@ -2904,8 +2904,8 @@
     },
     {
       "filename": "tools/mutations/agent_substrate.json",
-      "size_bytes": 41277,
-      "sha256": "5f4de374677f507fbe2c5ade46eb3fb6b6725aebc43c6f4b6d0ad0d4dd6d0f6a"
+      "size_bytes": 44378,
+      "sha256": "3c59df1f721cb7db8906972399d8b3dd32d93478e2690b317b2f2452ed803082"
     },
     {
       "filename": "tools/mutations/agent_tasks.json",
@@ -3114,8 +3114,8 @@
     },
     {
       "filename": "tools/mutations/governed_breadth.json",
-      "size_bytes": 11072,
-      "sha256": "f931a6dafc71f5472536b53c9fdf723e0e8e98714c711b92f3e5bacab238c6a8"
+      "size_bytes": 13136,
+      "sha256": "9ae40e92068c79b12c080cd27178ac7a8f6c773d05d3e74f58b0ff1d53619cc4"
     },
     {
       "filename": "tools/mutations/governed_history.json",
@@ -3189,8 +3189,8 @@
     },
     {
       "filename": "tools/mutations/inference_gateway.json",
-      "size_bytes": 45477,
-      "sha256": "15a0dadf31544465a4caa462f1a3576efcbde79c142b30841501141922170902"
+      "size_bytes": 47751,
+      "sha256": "dadbf1668c86284a694d0d41b3bf2c5f6002d081acd918b5192c72f3f8daca77"
     },
     {
       "filename": "tools/mutations/integration_demo_harness.json",
@@ -3235,7 +3235,7 @@
     {
       "filename": "tools/mutations/mutation_reach.json",
       "size_bytes": 5416,
-      "sha256": "51518aad4816b6e3922470a7d3d5852f9fc87f3d7e949b571264ff9cfa70539d"
+      "sha256": "cf54c98e57658558d3ff3f2436e63dd0cac2c74f5fbfcbb699ea4dc8c649b3ad"
     },
     {
       "filename": "tools/mutations/mutation_shards.json",
@@ -3429,8 +3429,8 @@
     },
     {
       "filename": "tools/mutations/scheduler_replay_rules.json",
-      "size_bytes": 22070,
-      "sha256": "64dbe16bf604ade528436f31daa024b79e7af8852e121e081b7e0b35d150fde9"
+      "size_bytes": 23202,
+      "sha256": "d7de34fad462b5dd3bfb60d55b018c7c6881e413f677c3eaa5426a5984661b22"
     },
     {
       "filename": "tools/mutations/scientific_authority_replay.json",
@@ -3449,8 +3449,8 @@
     },
     {
       "filename": "tools/mutations/scientific_invalidation.json",
-      "size_bytes": 9615,
-      "sha256": "ac93956c9e19218639b6c3cc34e7a30796beab82083a9fbfc2f66235b25522f3"
+      "size_bytes": 10498,
+      "sha256": "27a2d18a198ea636d5beedca0ce35ce5d0b31c210f40a9fdac0ff9f2883af4f7"
     },
     {
       "filename": "tools/mutations/scientific_slab_grid.json",
@@ -3524,13 +3524,13 @@
     },
     {
       "filename": "tools/mutations/t2_closure.json",
-      "size_bytes": 18874,
-      "sha256": "54881ce078ca01f26c025165564fdf61e3254f32d9fa9a27d8b7fef48efb81ea"
+      "size_bytes": 30452,
+      "sha256": "66aa19c9aa1a948b009072f7a76c9e9f156e648b807514d13dab612198ba5bde"
     },
     {
       "filename": "tools/mutations/task_execution_phase.json",
-      "size_bytes": 19164,
-      "sha256": "60122cf3b0456018d373180db2ce0ae9c6f26f33350b98e11e33127ee7e49dd3"
+      "size_bytes": 19216,
+      "sha256": "863387ad529c4fab5c9441cbdf539285c0bec69fd93efa4d5f2bde8987ffa901"
     },
     {
       "filename": "tools/mutations/task_projection_records.json",
@@ -3594,8 +3594,8 @@
     },
     {
       "filename": "tools/mutations/witness.json",
-      "size_bytes": 23654,
-      "sha256": "58aa22f5468ab8edf3ac2377b3d586cf9f8730f038f087edeeb61f2cc385f6d9"
+      "size_bytes": 24784,
+      "sha256": "68fa13c81d531eafaaacce7ba9a450fbda2a7fda7c84c163f71272b65d34f9d4"
     },
     {
       "filename": "tools/mutations/witness_quorum.json",
@@ -3604,8 +3604,8 @@
     },
     {
       "filename": "tools/mutations/witness_tree.json",
-      "size_bytes": 8088,
-      "sha256": "f987971e1a33187eeb6f39a262bcbbeb0b57827a24c7ea8ef465c854cc6b9afc"
+      "size_bytes": 8827,
+      "sha256": "45661ae862829b7949f4bde56dbcfebfb1e2eed390a867d9ce325dbfb6af0348"
     },
     {
       "filename": "tools/mutations/workflow_generic.json",

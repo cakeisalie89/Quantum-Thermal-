@@ -1401,8 +1401,9 @@ def test_the_second_reader_refuses_a_claim_recorded_twice(gov):
 def _compensation(**over):
     p = {"task_id": "t1", "compensated_tool": "stage10.emit_artifact",
          "compensating_tool": "stage10.remove_artifact",
+         "contract_digest": _dg(b"what undoes it"),
          "authorized_by_escalation": "e1", "answered_by": "H",
-         "outcome": "SUCCEEDED"}
+         "outcome": "COMPLETED"}
     p.update(over)
     return p
 
@@ -1426,9 +1427,18 @@ def _answered_compensate(gov):
 def _authorization(**over):
     p = {"task_id": "t1", "authorized_by_escalation": "e1",
          "answered_by": "H", "compensated_tool": "stage10.emit_artifact",
-         "compensating_tool": "stage10.remove_artifact"}
+         "compensating_tool": "stage10.remove_artifact",
+         "contract_digest": _dg(b"what undoes it")}
     p.update(over)
     return p
+
+
+def _asked_for(gov):
+    """The task an undo is of, by a record that creates it."""
+    gov.log.append(actor="A", action="task.create", target="t1", payload={
+        "task_id": "t1", "tool_id": "stage10.emit_artifact",
+        "submitter": "A", "inputs_digest": _dg(b"what it runs on"),
+        "depends_on": []})
 
 
 def test_the_second_reader_follows_an_honest_compensation(gov):
@@ -1436,6 +1446,7 @@ def test_the_second_reader_follows_an_honest_compensation(gov):
 
     Honest since D-2026-156 means two records: the answer consumed by an
     authorization, then the outcome citing it."""
+    _asked_for(gov)
     _answered_compensate(gov)
     gov.log.append(actor="A", action=ACT_COMPENSATION_AUTHORIZE,
                    target="t1", payload=_authorization())
@@ -1448,7 +1459,23 @@ def test_the_second_reader_follows_an_honest_compensation(gov):
     assert (rec["answered_by"], rec["authorized_by_escalation"]) == ("H", "e1")
     assert recon.compensation_authorizations["e1"] == {
         "task_id": "t1", "authorized_seq": auth_seq,
-        "ran_seq": recon.head_seq}
+        "ran_seq": recon.head_seq, "by": "A",
+        "compensated_tool": "stage10.emit_artifact",
+        "compensating_tool": "stage10.remove_artifact",
+        "contract_digest": _dg(b"what undoes it")}
+
+
+@pytest.mark.parametrize("over", [{}, {"compensated_tool": None}],
+                         ids=["of-a-tool", "of-none"])
+def test_the_second_reader_refuses_an_undo_of_a_task_nobody_created(
+        gov, over):
+    """Restated from the primary, which refuses one of a task its history
+    does not hold (AUD-322)."""
+    _answered_compensate(gov)
+    recon = _forge(gov, ACT_COMPENSATION_AUTHORIZE,
+                   {**_authorization(), **over}, actor="A", target="t1")
+    (why,) = recon.anomalies
+    assert "which runs None" in why
 
 
 def test_the_second_reader_refuses_an_authorization_of_an_answer_to_leave_it(

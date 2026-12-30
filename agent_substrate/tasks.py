@@ -490,6 +490,11 @@ class TaskProjection:
     #: instance id -> the agent it is a run of, its roles, and where it came
     #: and left.
     parties: dict = field(default_factory=dict)
+    #: Whose the work is, and until when, as the queue has it (AUD-326): job
+    #: id -> the task it is for, who queued it, on what work, and the lease
+    #: it is out under; and task id -> its jobs.
+    jobs: dict = field(default_factory=dict)
+    queued: dict = field(default_factory=dict)
 
     def get(self, task_id: str) -> Task:
         try:

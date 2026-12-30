@@ -254,9 +254,12 @@ def _with_records(gov) -> list:
 
 
 def _asked(events) -> tuple:
-    """(what every explanation calls a gap, [(query, error)]): each query of
-    the auditor asked over ``events``."""
-    ix = AU.AuditIndex(events)
+    """(what every explanation calls a gap, [(query, error)]): the auditor's
+    index made of ``events``, and each query asked of it."""
+    try:
+        ix = AU.AuditIndex(events)
+    except Exception as exc:                              # noqa: BLE001
+        return [], [("index", f"{type(exc).__name__}: {exc}")]
     decided = [e.seq for e in events if e.action == "policy.decision"]
     gaps: list = []
 
@@ -385,6 +388,6 @@ def test_read_as_they_come_the_auditor_raises(gov, monkeypatch):
     sweep finds it raising, and saying nothing where it does not."""
     monkeypatch.setattr(AU, "_as_written", lambda payload: (payload, []))
     _, raised, unsaid = _audited(_with_records(gov))
-    assert {e[2] for e in raised} >= {"explain", "audit_all", "records",
-                                      "decisions", "by actor"}
+    assert {e[2] for e in raised} >= {"index", "explain", "audit_all",
+                                      "records", "decisions", "by actor"}
     assert unsaid

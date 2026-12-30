@@ -1217,6 +1217,74 @@ def test_a_declared_output_that_is_a_symlink_out_is_refused_not_hashed(
     assert "outside the working directory" in r.missing_outputs["artifact"]
 
 
+# --- an output is what the run wrote (AUD-300) ------------------------------
+
+def _again(tmp_path, code: str, where: str = "d/.", **kw):
+    spec = _out_spec(**kw)
+    return run_bounded(
+        [PY, "-c", code], spec=spec, cwd=tmp_path,
+        limits=Limits(wall_seconds=20.0), env={},
+        collect=spec.resolve_outputs({"dir": where, "name": "a.json"}))
+
+
+def test_what_an_earlier_attempt_left_is_no_output_of_this_one(tmp_path):
+    """A first attempt that wrote its output and timed out, and a second that
+    wrote nothing and exited 0. The second was COMPLETED, and its record
+    named the bytes of the first."""
+    (tmp_path / "d").mkdir()
+    spec = _out_spec()
+    first = run_bounded(
+        [PY, "-c", "import time; open('d/a.json', 'w').write('{}'); "
+                   "time.sleep(60)"], spec=spec, cwd=tmp_path,
+        limits=Limits(wall_seconds=1.5), env={},
+        collect=spec.resolve_outputs({"dir": "d", "name": "a.json"}))
+    assert first.outcome is Outcome.TIMED_OUT
+    assert "artifact" in first.output_digests, "what it left is evidence"
+    r = _again(tmp_path, "pass")
+    assert r.outcome is Outcome.FAILED and not r.output_digests
+    assert "not produced by this run" in r.missing_outputs["artifact"]
+    assert r.undeclared_writes == ()
+
+
+@pytest.mark.parametrize("code", [
+    "open('d/a.json', 'w').write('{}')",
+    "import os; s = os.stat('d/a.json'); open('d/a.json', 'w').write('{}'); "
+    "os.utime('d/a.json', ns=(s.st_atime_ns, s.st_mtime_ns))",
+    "import os; open('d/b', 'w').write('{}'); os.replace('d/b', 'd/a.json')",
+], ids=["the-same-bytes", "its-time-put-back", "put-in-its-place"])
+def test_a_run_that_writes_the_same_bytes_again_wrote_them(tmp_path, code):
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "a.json").write_text("{}")
+    r = _again(tmp_path, code)
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    assert r.output_digests["artifact"] == hashlib.sha256(b"{}").hexdigest()
+
+
+def test_an_optional_output_left_from_before_is_not_named_either(tmp_path):
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "extra.json").write_text("{}")
+    r = _again(tmp_path, "open('d/a.json', 'w').write('{}')", output_files=(
+        OutputFile("artifact", "{dir}/{name}"),
+        OutputFile("extra", "{dir}/extra.json", required=False)))
+    assert r.outcome is Outcome.COMPLETED
+    assert set(r.output_digests) == {"artifact"}
+    assert "not produced by this run" in r.missing_outputs["extra"]
+
+
+@pytest.mark.parametrize("link, to, where", [
+    ("d/a.json", "old/a.json", "d"), ("d/now", "old", "d/now")],
+    ids=["the-file", "its-directory"])
+def test_an_output_reached_through_a_link_is_not_the_run_s(
+        tmp_path, link, to, where):
+    """The link is what the run left there, and an older file its target."""
+    (tmp_path / "d" / "old").mkdir(parents=True)
+    (tmp_path / "d" / "old" / "a.json").write_text("{}")
+    r = _again(tmp_path, f"import os; os.symlink({to!r}, {link!r})", where)
+    assert r.outcome is Outcome.FAILED and not r.output_digests
+    why = r.missing_outputs["artifact"]
+    assert "through a link" in why and "lies at d/old/a.json" in why
+
+
 # --- what a tool may write is what its grant was asked about (AUD-255) ------
 
 @pytest.mark.parametrize("where, refused", [

@@ -78,8 +78,8 @@
   {
    "name": "WT11_a_witness_is_provisioned_twice",
    "path": "agent_substrate/witness.py",
-   "find": "        if self._path(genesis.origin).exists():\n            raise WitnessError(",
-   "replace": "        if False:\n            raise WitnessError(",
+   "find": "            if self._path(genesis.origin).exists():\n                raise WitnessError(",
+   "replace": "            if False:\n                raise WitnessError(",
    "rationale": "Assurance E (D-2026-170): re-provisioning silently resets what a witness cosigned"
   },
   {
@@ -375,6 +375,27 @@
    "find": "        if isinstance(self.quorum, bool) or not isinstance(self.quorum, int) \\\n                or not 1 <= self.quorum <= len(self.witnesses):\n",
    "replace": "        if isinstance(self.quorum, bool) or not isinstance(self.quorum, int):\n",
    "rationale": "a trust root asks for more witnesses than it names, and nothing is ever witnessed (AUD-049)"
+  },
+  {
+   "name": "WT54_two_requests_are_let_in_at_once",
+   "path": "agent_substrate/witness.py",
+   "find": "            fcntl.flock(fd, fcntl.LOCK_EX)\n",
+   "replace": "            fcntl.flock(fd, fcntl.LOCK_SH)\n",
+   "rationale": "AUD-274: both sides of a fork that are shown to a witness at the same time extend what it has read, and it cosigns both"
+  },
+  {
+   "name": "WT55_a_checkpoint_is_answered_outside_the_lock",
+   "path": "agent_substrate/witness.py",
+   "find": "        with self._one_at_a_time():\n            return self._answer(new, proof)\n",
+   "replace": "        return self._answer(new, proof)\n",
+   "rationale": "AUD-274, of a chain's checkpoint"
+  },
+  {
+   "name": "WT56_a_witness_is_provisioned_outside_the_lock",
+   "path": "agent_substrate/witness.py",
+   "find": "        with self._one_at_a_time():\n            if self._path(genesis.origin).exists():\n",
+   "replace": "        if True:\n            if self._path(genesis.origin).exists():\n",
+   "rationale": "AUD-274: two owners' acts at once both find that nothing is held yet, and the second resets what the first began"
   }
  ]
 }

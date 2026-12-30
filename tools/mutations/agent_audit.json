@@ -309,6 +309,167 @@
       "find": "                tid = ev.target\n",
       "replace": "                tid = None\n",
       "rationale": "AUD-231: a task whose one record names it by a list is in no answer"
+    },
+    {
+      "name": "A28_a_record_is_read_for_what_it_is_filed_under",
+      "path": "agent_substrate/audit.py",
+      "find": "        return (key and self._says(ev).get(key)) or ev.target\n",
+      "replace": "        return ev.target\n",
+      "rationale": "AUD-286: the move that INVALIDATED a task is missing from its explanation, which calls itself complete, and is a step of another task's"
+    },
+    {
+      "name": "A29_a_record_filed_under_another_name_is_no_gap",
+      "path": "agent_substrate/audit.py",
+      "find": "            if subject != ev.target:\n                self._misfiled.append(ev)\n",
+      "replace": "            if False:\n                self._misfiled.append(ev)\n",
+      "rationale": "AUD-286: nobody is told that a record's target and its payload name two tasks"
+    },
+    {
+      "name": "A30_the_name_a_record_is_filed_under_is_told_nothing",
+      "path": "agent_substrate/audit.py",
+      "find": "            if subject in (ev.target, self._about(ev))\n",
+      "replace": "            if subject == self._about(ev)\n",
+      "rationale": "AUD-286: the explanation of the task that the record is filed under does not say so"
+    },
+    {
+      "name": "A31_a_task_s_misfiled_record_is_a_gap_of_a_record",
+      "path": "agent_substrate/audit.py",
+      "find": "            if subject in (ev.target, self._about(ev))\n            and (ev.action in _RECORD_ACTIONS) is records)\n",
+      "replace": "            if subject in (ev.target, self._about(ev)))\n",
+      "rationale": "AUD-286: a record's explanation tells of what was filed for a task of its name"
+    },
+    {
+      "name": "A32_a_kind_that_is_written_for_a_task_is_left_out",
+      "path": "agent_substrate/audit.py",
+      "find": "    \"agent.claim\", \"network.request\"})\n",
+      "replace": "    \"agent.claim\"})\n",
+      "rationale": "AUD-286, of one kind"
+    },
+    {
+      "name": "A33_a_name_that_only_a_misfiled_record_has_is_not_listed",
+      "path": "agent_substrate/audit.py",
+      "find": "        return tuple(sorted({*self._by_subject,\n                             *(ev.target for ev in self._misfiled)}))\n",
+      "replace": "        return tuple(sorted(self._by_subject))\n",
+      "rationale": "AUD-286: the sweep over every subject passes one by"
+    },
+    {
+      "name": "A34_a_task_with_no_records_is_not_told_of_the_misfiled_one",
+      "path": "agent_substrate/audit.py",
+      "find": "                               (f\"no records for {task_id!r}\", *misfiled),\n",
+      "replace": "                               (f\"no records for {task_id!r}\",),\n",
+      "rationale": "AUD-286, where the name has nothing else"
+    },
+    {
+      "name": "A35_a_record_with_no_records_is_not_told_of_the_misfiled_one",
+      "path": "agent_substrate/audit.py",
+      "find": "                               (f\"no authority records for {record_id!r}\",\n                                *misfiled), ())\n",
+      "replace": "                               (f\"no authority records for {record_id!r}\",), ())\n",
+      "rationale": "AUD-286, of an authority record's explanation"
+    },
+    {
+      "name": "A36_a_task_s_explanation_is_complete_with_a_misfiled_record",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += misfiled\n        actors = ",
+      "replace": "        actors = ",
+      "rationale": "AUD-286, of a task that has records"
+    },
+    {
+      "name": "A37_a_record_s_explanation_is_complete_with_a_misfiled_one",
+      "path": "agent_substrate/audit.py",
+      "find": "self._misread_gaps(events) + misfiled\n",
+      "replace": "self._misread_gaps(events)\n",
+      "rationale": "AUD-286, of an authority record that has records"
+    },
+    {
+      "name": "A38_a_run_s_grant_is_not_asked_for",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._grant_gaps(task_id, steps)\n",
+      "replace": "        pass\n",
+      "rationale": "AUD-323: any grant that names the task is the grant that it ran under, and the one its verifier reads under names every task"
+    },
+    {
+      "name": "A39_a_grant_of_somebody_else_s_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"subject\"] == s.actor\n",
+      "replace": "                        and g.detail[\"subject\"]\n",
+      "rationale": "AUD-323, of the subject"
+    },
+    {
+      "name": "A40_a_grant_to_read_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"action\"] == \"EXECUTE_TOOL\"\n",
+      "replace": "                        and g.detail[\"action\"]\n",
+      "rationale": "AUD-323, of the action"
+    },
+    {
+      "name": "A41_a_grant_for_another_tool_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"tool_id\"] == s.detail.get(\"tool_id\")\n",
+      "replace": "                        and g.detail[\"tool_id\"]\n",
+      "rationale": "AUD-323: a grant that lets the party run another tool is taken for one that let this one run"
+    },
+    {
+      "name": "A42_a_grant_that_had_ended_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if type(end) is not int or 0 <= end < at:\n",
+      "replace": "            if type(end) is not int:\n",
+      "rationale": "AUD-323: a grant that had ended before the run began is taken for one that let it run"
+    },
+    {
+      "name": "A43_a_grant_whose_end_nobody_can_read_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if type(end) is not int or 0 <= end < at:\n",
+      "replace": "            if type(end) is int and 0 <= end < at:\n",
+      "rationale": "AUD-323, of an end that is no position"
+    },
+    {
+      "name": "A44_a_revoked_grant_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev is None or ev.seq >= at or \\\n                    self._revoked.get(capability_id, at) < at:\n",
+      "replace": "            if ev is None or ev.seq >= at:\n",
+      "rationale": "AUD-323, of its revocation"
+    },
+    {
+      "name": "A45_a_grant_recorded_afterwards_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev is None or ev.seq >= at or \\\n                    self._revoked.get(capability_id, at) < at:\n",
+      "replace": "            if ev is None or \\\n                    self._revoked.get(capability_id, at) < at:\n",
+      "rationale": "AUD-323, of when it was recorded"
+    },
+    {
+      "name": "A46_what_a_grant_was_delegated_from_is_not_asked",
+      "path": "agent_substrate/audit.py",
+      "find": "            if not p.get(\"parent_id\"):\n                return True\n",
+      "replace": "            if True:\n                return True\n",
+      "rationale": "AUD-323: a grant delegated from one that was revoked still let its holder run"
+    },
+    {
+      "name": "A47_a_grant_delegated_from_itself_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "        return False                       # delegated from itself\n",
+      "replace": "        return True\n",
+      "rationale": "AUD-323, of a chain with no beginning"
+    },
+    {
+      "name": "A48_a_grant_is_asked_about_where_the_run_is_recorded",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and self._stood(g.detail[\"capability_id\"], began)\n",
+      "replace": "                        and self._stood(g.detail[\"capability_id\"], s.seq)\n",
+      "rationale": "AUD-323: a grant that was issued while the tool ran explains why it was let start, and one that was revoked meanwhile does not"
+    },
+    {
+      "name": "A49_a_run_that_was_denied_needs_a_grant",
+      "path": "agent_substrate/audit.py",
+      "find": "                    s.detail.get(\"outcome\") != \"DENIED\" and not any(\n",
+      "replace": "                    not any(\n",
+      "rationale": "the refusal that the gate recorded reads as a run that nobody let happen"
+    },
+    {
+      "name": "A50_what_is_in_force_is_read_before_the_work_begins",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        self.capabilities.issue(read_cap, actor=\"scheduler\")\n\n        # What was available to this run, recorded by digest. The manifest is\n",
+      "replace": "        self.capabilities.issue(read_cap, actor=\"scheduler\")\n        held = self.capabilities.in_force(self._head_seq())\n        self.capabilities.in_force = lambda _at: held\n\n        # What was available to this run, recorded by digest. The manifest is\n",
+      "rationale": "AUD-323: a grant that was revoked before the work began lets the tool run"
     }
   ]
 }

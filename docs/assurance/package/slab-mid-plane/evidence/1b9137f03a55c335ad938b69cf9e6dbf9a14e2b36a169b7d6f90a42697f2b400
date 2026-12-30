@@ -5,7 +5,7 @@
    "bundle_held": true,
    "freshness": "HISTORICAL",
    "observation_id": "obs-slab-q-2",
-   "record_id": "result-task-b75d006eda90",
+   "record_id": "result-task-8ab8501d6536",
    "record_state": "VERIFIED",
    "result_bundle": "843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
    "values": {
@@ -40,14 +40,14 @@
  "decision": {
   "action": "research.status",
   "actor": "research-controller",
-  "hash": "157951517095f5ec2eaaf8221b08f460973e4b6086cbed6e81100761d0950583",
+  "hash": "7ceb0cda0edcb9428263751fd4e3ddf2dee4534a498e49e0c68ba88610d5508f",
   "kind": "research",
   "outcome": "SUPPORTED",
   "seq": 77,
   "subject": "h1"
  },
  "head": {
-  "hash": "8897591148820afb7f6b818769b3ae18caace23add9ca4d0eb55987b56ff856a",
+  "hash": "16c2154aaa60bbeed5e78008e0e9b48fe9a572136f22a48e788f2154185cbdf9",
   "seq": 76
  },
  "hypothesis": {

@@ -792,6 +792,7 @@
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
+     "tests/test_agent_audit.py",
      "tests/test_agent_readers_never_raise.py",
      "tests/test_agent_readpath.py",
      "tests/test_agent_second_reader.py",
@@ -1682,6 +1683,7 @@
      "tools/mutations/acting_readers.json",
      "tools/mutations/agent_actions.json",
      "tools/mutations/agent_agents.json",
+     "tools/mutations/agent_audit.json",
      "tools/mutations/agent_compensation.json",
      "tools/mutations/agent_idempotency.json",
      "tools/mutations/agent_job_graph.json",
@@ -1861,7 +1863,8 @@
      "tests/test_agent_checkpoint.py",
      "tests/test_agent_substrate.py",
      "tests/test_agent_substrate_properties.py",
-     "tests/test_formal_conformance.py"
+     "tests/test_formal_conformance.py",
+     "tests/test_scientific_invalidation.py"
     ]
    }
   },
@@ -2643,6 +2646,7 @@
      "tests/test_refused_fold.py",
      "tests/test_scheduler_replay_rules.py",
      "tests/test_security_findings.py",
+     "tests/test_t2_governed.py",
      "tests/test_unknown_actions.py"
     ]
    }
@@ -3203,7 +3207,20 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/2acf6d515ab0baf0b8fa90678382e9d794734f11bbd20bbb7dd5ca2bb40f42ca",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/1b9137f03a55c335ad938b69cf9e6dbf9a14e2b36a169b7d6f90a42697f2b400",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "evidence",
+   "trust_boundary": "derived documents and evidence",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/699d0cd9ae27bef3703fb3e9dded3e5a519c0e6fb59fc2b0fdcf4596064661c8",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3217,19 +3234,6 @@
   {
    "change": "ADDED",
    "path": "docs/assurance/package/slab-mid-plane/evidence/843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
-   "risk": "MEDIUM",
-   "runtime_dependencies": [],
-   "subsystem": "evidence",
-   "trust_boundary": "derived documents and evidence",
-   "verification": {
-    "findings": [],
-    "mutation_specs": [],
-    "tests": []
-   }
-  },
-  {
-   "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/8baba15655718fc826da446ff1d90ce132f32f146adeb79adf339fecd42ef978",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",

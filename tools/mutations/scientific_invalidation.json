@@ -8,8 +8,8 @@
     {
       "name": "SI1_nothing_is_made_stale",
       "path": "agent_substrate/invalidation.py",
-      "find": "    cited = _origin_evidence(store, plan.origin, reason)\n    for rid in plan.affected:\n",
-      "replace": "    cited = _origin_evidence(store, plan.origin, reason)\n    for rid in ():\n",
+      "find": "    todo: InvalidationPlan | None = plan\n",
+      "replace": "    todo: InvalidationPlan | None = None\n",
       "rationale": "the plan is computed and never applied"
     },
     {
@@ -31,7 +31,7 @@
       "path": "agent_substrate/invalidation.py",
       "find": "        if state not in INVALIDATABLE:\n            skipped[root] = state.value\n",
       "replace": "        if False:\n            skipped[root] = state.value\n",
-      "rationale": "a REVOKED or REJECTED result is moved to STALE, an edge that does not exist, and the cascade stops"
+      "rationale": "the plan says that a REVOKED or REJECTED result is to be moved to STALE, by an edge that does not exist"
     },
     {
       "name": "SI5_the_origin_path_is_lost",
@@ -158,6 +158,20 @@
       "find": "                verified_by=judge)\n",
       "replace": "                verified_by=None)\n",
       "rationale": "AUD-331. a history in which an auditor promoted a result is refused by the store that wrote it"
+    },
+    {
+      "name": "SI25_a_task_s_invalidation_is_made_again_as_a_record_s",
+      "path": "agent_substrate/invalidation.py",
+      "find": "    now = (plan_invalidation(records, plan.origin) if plan.roots is None\n           else plan_from(records, plan.roots, origin=plan.origin))\n",
+      "replace": "    now = plan_invalidation(records, plan.origin)\n",
+      "rationale": "AUD-280: what came to rest on a withdrawn run meanwhile is left standing, because the run is no record"
+    },
+    {
+      "name": "SI26_the_plan_that_was_made_is_said_to_be_the_one_carried_out",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        plan = apply_plan(self.authority, plan, reason=reason, actor=actor)\n",
+      "replace": "        apply_plan(self.authority, plan, reason=reason, actor=actor)\n",
+      "rationale": "AUD-280: the invalidation says it moved a record that somebody had revoked, and says nothing of the ones it found later"
     }
   ]
 }

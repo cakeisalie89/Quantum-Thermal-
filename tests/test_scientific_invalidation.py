@@ -47,6 +47,7 @@ from agent_substrate.governed_model import (  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
     POLICY_ID, SUBMITTER_ID,
 )
+from agent_substrate.invalidation import plan_from  # noqa: E402
 from agent_substrate.tasks import TaskState, TaskTransitionError  # noqa: E402
 
 WS = "verification/stage10/_pytest_invalidation"
@@ -475,7 +476,8 @@ def test_bytes_another_task_still_produced_keep_what_was_remembered(world):
 def test_revoked_and_rejected_results_are_left_as_they_are(world):
     """No edge leads from REVOKED or REJECTED to STALE, so they are
     reported as reached and skipped -- never moved, never an error that
-    stops the rest of the cascade."""
+    stops the rest of the cascade. The plan says so before it is carried
+    out, where a move that was refused would be named the same way."""
     (a, chk) = world["a"]
     base = _copy("terminal")
     g = _open(base)
@@ -491,10 +493,12 @@ def test_revoked_and_rejected_results_are_left_as_they_are(world):
     g.authority.transition(record_id="rejected-1", dst=State.REJECTED,
                            actor=REVIEWER_ID, role=Role.VERIFIER,
                            evidence={"rejection_reason": reason})
+    kept = {a.record_id: "REVOKED", "rejected-1": "REJECTED"}
+    plan = plan_from(g.authority.all_records(), tuple(kept), origin="task:t")
+    assert plan.affected == () and plan.skipped == kept
     inv = _open(base).invalidate_task(a.governed.task_id, reason="r")
     assert inv.plan.affected == ()
-    assert inv.plan.skipped == {a.record_id: "REVOKED",
-                                "rejected-1": "REJECTED"}
+    assert inv.plan.skipped == kept
     assert _replayed(base, a.record_id, "rejected-1") == {
         a.record_id: State.REVOKED, "rejected-1": State.REJECTED}
 
@@ -604,6 +608,32 @@ def test_a_dependent_verified_again_meanwhile_is_settled(world):
     (inv,) = _open(base).settle()
     assert inv.plan.affected == (dep,)
     assert _replayed(base, a.record_id, dep) == both
+
+
+def test_what_came_to_rest_on_a_withdrawn_run_meanwhile_goes_with_it(world):
+    """AUD-280, where the origin is a task and not a record: its plan is made
+    again from the same results until it has nothing to add."""
+    (a, _) = world["a"]
+    base = _copy("meanwhile")
+    d1 = _dependent(base, a.record_id)
+    g = _open(base)
+    was, late = g.authority.transition, []
+
+    def transition(**kw):
+        if not late:
+            late.append(_dependent(base, a.record_id, rid="derived-late"))
+            _open(base).authority.transition(
+                record_id=d1, dst=State.REVOKED, actor="release-manager",
+                role=Role.PROMOTER, evidence={
+                    "revocation_reason": g.evidence.put(b"no longer held")})
+        return was(**kw)
+    g.authority.transition = transition
+    inv = g.invalidate_task(a.governed.task_id, reason="r")
+    assert inv.plan.affected == (a.record_id, *late)
+    assert inv.plan.skipped == {d1: "REVOKED"}
+    assert _replayed(base, a.record_id, d1, *late) == {
+        a.record_id: State.STALE, d1: State.REVOKED,
+        "derived-late": State.STALE}
 
 
 def test_an_interrupted_invalidation_is_settled(world):

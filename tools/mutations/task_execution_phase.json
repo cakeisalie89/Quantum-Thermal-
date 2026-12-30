@@ -113,8 +113,8 @@
     {
       "name": "EP16_a_run_ends_as_nothing_ends",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "    if p.get(\"outcome\") not in [o.value for o in Outcome]:\n",
-      "replace": "    if False:\n",
+      "find": "    if p.get(\"outcome\") not in [o.value for o in Outcome]:\n        return f\"ended as",
+      "replace": "    if False:\n        return f\"ended as",
       "rationale": "AUD-321. a run that ended in a word no run ends in is recorded"
     },
     {

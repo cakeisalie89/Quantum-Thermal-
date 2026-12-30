@@ -517,6 +517,41 @@
       "find": "tool_id=tool_id, paths=tuple(spec.writable_scope)))\n",
       "replace": "tool_id=tool_id, paths=()))\n",
       "rationale": "a tool writes a scope its capability does not cover"
+    },
+    {
+      "name": "X74_what_an_earlier_run_left_is_an_output_of_this_one",
+      "path": "agent_substrate/execution.py",
+      "find": "        if before.get(at) == _stamp(st):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-300: an attempt that wrote nothing is COMPLETED on the bytes of the one before it"
+    },
+    {
+      "name": "X75_a_file_is_the_one_it_was_by_its_length",
+      "path": "agent_substrate/execution.py",
+      "find": "    return (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)\n",
+      "replace": "    return (st.st_size,)\n",
+      "rationale": "AUD-300, the other way: a run that writes the same bytes again is said to have produced nothing"
+    },
+    {
+      "name": "X76_an_output_is_followed_through_a_link",
+      "path": "agent_substrate/execution.py",
+      "find": "        if real != root / at:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-300: a run that leaves a link to an older file is COMPLETED on that file's bytes"
+    },
+    {
+      "name": "X77_an_output_is_looked_up_as_its_path_is_spelled",
+      "path": "agent_substrate/execution.py",
+      "find": "        at = os.path.normpath(rel)\n",
+      "replace": "        at = rel\n",
+      "rationale": "AUD-300: a contract that spells the place another way than the inventory finds no file there from before"
+    },
+    {
+      "name": "X78_the_outputs_are_collected_without_what_was_there",
+      "path": "agent_substrate/execution.py",
+      "find": "            Path(cwd), tuple(collect), before_inventory)\n",
+      "replace": "            Path(cwd), tuple(collect), {})\n",
+      "rationale": "AUD-300: the inventory that was made before the run is not asked"
     }
   ]
 }
