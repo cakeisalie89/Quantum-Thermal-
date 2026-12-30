@@ -525,9 +525,12 @@ def _forgeries(log: EventLog):
     read = _last(log, "file.read")
     reexec = _last(log, "task.reexecution")
     sep = _last(log, "task.separate_verification")
+    # who sends a message is registered, on every replay (AUD-268)
+    who = _last(log, "agent.register").payload["identity"]["instance_id"]
     return [
-        ("agent.message", "p1", "t1",
-         {"message": _message(body_digest="the whole body")}),
+        ("agent.message", who, "t1",
+         {"message": _message(sender_instance=who,
+                              body_digest="the whole body")}),
         ("file.read", read.actor, read.target,
          {**read.payload, "capability_id": "cap-never"}),
         ("network.result", ACTOR, TASK,

@@ -152,6 +152,13 @@
       "find": "                if record_problems(rec.evidence, self.evidence.get, policy):\n",
       "replace": "                if record_problems(rec.evidence, self.evidence.get):\n",
       "rationale": "AUD-025 migration: a result admitted under admission/1 is never reused, refused for lacking what admission/2 asks"
+    },
+    {
+      "name": "GR25_a_promoted_result_is_not_asked_who_verified_it",
+      "path": "agent_substrate/governed_model.py",
+      "find": "                    before_seq=None, verified_by=basis.get(\"verified_by\")):\n                continue\n",
+      "replace": "                    before_seq=None):\n                continue\n",
+      "rationale": "AUD-331. a promoted result whose run was withdrawn is reused on one that the agent which verified it has made since"
     }
   ]
 }

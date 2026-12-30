@@ -214,6 +214,132 @@
       "find": "                if run is not None:\n                    found.append(\n                        f\"seq {s.seq}: a second execution record",
       "replace": "                if False:\n                    found.append(\n                        f\"seq {s.seq}: a second execution record",
       "rationale": "AUD-329. a run recorded twice in one attempt is explained as one"
+    },
+    {
+      "name": "EP31_a_verdict_is_any_verifiers",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    why = no_judge(parties, ev.actor, (task.executed_by,),\n                                   ev.seq)\n",
+      "replace": "                    why = no_part(parties, ev.actor, ROLE_VERIFIER,\n                                  ev.seq)\n",
+      "rationale": "AUD-331. an agent registered twice does a task as one party and gives it its verdict as another, and the replay takes both"
+    },
+    {
+      "name": "EP32_a_name_is_no_agents",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    return who if was is None or at is not None and was.since >= at \\\n",
+      "replace": "    return (who,) if was is None or at is not None and was.since >= at \\\n",
+      "rationale": "AUD-331. a judge that nobody registered, under the name of the agent whose run did the work, is another party"
+    },
+    {
+      "name": "EP33_whoever_has_left_acts_on",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if was.left is not None and at is not None and was.left < at:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-336. a party that has left submits, runs and verifies a task that the gate would not have begun"
+    },
+    {
+      "name": "EP34_what_a_party_is_registered_for_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if role is not None and role not in was.roles:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-336. a party that is registered as an auditor submits, runs and verifies a task"
+    },
+    {
+      "name": "EP35_whoever_submits_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                why = no_part(parties, ev.actor, PROPOSER, ev.seq)\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-336. a task is submitted by a party that had left"
+    },
+    {
+      "name": "EP36_whoever_moves_a_task_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    why = no_part(parties, ev.actor,\n                                  _TASK_REGISTRY_ROLES[req.role], ev.seq)\n",
+      "replace": "                    why = None\n",
+      "rationale": "AUD-336. a worker that had left takes a task up and completes it"
+    },
+    {
+      "name": "EP37_whoever_ran_it_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                why = no_part(parties, ev.actor, EXECUTOR, ev.seq)\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-336. a run is recorded by a worker that had left while it went on"
+    },
+    {
+      "name": "EP38_a_task_nobody_can_replay_is_created",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        self.log.append_decided(decide_create, judge=self._refuse_unreplayable)\n        task = self._judged.get(task_id)\n",
+      "replace": "        self.log.append_decided(decide_create)\n        task = self.projection().get(task_id)\n",
+      "rationale": "AUD-336. a submitter that leaves between the gate and the record writes one that the replay refuses, and with it every task of that history"
+    },
+    {
+      "name": "EP39_a_run_nobody_can_replay_is_recorded",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        self.log.append_decided(decide_execution,\n                                judge=self._refuse_unreplayable)\n",
+      "replace": "        self.log.append_decided(decide_execution)\n",
+      "rationale": "AUD-336. a worker that leaves while its tool runs writes a record that the replay refuses, and with it every task of that history"
+    },
+    {
+      "name": "EP40_a_move_is_judged_once_it_is_written",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        ev = self.log.append_decided(decide, judge=judge)\n",
+      "replace": "        ev = self.log.append_decided(decide)\n        judge(ev)\n",
+      "rationale": "AUD-336. a verifier that leaves while the tool runs writes a verdict that the replay refuses, and with it every task of that history"
+    },
+    {
+      "name": "EP41_who_a_party_is_is_lost_between_two_folds",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        parties: dict = dict(start.parties) if start is not None else {}\n",
+      "replace": "        parties: dict = {}\n",
+      "rationale": "AUD-331. the writer folds its record onto a projection that knows nobody, and writes what the replay refuses"
+    },
+    {
+      "name": "EP42_reader_a_verdict_is_any_verifiers",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                why = _judges_itself(known, ev.actor, (cur[\"executed_by\"],))\n",
+      "replace": "                why = _no_part(known, ev.actor, behind)\n",
+      "rationale": "AUD-331. the second reader takes a verdict that an agent gave on its own work under another name"
+    },
+    {
+      "name": "EP43_reader_whoever_submits_is_not_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            why = _no_part(known, ev.actor, \"PROPOSER\")\n",
+      "replace": "            why = None\n",
+      "rationale": "AUD-336. the second reader takes a task from a party that had left"
+    },
+    {
+      "name": "EP44_reader_whoever_moves_a_task_is_not_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                why = _no_part(known, ev.actor, behind)\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-336. the second reader has a task taken up and completed by a worker that had left"
+    },
+    {
+      "name": "EP45_reader_whoever_ran_it_is_not_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                why = _no_part(known, ev.actor, \"EXECUTOR\")\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-336. the second reader takes a run from a worker that had left"
+    },
+    {
+      "name": "EP46_the_auditor_asks_nothing_of_the_parties",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._party_gaps(task_id, steps)\n",
+      "replace": "        gaps += ()\n",
+      "rationale": "AUD-336. the explanation of a task that a party did after it had left is complete"
+    },
+    {
+      "name": "EP47_the_auditor_takes_two_runs_for_two_parties",
+      "path": "agent_substrate/audit.py",
+      "find": "                why = self._another_run(verified_by, executed_by, judged)\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-331. the explanation of a task that an agent verified for itself under another name is complete"
+    },
+    {
+      "name": "EP48_the_auditor_reads_the_directory_as_it_is_now",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev.seq >= at:\n                break\n            p = self._says(ev)\n            who, name",
+      "replace": "            p = self._says(ev)\n            who, name",
+      "rationale": "AUD-336. a party that left once its work was done is a gap in it"
     }
   ]
 }

@@ -35,8 +35,8 @@ library and checks seven levels:
 - the event log is one hash chain;
 - the history declares the key and role registries the package carries,
   and every record is signed by a key that registry holds for its actor;
-- every act the role registry governs was made by a party a grant names,
-  for that role, over that scope, at that position;
+- every act the role registry governs, the verdict among them, was made by
+  a party a grant names, for that role, over that scope, at that position;
 - the reported decisions are in that chain, by records that the producer's
   own ledgers take, and nothing since has withdrawn them or the run and the
   check they stand on;
@@ -47,7 +47,7 @@ library and checks seven levels:
 **What it does not establish.** It lists these on every run: physical
 validity (no real slab was observed), the registries' origin, the custody
 of the keys (every key is a TEST identity, whose secret anyone can derive
-from its name), the verdict's authority, the producer's toolchain, and
+from its name), the producer's toolchain, and
 more. The package's own `README.md` walks through
 the reproduction, including corrupting a file to watch the refusal.
 

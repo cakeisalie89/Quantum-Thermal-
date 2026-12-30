@@ -286,6 +286,9 @@ class AuditIndex:
         self.window: tuple | None = None
         self._by_target: dict = {}
         self._by_actor: dict = {}
+        #: what registers and retires a party
+        self._directory = [ev for ev in self.events if ev.action in (
+            "agent.register", "agent.retire")]
         for ev in self.events:
             self._by_target.setdefault(ev.target, []).append(ev)
             self._by_actor.setdefault(ev.actor, []).append(ev)
@@ -529,6 +532,7 @@ class AuditIndex:
                           transitions)
         gaps += self._execution_count_gaps(task_id, steps)
         gaps += self._execution_phase_gaps(task_id, steps)
+        gaps += self._party_gaps(task_id, steps)
         gaps += self._misread_gaps(ev for ev in events
                                    if ev.action not in _RECORD_ACTIONS)
         actors = tuple(sorted({s.actor for s in steps}))
@@ -640,6 +644,7 @@ class AuditIndex:
         if outcome == "VERIFIED":
             executed_by = None
             verified_by = None
+            judged = -1
             for s in steps:
                 if s.action == "task.execution" and verified_by is None:
                     # The durable statement of who ran the tool, made by the
@@ -668,7 +673,7 @@ class AuditIndex:
                                 "that renames one is choosing its own "
                                 "verifier")
                     elif s.detail.get("dst") == "VERIFIED":
-                        verified_by = s.actor
+                        verified_by, judged = s.actor, s.seq
             if executed_by is not None and executed_by == verified_by:
                 # Should be unreachable through the state machine. Checked
                 # anyway: this reads the LOG, so it catches a history written
@@ -677,7 +682,74 @@ class AuditIndex:
                     f"executor and verifier are both {executed_by!r}; the "
                     "state machine forbids this, so a log containing it was "
                     "not written through the gate")
+            elif verified_by is not None:
+                why = self._another_run(verified_by, executed_by, judged)
+                if why is not None:
+                    gaps.append(
+                        f"seq {judged}: verified by {verified_by!r}, {why}; "
+                        "the gate asks the directory for a verifier that is "
+                        "another agent")
         return tuple(gaps)
+
+    def _parties(self, at: int) -> dict:
+        """instance -> (the agent it is a run of, its roles, where it had
+        left or None), as the directory stood at ``at``."""
+        known: dict = {}
+        for ev in self._directory:
+            if ev.seq >= at:
+                break
+            p = self._says(ev)
+            who, name = p.get("identity"), str(p.get("instance_id"))
+            if ev.action == "agent.register" and isinstance(who, dict):
+                roles = who.get("roles")
+                known.setdefault(str(who.get("instance_id")), (
+                    str(who.get("agent_id")),
+                    roles if isinstance(roles, list) else [], None))
+            elif ev.action == "agent.retire" and name in known:
+                agent, roles, left = known[name]
+                known[name] = (agent, roles, ev.seq if left is None else left)
+        return known
+
+    def _no_part(self, who: str, role: str | None, at: int) -> str | None:
+        """Why the directory, as it stood at ``at``, has no part for ``who``
+        in ``role``, or None (AUD-336). A party nobody registered is taken
+        for itself; ``role`` is None for an act it has no role for."""
+        agent, roles, left = self._parties(at).get(who, (who, [role], None))
+        if left is not None:
+            return f"who had left at seq {left}"
+        if role is not None and role not in roles:
+            return f"who was registered in another role, not as {role}"
+        return None
+
+    def _another_run(self, judge: str, first, at: int) -> str | None:
+        """Why ``judge`` is no second party to the work of ``first``, as the
+        directory stood at ``at``, or None: a run of the same agent
+        (AUD-331)."""
+        known = self._parties(at)
+        agent = known.get(judge, (judge,))[0]
+        if known.get(first, (first,))[0] == agent:
+            return (f"a run of agent {agent!r}, as is {first!r}, whose work "
+                    "it is")
+        return None
+
+    def _party_gaps(self, task_id: str, steps: Sequence[Step]) -> tuple:
+        """What was done for the task by a party that had left, or that the
+        directory has registered for something else (AUD-336). The gate asks
+        it of whoever submits, runs and verifies."""
+        parts = {"SUBMITTER": "PROPOSER", "WORKER": "EXECUTOR",
+                 "VERIFIER": "VERIFIER"}
+        found = []
+        for s in steps:
+            part = {"task.create": "PROPOSER", "task.execution": "EXECUTOR",
+                    "task.transition": parts.get(str(s.detail.get("role")))
+                    }.get(s.action)
+            why = self._no_part(s.actor, part, s.seq) if part else None
+            if why is not None:
+                found.append(
+                    f"seq {s.seq}: {s.action} of {task_id} by {s.actor!r}, "
+                    f"{why}; the gate asks the directory for each party of a "
+                    "task before it begins")
+        return tuple(found)
 
     # ---- authority records ---------------------------------------------
     def records(self) -> tuple:
@@ -815,6 +887,8 @@ class AuditIndex:
         # before appending, so it CANNOT produce a discontinuity; one in the
         # log means the history was written around the store.
         expected = INITIAL.value if created else None
+        kind = next((s.detail.get("kind") for s in steps
+                     if s.action == ACT_RECORD_CREATE), None)
         cites: dict = {}
         for s in steps:
             brought = s.detail.get("evidence")
@@ -844,6 +918,16 @@ class AuditIndex:
                     f"performed {src} -> {dst}, which requires a distinct "
                     "actor (I4); the state machine forbids this, so a log "
                     "containing it was not written through the gate")
+            elif kind == "scientific_result" and dst in (
+                    State.VERIFIED.value, State.PROMOTED.value):
+                verdict = dst == State.VERIFIED.value
+                why = (self._no_part(s.actor, "VERIFIER" if verdict else None,
+                                     s.seq)
+                       or self._another_run(s.actor, proposer, s.seq))
+                if why is not None:
+                    gaps.append(
+                        f"seq {s.seq}: {src} -> {dst} by {s.actor!r}, {why}; "
+                        "the store takes neither from its proposer's agent")
             if dst == State.PROMOTED.value and not (
                     s.detail.get("policy_id")
                     or (s.detail.get("evidence") or {}).get("policy_id")):

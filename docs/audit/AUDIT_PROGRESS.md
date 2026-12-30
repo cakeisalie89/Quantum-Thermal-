@@ -15764,3 +15764,151 @@ in it are the ones it had.
   interpreted, which it says on every run (HISTORY_SEMANTICS).
 - That the rules are the producer's is held by tables compared with tables and
   by cases, not by a proof.
+
+### Stage 5, eighty-second pass: who counts as a party, and what a role registry governs (AUD-268, AUD-271, AUD-272, AUD-277, AUD-285, AUD-311, AUD-331, AUD-332 and AUD-336, and AUD-079 closed)
+
+The fifth part of the findings that were lost and are written again: eight P2,
+under the numbers they had, and AUD-079, which had been open since the
+seventeenth pass. AUD-336 is new, and was found while AUD-331 was written
+again. What is said here of the code before was measured again at f77a5f8.
+
+**Hosted CI.** At f77a5f8, the eighty-first pass's commit, 32 of the 44 check
+runs had ended by 04:08 UTC on 30 December. All of them passed. The others
+were still running, so Gate I is not met there yet.
+
+**AUD-268, fixed (P2).** An instance that had retired was refused a role and
+nothing else. It sent messages, raised questions for a person, registered
+agents and retired others. A second retirement moved the first, and it was
+active again for the time between. A party that has left does nothing more,
+and leaves once, in both readers.
+
+**AUD-277, fixed (P2).** A result is admitted on a check executed by none of
+its proposer, its decider and whoever ran the model, compared by the name of
+the instance. An agent registered twice ran the model as one and its check as
+the other. They are told apart by agent now, as the directory had registered
+them before the act that is judged.
+
+**AUD-331, fixed (P2).** The gate asks the directory for a verifier that is
+registered to be one, has not left, and is no run of the agent whose work it
+judges. Every replay compared two names. An agent registered twice gave the
+verdict on its own run, or on the result it had proposed, and so did whoever
+had run the model. The task ledger, the store, the second reader, the auditor
+and the standalone verifier took it. Each asks now what the directory held
+where the verdict was given. Of a promotion it is asked that its party is
+another agent than the proposer, and still here. And a promotion takes the
+place of no verdict. A result whose run was withdrawn stood on one made again
+by another run of the agent that had verified it; whoever gave the verdict is
+asked about now wherever the result is.
+
+**AUD-336, fixed (P2).** The gate asks the same directory for whoever submits
+a task and whoever runs it, once, before the run begins. No replay asked it of
+a record. A task that a party had submitted, run and verified after it had
+left, or that was registered as an auditor, stood VERIFIED in every reader.
+Each asks it where the record stands now, and the writer puts each record to
+the replay before it is written. A party that leaves while its tool runs
+writes nothing more, and leaves no history that nobody can read past.
+
+**AUD-311, fixed (P2).** The directory resolves conflicting claims under a
+declared rule. When every claim named one value it returned it as agreed
+before it asked for the rule, so one agent's claim agreed with itself, under
+every rule, a quorum of two among them. Where values differed a quorum counted
+instances, and two runs of one agent were two of it. The quorum is counted
+first now, and by agent.
+
+**AUD-332, fixed (P2).** The proof of a decision says whose run made the
+result's bundle, what let it run and which proposal it answered. It named the
+last run that had left the bundle before the result was proposed. A result
+whose run was withdrawn, and which was verified again on another party's, had
+a proof that said the withdrawn run made it, and the reader that checks proofs
+said that it holds. A run that was rejected, or a check that left the same
+bytes, was named as readily. A proof names a run of the model that stands
+where the decision does now.
+
+**AUD-271, fixed (P2).** Under a role registry each transition of a record
+asks for a role over its kind, and a dependency asked for nothing. A record
+that rests on one that does not stand is not canonical, and a dependency is
+never taken away, so a principal holding no role took any promoted record out
+of the canonical set for good. It is the proposer's to say until a verifier
+takes the claim up, and then a verifier's or a promoter's. The standalone
+verifier refuses a history that holds one, as it does every governed act whose
+rule it does not restate.
+
+**AUD-272, fixed (P2).** A history names whose policies may promote on it,
+once. Whoever wrote that record first said so, for itself if it liked. It
+takes POLICY_OWNER over every policy now, in both readers and in the
+standalone verifier.
+
+**AUD-285, fixed (P2).** The research ledger refused a hypothesis from the
+agent that proposed it, and asked nobody who wrote an observation, a step or a
+status. An agent of an objective could withdraw another's hypothesis, spend
+its steps, end it, or open it again while it waited for a person. No agent
+that works on an objective records any of that now. Under a registry it takes
+EXECUTOR over the objective, or for a status being its owner, and that a
+blocked objective is open again is its owner's to say.
+
+**AUD-079, closed (P2).** Under a role registry no grant stood behind an
+inference reservation, and whoever reserves answers for the model. It takes
+EXECUTOR over the budget it spends now, a scope of its own, in both readers
+and in the standalone verifier. It had been scheduled with AUD-075's scheme,
+and did not need it. One finding is left that is fixable here and open,
+AUD-040.
+
+**Before the tests.** The fifteen test files that this pass changes were run,
+as it ends with them, on the code as it stood at f77a5f8, on 30 December from
+02:32 to 02:34 UTC, and 317 of their 1,376 tests failed. For 170 of them the
+reason was a parameter that this pass adds: a role registry for the inference
+gateway or the research ledger, or who verified the task that a thing came of.
+The three files that hold them were run there again until 02:41, with the
+parameter taken and not used, and 130 of the 170 passed. Of the 187 that are
+left, 65 ask for something that was not there, for most of them a scope over a
+question or a budget. The other 122 say what the code did. The verifier passed
+34 forged histories, refused three for something else than what is wrong in
+them, and refused a true one, a result that was verified again on a run made
+since. The others are of the second reader (21), the research ledger (18), the
+task ledger (16), the directory (12), the store under a role registry (10),
+and the governed model with its store (7).
+
+**Mutations.** Of the specifications, 25 were run whole here, for this pass
+changes their entries or their tests, and of 34 others the 178 entries that
+mutate a function it changes: 1,395 mutations. Some were asked with the whole
+suites of their specification. Each of the others was asked with the test that
+had killed it before, by itself: that test passes with a comment added to the
+file, and fails under the mutant. What its own test did not kill was asked
+with the whole suites. Two survived at first, and in both another rule had
+refused the forged case before the one in question. VA248 is of a task that is
+moved in its submitter's name, and the forger was a party registered for
+something else. RS4 is of an agent that records its own hypothesis, and its
+test looked for words that two refusals share. Both tests were corrected. Each
+of the mutations is killed.
+
+**The package was built again.** The packaged history is read under a registry
+that names who records what became of its question, so its registry holds that
+grant now. The verifier is version 4, and says no longer that the authority of
+the verdict is not established: it is a governed act, and its rule is
+restated. The numbers in the package are the ones it had.
+
+**A registry made before this pass.** It names no budget and no objective.
+Under it no inference is reserved, no objective is recorded, and no policy
+authority is named by anybody but an owner of every policy, until its owner
+adds the grants. No production registry exists.
+
+**What is not established.**
+
+- Forty-five of the sixty-eight are not in this commit. None of them is P1.
+- Two agents, or two keys, may be one person's. Nothing in a log says so.
+- Parties are told apart by agent where a task gets its verdict, where a
+  scientific result is checked, verified or promoted, and where what became of
+  a research objective is recorded. For any other record names are compared.
+- Without a role registry a name is only a name. Anybody may add a dependency,
+  name the policy authorities, spend a budget, or register a second agent.
+- The directory has no role for a promoter, so what a promoter is registered
+  to do is not asked.
+- Under a role registry anybody may be the first to say who a granted party
+  is, that it has left, or where a secret comes from. The party, or the true
+  source, is refused from then on. It was found while this pass was checked,
+  and its repair is to follow the lost findings.
+- Under a role registry nobody asks whether whoever runs or records an undo
+  holds a role over the tool that undoes it. That repair is to follow, too.
+- The explanation of a sound promotion names a hole in it: it asks the
+  promotion for the report that the verdict had brought. The repair is to
+  follow, too.

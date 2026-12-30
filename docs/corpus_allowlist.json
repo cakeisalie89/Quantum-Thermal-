@@ -2,11 +2,11 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "d8f8af23f77127062d115cbe7e7bf60599c39d4fbdbd2dcdea431633ff1dff4f",
+  "entries_digest": "3063defc8a27e9e6b0a99c4f334d2350e3992ebe596f74147dbe5b92a1c44076",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
-      "sha256": "41c3cdc504e44ecc2598a617db26358779aaf0abea954b39d3b83f4bffb03078"
+      "sha256": "f2fe1ac6d328abcbeb0b85a12aa1ae18f6b11e40251932734bb2b7c447e40627"
     },
     {
       "path": "ARCHITECTURE.md",
@@ -50,7 +50,7 @@
     },
     {
       "path": "REPRODUCE.md",
-      "sha256": "b36a1d137c885c884309ed8da4760ab56aae1562ec31a8cf01e0c78697475f15"
+      "sha256": "76759e6ddd6ea0b42813ccec399864f59e0cc3002e04da1ff57fd2d26e840bdf"
     },
     {
       "path": "RO_CRATE_PROFILE.md",
@@ -94,15 +94,15 @@
     },
     {
       "path": "docs/assurance/package/slab-mid-plane/README.md",
-      "sha256": "c5cdb172e42794bbd0c1e07bb53f8cf9ff76a106fac2e8c1310441653948aaee"
+      "sha256": "78f503ca662a24102f256711e62b54d5a43b039f460efda967f1a431d0a8cf23"
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "f0acfac76f85202110ee0bbfd5a8701d0b9f45152d2ca7d5887185a4fb09987b"
+      "sha256": "be4b6d3492dd4259b0621fef7cbee0bb15a9fe2cacc8681faee1edb37dfceffc"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "447d133e4868c581655c53e15459acf012a8b5cba15ca7fba6ffb041fae7366b"
+      "sha256": "2c6c967a40852245b1397b07ca433c0a92fa11274d31a407d743588580253491"
     },
     {
       "path": "docs/formal/README.md",

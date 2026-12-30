@@ -92,8 +92,10 @@ from typing import Callable, TypeGuard
 
 from . import actions
 from . import freshness as F
+from .agents import ACT_AGENT_REGISTER
 from .canonical import digest, digest_bytes, is_digest, json_object
 from .events import DecidedWriter, judged_at, projection_load
+from .roles import EXECUTOR, RoleRefused
 from .store import AuthorityStore, StoreError
 
 ACT_OBJECTIVE = "research.objective"
@@ -422,11 +424,16 @@ class ResearchLedger(DecidedWriter):
     ``evidence``, when given, is the store result bundles are read from; an
     observation's values are re-read from it on replay as well as when they
     are recorded. Without it, replay checks everything but the values.
+
+    ``roles``, when given, says who may record what became of an objective
+    (:meth:`_require_recorder`). A GOVERNED history's registry is enforced
+    whether or not the caller passes it.
     """
 
     def __init__(self, log, *, actor: str = CONTROLLER_ID, evidence=None,
-                 clock: Callable = time.time):
+                 clock: Callable = time.time, roles=None):
         self.log = log
+        self.roles = roles
         self.actor = _id(actor, "controller actor")
         self.evidence = evidence
         self.clock = clock
@@ -443,7 +450,13 @@ class ResearchLedger(DecidedWriter):
         #: it. Judged by the store's rules, not restated: what it refuses is
         #: refused here, and the history with it.
         self._sci: dict = {}
-        self._store = AuthorityStore(self.log, evidence=self.evidence)
+        self._store = AuthorityStore(self.log, evidence=self.evidence,
+                                     roles=self.roles)
+        #: instance -> the agent it is a run of, as the directory was first
+        #: told, and objective_id -> who works on it: its assignees, and
+        #: whoever proposed a hypothesis for it (AUD-285)
+        self._agent_of: dict = {}
+        self._workers: dict = {}
         #: proposal_id -> (agent_id, kind), from the ingress's receipts
         self._proposals: dict = {}
         #: objective_id -> {step: record}
@@ -519,6 +532,12 @@ class ResearchLedger(DecidedWriter):
             self._proposals.setdefault(ev.target, (env.get("agent_id"),
                                                    env.get("kind")))
             return False
+        if a == ACT_AGENT_REGISTER:
+            who = p.get("identity")
+            if isinstance(who, dict):
+                self._agent_of.setdefault(str(who.get("instance_id")),
+                                          str(who.get("agent_id")))
+            return False
         if a == ACT_OBJECTIVE:
             self._apply_objective(ev, p)
         elif a == ACT_HYPOTHESIS:
@@ -583,6 +602,45 @@ class ResearchLedger(DecidedWriter):
                                     f"{b['parent_id']!r}, which is no "
                                     "objective")
         self._new(ev, oid, "objective", b, "OPEN", commit)
+        if commit:
+            self._workers[oid] = set(b.get("assignees") or ())
+
+    def _require_recorder(self, ev, oid: str, *, status: str = "",
+                          by: str | None = None) -> None:
+        """Whoever may not record what became of objective ``oid``, refused:
+        the ``status`` it gives something of it, where it gives one, or the
+        hypothesis that ``by`` proposed.
+
+        A hypothesis was refused from the agent that proposed it, and of
+        nothing else was it asked who wrote it: an agent of the objective
+        withdrew another's hypothesis, spent its steps, ended it, or opened
+        it again while it waited for a person (AUD-285). No agent that works
+        on it records any of that, nor does another run of one (AUD-277).
+        Under a role registry it takes EXECUTOR over the objective or, for a
+        status, being its owner. That a blocked objective is open again is
+        its owner's to say."""
+        owner = self._recs[oid].body["owner"]
+        if status == "OPEN" and ev.actor != owner:
+            raise ResearchError(
+                f"seq {ev.seq}: {ev.actor!r} opens {oid!r} again; it waits "
+                f"for a person, and that it need not is its owner's "
+                f"({owner!r}) to say")
+        me = self._agent_of.get(ev.actor, ev.actor)
+        if me in {self._agent_of.get(who, who) for who in
+                  self._workers[oid] | {by}}:
+            raise ResearchError(
+                f"seq {ev.seq}: {ev.actor!r} works on {oid!r} and records "
+                "what became of it; an agent proposes, the controller "
+                "records")
+        view = self._store._role_view
+        if view is None or (status and ev.actor == owner):
+            return
+        try:
+            view.require(ev.actor, EXECUTOR, f"objective:{oid}", ev.seq)
+        except RoleRefused as exc:
+            raise ResearchError(
+                f"seq {ev.seq}: {ev.actor!r} records what became of {oid!r}: "
+                f"{exc}. Presence in the log is not authority") from exc
 
     def current(self, rid: str) -> bool:
         r = self._recs.get(rid)
@@ -624,7 +682,10 @@ class ResearchLedger(DecidedWriter):
             raise ResearchError(f"seq {ev.seq}: {ev.actor!r} recorded its own"
                                 " hypothesis; an agent proposes, the "
                                 "controller records")
+        self._require_recorder(ev, b["objective_id"], by=b["proposed_by"])
         self._new(ev, hid, "hypothesis", b, "OPEN", commit)
+        if commit:
+            self._workers[b["objective_id"]].add(b["proposed_by"])
 
     def _apply_observation(self, ev, p: dict, commit: bool = True) -> None:
         raw = p.get("observation")
@@ -665,6 +726,7 @@ class ResearchLedger(DecidedWriter):
                 raise ResearchError(f"seq {ev.seq}: {oid!r} reports values "
                                     "or a time its bundle does not hold")
         _key(b["model_id"], "observation.model_id")
+        self._require_recorder(ev, b["objective_id"])
         self._new(ev, oid, "observation", b, "CURRENT", commit)
         if commit:
             self._observed_at[oid] = observed
@@ -850,8 +912,8 @@ class ResearchLedger(DecidedWriter):
         return any(not self.current(d) for d in deps)
 
     def _apply_status(self, ev, p: dict, commit: bool = True) -> None:
-        rid, status = p.get("target_id"), p.get("status")
-        rec = self._recs.get(_key(rid, "target_id"))
+        rid, status = _key(p.get("target_id"), "target_id"), p.get("status")
+        rec = self._recs.get(rid)
         if rec is None:
             raise ResearchError(f"seq {ev.seq}: a status for {rid!r}, which "
                                 "is not recorded")
@@ -865,6 +927,8 @@ class ResearchLedger(DecidedWriter):
                                    judged_at(self._latest_wall, ev.wall_time))
         if why:
             raise ResearchError(f"seq {ev.seq}: {rid!r}: {why}")
+        self._require_recorder(ev, rid if rec.kind == "objective"
+                               else rec.body["objective_id"], status=status)
         if not commit:
             return
         rec.history.append((ev.seq, rec.status))
@@ -886,6 +950,7 @@ class ResearchLedger(DecidedWriter):
         if n > obj.body["limits"]["max_steps"]:
             raise ResearchError(f"seq {ev.seq}: step {n} is past the "
                                 "objective's limit")
+        self._require_recorder(ev, b["objective_id"])
         if commit:
             self._steps.setdefault(b["objective_id"], {})[n] = b
 

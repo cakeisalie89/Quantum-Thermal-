@@ -49,7 +49,6 @@ not origin.
 - MODEL_IMPLEMENTATION: that the code at the stated implementation digests computed the bundle and made its check: re-running either needs the producer's source.
 - ROOT_ORIGIN: that the key and role registries are the ones the producer's deployment holds: the history's first record pins their digests, so they are the history's own, and a history and registries assembled together pass. Supply --expect-package-digest or --expect-head, obtained independently of the package.
 - KEY_CUSTODY: that each record was signed by the party it names: every key in the registry is a TEST identity, whose secret anyone can derive from its name, so the signatures show that the protocol was followed, not who acted. No production key is provisioned (an owner decision).
-- VERDICT_AUTHORITY: that the party that concluded the hypothesis was entitled to: a research conclusion is not an act the role registry governs.
 - FORMAL_PROOF: any machine-checked proof: the package carries none.
 - PHYSICAL_VALIDITY: that the equations describe any real slab: no temperature of one was observed.
 - INPUT_DISTRIBUTIONS: that the declared input spreads are right: they are declared, not measured.

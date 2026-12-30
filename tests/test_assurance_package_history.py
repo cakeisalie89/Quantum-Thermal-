@@ -1,5 +1,6 @@
 """What a package says of its history, held to the history (AUD-308, AUD-313,
-AUD-314 and AUD-330): the DECISION level of tools/verify_assurance.py.
+AUD-314 and AUD-330), and to who each party of it was (AUD-277, AUD-331 and
+AUD-336): the DECISION level of tools/verify_assurance.py.
 
 Each case is a consistent forgery of the committed package: one thing in the
 history, or in what the record and the producer's proofs say of it, is
@@ -153,6 +154,7 @@ def _as_precise_as_the_producer(s):
 RUN, CHECK = "model.thermal.slab_transient.run", "model.independent_check"
 RESEARCHER, REVIEWER = "ai-researcher", "model-result-reviewer"
 RUNNER, CHECKER = "stage10-worker", "model-check-worker"
+SUBMITTER, TASK_JUDGE = "stage10-submitter", "stage10-verifier"
 
 
 def _result(s) -> dict:
@@ -169,13 +171,58 @@ def _of_task(s, tool, action="task.transition", dst=None) -> dict:
                 if dst in (None, e["payload"].get("dst")))
 
 
+def _identity(name, agent, *roles) -> dict:
+    """The directory's record of ``name``, a run of ``agent``."""
+    return {"identity": {
+        "agent_id": agent, "instance_id": name, "kind": "AGENT",
+        "registered_by": "system", "registered_seq": -1, "retired_seq": -1,
+        "roles": sorted(roles)}}
+
+
+def _known(s, name, agent=None, *roles):
+    """``name`` registered at the head, and its key at genesis."""
+    from agent_substrate import principals as P
+    keys, who = s["key_registry"]["keys"], P.test_identity(name)
+    keys.append({**keys[0], "principal": name, "key_id": who.key_id,
+                 "public": who.public.hex()})
+    keys.sort(key=lambda k: k["key_id"])
+    _append(s, "agent.register", name, "system", _identity(
+        name, agent or name, *(roles or ("EXECUTOR",))))
+
+
+def _told_before(e, action, name, payload):
+    """A record of the directory's before ``e(s)``, in the place of the last
+    one before it that no level of the verifier reads."""
+    def edit(s):
+        next(x for x in reversed(s["events"][:e(s)["seq"]]) if x["action"] in (
+            "memory.write", "scheduler.enqueue", "scheduler.transition",
+            "policy.decision", "file.read")).update(
+                action=action, target=name, actor="system", payload=payload)
+    return edit
+
+
+def _left_before(name, e):
+    return _told_before(e, "agent.retire", name,
+                        {"instance_id": name, "reason": "gone"})
+
+
+def _registered(name, **otherwise):
+    """The directory's record of ``name`` saying ``otherwise``."""
+    return lambda s: _events_of(s, "agent.register", name)[0]["payload"][
+        "identity"].update(otherwise)
+
+
 def _work_on_the_result(s, who):
-    """``who`` granted every part in a record or a task, so that only the
-    rules beside the registry's can refuse what it does."""
+    """``who`` granted every part in a record or a task, and registered for
+    each where it is registered at all, so that only the rules beside those
+    can refuse what it does."""
     for role in ("VERIFIER", "PROMOTER"):
         _grant(s, who, role, "kind:scientific_result")
     for role in ("EXECUTOR", "VERIFIER"):
         _grant(s, who, role, "tool:*")
+    for e in _events_of(s, "agent.register", who):
+        e["payload"]["identity"]["roles"] = ["EXECUTOR", "PROPOSER",
+                                             "VERIFIER"]
 
 
 def _by(tool, who):
@@ -208,7 +255,10 @@ def _withdraw(s, tool):
 
 def _made_again(s, tool, who):
     """The task of ``tool`` done once more at the head, under another id and
-    by ``who``: every record of the first again, and the same bytes."""
+    by ``who``, whom the directory is told of first: every record of the
+    first again, and the same bytes."""
+    if not _events_of(s, "agent.register", who):
+        _known(s, who)
     was, tid = _task(s, tool), f"task-again-{who}"
     ran = _of_task(s, tool, "task.execution")["actor"]
     if who != ran:
@@ -306,6 +356,24 @@ def _verified_again(s, *before, stale=({"invalidated_by": "a" * 64},)):
     p["head"] = {"seq": was["seq"], "hash": was["hash"]}
 
 
+def _on_a_run_made_since(named=True):
+    """The run withdrawn once the result was proposed on it, and made again;
+    and the result verified again on that. ``named``: the producer's proof
+    says so, and not that the run which was withdrawn made it (AUD-332)."""
+    def edit(s):
+        _withdraw(s, RUN)
+        _made_again(s, RUN, "another-worker")
+        _verified_again(s, "1" * 64)
+        if named:
+            tid = "task-again-another-worker"
+            s["json"]["decision_proof_verified"]["execution"] = {
+                "task_id": tid, "executor": "another-worker",
+                "task_verifier": TASK_JUDGE, "capabilities": [],
+                "captured_seq": _events_of(s, "task.evidence", tid)[0]["seq"],
+                "proposal": None}
+    return edit
+
+
 def _picked_up_by(who):
     def edit(s):
         (e,) = [e for e in _events_of(s, "record.transition")
@@ -340,10 +408,11 @@ def _put_to(*agents):
 
 def _named_too(kind, name):
     """Something else of the ledger recorded at the head under ``name``."""
-    return lambda s: _append(s, f"research.{kind}", name,
-                             "research-controller", {
-                                 kind: {f"{kind}_id": name,
-                                        "objective_id": "another"}})
+    def edit(s):
+        _append(s, f"research.{kind}", name, "research-controller", {
+            kind: {f"{kind}_id": name, "objective_id": "another"}})
+        _grant(s, "research-controller", "EXECUTOR", "objective:another")
+    return edit
 
 
 def _fresh_for(objective):
@@ -448,6 +517,54 @@ def _observed_before_it_stood(s):
     p["head"] = {"seq": i, "hash": was[i]}
 
 
+def _of_the_question(what):
+    """The record of the ledger that ``what`` names, of the package's
+    question."""
+    action, _, target = what.partition(" ")
+    return lambda s: _events_of(s, f"research.{action}", target or None)[0]
+
+
+def _said_instead(what, who):
+    """That record by ``who``, whom the registry lets record what became of
+    any question, as the package's record and proof name whoever decided."""
+    def edit(s):
+        e = _of_the_question(what)(s)
+        e["actor"] = who
+        _grant(s, who, "EXECUTOR", "objective:*")
+        for d in s["record"]["authorization"]["decisions"]:
+            if d["seq"] == e["seq"]:
+                d["actor"] = who
+                s["json"]["decision_proof_supported"]["decision"][
+                    "actor"] = who
+    return edit
+
+
+def _proposed_too(who, objective="slab-q"):
+    """Another hypothesis at the head, by ``who``, for ``objective``."""
+    def edit(s):
+        h = json.loads(json.dumps(_hypothesis(s)["payload"]["hypothesis"]))
+        h.update(hypothesis_id="h2", proposed_by=who, objective_id=objective)
+        _append(s, "research.hypothesis", "h2", "research-controller",
+                {"hypothesis": h})
+        _grant(s, "research-controller", "EXECUTOR", "objective:*")
+        _grant(s, who, "EXECUTOR", "objective:*")
+    return edit
+
+
+def _withdrew_it(who):
+    """The other hypothesis retracted at the head by ``who``."""
+    return lambda s: _append(s, "research.status", "h2", who, {
+        "target_id": "h2", "status": "RETRACTED", "basis": [],
+        "reason": "so"})
+
+
+def _stepped(who):
+    """One more step of the question recorded at the head by ``who``."""
+    return lambda s: _append(s, "research.step", "slab-q", who, {"step": {
+        "objective_id": "slab-q", "step": 4, "proposal_id": None,
+        "act": "INFER", "outcome": "OK", "detail": ""}})
+
+
 def _recorded_by(tool, action, who):
     def edit(s):
         _of_task(s, tool, action)["actor"] = who
@@ -511,6 +628,7 @@ def _under_another_name(edit, name="another"):
 NO_RUN = "a governed run made the bundle"
 FILED = "filed under the name it speaks of"
 APART = "and stand at the head of the history"
+OTHERS = "of other agents than proposed it"
 MOVES = "each of its moves is one its lifecycle has"
 
 
@@ -528,7 +646,7 @@ def _made_again_with(*put):
     def edit(s):
         _withdraw(s, RUN)
         had = len(s["events"])
-        _made_again(s, RUN, "ai-colleague")
+        _made_again(s, RUN, "another-worker")
         made = s["events"][had:]
         del s["events"][had:], s["original"]["hashes"][had:]
         ran, swept = (next(e for e in made if e["action"] == a)
@@ -617,9 +735,72 @@ A_SECOND_ATTEMPT = (_moved("EXECUTING", "QUEUED", "SYSTEM", "system"),
                     _moved("QUEUED", "LEASED", "WORKER"),
                     _moved("LEASED", "EXECUTING", "WORKER"))
 LEFT_ELSE = {"output_digests": {"bundle": "0" * 64}}
+WORKS = "nothing that became of the question was recorded by an agent"
+
+
 DECISION_CASES = [
-    ("self-verified", _self_verified_granted,
-     "not the one that proposed it"),
+    ("self-verified", _self_verified_granted, OTHERS),
+    # by who each was, as the directory had it then (AUD-277, AUD-331)
+    ("verified by another run of its proposer's agent", _registered(
+        REVIEWER, agent_id=RESEARCHER), OTHERS),
+    ("verified by a party registered for something else", _registered(
+        REVIEWER, roles=["AUDITOR"]), OTHERS),
+    ("verified by a party whose roles are no list", _registered(
+        REVIEWER, roles="VERIFIER"), OTHERS),
+    ("verified by a party that had left", _left_before(
+        REVIEWER, lambda s: s["events"][_decision(s, "verified")["seq"]]),
+     OTHERS),
+    ("verified by a party that is registered again since", _edits(
+        _registered(REVIEWER, agent_id=RESEARCHER), _told_before(
+            lambda s: s["events"][_decision(s, "verified")["seq"]],
+            "agent.register", REVIEWER,
+            _identity(REVIEWER, REVIEWER, "VERIFIER"))), OTHERS),
+    ("promoted by another run of its proposer's agent", _edits(
+        lambda s: _known(s, "another-promoter", RESEARCHER, "AUDITOR"),
+        lambda s: _promoted(s, "another-promoter")), OTHERS),
+    ("promoted by a party that had left", _edits(
+        lambda s: _known(s, "another-promoter"),
+        lambda s: _append(s, "agent.retire", "another-promoter", "system", {
+            "instance_id": "another-promoter", "reason": "gone"}),
+        lambda s: _promoted(s, "another-promoter")), OTHERS),
+    ("run by another run of who verified it", _registered(
+        RUNNER, agent_id=REVIEWER), APART),
+    ("checked by another run of who ran it", _registered(
+        CHECKER, agent_id=RUNNER), APART),
+    ("checked by another run of who proposed it", _registered(
+        CHECKER, agent_id=RESEARCHER), APART),
+    ("checked by another run of who verified it", _registered(
+        CHECKER, agent_id=REVIEWER), APART),
+    ("checked by a run of an agent that who ran it was, then", _edits(
+        _registered(CHECKER, agent_id=RUNNER),
+        lambda s: _events_of(s, "agent.register", RUNNER)[0].update(
+            target="nobody", payload=_identity("nobody", "nobody")),
+        lambda s: _append(s, "agent.register", RUNNER, "system", _identity(
+            RUNNER, "another", "EXECUTOR"))), APART),
+    ("promoted by another run of who checked it", _edits(
+        lambda s: _known(s, "another-promoter", CHECKER, "AUDITOR"),
+        lambda s: _promoted(s, "another-promoter")), APART),
+    ("run by who verified it as well, before it was verified", _edits(
+        _by(RUN, REVIEWER), _registered(REVIEWER, agent_id=REVIEWER)), APART),
+    # and the parties of each task (AUD-331, AUD-336)
+    ("a task that another run of its worker verified", _registered(
+        TASK_JUDGE, agent_id=RUNNER), NO_RUN),
+    ("a task of a submitter that had left", _edits(
+        _left_before(RESEARCHER, lambda s: _of_task(s, RUN, "task.create")),
+        lambda s: _of_task(s, RUN, dst="VALIDATED").update(
+            actor="scheduler"),
+        _set(lambda s: _of_task(s, RUN, dst="VALIDATED"), role="SCHEDULER")),
+     NO_RUN),
+    ("a task of a submitter registered for something else", _registered(
+        SUBMITTER, roles=["AUDITOR"]), NO_RUN),
+    ("a run by a worker that had left", _left_before(
+        RUNNER, lambda s: _of_task(s, RUN, dst="LEASED")), NO_RUN),
+    ("a run by a worker registered for something else", _registered(
+        RUNNER, roles=["AUDITOR"]), NO_RUN),
+    ("a task that a verifier which had left verified", _left_before(
+        TASK_JUDGE, lambda s: _of_task(s, RUN, dst="VERIFIED")), NO_RUN),
+    ("a task that a party registered for something else verified",
+     _registered(TASK_JUDGE, roles=["AUDITOR"]), NO_RUN),
     ("withdrawn", _withdrawn, "the result still stands"),
     ("retracted", _retracted, "the verdict still stands"),
     ("moved point", _moved_point, "answered the point the question asked"),
@@ -685,7 +866,7 @@ DECISION_CASES = [
     ("a digest added at its pick-up", _set(
         _pick_up, evidence={"seen": "0" * 64}), MOVES),
     ("promoted under no policy", lambda s: _promoted(s, note="fine"), MOVES),
-    ("promoted by its proposer", lambda s: _promoted(s, RESEARCHER), MOVES),
+    ("promoted by its proposer", lambda s: _promoted(s, RESEARCHER), OTHERS),
     ("promoted under a policy that nobody published", lambda s: _promoted(
         s, policy_id="another"), MOVES),
     ("promoted by a record of a policy that nobody published",
@@ -724,6 +905,23 @@ DECISION_CASES = [
      "rests on an observation of this result"),
     ("a hypothesis of a party it was not put to", _put_to("ai-colleague"),
      "by a party that the question was put to"),
+    # what became of it, by none that works on it (AUD-285)
+    *((f"a {what} by an agent it was put to", _edits(
+        _put_to(RESEARCHER, "ai-colleague"),
+        _said_instead(what, "ai-colleague")), WORKS) for what in (
+            "hypothesis", "step", "observation", "status h1",
+            "status slab-q")),
+    *((f"a {what} by the agent of its hypothesis", _said_instead(
+        what, RESEARCHER), WORKS) for what in (
+            "step", "observation", "status h1", "status slab-q")),
+    *((f"a {what} by another run of its proposer", _edits(
+        _registered("ai-colleague", agent_id=RESEARCHER),
+        _said_instead(what, "ai-colleague")), WORKS) for what in (
+            "hypothesis", "status h1")),
+    ("a step by the agent of another hypothesis", _edits(
+        _proposed_too("ai-colleague"), _stepped("ai-colleague")), WORKS),
+    ("another hypothesis withdrawn by its proposer", _edits(
+        _proposed_too("ai-colleague"), _withdrew_it("ai-colleague")), WORKS),
     ("a question whose evidence ages", _fresh_for("slab-q"),
      "no rule is set for how long"),
     ("concluded before it was decided", _concluded_first,
@@ -735,11 +933,12 @@ DECISION_CASES = [
         _hypothesis(s)[k] for k in ("action", "target", "actor",
                                     "payload"))),
      "the hypothesis is in the history once"),
-    ("a hypothesis of another question", lambda s: _hypothesis(s)[
+    ("a hypothesis of another question", _edits(lambda s: _hypothesis(s)[
         "payload"]["hypothesis"].update(objective_id="another"),
+        _said_instead("hypothesis", "research-controller")),
      "the hypothesis is in the history once"),
-    ("a hypothesis its proposer recorded", lambda s: _hypothesis(s).update(
-        actor=RESEARCHER), "recorded by another than its proposer"),
+    ("a hypothesis its proposer recorded", _said_instead(
+        "hypothesis", RESEARCHER), "recorded by another than its proposer"),
     ("the question's conclusion withdrawn", _said_of("slab-q", "STALE"),
      "nothing is recorded of the question since"),
     ("verified before it was proposed", _verified_before_it_was_proposed,
@@ -788,6 +987,9 @@ DECISION_CASES = [
         CHECK, who="somebody-else"), NO_RUN),
     ("its run withdrawn under another name", _under_another_name(
         lambda s: _withdraw(s, RUN)), FILED),
+    ("the party that ran it left under another name", _under_another_name(
+        lambda s: _append(s, "agent.retire", RUNNER, "system", {
+            "instance_id": RUNNER, "reason": "gone"})), FILED),
     ("its verdict withdrawn under another name", _under_another_name(
         _said_of("h1", "STALE")), FILED),
     ("the result withdrawn under another name", _under_another_name(
@@ -812,9 +1014,11 @@ DECISION_CASES = [
         lambda s: _of_task(s, RUN, dst="EXECUTING"), role="SCHEDULER"),
      NO_RUN),
     ("a run that left no field", _without_the_field, NO_RUN),
+    # by one that is registered to submit, and did not submit this
     ("a task moved in its submitter's name", _edits(
-        lambda s: _of_task(s, RUN, dst="VALIDATED").update(actor=CHECKER),
-        lambda s: _grant(s, CHECKER, "PROPOSER", "tool:*")), NO_RUN),
+        lambda s: _of_task(s, RUN, dst="VALIDATED").update(
+            actor="ai-colleague"),
+        lambda s: _grant(s, "ai-colleague", "PROPOSER", "tool:*")), NO_RUN),
     ("a verification that names another as who ran it", _set(
         lambda s: _of_task(s, RUN, dst="VERIFIED"), executed_by="owner"),
      NO_RUN),
@@ -838,7 +1042,7 @@ DECISION_CASES = [
      _once_more(CHECK, RUNNER), APART),
     ("checked by the party that ran it, and since by another", _edits(
         _by(CHECK, RUNNER),
-        lambda s: _made_again(s, CHECK, "ai-colleague")), APART),
+        lambda s: _made_again(s, CHECK, "another-worker")), APART),
     ("a run whose first attempt had left the bundle", _made_again_with(
         *A_SECOND_ATTEMPT, _ran(**LEFT_ELSE)), APART),
     ("a run whose first attempt's bundle was swept again", _made_again_with(
@@ -855,8 +1059,14 @@ DECISION_CASES = [
      _once_more(RUN, CHECKER), APART),
     ("its run withdrawn, and made again by who verified the result",
      _once_more(RUN, REVIEWER), APART),
+    ("its run withdrawn, and made again by another run of who verified the "
+     "result", _edits(lambda s: _known(s, "another-worker", REVIEWER),
+                      _once_more(RUN, "another-worker")), APART),
+    ("its run made again by another run of who verified the result", _edits(
+        lambda s: _known(s, "another-worker", REVIEWER),
+        lambda s: _made_again(s, RUN, "another-worker")), APART),
     ("promoted while no run of it stood",
-     _once_more(RUN, "ai-colleague", first=(_promoted,)), APART),
+     _once_more(RUN, "another-worker", first=(_promoted,)), APART),
     ("promoted by who checked it", lambda s: _promoted(s, CHECKER), APART),
     # an observation of a result that stood, and a verdict that follows
     ("observed for another question", lambda s: _events_of(
@@ -896,6 +1106,9 @@ DECISION_CASES = [
     # the producer's proofs, part by part (AUD-314)
     ("a proof of another's run", lambda s: s["json"][
         "decision_proof_verified"]["execution"].update(executor=CHECKER),
+     "each part of the producer's proof of the verified decision"),
+    ("a proof of a run that had been withdrawn", _on_a_run_made_since(
+        named=False),
      "each part of the producer's proof of the verified decision"),
     ("a proof of a run under another's grant", lambda s: s["json"][
         "decision_proof_verified"]["execution"].update(
@@ -948,6 +1161,8 @@ def test_the_restated_lifecycles_are_the_producers():
         for was, may in research.HYPOTHESIS_MOVES.items() if may}
     assert set(V.STANDING) == research.STANDING
     assert V._CAPTURER == governed_tasks.CAPTURER
+    assert V._PART == {task.value: agent for task, agent in
+                       governed_tasks._TASK_REGISTRY_ROLES.items()}
     assert V._RUN_TOOL == governed_model.MODEL_TOOLS[
         "thermal.slab_transient"]
     assert {V._CHECK_TOOL} == governed_model.VERIFIER_TOOLS
@@ -969,7 +1184,7 @@ def _as_admission_1(s):
     ("research.observation", "observation_id"),
     ("research.status", "target_id"), ("task.create", "task_id"),
     ("task.transition", "task_id"), ("task.execution", "task_id"),
-    ("task.evidence", "task_id")])
+    ("task.evidence", "task_id"), ("agent.register", "instance_id")])
 def test_a_record_filed_under_another_name_is_refused(tmp_path, action, key):
     """A reader goes by the name that a record is filed under, or by the one
     it speaks of, and misses what it says of the other: here a record of
@@ -996,21 +1211,37 @@ def test_a_package_decided_under_admission_1_still_verifies(tmp_path):
 
 
 @pytest.mark.parametrize("edit", [
-    _once_more(RUN, "ai-colleague"), _once_more(CHECK, "ai-colleague"),
+    _once_more(RUN, "another-worker"), _once_more(CHECK, "another-worker"),
     _made_again_with(*A_SECOND_ATTEMPT, _ran(), _swept),
     lambda s: _promoted(s, policy_id="stage10.governed", verification_report=s[
         "record"]["evidence"]["verification_report"]),
-    _promoted, _edits(lambda s: _made_again(s, RUN, "ai-colleague"),
+    _promoted, _edits(lambda s: _made_again(s, RUN, "another-worker"),
                       lambda s: _withdraw(s, RUN), _promoted),
     _edits(_published_by("owner"), _promoted),
     _edits(lambda s: _policy(s)["payload"]["document"].update(
         not_after=1e12), _promoted),
     _promoted_saying(policy_id=None),
     _edits(_unbound, _promoted_saying(policy_id="another")),
-    lambda s: _verified_again(s, "1" * 64),
+    lambda s: _verified_again(s, "1" * 64), _on_a_run_made_since(),
+    _edits(lambda s: _made_again(s, RUN, "another-worker"),
+           lambda s: _verified_again(s, "1" * 64)),
     lambda s: _verified_again(s, "1" * 64, "2" * 64, stale=(
         {"invalidated_by": "a" * 64}, {})),
     _put_to("ai-colleague", RESEARCHER), _fresh_for("another"),
+    lambda s: [_append(s, "agent.retire", name, "system", {
+        "instance_id": name, "reason": "its part is done"}) for name in (
+            RESEARCHER, SUBMITTER, RUNNER, CHECKER, TASK_JUDGE, REVIEWER)],
+    _edits(lambda s: _known(s, "another-promoter"),
+           lambda s: _promoted(s, "another-promoter"),
+           _registered("another-promoter", roles=["AUDITOR"])),
+    *(_said_instead(what, "owner") for what in ("status h1",
+                                                "status slab-q")),
+    lambda s: (_said_instead("status slab-q", "owner")(s), s[
+        "role_registry"].update(grants=[
+            g for g in s["role_registry"]["grants"]
+            if (g["principal"], g["role"]) != ("owner", "EXECUTOR")])),
+    _edits(_proposed_too("ai-colleague", "another"),
+           _stepped("ai-colleague"), _withdrew_it("ai-colleague")),
 ], ids=["its run", "its check", "a run at its second attempt",
         "promoted, its report named again", "promoted",
         "promoted on the other run", "promoted under a second version",
@@ -1018,8 +1249,15 @@ def test_a_package_decided_under_admission_1_still_verifies(tmp_path):
         "promoted under the policy it was proposed under",
         "promoted where nobody is said to publish policies",
         "verified again on another report",
+        "verified again on a run made since",
+        "verified again on the run it was proposed on",
         "withdrawn twice for one reason", "put to its proposer",
-        "a rule for another question's evidence"])
+        "a rule for another question's evidence",
+        "every party has left since",
+        "promoted by a party that is registered as no verifier",
+        "decided by the question's owner", "concluded by its owner",
+        "concluded by its owner, whom no grant names",
+        "a step by the agent of another question"])
 def test_a_history_that_the_producer_takes_is_taken(tmp_path, edit):
     """The rules above refuse nothing that the producer's own store and
     ledgers take: a run or a check withdrawn and made again, by a party that

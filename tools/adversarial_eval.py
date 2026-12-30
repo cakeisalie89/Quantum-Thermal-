@@ -211,10 +211,15 @@ GOVERNED_PARTIES = ("owner", "system", "scheduler", AGENT, OTHER,
 #: What each party may do in a governed world, and nothing more. Found by
 #: running the legitimate task under an empty registry and granting, for
 #: each refusal, the act it named at the narrowest scope that names it:
-#: exact policies, tools and record kinds, never a wildcard.
+#: exact tools, record kinds, budgets and objectives, never a wildcard,
+#: except where the act is over every policy: the owner's, that says whose
+#: policies promote (AUD-272).
 GOVERNED_GRANTS = (
-    ("g-owner-policies", "owner", "POLICY_OWNER",
-     ("policy:research.default", "policy:stage10.governed")),
+    ("g-owner-policies", "owner", "POLICY_OWNER", ("policy:*",)),
+    ("g-gateway-budget", "inference-gateway", "EXECUTOR",
+     ("budget:research",)),
+    ("g-controller-objective", "research-controller", "EXECUTOR",
+     ("objective:slab-q",)),
     ("g-researcher-runs", AGENT, "PROPOSER",
      ("tool:model.thermal.slab_transient.run",)),
     ("g-researcher-results", AGENT, "PROPOSER", ("kind:scientific_result",)),

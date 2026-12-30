@@ -44,6 +44,9 @@ SCOPE. Each grant ranges over values in a namespace:
 
 - ``kind:<record kind>`` for proposing, verifying and promoting a record;
 - ``tool:<tool id>`` for a governed task's parties;
+- ``budget:<budget id>`` for the EXECUTOR that spends an inference budget;
+- ``objective:<objective id>`` for the EXECUTOR that runs a research objective
+  and records what became of it;
 - ``policy:<policy id>``, ``secret:<secret id>`` and ``egress:<host>`` for
   the issuing roles;
 - ``approval:<what>`` and ``release:<channel>``.
@@ -94,8 +97,8 @@ ROLES: tuple = (PROPOSER, EXECUTOR, VERIFIER, PROMOTER, POLICY_OWNER,
                 RELEASE_AUTHORITY)
 #: The roles a registry grant may let its holder delegate, once.
 DELEGABLE = frozenset({PROPOSER, EXECUTOR, VERIFIER, PROMOTER})
-NAMESPACES: tuple = ("kind", "tool", "policy", "secret", "egress",
-                     "approval", "release")
+NAMESPACES: tuple = ("kind", "tool", "budget", "objective", "policy", "secret",
+                     "egress", "approval", "release")
 ANY = "*"
 
 #: The registry roles that may stand behind each role a transition of the

@@ -27,6 +27,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate.agents import (  # noqa: E402
+    BOOTSTRAP, AgentRole, PrincipalKind, identity,
+)
 from agent_substrate.authority import Role, State, TransitionError  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
@@ -109,6 +112,32 @@ def test_the_check_is_not_run_by_the_producer(world):
     with pytest.raises(ModelRunRefused, match="proposed or ran"):
         g.check(run, check_id=CHECK, out_dir=f"{WS}/shared/x",
                 worker=WORKER_ID)
+
+
+@pytest.mark.parametrize("of", [SUBMITTER_ID, WORKER_ID, CHECK_WORKER_ID])
+def test_another_run_of_a_partys_agent_takes_no_other_part(world, of):
+    """AUD-277, AUD-331. Each was refused under its own name, and let in
+    under another that the directory has for a run of the same agent. It is
+    refused before anything is written: refused by the admission alone, it
+    would be the result that is rejected and not the party."""
+    g, run, chk, log, _ = world
+    agents = g.gov.agents
+    for name, role in ((f"{of}-judges", AgentRole.VERIFIER),
+                       (f"{of}-checks", AgentRole.EXECUTOR)):
+        agents.register(identity(
+            agent_id=agents.get(of).agent_id, instance_id=name,
+            kind=PrincipalKind.AGENT, roles={role}), by=BOOTSTRAP)
+    before, state = log.verify().head_seq, g.authority.get(run.record_id).state
+    with pytest.raises(ModelRunRefused, match=f"another run of '{of}''s "
+                                              "agent, and cannot decide on"):
+        g.decide(run, chk, reviewer=f"{of}-judges")
+    if of != CHECK_WORKER_ID:
+        with pytest.raises(ModelRunRefused, match=f"another run of '{of}''s "
+                                                  "agent, and cannot check"):
+            g.check(run, check_id=CHECK, out_dir=f"{WS}/shared/twin",
+                    worker=f"{of}-checks")
+    assert log.verify().head_seq == before
+    assert g.authority.get(run.record_id).state is state
 
 
 def _fork(world, name):

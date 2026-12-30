@@ -769,6 +769,34 @@
       "find": "    if len(key) < MIN_SECRET_LEN:",
       "replace": "    if False:",
       "rationale": "an empty credential file is taken for a credential, and nothing can be told from a reply that has it"
+    },
+    {
+      "name": "IG44_whoever_appends_spends_a_budget",
+      "path": "agent_substrate/inference.py",
+      "find": "        self._require_spender(ev, req.budget_id)\n",
+      "replace": "        pass\n",
+      "rationale": "AUD-079. under a role registry no grant stands behind a reservation: whoever appends one spends the owner's budget and answers for the model"
+    },
+    {
+      "name": "IG45_any_role_spends_a_budget",
+      "path": "agent_substrate/inference.py",
+      "find": "            self._role_view.require(ev.actor, EXECUTOR, f\"budget:{budget_id}\",\n",
+      "replace": "            self._role_view.require(ev.actor, (EXECUTOR, \"VERIFIER\"), \"budget:b1\",\n",
+      "rationale": "AUD-079. a verifier of everything spends a budget that no EXECUTOR grant names it for"
+    },
+    {
+      "name": "IG46_the_gateway_folds_no_delegation",
+      "path": "agent_substrate/inference.py",
+      "find": "        if a in ROLE_ACTIONS and self._role_view is not None:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-079. a grant that was passed on is not found, and one that its rules refuse refuses nothing"
+    },
+    {
+      "name": "RI32_the_second_reader_asks_no_spender",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if not (isinstance(req, dict) and refused(\n                    ev, \"EXECUTOR\", [f\"budget:{req.get('budget_id')}\"])):\n",
+      "replace": "            if True:\n",
+      "rationale": "AUD-079. the independent reader takes a reservation that the gateway refuses"
     }
   ]
 }

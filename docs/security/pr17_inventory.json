@@ -849,6 +849,8 @@
      "tests/test_decision_proof.py",
      "tests/test_every_action.py",
      "tests/test_gate_b_acceptance.py",
+     "tests/test_governed_model.py",
+     "tests/test_governed_model_reuse.py",
      "tests/test_hostile_composition.py",
      "tests/test_own_reader.py",
      "tests/test_proposal_crash_recovery.py",
@@ -856,11 +858,14 @@
      "tests/test_record_forms.py",
      "tests/test_recorded_lists.py",
      "tests/test_refused_fold.py",
+     "tests/test_research_ledger.py",
      "tests/test_research_loop.py",
      "tests/test_role_authority.py",
+     "tests/test_scientific_invalidation.py",
      "tests/test_second_reader_audit_actions.py",
      "tests/test_second_reader_rules.py",
      "tests/test_t2_governed.py",
+     "tests/test_task_execution_phase.py",
      "tests/test_type_confusion.py",
      "tests/test_unknown_actions.py"
     ]
@@ -919,6 +924,7 @@
      "tools/mutations/agent_substrate.json",
      "tools/mutations/documents_by_digest.json",
      "tools/mutations/policy_binding.json",
+     "tools/mutations/second_reader_rules.json",
      "tools/mutations/task_execution_phase.json"
     ],
     "tests": [
@@ -937,6 +943,7 @@
      "tests/test_documents_by_digest.py",
      "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
+     "tests/test_second_reader_rules.py",
      "tests/test_task_execution_phase.py"
     ]
    }
@@ -1252,6 +1259,7 @@
      "tests/test_completion_matrix.py",
      "tests/test_composed_campaigns.py",
      "tests/test_gate_b_acceptance.py",
+     "tests/test_governed_history.py",
      "tests/test_inference_concurrency.py",
      "tests/test_inference_gateway.py",
      "tests/test_scientific_identity.py",
@@ -1803,6 +1811,7 @@
     "mutation_specs": [
      "tools/mutations/composed_campaigns.json",
      "tools/mutations/formal.json",
+     "tools/mutations/governed_history.json",
      "tools/mutations/history_time.json",
      "tools/mutations/inference_gateway.json",
      "tools/mutations/json_nesting.json",
@@ -1816,6 +1825,7 @@
      "tests/test_composed_campaigns.py",
      "tests/test_formal_conformance.py",
      "tests/test_gate_b_acceptance.py",
+     "tests/test_governed_history.py",
      "tests/test_history_time.py",
      "tests/test_inference_concurrency.py",
      "tests/test_inference_gateway.py",
@@ -2126,6 +2136,7 @@
      "tests/test_actor_authentication.py",
      "tests/test_archive.py",
      "tests/test_assurance_package.py",
+     "tests/test_assurance_package_history.py",
      "tests/test_authenticated_history.py",
      "tests/test_ed25519_encodings.py",
      "tests/test_governed_history.py",
@@ -2288,6 +2299,7 @@
      "tools/mutations/acting_readers.json",
      "tools/mutations/actor_authentication.json",
      "tools/mutations/agent_actions.json",
+     "tools/mutations/agent_agents.json",
      "tools/mutations/agent_delegation.json",
      "tools/mutations/agent_idempotency.json",
      "tools/mutations/agent_lease_renewal.json",
@@ -2431,6 +2443,7 @@
      "tools/mutations/counterfactual_eval.json",
      "tools/mutations/evidence_objects.json",
      "tools/mutations/freshness.json",
+     "tools/mutations/governed_history.json",
      "tools/mutations/json_nesting.json",
      "tools/mutations/rc_counterfactuals.json",
      "tools/mutations/research.json",
@@ -2453,6 +2466,7 @@
      "tests/test_decision_proof.py",
      "tests/test_evidence_objects.py",
      "tests/test_freshness.py",
+     "tests/test_governed_history.py",
      "tests/test_integration_demo.py",
      "tests/test_json_nesting.py",
      "tests/test_noninterference.py",
@@ -2546,7 +2560,9 @@
      "tests/test_every_action.py",
      "tests/test_governed_history.py",
      "tests/test_governed_research_run.py",
+     "tests/test_inference_gateway.py",
      "tests/test_own_reader.py",
+     "tests/test_research_ledger.py",
      "tests/test_role_authority.py",
      "tests/test_separate_reads_governed.py",
      "tests/test_signing_seam.py",
@@ -2754,7 +2770,8 @@
      "tools/mutations/policy_binding.json",
      "tools/mutations/replay_origin_view.json",
      "tools/mutations/role_authority.json",
-     "tools/mutations/scientific_authority_replay.json"
+     "tools/mutations/scientific_authority_replay.json",
+     "tools/mutations/scientific_invalidation.json"
     ],
     "tests": [
      "tests/test_actor_authentication.py",
@@ -3186,6 +3203,19 @@
   },
   {
    "change": "ADDED",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/2acf6d515ab0baf0b8fa90678382e9d794734f11bbd20bbb7dd5ca2bb40f42ca",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "evidence",
+   "trust_boundary": "derived documents and evidence",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "docs/assurance/package/slab-mid-plane/evidence/843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
@@ -3199,7 +3229,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/865f767a2e9f6b4aee410c593304cb13897e1c9d22c06751d925a8ed3b4c7e97",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/8baba15655718fc826da446ff1d90ce132f32f146adeb79adf339fecd42ef978",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3226,19 +3256,6 @@
   {
    "change": "ADDED",
    "path": "docs/assurance/package/slab-mid-plane/evidence/e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
-   "risk": "MEDIUM",
-   "runtime_dependencies": [],
-   "subsystem": "evidence",
-   "trust_boundary": "derived documents and evidence",
-   "verification": {
-    "findings": [],
-    "mutation_specs": [],
-    "tests": []
-   }
-  },
-  {
-   "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/ec050149fe98b32d1afc3bc2fd92a72586fe774324aa4f0811aed103ba2c9f68",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -10527,6 +10544,7 @@
      "tests/test_grounding_bench.py",
      "tests/test_record_forms.py",
      "tests/test_recorded_lists.py",
+     "tests/test_research_ledger.py",
      "tests/test_second_reader_rules.py"
     ]
    }

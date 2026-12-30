@@ -2639,15 +2639,19 @@
    "files": [
     {
      "path": "agent_substrate/inference.py",
-     "lines": "InferenceGateway._apply_reserve and _held; the writer's _reserve"
+     "lines": "InferenceGateway._require_spender, and the fold of the registry's own records"
     },
     {
      "path": "agent_substrate/reconstruct.py",
-     "lines": "_sub_inference_reserve and _inf_attempt"
+     "lines": "_sub_inference_reserve"
     },
     {
      "path": "agent_substrate/roles.py",
-     "lines": "NAMESPACES: none names a budget"
+     "lines": "NAMESPACES: budget"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "the governed acts"
     }
    ],
    "behavior": "The gateway refuses a reservation only when its writer is the request's caller, and refuses a dispatch or a result only when its writer did not make the reservation. Under a role registry the gateway asks the registry nothing, and neither does the second reader's restatement, so a governed history's mandatory authorization does not reach the inference records. On the adversarial evaluation's governed world, after its legitimate task succeeded, its registered colleague 'ai-colleague', whom no grant names, signed three records for the run's agent under the run's budget: a reservation, its dispatch, and an OK result whose response it wrote into the transcript store, claiming provider 'trusted-provider' and model 'certified-model'. Every record authenticated. The gateway held the response as the request's OK answer, the second reader noted nothing, the binding check found no problem with a proposal made from it, and the separate process confirmed the history. Filed under the idempotency key of an objective's next step, such a request is the one the research controller resumes, and it would take the colleague's answer as the model's. No grant names the gateway either. The governed world's registry was found by granting each refusal, and nothing here refuses.",
@@ -2656,13 +2660,21 @@
    "reproduction": "At fddfdf6, whose inference code is 9a918a1's, on the adversarial evaluation's governed world after its legitimate run: the three records above, each signed with the colleague's TEST key, read back under the world's key and role registries.",
    "observed": "Found reading agent_substrate/inference.py in full: _apply_reserve refuses the caller and no one else, and the second reader restates the same rule.",
    "expected": "The reservation refused, as made by a principal that no grant names over the budget it spends.",
-   "correction": "Not yet made. The mechanism is fixable here: under a registry, only a principal holding a grant over the budget it spends makes a reservation. The grant would be EXECUTOR over a new budget scope, checked in the writer, the fold and the second reader alike. A dispatch and a result already follow the reserving principal. Which principal is the gateway is the registry's to say and the owner's to provision. The change is scheduled with AUD-075's scheme, which settles the roles that stand behind the control plane's acts.",
+   "correction": "Under a role registry a reservation takes EXECUTOR over the budget it spends, a scope of its own (`budget:`). It is asked before the reservation is written, by the gateway's fold, by the second reader and by the standalone verifier. A dispatch and a result follow the reserving principal, as before. It had been scheduled with AUD-075's scheme, which settles the roles behind the control plane's acts, and did not need it.",
    "regression_tests": [
-    "tests/test_inference_gateway.py::test_a_reservation_is_made_under_no_grant"
+    "tests/test_inference_gateway.py::test_a_reservation_is_made_under_no_grant",
+    "tests/test_inference_gateway.py::test_a_budget_is_spent_by_whom_the_registry_grants_it",
+    "tests/test_inference_gateway.py::test_a_budget_is_spent_under_a_delegation_while_it_holds",
+    "tests/test_governed_history.py::test_a_budget_and_a_question_are_held_to_the_history_s_roots"
    ],
-   "residual_risk": "Until then, any principal that can append a record can do two things. It can spend a budget on behalf of the callers the budget names, up to its bounds. It can also choose the answer a request receives. Nothing it reaches forges a verdict: an answer is a proposal, and a proposal is input to the governed path.",
+   "residual_risk": "Without a role registry a reservation is still made by whoever writes it, the caller excepted. Whoever holds the grant answers for the model: a grant over a budget is a grant over the answers that are bought with it. Which principal is the gateway is the registry's to say, and the owner provisions the production registry.",
    "verification": "REPRODUCED",
-   "resolution": "OPEN"
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: IG44 to IG46 and RI32",
+    "tools/mutations/governed_history.json: GH14",
+    "tools/mutations/verify_assurance.json: VA272"
+   ]
   },
   {
    "id": "AUD-080",
@@ -9801,6 +9813,173 @@
    ]
   },
   {
+   "id": "AUD-268",
+   "title": "A party that had left still sent messages, raised questions, admitted agents and retired others",
+   "severity": "P2",
+   "subsystem": "the agent directory",
+   "files": [
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "AgentDirectory._acting, register, retire, send, escalate, require; check_separation"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_gone, _sub_agent_register, _sub_agent_retire, _sub_message, _sub_escalation, _sub_escalation_answer"
+    }
+   ],
+   "behavior": "The directory records who each instance is, whose run it is, in which roles, and where it left. Retirement is how a party is taken out of a history whose records stay.",
+   "invariant": "A party that has left does nothing more, and it leaves once.",
+   "mechanism": "Retirement was asked about where a party takes a role, and for the two acts that a person does. What an agent does without a role was asked about by name alone: that somebody of that name had been registered.",
+   "reproduction": "tests/test_agent_agents.py::test_a_party_that_has_left_does_nothing_more, failing at f77a5f8",
+   "observed": "At f77a5f8 an instance that had retired sent messages, raised a question for a person, took one back, registered agents and retired others, and both readers took each record. A second retirement moved the first: the party was active again for the time between the two, and what it had done there held after all. The check that a party may take a second role on a task said yes for a party that the gate refuses.",
+   "expected": "Each is refused by the directory and noted by the second reader.",
+   "correction": "One question is asked of whoever sends, asks, withdraws, admits or retires: it is registered and has not left. It is asked of the record where it stands, so it is asked again on every replay. A second retirement is refused. The bootstrap, which nobody registers, may still admit and retire.",
+   "regression_tests": [
+    "tests/test_agent_agents.py::test_a_party_that_has_left_does_nothing_more",
+    "tests/test_agent_agents.py::test_nobody_unregistered_sends_a_message_in_either_reader",
+    "tests/test_agent_agents.py::test_a_party_that_has_left_takes_no_second_role"
+   ],
+   "residual_risk": "A name that no log registered may still admit an agent, as before, and the record says who did. Who may retire a party that somebody else admitted is as it was.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_agents.json: A62 to A67 and A70 to A77",
+    "tools/mutations/second_reader_rules.json: SR14 and SR15, moved to the changed lines"
+   ]
+  },
+  {
+   "id": "AUD-271",
+   "title": "Under a role registry anybody could take a promoted record out of the canonical set, by a dependency",
+   "severity": "P2",
+   "subsystem": "the authority store under a role registry",
+   "files": [
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "AuthorityStore._require_may_depend, _require_role"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_may_not_depend"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "UNREAD_GOVERNED_ACTS"
+    },
+    {
+     "path": "tests/test_role_authority.py",
+     "lines": "who says what a record rests on"
+    }
+   ],
+   "behavior": "A record may be said to rest on another. A record that rests on one that does not stand is not canonical, and a dependency is never taken away.",
+   "invariant": "What a record rests on is said by who may judge it.",
+   "mechanism": "Under a role registry every transition of a record asks for a role over its kind. A dependency is no transition, and asked for nothing.",
+   "reproduction": "tests/test_role_authority.py::test_what_a_record_rests_on_is_said_by_who_may_judge_it, failing at f77a5f8",
+   "observed": "At f77a5f8 a principal that holds no role made a promoted record rest on a draft of its own. The record left the canonical set, and nothing brings it back. The store and the second reader took the record.",
+   "expected": "The dependency is refused, by the store and by the second reader.",
+   "correction": "Until a verifier takes the claim up, what it rests on is its proposer's to say, as a PROPOSER over the kind. After that it is a VERIFIER's or a PROMOTER's of the kind. The standalone verifier restates no rule of a dependency, and refuses a history that holds one, as it does every governed act whose rule it does not restate.",
+   "regression_tests": [
+    "tests/test_role_authority.py::test_what_a_record_rests_on_is_said_by_who_may_judge_it"
+   ],
+   "residual_risk": "Without a role registry a dependency is taken from anybody, as every other record is. That it is never taken away is as it was: a dependency on a record that is withdrawn later still takes its dependents with it, which is what it is for.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/role_authority.json: RF37 to RF41 and RF44 to RF47",
+    "tools/mutations/verify_assurance.json: VA276"
+   ]
+  },
+  {
+   "id": "AUD-272",
+   "title": "Whoever said it first said whose policies promote on a history, and nobody could say it again",
+   "severity": "P2",
+   "subsystem": "the authority store under a role registry",
+   "files": [
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "AuthorityStore._require_binding_owner"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "the binding of the policy authority"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "the governed acts"
+    },
+    {
+     "path": "tests/test_role_authority.py",
+     "lines": "whose policies promote"
+    }
+   ],
+   "behavior": "A history names, once, whose policies may promote on it.",
+   "invariant": "Whose policies promote is said by an owner of every policy.",
+   "mechanism": "The record was held to be the first and to be well formed. Who wrote it was not asked, under a role registry either.",
+   "reproduction": "tests/test_role_authority.py::test_whose_policies_promote_is_said_by_an_owner_of_every_policy, failing at f77a5f8",
+   "observed": "At f77a5f8 a principal that no grant names bound the history to policies of its own, before anybody else had, and both readers took it. Every promotion after that was judged by policies of its choosing, and no owner of a policy could say otherwise.",
+   "expected": "The binding is refused, unless its writer is a POLICY_OWNER over every policy.",
+   "correction": "It takes POLICY_OWNER over `policy:*`, in the store, in the second reader and in the standalone verifier.",
+   "regression_tests": [
+    "tests/test_role_authority.py::test_whose_policies_promote_is_said_by_an_owner_of_every_policy"
+   ],
+   "residual_risk": "Who holds POLICY_OWNER over every policy is the registry's to say, and the owner provisions the production registry (AUD-011).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/role_authority.json: RF35, RF36, RF42 and RF43",
+    "tools/mutations/verify_assurance.json: VA270 and VA271"
+   ]
+  },
+  {
+   "id": "AUD-277",
+   "title": "An agent registered twice ran a model as one party and its independent check as another",
+   "severity": "P2",
+   "subsystem": "the admission of a scientific result",
+   "files": [
+    {
+     "path": "agent_substrate/governed_model.py",
+     "lines": "GovernedOrigins.problems, GovernedModelRuns._apart"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "Party, party, _introduced"
+    },
+    {
+     "path": "agent_substrate/tasks.py",
+     "lines": "TaskProjection.parties"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_told_apart, _whose, _sci_admission"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "directory, whose"
+    }
+   ],
+   "behavior": "A scientific result is admitted on a check that was executed by none of its proposer, its decider and whoever ran the model.",
+   "invariant": "Two runs of one agent are one party.",
+   "mechanism": "The four were told apart by the name of the instance. The directory says which agent each instance is a run of, and the admission did not ask it.",
+   "reproduction": "tests/test_second_reader_rules.py::test_a_check_is_another_agents_than_the_work, failing at f77a5f8",
+   "observed": "At f77a5f8 one agent, registered under two instances, ran the model as one and its check as the other. The store admitted the result, and the second reader agreed.",
+   "expected": "The result is refused: its check is not independent.",
+   "correction": "Each party is taken for the agent that the directory had registered it under before the act that is judged. What the directory is told later says nothing of an act before it, and of two registrations of one name the first counts, as the directory has it. A party that nobody registered is an agent of its own, and an unregistered name that is an agent's is that agent. The controller asks it before a check begins, so that it is the party that is refused and not the result.",
+   "regression_tests": [
+    "tests/test_second_reader_rules.py::test_a_check_is_another_agents_than_the_work",
+    "tests/test_second_reader_rules.py::test_a_result_of_four_agents_is_admitted",
+    "tests/test_second_reader_rules.py::test_what_the_directory_is_told_later_leaves_a_result",
+    "tests/test_second_reader_rules.py::test_the_first_that_the_directory_is_told_counts",
+    "tests/test_governed_model.py::test_another_run_of_a_partys_agent_takes_no_other_part"
+   ],
+   "residual_risk": "That two agents are two is the directory's word: whoever admits agents may admit one twice under two agent ids, and nothing here sees it. The store asks this of a scientific result. For a record of any other kind it still compares names.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR79, SR80 and SR91",
+    "tools/mutations/governed_model.json: GM9",
+    "tools/mutations/verify_assurance_history.json: VA254, VA255, VA257, VA264 and VA265"
+   ]
+  },
+  {
    "id": "AUD-279",
    "title": "The verifier in a process of its own called a log clean that it had not found",
    "severity": "P1",
@@ -9839,6 +10018,54 @@
    "resolution": "FIXED",
    "mutations": [
     "tools/mutations/agent_separate_verify.json: S19 to S27"
+   ]
+  },
+  {
+   "id": "AUD-285",
+   "title": "An agent of a research objective recorded what became of it",
+   "severity": "P2",
+   "subsystem": "the research ledger",
+   "files": [
+    {
+     "path": "agent_substrate/research.py",
+     "lines": "ResearchLedger._require_recorder"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_rs_worker, _rs_objective, _sub_research_status"
+    },
+    {
+     "path": "agent_substrate/roles.py",
+     "lines": "NAMESPACES: objective"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "the recorders of a question"
+    }
+   ],
+   "behavior": "Agents propose hypotheses for an objective, and the controller records them, what was observed, the steps that were spent and how each stands.",
+   "invariant": "An agent proposes, and does not record what became of what it works on.",
+   "mechanism": "A hypothesis was refused from the agent that proposed it. Of an observation, a step and a status nobody was asked who wrote it.",
+   "reproduction": "tests/test_research_ledger.py::test_no_agent_of_an_objective_records_what_became_of_it, failing at f77a5f8",
+   "observed": "At f77a5f8 an agent of an objective withdrew another agent's hypothesis, spent the objective's steps, ended it, and opened it again while it waited for a person. The ledger and the second reader took each record.",
+   "expected": "Each is refused, by the ledger and by both readers.",
+   "correction": "No agent that an objective was put to, or that has proposed a hypothesis for it, records any of that, and no other run of such an agent. That a blocked objective is open again is its owner's to say. Under a role registry a record takes EXECUTOR over the objective, a scope of its own (`objective:`), and a status its owner may give without a grant.",
+   "regression_tests": [
+    "tests/test_research_ledger.py::test_no_agent_of_an_objective_records_what_became_of_it",
+    "tests/test_research_ledger.py::test_another_than_its_agents_records_it",
+    "tests/test_research_ledger.py::test_a_first_hypothesis_is_not_recorded_by_another_run_of_its_proposer",
+    "tests/test_research_ledger.py::test_a_blocked_objective_is_opened_again_by_its_owner",
+    "tests/test_research_ledger.py::test_the_registry_says_who_records_what_became_of_an_objective",
+    "tests/test_governed_history.py::test_a_budget_and_a_question_are_held_to_the_history_s_roots"
+   ],
+   "residual_risk": "Without a role registry any other party may record it. What is recorded is not made true by who records it: an observation is still read from the artifact it names.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RS39 to RS50 and RR15 to RR25",
+    "tools/mutations/governed_history.json: GH15",
+    "tools/mutations/verify_assurance.json: VA273 to VA275 and VA277",
+    "tools/mutations/verify_assurance_history.json: VA278 to VA284"
    ]
   },
   {
@@ -9994,6 +10221,34 @@
    "resolution": "FIXED",
    "mutations": [
     "tools/mutations/agent_substrate.json: M82 to M93"
+   ]
+  },
+  {
+   "id": "AUD-311",
+   "title": "One claim was a quorum of two, and so were two runs of one agent",
+   "severity": "P2",
+   "subsystem": "the agent directory",
+   "files": [
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "AgentDirectory.resolve"
+    }
+   ],
+   "behavior": "Conflicting claims about a subject are resolved under a declared rule. A quorum takes claims of two parties that agree.",
+   "invariant": "A quorum is of agents, and it is counted whatever they say.",
+   "mechanism": "Where every claim named one value it was returned as agreed before the rule was asked. Where the values differed, the claims of distinct instances were counted.",
+   "reproduction": "tests/test_agent_agents.py::test_a_quorum_is_of_agents_and_is_counted_where_all_agree, failing at f77a5f8",
+   "observed": "At f77a5f8 the first claim that was made agreed with itself and was resolved under every rule, a quorum among them. Two runs of one agent were a quorum of two.",
+   "expected": "Neither is resolved.",
+   "correction": "The quorum is counted first, and by agent.",
+   "regression_tests": [
+    "tests/test_agent_agents.py::test_a_quorum_is_of_agents_and_is_counted_where_all_agree"
+   ],
+   "residual_risk": "Under the other rules one claim that nobody contradicts still stands, which is what those rules say. No module of the substrate promotes on a resolution.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_agents.json: A68 and A69"
    ]
   },
   {
@@ -10367,6 +10622,151 @@
    "resolution": "FIXED",
    "mutations": [
     "tools/mutations/verify_assurance_history.json: VA169 and VA177 to VA184"
+   ]
+  },
+  {
+   "id": "AUD-331",
+   "title": "No replay asked whether whoever gave a verdict is another agent than whoever did the work",
+   "severity": "P2",
+   "subsystem": "the verdict on a task and on a scientific result",
+   "files": [
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "no_judge, and the fold of a verdict"
+    },
+    {
+     "path": "agent_substrate/governed_model.py",
+     "lines": "GovernedOrigins.problems"
+    },
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "AuthorityStore._judge_of"
+    },
+    {
+     "path": "agent_substrate/result_rules.py",
+     "lines": "admission_problems"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_judges_itself, _sci_admission"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex._another_run"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "the decision, and each promotion after it"
+    }
+   ],
+   "behavior": "The gate asks the directory for a verifier that is registered to be one, that has not left, and that is no run of the agent whose work it judges.",
+   "invariant": "A verdict is a second party's, wherever its record is read.",
+   "mechanism": "The gate asks before a run begins. The task ledger, the store, the second reader, the auditor and the standalone verifier each compared two names, and a record that did not come through the gate met those alone.",
+   "reproduction": "tests/test_task_execution_phase.py::test_a_verdict_is_another_agents and tests/test_second_reader_rules.py::test_a_result_is_verified_by_a_second_party, failing at f77a5f8",
+   "observed": "At f77a5f8 an agent registered twice gave the verdict on its own run, or on the result it had proposed, and whoever had run the model verified its result. All five readers took it, and the store took it from any caller. A promotion took the place of the verdict before it: a result whose run was withdrawn stood on a run made again by the agent that had verified it.",
+   "expected": "Each is refused where it is written, and by every reader.",
+   "correction": "Every reader asks what the directory held where the verdict was given: that its party is registered to verify, had not left, and is another agent than whoever proposed the result and whoever ran the model to those bytes in a run that stands. Of a promotion it asks that its party is another agent than the proposer and still here, and that whoever gave the verdict before it is another than whoever ran the model. That basis is kept with the promotion.",
+   "regression_tests": [
+    "tests/test_task_execution_phase.py::test_a_verdict_is_another_agents",
+    "tests/test_task_execution_phase.py::test_a_name_that_is_an_agents_is_that_agent",
+    "tests/test_task_execution_phase.py::test_three_parties_do_the_work",
+    "tests/test_task_execution_phase.py::test_who_each_party_is_is_kept_between_two_folds",
+    "tests/test_second_reader_rules.py::test_a_result_is_verified_by_a_second_party",
+    "tests/test_second_reader_rules.py::test_a_result_is_promoted_by_another_than_its_proposer",
+    "tests/test_second_reader_rules.py::test_a_promotion_stands_on_the_verdict_before_it",
+    "tests/test_scientific_invalidation.py::test_a_second_run_is_asked_whose_it_is",
+    "tests/test_scientific_invalidation.py::test_a_second_origin_keeps_the_result_standing",
+    "tests/test_governed_model_reuse.py::test_a_promoted_result_is_asked_who_verified_it"
+   ],
+   "residual_risk": "The directory has no role for a promoter, so what a promoter is registered to do is not asked. For a record of any other kind than a scientific result the store compares names, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR81 to SR90, SR92, SR97 to SR101, SR106 and SR107",
+    "tools/mutations/task_execution_phase.json: EP31, EP32, EP41, EP42 and EP47",
+    "tools/mutations/scientific_invalidation.json: SI19, SI20, SI23 and SI24",
+    "tools/mutations/scientific_authority_replay.json: RX29",
+    "tools/mutations/governed_model.json: GM8",
+    "tools/mutations/governed_model_reuse.json: GR25",
+    "tools/mutations/verify_assurance_history.json: VA258 and VA263"
+   ]
+  },
+  {
+   "id": "AUD-332",
+   "title": "The proof of a decision named a run that had been withdrawn",
+   "severity": "P2",
+   "subsystem": "the proof of a decision",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_execution"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "the packaged proof's run"
+    }
+   ],
+   "behavior": "The proof of a decision says whose run made the result's bundle, what let it run and which proposal it answered.",
+   "invariant": "A proof names a run of the model that the decision stands on.",
+   "mechanism": "The run was looked up by the bytes it had left, and the last one before the result was proposed was named. What had become of it was not asked, and neither was whether it was a run of the model.",
+   "reproduction": "tests/test_second_reader_rules.py::test_a_proof_names_a_run_that_the_decision_stands_on, failing at f77a5f8",
+   "observed": "At f77a5f8 a result whose run was withdrawn, and which was verified again on another party's run, had a proof that said the withdrawn run made it, and the reader that checks proofs said that it holds. A run that was rejected, or a check that had left the same bytes, was named as readily.",
+   "expected": "The proof names the run that stood where the decision was made.",
+   "correction": "A proof names a run of the model that is VERIFIED at the decision, and among several the last before the result was proposed. The proof of a withdrawal names the run that the result was proposed on. The standalone verifier asks both of a packaged proof.",
+   "regression_tests": [
+    "tests/test_second_reader_rules.py::test_a_proof_names_a_run_that_the_decision_stands_on",
+    "tests/test_second_reader_rules.py::test_a_proof_of_a_withdrawal_names_the_run_it_was_proposed_on"
+   ],
+   "residual_risk": "Where several runs stand, a proof names one of them, and does not say that there are others.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_rules.json: SR93 to SR96",
+    "tools/mutations/verify_assurance_history.json: VA268 and VA269"
+   ]
+  },
+  {
+   "id": "AUD-336",
+   "title": "No replay asked whether whoever submits, runs or verifies a task was registered to, and was still here",
+   "severity": "P2",
+   "subsystem": "the task ledger",
+   "files": [
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "no_part, and the fold of a submission, a move and a run; GovernedTasks.run, _refuse_unreplayable, _move"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_no_part, and the restated task rules"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex._no_part, _party_gaps"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "no_part"
+    }
+   ],
+   "behavior": "Before a governed run begins the gate asks the directory about its submitter, its worker and its verifier: each is registered to do its part, and has not left.",
+   "invariant": "Each part of a task is done by a party that the directory has for it, wherever its record is read.",
+   "mechanism": "The gate asked once, before the run. A record that did not come through the gate met readers that asked the directory nothing, and between the gate and the record another process may retire a party.",
+   "reproduction": "tests/test_task_execution_phase.py::test_each_part_of_a_task_is_done_by_who_may, failing at f77a5f8",
+   "observed": "At f77a5f8 a task that a party had submitted, run and verified after it had left, or that was registered as an auditor, was VERIFIED in the ledger and in both readers, and its explanation was complete.",
+   "expected": "Each record is refused by the ledger, noted by the second reader and named by the auditor.",
+   "correction": "Every reader asks it of the record where it stands. The writer puts each record to the replay before it is written: a submitter, a worker or a verifier that leaves while a tool runs writes nothing more, and its task is left where it was. Folded only after it was written, a record that the replay refuses would leave a history that nobody can read past.",
+   "regression_tests": [
+    "tests/test_task_execution_phase.py::test_each_part_of_a_task_is_done_by_who_may",
+    "tests/test_task_execution_phase.py::test_a_party_that_leaves_during_a_run_writes_nothing_more",
+    "tests/test_task_execution_phase.py::test_three_parties_do_the_work"
+   ],
+   "residual_risk": "A party that nobody registered is taken for itself, as before: the ledger may be folded by a caller that keeps no directory. The scheduler's records name a worker that is not asked about here. And the directory takes anybody's word: under a role registry whoever comes first may still register a name that the registry grants a role as something else, or have it leave, and the party is then refused. That was found while this part was checked, and is to be fixed after the lost findings are written again.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/task_execution_phase.json: EP33 to EP40, EP43 to EP46 and EP48",
+    "tools/mutations/t2_closure.json: TC23, moved to the changed line",
+    "tools/mutations/verify_assurance_history.json: VA250 to VA253, VA256, VA259 to VA261, VA266 and VA267"
    ]
   },
   {

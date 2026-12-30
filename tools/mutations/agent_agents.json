@@ -23,7 +23,7 @@
     {
       "name": "A3_retired_instance_may_act",
       "path": "agent_substrate/agents.py",
-      "find": "        if not ident.is_active(seq):\n            raise IdentityError(\n                f\"instance {instance_id!r} was retired after seq \"",
+      "find": "        if not ident.is_active(at):\n            raise IdentityError(\n                f\"instance {instance_id!r} was retired after seq \"",
       "replace": "        if False:\n            raise IdentityError(\n                f\"instance {instance_id!r} was retired after seq \"",
       "rationale": "a party that has left keeps acting"
     },
@@ -44,7 +44,7 @@
     {
       "name": "A6_separation_ignores_the_same_agent",
       "path": "agent_substrate/agents.py",
-      "find": "            if _same_agent(directory, holder, instance_id):",
+      "find": "            if same_agent(directory, holder, instance_id):",
       "replace": "            if False:",
       "rationale": "restarting an agent launders its earlier role on the same task"
     },
@@ -72,9 +72,9 @@
     {
       "name": "A10_an_agent_may_register_a_human",
       "path": "agent_substrate/agents.py",
-      "find": "        if (registrar is None or registrar.kind is not PrincipalKind.HUMAN\n                or not registrar.is_active(at)):",
-      "replace": "        if False:",
-      "rationale": "one step from an agent granting itself human authority and answering its own escalations Anchor repaired when the same guard also began requiring the registrar to be ACTIVE; the mutation attacks the rule it always did, at the rewritten condition. A53 attacks the added conjunct alone."
+      "find": "        if registrar is None or registrar.kind is not PrincipalKind.HUMAN:\n",
+      "replace": "        if False:\n",
+      "rationale": "one step from an agent granting itself human authority and answering its own escalations"
     },
     {
       "name": "A11_the_asker_may_answer",
@@ -170,8 +170,8 @@
     {
       "name": "A24_quorum_counts_claims_not_instances",
       "path": "agent_substrate/agents.py",
-      "find": "                by_value.setdefault(c.value_digest, set()).add(c.by_instance)",
-      "replace": "                by_value.setdefault(c.value_digest, []).append(c.claim_id)\n                by_value[c.value_digest] = list(by_value[c.value_digest])",
+      "find": "                by_value.setdefault(c.value_digest, set()).add(\n                    self.get(c.by_instance).agent_id)",
+      "replace": "                by_value.setdefault(c.value_digest, set()).add(c.claim_id)",
       "rationale": "one instance reaches quorum by claiming twice"
     },
     {
@@ -366,9 +366,9 @@
     {
       "name": "A53_a_retired_human_may_still_admit_humans",
       "path": "agent_substrate/agents.py",
-      "find": "        if (registrar is None or registrar.kind is not PrincipalKind.HUMAN\n                or not registrar.is_active(at)):",
-      "replace": "        if registrar is None or registrar.kind is not PrincipalKind.HUMAN:",
-      "rationale": "retirement stops meaning the same thing at every gate: require() refuses a retired instance every role and this one still lets it admit new humans"
+      "find": "        if registrar is not None:\n            self._acting(by, f\"register a {ident.kind.value} principal\",\n                         seq=seq)\n",
+      "replace": "        if registrar is not None and seq is None:\n            self._acting(by, f\"register a {ident.kind.value} principal\",\n                         seq=seq)\n",
+      "rationale": "retirement stops meaning the same thing at every gate: a record that never went through register() admits whom it likes for a party that has left"
     },
     {
       "name": "A54_a_retired_human_may_still_answer_an_escalation",
@@ -425,6 +425,118 @@
       "find": "MESSAGE_IMMUTABLE: tuple = (\n    \"message_id\", \"sender_instance\", \"recipient_agent\", \"task_id\",\n    \"subject\", \"body_digest\", \"in_reply_to\",\n)",
       "replace": "MESSAGE_IMMUTABLE: tuple = (\n    \"message_id\", \"sender_instance\", \"recipient_agent\", \"task_id\", \"subject\", \"body_digest\",\n)",
       "rationale": "one dimension at a time: a redelivery may change in_reply_to while every other field agrees, so the test for that field alone has to be the thing that catches it"
+    },
+    {
+      "name": "A62_a_party_that_left_admits_agents",
+      "path": "agent_substrate/agents.py",
+      "find": "        if registrar is not None:\n            self._acting(by, f\"register a {ident.kind.value} principal\",",
+      "replace": "        if registrar is not None and ident.kind is PrincipalKind.HUMAN:\n            self._acting(by, f\"register a {ident.kind.value} principal\",",
+      "rationale": "AUD-268. a party that has left still admits agents, and what they do is theirs"
+    },
+    {
+      "name": "A63_a_party_that_left_sends_messages",
+      "path": "agent_substrate/agents.py",
+      "find": "            self._acting(ev.actor, \"send a message\", seq=ev.seq)\n",
+      "replace": "            self.get(ev.actor)\n",
+      "rationale": "AUD-268. a party that has left still tells the others what to do"
+    },
+    {
+      "name": "A64_a_party_that_left_asks_a_person",
+      "path": "agent_substrate/agents.py",
+      "find": "            self._acting(ev.actor, \"raise an escalation\", seq=ev.seq)\n",
+      "replace": "            self.get(ev.actor)\n",
+      "rationale": "AUD-268. a record that never went through escalate() blocks a task on a question of nobody who is here"
+    },
+    {
+      "name": "A65_a_party_that_left_withdraws_its_question",
+      "path": "agent_substrate/agents.py",
+      "find": "                self._acting(ev.actor, \"withdraw an escalation\", seq=ev.seq)\n",
+      "replace": "                self.get(ev.actor)\n",
+      "rationale": "AUD-268. a question that somebody still waits on is taken back by a party that has left"
+    },
+    {
+      "name": "A66_a_party_that_left_retires_others",
+      "path": "agent_substrate/agents.py",
+      "find": "            self._acting(by, f\"retire {instance_id!r}\", seq=seq)\n",
+      "replace": "            self.get(by)\n",
+      "rationale": "AUD-268. whoever admitted a party removes it after leaving"
+    },
+    {
+      "name": "A67_a_party_leaves_twice",
+      "path": "agent_substrate/agents.py",
+      "find": "        if target is not None and target.retired_seq >= 0:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-268. the second retirement moves the first, and the party was here for the time between"
+    },
+    {
+      "name": "A68_a_quorum_counts_instances",
+      "path": "agent_substrate/agents.py",
+      "find": "                    self.get(c.by_instance).agent_id)\n",
+      "replace": "                    self.get(c.by_instance).instance_id)\n",
+      "rationale": "AUD-311. two runs of one agent are a quorum of two"
+    },
+    {
+      "name": "A69_all_agree_before_anybody_is_counted",
+      "path": "agent_substrate/agents.py",
+      "find": "        if rule is ConflictRule.REQUIRE_QUORUM:\n            by_value: dict = {}\n",
+      "replace": "        if rule is ConflictRule.REQUIRE_QUORUM \\\n                and len({c.value_digest for c in claims}) > 1:\n            by_value: dict = {}\n",
+      "rationale": "AUD-311. the first party to speak agrees with itself, and is a quorum of two"
+    },
+    {
+      "name": "A70_a_party_that_left_may_take_a_second_role",
+      "path": "agent_substrate/agents.py",
+      "find": "        directory.require(instance_id, taking)\n",
+      "replace": "        if not directory.get(instance_id).may(taking):\n            raise IdentityError(f\"{instance_id!r} does not hold it\")\n",
+      "rationale": "AUD-268. the separation check answers yes for a party that the gate refuses"
+    },
+    {
+      "name": "A71_the_second_reader_takes_messages_of_who_left",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    gone = _sub_gone(out, ev.actor) if ev.actor in out.agents else (\n        f\"{ev.actor!r} is not a registered principal\")\n",
+      "replace": "    gone = \"\" if ev.actor in out.agents else (\n        f\"{ev.actor!r} is not a registered principal\")\n",
+      "rationale": "AUD-268. the second reader folds a message that the directory refuses"
+    },
+    {
+      "name": "A72_the_second_reader_takes_messages_of_nobody",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    gone = _sub_gone(out, ev.actor) if ev.actor in out.agents else (\n        f\"{ev.actor!r} is not a registered principal\")\n",
+      "replace": "    gone = _sub_gone(out, ev.actor)\n",
+      "rationale": "AUD-268. the second reader folds a message from a name that nobody registered"
+    },
+    {
+      "name": "A73_the_second_reader_takes_admissions_by_who_left",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if gone and by != _BOOTSTRAP:\n        _note(out, ev, f\"{by!r} registers {iid!r}, and {gone}\")\n        return\n",
+      "replace": "    if gone and by != _BOOTSTRAP and ident.get(\"kind\") == \"HUMAN\":\n        _note(out, ev, f\"{by!r} registers {iid!r}, and {gone}\")\n        return\n",
+      "rationale": "AUD-268. the second reader admits an agent for a party that has left"
+    },
+    {
+      "name": "A74_the_second_reader_lets_a_party_leave_twice",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if cur[\"retired_seq\"] is not None:\n        _note(out, ev, f\"{iid!r} is retired again, and left at seq \"\n",
+      "replace": "    if False:\n        _note(out, ev, f\"{iid!r} is retired again, and left at seq \"\n",
+      "rationale": "AUD-268. the second reader takes a second retirement that the directory refuses"
+    },
+    {
+      "name": "A75_the_second_reader_takes_retirements_by_who_left",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if gone and by != _BOOTSTRAP:\n        _note(out, ev, f\"{by!r} retires {iid!r}, and {gone}\")\n        return\n",
+      "replace": "    if False:\n        _note(out, ev, f\"{by!r} retires {iid!r}, and {gone}\")\n        return\n",
+      "rationale": "AUD-268. the second reader lets whoever admitted a party remove it after leaving"
+    },
+    {
+      "name": "A76_the_second_reader_takes_questions_of_who_left",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    gone = _sub_gone(out, ev.actor)\n    if gone:\n        _note(out, ev, f\"escalation {eid!r} is raised, and {gone}\")\n        return\n",
+      "replace": "    gone = \"\"\n    if gone:\n        _note(out, ev, f\"escalation {eid!r} is raised, and {gone}\")\n        return\n",
+      "rationale": "AUD-268. the second reader opens a question of a party that has left"
+    },
+    {
+      "name": "A77_the_second_reader_takes_withdrawals_of_who_left",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        gone = _sub_gone(out, ev.actor)\n        if gone:\n            _note(out, ev, f\"escalation {eid!r} is withdrawn, and {gone}\")\n            return\n",
+      "replace": "        gone = \"\"\n        if gone:\n            _note(out, ev, f\"escalation {eid!r} is withdrawn, and {gone}\")\n            return\n",
+      "rationale": "AUD-268. the second reader closes a question on the word of a party that has left"
     }
   ]
 }

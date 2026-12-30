@@ -425,6 +425,167 @@
    "find": "                   \"REFUTED\": {\"REFUTED\", \"INCONCLUSIVE\", \"RETRACTED\",\n                               \"SUPERSEDED\", \"STALE\"}},\n",
    "replace": "                   \"REFUTED\": {\"REFUTED\", \"INCONCLUSIVE\", \"RETRACTED\",\n                               \"SUPERSEDED\", \"STALE\"},\n                   \"STALE\": {\"SUPPORTED\", \"REFUTED\"}},\n",
    "rationale": "AUD-199. the second reader would agree with a STALE hypothesis decided again"
+  },
+  {
+   "name": "RS39_an_agent_records_a_hypothesis_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, b[\"objective_id\"], by=b[\"proposed_by\"])\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-285. an agent that works on an objective records hypotheses for it, or another run of the one that proposed them does"
+  },
+  {
+   "name": "RS40_an_agent_records_an_observation_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, b[\"objective_id\"])\n        self._new(ev, oid, ",
+   "replace": "        self._new(ev, oid, ",
+   "rationale": "AUD-285. an agent that works on an objective records what was observed for it"
+  },
+  {
+   "name": "RS41_an_agent_records_how_its_objective_stands",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, rid if rec.kind == \"objective\"\n                               else rec.body[\"objective_id\"], status=status)\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-285. an agent that works on an objective withdraws another's hypothesis, ends the objective, or opens it again"
+  },
+  {
+   "name": "RS42_an_agent_records_the_steps_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, b[\"objective_id\"])\n        if commit:\n",
+   "replace": "        if commit:\n",
+   "rationale": "AUD-285. an agent that works on an objective spends its steps"
+  },
+  {
+   "name": "RS43_anybody_opens_a_blocked_objective_again",
+   "path": "agent_substrate/research.py",
+   "find": "        if status == \"OPEN\" and ev.actor != owner:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-285. an objective that waits for a person is opened again by whoever put the question to them"
+  },
+  {
+   "name": "RS44_another_run_of_its_agent_is_another_agent",
+   "path": "agent_substrate/research.py",
+   "find": "        me = self._agent_of.get(ev.actor, ev.actor)\n",
+   "replace": "        me = ev.actor\n",
+   "rationale": "AUD-277, AUD-285. an agent records what became of its own objective under the name of another of its runs"
+  },
+  {
+   "name": "RS45_whoever_it_was_put_to_does_not_work_on_it",
+   "path": "agent_substrate/research.py",
+   "find": "            self._workers[oid] = set(b.get(\"assignees\") or ())\n",
+   "replace": "            self._workers[oid] = set()\n",
+   "rationale": "AUD-285. an agent that an objective was put to, and that has proposed nothing for it, records what became of it"
+  },
+  {
+   "name": "RS46_whoever_proposed_for_it_does_not_work_on_it",
+   "path": "agent_substrate/research.py",
+   "find": "            self._workers[b[\"objective_id\"]].add(b[\"proposed_by\"])\n",
+   "replace": "            self._workers[b[\"objective_id\"]].discard(b[\"proposed_by\"])\n",
+   "rationale": "AUD-285. an agent that proposed a hypothesis for an objective put to nobody records what became of it"
+  },
+  {
+   "name": "RS47_the_first_to_propose_is_not_asked_about",
+   "path": "agent_substrate/research.py",
+   "find": "                  self._workers[oid] | {by}}:\n",
+   "replace": "                  self._workers[oid]}:\n",
+   "rationale": "AUD-285. another run of the agent that proposes an objective's first hypothesis records it"
+  },
+  {
+   "name": "RS48_an_owner_records_anything_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        if view is None or (status and ev.actor == owner):\n",
+   "replace": "        if view is None or ev.actor == owner:\n",
+   "rationale": "AUD-285. under a role registry the owner of an objective records steps, hypotheses and observations that no grant lets it"
+  },
+  {
+   "name": "RS49_an_owner_needs_a_grant_to_end_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        if view is None or (status and ev.actor == owner):\n",
+   "replace": "        if view is None:\n",
+   "rationale": "AUD-285. under a role registry the owner of an objective may not end it, nor open it again"
+  },
+  {
+   "name": "RS50_the_registry_is_not_asked_who_records",
+   "path": "agent_substrate/research.py",
+   "find": "        view = self._store._role_view\n",
+   "replace": "        view = None\n",
+   "rationale": "AUD-285. under a role registry whoever appends it records what became of an objective"
+  },
+  {
+   "name": "RR15_the_second_reader_asks_no_grant_of_a_recorder",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    not refused(ev, \"EXECUTOR\", [f\"objective:{oid}\"]):\n",
+   "replace": "                    True:\n",
+   "rationale": "AUD-285. the independent reader takes what became of an objective from a party the registry grants nothing"
+  },
+  {
+   "name": "RR16_the_second_reader_lets_an_owner_record_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if oid is None or (a == \"research.status\" and ev.actor ==\n                               out.research[oid][\"body\"].get(\"owner\")) or \\\n",
+   "replace": "            if oid is None or (ev.actor ==\n                               out.research[oid][\"body\"].get(\"owner\")) or \\\n",
+   "rationale": "AUD-285. the independent reader takes an objective's steps from its owner, where the ledger refuses them"
+  },
+  {
+   "name": "RR17_the_second_reader_takes_an_agents_hypothesis",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if _rs_worker(ev, b[\"objective_id\"], out, b[\"proposed_by\"]):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-285. the independent reader takes a hypothesis from an agent that works on its objective"
+  },
+  {
+   "name": "RR18_the_second_reader_takes_an_agents_observation",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if _rs_worker(ev, b[\"objective_id\"], out):\n            return\n        out.research[b.get(\"observation_id\")] = {\n",
+   "replace": "        if False:\n            return\n        out.research[b.get(\"observation_id\")] = {\n",
+   "rationale": "AUD-285. the independent reader takes an observation from an agent that works on its objective"
+  },
+  {
+   "name": "RR19_the_second_reader_takes_an_agents_step",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if _rs_worker(ev, b[\"objective_id\"], out):\n            return\n        out.research_steps[b.get(\"objective_id\")] = have + 1\n",
+   "replace": "        if False:\n            return\n        out.research_steps[b.get(\"objective_id\")] = have + 1\n",
+   "rationale": "AUD-285. the independent reader takes a step from an agent that works on its objective"
+  },
+  {
+   "name": "RR20_the_second_reader_takes_an_agents_status",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if _rs_worker(ev, oid, out):\n        return\n    owner = ",
+   "replace": "    if False:\n        return\n    owner = ",
+   "rationale": "AUD-285. the independent reader takes how an objective stands from an agent that works on it"
+  },
+  {
+   "name": "RR21_the_second_reader_takes_an_opening_from_anybody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if status == \"OPEN\" and ev.actor != owner:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-285. the independent reader opens an objective again on another's word than its owner's"
+  },
+  {
+   "name": "RR22_the_second_reader_takes_a_run_for_another_agent",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    def agent(who):\n        return (out.agents.get(who) or {}).get(\"agent_id\", who)\n    if agent(ev.actor) not in",
+   "replace": "    def agent(who):\n        return who\n    if agent(ev.actor) not in",
+   "rationale": "AUD-277, AUD-285. the independent reader takes what became of an objective from another run of its agent"
+  },
+  {
+   "name": "RR23_the_second_reader_forgets_whom_it_was_put_to",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        out.research_workers[oid] = set(who or ())\n",
+   "replace": "        out.research_workers[oid] = set()\n",
+   "rationale": "AUD-285. the independent reader takes what became of an objective from an agent it was put to"
+  },
+  {
+   "name": "RR24_the_second_reader_forgets_who_proposed_for_it",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        out.research_workers[b[\"objective_id\"]].add(b[\"proposed_by\"])\n",
+   "replace": "        out.research_workers[b[\"objective_id\"]].discard(b[\"proposed_by\"])\n",
+   "rationale": "AUD-285. the independent reader takes what became of an objective from an agent that proposed a hypothesis for it"
+  },
+  {
+   "name": "RR25_the_second_reader_forgets_who_proposes_this",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "map(agent, {*out.research_workers[oid], by}):\n",
+   "replace": "map(agent, out.research_workers[oid]):\n",
+   "rationale": "AUD-285. the independent reader takes an objective's first hypothesis from another run of the agent that proposes it"
   }
  ]
 }

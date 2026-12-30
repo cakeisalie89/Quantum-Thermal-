@@ -165,7 +165,7 @@
     {
       "name": "TC23_the_execution_record_is_decided_outside_the_lock",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "        self.log.append_decided(decide_execution)\n",
+      "find": "        self.log.append_decided(decide_execution,\n                                judge=self._refuse_unreplayable)\n",
       "replace": "        self.log.append(**decide_execution(self._head_seq()))\n",
       "rationale": "a recovery that lands between the decision and the write leaves an execution record for a task that is not running"
     },

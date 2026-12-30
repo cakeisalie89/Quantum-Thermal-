@@ -149,10 +149,10 @@ def test_the_record_and_the_guide_say_what_is_not_established():
     for kind in V.NOT_CARRIED:
         assert rec["establishment"][kind].startswith(V.UNCLAIMED), kind
     # the authority is carried, and what it cannot carry is named: the
-    # registries' origin, the custody of TEST keys, the verdict's authority
+    # registries' origin and the custody of TEST keys
     assert rec["authorization"]["roots"]["profile"] == V.GOVERNED
     gaps = {g["id"] for g in rec["not_established"]}
-    assert {"ROOT_ORIGIN", "KEY_CUSTODY", "VERDICT_AUTHORITY"} <= gaps
+    assert {"ROOT_ORIGIN", "KEY_CUSTODY"} <= gaps
     guide = (PACKAGE / V.README).read_text(encoding="utf-8")
     for gap, _ in V.NOT_ESTABLISHED:
         assert gap in guide
@@ -1210,7 +1210,69 @@ def _delegation(s):
              "scope": ["kind:scientific_result"], "valid_until_seq": None})
 
 
+def _acted_by(action, who):
+    """The first ``action`` of the history by ``who``, which the registry
+    grants something else."""
+    def edit(s):
+        _events_of(s, action)[0]["actor"] = who
+    return edit
+
+
+def _over(principal, role, *scope):
+    """The grant of ``role`` to ``principal``, over ``scope`` alone."""
+    return lambda s: _grant_of(s, principal, role).update(scope=list(scope))
+
+
+def _over_each_policy(s):
+    """The owner's grant over every policy the history has, by name."""
+    _over("owner", "POLICY_OWNER", *sorted(
+        f"policy:{e['payload']['document']['policy_id']}"
+        for e in _events_of(s, "policy.publish")))(s)
+
+
+def _rested_on(s):
+    """The result said, at the head, to rest on another record."""
+    rid = s["record"]["authorization"]["result_record"]["record_id"]
+    _append(s, "record.depend", rid, "model-result-reviewer",
+            {"record_id": rid, "depends_on": ["another"]})
+
+
+def _asked_twice(s):
+    """Another question, its owner's; the same again, in the worker's name;
+    and how it stands, by the worker."""
+    q = _events_of(s, "research.objective")[0]["payload"]["objective"]
+    for who in ("owner", "stage10-worker"):
+        _append(s, "research.objective", "another", who, {"objective": {
+            **q, "objective_id": "another", "owner": who}})
+    _append(s, "research.status", "another", "stage10-worker", {
+        "target_id": "another", "status": "ABSTAINED", "basis": [],
+        "reason": "enough"})
+
+
 AUTHORITY_CASES = [
+    # who says whose policies promote, spends a budget and records what
+    # became of a question (AUD-272, AUD-079, AUD-285)
+    *((f"{action} by a party granted something else", _acted_by(action, who),
+       "every act the role registry governs") for action, who in (
+        ("authority.policy_binding", "research-controller"),
+        ("inference.reserve", "stage10-worker"),
+        ("research.hypothesis", "stage10-worker"),
+        ("research.observation", "stage10-worker"),
+        ("research.step", "stage10-worker"),
+        ("research.status", "stage10-worker"),
+        ("research.step", "owner"))),
+    ("the binding, by an owner of each policy it has", _over_each_policy,
+     "every act the role registry governs"),
+    ("another budget granted", _over("inference-gateway", "EXECUTOR",
+                                     "budget:another"),
+     "every act the role registry governs"),
+    ("another question granted", _over("research-controller", "EXECUTOR",
+                                       "objective:another"),
+     "every act the role registry governs"),
+    ("a question asked again in another's name", _asked_twice,
+     "every act the role registry governs"),
+    ("a dependency added", _rested_on,
+     "whose rules this verifier does not restate"),
     ("a genuine key, no grant", _decided_by("ai-colleague"),
      "every act the role registry governs"),
     ("the proposer, no grant", _self_verified,

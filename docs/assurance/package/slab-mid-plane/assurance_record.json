@@ -12,7 +12,7 @@
    {
     "action": "record.transition",
     "actor": "model-result-reviewer",
-    "hash": "274d2499a8cd97ed24d034d0af48f0f8f14d10c5099f93a1ac7e86eb03f3bc8f",
+    "hash": "c5ad8781d5f105e40fa3a9096e0fa355f7f51d595dc49e6899440064fb5d8a7a",
     "name": "verified",
     "outcome": "VERIFIED",
     "proof": "decision_proof_verified",
@@ -22,7 +22,7 @@
    {
     "action": "research.status",
     "actor": "research-controller",
-    "hash": "e99b77e3fbf0cf7b9d4be76de2e476ae31ca796b2bea2e49148d7f9db942c0ba",
+    "hash": "157951517095f5ec2eaaf8221b08f460973e4b6086cbed6e81100761d0950583",
     "name": "supported",
     "outcome": "SUPPORTED",
     "proof": "decision_proof_supported",
@@ -34,7 +34,7 @@
    "created_seq": 50,
    "kind": "scientific_result",
    "proposer": "ai-researcher",
-   "record_id": "result-task-686da8de022f"
+   "record_id": "result-task-b75d006eda90"
   },
   "roots": {
    "attestations": "history/attestations.jsonl",
@@ -46,7 +46,7 @@
    "requirement": "harness/history-security/v1",
    "role_registry": {
     "file": "trust/role_registry.json",
-    "sha256": "5c4c9f13fdcff719585e25a030c0f19ec8db394f7ffc2622ab1d0cfe325a675a"
+    "sha256": "8c69776568e7444f34c4a6f53c07929cb347ddabe0c485a53c5a5caf8d85de02"
    }
   }
  },
@@ -63,8 +63,8 @@
   "NUMERICALLY_VERIFIED": "CLAIMED: an independent method-of-lines check passed, and the closed-form series measured the discretization; the verifier re-derives the agreement"
  },
  "evidence": {
-  "decision_proof_supported": "ec050149fe98b32d1afc3bc2fd92a72586fe774324aa4f0811aed103ba2c9f68",
-  "decision_proof_verified": "865f767a2e9f6b4aee410c593304cb13897e1c9d22c06751d925a8ed3b4c7e97",
+  "decision_proof_supported": "2acf6d515ab0baf0b8fa90678382e9d794734f11bbd20bbb7dd5ca2bb40f42ca",
+  "decision_proof_verified": "8baba15655718fc826da446ff1d90ce132f32f146adeb79adf339fecd42ef978",
   "error_budget": "e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
   "result_bundle": "843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
   "run_identity": "b957cd2c3ad5c27d1bb183f6497a9a806f79bc81aeeee8b9d6b6ce20fa46bcd2",
@@ -79,7 +79,7 @@
   "anchored_by": "nothing outside this package: compare the head with one obtained independently (--expect-head)",
   "events": 86,
   "head": {
-   "hash": "6a798e74eda9dc317a9acd1a5a4c78d1d5d142c0c4daa36cf0cd881d8b82fca7",
+   "hash": "9e293ed9cda19ec334e1664a914d076d551794276100afffc591deeccf728087",
    "seq": 85
   },
   "log": "history/log.jsonl"
@@ -206,10 +206,6 @@
    "why": "that each record was signed by the party it names: every key in the registry is a TEST identity, whose secret anyone can derive from its name, so the signatures show that the protocol was followed, not who acted. No production key is provisioned (an owner decision)."
   },
   {
-   "id": "VERDICT_AUTHORITY",
-   "why": "that the party that concluded the hypothesis was entitled to: a research conclusion is not an act the role registry governs."
-  },
-  {
    "id": "FORMAL_PROOF",
    "why": "any machine-checked proof: the package carries none."
   },
@@ -288,6 +284,6 @@
  "verifier": {
   "obtain": "from the repository at a commit you trust; never from this package, which does not carry it",
   "program": "tools/verify_assurance.py",
-  "version": 3
+  "version": 4
  }
 }

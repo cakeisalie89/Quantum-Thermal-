@@ -22,6 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate.agents import (  # noqa: E402
+    BOOTSTRAP, AgentRole, PrincipalKind, identity,
+)
 from agent_substrate.authority import Role, State, TransitionError  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
@@ -319,6 +322,44 @@ def test_a_promoted_result_is_reusable(world):
                   "policy_id": POLICY_ID})
     assert rec.state is State.PROMOTED and rec.admission == "ADMITTED"
     assert rid in g.reusable(_ident(world))
+
+
+@pytest.mark.parametrize("agent, takes", [
+    ("another", True), ("the reviewer's", False)])
+def test_a_promoted_result_is_asked_who_verified_it(world, agent, takes):
+    """AUD-331. A promoted result stands on its verdict still: not on a run
+    that another run of its verifier's agent has made. Reuse asks where the
+    evidence comes from as of now, and asked it for the promoter alone, who
+    has nothing to do with the run."""
+    _, first, _, _, _ = world
+    at = f"asked-of-{len(agent)}"
+    g = _copy(at)
+    ident = g.authority.get(first.record_id).evidence["run_identity"]
+    cited = g.authority.get(first.record_id).evidence["verification_report"]
+    g.authority.transition(
+        record_id=first.record_id, dst=State.PROMOTED,
+        actor="result-promoter", role=Role.PROMOTER, policy_id=POLICY_ID,
+        evidence={"verification_report": cited, "policy_id": POLICY_ID})
+    assert first.record_id in g.reusable(ident)
+    g.gov.agents.register(identity(
+        agent_id=agent if takes else g.gov.agents.get(REVIEWER_ID).agent_id,
+        instance_id="runs-it-again", kind=PrincipalKind.AGENT,
+        roles={AgentRole.EXECUTOR}), by=BOOTSTRAP)
+    again = g.propose(**MODEL, parameters=PARAMS, reuse=False,
+                      worker="runs-it-again", out_dir=f"{WS}/{at}/again")
+    assert again.bundle_sha256 == first.bundle_sha256
+    # the first run is withdrawn, and nobody has followed that to the result
+    g.gov.log.append(actor="system", action="task.transition",
+                     target=first.governed.task_id,
+                     payload={"task_id": first.governed.task_id,
+                              "src": "VERIFIED", "dst": "INVALIDATED",
+                              "role": "SYSTEM", "note": "an input changed"})
+    now = GovernedModelRuns(root=ROOT, log=EventLog(g.gov.log.path),
+                            evidence=g.evidence)
+    rec = now.authority.get(first.record_id)
+    assert rec.state is State.PROMOTED and rec.admission == "ADMITTED"
+    assert rec.admission_basis["verified_by"] == REVIEWER_ID
+    assert (first.record_id in now.reusable(ident)) is takes
 
 
 def test_a_bundle_that_is_not_a_bundle_is_skipped_not_fatal(world):

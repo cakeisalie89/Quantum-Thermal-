@@ -53,6 +53,20 @@
       "find": "        if req.actor == req.proposer:",
       "replace": "        if False:",
       "rationale": "AUD-191. the proposer takes its own result into review and verifies it, and the store lets it"
+    },
+    {
+      "name": "GM8_another_run_of_a_partys_agent_decides",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        self._apart(reviewer, \"decide on\", run.worker, check.worker,\n                    run.submitter)\n",
+      "replace": "        self._apart(reviewer, \"decide on\")\n",
+      "rationale": "AUD-331. another run of the agent that made the work gives it its verdict, and it is the result that is rejected for it"
+    },
+    {
+      "name": "GM9_another_run_of_a_partys_agent_checks",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        self._apart(worker, \"check\", run.worker, run.submitter)\n",
+      "replace": "        self._apart(worker, \"check\")\n",
+      "rationale": "AUD-277. another run of the agent that made the work runs its independent check, and nobody hears of it before the verdict"
     }
   ]
 }

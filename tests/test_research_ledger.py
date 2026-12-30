@@ -268,7 +268,7 @@ def test_an_agent_does_not_record_its_own_hypothesis(w):
                      "statement": "s", "prediction": dict(PRED),
                      "depends_on": [], "proposal_id": pid,
                      "proposed_by": "agent-a"}})
-    with pytest.raises(R.ResearchError, match="controller records"):
+    with pytest.raises(R.ResearchError, match="recorded its own hypo"):
         w.reload()
 
 
@@ -606,6 +606,191 @@ def test_assignees_are_distinct_agents_or_refused(w, bad):
     refused(w, lambda: w.led.register(
         objective_id="oa", statement="s", owner="owner", max_steps=1,
         max_inference_calls=1, assignees=bad), "assignees|id")
+
+
+# ------------- who records what became of an objective (AUD-285)
+def _by(w, who, roles=None):
+    return R.ResearchLedger(w.log, evidence=w.evidence, actor=who,
+                            roles=roles).load()
+
+
+def _told(w, name, agent):
+    """The directory is told that ``name`` is a run of ``agent``."""
+    from agent_substrate import agents as A
+    w.log.append(actor="system", action=A.ACT_AGENT_REGISTER, target=name,
+                 payload={"identity": A.identity(
+                     agent_id=agent, instance_id=name,
+                     roles={A.AgentRole.PROPOSER},
+                     kind=A.PrincipalKind.AGENT,
+                     registered_by="system").body()})
+
+
+#: what is recorded of an objective: by the ledger of whoever records it
+_OF_IT = {
+    "a hypothesis": lambda w, led: led.hypothesize(
+        hypothesis_id="h2", objective_id="o1", statement="another",
+        prediction=dict(PRED), depends_on=[], proposed_by="agent-c",
+        proposal_id=w.proposal("prop-2", "agent-c")),
+    "an observation": lambda w, led: led.observe(
+        observation_id="obs-1", objective_id="o1", record_id="rec-1",
+        bundle_bytes=w.bundles["rec-1"]),
+    "a withdrawal": lambda w, led: led.set_status(
+        "h1", "RETRACTED", reason="it is another's"),
+    "its end": lambda w, led: led.set_status(
+        "o1", "ABSTAINED", reason="enough"),
+    "a step": lambda w, led: led.record_step(
+        objective_id="o1", step=1, proposal_id=None, act="INFER",
+        outcome="OK"),
+}
+
+
+def _asked(tmp_path, *, to=None):
+    """An objective, put to the agents ``to`` or to anybody, for which
+    agent-b proposed h1; and a verified result to observe."""
+    w = World(tmp_path)
+    w.log = type(w.log)(tmp_path / "asked.jsonl")
+    w.led = w.reload()
+    w.led.register(objective_id="o1", statement="is it below 400 K?",
+                   owner="owner", max_steps=5, max_inference_calls=5,
+                   **({"assignees": to} if to else {}))
+    w.hypothesis("h1", "prop-1", "agent-b")
+    w.verified()
+    return w
+
+
+def _recorded(w, who, what, *, says=None, roles=None):
+    """``what`` recorded by ``who``: taken by the ledger that writes it, by
+    the one that reads it and by the second reader, or refused by all."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    if what == "a hypothesis":
+        # the envelope is there before the record is asked about
+        pid = w.proposal("prop-2", "agent-c")
+        w.proposal = lambda *_: pid
+    head = w.log.head().seq
+    if says is None:
+        _OF_IT[what](w, _by(w, who, roles))
+    else:
+        with pytest.raises(R.ResearchError, match=says):
+            _OF_IT[what](w, _by(w, who, roles))
+        assert w.log.head().seq == head
+        # and one appended past the ledger: what the controller would write
+        _OF_IT[what](w, _by(w, R.CONTROLLER_ID))
+        said = w.log.read_verified()[1][-1]
+        path = w.log.path
+        lines = path.read_text().splitlines(keepends=True)[:head + 1]
+        forged = path.with_name("forged.jsonl")
+        forged.write_text("".join(lines))
+        w.log = type(w.log)(forged)
+        w.log.append(actor=who, action=said.action, target=said.target,
+                     payload=said.payload, wall_time=said.wall_time)
+        with pytest.raises(R.ResearchError, match=says):
+            _by(w, R.CONTROLLER_ID, roles)
+    second = reconstruct_subsystems(w.log, roles=roles)
+    noted = [a for a in second.anomalies if a.startswith(f"seq {head + 1}:")]
+    assert len(noted) == (says is not None), second.anomalies
+    return second, noted
+
+
+@pytest.mark.parametrize("what", sorted(_OF_IT))
+@pytest.mark.parametrize("who", ["agent-a", "agent-b", "agent-b.2"])
+def test_no_agent_of_an_objective_records_what_became_of_it(
+        tmp_path, who, what):
+    """AUD-285. A hypothesis was refused from the agent that proposed it, and
+    of nothing else was it asked who wrote it: an agent of the objective
+    withdrew another's hypothesis, spent its steps, ended it. Here agent-a
+    was assigned to it, agent-b proposed a hypothesis for it, and agent-b.2
+    is another run of agent-b (AUD-277)."""
+    w = _asked(tmp_path, to=["agent-a", "agent-b", "agent-c"]
+               if who == "agent-a" else None)
+    _told(w, "agent-b.2", "agent-b")
+    second, noted = _recorded(w, who, what, says="works on 'o1' and records")
+    assert "works on 'o1' and records what became of it" in noted[0]
+    assert set(second.research) == {"o1", "h1"}
+    assert {r["status"] for r in second.research.values()} == {"OPEN"}
+    assert not second.research_steps
+
+
+@pytest.mark.parametrize("what", sorted(_OF_IT))
+@pytest.mark.parametrize("who, to", [
+    (R.CONTROLLER_ID, None), ("somebody", ["agent-b", "agent-c"]),
+    ("agent-d", None)])
+def test_another_than_its_agents_records_it(tmp_path, who, to, what):
+    """The controller does, and any other that works on another objective:
+    agent-d proposed a hypothesis for that one."""
+    w = _asked(tmp_path, to=to)
+    w.led.register(objective_id="o2", statement="another", owner="owner",
+                   max_steps=5, max_inference_calls=5)
+    w.hypothesis("h0", "prop-0", "agent-d", objective="o2")
+    _recorded(w, who, what)
+
+
+def test_a_first_hypothesis_is_not_recorded_by_another_run_of_its_proposer(
+        tmp_path):
+    """Nobody was assigned, and nobody had proposed for it yet."""
+    w = World(tmp_path)
+    _told(w, "agent-c.2", "agent-c")
+    second, _ = _recorded(w, "agent-c.2", "a hypothesis",
+                          says="works on 'o1' and records")
+    assert set(second.research) == {"o1"}
+
+
+@pytest.mark.parametrize("who, says", [
+    ("owner", None), (R.CONTROLLER_ID, "is its owner's"),
+    ("agent-b", "is its owner's")])
+def test_a_blocked_objective_is_opened_again_by_its_owner(tmp_path, who,
+                                                          says):
+    """It waits for a person: whoever put the question to them does not
+    answer it for them."""
+    w = _asked(tmp_path)
+    w.led.set_status("o1", "BLOCKED", reason="which slab is meant?")
+    head = w.log.head().seq
+
+    def opened(by):
+        _by(w, by).set_status("o1", "OPEN", reason="the thick one")
+    if says is None:
+        opened(who)
+    else:
+        with pytest.raises(R.ResearchError, match=says):
+            opened(who)
+        assert w.log.head().seq == head
+        w.log.append(actor=who, action=R.ACT_STATUS, target="o1", payload={
+            "target_id": "o1", "status": "OPEN", "reason": "the thick one",
+            "basis": []})
+        with pytest.raises(R.ResearchError, match=says):
+            w.reload()
+    second = _second(w)
+    assert len(second) == (says is not None), second
+
+
+@pytest.mark.parametrize("what", sorted(_OF_IT))
+@pytest.mark.parametrize("who, granted, says", [
+    ("second", ("EXECUTOR", "objective:o1"), None),
+    ("second", ("EXECUTOR", "objective:*"), None),
+    ("second", ("EXECUTOR", "objective:o2"), "OUT_OF_SCOPE"),
+    ("second", ("VERIFIER", "*"), "NOT_GRANTED"),
+    ("second", None, "NOT_GRANTED"),
+    ("owner", None, "unless it is a status")],
+    ids=["this objective", "any", "another", "another role", "none",
+         "its owner"])
+def test_the_registry_says_who_records_what_became_of_an_objective(
+        tmp_path, who, granted, says, what):
+    """AUD-285. Under a registry a policy, a record and a task each asked for
+    a role, and what became of a question for none. Its owner says how it
+    stands without one."""
+    from agent_substrate import roles as RR
+    if says == "unless it is a status":
+        says = None if what in ("a withdrawal", "its end") else "NOT_GRANTED"
+    reg = RR.RoleRegistry([RR.RoleGrant(f"g-{i}", name, role, (scope,))
+                           for i, (name, role, scope) in enumerate((
+                               (R.CONTROLLER_ID, "EXECUTOR", "objective:o1"),
+                               ("governed", "PROPOSER", "kind:*"),
+                               ("reviewer", "VERIFIER", "kind:*"),
+                               *([(who, *granted)] if granted else [])))])
+    w = _asked(tmp_path)
+    second, noted = _recorded(w, who, what, says=says, roles=reg)
+    if says:
+        assert "acts as EXECUTOR over 'objective:o1'" in noted[0] \
+            and says in noted[0]
 
 
 def _second(w) -> list:

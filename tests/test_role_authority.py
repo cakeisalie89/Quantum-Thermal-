@@ -689,6 +689,90 @@ def test_only_a_policy_owner_publishes_and_a_forgery_does_not_load(tmp_path):
     assert PolicyStore(EventLog(log.path)).load().versions("p2")  # baseline
 
 
+# ---- what a record rests on, and whose policies promote it (AUD-271, 272) -----
+@pytest.mark.parametrize("walked, who, says", [
+    (0, "alice", None), (0, "adam", "its proposer's to say"),
+    (0, "bob", "NOT_GRANTED"), (0, "mallory", "NOT_GRANTED"),
+    (1, "bob", None), (1, "carol", None), (1, "alice", "NOT_GRANTED"),
+    (3, "bob", None), (3, "carol", None), (3, "alice", "NOT_GRANTED"),
+    (3, "mallory", "NOT_GRANTED"), (3, "val", "OUT_OF_SCOPE")])
+def test_what_a_record_rests_on_is_said_by_who_may_judge_it(
+        tmp_path, walked, who, says):
+    """AUD-271. A record that rests on one that does not stand is not
+    canonical, and nothing takes a dependency away. Under a registry every
+    move of a record asked for a role, and a dependency for none: whoever
+    could append took any promoted record out of the canonical set for good.
+    """
+    reg = _reg(_g("g-adam", "adam", R.PROPOSER, ["kind:note"]),
+               _g("g-val", "val", R.VERIFIER, ["kind:memo"]))
+    log = EventLog(tmp_path / "log.jsonl")
+    _create(log)
+    _create(log, "r2")
+    if walked == 1:
+        _move(log, "r1", "PROPOSED", "UNDER_REVIEW", "bob", "VERIFIER")
+    elif walked == 3:
+        _walk(log, "r1", verifier="bob", promoter="carol")
+    head = log.head().seq
+    store = AuthorityStore(log, roles=reg).load()
+    if says is None:
+        store.add_dependency(record_id="r1", depends_on=("r2",), actor=who)
+    else:
+        with pytest.raises(StoreError, match=says):
+            store.add_dependency(record_id="r1", depends_on=("r2",),
+                                 actor=who)
+        assert log.head().seq == head and \
+            set(store.canonical()) == ({"r1"} if walked == 3 else set())
+        log.append(actor=who, action="record.depend", target="r1",
+                   payload={"record_id": "r1", "depends_on": ["r2"]})
+        with pytest.raises(StoreError, match=says):
+            AuthorityStore(EventLog(log.path), roles=reg).load()
+    second = reconstruct(EventLog(log.path), roles=reg)
+    assert second.records["r1"]["depends_on"] == ([] if says else ["r2"])
+    assert [u for u in second.unauthorized if "rest on another record" in u
+            and (says or "") in u] == (
+                second.unauthorized if says else [])
+    assert len(second.unauthorized) == (says is not None)
+    # read without a registry, a role is what the record says it is
+    free = AuthorityStore(EventLog(log.path)).load()
+    assert free.get("r1").depends_on == ("r2",) and not free.canonical()
+    assert reconstruct(EventLog(log.path)).unauthorized == []
+
+
+@pytest.mark.parametrize("who, says", [
+    ("olga", None), ("star", None), ("owner", "OUT_OF_SCOPE"),
+    ("carol", "NOT_GRANTED"), ("mallory", "NOT_GRANTED")])
+def test_whose_policies_promote_is_said_by_an_owner_of_every_policy(
+        tmp_path, who, says):
+    """AUD-272. A history says once whose policies may promote on it. Under
+    a registry, whoever said it first said so, of itself if it liked, and
+    nobody could say otherwise after."""
+    reg = _reg(_g("g-olga", "olga", R.POLICY_OWNER, ["policy:*"]),
+               _g("g-star", "star", R.POLICY_OWNER, ["*"]))
+    log = EventLog(tmp_path / "log.jsonl")
+    _create(log)
+    store = AuthorityStore(log, roles=reg).load()
+    if says is None:
+        store.bind_policies(actor=who, publishers=(who,))
+        assert store.policy_binding["publishers"] == [who]
+    else:
+        with pytest.raises(StoreError, match=says):
+            store.bind_policies(actor=who, publishers=(who,))
+        assert log.head().seq == 0 and store.policy_binding is None
+        log.append(actor=who, action="authority.policy_binding",
+                   target="authority.promotion",
+                   payload={"publishers": [who]})
+        with pytest.raises(StoreError, match=says):
+            AuthorityStore(EventLog(log.path), roles=reg).load()
+    # the second reader holds a promotion to the binding it takes, and to no
+    # other: this one names a policy that nobody published
+    _walk(log, "r1", verifier="bob", promoter="carol")
+    second = reconstruct(EventLog(log.path), roles=reg)
+    assert (second.records["r1"]["state"] == "PROMOTED") is (says is not None)
+    assert [u for u in second.unauthorized
+            if "names whose policies promote" in u and (says or "") in u] == (
+                second.unauthorized if says else [])
+
+
 def _secret_grant(gid="sg1", secret_id="db") -> SecretGrant:
     return SecretGrant(grant_id=gid, subject="worker", task_id="t1",
                        tool_id="tool", secret_id=secret_id,

@@ -80,8 +80,8 @@
   {
    "name": "HT11_the_gateway_does_not_track_the_history_s_time",
    "path": "agent_substrate/inference.py",
-   "find": "        self._latest_wall = judged_at(self._latest_wall, ev.wall_time)\n        p = ev.payload if isinstance(ev.payload, dict) else {}\n        a = ev.action\n        if a == _ACT_ROOT:",
-   "replace": "        p = ev.payload if isinstance(ev.payload, dict) else {}\n        a = ev.action\n        if a == _ACT_ROOT:",
+   "find": "        self._latest_wall = judged_at(self._latest_wall, ev.wall_time)\n        p = ev.payload if isinstance(ev.payload, dict) else {}\n        a = ev.action\n        if a in ROLE_ACTIONS",
+   "replace": "        p = ev.payload if isinstance(ev.payload, dict) else {}\n        a = ev.action\n        if a in ROLE_ACTIONS",
    "rationale": "D-2026-168: the gateway judges the context policy by one clock reading"
   },
   {

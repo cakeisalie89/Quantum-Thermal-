@@ -293,7 +293,8 @@ def record_problems(evidence: dict, fetch,
 
 def admission_problems(policy: str | None, evidence: dict, *, fetch,
                        origins, proposer: str, actor: str,
-                       before_seq: int | None) -> list:
+                       before_seq: int | None,
+                       verified_by: str | None = None) -> list:
     """Every reason a transition into VERIFIED or PROMOTED under ``policy``
     is not admissible; [] when it is.
 
@@ -301,7 +302,9 @@ def admission_problems(policy: str | None, evidence: dict, *, fetch,
     here: no evidence store (``fetch`` is None), a cited digest that does not
     resolve, or no view of governed execution (``origins`` is None).
     ``before_seq`` is the position the transition occupies (None: the head),
-    so origin is judged against what had happened by then.
+    so origin is judged against what had happened by then. ``verified_by`` is
+    who gave the verdict that a promotion stands on, and None where the
+    transition is the verdict.
     """
     if policy not in POLICIES:
         return [f"admission policy {policy!r} is not one this code can "
@@ -320,4 +323,4 @@ def admission_problems(policy: str | None, evidence: dict, *, fetch,
     return list(origins.problems(
         report_sha=evidence["verification_report"],
         bundle_sha=evidence["result_bundle"], proposer=proposer,
-        actor=actor, before_seq=before_seq))
+        actor=actor, before_seq=before_seq, verified_by=verified_by))

@@ -8,6 +8,8 @@ any arrangement of roles lets an agent answer one. It must not.
 """
 from __future__ import annotations
 
+import functools
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate import reconstruct as rc  # noqa: E402
 from agent_substrate.agents import (  # noqa: E402
     ACT_AGENT_REGISTER, ACT_AGENT_RETIRE, ACT_CLAIM, ACT_ESCALATION_ANSWER,
     ACT_ESCALATION, ACT_MESSAGE, BOOTSTRAP, AgentDirectory,
@@ -512,6 +515,30 @@ def test_one_instance_cannot_reach_quorum_by_claiming_twice(dir_):
         "p1 repeated itself; a quorum a single agent can manufacture is not "
         "a quorum")
     assert "no value reached quorum" in r.reason
+
+
+@pytest.mark.parametrize("both", [False, True],
+                         ids=["all agree", "another disagrees"])
+def test_a_quorum_is_of_agents_and_is_counted_where_all_agree(dir_, both):
+    """AUD-311. One claim agreed with itself, and two runs of one agent were
+    two of a quorum. Neither is."""
+    dir_.register(identity(agent_id="proposer", instance_id="p1-again",
+                           kind=PrincipalKind.AGENT,
+                           roles={AgentRole.PROPOSER}), by="system")
+
+    def said(cid, iid, role, value=VALUE_A):
+        dir_.claim(claim_id=cid, task_id="t1", subject="result",
+                   value_digest=value, by_instance=iid, role=role)
+        return dir_.resolve(task_id="t1", subject="result",
+                            rule=ConflictRule.REQUIRE_QUORUM, quorum=2)
+    if both:
+        said("c0", "v1", AgentRole.AUDITOR, VALUE_B)
+    for cid, iid in (("c1", "p1"), ("c2", "p1-again")):
+        r = said(cid, iid, AgentRole.PROPOSER)
+        assert not r.resolved and r.value_digest is None, (iid, r.reason)
+        assert "no value reached quorum" in r.reason
+    r = said("c3", "x1", AgentRole.EXECUTOR)
+    assert r.resolved and r.value_digest == VALUE_A, r.reason
 
 
 def test_a_rule_missing_its_parameter_is_refused_even_when_claims_agree(dir_):
@@ -1578,3 +1605,103 @@ def test_every_immutable_dimension_is_a_real_message_field(tmp_path):
     # And the mutable ones are deliberately absent.
     assert "sent_seq" not in MESSAGE_IMMUTABLE
     assert "delivered_to" not in MESSAGE_IMMUTABLE
+
+
+# ---- who has left (AUD-268) ------------------------------------------------
+def _led(home):
+    """A person, a lead that person admitted, what the lead admitted, and a
+    question of the lead's that waits for the person."""
+    log = EventLog(home / "log.jsonl")
+    d = AgentDirectory(log).load()
+    _human(d)
+    for iid, by in (("lead", "h1"), ("worker", "lead")):
+        d.register(identity(agent_id=iid, instance_id=iid,
+                            kind=PrincipalKind.AGENT,
+                            roles={AgentRole.PROPOSER}), by=by)
+    d.escalate(escalation_id="e1", task_id="t1", question="go on?",
+               raised_by="lead", options=("yes", "no"))
+    return log, d
+
+
+ACTS = {
+    "sends a message": lambda d: d.send(
+        message_id="m1", sender_instance="lead", recipient_agent="worker",
+        task_id="t1", subject="s", body_digest=BODY),
+    "asks a person": lambda d: d.escalate(
+        escalation_id="e2", task_id="t1", question="and now?",
+        raised_by="lead", options=("yes", "no")),
+    "withdraws its question": lambda d: d.withdraw(
+        escalation_id="e1", by="lead", reason="never mind"),
+    "admits an agent": lambda d: d.register(
+        identity(agent_id="w2", instance_id="w2", kind=PrincipalKind.AGENT,
+                 roles={AgentRole.PROPOSER}), by="lead"),
+    "retires whom it admitted": lambda d: d.retire(
+        "worker", by="lead", reason="replaced"),
+    "claims": lambda d: d.claim(
+        claim_id="c1", task_id="t1", subject="result", value_digest=VALUE_A,
+        by_instance="lead", role=AgentRole.PROPOSER),
+    "leaves again": lambda d: d.retire("lead", by="lead", reason="again"),
+    "is retired again by a person": lambda d: d.retire(
+        "lead", by="h1", reason="again"),
+    "is retired again from outside": lambda d: d.retire(
+        "lead", by=BOOTSTRAP, reason="again"),
+}
+
+
+@pytest.mark.parametrize("what", ACTS)
+def test_a_party_that_has_left_does_nothing_more(tmp_path, what):
+    """Retirement refused a party every role, and nothing else. Each act is
+    taken from the lead while it is here, by both readers, and from nobody
+    once it has left: not by the gate, and not as a record that never went
+    through it. It leaves once: a second retirement moved the first, and it
+    had been here for the time between the two."""
+    (tmp_path / "here").mkdir()
+    (tmp_path / "gone").mkdir()
+    log, d = _led(tmp_path / "here")
+    ACTS[what](d)
+    last = list(log.read())[-1]
+    AgentDirectory(EventLog(log.path)).load()
+    assert rc.reconstruct_subsystems(EventLog(log.path)).anomalies == []
+
+    log, d = _led(tmp_path / "gone")
+    d.retire("lead", by="h1", reason="left the project")
+    left = d.get("lead").retired_seq
+    before = rc.reconstruct_subsystems(EventLog(log.path))
+    with pytest.raises(IdentityError, match="was retired after|left at seq"):
+        ACTS[what](d)
+    assert len(list(log.read())) == left + 1, "it was written"
+    log.append(actor=last.actor, action=last.action, target=last.target,
+               payload=last.payload)
+    with pytest.raises(IdentityError, match="was retired after|left at seq"):
+        AgentDirectory(EventLog(log.path)).load()
+    after = rc.reconstruct_subsystems(EventLog(log.path))
+    assert len(after.anomalies) == 1 and re.search(
+        "left at seq|retired after seq", after.anomalies[0]), after.anomalies
+    assert after.agents["lead"]["retired_seq"] == left
+    for held in ("agents", "messages", "escalations", "claims"):
+        assert getattr(after, held) == getattr(before, held), held
+
+
+def test_nobody_unregistered_sends_a_message_in_either_reader(tmp_path):
+    """send() asks the directory for the sender. A record that never went
+    through it was folded from a name that nobody had registered."""
+    log, d = _led(tmp_path)
+    ACTS["sends a message"](d)
+    sent = list(log.read())[-1].payload["message"]
+    log.append(actor="ghost", action=ACT_MESSAGE, target="worker", payload={
+        "message": {**sent, "message_id": "m2", "sender_instance": "ghost"}})
+    with pytest.raises(IdentityError, match="'ghost' is not registered"):
+        AgentDirectory(EventLog(log.path)).load()
+    s = rc.reconstruct_subsystems(EventLog(log.path))
+    assert list(s.messages) == ["m1"]
+    assert any("'ghost' is not a registered principal" in a
+               for a in s.anomalies), s.anomalies
+
+
+def test_a_party_that_has_left_takes_no_second_role(dir_):
+    """check_separation answered for a role that the gate refuses."""
+    ask = functools.partial(check_separation, dir_, instance_id="v1",
+                            taking=AgentRole.VERIFIER, already={})
+    assert ask().allowed
+    dir_.retire("v1", by="system", reason="replaced")
+    assert not ask().allowed and "was retired after" in ask().reason

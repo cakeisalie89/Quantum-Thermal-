@@ -112,17 +112,18 @@ def test_a_load_builds_one_view_for_every_admission(world):
 
 def test_the_load_probe_sees_one_view_per_question(world, monkeypatch):
     """The same probe, sharing switched off: it reads k views where the
-    fix reads one. A counter that could not tell these apart would pass
-    the regression it exists to catch."""
+    fix reads one, three of them for each question, after the report's
+    producers, the bundle's and who each party is. A counter that could not
+    tell these apart would pass the regression it exists to catch."""
     _unshared(monkeypatch)
     g = _open(_copy("load-unshared"))
     assert g.origins.questions == ADMISSIONS
-    assert g.origins.views_built == 2 * ADMISSIONS
+    assert g.origins.views_built == 3 * ADMISSIONS
 
 
 def test_one_question_builds_one_view(world):
-    """Even outside a load: a question asks after the report's producers
-    and the bundle's, and both come from the same view."""
+    """Even outside a load: a question asks after the report's producers,
+    the bundle's and who each party is, and all come from the same view."""
     (a, chk) = world["a"]
     g = _open(_copy("one-question"))
     before = g.origins.views_built

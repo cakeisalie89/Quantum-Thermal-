@@ -3,12 +3,12 @@
  "decision": {
   "action": "record.transition",
   "actor": "model-result-reviewer",
-  "hash": "274d2499a8cd97ed24d034d0af48f0f8f14d10c5099f93a1ac7e86eb03f3bc8f",
+  "hash": "c5ad8781d5f105e40fa3a9096e0fa355f7f51d595dc49e6899440064fb5d8a7a",
   "kind": "record",
   "outcome": "VERIFIED",
   "role": "VERIFIER",
   "seq": 75,
-  "subject": "result-task-686da8de022f"
+  "subject": "result-task-b75d006eda90"
  },
  "evidence_held": {
   "result_bundle": true,
@@ -17,9 +17,9 @@
  },
  "execution": {
   "capabilities": [
-   "cap-f2f0e4c2",
-   "cap-read-e5b71d3d",
-   "cap-reverify-06455501"
+   "cap-ac47247b",
+   "cap-read-d1b3b339",
+   "cap-reverify-33d25dbe"
   ],
   "captured_seq": 40,
   "executor": "stage10-worker",
@@ -45,11 +45,11 @@
    "proposal_id": "prop-88b52beddb0cb27ab510b9684955bca24646756823ef6019e0c971cf8d4a751d",
    "received_seq": 25
   },
-  "task_id": "task-686da8de022f",
+  "task_id": "task-b75d006eda90",
   "task_verifier": "stage10-verifier"
  },
  "head": {
-  "hash": "6e0c6930dde26beb71bfa800284f9ec03c1355324c403fa4cc596be8b9a779e2",
+  "hash": "fcdf1be1bd0d31e581023590dda3fdb460d7858f4d27daa209f3815aa1ef35a8",
   "seq": 74
  },
  "record": {
@@ -64,7 +64,7 @@
   "kind": "scientific_result",
   "policy_id": "stage10.governed",
   "proposer": "ai-researcher",
-  "record_id": "result-task-686da8de022f"
+  "record_id": "result-task-b75d006eda90"
  },
  "schema": "decision-proof/1",
  "separation_of_duties": {

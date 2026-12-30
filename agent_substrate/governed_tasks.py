@@ -104,12 +104,13 @@ import uuid
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, NamedTuple
 
 from . import actions
 from .agents import (
-    AgentDirectory, AgentError, AgentRole, EscalationState, PrincipalKind,
-    StreamNotifier, check_separation, identity,
+    ACT_AGENT_REGISTER, ACT_AGENT_RETIRE, AgentDirectory, AgentError,
+    AgentRole, EscalationState, PrincipalKind, StreamNotifier,
+    check_separation, identity,
 )
 from .canonical import digest
 from . import capability as _cap_actions
@@ -233,6 +234,94 @@ OWNED = frozenset({ACT_TASK_CREATE, ACT_TASK_TRANSITION,
 _TASK_REGISTRY_ROLES = {TaskRole.SUBMITTER: PROPOSER,
                         TaskRole.WORKER: EXECUTOR,
                         TaskRole.VERIFIER: ROLE_VERIFIER}
+
+
+class Party(NamedTuple):
+    """An instance as the directory registered it."""
+
+    agent: str
+    roles: tuple
+    since: int
+    left: int | None = None
+
+
+def _introduced(ev, p: dict, parties: dict) -> None:
+    """Who each instance is, from the directory's own records, as
+    :class:`~agent_substrate.tasks.TaskProjection` keeps it. They are the
+    directory's to refuse: the first of each kind is what it holds."""
+    if ev.action == ACT_AGENT_REGISTER:
+        who = p.get("identity")
+        if isinstance(who, dict):
+            roles = who.get("roles")
+            parties.setdefault(str(who.get("instance_id")), Party(
+                str(who.get("agent_id")),
+                tuple(map(str, roles)) if isinstance(roles, list) else (),
+                ev.seq))
+        return
+    name = str(p.get("instance_id"))
+    if name in parties and parties[name].left is None:
+        parties[name] = parties[name]._replace(left=ev.seq)
+
+
+def party(parties: dict, who: str | None, at: int | None = None):
+    """The agent that ``who`` is a run of, as the directory had it before
+    ``at`` (None: now); ``who`` itself where nobody had registered it."""
+    was = parties.get(who)
+    return who if was is None or at is not None and was.since >= at \
+        else was.agent
+
+
+#: What a party registered for each role is registered to do.
+_REGISTERED_TO = {PROPOSER: "propose", EXECUTOR: "execute",
+                  ROLE_VERIFIER: "verify"}
+
+
+def no_part(parties: dict, who: str, role: str | None,
+            at: int | None = None) -> str | None:
+    """Why ``who`` may not act in ``role``, or None (AUD-336): it had left, or
+    the directory has it registered for something else. The gate asks both of
+    whoever submits, runs and verifies a task before the run begins, and a
+    record is asked where it stands.
+
+    ``at`` is where: what the directory was told later says nothing of it.
+    Without one a party is asked about as it is known now, and that it has
+    left since takes nothing from what it did. ``role`` is None for an act
+    that the directory has no role for. A party that nobody registered is
+    taken for itself (AUD-277)."""
+    was = parties.get(who)
+    if was is None or at is not None and was.since >= at:
+        return None
+    if was.left is not None and at is not None and was.left < at:
+        return f"who had left at seq {was.left}"
+    if role is not None and role not in was.roles:
+        return (f"who is registered as {sorted(was.roles)}, not to "
+                f"{_REGISTERED_TO[role]}")
+    return None
+
+
+def no_judge(parties: dict, who: str, made_by, at: int | None = None, *,
+             role: str | None = ROLE_VERIFIER) -> str | None:
+    """Why ``who`` may not judge what ``made_by`` made, or None (AUD-331).
+
+    The gate asks the directory before a run begins: whoever verifies is
+    registered to, has not left, and is no run of the agent that did the
+    work. The replays compared two names. An agent registered twice gave the
+    verdict on its own work, and so did one that had left.
+
+    ``at`` and ``role`` are :func:`no_part`'s: the verdict is asked about
+    where it stands, or as it stands now, and a promotion is an act that the
+    directory has no role for."""
+    if who in made_by:
+        return "whose own work it is"
+    why = no_part(parties, who, role, at)
+    if why is not None:
+        return why
+    its = party(parties, who, at)
+    for name in made_by:
+        if party(parties, name, at) == its:
+            return (f"another run of agent {its!r}, as is {name!r}, whose "
+                    "work it is")
+    return None
 
 
 def _not_its_run(p: dict, tool_id: str) -> str | None:
@@ -597,6 +686,8 @@ class GovernedTasks:
         #: The projection the last move left, and an anchor at that move's
         #: record: what :meth:`_projection_at_head` catches up from.
         self._after_move: tuple | None = None
+        #: The projection that :meth:`_refuse_unreplayable` folded last.
+        self._judged = TaskProjection()
         #: Further stores this runner's supervisors write -- a checkpoint
         #: store, say -- that a tool's run must not be charged with. See
         #: :meth:`_supervisor_paths`.
@@ -744,6 +835,7 @@ class GovernedTasks:
         seq = start.at_seq if start is not None else -1
         comps: dict = (dict(start.compensations) if start is not None
                        else {})
+        parties: dict = dict(start.parties) if start is not None else {}
         for ev in events:
             seq = ev.seq
             p = ev.payload
@@ -788,6 +880,11 @@ class GovernedTasks:
                         f"{p['submitter']!r} but was appended by "
                         f"{ev.actor!r}; work is attributed to whoever asked "
                         "for it, not to whoever a record nominates")
+                why = no_part(parties, ev.actor, PROPOSER, ev.seq)
+                if why is not None:
+                    raise TaskTransitionError(
+                        f"seq {ev.seq}: task {tid!r} is submitted by "
+                        f"{ev.actor!r}, {why}")
                 refusal = self._role_refusal(ev.actor, PROPOSER,
                                              p["tool_id"], ev.seq)
                 if refusal is not None:
@@ -886,6 +983,22 @@ class GovernedTasks:
                 # today is not applied, so a forged log entry cannot become
                 # state simply by being present.
                 edge = check(req, task)
+                if req.role is TaskRole.VERIFIER:
+                    why = no_judge(parties, ev.actor, (task.executed_by,),
+                                   ev.seq)
+                    if why is not None:
+                        raise TaskTransitionError(
+                            f"seq {ev.seq}: {task.task_id!r} is judged by "
+                            f"{ev.actor!r}, {why}; a verdict is a second "
+                            "party's")
+                elif req.role in _TASK_REGISTRY_ROLES:
+                    why = no_part(parties, ev.actor,
+                                  _TASK_REGISTRY_ROLES[req.role], ev.seq)
+                    if why is not None:
+                        raise TaskTransitionError(
+                            f"seq {ev.seq}: {task.task_id!r} -> "
+                            f"{req.dst.value} by {ev.actor!r} as "
+                            f"{req.role.value}, {why}")
                 if req.role in _TASK_REGISTRY_ROLES:
                     refusal = self._role_refusal(
                         ev.actor, _TASK_REGISTRY_ROLES[req.role],
@@ -909,6 +1022,11 @@ class GovernedTasks:
                 # readers agreed with it.
                 task = _named_task(ev, p, tasks)
                 check_execution(task, ev.actor, at_seq=ev.seq)
+                why = no_part(parties, ev.actor, EXECUTOR, ev.seq)
+                if why is not None:
+                    raise TaskTransitionError(
+                        f"seq {ev.seq}: {task.task_id!r} was executed by "
+                        f"{ev.actor!r}, {why}")
                 refusal = self._role_refusal(ev.actor, EXECUTOR,
                                              task.tool_id, ev.seq)
                 if refusal is not None:
@@ -1035,13 +1153,16 @@ class GovernedTasks:
                     raise ValueError(str(exc)) from exc
                 if kind == actions.FOREIGN:
                     # Another subsystem sharing this log. Skipped here and
-                    # projected by its own reducer.
+                    # projected by its own reducer; who the directory says
+                    # that each party is, is kept.
+                    if ev.action in (ACT_AGENT_REGISTER, ACT_AGENT_RETIRE):
+                        _introduced(ev, p, parties)
                     continue
                 raise ValueError(                # pragma: no cover - closed
                     f"seq {ev.seq}: {ev.action!r} is listed as owned by this "
                     "projection and has no branch handling it")
-        return TaskProjection(tasks=tasks, at_seq=seq,
-                              compensations=comps)
+        return TaskProjection(tasks=tasks, at_seq=seq, compensations=comps,
+                              parties=parties)
 
     def _check_compensation_answerer(self, ev, p: dict) -> None:
         """A DIAGNOSTIC DUPLICATE MUST AGREE WITH ITS SOURCE.
@@ -1199,8 +1320,10 @@ class GovernedTasks:
                          "submitter": submitter,
                          "inputs_digest": inputs_digest, "depends_on": []})
 
-        self.log.append_decided(decide_create)
-        task = self.projection().get(task_id)
+        # and the record itself is put to the replay before it is written:
+        # the task is read from that, and not in one more pass over the log
+        self.log.append_decided(decide_create, judge=self._refuse_unreplayable)
+        task = self._judged.get(task_id)
 
         # BOUND HERE: after the task exists and BEFORE anything is
         # dispatched. A crash in between is then recoverable as "already
@@ -1450,7 +1573,8 @@ class GovernedTasks:
                                 "result_digest": result_digest,
                                 **result.to_record()}}
 
-        self.log.append_decided(decide_execution)
+        self.log.append_decided(decide_execution,
+                                judge=self._refuse_unreplayable)
 
         if result.outcome is not Outcome.COMPLETED:
             dst = {Outcome.TIMED_OUT: TaskState.TIMED_OUT,
@@ -2598,11 +2722,18 @@ class GovernedTasks:
             return {"actor": actor, "action": ACT_TASK_TRANSITION,
                     "target": cur.task_id, "payload": payload}
 
-        ev = self.log.append_decided(decide)
-        # The task as this record leaves it: the one record folded onto the
-        # projection it was decided against, by the replay's own rules --
-        # one pass over the log per move, as before, not two.
-        after = self._project([ev], start=decided_against["projection"])
+        def judge(ev) -> None:
+            # The task as this record leaves it: the one record folded onto
+            # the projection it was decided against, by the replay's own
+            # rules -- one pass over the log per move, as before, not two.
+            # Before it is written: folded only after, a record that the
+            # replay refuses was in the log by then, and nobody could read
+            # that history again.
+            decided_against["after"] = self._project(
+                [ev], start=decided_against["projection"])
+
+        ev = self.log.append_decided(decide, judge=judge)
+        after = decided_against["after"]
         # Kept with an anchor at this record, so the decision that follows a
         # tool run (D-2026-156) catches up O(new) instead of replaying the
         # whole history once more per run.
@@ -2611,6 +2742,12 @@ class GovernedTasks:
                             if anchor is not None and anchor.seq == ev.seq
                             else None)
         return after.get(task.task_id)
+
+    def _refuse_unreplayable(self, ev) -> None:
+        """What the replay would raise for a record not written yet, called
+        with the lock held. What it leaves is kept: the caller has written
+        that very record when it reads it."""
+        self._judged = self._project([ev], start=self._projection_at_head())
 
     def _projection_at_head(self) -> TaskProjection:
         """The task projection at the head. Called with the lock held.

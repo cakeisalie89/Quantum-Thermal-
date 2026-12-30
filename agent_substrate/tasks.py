@@ -486,6 +486,10 @@ class TaskProjection:
     #: undo each answer authorized, and where its outcome was recorded
     #: (None until it is). D-2026-156: one answer authorizes one undo.
     compensations: dict = field(default_factory=dict)
+    #: Who each instance is, as the directory registered it (AUD-331):
+    #: instance id -> the agent it is a run of, its roles, and where it came
+    #: and left.
+    parties: dict = field(default_factory=dict)
 
     def get(self, task_id: str) -> Task:
         try:

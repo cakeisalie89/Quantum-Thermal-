@@ -57,8 +57,8 @@
   {
    "name": "VA65_self_verification",
    "path": "tools/verify_assurance.py",
-   "find": "          \"it\", d[\"actor\"] != cp.get(\"proposer\"),",
-   "replace": "          \"it\", True,",
+   "find": "        if whose(known, e[\"actor\"]) == whose(known, cp.get(\"proposer\")) or \\\n                no_part(known, e[\"actor\"], \"VERIFIER\" if e is d else None):\n",
+   "replace": "        if no_part(known, e[\"actor\"], \"VERIFIER\" if e is d else None):\n",
    "rationale": "the proposer may verify its own result"
   },
   {
@@ -344,16 +344,16 @@
   {
    "name": "VA153_a_task_created_twice",
    "path": "tools/verify_assurance.py",
-   "find": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"]:\n",
-   "replace": "            if p.get(\"submitter\") != e[\"actor\"]:\n",
-   "rationale": "AUD-313. a task is made again under the id of one that was verified"
+   "find": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"] \\\n                    or no_part(known, e[\"actor\"], \"PROPOSER\"):\n",
+   "replace": "            if p.get(\"submitter\") != e[\"actor\"] \\\n                    or no_part(known, e[\"actor\"], \"PROPOSER\"):\n",
+   "rationale": "AUD-313. a task is created again by a record of the same name"
   },
   {
    "name": "VA154_a_task_in_anothers_name",
    "path": "tools/verify_assurance.py",
-   "find": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"]:\n",
-   "replace": "            if tid in tools or False:\n",
-   "rationale": "AUD-313. a task is submitted in the name of a party that did not submit it"
+   "find": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"] \\\n                    or no_part(known, e[\"actor\"], \"PROPOSER\"):\n",
+   "replace": "            if tid in tools or no_part(known, e[\"actor\"], \"PROPOSER\"):\n",
+   "rationale": "AUD-313. a task is submitted in another's name"
   },
   {
    "name": "VA155_an_attempt_recorded_twice",
@@ -393,22 +393,22 @@
   {
    "name": "VA160_a_task_moved_from_any_state",
    "path": "tools/verify_assurance.py",
-   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
-   "replace": "            if False \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
-   "rationale": "AUD-313. a task is moved from a state that it is not in"
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "replace": "            if False \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "rationale": "AUD-313. a task is moved from a state it is not in"
   },
   {
    "name": "VA161_a_task_moved_in_any_role",
    "path": "tools/verify_assurance.py",
-   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
-   "replace": "            if p.get(\"src\") != now \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
    "rationale": "AUD-313. a task makes a move that its lifecycle does not have, or gives to another role"
   },
   {
    "name": "VA162_a_task_its_worker_verified",
    "path": "tools/verify_assurance.py",
-   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
-   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n",
    "rationale": "AUD-313. the party that ran a task verifies it"
   },
   {
@@ -512,36 +512,36 @@
   {
    "name": "VA177_checked_by_who_ran_it",
    "path": "tools/verify_assurance.py",
-   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
-   "replace": "        no_judge = {proposer, d[\"actor\"],\n                                                    promoter}\n",
+   "find": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "replace": "        return bool(runs) and judge not in runs and bool(checks - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
    "rationale": "AUD-330. the party that ran the model checked it as well"
   },
   {
    "name": "VA178_checked_by_its_proposer",
    "path": "tools/verify_assurance.py",
-   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
-   "replace": "        no_judge = {t[\"executor\"] for t in runs} | {d[\"actor\"],\n                                                    promoter}\n",
+   "find": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "replace": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, promoter)})\n",
    "rationale": "AUD-330. the party that proposed the result checked it"
   },
   {
    "name": "VA179_checked_by_who_verified_it",
    "path": "tools/verify_assurance.py",
-   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
-   "replace": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, None,\n                                                    promoter}\n",
+   "find": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "replace": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            whose(known, proposer), whose(known, promoter)})\n",
    "rationale": "AUD-330. the party that verified the result checked it as well"
   },
   {
    "name": "VA180_checked_by_who_promoted_it",
    "path": "tools/verify_assurance.py",
-   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
-   "replace": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    None}\n",
+   "find": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "replace": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer)})\n",
    "rationale": "AUD-330. the party that promoted the result had checked it"
   },
   {
    "name": "VA181_run_by_who_verified_it",
    "path": "tools/verify_assurance.py",
-   "find": "        return ([t[\"task_id\"] for t in runs if t[\"executor\"] != d[\"actor\"]],\n",
-   "replace": "        return ([t[\"task_id\"] for t in runs],\n",
+   "find": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "replace": "        return bool(runs) and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
    "rationale": "AUD-330. the party that verified the result ran the model"
   },
   {
@@ -827,15 +827,15 @@
   {
    "name": "VA248_a_task_moved_in_its_submitters_name",
    "path": "tools/verify_assurance.py",
-   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
-   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
    "rationale": "AUD-313. a task is moved as its submitter's by a party that did not submit it"
   },
   {
    "name": "VA249_a_move_that_names_another_as_who_ran_it",
    "path": "tools/verify_assurance.py",
-   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
-   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
    "rationale": "AUD-313. a verification says that somebody else had run the task"
   },
   {
@@ -844,6 +844,195 @@
    "find": "    if \"agreement\" not in ver:\n        return {}, []\n",
    "replace": "    if \"agreement\" not in ver:\n        return {}, [\"no agreement\"]\n",
    "rationale": "AUD-025 migration: every package decided under admission/1 stops verifying"
+  },
+  {
+   "name": "VA250_a_task_of_a_submitter_with_no_part",
+   "path": "tools/verify_assurance.py",
+   "find": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"] \\\n                    or no_part(known, e[\"actor\"], \"PROPOSER\"):\n",
+   "replace": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"]:\n",
+   "rationale": "AUD-336. a task is submitted by a party that had left, or that is registered for something else"
+  },
+  {
+   "name": "VA251_a_move_by_a_party_with_no_part",
+   "path": "tools/verify_assurance.py",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] in _PART\n                        and no_part(known, e[\"actor\"], _PART[p[\"role\"]])) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and whose(known, e[\"actor\"])\n                        == whose(known, ran.get(tid))) \\\n",
+   "rationale": "AUD-336. a task is run, or verified, by a party that had left, or that is registered for something else"
+  },
+  {
+   "name": "VA252_a_party_that_had_left",
+   "path": "tools/verify_assurance.py",
+   "find": "        was[\"left\"] or role is not None and role not in was[\"roles\"])\n",
+   "replace": "        role is not None and role not in was[\"roles\"])\n",
+   "rationale": "AUD-336. a party that had left takes a part in the work"
+  },
+  {
+   "name": "VA253_a_party_in_any_part",
+   "path": "tools/verify_assurance.py",
+   "find": "        was[\"left\"] or role is not None and role not in was[\"roles\"])\n",
+   "replace": "        was[\"left\"])\n",
+   "rationale": "AUD-336. a party takes a part that it is not registered for"
+  },
+  {
+   "name": "VA254_the_directory_as_it_is_now",
+   "path": "tools/verify_assurance.py",
+   "find": "    known: dict = {}\n    for e in events[:before]:\n        introduce(known, e)\n",
+   "replace": "    known: dict = {}\n    for e in events:\n        introduce(known, e)\n",
+   "rationale": "AUD-277. a decision is asked about as the directory is at the end of the history, and not as it was when the decision was made"
+  },
+  {
+   "name": "VA255_the_last_registration_counts",
+   "path": "tools/verify_assurance.py",
+   "find": "        known.setdefault(e[\"target\"], {\n            \"agent\": who[\"agent_id\"], \"left\": False,\n            \"roles\": list(who[\"roles\"])})\n",
+   "replace": "        known.update({e[\"target\"]: {\n            \"agent\": who[\"agent_id\"], \"left\": False,\n            \"roles\": list(who[\"roles\"])}})\n",
+   "rationale": "AUD-277. a second record says again whose run an instance is"
+  },
+  {
+   "name": "VA256_a_departure_unread",
+   "path": "tools/verify_assurance.py",
+   "find": "[\"left\"] = True\n",
+   "replace": "[\"left\"] = False\n",
+   "rationale": "AUD-336. the record that a party left is not read"
+  },
+  {
+   "name": "VA257_two_runs_of_one_agent_are_two_parties",
+   "path": "tools/verify_assurance.py",
+   "find": "    return known[who][\"agent\"] if who in known else who\n",
+   "replace": "    return who\n",
+   "rationale": "AUD-277. two instances of one agent count as two parties"
+  },
+  {
+   "name": "VA258_any_party_promotes",
+   "path": "tools/verify_assurance.py",
+   "find": "    for e in [d] + [e for e in moved if e[\"seq\"] > d[\"seq\"]\n",
+   "replace": "    for e in [d] + [e for e in moved if e[\"seq\"] < d[\"seq\"]\n",
+   "rationale": "AUD-331. nobody asks whether a result was promoted by another run of its proposer's agent, or by a party that had left"
+  },
+  {
+   "name": "VA259_a_verifier_registered_for_something_else",
+   "path": "tools/verify_assurance.py",
+   "find": "        if whose(known, e[\"actor\"]) == whose(known, cp.get(\"proposer\")) or \\\n                no_part(known, e[\"actor\"], \"VERIFIER\" if e is d else None):\n",
+   "replace": "        if whose(known, e[\"actor\"]) == whose(known, cp.get(\"proposer\")) or \\\n                no_part(known, e[\"actor\"], None):\n",
+   "rationale": "AUD-336. a result is verified by a party that is registered for something else"
+  },
+  {
+   "name": "VA260_a_promoter_is_asked_to_be_a_verifier",
+   "path": "tools/verify_assurance.py",
+   "find": "        if whose(known, e[\"actor\"]) == whose(known, cp.get(\"proposer\")) or \\\n                no_part(known, e[\"actor\"], \"VERIFIER\" if e is d else None):\n",
+   "replace": "        if whose(known, e[\"actor\"]) == whose(known, cp.get(\"proposer\")) or \\\n                no_part(known, e[\"actor\"], \"VERIFIER\"):\n",
+   "rationale": "AUD-336. a promotion that the producer takes is refused, because the promoter is not registered to verify"
+  },
+  {
+   "name": "VA261_a_verifier_that_had_left",
+   "path": "tools/verify_assurance.py",
+   "find": "        if whose(known, e[\"actor\"]) == whose(known, cp.get(\"proposer\")) or \\\n                no_part(known, e[\"actor\"], \"VERIFIER\" if e is d else None):\n",
+   "replace": "        if whose(known, e[\"actor\"]) == whose(known, cp.get(\"proposer\")):\n",
+   "rationale": "AUD-336. a result is verified, or promoted, by a party that had left"
+  },
+  {
+   "name": "VA262_checked_with_no_run_left",
+   "path": "tools/verify_assurance.py",
+   "find": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "replace": "        return judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "rationale": "AUD-330. a result whose only run was withdrawn stands on its check"
+  },
+  {
+   "name": "VA263_one_run_by_another_is_enough",
+   "path": "tools/verify_assurance.py",
+   "find": "        return bool(runs) and judge not in runs and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "replace": "        return bool(runs - {judge}) and bool(checks - runs - {\n            judge, whose(known, proposer), whose(known, promoter)})\n",
+   "rationale": "AUD-331. the party that verified the result ran the model as well, in a second run, and the first is said to be enough"
+  },
+  {
+   "name": "VA264_who_checked_it_as_the_directory_is_now",
+   "path": "tools/verify_assurance.py",
+   "find": "        known = directory(events, before)\n        runs, checks = ({",
+   "replace": "        known = directory(events, len(events))\n        runs, checks = ({",
+   "rationale": "AUD-277. who ran and who checked the model is asked of the directory at the end of the history, at every position"
+  },
+  {
+   "name": "VA265_a_registration_under_any_name",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"agent.register\": \"instance_id\", \"agent.retire\": \"instance_id\",\n",
+   "replace": "          \"agent.retire\": \"instance_id\",\n",
+   "rationale": "AUD-277. an instance is registered by a record that is filed under another name"
+  },
+  {
+   "name": "VA266_a_departure_under_any_name",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"agent.register\": \"instance_id\", \"agent.retire\": \"instance_id\",\n",
+   "replace": "          \"agent.register\": \"instance_id\",\n",
+   "rationale": "AUD-336. a party's departure is filed under another name, where a reader that goes by the name does not see it"
+  },
+  {
+   "name": "VA267_a_part_in_the_work_told_otherwise",
+   "path": "tools/verify_assurance.py",
+   "find": "_PART = {\"SUBMITTER\": \"PROPOSER\", \"WORKER\": \"EXECUTOR\",\n",
+   "replace": "_PART = {\"SUBMITTER\": \"PROPOSER\", \"WORKER\": \"VERIFIER\",\n",
+   "rationale": "AUD-336. what a worker is registered to do is told otherwise than the producer has it"
+  },
+  {
+   "name": "VA268_a_proof_of_a_run_that_was_withdrawn",
+   "path": "tools/verify_assurance.py",
+   "find": "    run: dict = max((t for t in produced(events, d[\"seq\"]).get(\n",
+   "replace": "    run: dict = max((t for t in produced(events, create[\"seq\"]).get(\n",
+   "rationale": "AUD-332. a proof is taken that says of a run which had been withdrawn that it made what the result was verified on, and one that names the run which stood is refused"
+  },
+  {
+   "name": "VA269_a_proof_of_the_last_run_there_was",
+   "path": "tools/verify_assurance.py",
+   "find": "            t[\"captured_seq\"] < create[\"seq\"], t[\"captured_seq\"]), default={})\n",
+   "replace": "            t[\"captured_seq\"]), default={})\n",
+   "rationale": "AUD-332. a proof is refused that names the run its result was proposed on, because the same was made again since"
+  },
+  {
+   "name": "VA278_an_agent_records_what_became_of_its_question",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"that works on it\", not (own := by_its_workers(events, of)),\n",
+   "replace": "          \"that works on it\", not (own := []),\n",
+   "rationale": "AUD-285. a package is taken whose question an agent that worked on it decided, stepped through or ended"
+  },
+  {
+   "name": "VA279_whoever_a_question_was_put_to_does_not_work_on_it",
+   "path": "tools/verify_assurance.py",
+   "find": "            works.update(b.get(\"assignees\") or ())\n",
+   "replace": "            works.update(())\n",
+   "rationale": "AUD-285. a package is taken whose question was decided by an agent that it was put to and that proposed nothing"
+  },
+  {
+   "name": "VA280_whoever_proposed_for_it_does_not_work_on_it",
+   "path": "tools/verify_assurance.py",
+   "find": "                works.add(b.get(\"proposed_by\"))\n",
+   "replace": "                works.discard(b.get(\"proposed_by\"))\n",
+   "rationale": "AUD-285. a package is taken whose question was decided by the agent that proposed its hypothesis"
+  },
+  {
+   "name": "VA281_another_run_of_its_agent_is_another_agent",
+   "path": "tools/verify_assurance.py",
+   "find": "            if whose(known, e[\"actor\"]) in {whose(known, w) for w in works}:\n",
+   "replace": "            if e[\"actor\"] in works:\n",
+   "rationale": "AUD-277, AUD-285. a package is taken whose hypothesis another run of the agent that proposed it recorded"
+  },
+  {
+   "name": "VA282_a_status_is_asked_about_for_the_question_alone",
+   "path": "tools/verify_assurance.py",
+   "find": "            about.add(e[\"target\"])\n            if a == \"research.hypothesis\":\n",
+   "replace": "            about.add(of)\n            if a == \"research.hypothesis\":\n",
+   "rationale": "AUD-285. a package is taken whose verdict was given by the agent that proposed the hypothesis"
+  },
+  {
+   "name": "VA283_whoever_works_on_another_question_works_on_this",
+   "path": "tools/verify_assurance.py",
+   "find": "                                      else b.get(\"objective_id\") == of):\n",
+   "replace": "                                      else True):\n",
+   "rationale": "AUD-285. a package is refused because an agent that works on another question recorded a step of this one, which the producer takes"
+  },
+  {
+   "name": "VA284_an_owner_needs_a_grant_to_end_its_question",
+   "path": "tools/verify_assurance.py",
+   "find": "                and who == owners.get(about.get(p.get(\"target_id\")))):\n",
+   "replace": "                and False):\n",
+   "rationale": "AUD-285. a package is refused because its question's owner, whom no grant names, concluded it, which the producer takes"
   }
  ]
 }

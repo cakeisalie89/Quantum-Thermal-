@@ -27,6 +27,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate.agents import (  # noqa: E402
+    BOOTSTRAP, AgentDirectory, AgentRole, PrincipalKind, identity,
+)
 from agent_substrate.audit import AuditIndex  # noqa: E402
 from agent_substrate.canonical import digest, digest_bytes  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
@@ -407,3 +410,179 @@ def test_a_second_attempt_is_completed_on_its_own_run(tmp_path):
     assert compare_tasks(live, recon) == ()
     assert live.get(tid).outcome == recon.tasks[tid]["outcome"] == "COMPLETED"
     assert recon.verified_ids() == (tid,)
+
+
+# ---- who each party of a task is (AUD-331, AUD-336) -------------------------
+
+#: A name, the agent it is a run of, and what it is registered to do.
+PARTIES = {"alice": ("asks", AgentRole.PROPOSER),
+           "w": ("runs", AgentRole.EXECUTOR),
+           "v": ("checks", AgentRole.VERIFIER)}
+
+
+def _tell(log, parties: dict) -> None:
+    directory = AgentDirectory(log).load()
+    for name, (agent, role) in parties.items():
+        directory.register(identity(
+            agent_id=agent, instance_id=name, kind=PrincipalKind.AGENT,
+            roles={role}), by=BOOTSTRAP)
+
+
+def _done(tmp_path, parties: dict, gone: tuple = (None, None),
+          verdict: str = "VERIFIED"):
+    """A task's life by hand, once the directory was told who is who.
+    ``gone``: who has left, and the step it had left before."""
+    log, tid = EventLog(tmp_path / "log.jsonl"), "t-run"
+    _tell(log, parties)
+
+    def moved(src, dst, role, actor, **extra):
+        return (dst, actor, ACT_TASK_TRANSITION, {
+            "task_id": tid, "src": src, "dst": dst, "role": role, **extra})
+    for step, actor, action, payload in (
+            ("asked", "alice", "task.create", {
+                "task_id": tid, "tool_id": TOOL, "submitter": "alice",
+                "inputs_digest": digest_bytes(b"i")}),
+            moved("CREATED", "VALIDATED", "SUBMITTER", "alice"),
+            moved("VALIDATED", "QUEUED", "SCHEDULER", "sched"),
+            moved("QUEUED", "LEASED", "WORKER", "w", lease={
+                "lease_id": "L", "holder": "w", "granted_seq": 3,
+                "expires_after_seq": 9999}),
+            moved("LEASED", "EXECUTING", "WORKER", "w", lease_id="L"),
+            ("ran", "w", ACT_EXECUTION, FINE),
+            moved("EXECUTING", "COMPLETED", "WORKER", "w", lease_id="L",
+                  result_digest=FINE["result_digest"]),
+            moved("COMPLETED", verdict, "VERIFIER", "v"),
+            ("over", None, None, None)):
+        if gone[1] == step:
+            AgentDirectory(log).load().retire(gone[0], by=BOOTSTRAP,
+                                              reason="gone")
+        if actor is not None:
+            log.append(actor=actor, action=action, target=tid,
+                       payload=payload)
+    return log, tid
+
+
+@pytest.mark.parametrize("told", [
+    {}, {"w": PARTIES["w"]}, PARTIES,
+], ids=["nobody", "the runner alone", "three agents"])
+def test_three_parties_do_the_work(tmp_path, told):
+    """CONTROL. A name that nobody registered is taken for itself, and what
+    the directory is told once the work is done says nothing of it: that they
+    are runs of one agent, that they do something else, or have left."""
+    log, tid = _done(tmp_path, told)
+    _tell(log, {name: ("runs", AgentRole.AUDITOR)
+                for name in PARTIES if name not in told})
+    for name in PARTIES:
+        AgentDirectory(log).load().retire(name, by=BOOTSTRAP, reason="x")
+    raised, refused, gaps = _said_by_each(tmp_path, log, tid)
+    assert raised is None and refused == []
+    assert not [g for g in gaps if "the gate asks the directory" in g], gaps
+    assert reconstruct_tasks(log).verified_ids() == (tid,)
+
+
+@pytest.mark.parametrize("verdict", ["VERIFIED", "REJECTED"])
+def test_a_verdict_is_another_agents(tmp_path, verdict):
+    """AUD-331. The gate asks the directory for a verifier that is no run of
+    the agent that does the work. The replays compared two names: an agent
+    registered twice gave its own work the verdict, both readers took it, and
+    the auditor explained it."""
+    log, tid = _done(tmp_path, {**PARTIES, "v": ("runs", AgentRole.VERIFIER)},
+                     verdict=verdict)
+    raised, refused, gaps = _said_by_each(tmp_path, log, tid)
+    assert raised and "is judged by 'v'" in raised and \
+        "another run of agent 'runs'" in raised, raised
+    assert any("by 'v' as VERIFIER, a run of agent 'runs'" in u
+               for u in refused), refused
+    assert reconstruct_tasks(log).tasks[tid]["state"] == "COMPLETED"
+    if verdict == "VERIFIED":
+        assert any("verified by 'v', a run of agent 'runs'" in g
+                   for g in gaps), gaps
+
+
+def test_a_name_that_is_an_agents_is_that_agent(tmp_path):
+    """Whoever is registered nowhere is taken for itself, and the agent of
+    that name is no other party."""
+    log, tid = _done(tmp_path, {"w": ("v", AgentRole.EXECUTOR)})
+    raised, refused, gaps = _said_by_each(tmp_path, log, tid)
+    assert raised and "another run of agent 'v'" in raised, raised
+    assert any("a run of agent 'v'" in u for u in refused), refused
+    assert any("a run of agent 'v'" in g for g in gaps), gaps
+
+
+#: who, the first of its acts, and how each reader says that it was refused
+ACTS = [
+    ("alice", "asked", "is submitted by 'alice'", "is submitted by 'alice'"),
+    ("alice", "VALIDATED", "-> VALIDATED by 'alice' as SUBMITTER", None),
+    ("w", "LEASED", "-> LEASED by 'w' as WORKER", None),
+    ("w", "EXECUTING", "-> EXECUTING by 'w' as WORKER", None),
+    ("w", "ran", "was executed by 'w'", "is executed by 'w'"),
+    ("w", "COMPLETED", "-> COMPLETED by 'w' as WORKER", None),
+    ("v", "VERIFIED", "is judged by 'v'", "-> VERIFIED by 'v' as VERIFIER")]
+#: Whoever has left is refused from there on, and whoever is registered for
+#: something else at the first of its acts.
+REFUSED = [("left", *a) for a in ACTS] + [
+    ("registered otherwise", *a) for a in ACTS
+    if a[1] in ("asked", "LEASED", "VERIFIED")]
+
+
+@pytest.mark.parametrize("how, who, step, raises, refuses", REFUSED,
+                         ids=[f"{a[1]} {a[0]}: {a[2]}" for a in REFUSED])
+def test_each_part_of_a_task_is_done_by_who_may(tmp_path, how, who, step,
+                                                raises, refuses):
+    """AUD-336. The gate asks the directory for whoever submits, runs and
+    verifies: registered to, and still here. No replay asked it of a record,
+    so one that never went through the gate did a task for a party that had
+    left, or that was registered for something else."""
+    if how == "left":
+        log, tid = _done(tmp_path, PARTIES, (who, step))
+        why = "who had left at seq"
+    else:
+        log, tid = _done(tmp_path, {**PARTIES, who: (
+            "another", AgentRole.AUDITOR)})
+        why = "who is registered as ['AUDITOR'], not to"
+    raised, refused, gaps = _said_by_each(tmp_path, log, tid)
+    assert raised and raises in raised and why in raised, raised
+    assert any((refuses or raises) in u and why in u for u in refused), refused
+    assert reconstruct_tasks(log).verified_ids() == ()
+    assert any(f"by {who!r}, who " in g and "the gate asks the directory" in g
+               for g in gaps), gaps
+
+
+@pytest.mark.parametrize("who, when", [
+    (SUBMITTER_ID, "asked"), (WORKER_ID, "run"), (VERIFIER_ID, "run")])
+def test_a_party_that_leaves_during_a_run_writes_nothing_more(
+        gov, monkeypatch, who, when):
+    """The gate asks before the run begins, and another process may retire a
+    party while it goes on. What it would write next is refused with nothing
+    written: a record that the replay refuses is one that nobody can read
+    past."""
+    gov.agents.load()
+
+    def then_leaves(call):
+        def done(*args, **kw):
+            result = call(*args, **kw)
+            other = AgentDirectory(EventLog(gov.log.path)).load()
+            if other.get(who).retired_seq < 0:
+                other.retire(who, by=BOOTSTRAP, reason="gone")
+            return result
+        return done
+    at = (gov.policy, "decide_and_record") if when == "asked" else \
+        (gov.executor, "run")
+    monkeypatch.setattr(*at, then_leaves(getattr(*at)))
+    with pytest.raises(TaskTransitionError, match="who had left at seq"):
+        _run(gov)
+    states = {t.state.value for t in gov.projection().tasks.values()}
+    assert states == ({"COMPLETED"} if who == VERIFIER_ID else
+                      {"EXECUTING"} if who == WORKER_ID else set())
+    said = reconstruct_tasks(EventLog(gov.log.path))
+    assert said.unauthorized == [] and said.anomalies == []
+
+
+def test_who_each_party_is_is_kept_between_two_folds(gov):
+    """The writer folds the record it is about to write onto the projection it
+    decided against, and asks there who gives the verdict."""
+    gov.agents.retire(VERIFIER_ID, by=BOOTSTRAP, reason="gone")
+    now = gov.projection()
+    assert now.parties[WORKER_ID][:2] == (WORKER_ID, ("EXECUTOR",))
+    assert now.parties[VERIFIER_ID].left == gov.log.verify().head_seq
+    assert gov._project([], start=now).parties == now.parties

@@ -786,12 +786,94 @@ def _sci_task_producers(tasks: dict, sha: str, tools: frozenset,
     return found
 
 
+def _told_apart(ev, p: dict, known: dict) -> None:
+    """Who each instance is, from the records that register and retire it:
+    the agent it is a run of, its roles, and whether it has left. The first
+    of each counts; :func:`_sub_agent_register` says what is wrong with
+    them."""
+    if ev.action == "agent.register":
+        who = p.get("identity")
+        if isinstance(who, dict):
+            roles = who.get("roles")
+            known.setdefault(str(who.get("instance_id")), {
+                "agent": str(who.get("agent_id")), "left": None,
+                "roles": [str(r) for r in roles]
+                if isinstance(roles, list) else []})
+    elif ev.action == "agent.retire":
+        cur = known.get(str(p.get("instance_id")))
+        if cur is not None and cur["left"] is None:
+            cur["left"] = ev.seq
+
+
+def _whose(known: dict, who):
+    """The agent that ``who`` is a run of, as the directory had registered
+    it; ``who`` itself where nobody had (AUD-277)."""
+    return known[who]["agent"] if who in known else who
+
+
+def _no_part(known: dict, who: str, role: "str | None") -> "str | None":
+    """Why ``who`` may not act in ``role``, restated (AUD-336), from the
+    directory as it stood there: it had left, or is registered for something
+    else. A party nobody registered is taken for itself, and of an act that
+    the directory has no role for, None, only the first is asked."""
+    cur = known.get(who)
+    if cur is None:
+        return None
+    if cur["left"] is not None:
+        return f"who had left at seq {cur['left']}"
+    if role is not None and role not in cur["roles"]:
+        does = {"PROPOSER": "propose", "EXECUTOR": "execute",
+                "VERIFIER": "verify"}[role]
+        return f"who is registered as {sorted(cur['roles'])}, not to {does}"
+    return None
+
+
+def _may_not_depend(cur: dict, ev, grants: dict,
+                    delegations: dict) -> "str | None":
+    """Why ``ev`` may not make the record ``cur`` rest on another, under a
+    role registry, or None (AUD-271): it is the proposer's to say until a
+    verifier takes the claim up, and then a verifier's or a promoter's of
+    its kind."""
+    fresh = cur["state"] == "PROPOSED"
+    asked = [_role_refusal(grants, delegations, ev.actor, role,
+                           f"kind:{cur['kind']}", ev.seq)
+             for role in (("PROPOSER",) if fresh
+                          else ("VERIFIER", "PROMOTER"))]
+    if None not in asked:
+        return f"{asked[0][0]}: {asked[0][1]}"
+    if fresh and ev.actor != cur["proposer"]:
+        return (f"{cur['proposer']!r} proposed it, and until a verifier "
+                "takes it up what it rests on is its proposer's to say")
+    return None
+
+
+def _judges_itself(known: dict, judge: str, made_by,
+                   verdict: bool = True) -> "str | None":
+    """Why the verdict of ``judge`` on what ``made_by`` made is not a second
+    party's, restated (AUD-331), from the directory as it stood when the
+    verdict was given. Of a promotion, which is no ``verdict``, it is not
+    asked what the promoter is registered to do."""
+    if judge in made_by:
+        return "whose own work it is"
+    why = _no_part(known, judge, "VERIFIER" if verdict else None)
+    if why is not None:
+        return why
+    its = _whose(known, judge)
+    twins = sorted(str(w) for w in made_by if _whose(known, w) == its)
+    if twins:
+        return f"a run of agent {its!r}, as are {twins}, whose work it is"
+    return None
+
+
 def _sci_admission(*, record_id, evidence, policy, proposer, actor, at_seq,
-                   store, tasks):
+                   store, tasks, known=None, verified_by=None):
     """``(verdict, why)`` for a scientific_result entering VERIFIED or
     PROMOTED at ``at_seq``. ``verdict`` is ADMITTED, UNVERIFIABLE, or None
     for refused. ``tasks`` is a zero-argument callable returning this
-    module's own task replay of the same log."""
+    module's own task replay of the same log. ``known`` is what the directory
+    held of each party by then: two runs of one agent are one party
+    (AUD-277). ``verified_by`` is who gave the verdict that a promotion
+    stands on, None for the verdict itself."""
     if policy not in _SCI_POLICIES:
         return None, (f"admission policy {policy!r} is not one this reader "
                       f"decides under ({sorted(_SCI_POLICIES)})")
@@ -829,14 +911,26 @@ def _sci_admission(*, record_id, evidence, policy, proposer, actor, at_seq,
     if not runs:
         return None, (f"bundle {bundle_sha[:12]} was captured by no governed "
                       "model run standing VERIFIED before this transition")
-    ran_it = {who for _, who in runs}
+    known = known or {}
+    ran_it = {_whose(known, who) for _, who in runs}
+    verdict = verified_by is None
+    decided = {_whose(known, x) for x in (proposer, actor, verified_by)}
     independent = [tid for tid, who in checks
-                   if who is not None and who != proposer and who != actor
-                   and who not in ran_it]
+                   if who is not None and _whose(known, who) not in decided
+                   and _whose(known, who) not in ran_it]
     if not independent:
         return None, ("no verification of this report was executed by "
                       "someone other than the proposer, the decider and "
-                      "the model run's executor")
+                      "the model run's executor, and by no other run of an "
+                      "agent of theirs")
+    why = _judges_itself(known, actor, (
+        proposer, *(who for _, who in runs)) if verdict else (proposer,),
+        verdict)
+    if why is not None:
+        return None, f"it is decided by {actor!r}, {why}"
+    if not verdict and _whose(known, verified_by) in ran_it:
+        return None, (f"it was verified by {verified_by!r}, whose own run, or "
+                      "another run of whose agent, is what it rests on")
     return _SCI_ADMITTED, f"checked by {', '.join(independent)}"
 
 
@@ -858,8 +952,8 @@ _ROLE_NAMES = frozenset({
     "SECRET_ISSUER", "EGRESS_ISSUER", "HUMAN_APPROVER", "RELEASE_AUTHORITY"})
 #: The roles a holder may pass on, once; the rest are the root's to give.
 _ROLE_DELEGABLE = frozenset({"PROPOSER", "EXECUTOR", "VERIFIER", "PROMOTER"})
-_ROLE_NAMESPACES = frozenset({"kind", "tool", "policy", "secret", "egress",
-                              "approval", "release"})
+_ROLE_NAMESPACES = frozenset({"kind", "tool", "budget", "objective", "policy",
+                              "secret", "egress", "approval", "release"})
 #: The registry roles behind each role a record transition claims. SYSTEM is
 #: granted to nobody.
 _ROLE_BEHIND = {"PROPOSER": ("PROPOSER",), "VERIFIER": ("VERIFIER",),
@@ -1433,6 +1527,8 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
 
     binding: dict | None = None
     policies: dict = {}
+    #: instance -> who the directory has it for, up to here (AUD-277)
+    known: dict = {}
     #: the latest wall time folded: a policy's expiry is judged against it,
     #: not against a record's own wall time (D-2026-168), restated
     latest_wall: float | None = None
@@ -1452,6 +1548,9 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
         p = ev.payload
         action = ev.action
         rid = p.get("record_id")
+
+        if action in ("agent.register", "agent.retire"):
+            _told_apart(ev, p, known)
 
         if roles is not None and action in ("role.delegate", "role.revoke"):
             why = _role_fold(role_grants, delegations, ev, p, holders)
@@ -1479,6 +1578,16 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                     f"seq {ev.seq}: a policy binding that names no policy "
                     "authority; not applied")
             else:
+                # Restated (AUD-272): a POLICY_OWNER of every policy says it.
+                r = None if roles is None else _role_refusal(
+                    role_grants, delegations, ev.actor, "POLICY_OWNER",
+                    "policy:*", ev.seq)
+                if r is not None:
+                    out.unauthorized.append(
+                        f"seq {ev.seq}: {ev.actor!r} names whose policies "
+                        f"promote on this history: {r[0]}: {r[1]}; not "
+                        "applied")
+                    continue
                 binding = {"seq": ev.seq, "publishers": set(named)}
             continue
 
@@ -1570,6 +1679,8 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                 "updated_seq": ev.seq,
                 "stale_reason": None,
                 "admission": None,
+                # who gave the verdict the record stands on
+                "verified_by": "",
                 "history": [(ev.seq, _AUTH_INITIAL)],
             }
 
@@ -1677,7 +1788,10 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                     evidence={**cur["evidence"], **p.get("evidence", {})},
                     policy=p.get("admission_policy"),
                     proposer=cur["proposer"], actor=ev.actor,
-                    at_seq=ev.seq, store=evidence, tasks=task_view)
+                    at_seq=ev.seq, store=evidence, tasks=task_view,
+                    known=known,
+                    verified_by=None if p.get("dst") == "VERIFIED"
+                    else cur["verified_by"])
                 if admission is None:
                     out.unauthorized.append(
                         f"seq {ev.seq}: {rid} {cur['state']} -> "
@@ -1695,6 +1809,8 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                     f"seq {ev.seq}: {rid} moves to {p.get('dst')!r}, which is "
                     "not an authority state this reader knows; not applied")
                 continue
+            if p["dst"] == "VERIFIED":
+                cur["verified_by"] = ev.actor
             cur["state"] = p["dst"]
             cur["revision"] += 1
             cur["evidence"].update(p.get("evidence", {}))
@@ -1743,6 +1859,13 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                     f"seq {ev.seq}: {rid!r} is made to depend on "
                     f"{unrecorded[0]!r}, which nothing has recorded; not "
                     "applied")
+                continue
+            why = None if roles is None else _may_not_depend(
+                cur, ev, role_grants, delegations)
+            if why is not None:
+                out.unauthorized.append(
+                    f"seq {ev.seq}: {ev.actor!r} makes {rid!r} rest on "
+                    f"another record: {why}; not applied")
                 continue
             for dep in deps:
                 if dep not in cur["depends_on"]:
@@ -1856,6 +1979,8 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                              f"tool:{tool_id}", seq)
     tasks: dict = {}
     bindings: dict = {}
+    #: instance -> who the directory has it for, up to here (AUD-331)
+    known: dict = {}
     #: job id -> (the task it was last handed out for, where), for the one
     #: thing this replay reads of the queue: whom a job's close names
     handed: dict = {}
@@ -1886,6 +2011,8 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
             why = _job_judge(ev, ev.payload, tasks, handed)
             if why is not None:
                 out.anomalies.append(f"seq {ev.seq}: {why}")
+        if action in ("agent.register", "agent.retire"):
+            _told_apart(ev, ev.payload, known)
         if action not in owned:
             kind = actions.classify(action, mine=owned)
             if kind == actions.UNKNOWN:
@@ -1944,6 +2071,12 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 out.anomalies.append(
                     f"seq {ev.seq}: task {tid!r} depends on {waits!r:.80}; "
                     "dependencies are a list of task ids")
+                continue
+            why = _no_part(known, ev.actor, "PROPOSER")
+            if why is not None:
+                out.unauthorized.append(
+                    f"seq {ev.seq}: task {tid!r} is submitted by "
+                    f"{ev.actor!r}, {why}; not applied")
                 continue
             r = role_refusal(ev.actor, "PROPOSER", p.get("tool_id"), ev.seq)
             if r is not None:
@@ -2024,6 +2157,12 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                         f"seq {ev.seq}: {tid} execution recorded by "
                         f"{ev.actor!r}, and the lease is held by "
                         f"{holder!r}; only the holder runs the task")
+                    continue
+                why = _no_part(known, ev.actor, "EXECUTOR")
+                if why is not None:
+                    out.unauthorized.append(
+                        f"seq {ev.seq}: {tid} is executed by {ev.actor!r}, "
+                        f"{why}; not applied")
                     continue
                 r = role_refusal(ev.actor, "EXECUTOR", cur["tool_id"],
                                  ev.seq)
@@ -2121,6 +2260,16 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 # Do NOT apply. Presence in the log is not authority.
                 continue
             behind = _TASK_ROLE_BEHIND.get(p.get("role"))
+            why = None
+            if behind == "VERIFIER":
+                why = _judges_itself(known, ev.actor, (cur["executed_by"],))
+            elif behind is not None:
+                why = _no_part(known, ev.actor, behind)
+            if why is not None:
+                out.unauthorized.append(
+                    f"seq {ev.seq}: {tid} {cur['state']} -> {p.get('dst')} "
+                    f"by {ev.actor!r} as {p.get('role')}, {why}; not applied")
+                continue
             r = (None if behind is None
                  else role_refusal(ev.actor, behind, cur["tool_id"],
                                    ev.seq))
@@ -2276,6 +2425,8 @@ class SubsystemReconstruction:
     research: dict = field(default_factory=dict)
     #: objective id -> steps recorded
     research_steps: dict = field(default_factory=dict)
+    #: objective id -> the agents that work on it (AUD-285)
+    research_workers: dict = field(default_factory=dict)
     #: (objective id, model id) -> ``{"body", "seq", "by"}``: a source's
     #: freshness policy (Assurance F), as this reader rebuilt it
     research_freshness: dict = field(default_factory=dict)
@@ -2593,7 +2744,11 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
         elif a == "inference.budget":
             _sub_inference_budget(ev, p, out)
         elif a == "inference.reserve":
-            _sub_inference_reserve(ev, p, out)
+            # who may spend a budget (AUD-079), restated
+            req = p.get("request")
+            if not (isinstance(req, dict) and refused(
+                    ev, "EXECUTOR", [f"budget:{req.get('budget_id')}"])):
+                _sub_inference_reserve(ev, p, out)
         elif a == "inference.dispatch":
             _sub_inference_dispatch(ev, p, out)
         elif a == "inference.result":
@@ -2611,7 +2766,13 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
                 cur["result_bundle"] = (p.get("evidence") or {}).get(
                     "result_bundle", cur["result_bundle"])
         elif a.startswith("research."):
-            _sub_research(ev, p, out)
+            # who may record what became of an objective (AUD-285), restated:
+            # an EXECUTOR over it, or, of a status, its owner
+            oid = _rs_objective(ev, p, out)
+            if oid is None or (a == "research.status" and ev.actor ==
+                               out.research[oid]["body"].get("owner")) or \
+                    not refused(ev, "EXECUTOR", [f"objective:{oid}"]):
+                _sub_research(ev, p, out)
         elif actions.owner(a) is None:
             # AUD-046: noted, as reconstruct() notes it, not skipped.
             _note(out, ev, f"unknown action {a!r}; not applied. Nothing in "
@@ -2843,6 +3004,16 @@ _MSG_REQUIRED = frozenset(_MSG_NAMED) - {"in_reply_to"}
 _MSG_SUBJECT_MAX = 200
 
 
+def _sub_gone(out, who: str) -> str:
+    """Why ``who`` acts no more: it was registered here and has left, or empty
+    (AUD-268). A name this log never registered is each caller's to judge."""
+    was = out.agents.get(who)
+    if was is None or was["retired_seq"] is None:
+        return ""
+    return (f"{who!r} left at seq {was['retired_seq']}; a party that has left "
+            "does nothing more")
+
+
 def _sub_message(ev, p: dict, out) -> None:
     rec = p.get("message")
     if not isinstance(rec, dict):
@@ -2860,6 +3031,11 @@ def _sub_message(ev, p: dict, out) -> None:
         _note(out, ev, f"message {mid!r} says it was sent by "
                        f"{rec['sender_instance']!r} and was appended by "
                        f"{ev.actor!r}")
+        return
+    gone = _sub_gone(out, ev.actor) if ev.actor in out.agents else (
+        f"{ev.actor!r} is not a registered principal")
+    if gone:
+        _note(out, ev, f"message {mid!r} is sent, and {gone}")
         return
     delivered = rec.get("delivered_to", [])
     if not isinstance(delivered, list) or not all(
@@ -4233,6 +4409,10 @@ def _sub_agent_register(ev, p: dict, out) -> None:
     kind = ident.get("kind")
     by = ev.actor
     registrar = out.agents.get(by)
+    gone = _sub_gone(out, by)
+    if gone and by != _BOOTSTRAP:
+        _note(out, ev, f"{by!r} registers {iid!r}, and {gone}")
+        return
     if kind == "HUMAN" and by != _BOOTSTRAP:
         # A HUMAN is admitted by the out-of-band bootstrap or by a human the
         # log holds and has not retired: the directory's rule, restated. An
@@ -4242,15 +4422,13 @@ def _sub_agent_register(ev, p: dict, out) -> None:
             _note(out, ev, f"{by!r} is not HUMAN and registers {iid!r} as "
                            "HUMAN")
             return
-        # And neither is a name the log never admitted, or a human who has
-        # left: this reader took both, and the human each minted answered
-        # escalations here while the directory refused the history.
-        if registrar is None or registrar.get("retired_seq") is not None:
-            _note(out, ev, f"{by!r} registers {iid!r} as HUMAN and is "
-                           + ("no principal this log admitted"
-                              if registrar is None else "a retired human")
-                           + "; a human is admitted by the bootstrap or by "
-                           "an active human")
+        # And neither is a name the log never admitted: this reader took one,
+        # and the human it minted answered escalations here while the
+        # directory refused the history.
+        if registrar is None:
+            _note(out, ev, f"{by!r} registers {iid!r} as HUMAN and is no "
+                           "principal this log admitted; a human is admitted "
+                           "by the bootstrap or by an active human")
             return
     out.agents[iid] = {
         "instance_id": iid, "agent_id": ident.get("agent_id"),
@@ -4274,9 +4452,16 @@ def _sub_agent_retire(ev, p: dict, out) -> None:
         _note(out, ev, f"retire for unknown instance {iid!r}")
         return
     by = ev.actor
+    if cur["retired_seq"] is not None:
+        _note(out, ev, f"{iid!r} is retired again, and left at seq "
+                       f"{cur['retired_seq']}; a party leaves once")
+        return
+    gone = _sub_gone(out, by)
+    if gone and by != _BOOTSTRAP:
+        _note(out, ev, f"{by!r} retires {iid!r}, and {gone}")
+        return
     actor = out.agents.get(by)
-    live_human = (actor is not None and actor.get("kind") == "HUMAN"
-                  and actor.get("retired_seq") is None)
+    live_human = actor is not None and actor.get("kind") == "HUMAN"
     if by != _BOOTSTRAP and by != iid:
         if cur.get("kind") == "HUMAN" and not live_human:
             _note(out, ev, f"{by!r} retires the HUMAN {iid!r} and is not an "
@@ -4289,8 +4474,7 @@ def _sub_agent_retire(ev, p: dict, out) -> None:
                            "retired by whoever admitted it, by itself, or "
                            "by an active human")
             return
-    if cur["retired_seq"] is None:
-        cur["retired_seq"] = ev.seq
+    cur["retired_seq"] = ev.seq
 
 
 def _sub_escalation(ev, p: dict, out) -> None:
@@ -4373,6 +4557,10 @@ def _sub_escalation(ev, p: dict, out) -> None:
         _note(out, ev, f"escalation {eid!r} is raised by {ev.actor!r}, "
                        "which this log never registered")
         return
+    gone = _sub_gone(out, ev.actor)
+    if gone:
+        _note(out, ev, f"escalation {eid!r} is raised, and {gone}")
+        return
     out.escalations[eid] = {
         "escalation_id": eid, "task_id": esc.get("task_id"),
         "raised_by": ev.actor, "state": _ESC_OPEN,
@@ -4409,6 +4597,10 @@ def _sub_escalation_answer(ev, p: dict, out) -> None:
                            f"{cur['raised_by']!r} and {ev.actor!r} withdraws "
                            "it; retiring somebody else's question is not "
                            "theirs to do")
+            return
+        gone = _sub_gone(out, ev.actor)
+        if gone:
+            _note(out, ev, f"escalation {eid!r} is withdrawn, and {gone}")
             return
         cur["state"] = "WITHDRAWN"
         cur["answered_seq"] = ev.seq
@@ -6454,6 +6646,40 @@ def _rs_verdict(pred: dict, observations: list) -> str:
     return seen.pop() if len(seen) == 1 else "INCONCLUSIVE"
 
 
+def _rs_objective(ev, p: dict, out) -> "str | None":
+    """The recorded objective that ``ev`` records something of: what a
+    hypothesis, an observation or a step names, or what a status is of."""
+    if ev.action == "research.status":
+        rec = out.research.get(p.get("target_id")) \
+            if isinstance(p.get("target_id"), str) else None
+        oid = None if rec is None else p["target_id"] \
+            if rec["kind"] == "objective" else rec["body"].get("objective_id")
+    elif ev.action in ("research.hypothesis", "research.observation",
+                       "research.step"):
+        body = p.get(ev.action.partition(".")[2])
+        oid = body.get("objective_id") if isinstance(body, dict) else None
+    else:
+        return None
+    if not isinstance(oid, str) or \
+            (out.research.get(oid) or {}).get("kind") != "objective":
+        return None
+    return oid
+
+
+def _rs_worker(ev, oid, out, by=None) -> bool:
+    """Whether ``ev`` is recorded by an agent that works on ``oid``, which an
+    agent does not record what became of (AUD-285): one it was assigned to,
+    one that proposed a hypothesis for it, as ``by`` did the one that ``ev``
+    records, or another run of any of them."""
+    def agent(who):
+        return (out.agents.get(who) or {}).get("agent_id", who)
+    if agent(ev.actor) not in map(agent, {*out.research_workers[oid], by}):
+        return False
+    _note(out, ev, f"{ev.actor!r} works on {oid!r} and records what became "
+                   "of it")
+    return True
+
+
 def _sub_research(ev, p: dict, out) -> None:
     a = ev.action
     if a == "research.objective":
@@ -6496,6 +6722,7 @@ def _sub_research(ev, p: dict, out) -> None:
             return
         out.research[oid] = {"kind": "objective", "status": "OPEN",
                              "body": b, "basis": []}
+        out.research_workers[oid] = set(who or ())
     elif a == "research.hypothesis":
         b = p.get("hypothesis")
         if not isinstance(b, dict):
@@ -6530,8 +6757,11 @@ def _sub_research(ev, p: dict, out) -> None:
         if b.get("hypothesis_id") in out.research:
             _note(out, ev, "research id recorded twice")
             return
+        if _rs_worker(ev, b["objective_id"], out, b["proposed_by"]):
+            return
         out.research[b.get("hypothesis_id")] = {
             "kind": "hypothesis", "status": "OPEN", "body": b, "basis": []}
+        out.research_workers[b["objective_id"]].add(b["proposed_by"])
     elif a == "research.freshness":
         _sub_research_freshness(ev, p, out)
     elif a == "research.observation":
@@ -6581,6 +6811,8 @@ def _sub_research(ev, p: dict, out) -> None:
         if b.get("observation_id") in out.research:
             _note(out, ev, "research id recorded twice")
             return
+        if _rs_worker(ev, b["objective_id"], out):
+            return
         out.research[b.get("observation_id")] = {
             "kind": "observation", "status": "CURRENT", "body": b,
             "basis": [], "seq": ev.seq, "observed_at": when}
@@ -6601,6 +6833,8 @@ def _sub_research(ev, p: dict, out) -> None:
                 b.get("step") > obj["body"]["limits"].get("max_steps", 0):
             _note(out, ev, f"research step {b.get('step')!r} out of order "
                            "or past its objective's limit")
+            return
+        if _rs_worker(ev, b["objective_id"], out):
             return
         out.research_steps[b.get("objective_id")] = have + 1
 
@@ -6732,6 +6966,15 @@ def _sub_research_status(ev, p: dict, out) -> None:
         if not lost:
             _note(out, ev, f"{rid!r} declared STALE with nothing lost")
             return
+    oid = rid if rec["kind"] == "objective" else rec["body"]["objective_id"]
+    if _rs_worker(ev, oid, out):
+        return
+    owner = out.research[oid]["body"].get("owner")
+    if status == "OPEN" and ev.actor != owner:
+        _note(out, ev, f"{ev.actor!r} opens {oid!r} again, which waits for a "
+                       f"person: that it need not is its owner's ({owner!r}) "
+                       "to say")
+        return
     rec["status"] = status
     if status in ("SUPPORTED", "REFUTED", "INCONCLUSIVE", "CONCLUDED"):
         rec["basis"] = list(basis)
@@ -7233,18 +7476,30 @@ def _proposal_chain(events: list, proposal_id, before: int) -> dict | None:
     return out
 
 
-def _execution(events: list, bundle, before: int) -> dict | None:
-    """The governed task whose run left ``bundle``, the last to have it
-    captured before ``before``: who executed it, who verified it, under which
-    capabilities, and the proposal it answered."""
+def _execution(events: list, bundle, before: int,
+               proposed: int | None = None) -> dict | None:
+    """The governed task whose run a decision at ``before`` has for the maker
+    of ``bundle``: who executed it, who verified it, under which
+    capabilities, and the proposal it answered.
+
+    That is a run of a model that stands VERIFIED there, which is what an
+    admission asks; of several, the last to have the bundle captured before
+    the record citing it was ``proposed``, or else after. Where none stands,
+    the same is asked of the ones that do not. The last capture before the
+    proposal was named, whatever had become of its task: the proof of a
+    result verified again said that the run which had been withdrawn made
+    it (AUD-332)."""
     caps: dict = {}
     state: dict = {}
     left: dict = {}
+    tool: dict = {}
     for e in events:
         if e.seq >= before:
             break
         of = (e.payload or {}).get("task_id")
-        if e.action == "task.transition":
+        if e.action == "task.create":
+            tool[of] = e.payload.get("tool_id")
+        elif e.action == "task.transition":
             state[of] = e.payload.get("dst")
             if state[of] == _TASK_EXECUTING:
                 left.pop(of, None)      # an attempt begins with nothing
@@ -7260,7 +7515,9 @@ def _execution(events: list, bundle, before: int) -> dict | None:
             caps[of] = e
     if not caps:
         return None
-    tid, cap = max(caps.items(), key=lambda of: of[1].seq)
+    tid, cap = max(caps.items(), key=lambda of: (
+        state.get(of[0]) == "VERIFIED" and tool.get(of[0]) in _SCI_RUN_TOOLS,
+        proposed is None or of[1].seq < proposed, of[1].seq))
     mine = [e for e in events if e.seq < before
             and (e.payload or {}).get("task_id") == tid]
     executor = next((e.actor for e in reversed(mine)
@@ -7345,7 +7602,7 @@ def _record_proof(base, report, events, ev, p, evidence, roots):
                              for k, v in sorted(cited.items())}
     base["execution"] = _execution(
         _heard(report, events, ev.seq, evidence, roots),
-        cited.get("result_bundle"), rec.get("created_seq") or ev.seq)
+        cited.get("result_bundle"), ev.seq, rec.get("created_seq"))
     return base
 
 

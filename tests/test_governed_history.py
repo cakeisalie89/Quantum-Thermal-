@@ -269,6 +269,57 @@ def test_policy_secret_and_egress_issuers_are_held_to_the_history_s_roots(
             actor="mallory")
 
 
+def test_a_budget_and_a_question_are_held_to_the_history_s_roots(tmp_path):
+    """AUD-079, AUD-285. Under the registry the log was opened with, whether
+    or not the caller passes it: mallory, authenticated, reserves spending
+    and records what became of a question, and holds a grant for neither."""
+    from agent_substrate import inference as I
+    from agent_substrate.context import ContextBuilder, Tier
+    from agent_substrate.research import ResearchError, ResearchLedger
+
+    def gateway(h, **kw):
+        return I.InferenceGateway(
+            h.open(), transcripts=EvidenceStore(h.path.parent / "said"),
+            policies=PolicyStore(h.open()).load(),
+            provider=I.FixtureProvider("p", lambda *_: None), **kw)
+    other = _roles(R.RoleGrant("g-x", "mallory", R.EXECUTOR, ("budget:*",
+                                                             "objective:*")))
+
+    h = History(tmp_path)
+    b = ContextBuilder(task_id="t1", purpose="ask", policy_identity="p@1",
+                       policy_digest=_h("p"), at_seq=0)
+    b.add(item_id="i", tier=Tier.OWNER_INSTRUCTION, text="propose")
+    req = I.InferenceRequest.for_prompt(
+        b"hello", context=b.build(budget_bytes=1000), budget_id="b1",
+        caller="alice", model="m", idempotency_key="k1", max_output_tokens=1,
+        max_output_bytes=1, timeout_s=1, max_attempts=1)
+    h.put("mallory", I.ACT_RESERVE, req.request_id, {
+        "request_id": req.request_id, "request": req.body(), "attempt": 1,
+        "granted": False, "refusal": I.REFUSALS[0], "reason": "",
+        "reserved": None, "lease_until": None})
+    with pytest.raises(I.InferenceError, match=R.NOT_GRANTED):
+        gateway(h).load()
+    with pytest.raises(R.RoleError, match="not the one its log"):
+        gateway(h, roles=other)
+    assert any(R.NOT_GRANTED in a for a in reconstruct_subsystems(
+        h.open(), authenticator=pr.Authenticator(h.att, h.keys),
+        roles=h.roles).anomalies)
+
+    h = History(tmp_path / "2")
+    h.put("owner", "research.objective", "o1", {"objective": {
+        "objective_id": "o1", "statement": "s", "owner": "owner",
+        "parent_id": None, "limits": {"max_steps": 1,
+                                      "max_inference_calls": 1}}})
+    assert ResearchLedger(h.open()).load().get("o1").status == "OPEN"
+    h.put("mallory", "research.step", "o1", {"step": {
+        "objective_id": "o1", "step": 1, "proposal_id": None, "act": "INFER",
+        "outcome": "OK", "detail": ""}})
+    with pytest.raises(ResearchError, match=R.NOT_GRANTED):
+        ResearchLedger(h.open()).load()
+    with pytest.raises(R.RoleError, match="not the one its log"):
+        ResearchLedger(h.open(), roles=other)
+
+
 def test_a_governed_history_cannot_be_downgraded(tmp_path):
     """A deployment that pins GOVERNED refuses a history declaring less --
     the rewrite an attacker holding the file would make to escape the

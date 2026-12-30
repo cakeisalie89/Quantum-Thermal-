@@ -123,11 +123,11 @@ class World:
         if publish:
             self.gw.publish_budget(budget(**budget_over), actor=root)
 
-    def gateway(self, actor=I.GATEWAY_ID):
+    def gateway(self, actor=I.GATEWAY_ID, roles=None):
         return I.InferenceGateway(
             self.log, transcripts=self.transcripts, policies=self.policies,
             provider=self.provider, actor=actor, clock=self.clock,
-            sleep=self.slept.append).load()
+            sleep=self.slept.append, roles=roles).load()
 
     def build_context(self, policy_identity=f"{POLICY}@1", record=True,
                       task="t1"):
@@ -741,6 +741,77 @@ def test_replay_refuses_a_caller_reserving_its_own_spending(tmp_path):
         w.gateway()
 
 
+def _spenders(*grants):
+    """A registry of ``grants``, and of the owner's over the policy that the
+    contexts name."""
+    from agent_substrate import roles as RR
+    return RR.RoleRegistry([RR.RoleGrant(f"g{i}", *g[:3], **dict(g[3:]))
+                            for i, g in enumerate(grants)] + [
+        RR.RoleGrant("g-policy", "owner", "POLICY_OWNER", ("policy:*",))])
+
+
+@pytest.mark.parametrize("grants, says", [
+    ([(I.GATEWAY_ID, "EXECUTOR", ("budget:b1",))], None),
+    ([(I.GATEWAY_ID, "EXECUTOR", ("budget:*",))], None),
+    ([(I.GATEWAY_ID, "EXECUTOR", ("budget:b2", "tool:*"))], "OUT_OF_SCOPE"),
+    ([(I.GATEWAY_ID, "VERIFIER", ("*",))], "NOT_GRANTED"),
+    ([("owner", "EXECUTOR", ("*",)), (CALLER, "EXECUTOR", ("*",))],
+     "NOT_GRANTED")],
+    ids=["this budget", "any budget", "another budget", "another role",
+         "others"])
+def test_a_budget_is_spent_by_whom_the_registry_grants_it(tmp_path, grants,
+                                                          says):
+    """AUD-079. Under a role registry no grant stood behind a reservation:
+    whoever appended one spent the owner's budget, and answered for the model,
+    since it is whoever reserves a call that records its answer."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    w, reg = World(tmp_path), _spenders(*grants)
+    w.gw = w.gateway(roles=reg)
+    if says:
+        with pytest.raises(I.InferenceError, match=says):
+            w.infer()
+        assert w.actions() == ["inference.budget"]
+        w.gw = w.gateway()                  # asks nobody, and writes it
+    assert w.infer().ok
+    second = reconstruct_subsystems(w.log, roles=reg)
+    if says:
+        with pytest.raises(I.InferenceError, match=says):
+            w.gateway(roles=reg)
+        assert not second.inference_attempts and any(
+            "acts as EXECUTOR over 'budget:b1'" in a and says in a
+            for a in second.anomalies), second.anomalies
+    else:
+        w.gateway(roles=reg)
+        assert len(second.inference_attempts) == 1
+        assert not second.anomalies, second.anomalies
+
+
+def test_a_budget_is_spent_under_a_delegation_while_it_holds(tmp_path):
+    """The gateway holds the grant that somebody passed to it, which only the
+    history says; and a delegation that its rules refuse refuses the
+    history."""
+    from agent_substrate import roles as RR
+    w = World(tmp_path)
+    reg = _spenders(("treasurer", "EXECUTOR", ("budget:*",),
+                     ("may_delegate", True)))
+    passed = RR.RoleDelegations(w.log, reg).load()
+    passed.delegate(actor="treasurer", delegation_id="d1", parent="g0",
+                    principal=I.GATEWAY_ID, scope=["budget:b1"])
+    w.gw = w.gateway(roles=reg)
+    assert w.infer().ok
+    passed.load().revoke(actor="treasurer", delegation_id="d1",
+                         reason="spent")
+    w.gw = w.gateway(roles=reg)
+    with pytest.raises(I.InferenceError, match="REVOKED"):
+        w.infer(w.request("k2"))
+    w.log.append(actor="mallory", action="role.delegate", target="d2",
+                 payload={"delegation_id": "d2", "parent": "g0",
+                          "role": "EXECUTOR", "principal": "mallory",
+                          "scope": ["budget:b1"], "valid_until_seq": None})
+    with pytest.raises(I.InferenceError, match="holder delegates it"):
+        w.gateway(roles=reg)
+
+
 def test_replay_refuses_an_answer_without_a_dispatch(tmp_path):
     w = World(tmp_path)
     req = w.request()
@@ -1188,14 +1259,14 @@ def test_a_worker_reply_that_is_not_one_is_refused_at_the_boundary(
 
 
 def test_a_reservation_is_made_under_no_grant(tmp_path):
-    """AUD-079, open: measured, not fixed. A reservation is refused when its
-    writer is the request's caller, and otherwise asks nobody. mallory,
-    neither the gateway nor the caller, reserves the caller's request,
-    dispatches it and settles it OK with an answer of her own. The gateway
-    and the second reader hold it as the request's answer, and the binding
-    check passes a proposal made from it. On a governed history, every
-    record signed, a registered party no grant names did the same. When
-    spending is bound to a grant, this test changes with the register."""
+    """AUD-079, where no registry says who may spend. A reservation is
+    refused when its writer is the request's caller, and otherwise asks
+    nobody. mallory, neither the gateway nor the caller, reserves the
+    caller's request, dispatches it and settles it OK with an answer of her
+    own. The gateway and the second reader hold it as the request's answer,
+    and the binding check passes a proposal made from it. Under a registry
+    the budget is spent by whom it grants it
+    (test_a_budget_is_spent_by_whom_the_registry_grants_it)."""
     from agent_substrate.reconstruct import reconstruct_subsystems
     w = World(tmp_path)
     req = w.request()

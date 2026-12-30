@@ -613,6 +613,97 @@
    "find": "            why = self.view.revocation_refusal(actor, payload, head_seq + 1)\n            if why is not None:\n                raise RoleError(why)\n",
    "replace": "            why = self.view.revocation_refusal(actor, payload, head_seq + 1)\n",
    "rationale": "AUD-195. a delegation withdrawn by another than its maker: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
+  },
+  {
+   "name": "RF35_whoever_appends_names_whose_policies_promote",
+   "path": "agent_substrate/store.py",
+   "find": "            self._require_binding_owner(ev.actor, ev.seq)\n",
+   "replace": "            pass\n",
+   "rationale": "AUD-272. under a role registry, whoever appends it first says whose policies promote on the history, and nobody can say otherwise after"
+  },
+  {
+   "name": "RF36_the_owner_of_one_policy_names_whose_promote",
+   "path": "agent_substrate/store.py",
+   "find": "        self._require_role(actor, (POLICY_OWNER,), \"policy:*\", seq,\n",
+   "replace": "        self._require_role(actor, (POLICY_OWNER,), \"policy:p1\", seq,\n",
+   "rationale": "AUD-272. the owner of one policy says whose policies promote, for every policy there is"
+  },
+  {
+   "name": "RF37_whoever_appends_makes_a_record_rest_on_another",
+   "path": "agent_substrate/store.py",
+   "find": "            self._require_may_depend(cur, ev.actor, ev.seq)\n",
+   "replace": "            pass\n",
+   "rationale": "AUD-271. under a role registry, anybody takes a promoted record out of the canonical set for good, by a dependency on one that does not stand"
+  },
+  {
+   "name": "RF38_a_judged_record_is_still_its_proposers",
+   "path": "agent_substrate/store.py",
+   "find": "        if rec.state is not INITIAL:\n            self._require_role(actor, (VERIFIER, PROMOTER),\n",
+   "replace": "        if False:\n            self._require_role(actor, (VERIFIER, PROMOTER),\n",
+   "rationale": "AUD-271. the proposer says what its record rests on after it was judged, and whoever judges it may not"
+  },
+  {
+   "name": "RF39_no_promoter_says_what_a_record_rests_on",
+   "path": "agent_substrate/store.py",
+   "find": "            self._require_role(actor, (VERIFIER, PROMOTER),\n",
+   "replace": "            self._require_role(actor, (VERIFIER,),\n",
+   "rationale": "AUD-271. a promoter of the kind may not say what a judged record rests on"
+  },
+  {
+   "name": "RF40_any_proposer_says_what_a_claim_rests_on",
+   "path": "agent_substrate/store.py",
+   "find": "        if self._role_view is not None and actor != rec.proposer:\n",
+   "replace": "        if self._role_view is not None and False:\n",
+   "rationale": "AUD-271. a proposer of the kind makes another's claim rest on a record of its choosing"
+  },
+  {
+   "name": "RF41_a_proposer_without_the_role_says_it",
+   "path": "agent_substrate/store.py",
+   "find": "        self._require_role(actor, (PROPOSER,), f\"kind:{rec.kind}\", seq, what)\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-271. what a claim rests on is taken from a party that holds no role over its kind"
+  },
+  {
+   "name": "RF42_the_second_reader_takes_a_binding_from_anybody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                if r is not None:\n                    out.unauthorized.append(\n                        f\"seq {ev.seq}: {ev.actor!r} names whose policies \"\n",
+   "replace": "                if False:\n                    out.unauthorized.append(\n                        f\"seq {ev.seq}: {ev.actor!r} names whose policies \"\n",
+   "rationale": "AUD-272. the independent reader takes whose policies promote from whoever said it, where the store refuses the history"
+  },
+  {
+   "name": "RF43_the_second_reader_takes_it_from_one_policys_owner",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    role_grants, delegations, ev.actor, \"POLICY_OWNER\",\n                    \"policy:*\", ev.seq)\n",
+   "replace": "                    role_grants, delegations, ev.actor, \"POLICY_OWNER\",\n                    \"policy:p1\", ev.seq)\n",
+   "rationale": "AUD-272. the independent reader takes whose policies promote from the owner of one policy"
+  },
+  {
+   "name": "RF44_the_second_reader_takes_a_dependency_from_anybody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            why = None if roles is None else _may_not_depend(\n                cur, ev, role_grants, delegations)\n",
+   "replace": "            why = None\n",
+   "rationale": "AUD-271. the independent reader applies a dependency that the store refuses"
+  },
+  {
+   "name": "RF45_the_second_reader_takes_it_from_any_proposer",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if fresh and ev.actor != cur[\"proposer\"]:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-271. the independent reader takes what a claim rests on from another proposer than its own"
+  },
+  {
+   "name": "RF46_the_second_reader_takes_it_from_no_promoter",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                          else (\"VERIFIER\", \"PROMOTER\"))]\n    if None not in asked:\n",
+   "replace": "                          else (\"VERIFIER\",))]\n    if None not in asked:\n",
+   "rationale": "AUD-271. the independent reader refuses a promoter's dependency, which the store takes"
+  },
+  {
+   "name": "RF47_the_second_reader_asks_it_of_a_proposer_for_ever",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    fresh = cur[\"state\"] == \"PROPOSED\"\n    asked = [",
+   "replace": "    fresh = True\n    asked = [",
+   "rationale": "AUD-271. the independent reader takes a dependency of a judged record from its proposer and from nobody else"
   }
  ]
 }

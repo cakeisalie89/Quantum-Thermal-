@@ -99,15 +99,15 @@
   {
    "name": "SR14_a_human_admitted_by_a_stranger_or_a_retired_human",
    "path": "agent_substrate/reconstruct.py",
-   "find": "        if registrar is None or registrar.get(\"retired_seq\") is not None:\n",
-   "replace": "        if False:\n",
-   "rationale": "the second reader takes a HUMAN admitted by a name the log never admitted, or by a retired human, and that human's answer"
+   "find": "        if registrar is None:\n            _note(out, ev, f\"{by!r} registers {iid!r} as HUMAN and is no \"\n",
+   "replace": "        if False:\n            _note(out, ev, f\"{by!r} registers {iid!r} as HUMAN and is no \"\n",
+   "rationale": "the second reader takes a HUMAN admitted by a name the log never admitted, and that human's answer"
   },
   {
    "name": "SR15_a_human_admitted_by_a_retired_human",
    "path": "agent_substrate/reconstruct.py",
-   "find": "        if registrar is None or registrar.get(\"retired_seq\") is not None:\n",
-   "replace": "        if registrar is None:\n",
+   "find": "    if gone and by != _BOOTSTRAP:\n        _note(out, ev, f\"{by!r} registers {iid!r}, and {gone}\")\n        return\n",
+   "replace": "    if False:\n        _note(out, ev, f\"{by!r} registers {iid!r}, and {gone}\")\n        return\n",
    "rationale": "the second reader takes a HUMAN admitted by a human who has left"
   },
   {
@@ -564,6 +564,181 @@
    "find": "        elif e.action == \"task.evidence\" and e.actor == _CAPTURER and \\\n                state.get(of) == _TASK_EXECUTING \\\n",
    "replace": "        elif e.action == \"task.evidence\" and e.actor == _CAPTURER \\\n",
    "rationale": "a proof says that a run verified before made the bundle, because a record in the runner's name names it since"
+  },
+  {
+   "name": "SR79_two_runs_of_an_agent_are_two_parties",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "        else was.agent\n",
+   "replace": "        else who\n",
+   "rationale": "AUD-277. an agent registered twice runs the model as one party and its check as another, and the store admits the result"
+  },
+  {
+   "name": "SR81_whoever_ran_the_model_verifies_its_result",
+   "path": "agent_substrate/governed_model.py",
+   "find": "                           (proposer, *ran_it) if verdict else (proposer,),\n",
+   "replace": "                           (proposer,),\n",
+   "rationale": "AUD-331. the verdict on a result is given by whoever ran the model, or by another run of its agent"
+  },
+  {
+   "name": "SR82_whoever_decides_is_not_asked",
+   "path": "agent_substrate/governed_model.py",
+   "find": "            if why is not None:\n                problems.append(f\"it is decided by {actor!r}, {why}\")\n",
+   "replace": "            if False:\n                problems.append(f\"it is decided by {actor!r}, {why}\")\n",
+   "rationale": "AUD-331. a result is verified, and promoted, by another run of its proposer's agent, or by a party that had left"
+  },
+  {
+   "name": "SR83_an_agent_is_asked_about_as_it_is_now",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "    return who if was is None or at is not None and was.since >= at \\\n",
+   "replace": "    return who if was is None \\\n",
+   "rationale": "AUD-331. a verdict falls for what the directory was told after it: that its judge is another run of the runner's agent"
+  },
+  {
+   "name": "SR84_a_role_is_asked_about_as_it_is_now",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "    if was is None or at is not None and was.since >= at:\n        return None\n",
+   "replace": "    if was is None:\n        return None\n",
+   "rationale": "AUD-331. a verdict falls because its judge was registered for something else after it"
+  },
+  {
+   "name": "SR85_a_party_has_left_before_it_leaves",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "    if was.left is not None and at is not None and was.left < at:\n",
+   "replace": "    if was.left is not None:\n",
+   "rationale": "AUD-331. a verdict falls once whoever gave it has left"
+  },
+  {
+   "name": "SR97_a_promotion_takes_the_place_of_a_verdict",
+   "path": "agent_substrate/governed_model.py",
+   "find": "            if not verdict and who(verified_by) in set(map(who, ran_it)):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-331. a result whose run was withdrawn is promoted on one that the agent which verified it has made since"
+  },
+  {
+   "name": "SR98_a_promotion_stands_on_its_verifiers_check",
+   "path": "agent_substrate/governed_model.py",
+   "find": "            decided = (actor,) if verified_by is None else (actor, verified_by)\n",
+   "replace": "            decided = (actor,)\n",
+   "rationale": "AUD-331. a result whose check was withdrawn is promoted on one that the agent which verified it has made since"
+  },
+  {
+   "name": "SR80_reader_two_runs_of_an_agent_are_two_parties",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return known[who][\"agent\"] if who in known else who\n",
+   "replace": "    return who\n",
+   "rationale": "AUD-277. the second reader admits a result whose run and check are one agent's"
+  },
+  {
+   "name": "SR86_reader_whoever_ran_the_model_verifies_its_result",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        proposer, *(who for _, who in runs)) if verdict else (proposer,),\n",
+   "replace": "        proposer,),\n",
+   "rationale": "AUD-331. the second reader admits a result on the verdict of whoever ran the model"
+  },
+  {
+   "name": "SR87_reader_whoever_decides_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if why is not None:\n        return None, f\"it is decided by {actor!r}, {why}\"\n",
+   "replace": "    if False:\n        return None, f\"it is decided by {actor!r}, {why}\"\n",
+   "rationale": "AUD-331. the second reader admits a result on the verdict of its proposer's other run, or of a party that had left"
+  },
+  {
+   "name": "SR88_reader_whoever_has_left_acts_on",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if cur[\"left\"] is not None:\n        return f\"who had left",
+   "replace": "    if False:\n        return f\"who had left",
+   "rationale": "AUD-331. the second reader takes a verdict and a promotion from a party that had left"
+  },
+  {
+   "name": "SR89_reader_a_promoter_is_registered_to_verify",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _no_part(known, judge, \"VERIFIER\" if verdict else None)\n",
+   "replace": "    why = _no_part(known, judge, \"VERIFIER\")\n",
+   "rationale": "AUD-331. the second reader refuses a promotion because the directory has its promoter in another role than a verifier's"
+  },
+  {
+   "name": "SR90_reader_what_a_judge_is_registered_for_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if role is not None and role not in cur[\"roles\"]:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-331. the second reader takes a verdict from a party that is registered as an auditor"
+  },
+  {
+   "name": "SR91_reader_a_second_registration_counts",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            known.setdefault(str(who.get(\"instance_id\")), {\n                \"agent\": str(who.get(\"agent_id\")), \"left\": None,\n                \"roles\": [str(r) for r in roles]\n                if isinstance(roles, list) else []})\n",
+   "replace": "            known[str(who.get(\"instance_id\"))] = {\n                \"agent\": str(who.get(\"agent_id\")), \"left\": None,\n                \"roles\": [str(r) for r in roles]\n                if isinstance(roles, list) else []}\n",
+   "rationale": "AUD-331. a party that is registered again, which the directory refuses, is another agent's from there on"
+  },
+  {
+   "name": "SR99_reader_a_promotion_takes_the_place_of_a_verdict",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not verdict and _whose(known, verified_by) in ran_it:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-331. the second reader has a result promoted on a run that the agent which verified it has made since"
+  },
+  {
+   "name": "SR100_reader_a_promotion_stands_on_its_verifiers_check",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    decided = {_whose(known, x) for x in (proposer, actor, verified_by)}\n",
+   "replace": "    decided = {_whose(known, x) for x in (proposer, actor)}\n",
+   "rationale": "AUD-331. the second reader has a result promoted on a check that the agent which verified it has made since"
+  },
+  {
+   "name": "SR101_reader_whose_verdict_it_was_is_not_kept",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                cur[\"verified_by\"] = ev.actor\n",
+   "replace": "                cur[\"verified_by\"] = \"\"\n",
+   "rationale": "AUD-331. the second reader asks of a promotion whether nobody ran the model"
+  },
+  {
+   "name": "SR92_the_auditor_asks_nothing_of_who_decides",
+   "path": "agent_substrate/audit.py",
+   "find": "                why = (self._no_part(s.actor, \"VERIFIER\" if verdict else None,\n                                     s.seq)\n                       or self._another_run(s.actor, proposer, s.seq))\n",
+   "replace": "                why = None\n",
+   "rationale": "AUD-331. the explanation of a result that its proposer's other run verified is complete"
+  },
+  {
+   "name": "SR106_the_auditor_asks_a_promoter_to_be_a_verifier",
+   "path": "agent_substrate/audit.py",
+   "find": "                why = (self._no_part(s.actor, \"VERIFIER\" if verdict else None,\n",
+   "replace": "                why = (self._no_part(s.actor, \"VERIFIER\",\n",
+   "rationale": "AUD-331. the promotion of a result by a party that is registered as an auditor is a gap in its explanation"
+  },
+  {
+   "name": "SR107_the_auditor_takes_the_last_registration",
+   "path": "agent_substrate/audit.py",
+   "find": "                known.setdefault(str(who.get(\"instance_id\")), (\n                    str(who.get(\"agent_id\")),\n                    roles if isinstance(roles, list) else [], None))\n",
+   "replace": "                known[str(who.get(\"instance_id\"))] = (\n                    str(who.get(\"agent_id\")),\n                    roles if isinstance(roles, list) else [], None)\n",
+   "rationale": "AUD-331. a party that is registered again, which the directory refuses, explains the verdict it gave on its own agent's work"
+  },
+  {
+   "name": "SR93_a_proof_names_a_run_that_was_withdrawn",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        state.get(of[0]) == \"VERIFIED\" and tool.get(of[0]) in _SCI_RUN_TOOLS,\n",
+   "replace": "        tool.get(of[0]) in _SCI_RUN_TOOLS,\n",
+   "rationale": "AUD-332. the proof of a result verified again says that the run which had been withdrawn made it"
+  },
+  {
+   "name": "SR94_a_proof_names_a_check_that_left_the_bytes",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        state.get(of[0]) == \"VERIFIED\" and tool.get(of[0]) in _SCI_RUN_TOOLS,\n",
+   "replace": "        state.get(of[0]) == \"VERIFIED\",\n",
+   "rationale": "AUD-332. a proof says of a check, which left the bundle's bytes as well, that it ran the model"
+  },
+  {
+   "name": "SR95_a_proof_names_the_last_run_there_was",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        proposed is None or of[1].seq < proposed, of[1].seq))\n",
+   "replace": "        of[1].seq))\n",
+   "rationale": "AUD-332. a proof says that a run made after the record was proposed made what it was proposed on"
+  },
+  {
+   "name": "SR96_a_proof_is_read_where_its_record_was_proposed",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        cited.get(\"result_bundle\"), ev.seq, rec.get(\"created_seq\"))\n",
+   "replace": "        cited.get(\"result_bundle\"), rec.get(\"created_seq\") or ev.seq)\n",
+   "rationale": "AUD-332. what became of a run between the proposal and the decision is not asked"
   }
  ]
 }

@@ -34,13 +34,19 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import reconstruct as rc  # noqa: E402
 from agent_substrate import result_rules  # noqa: E402
+from agent_substrate.agents import (  # noqa: E402
+    BOOTSTRAP, AgentRole, PrincipalKind, identity,
+)
 from agent_substrate.authority import Role, State, TransitionError  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_model import (  # noqa: E402
-    REVIEWER_ID, GovernedModelRuns, ModelRun, CheckRun, ModelRunRefused,
+    CHECK_WORKER_ID, REVIEWER_ID, GovernedModelRuns, ModelRun, CheckRun,
+    ModelRunRefused,
 )
-from agent_substrate.governed_tasks import SUBMITTER_ID  # noqa: E402
+from agent_substrate.governed_tasks import (  # noqa: E402
+    POLICY_ID, SUBMITTER_ID,
+)
 from agent_substrate.tasks import TaskState, TaskTransitionError  # noqa: E402
 
 WS = "verification/stage10/_pytest_invalidation"
@@ -292,25 +298,79 @@ def test_an_unrelated_task_changes_nothing_but_itself(world):
         b.record_id: State.STALE}
 
 
-def test_a_second_origin_keeps_the_result_standing(world):
+def _known(g, name: str, agent: str, role: AgentRole) -> None:
+    g.gov.agents.register(identity(
+        agent_id=agent, instance_id=name, kind=PrincipalKind.AGENT,
+        roles={role}), by=BOOTSTRAP)
+
+
+def _promoted(g, rid: str) -> None:
+    """By a promoter that the directory knows, and not as a verifier: it has
+    no role for one that promotes."""
+    _known(g, PROMOTER, PROMOTER, AgentRole.AUDITOR)
+    g.authority.transition(
+        record_id=rid, dst=State.PROMOTED, actor=PROMOTER,
+        role=Role.PROMOTER, policy_id=POLICY_ID,
+        evidence={"policy_id": POLICY_ID, "verification_report":
+                  g.authority.get(rid).evidence["verification_report"]})
+
+
+@pytest.mark.parametrize("state", [State.VERIFIED, State.PROMOTED],
+                         ids=lambda s: s.value)
+def test_a_second_origin_keeps_the_result_standing(world, state):
     """A second governed check of the same bundle produced the same report
     bytes. Invalidating one check leaves the other as the report's origin,
     so the result stands -- and is reported as kept, not silently skipped.
-    Withdrawing the report itself takes both."""
+    Withdrawing the report itself takes both. A result that a party
+    registered in another role than a verifier's has promoted stands so as
+    well (AUD-331)."""
     (a, chk) = world["a"]
-    base = _copy("second-origin")
+    base = _copy(f"second-origin-{state.value}")
     g = _open(base)
+    if state is State.PROMOTED:
+        _promoted(g, a.record_id)
     run = ModelRun(None, a.bundle_path, a.bundle_sha256, a.bundle_digest,
                    a.record_id, a.submitter, a.worker)
-    again = g.check(run, check_id=CHECK, out_dir=f"{WS}/second-origin/chk2")
+    again = g.check(run, check_id=CHECK,
+                    out_dir=f"{WS}/second-origin-{state.value}/chk2")
     assert isinstance(again, CheckRun)
     assert again.report_sha256 == chk.report_sha256
     inv = g.invalidate_task(chk.governed.task_id, reason="r")
     assert inv.plan.affected == () and inv.kept == (a.record_id,)
-    assert _replayed(base, a.record_id) == {a.record_id: State.VERIFIED}
+    assert _replayed(base, a.record_id) == {a.record_id: state}
     inv = _open(base).withdraw_evidence(chk.report_sha256, reason="r")
     assert inv.tasks == (again.governed.task_id,)
     assert _replayed(base, a.record_id) == {a.record_id: State.STALE}
+
+
+@pytest.mark.parametrize("state", [State.VERIFIED, State.PROMOTED],
+                         ids=lambda s: s.value)
+@pytest.mark.parametrize("by, stands", [
+    ("another-runner", True), (CHECK_WORKER_ID, False),
+    ("reviewer-runs", False)],
+    ids=["another agent", "who checked it", "another run of who verified it"])
+def test_a_second_run_is_asked_whose_it_is(world, by, stands, state):
+    """AUD-277, AUD-331. The model was run again and left the same bytes. The
+    run that a result was decided on is invalidated, and the other one holds
+    the result up only where it could have been decided on that one: run by
+    neither the party that checked it nor the one that verified it, under any
+    name. A promotion takes the place of no verdict."""
+    (a, _) = world["a"]
+    base = _copy(f"second-run-{by}-{state.value}")
+    g = _open(base)
+    if by != CHECK_WORKER_ID:
+        _known(g, by, by if stands else g.gov.agents.get(REVIEWER_ID).agent_id,
+               AgentRole.EXECUTOR)
+    if state is State.PROMOTED:
+        _promoted(g, a.record_id)
+    again = g.propose(**MODEL, parameters=PARAMS, reuse=False, worker=by,
+                      out_dir=f"{WS}/second-run-{by}-{state.value}/again")
+    assert again.bundle_sha256 == a.bundle_sha256
+    inv = g.invalidate_task(a.governed.task_id, reason="r")
+    assert (inv.plan.affected, inv.kept) == (
+        ((), (a.record_id,)) if stands else ((a.record_id,), ()))
+    assert _replayed(base, a.record_id) == {
+        a.record_id: state if stands else State.STALE}
 
 
 # ---- what was remembered of it (D-2026-171) --------------------------------

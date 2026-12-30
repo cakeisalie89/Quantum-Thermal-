@@ -57,8 +57,8 @@
     {
       "name": "SI8_origin_is_asked_at_the_admission",
       "path": "agent_substrate/governed_model.py",
-      "find": "                    before_seq=None)\n                if not lost:\n",
-      "replace": "                    before_seq=rec.updated_seq)\n                if not lost:\n",
+      "find": "                    before_seq=None, verified_by=basis.get(\"verified_by\"))\n                if not lost:\n",
+      "replace": "                    before_seq=rec.updated_seq,\n                    verified_by=basis.get(\"verified_by\"))\n                if not lost:\n",
       "rationale": "the origin is judged where the admission stood, where it always held, so nothing ever goes stale"
     },
     {
@@ -130,6 +130,34 @@
       "find": "                    kept.append(rid)\n                    continue\n            roots.append(rid)\n",
       "replace": "                    kept.append(rid)\n                    continue\n            if rec.state is not State.STALE:\n                roots.append(rid)\n",
       "rationale": "AUD-213: what was verified again on a result already STALE is not reached by a settlement, and stands on an origin that was withdrawn"
+    },
+    {
+      "name": "SI19_a_promoter_is_asked_to_verify",
+      "path": "agent_substrate/governed_model.py",
+      "find": "                    before_seq=None, verified_by=basis.get(\"verified_by\"))\n                if not lost:\n",
+      "replace": "                    before_seq=None)\n                if not lost:\n",
+      "rationale": "AUD-331. a promoted result whose report another check made as well goes STALE with the first check, because its promoter is not registered to verify"
+    },
+    {
+      "name": "SI20_a_second_run_is_anybodys",
+      "path": "agent_substrate/governed_model.py",
+      "find": "            involved = set(map(who, (proposer, *decided, *ran_it)))\n",
+      "replace": "            involved = set(map(who, (proposer, *decided)))\n",
+      "rationale": "a result's run is invalidated, and a second one that the party which checked it made holds the result up"
+    },
+    {
+      "name": "SI23_the_store_reads_a_promotion_as_a_verdict",
+      "path": "agent_substrate/store.py",
+      "find": "                verified_by=self._judge_of(cur, dst))\n",
+      "replace": "                verified_by=None)\n",
+      "rationale": "AUD-331. a party that the directory has for an auditor cannot promote a result, because the store asks it to be a verifier"
+    },
+    {
+      "name": "SI24_the_replay_reads_a_promotion_as_a_verdict",
+      "path": "agent_substrate/store.py",
+      "find": "                verified_by=judge)\n",
+      "replace": "                verified_by=None)\n",
+      "rationale": "AUD-331. a history in which an auditor promoted a result is refused by the store that wrote it"
     }
   ]
 }

@@ -54,7 +54,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from .agents import AgentRole, PrincipalKind, identity
+from .agents import AgentRole, PrincipalKind, identity, same_agent
 from .authority import Role, State
 from .canonical import canonical_bytes, digest, json_object
 from .events import EventLog
@@ -67,7 +67,7 @@ from .result_rules import record_problems
 from .governed_tasks import (
     ACT_EVIDENCE, ACT_EXECUTION, ACT_TASK_TRANSITION, CAPTURER, POLICY_ID,
     SUBMITTER_ID, VERIFIER_ID, WORKER_ID, WORKSPACE_PREFIX, GovernedRun,
-    GovernedTasks,
+    GovernedTasks, no_judge, party,
 )
 from .store import AuthorityStore, UnknownRecord
 from .tasks import TaskState
@@ -243,7 +243,10 @@ class GovernedOrigins:
     admitted verifier tool, completed before the transition -- and whether
     the bundle is an artefact of a VERIFIED governed model run. And it asks
     WHO: the verification's executor must be none of the proposer, the
-    decider, or an executor of a run that produced the bundle.
+    decider, or an executor of a run that produced the bundle, and whoever
+    gives the verdict neither its proposer nor an executor of that run. Two
+    runs of one agent are one party (AUD-277, AUD-331), as the directory had
+    registered them by then.
 
     Tasks come from the task projection, which re-authorizes every task
     transition on replay; artefacts from the ``task.evidence`` records of the
@@ -412,12 +415,15 @@ class GovernedOrigins:
             if tid in ids and tid in when)
 
     def problems(self, *, report_sha: str, bundle_sha: str, proposer: str,
-                 actor: str, before_seq) -> list:
+                 actor: str, before_seq, verified_by=None) -> list:
+        """``verified_by`` is who gave the verdict that a promotion by
+        ``actor`` stands on; None where ``actor`` gives it."""
         self.questions += 1
         with self.shared():
             checks = self._producers(report_sha, self.verifier_tools,
                                      before_seq)
             runs = self._producers(bundle_sha, self.model_tools, before_seq)
+            parties = self._view()[0].parties
         problems = []
         if not checks:
             problems.append(
@@ -431,14 +437,35 @@ class GovernedOrigins:
                 "VERIFIED governed model run completed before this "
                 "transition")
         if checks and runs:
-            run_executors = {ran for _, ran in runs}
-            if not any(ran is not None and ran not in (proposer, actor)
-                       and ran not in run_executors
+            def who(name):
+                return party(parties, name, before_seq)
+
+            ran_it = {ran for _, ran in runs}
+            decided = (actor,) if verified_by is None else (actor, verified_by)
+            involved = set(map(who, (proposer, *decided, *ran_it)))
+            if not any(ran is not None and who(ran) not in involved
                        for _, ran in checks):
                 problems.append(
                     "every verification that produced this report was "
                     "executed by the proposer, the decider, or an executor "
-                    "of the model run it checks")
+                    "of the model run it checks, or by another run of the "
+                    "agent of one of them")
+            # AND WHOEVER DECIDES IT IS A SECOND PARTY to its proposer and to
+            # whoever ran it, and whoever promotes it to its proposer
+            # (AUD-331). A promotion takes the place of no verdict: a run made
+            # again by the party that had verified the result held it up once
+            # it was promoted.
+            verdict = verified_by is None
+            why = no_judge(parties, actor,
+                           (proposer, *ran_it) if verdict else (proposer,),
+                           before_seq,
+                           role=AgentRole.VERIFIER.value if verdict else None)
+            if why is not None:
+                problems.append(f"it is decided by {actor!r}, {why}")
+            if not verdict and who(verified_by) in set(map(who, ran_it)):
+                problems.append(
+                    f"it was verified by {verified_by!r}, and the run it "
+                    "rests on is that party's, or another run of its agent's")
         return problems
 
 
@@ -614,7 +641,7 @@ class GovernedModelRuns:
                     report_sha=rec.evidence["verification_report"],
                     bundle_sha=rec.evidence["result_bundle"],
                     proposer=rec.proposer, actor=basis.get("actor", ""),
-                    before_seq=None):
+                    before_seq=None, verified_by=basis.get("verified_by")):
                 continue
             out.append(rid)
         return out
@@ -804,7 +831,7 @@ class GovernedModelRuns:
                     report_sha=rec.evidence.get("verification_report", ""),
                     bundle_sha=rec.evidence.get("result_bundle", ""),
                     proposer=rec.proposer, actor=basis.get("actor", ""),
-                    before_seq=None)
+                    before_seq=None, verified_by=basis.get("verified_by"))
                 if not lost:
                     kept.append(rid)
                     continue
@@ -842,6 +869,7 @@ class GovernedModelRuns:
             raise ModelRunRefused("the independent check must not be "
                                   "executed by whoever proposed or ran the "
                                   "work it checks")
+        self._apart(worker, "check", run.worker, run.submitter)
         inputs = {"out_dir": out_dir, "bundle_path": run.bundle_path,
                   "bundle_sha256": run.bundle_sha256, "check_id": check_id,
                   "verifier_id": worker}
@@ -866,6 +894,17 @@ class GovernedModelRuns:
             raise ModelRunRefused(f"no captured verification at {rel}")
         return CheckRun(gr, rel, sha, worker)
 
+    def _apart(self, who: str, what: str, *made_by) -> None:
+        """Refuse ``who`` where it is another run of the agent whose work it
+        would ``what`` (AUD-277, AUD-331). Asked here, before anything is
+        written: refused by the admission alone, it would be the result that
+        is rejected and not the party."""
+        for name in made_by:
+            if same_agent(self.gov.agents, who, name):
+                raise ModelRunRefused(
+                    f"{who!r} is another run of {name!r}'s agent, and cannot "
+                    f"{what} its work")
+
     def decide(self, run: ModelRun, check: CheckRun, *,
                reviewer: str = REVIEWER_ID):
         """The authority decision, by a reviewer, from the evidence."""
@@ -877,6 +916,8 @@ class GovernedModelRuns:
                 f"{reviewer} proposed or executed this work; it cannot "
                 "decide on it")
         self.gov.agents.require(reviewer, AgentRole.VERIFIER)
+        self._apart(reviewer, "decide on", run.worker, check.worker,
+                    run.submitter)
         # Resumable past the verdict too (D-2026-110). A crash after the
         # verdict's append and before its caller heard leaves the decision in
         # the log, and re-running the path must find it there: it IS the

@@ -46,22 +46,27 @@ never passed.
   AUTHORIZATION every act the role registry governs -- each record's
                 proposal and each transition, each governed task's
                 submission, execution and verification, each policy
-                publication -- was made by a party a grant names, for that
-                role, over that scope, at that position: the producer's
-                rules, restated. A history holding a governed act whose
-                rules are not restated here is refused;
+                publication, whose policies promote, each reservation of
+                spending, and what is recorded of each question -- was made
+                by a party a grant names, for that role, over that scope, at
+                that position: the producer's rules, restated. A history
+                holding a governed act whose rules are not restated here is
+                refused;
   DECISION      what the record reports is in that history as reported, and
                 by records the producer's own ledgers take: the question its
                 owner registered, once and before anything was recorded of
-                an answer; the hypothesis, which rests on no other; the
+                an answer; the hypothesis, which rests on no other; what
+                became of it, recorded by no agent that works on it; the
                 result, proposed by one party and verified by another on
                 exactly this package's evidence, each of its moves one its
                 lifecycle has, and not withdrawn since; the governed run that
                 made the bundle and another party's check of it, each asked
                 for just that, which stood then and stand at the head of the
-                history; the hypothesis decided on an observation of this
-                result; and the producer's proofs of the two decisions, part
-                by part;
+                history. A party is an agent, by what the history registers:
+                two instances of one agent are one party, and one that had
+                left, or is registered for something else, takes no part;
+                the hypothesis decided on an observation of this result; and
+                the producer's proofs of the two decisions, part by part;
   RECHECK       the verifier's own computation. It solves the stated
                 equations in closed form (an eigenfunction series, its
                 coefficients integrated exactly, its eigenvalues found by
@@ -101,7 +106,7 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
-VERSION = 3
+VERSION = 4
 RECORD_SCHEMA = "scientific-assurance-record/2"
 REPORT_SCHEMA = "assurance-verification/2"
 #: the one problem this verifier can recheck, by name; a package about any
@@ -218,9 +223,6 @@ NOT_ESTABLISHED = (
      "registry is a TEST identity, whose secret anyone can derive from its "
      "name, so the signatures show that the protocol was followed, not who "
      "acted. No production key is provisioned (an owner decision)."),
-    ("VERDICT_AUTHORITY",
-     "that the party that concluded the hypothesis was entitled to: a "
-     "research conclusion is not an act the role registry governs."),
     ("FORMAL_PROOF", "any machine-checked proof: the package carries none."),
     ("PHYSICAL_VALIDITY",
      "that the equations describe any real slab: no temperature of one was "
@@ -1760,8 +1762,8 @@ _ROLES = ("PROPOSER", "EXECUTOR", "VERIFIER", "PROMOTER", "POLICY_OWNER",
           "SECRET_ISSUER", "EGRESS_ISSUER", "HUMAN_APPROVER",
           "RELEASE_AUTHORITY")
 _DELEGABLE = ("PROPOSER", "EXECUTOR", "VERIFIER", "PROMOTER")
-_NAMESPACES = ("kind", "tool", "policy", "secret", "egress", "approval",
-               "release")
+_NAMESPACES = ("kind", "tool", "budget", "objective", "policy", "secret",
+               "egress", "approval", "release")
 _MAX_GRANTS = 4096
 _MAX_SCOPE = 256
 #: The registry roles that may stand behind each role a transition of the
@@ -1843,7 +1845,7 @@ _CHECK_TOOL = "model.independent_check"
 #: Acts the registry governs whose rules this verifier does not restate. A
 #: history holding one is refused rather than read as authorized.
 UNREAD_GOVERNED_ACTS = ("role.delegate", "role.revoke", "secret.grant",
-                        "network.grant", "policy.withdraw")
+                        "network.grant", "policy.withdraw", "record.depend")
 
 
 def _seq_ok(value) -> bool:
@@ -1943,13 +1945,21 @@ def grant_refusal(grants, principal, role: str, value: str, seq: int):
     return first
 
 
+#: what is recorded of a research question once it is asked
+_OF_A_QUESTION = ("research.hypothesis", "research.observation",
+                  "research.step", "research.status")
+
+
 def governed_acts(events: list) -> tuple:
     """Every act in the history the role registry governs, as
     ``(seq, actor, roles, value, what)``, and the ones it does not, by
     action. A record or task is judged by the kind or tool its creation
-    named."""
+    named, and what is said of a research question by the question it is of,
+    whose owner may say how it stands without a grant."""
     kinds: dict = {}
     tools: dict = {}
+    about: dict = {}
+    owners: dict = {}
     acts: list = []
     other: dict = {}
     for e in events:
@@ -1971,6 +1981,25 @@ def governed_acts(events: list) -> tuple:
             acts.append((seq, who, ("POLICY_OWNER",),
                          f"policy:{doc.get('policy_id')}",
                          f"policy {doc.get('policy_id')} published"))
+        elif a == "authority.policy_binding":
+            acts.append((seq, who, ("POLICY_OWNER",), "policy:*",
+                         "whose policies promote declared"))
+        elif a == "inference.reserve":
+            acts.append((seq, who, ("EXECUTOR",),
+                         f"budget:{(p.get('request') or {}).get('budget_id')}",
+                         f"{e['target']} reserved"))
+        elif a == "research.objective":
+            about.setdefault(e["target"], e["target"])
+            owners.setdefault(e["target"], _body(e).get("owner"))
+            other[a] = other.get(a, 0) + 1
+        elif a in _OF_A_QUESTION and not (
+                a == "research.status"
+                and who == owners.get(about.get(p.get("target_id")))):
+            of = about.get(p.get("target_id")) if a == "research.status" \
+                else _body(e).get("objective_id")
+            about.setdefault(e["target"], of)
+            acts.append((seq, who, ("EXECUTOR",), f"objective:{of}",
+                         f"{a} of {of}"))
         elif a == "task.create":
             tools[e["target"]] = p.get("tool_id")
             acts.append((seq, who, ("PROPOSER",), f"tool:{p.get('tool_id')}",
@@ -2074,8 +2103,11 @@ def _level_authorization(ctx, check):
 # --------------------------------------------- the ledgers' rules, restated
 
 def _body(e: dict) -> dict:
-    """The document a research record carries, under its own name."""
-    said_ = (e.get("payload") or {}).get(e["action"].rpartition(".")[2])
+    """The document that a record carries: a research record's under its own
+    name, a registration's as the identity it registers."""
+    said_ = (e.get("payload") or {}).get(
+        "identity" if e["action"] == "agent.register"
+        else e["action"].rpartition(".")[2])
     return said_ if isinstance(said_, dict) else {}
 
 
@@ -2216,6 +2248,7 @@ _ABOUT = {"record.create": "record_id", "record.transition": "record_id",
           "research.objective": "objective_id",
           "research.hypothesis": "hypothesis_id",
           "research.observation": "observation_id",
+          "agent.register": "instance_id", "agent.retire": "instance_id",
           **{f"task.{k}": "task_id" for k in (
               "create", "transition", "execution", "evidence")}}
 
@@ -2235,12 +2268,53 @@ def misfiled(events: list) -> list:
     return lost
 
 
+#: what a party of a task is registered to do, for each part it takes in it
+_PART = {"SUBMITTER": "PROPOSER", "WORKER": "EXECUTOR",
+         "VERIFIER": "VERIFIER"}
+
+
+def introduce(known: dict, e: dict) -> None:
+    """What one record says of who an instance is: the agent it is a run of,
+    its roles, and that it has left. The first of each counts."""
+    if e["action"] == "agent.register":
+        who = _body(e)
+        known.setdefault(e["target"], {
+            "agent": who["agent_id"], "left": False,
+            "roles": list(who["roles"])})
+    elif e["action"] == "agent.retire":
+        known.get(e["target"], {})["left"] = True
+
+
+def directory(events: list, before: int) -> dict:
+    """Who each instance is, as the history had it before ``before``."""
+    known: dict = {}
+    for e in events[:before]:
+        introduce(known, e)
+    return known
+
+
+def whose(known: dict, who):
+    """The agent that ``who`` is a run of: two runs of one agent are one
+    party (AUD-277). A name that nobody registered is taken for itself."""
+    return known[who]["agent"] if who in known else who
+
+
+def no_part(known: dict, who, role) -> bool:
+    """Whether the directory has no part for ``who`` in ``role``: it had
+    left, or is registered for something else (AUD-336). ``role`` is None
+    for an act that it has no role for, as a promotion is."""
+    was = known.get(who)
+    return was is not None and (
+        was["left"] or role is not None and role not in was["roles"])
+
+
 def produced(events: list, before: int) -> dict:
     """What governed tasks produced, by digest: the tool, what it was asked,
     where it left its files, who ran it and who verified it, for each task
     whose runner captured it while the task executed, and that was VERIFIED
     at ``before``, by moves its lifecycle has, on a run that completed and
-    left it, and not by the party that ran it. A record that names a digest
+    left it, by parties that the directory had for their parts, and not by
+    the agent that ran it. A record that names a digest
     is no capture of it, one appended for a finished task changes nothing of
     its run, and what an attempt before the last one left is nothing the
     task was verified on. An attempt has one run, and one party begins it,
@@ -2258,11 +2332,14 @@ def produced(events: list, before: int) -> dict:
     left: dict = {}
     judged: dict = {}
     held: dict = {}
+    known: dict = {}
     strayed: set = set()
     for e in events[:before]:
         a, tid, p = e["action"], e["target"], e.get("payload") or {}
+        introduce(known, e)
         if a == "task.create":
-            if tid in tools or p.get("submitter") != e["actor"]:
+            if tid in tools or p.get("submitter") != e["actor"] \
+                    or no_part(known, e["actor"], "PROPOSER"):
                 strayed.add(tid)
             asker.setdefault(tid, e["actor"])
             tools.setdefault(tid, p.get("tool_id"))
@@ -2284,10 +2361,13 @@ def produced(events: list, before: int) -> dict:
                 held.pop(tid, None)
             if p.get("src") != now \
                     or p.get("role") not in _TASK_MOVES.get((now, to), ()) \
+                    or (p["role"] in _PART
+                        and no_part(known, e["actor"], _PART[p["role"]])) \
                     or (p["role"] == "SUBMITTER"
                         and e["actor"] != asker.get(tid)) \
                     or p.get("executed_by") not in (None, ran.get(tid)) \
-                    or (to == "VERIFIED" and e["actor"] == ran.get(tid)) \
+                    or (to == "VERIFIED" and whose(known, e["actor"])
+                        == whose(known, ran.get(tid))) \
                     or (to == "COMPLETED" and (
                         gave.get(tid) is None or e["actor"] != ran.get(tid)
                         or p.get("result_digest") != gave[tid])):
@@ -2320,6 +2400,30 @@ def _at(events: list, seq) -> dict:
         raise Refused("every position the record names is in the history",
                       f"seq {seq!r}")
     return events[seq]
+
+
+def by_its_workers(events: list, of) -> list:
+    """What an agent that works on the question ``of`` recorded of it, which
+    the producer's ledger takes from none (AUD-285): one that it was put to,
+    one that proposed a hypothesis for it, or another run of either."""
+    known: dict = {}
+    works: set = set()
+    about = {of}
+    own = []
+    for e in events:
+        introduce(known, e)
+        a, b = e["action"], _body(e)
+        if a == "research.objective" and e["target"] == of:
+            works.update(b.get("assignees") or ())
+        elif a in _OF_A_QUESTION and (e["target"] in about if a ==
+                                      "research.status"
+                                      else b.get("objective_id") == of):
+            about.add(e["target"])
+            if a == "research.hypothesis":
+                works.add(b.get("proposed_by"))
+            if whose(known, e["actor"]) in {whose(known, w) for w in works}:
+                own.append(f"seq {e['seq']}: {a} by {e['actor']!r}")
+    return own
 
 
 def _the_question(ctx, check) -> tuple:
@@ -2365,6 +2469,9 @@ def _the_question(ctx, check) -> tuple:
     check("the hypothesis is by a party that the question was put to",
           by in list(o.get("assignees", [by])),
           f"{by!r}, and it was put to {o.get('assignees')}")
+    check("nothing that became of the question was recorded by an agent "
+          "that works on it", not (own := by_its_workers(events, of)),
+          "; ".join(own[:3]))
     check("no rule is set for how long an observation answers the question: "
           "this verifier does not restate those",
           not any(e["action"] == "research.freshness"
@@ -2413,12 +2520,19 @@ def _the_result(ctx, check) -> tuple:
           and (dp.get("evidence") or {}) == {
               "verification_report": ev["verification_report"]},
           f"seq {d['seq']}: {d['action']} by {d['actor']}: {dp}")
-    check("the party that verified the result is not the one that proposed "
-          "it", d["actor"] != cp.get("proposer"),
-          f"both {d['actor']!r}")
     moved = [e for e in events if e["action"] == "record.transition"
              and (e.get("payload") or {}).get("record_id") ==
              rr.get("record_id")]
+    own = []
+    for e in [d] + [e for e in moved if e["seq"] > d["seq"]
+                    and e["payload"].get("dst") == "PROMOTED"]:
+        known = directory(events, e["seq"])
+        if whose(known, e["actor"]) == whose(known, cp.get("proposer")) or \
+                no_part(known, e["actor"], "VERIFIER" if e is d else None):
+            own.append(f"seq {e['seq']}: by {e['actor']!r}")
+    check("the parties that verified and promoted the result are of other "
+          "agents than proposed it, and the directory had each for its part",
+          not own, f"proposed by {cp.get('proposer')!r}; {own}")
     under = [dp.get("admission_policy")] + [
         e["payload"].get("admission_policy") for e in moved
         if e["seq"] > d["seq"] and e["payload"].get("dst") == "PROMOTED"]
@@ -2474,16 +2588,17 @@ def _the_work(ctx, check, create: dict, d: dict) -> None:
                  if t["tool"] == _CHECK_TOOL
                  and any(for_this(t, path) for path in sorted(lay))])
 
-    def apart(before: int, promoter=None) -> tuple:
-        """The runs that stood before ``before`` and are not the work of who
-        verified the result, and the checks by neither of the two, nor by
-        who proposed the result or promotes it."""
-        runs, checks = standing(before)
-        no_judge = {t["executor"] for t in runs} | {proposer, d["actor"],
-                                                    promoter}
-        return ([t["task_id"] for t in runs if t["executor"] != d["actor"]],
-                [t["task_id"] for t in checks
-                 if t["executor"] not in no_judge])
+    def apart(before: int, promoter=None) -> bool:
+        """Whether a run stood before ``before``, none of them the work of
+        the agent that verified the result, and a check by another agent
+        than any that ran it, verified the result, proposed or promotes
+        it."""
+        known = directory(events, before)
+        runs, checks = ({whose(known, t["executor"]) for t in ts}
+                        for ts in standing(before))
+        judge = whose(known, d["actor"])
+        return bool(runs) and judge not in runs and bool(checks - runs - {
+            judge, whose(known, proposer), whose(known, promoter)})
 
     runs, checks = standing(d["seq"])
     check("a governed run made the bundle and its field, and a governed "
@@ -2498,8 +2613,8 @@ def _the_work(ctx, check, create: dict, d: dict) -> None:
     asked = [(d["seq"], None), *((at, who) for at, who, dst in ctx["moves"]
                                  if at > d["seq"] and dst == "PROMOTED"),
              (len(events), None)]
-    lost = [at for at, who in asked if not all(apart(at, who))]
-    check("a run that made the bundle and its field, by another party than "
+    lost = [at for at, who in asked if not apart(at, who)]
+    check("a run that made the bundle and its field, by another agent than "
           "verified the result, and a check of it by a third, stood wherever "
           "it was promoted, and stand at the head of the history", not lost,
           "; ".join(f"before seq {at}: {standing(at)}" for at in lost[:2]))
@@ -2624,13 +2739,14 @@ def _the_proofs(ctx, check, create: dict, d: dict, s: dict,
     def decided(at: dict, **more) -> dict:
         return {**{k: at[k] for k in ("seq", "hash", "actor", "action")},
                 "subject": at["target"], **more}
-    # the run the proof names is the last that had left the bundle when the
-    # result was proposed on it
-    run: dict = max((t for t in produced(events, create["seq"]).get(
-        ev["result_bundle"], ()) if t["tool"] == _RUN_TOOL),
-        key=lambda t: t["captured_seq"], default={})
+    # the run the proof names stood when the result was verified: the last
+    # that had left the bundle when the result was proposed on it, or else
+    # since (AUD-332)
+    run: dict = max((t for t in produced(events, d["seq"]).get(
+        ev["result_bundle"], ()) if t["tool"] == _RUN_TOOL), key=lambda t: (
+            t["captured_seq"] < create["seq"], t["captured_seq"]), default={})
     under = sorted(str(e["payload"].get("capability_id"))
-                   for e in events[:create["seq"]]
+                   for e in events[:d["seq"]]
                    if e["action"] == "capability.issue"
                    and e["payload"].get("task_id") == run.get("task_id"))
     told_verified = {

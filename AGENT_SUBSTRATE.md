@@ -58,7 +58,7 @@ rather than a web:
 | `proposals.py` | the AI proposal ingress: a proposal is a content-addressed envelope with a closed schema, received NON_AUTHORITATIVE (`proposal.receive`, idempotent by id) and submittable only as a governed model run whose result starts PROPOSED; it reads the log through `read_verified` and refuses what it cannot verify, and it can reach no authority of its own -- a proposer cannot even take its own claim into review (D-2026-105) |
 | `inference.py` | the inference gateway (Gate B): spending authority granted by the root issuer (`inference.budget`), and each model call reserved at its worst case under the writer lock (`inference.reserve`), dispatched inside its lease (`inference.dispatch`) and settled once at a rule-given cost (`inference.result`); a context built under a policy no longer in force is refused, the prompt is checked item by item against its recorded manifest, responses go to a transcript store that is never the evidence store, a provider's claimed identity is recorded as a claim, and a model's answer becomes a proposal only as a `proposal-envelope/2` that an ingress checks against the record; an idempotency key names one question, and another request under a held key is refused with nothing recorded (D-2026-184); it holds no credential |
 | `_inference_worker.py` | the provider side of the gateway's process boundary: a standalone script, run under `python -I` with an empty environment, that alone reads the provider credential from a file root outside the repository, and passes on no reply that repeats it; its live mode refuses until the owner chooses a provider (OD-1) |
-| `research.py` | research records (Gate C), none of them authority: objectives registered by their owners, hypotheses with structured predictions recorded as the proposing agent's, observations read only from VERIFIED or PROMOTED result bundles, and statuses whose verdicts the ledger COMPUTES from current observations, numerical resolution included; lost currency propagates from a result to its observations, hypotheses and conclusions; a verdict or conclusion rests only on observations usable at its own time under their source's freshness policy, a lapsed one is appended EXPIRED and carried like any other loss, and a re-observation renews a verdict rather than ending it (Assurance F, D-2026-169); an objective may state its question as data -- the prediction and the documented point -- and is then observed only at that point and concluded only on that prediction (D-2026-179); `scientific_context` reads back, from the bundle an observation cites and its record's transitions, everything the run and its check stated (Gate F, D-2026-180); an objective may name its assignees, and a hypothesis from any other agent is refused (Gate E, D-2026-183) |
+| `research.py` | research records (Gate C), none of them authority: objectives registered by their owners, hypotheses with structured predictions recorded as the proposing agent's, observations read only from VERIFIED or PROMOTED result bundles, and statuses whose verdicts the ledger COMPUTES from current observations, numerical resolution included; lost currency propagates from a result to its observations, hypotheses and conclusions; a verdict or conclusion rests only on observations usable at its own time under their source's freshness policy, a lapsed one is appended EXPIRED and carried like any other loss, and a re-observation renews a verdict rather than ending it (Assurance F, D-2026-169); an objective may state its question as data -- the prediction and the documented point -- and is then observed only at that point and concluded only on that prediction (D-2026-179); `scientific_context` reads back, from the bundle an observation cites and its record's transitions, everything the run and its check stated (Gate F, D-2026-180); an objective may name its assignees, and a hypothesis from any other agent is refused (Gate E, D-2026-183); no agent that works on an objective records what became of it, and only its owner opens it again (AUD-285) |
 | `assurance_graph.py` | the causal assurance graph (section 6.1, D-2026-171): a disposable projection of the verified history with typed edges taken only from recorded fields (evidence, verification, derivation, dependency, context, authorization, summary, supersession, and, kept apart, a model's output and an agent's request); answers an auditor's questions about any node and predicts what a withdrawal makes stale and what it merely exposes. It decides nothing; the governed system's own cascades are held to its prediction |
 | `prov_export.py` | a read-only, versioned (`qt-prov/1`) W3C PROV-JSON export of a verified history (Assurance J): one activity per event, associated with its actor; the causal graph's recorded edges as PROV relations -- evidence edges are derivations, a model's output, a request, a citation and a context's contents only influence, verification and promotion are attributed to who did them, a superseded memory is invalidated. Reads back to the graph and the events it came from; says what it does not represent; refuses a history that does not verify; writes nothing, and nothing imports it (D-2026-175) |
 | `transparency.py` | Merkle transparency commitments over the log (Phase C): RFC 9162's Merkle Tree Hash over the event hashes in order, with its leaf and node domain separation, and its inclusion and consistency proofs, each verified as the RFC states. A proof is O(log n) hashes where the witness's extension proof is every record since its last head. Held to the Certificate Transparency project's published roots for RFC 6962's test leaves. A root binds records and does not judge them, and it does not fix its own size: a checkpoint must state the size beside the root. Imports nothing internal. The witness's tree checkpoints are built on it, and so are archived segments: a prefix's FRONTIER, the roots of the perfect subtrees covering it, extends to the root after a segment, which a consistency proof carries to a checkpoint |
@@ -155,7 +155,7 @@ specifications:
 | Matrix | Spec | Mutations |
 |---|---|---:|
 | Shared-log action ownership: FOREIGN is skipped, UNKNOWN is refused | `tools/mutations/agent_actions.json` | 6 |
-| Several agents: identity that cannot be borrowed, a human that cannot be simulated | `tools/mutations/agent_agents.json` | 60 |
+| Several agents: identity that cannot be borrowed, a human that cannot be simulated | `tools/mutations/agent_agents.json` | 76 |
 | Audit queries and provenance-gap detection | `tools/mutations/agent_audit.json` | 43 |
 | Checkpointing, incremental verification, and the projection snapshot | `tools/mutations/agent_checkpoint.json` | 86 |
 | Evidence store, and the authority gate wired to it | `tools/mutations/agent_evidence.json` | 26 |
@@ -171,7 +171,7 @@ specifications:
 | The instrument itself: every check the mutation harness makes | `tools/mutations/mutation_harness.json` | 37 |
 | workspace write authority and retrieval trust (recovered defects) | `tools/mutations/governed_tasks_authority.json` | 21 |
 
-**868 mutations across these 16 matrices**, each count the number its
+**884 mutations across these 16 matrices**, each count the number its
 specification declares, as `tests/test_mutation_reach.py` holds. Other
 specifications mutate this layer too, and
 `.github/workflows/agent-substrate.yml` runs every specification in
@@ -334,6 +334,15 @@ EXECUTOR and VERIFIER. Both compare IDENTITIES, which is the only thing a
 process can compare — and it is worth being explicit about what that leaves
 open.
 
+For a governed task, a `scientific_result` and a research objective, the
+identity compared is the AGENT, not the name it acted under (AUD-277,
+AUD-331, AUD-285). The directory says which agent each registered instance is
+a run of, and another run of the agent that did the work is no second party.
+A party that nobody registered is an agent of its own, and an unregistered
+name equal to an agent's id is that agent. Every reader asks it of the
+directory as it stood at the act. For a record of any other kind the store
+still compares names.
+
 Three registered identities, each holding one role, all operated by the same
 adversary drive a task to VERIFIED. Three colluding service accounts are
 indistinguishable from three independent ones, because distinguishing
@@ -363,8 +372,8 @@ which identity may hold which role:
 A **role registry** is now the root. It is a document supplied from outside
 the log and pinned by its digest, like the key registry. Each grant names a
 principal, a role, a scope and the positions it holds for. Scopes are
-`kind:`, `tool:`, `policy:`, `secret:`, `egress:`, `approval:` and
-`release:`, each followed by a value or `*`.
+`kind:`, `tool:`, `budget:`, `objective:`, `policy:`, `secret:`, `egress:`,
+`approval:` and `release:`, each followed by a value or `*`.
 
 A reader given a registry holds every governed act to it, before the record
 is written and again on every replay:
@@ -373,10 +382,14 @@ is written and again on every replay:
 |---|---|---|---|
 | propose a record | PROPOSER | `kind:<kind>` | `AuthorityStore`, `reconstruct` |
 | a record transition | the role it claims; SYSTEM needs VERIFIER or PROMOTER | `kind:<kind>` | `AuthorityStore`, `reconstruct` |
+| say what a record rests on | PROPOSER, being its proposer, until a verifier takes it up; then VERIFIER or PROMOTER | `kind:<kind>` | `AuthorityStore`, `reconstruct` |
+| name whose policies promote | POLICY_OWNER, over every policy | `policy:*` | `AuthorityStore`, `reconstruct` |
 | publish a policy version | POLICY_OWNER | `policy:<id>` | `PolicyStore`, `AuthorityStore`, `reconstruct`, `reconstruct_subsystems` |
 | issue a secret grant | SECRET_ISSUER | `secret:<id>` | `SecretStore`, `reconstruct_subsystems` |
 | issue an egress grant | EGRESS_ISSUER, over every host it names | `egress:<host>` | `NetworkAuthority`, `reconstruct_subsystems` |
 | submit, execute and verify a governed task | PROPOSER, EXECUTOR, VERIFIER | `tool:<tool id>` | `GovernedTasks`, `reconstruct_tasks` |
+| reserve spending | EXECUTOR | `budget:<budget id>` | `InferenceGateway`, `reconstruct_subsystems` |
+| record a hypothesis, an observation, a step or a status | EXECUTOR; for a status, its owner needs no grant | `objective:<objective id>` | `ResearchLedger`, `reconstruct_subsystems` |
 
 The other rules:
 

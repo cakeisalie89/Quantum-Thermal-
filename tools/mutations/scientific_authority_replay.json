@@ -87,7 +87,7 @@
     {
       "name": "SA12_the_checker_may_be_the_decider",
       "path": "agent_substrate/governed_model.py",
-      "find": "            if not any(ran is not None and ran not in (proposer, actor)\n                       and ran not in run_executors\n",
+      "find": "            if not any(ran is not None and who(ran) not in involved\n",
       "replace": "            if not any(ran is not None\n",
       "rationale": "a check run by the decider, proposer or model runner admits the result"
     },
@@ -143,7 +143,7 @@
     {
       "name": "RX7_the_second_reader_does_not_separate",
       "path": "agent_substrate/reconstruct.py",
-      "find": "                   if who is not None and who != proposer and who != actor\n                   and who not in ran_it]\n",
+      "find": "                   if who is not None and _whose(known, who) not in decided\n                   and _whose(known, who) not in ran_it]\n",
       "replace": "                   if who is not None]\n",
       "rationale": "the second reader admits a check its decider ran"
     },
@@ -286,6 +286,13 @@
       "find": "    return -_SCI_INF < f < _SCI_INF\n",
       "replace": "    return True\n",
       "rationale": "AUD-025: the second reader takes an infinite check value, which bounds nothing, as a number"
+    },
+    {
+      "name": "RX29_the_promoter_is_taken_for_who_verified_it",
+      "path": "agent_substrate/store.py",
+      "find": "            basis[\"verified_by\"] = judge\n",
+      "replace": "            basis[\"verified_by\"] = actor\n",
+      "rationale": "AUD-331. a promoted result is asked, for who verified it, about its promoter, who has nothing to do with the run"
     }
   ]
 }

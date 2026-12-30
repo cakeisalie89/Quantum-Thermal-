@@ -27,6 +27,32 @@
    "valid_until_seq": null
   },
   {
+   "grant_id": "g-controller-objective",
+   "may_delegate": false,
+   "principal": "research-controller",
+   "revocation_reason": null,
+   "revoked_at_seq": null,
+   "role": "EXECUTOR",
+   "scope": [
+    "objective:slab-q"
+   ],
+   "valid_from_seq": 0,
+   "valid_until_seq": null
+  },
+  {
+   "grant_id": "g-gateway-budget",
+   "may_delegate": false,
+   "principal": "inference-gateway",
+   "revocation_reason": null,
+   "revoked_at_seq": null,
+   "role": "EXECUTOR",
+   "scope": [
+    "budget:research"
+   ],
+   "valid_from_seq": 0,
+   "valid_until_seq": null
+  },
+  {
    "grant_id": "g-owner-policies",
    "may_delegate": false,
    "principal": "owner",
@@ -34,8 +60,7 @@
    "revoked_at_seq": null,
    "role": "POLICY_OWNER",
    "scope": [
-    "policy:research.default",
-    "policy:stage10.governed"
+    "policy:*"
    ],
    "valid_from_seq": 0,
    "valid_until_seq": null

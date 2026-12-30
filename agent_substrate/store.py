@@ -52,8 +52,8 @@ from .events import (Anchor, ChainBroken, Event, EventLog, EventLogError,
                      require_extends)
 from .projection import ProjectionIdentityError, ReducerIdentity, identity_of
 from .roles import ACTIONS as ROLE_ACTIONS
-from .roles import (AUTHORITY_ROLES, POLICY_OWNER, PROPOSER, RoleError,
-                    RoleRefused, RoleView, enforced)
+from .roles import (AUTHORITY_ROLES, POLICY_OWNER, PROMOTER, PROPOSER,
+                    VERIFIER, RoleError, RoleRefused, RoleView, enforced)
 
 #: What a snapshot of this store is, for :class:`ReducerIdentity`.
 PROJECTION_KIND = "authority_store"
@@ -113,7 +113,8 @@ class Record:
     #: walk is authority this reader can stand behind.
     admission: str | None = None
     #: What the admission was decided on: the policy the transition named,
-    #: its position, its actor, and -- when UNVERIFIABLE -- why.
+    #: its position, its actor, for a promotion who gave the verdict it
+    #: stands on, and -- when UNVERIFIABLE -- why.
     admission_basis: dict | None = None
 
     def to_record(self) -> dict:
@@ -332,10 +333,14 @@ class AuthorityStore:
                                                         State.PROMOTED):
             return None, None
         basis = {"policy": policy, "seq": seq, "actor": actor}
+        judge = self._judge_of(rec, dst)
+        if judge is not None:
+            basis["verified_by"] = judge
         try:
             problems = result_rules.admission_problems(
                 policy, evidence, fetch=self._fetch, origins=self.origins,
-                proposer=rec.proposer, actor=actor, before_seq=seq)
+                proposer=rec.proposer, actor=actor, before_seq=seq,
+                verified_by=judge)
         except result_rules.EvidenceUnavailable as exc:
             return result_rules.UNVERIFIABLE, {**basis, "detail": str(exc)}
         if problems:
@@ -344,6 +349,14 @@ class AuthorityStore:
                 f"admissible under {policy!r}: {'; '.join(problems)}. "
                 "Presence in the log is not authority.")
         return result_rules.ADMITTED, basis
+
+    @staticmethod
+    def _judge_of(rec: "Record", dst: State) -> str | None:
+        """Who gave the verdict that a move of ``rec`` into ``dst`` stands
+        on, or None where the move is the verdict (AUD-331)."""
+        if dst is State.VERIFIED:
+            return None
+        return str((rec.admission_basis or {}).get("actor", ""))
 
     # ---- projection ---------------------------------------------------
     @projection_load
@@ -568,6 +581,7 @@ class AuthorityStore:
                     f"seq {ev.seq}: the policy binding was declared at seq "
                     f"{self._binding['seq']}; a second declaration could "
                     "name other policy authorities")
+            self._require_binding_owner(ev.actor, ev.seq)
             self._binding = {"seq": ev.seq,
                              "publishers": _binding_publishers(p, ev.seq)}
             self._loaded_through, self._loaded_hash = ev.seq, ev.hash
@@ -809,6 +823,7 @@ class AuthorityStore:
                     raise StoreError(
                         f"seq {ev.seq}: {rid!r} is made to depend on "
                         "itself, which add_dependency refuses")
+            self._require_may_depend(cur, ev.actor, ev.seq)
             merged = tuple(dict.fromkeys(cur.depends_on + deps))
             self._records[rid] = replace(
                 cur, depends_on=merged, revision=cur.revision + 1,
@@ -1712,6 +1727,43 @@ class AuthorityStore:
         self._append_decided(build)
         return self.policy_binding or {}
 
+    def _require_binding_owner(self, actor: str, seq: int) -> None:
+        """Under a role registry, whose policies promote on this history is
+        said by a POLICY_OWNER of every policy (AUD-272). It is said once,
+        and whoever said it first said it for good, of itself if it liked."""
+        self._require_role(actor, (POLICY_OWNER,), "policy:*", seq,
+                           "names whose policies promote on this history")
+
+    def _require_may_depend(self, rec: "Record", actor: str,
+                            seq: int) -> None:
+        """Under a role registry, who may make a record rest on another
+        (AUD-271): whoever proposed it, until a verifier takes the claim up,
+        and then a verifier or a promoter of its kind. A record that rests on
+        one that does not stand is not canonical, and a dependency is never
+        taken away: added by anybody, it took a promoted record out of the
+        canonical set for good."""
+        what = f"makes {rec.record_id!r} rest on another record"
+        if rec.state is not INITIAL:
+            self._require_role(actor, (VERIFIER, PROMOTER),
+                               f"kind:{rec.kind}", seq, what)
+            return
+        self._require_role(actor, (PROPOSER,), f"kind:{rec.kind}", seq, what)
+        if self._role_view is not None and actor != rec.proposer:
+            raise StoreError(
+                f"seq {seq}: {actor!r} {what}, which {rec.proposer!r} "
+                "proposed; until a verifier takes the claim up, what it rests "
+                "on is its proposer's to say")
+
+    def _require_role(self, actor: str, roles: tuple, value: str, seq: int,
+                      what: str) -> None:
+        if self._role_view is None:
+            return
+        try:
+            self._role_view.require(actor, roles, value, seq)
+        except RoleRefused as exc:
+            raise StoreError(f"seq {seq}: {actor!r} {what}: {exc}. Presence "
+                             "in the log is not authority.") from exc
+
     def _require_policy_owner(self, ev) -> None:
         """Under a role registry, a policy version a promotion may stand on
         was published by a POLICY_OWNER of that policy (AUD-011). The
@@ -1811,7 +1863,8 @@ class AuthorityStore:
             problems = result_rules.admission_problems(
                 result_rules.CURRENT_POLICY, evidence, fetch=self._fetch,
                 origins=self.origins, proposer=cur.proposer, actor=actor,
-                before_seq=None)
+                before_seq=self._loaded_through + 1,
+                verified_by=self._judge_of(cur, dst))
         except result_rules.EvidenceUnavailable as exc:
             raise TransitionError(
                 f"a scientific_result cannot be verified here: {exc}"

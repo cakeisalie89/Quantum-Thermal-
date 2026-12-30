@@ -34,6 +34,13 @@ AUD-067. An allowed read under a delegated capability whose ancestor was
 revoked is one the read path refuses; the second reader asked only of the
 capability the read cited.
 
+AUD-277. An agent registered twice ran the model as one party and its check
+as another; what a result is admitted on is asked of agents.
+
+AUD-331. A verdict is a second party's. The gate asks the directory for a
+verifier that is registered to be one, has not left, and is no run of the
+agent whose work it judges. Every replay compared two names.
+
 AUD-101. The store takes a move's policy and stale reason from its payload
 wherever the payload has the key; the second reader kept the record's own
 unless the payload named one. A record picked up again after STALE read as
@@ -62,6 +69,7 @@ from agent_substrate import capability as C  # noqa: E402
 from agent_substrate import governed_tasks  # noqa: E402
 from agent_substrate import principals as pr  # noqa: E402
 from agent_substrate import reconstruct as rc  # noqa: E402
+from agent_substrate.audit import AuditIndex  # noqa: E402
 from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
@@ -124,7 +132,7 @@ def _report(**over) -> dict:
 
 
 _NAMES = ("submitter", "scheduler", "checker", "runner", "verifier2",
-          CAPTURER, "proposer", "reviewer", "mallory")
+          CAPTURER, "proposer", "reviewer", "mallory", "promoter")
 _WHO = {n: pr.test_identity(n) for n in _NAMES}
 _KEYS = pr.KeyRegistry([s.registered() for s in _WHO.values()],
                        allow_test_keys=True)
@@ -201,25 +209,55 @@ class _World:
         self.move("verifier2", tid, "COMPLETED", verdict, "VERIFIER",
                   signed=verdict_signed)
 
-    def decided(self, report):
-        base = {"record_id": "sr", "policy_id": None, "stale_reason": None,
-                "edge_reason": "x", "idempotency_key": None}
+    def told(self, *steps):
+        """What the directory is told: a name, the agent it is a run of and
+        its role, or that somebody has left."""
+        for name, *said in steps:
+            if said == ["left"]:
+                self.put(CAPTURER, "agent.retire", name,
+                         {"instance_id": name, "reason": "gone"})
+                continue
+            agent, role = said
+            self.put(CAPTURER, "agent.register", name, {"identity": A.identity(
+                agent_id=agent, instance_id=name, roles={A.AgentRole(role)},
+                kind=A.PrincipalKind.AGENT, registered_by=CAPTURER).body()})
+        return self
+
+    def proposed(self):
         self.put("proposer", "record.create", "sr",
                  {"record_id": "sr", "kind": "scientific_result",
                   "proposer": "proposer",
                   "evidence": {"result_bundle": self.bundle},
                   "depends_on": [], "policy_id": None})
-        self.put("reviewer", "record.transition", "sr",
+        return self
+
+    def decided(self, report, by="reviewer", proposed=False):
+        base = {"record_id": "sr", "policy_id": None, "stale_reason": None,
+                "edge_reason": "x", "idempotency_key": None}
+        if not proposed:
+            self.proposed()
+        self.put(by, "record.transition", "sr",
                  {**base, "src": "PROPOSED", "dst": "UNDER_REVIEW",
                   "role": "VERIFIER", "evidence": {}})
-        self.put("reviewer", "record.transition", "sr",
+        self.put(by, "record.transition", "sr",
                  {**base, "src": "UNDER_REVIEW", "dst": "VERIFIED",
                   "role": "VERIFIER",
                   "evidence": {"verification_report": report},
                   "admission_policy": "scientific_result.admission/1"})
         return self
 
-    def origins(self, report, bundle=None):
+    def promoted(self, report, by="promoter"):
+        self.put(by, "record.transition", "sr",
+                 {"record_id": "sr", "src": "VERIFIED", "dst": "PROMOTED",
+                  "role": "PROMOTER", "policy_id": "p", "stale_reason": None,
+                  "edge_reason": "x", "idempotency_key": None,
+                  "evidence": {"verification_report": report,
+                               "policy_id": "p"},
+                  "admission_policy": "scientific_result.admission/1"})
+        return self
+
+    def origins(self, report, bundle=None, actor="reviewer",
+                before_seq=None, verified_by=None):
         """What the store's rule finds wrong with where the evidence came
         from, asked of the production reader over a copy of this history."""
         d = self.log.path.parent / "asked"
@@ -232,7 +270,8 @@ class _World:
                             evidence=EvidenceStore(d / "evidence"))
         return GovernedOrigins(gov).problems(
             report_sha=report, bundle_sha=bundle or self.bundle,
-            proposer="proposer", actor="reviewer", before_seq=None)
+            proposer="proposer", actor=actor, before_seq=before_seq,
+            verified_by=verified_by)
 
     def second(self, authenticated=False):
         auth = pr.Authenticator(self.att, _KEYS) if authenticated else None
@@ -289,6 +328,185 @@ def test_a_result_is_not_admitted_on_a_run_that_did_not_complete(
     assert t.verified_ids() == (("chk",) if which == "run" else ("run",))
     with pytest.raises(TaskTransitionError):
         w.origins(w.report)
+
+
+# ---------------------------------- AUD-277, AUD-331: who is another party
+def _here(tmp_path, *told) -> _World:
+    """The history of :func:`_world`, once the directory was told who is
+    who."""
+    w = _World(tmp_path).told(*told)
+    w.task("run", _MODEL, "runner", w.bundle)
+    w.task("chk", _CHECK, "checker", w.report)
+    return w
+
+
+def _not_admitted(w, state="UNDER_REVIEW") -> str:
+    """Why the second reader does not admit the result."""
+    r = w.second()
+    assert _admission(r) == (state, None if state == "UNDER_REVIEW"
+                             else "ADMITTED"), r.unauthorized
+    (why,) = r.unauthorized
+    return why
+
+
+#: the parties of the history, each a run of its own agent
+_EACH = {"proposer": ("one", "PROPOSER"), "runner": ("two", "EXECUTOR"),
+         "checker": ("three", "EXECUTOR"), "reviewer": ("four", "VERIFIER"),
+         "promoter": ("five", "AUDITOR")}
+
+
+def _all(**but) -> list:
+    return [(name, *said) for name, said in {**_EACH, **but}.items()]
+
+
+@pytest.mark.parametrize("twin", ["proposer", "runner", "reviewer"])
+def test_a_check_is_another_agents_than_the_work(tmp_path, twin):
+    """AUD-277. An agent registered twice ran the model as one party and its
+    check as another, and both readers admitted the result: they compared
+    the names of the instances."""
+    w = _here(tmp_path, *_all(checker=(_EACH[twin][0], "EXECUTOR")))
+    w.decided(w.report)
+    (why,) = w.origins(w.report)
+    assert "or by another run of the agent of one of them" in why
+    assert "and by no other run of an agent of theirs" in _not_admitted(w)
+
+
+@pytest.mark.parametrize("told", [(), [("runner", "one", "EXECUTOR")],
+                                  _all()],
+                         ids=["nobody", "the runner alone", "everybody"])
+def test_a_result_of_four_agents_is_admitted(tmp_path, told):
+    """CONTROL. Whoever is registered nowhere is taken for itself."""
+    w = _here(tmp_path, *told)
+    w.decided(w.report)
+    assert w.origins(w.report) == []
+    r = w.second()
+    assert _admission(r) == ("VERIFIED", "ADMITTED"), r.unauthorized
+    assert AuditIndex.from_log(w.log).explain_record("sr").gaps == ()
+
+
+@pytest.mark.parametrize("told, by, why, said", [
+    (_all(reviewer=("one", "VERIFIER")), "reviewer", "run of agent 'one'", 1),
+    (_all(reviewer=("two", "VERIFIER")), "reviewer", "run of agent 'two'", 0),
+    ([], "runner", "whose own work it is", 0),
+    (_all(reviewer=("four", "AUDITOR")), "reviewer", "not to verify", 1),
+    ([*_all(), ("reviewer", "left")], "reviewer", "who had left at seq", 1),
+], ids=["another run of the proposer's agent", "another run of the runner's",
+        "whoever ran the model", "registered otherwise", "had left"])
+def test_a_result_is_verified_by_a_second_party(tmp_path, told, by, why,
+                                                said):
+    """AUD-331. Whoever gives the verdict on a result has neither proposed it
+    nor run it, under any name, and is a verifier that is still here."""
+    w = _here(tmp_path, *told)
+    w.decided(w.report, by=by)
+    at = w.log.verify().head_seq
+    (live,) = w.origins(w.report, actor=by, before_seq=at)
+    assert f"it is decided by {by!r}, " in live and why in live
+    second = _not_admitted(w)
+    assert f"it is decided by {by!r}, " in second and why in second
+    gaps = AuditIndex.from_log(w.log).explain_record("sr").gaps
+    assert len(gaps) == said and all(
+        f"UNDER_REVIEW -> VERIFIED by {by!r}, " in g for g in gaps), gaps
+
+
+@pytest.mark.parametrize("before, after, now", [
+    ([("reviewer", "four", "VERIFIER")], [("reviewer", "left")], None),
+    ([("reviewer", "four", "VERIFIER")], [("runner", "four", "EXECUTOR")],
+     "another run of agent 'four'"),
+    ([], [("reviewer", "four", "AUDITOR")], "not to verify"),
+], ids=["who gave it has left", "the runner was another run of its agent",
+        "who gave it does something else"])
+def test_what_the_directory_is_told_later_leaves_a_result(
+        tmp_path, before, after, now):
+    """What a verdict is asked, it is asked as the directory stood there.
+    Asked as it stands now, that its judge has left takes nothing from it."""
+    w = _here(tmp_path, *before)
+    w.decided(w.report)
+    at = w.log.verify().head_seq
+    w.told(*after)
+    assert w.origins(w.report, before_seq=at) == []
+    r = w.second()
+    assert _admission(r) == ("VERIFIED", "ADMITTED"), r.unauthorized
+    assert AuditIndex.from_log(w.log).explain_record("sr").gaps == ()
+    found = w.origins(w.report)
+    assert found == [] if now is None else \
+        len(found) == 1 and now in found[0], found
+
+
+@pytest.mark.parametrize("before, after, why", [
+    ([("reviewer", "one", "VERIFIER"), ("reviewer", "four", "VERIFIER")], [],
+     "run of agent 'one'"),
+    ([("reviewer", "four", "VERIFIER"), ("reviewer", "left")],
+     [("reviewer", "left")], "who had left at seq "),
+], ids=["registered twice", "left twice"])
+def test_the_first_that_the_directory_is_told_counts(tmp_path, before, after,
+                                                     why):
+    """A second registration of one instance, and a second retirement, are
+    records that the directory refuses, and with them the whole history. To
+    the readers that go on past one, neither gives the party another agent
+    or has it here until then."""
+    w = _here(tmp_path, *_all(reviewer=before[0][1:]), *before[1:])
+    w.decided(w.report)
+    w.told(*after)
+    with pytest.raises(A.IdentityError):
+        w.origins(w.report)
+    assert why in _not_admitted(w)
+    (gap,) = AuditIndex.from_log(w.log).explain_record("sr").gaps
+    assert why in gap
+
+
+@pytest.mark.parametrize("told, by, why", [
+    (_all(), "promoter", None),
+    (_all(promoter=("one", "VERIFIER")), "promoter", "run of agent 'one'"),
+    ([*_all(), ("promoter", "left")], "promoter", "who had left at seq"),
+], ids=["another agent", "another run of the proposer's agent", "had left"])
+def test_a_result_is_promoted_by_another_than_its_proposer(
+        tmp_path, told, by, why):
+    """Whoever promotes is asked the same of the proposer, and not what it is
+    registered to do: the directory has no role for it."""
+    w = _here(tmp_path, *told)
+    w.decided(w.report).promoted(w.report, by=by)
+    at = w.log.verify().head_seq
+    live = w.origins(w.report, actor=by, before_seq=at,
+                     verified_by="reviewer")
+    gaps = AuditIndex.from_log(w.log).explain_record("sr").gaps
+    if why is None:
+        assert live == [] and gaps == ()
+        assert _admission(w.second()) == ("PROMOTED", "ADMITTED")
+        return
+    assert len(live) == 1 and why in live[0], live
+    assert why in _not_admitted(w, "VERIFIED")
+    assert len(gaps) == 1 and why in gaps[0], gaps
+
+
+@pytest.mark.parametrize("which", ["run", "chk"])
+@pytest.mark.parametrize("agent, takes", [("six", True), ("four", False)],
+                         ids=["another agent", "another run of who verified"])
+def test_a_promotion_stands_on_the_verdict_before_it(tmp_path, which, agent,
+                                                     takes):
+    """AUD-331. A promotion takes the place of no verdict. The run, or the
+    check, that a verdict was given on is withdrawn, and one made again by
+    another run of the agent that gave the verdict held the result up once
+    it was promoted: only the promoter was asked about."""
+    w = _here(tmp_path, *_all(), ("mallory", agent, "EXECUTOR"))
+    w.decided(w.report)
+    w.move(CAPTURER, which, "VERIFIED", "INVALIDATED", "SYSTEM")
+    w.task("again", _MODEL if which == "run" else _CHECK, "mallory",
+           w.bundle if which == "run" else w.report)
+    w.promoted(w.report)
+    live = w.origins(w.report, actor="promoter", verified_by="reviewer",
+                     before_seq=w.log.verify().head_seq)
+    if takes:
+        assert live == []
+        assert _admission(w.second()) == ("PROMOTED", "ADMITTED")
+        return
+    why = _not_admitted(w, "VERIFIED")
+    if which == "run":
+        assert live == ["it was verified by 'reviewer', and the run it rests "
+                        "on is that party's, or another run of its agent's"]
+        assert "it was verified by 'reviewer', whose own run, or" in why
+    else:
+        assert len(live) == 1 and "or by another run of the agent" in live[0]
+        assert "and by no other run of an agent of theirs" in why
 
 
 # ------------------------------------------ AUD-062: what a capture is
@@ -435,6 +653,78 @@ def test_a_proof_names_the_task_that_captured_the_bundle(tmp_path):
     assert (made["task_id"], made["executor"]) == ("run", "runner")
 
 
+def _withdrawn(tid):
+    return lambda w: w.move(CAPTURER, tid, "VERIFIED", "INVALIDATED",
+                            "SYSTEM")
+
+
+def _run_again(tid, tool=_MODEL):
+    """Another task that left the bundle's bytes, by another worker."""
+    return lambda w: w.task(tid, tool, "mallory", w.bundle)
+
+
+def _run_again_and_rejected(w):
+    w.task("again", _MODEL, "mallory", w.bundle, verdict="REJECTED")
+
+
+@pytest.mark.parametrize("first, then, names", [
+    ((), (), ("run", "runner")),
+    ((_run_again_and_rejected,), (), ("run", "runner")),
+    ((_run_again("again", _CHECK),), (), ("run", "runner")),
+    ((), (_withdrawn("run"), _run_again("again")), ("again", "mallory")),
+    ((_run_again("again"), _withdrawn("run")), (), ("again", "mallory")),
+    ((_run_again("again"), _withdrawn("again")), (), ("run", "runner")),
+    ((_run_again("again"),), (), ("again", "mallory")),
+    ((), (_run_again("again"),), ("run", "runner")),
+], ids=["one run", "and one that was rejected", "and a check that left it too",
+        "withdrawn once it was proposed, and made again",
+        "withdrawn before, and made again", "made again, and that withdrawn",
+        "two, and it was proposed on the later",
+        "two, and it was proposed on the first"])
+def test_a_proof_names_a_run_that_the_decision_stands_on(
+        tmp_path, first, then, names):
+    """AUD-332. The proof of a verification named, for who ran the model, the
+    last capture of the bundle before the record was proposed: the run that
+    had been withdrawn, for a result verified again on another; one that was
+    rejected; or a check. And every reader of it said that it holds."""
+    w = _World(tmp_path)
+    w.task("run", _MODEL, "runner", w.bundle)
+    for step in first:
+        step(w)
+    w.proposed()
+    for step in then:
+        step(w)
+    w.task("chk", _CHECK, "checker", w.report)
+    w.decided(w.report, proposed=True)
+    log = EventLog(w.log.path)
+    seq = log.verify().head_seq
+    assert _admission(w.second()) == ("VERIFIED", "ADMITTED")
+    proof = rc.derive_decision_proof(log, seq, evidence=w.ev)
+    made = proof["execution"]
+    assert (made["task_id"], made["executor"], made["task_verifier"]) == (
+        *names, "verifier2")
+    assert rc.verify_decision_proof(log, proof, evidence=w.ev) == []
+    other = "run" if names[0] == "again" else "again"
+    proof["execution"] = {**made, "task_id": other}
+    assert len(rc.verify_decision_proof(log, proof, evidence=w.ev)) == 1
+
+
+def test_a_proof_of_a_withdrawal_names_the_run_it_was_proposed_on(tmp_path):
+    """Where no run stands any more, the proof still says which there was."""
+    w = _world(tmp_path)
+    w.decided(w.report)
+    _withdrawn("run")(w)
+    w.put(CAPTURER, "record.transition", "sr",
+          {"record_id": "sr", "src": "VERIFIED", "dst": "STALE",
+           "role": "SYSTEM", "policy_id": None, "edge_reason": "x",
+           "stale_reason": "task:run", "idempotency_key": None,
+           "evidence": {"invalidated_by": D0}})
+    log = EventLog(w.log.path)
+    proof = rc.derive_decision_proof(log, log.verify().head_seq,
+                                     evidence=w.ev)
+    assert proof["accepted"] and proof["execution"]["task_id"] == "run"
+
+
 # ------------------------------------- AUD-063: authenticated throughout
 def test_an_admission_does_not_stand_on_a_verdict_nobody_attested(tmp_path):
     w = _world(tmp_path, verdict_signed=False)
@@ -522,7 +812,7 @@ def _mint_and_answer(log, registrar):
 
 @pytest.mark.parametrize("registrar, why", [
     ("mallory", "no principal this log admitted"),
-    ("h2", "a retired human"),
+    ("h2", "a party that has left"),
 ])
 def test_a_human_admitted_by_neither_the_bootstrap_nor_an_active_human(
         tmp_path, registrar, why):

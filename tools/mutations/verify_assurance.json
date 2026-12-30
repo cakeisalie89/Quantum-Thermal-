@@ -1033,6 +1033,62 @@
    "find": "            stated, told, rel_tol=1e-12)\n",
    "replace": "            stated, told, rel_tol=1e-1)\n",
    "rationale": "AUD-314. a number of the budget is a tenth off what its own numbers give"
+  },
+  {
+   "name": "VA270_a_binding_is_no_governed_act",
+   "path": "tools/verify_assurance.py",
+   "find": "        elif a == \"authority.policy_binding\":\n",
+   "replace": "        elif a == \"authority.policy_bound\":\n",
+   "rationale": "AUD-272. a history is taken in which a party that the registry grants no policy said whose policies promote on it"
+  },
+  {
+   "name": "VA271_a_binding_is_one_policys_owners",
+   "path": "tools/verify_assurance.py",
+   "find": "            acts.append((seq, who, (\"POLICY_OWNER\",), \"policy:*\",\n",
+   "replace": "            acts.append((seq, who, (\"POLICY_OWNER\",), \"policy:research.default\",\n",
+   "rationale": "AUD-272. a history is taken in which the owner of some policies said whose promote, for every one there will be"
+  },
+  {
+   "name": "VA272_spending_is_no_governed_act",
+   "path": "tools/verify_assurance.py",
+   "find": "        elif a == \"inference.reserve\":\n",
+   "replace": "        elif a == \"inference.reserved\":\n",
+   "rationale": "AUD-079. a history is taken in which a party that no budget is granted to spent one"
+  },
+  {
+   "name": "VA273_what_became_of_a_question_is_no_governed_act",
+   "path": "tools/verify_assurance.py",
+   "find": "        elif a in _OF_A_QUESTION and not (\n",
+   "replace": "        elif False and not (\n",
+   "rationale": "AUD-285. a history is taken in which a party that no question is granted to recorded what became of one"
+  },
+  {
+   "name": "VA274_an_owner_records_anything_of_its_question",
+   "path": "tools/verify_assurance.py",
+   "find": "                a == \"research.status\"\n                and who == owners.get(about.get(p.get(\"target_id\")))):\n",
+   "replace": "                who == owners.get(about.get(p.get(\"target_id\", e[\"target\"])))):\n",
+   "rationale": "AUD-285. a history is taken in which a question's owner recorded its steps, which no grant let it"
+  },
+  {
+   "name": "VA275_a_question_is_whoevers_registered_it_last",
+   "path": "tools/verify_assurance.py",
+   "find": "            owners.setdefault(e[\"target\"], _body(e).get(\"owner\"))\n",
+   "replace": "            owners[e[\"target\"]] = _body(e).get(\"owner\")\n",
+   "rationale": "AUD-285. a party makes itself the owner of another's question by registering it again, and ends it without a grant"
+  },
+  {
+   "name": "VA276_a_dependency_is_passed_over",
+   "path": "tools/verify_assurance.py",
+   "find": "                        \"network.grant\", \"policy.withdraw\", \"record.depend\")\n",
+   "replace": "                        \"network.grant\", \"policy.withdraw\")\n",
+   "rationale": "AUD-271. a history is taken that holds a dependency, whose rule this verifier does not restate, and its report does not say so"
+  },
+  {
+   "name": "VA277_a_step_is_no_governed_act",
+   "path": "tools/verify_assurance.py",
+   "find": "                  \"research.step\", \"research.status\")\n",
+   "replace": "                  \"research.status\")\n",
+   "rationale": "AUD-285. a history is taken in which a party that no question is granted to spent the steps of one"
   }
  ]
 }

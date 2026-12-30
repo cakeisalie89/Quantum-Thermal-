@@ -95,6 +95,20 @@
       "find": "        if got is None or got != want:\n            return (f\"the history is {_PROFILE_GOVERNED} and declares its \"",
       "replace": "        if got is None:\n            return (f\"the history is {_PROFILE_GOVERNED} and declares its \"",
       "rationale": "the independent reader accepts any registry for a GOVERNED history, so long as it is given one"
+    },
+    {
+      "name": "GH14_a_gateway_asks_no_registry_unless_it_is_passed",
+      "path": "agent_substrate/inference.py",
+      "find": "        self.roles = enforced(log, roles)\n",
+      "replace": "        self.roles = roles\n",
+      "rationale": "AUD-079. a gateway built without a registry spends a budget on a GOVERNED history for whoever asked it to"
+    },
+    {
+      "name": "GH15_a_research_ledger_drops_the_registry_it_is_passed",
+      "path": "agent_substrate/research.py",
+      "find": "                                     roles=self.roles)\n",
+      "replace": "                                     roles=None)\n",
+      "rationale": "AUD-285. a research ledger given another registry than its log was opened with does not say so"
     }
   ]
 }

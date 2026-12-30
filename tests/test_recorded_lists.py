@@ -257,6 +257,16 @@ MSG = {"message_id": "m1", "sender_instance": "p-1", "recipient_agent": "p",
        "task_id": "t", "subject": "s", "body_digest": "e" * 64}
 
 
+def _with_its_sender(tmp_path) -> EventLog:
+    """A log on which whoever sends ``MSG`` is registered, at seq 0: a message
+    of nobody's is refused for that (AUD-268)."""
+    log = EventLog(tmp_path / "log.jsonl")
+    A.AgentDirectory(log).load().register(A.identity(
+        agent_id="p", instance_id="p-1", kind=A.PrincipalKind.AGENT,
+        roles={A.AgentRole.EXECUTOR}), by=A.BOOTSTRAP)
+    return log
+
+
 @pytest.mark.parametrize("delivered", ["p-1", {"p-1": 1}, [5], [""]],
                          ids=repr)
 def test_a_message_whose_recipients_are_not_a_list_of_ids_is_refused(
@@ -264,12 +274,12 @@ def test_a_message_whose_recipients_are_not_a_list_of_ids_is_refused(
     """By its reader, and by the second reader, which held it."""
     with pytest.raises(A.MessageError, match="delivered_to"):
         A.message_from_record({**MSG, "delivered_to": delivered})
-    log = EventLog(tmp_path / "log.jsonl")
+    log = _with_its_sender(tmp_path)
     log.append(actor="p-1", action=A.ACT_MESSAGE, target="t",
                payload={"message": {**MSG, "delivered_to": delivered}})
     out = reconstruct_subsystems(log)
     assert "m1" not in out.messages, out.messages.get("m1")
-    assert any("m1" in a for a in out.anomalies), out.anomalies
+    assert any("'m1' lists" in a for a in out.anomalies), out.anomalies
 
 
 @pytest.mark.parametrize("delivered", ["p-1", {"p-1": 1}, [5], [""]],
@@ -278,14 +288,14 @@ def test_a_copy_of_a_message_lists_its_recipients_in_the_same_form(
         tmp_path, delivered):
     """AUD-216: the second reader passed a redelivery on what it repeats, and
     never read who it says received it; the directory reads every copy."""
-    log = EventLog(tmp_path / "log.jsonl")
+    log = _with_its_sender(tmp_path)
     for rec in (MSG, {**MSG, "delivered_to": delivered}):
         log.append(actor="p-1", action=A.ACT_MESSAGE, target="t",
                    payload={"message": rec})
     with pytest.raises(A.MessageError, match="delivered_to"):
         A.AgentDirectory(log).load()
     noted = reconstruct_subsystems(log).anomalies
-    assert [a for a in noted if a.startswith("seq 1:") and "'m1' lists" in a], (
+    assert [a for a in noted if a.startswith("seq 2:") and "'m1' lists" in a], (
         noted)
 
 
@@ -293,7 +303,9 @@ def test_a_message_with_its_recipients_listed_is_read_by_both(tmp_path):
     """CONTROL."""
     rec = {**MSG, "delivered_to": ["p-1"]}
     assert A.message_from_record(rec).delivered_to == ("p-1",)
-    log = EventLog(tmp_path / "log.jsonl")
+    log = _with_its_sender(tmp_path)
     log.append(actor="p-1", action=A.ACT_MESSAGE, target="t",
                payload={"message": rec})
-    assert "m1" in reconstruct_subsystems(log).messages
+    assert "m1" in A.AgentDirectory(log).load()._messages
+    second = reconstruct_subsystems(log)
+    assert "m1" in second.messages and not second.anomalies

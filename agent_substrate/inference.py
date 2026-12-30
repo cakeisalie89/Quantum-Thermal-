@@ -105,6 +105,8 @@ from .context import ACT_CONTEXT_BUILD, Context, ContextError, \
     manifest_from_record
 from .events import DecidedWriter, judged_at, projection_load
 from .policy import PolicyError
+from .roles import ACTIONS as ROLE_ACTIONS
+from .roles import EXECUTOR, RoleError, RoleRefused, RoleView, enforced
 
 ACT_BUDGET = "inference.budget"
 ACT_RESERVE = "inference.reserve"
@@ -780,8 +782,15 @@ class InferenceGateway(DecidedWriter):
 
     def __init__(self, log, *, transcripts, policies, provider,
                  actor: str = GATEWAY_ID, clock: Callable = time.time,
-                 sleep: Callable = time.sleep, backoff_s: float = 1.0):
+                 sleep: Callable = time.sleep, backoff_s: float = 1.0,
+                 roles=None):
         self.log = log
+        #: Optional :class:`~agent_substrate.roles.RoleRegistry`. When
+        #: present, spending is reserved only by a principal it grants
+        #: EXECUTOR over the budget, asked before the write and again on
+        #: every replay (AUD-079). A GOVERNED history's is enforced whether
+        #: or not the caller passes it.
+        self.roles = enforced(log, roles)
         self.transcripts = transcripts
         self.policies = policies
         self.provider = provider
@@ -803,6 +812,7 @@ class InferenceGateway(DecidedWriter):
         #: the latest wall time folded: what the context policy's expiry is
         #: judged against (events.judged_at, D-2026-168)
         self._latest_wall: float | None = None
+        self._role_view = None if self.roles is None else RoleView(self.roles)
         self._reset_fold()
 
     # ---- projection ----------------------------------------------------
@@ -826,6 +836,12 @@ class InferenceGateway(DecidedWriter):
         self._latest_wall = judged_at(self._latest_wall, ev.wall_time)
         p = ev.payload if isinstance(ev.payload, dict) else {}
         a = ev.action
+        if a in ROLE_ACTIONS and self._role_view is not None:
+            try:
+                self._role_view.fold(ev)
+            except RoleError as exc:
+                raise InferenceError(str(exc)) from exc
+            return False
         if a == _ACT_ROOT:
             if self._root is None and p.get("issuer") == ev.actor:
                 self._root = ev.actor
@@ -967,6 +983,22 @@ class InferenceGateway(DecidedWriter):
                     None)
         return max(atts, default=0) + 1, open_, done
 
+    def _require_spender(self, ev, budget_id: str) -> None:
+        """Under a role registry, spending is reserved by an EXECUTOR over
+        its budget (AUD-079). Whoever reserves a call dispatches it and
+        records what the model answered: with no grant behind it, anybody
+        spent an owner's budget and answered for the model."""
+        if self._role_view is None:
+            return
+        try:
+            self._role_view.require(ev.actor, EXECUTOR, f"budget:{budget_id}",
+                                    ev.seq)
+        except RoleRefused as exc:
+            raise InferenceError(
+                f"seq {ev.seq}: {ev.actor!r} reserves spending under budget "
+                f"{budget_id!r}: {exc}. Presence in the log is not "
+                "authority") from exc
+
     def _apply_reserve(self, ev, p: dict, commit: bool = True) -> None:
         req = InferenceRequest.from_body(p.get("request"))
         rid = p.get("request_id")
@@ -977,6 +1009,7 @@ class InferenceGateway(DecidedWriter):
             raise InferenceError(f"seq {ev.seq}: {req.caller!r} reserved its "
                                  "own spending; a caller asks, the gateway "
                                  "decides")
+        self._require_spender(ev, req.budget_id)
         nxt, open_, done = self._next_attempt(rid)
         n = p.get("attempt")
         if isinstance(n, bool) or n != nxt:

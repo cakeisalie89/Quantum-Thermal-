@@ -395,7 +395,8 @@ class ConflictRule(str, Enum):
 
     #: A human must decide. The default for anything that matters.
     REQUIRE_HUMAN = "REQUIRE_HUMAN"
-    #: Identical claims from N distinct instances carry it.
+    #: Identical claims from N distinct agents carry it: two runs of one
+    #: agent are one party.
     REQUIRE_QUORUM = "REQUIRE_QUORUM"
     #: A named role's claim wins over other roles'.
     PREFER_ROLE = "PREFER_ROLE"
@@ -708,6 +709,7 @@ class AgentDirectory:
                     f"sent by {msg.sender_instance!r} but was appended by "
                     f"{ev.actor!r}; a message is attributed to the instance "
                     "that recorded it")
+            self._acting(ev.actor, "send a message", seq=ev.seq)
             if msg.message_id in self._messages:
                 # Duplicate delivery is expected and is a no-op, not an
                 # error: a retrying sender must not be able to change what it
@@ -826,6 +828,7 @@ class AgentDirectory:
                     f"raised by {esc.raised_by!r}, which was never "
                     "registered; an instance that is not in the log did not "
                     "ask anything")
+            self._acting(ev.actor, "raise an escalation", seq=ev.seq)
             if esc.escalation_id in self._escalations:
                 raise EscalationError(
                     f"seq {ev.seq}: escalation {esc.escalation_id!r} raised "
@@ -887,6 +890,7 @@ class AgentDirectory:
                         f"seq {ev.seq}: escalation {eid!r} was raised by "
                         f"{cur.raised_by!r}; {ev.actor!r} may not withdraw "
                         "it")
+                self._acting(ev.actor, "withdraw an escalation", seq=ev.seq)
                 if not commit:
                     return True
                 self._escalations[eid] = replace(
@@ -978,20 +982,19 @@ class AgentDirectory:
         human could grant itself human authority in one step, which would
         make every escalation in the system answerable by the thing it was
         protecting against.
+
+        A name this log never registered may admit an agent. One that it
+        registered and saw leave admits nobody (AUD-268).
         """
-        if ident.kind is not PrincipalKind.HUMAN:
-            return
         if by == BOOTSTRAP:
             return
         registrar = self._identities.get(by)
-        # ACTIVE, not merely registered. require() has always refused a
-        # retired instance every role, and these two gates did not consult
-        # retirement at all -- so "retired" meant a principal could no
-        # longer act, except to admit new humans and to answer escalations,
-        # which are the two things it most matters that they cannot do.
-        at = self._at_seq if seq is None else seq
-        if (registrar is None or registrar.kind is not PrincipalKind.HUMAN
-                or not registrar.is_active(at)):
+        if registrar is not None:
+            self._acting(by, f"register a {ident.kind.value} principal",
+                         seq=seq)
+        if ident.kind is not PrincipalKind.HUMAN:
+            return
+        if registrar is None or registrar.kind is not PrincipalKind.HUMAN:
             where = f"seq {seq}: " if seq is not None else ""
             raise IdentityError(
                 f"{where}{by!r} may not register a HUMAN principal: only an "
@@ -1026,17 +1029,26 @@ class AgentDirectory:
         the same reasoning from the other end -- it edits the membership of
         the set the human gate is drawn from, and does it by subtraction
         instead of addition.
+
+        ONCE, AND BY NOBODY WHO HAS LEFT (AUD-268). A second retirement moved
+        the first: the party was active again for the time between the two,
+        and what it had done there was valid after all. And whoever had
+        admitted a party could still retire it after leaving.
         """
-        if by == BOOTSTRAP or by == instance_id:
-            return
         target = self._identities.get(instance_id)
         actor = self._identities.get(by)
         where = f"seq {seq}: " if seq is not None else ""
-        at = self._at_seq if seq is None else seq
-        actor_is_live_human = (
-            actor is not None
-            and actor.kind is PrincipalKind.HUMAN
-            and actor.is_active(at))
+        if target is not None and target.retired_seq >= 0:
+            raise IdentityError(
+                f"{where}{instance_id!r} left at seq {target.retired_seq}; a "
+                "party leaves once, and a second retirement would have it "
+                "here until now")
+        if by == BOOTSTRAP or by == instance_id:
+            return
+        if actor is not None:
+            self._acting(by, f"retire {instance_id!r}", seq=seq)
+        actor_is_live_human = (actor is not None
+                               and actor.kind is PrincipalKind.HUMAN)
         if (target is not None and target.kind is PrincipalKind.HUMAN
                 and not actor_is_live_human):
             raise IdentityError(
@@ -1093,15 +1105,26 @@ class AgentDirectory:
                 "that is not in the log did not participate, whatever it "
                 "claims about itself") from None
 
+    def _acting(self, instance_id: str, what: str, *,
+                seq: int | None = None) -> AgentIdentity:
+        """Who does ``what``, or a refusal: it is registered and has not left.
+
+        Retirement used to refuse a party every ROLE, and nothing else. It
+        still sent messages, raised questions for a person, admitted agents
+        and retired others (AUD-268). ``seq`` is the record's, on replay."""
+        ident = self.get(instance_id)
+        at = self._at_seq if seq is None else seq
+        if not ident.is_active(at):
+            raise IdentityError(
+                f"instance {instance_id!r} was retired after seq "
+                f"{ident.retired_seq}, and the log is at {at}: it may not "
+                f"{what}. A party that has left does nothing more.")
+        return ident
+
     def require(self, instance_id: str, role: AgentRole, *,
                 at_seq: int | None = None) -> AgentIdentity:
         """The gate. Raises unless this instance may take this role now."""
-        ident = self.get(instance_id)
-        seq = self._at_seq if at_seq is None else at_seq
-        if not ident.is_active(seq):
-            raise IdentityError(
-                f"instance {instance_id!r} was retired after seq "
-                f"{ident.retired_seq}; the log is at {seq}")
+        ident = self._acting(instance_id, f"act as {role.value}", seq=at_seq)
         if not ident.may(role):
             raise IdentityError(
                 f"instance {instance_id!r} holds "
@@ -1139,7 +1162,7 @@ class AgentDirectory:
             pass
 
         def decide():
-            self.get(sender_instance)
+            # That the sender is here is asked of the record, by apply().
             if in_reply_to is not None and in_reply_to not in self._messages:
                 raise MessageError(
                     f"message {message_id!r} replies to {in_reply_to!r}, "
@@ -1263,22 +1286,22 @@ class AgentDirectory:
         if not claims:
             return Resolution(False, subject, rule, None,
                               "no claims to resolve", ())
-        values = {c.value_digest for c in claims}
-        if len(values) == 1:
-            return Resolution(
-                True, subject, rule, next(iter(values)),
-                f"{len(claims)} claim(s) agree", claims)
 
+        # COUNTED FIRST, AND BY AGENT (AUD-311). One claim names one value,
+        # so it was returned as agreed before anybody was counted, and the
+        # first party to speak was a quorum of two. Where the values
+        # differed, two runs of one agent were two of the quorum.
         if rule is ConflictRule.REQUIRE_QUORUM:
             by_value: dict = {}
             for c in claims:
-                by_value.setdefault(c.value_digest, set()).add(c.by_instance)
+                by_value.setdefault(c.value_digest, set()).add(
+                    self.get(c.by_instance).agent_id)
             winners = sorted(v for v, who in by_value.items()
                              if len(who) >= quorum)
             if len(winners) == 1:
                 return Resolution(
                     True, subject, rule, winners[0],
-                    f"{quorum} distinct instances agree", claims)
+                    f"{quorum} distinct agents agree", claims)
             if len(winners) > 1:
                 raise ConflictError(
                     f"{subject!r}: {len(winners)} values each reached quorum "
@@ -1287,6 +1310,12 @@ class AgentDirectory:
             return Resolution(
                 False, subject, rule, None,
                 f"no value reached quorum {quorum}", claims)
+
+        values = {c.value_digest for c in claims}
+        if len(values) == 1:
+            return Resolution(
+                True, subject, rule, next(iter(values)),
+                f"{len(claims)} claim(s) agree", claims)
 
         # isinstance, not just the rule: validated above, restated so the
         # role is a role here and not "a role or None"
@@ -1355,7 +1384,7 @@ class AgentDirectory:
         escalation_from_record(esc.to_record())
 
         def decide():
-            self.get(raised_by)
+            self._acting(raised_by, "raise an escalation")
             if escalation_id in self._escalations:
                 raise EscalationError(
                     f"escalation {escalation_id!r} is already raised")
@@ -1521,10 +1550,11 @@ def check_separation(directory: AgentDirectory, *, instance_id: str,
     Same-instance is what matters: two runs of one agent are one party here,
     because an agent that restarts has not become somebody else.
     """
-    ident = directory.get(instance_id)
-    if not ident.may(taking):
-        return SeparationCheck(
-            False, f"{instance_id!r} does not hold {taking.value}")
+    directory.get(instance_id)
+    try:
+        directory.require(instance_id, taking)
+    except IdentityError as exc:
+        return SeparationCheck(False, str(exc))
     for a, b in INCOMPATIBLE:
         for first, second in ((a, b), (b, a)):
             if taking is not second:
@@ -1532,7 +1562,7 @@ def check_separation(directory: AgentDirectory, *, instance_id: str,
             holder = already.get(first)
             if holder is None:
                 continue
-            if _same_agent(directory, holder, instance_id):
+            if same_agent(directory, holder, instance_id):
                 return SeparationCheck(
                     False,
                     (f"{instance_id!r} already took {first.value} on this "
@@ -1542,7 +1572,8 @@ def check_separation(directory: AgentDirectory, *, instance_id: str,
     return SeparationCheck(True, f"{instance_id!r} may take {taking.value}")
 
 
-def _same_agent(directory: AgentDirectory, a: str, b: str) -> bool:
+def same_agent(directory: AgentDirectory, a: str, b: str) -> bool:
+    """Whether two instances are runs of one agent: one party."""
     if a == b:
         return True
     try:
