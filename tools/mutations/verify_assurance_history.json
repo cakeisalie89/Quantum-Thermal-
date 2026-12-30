@@ -1,0 +1,849 @@
+{
+ "title": "What the assurance package's standalone verifier asks of the history, and refuses",
+ "note": "The rules of tools/verify_assurance.py's DECISION level (AUD-308, AUD-313, AUD-314, AUD-330, and those that were in verify_assurance.json before). Each mutation removes one of them: what a result's move is made from, by, and on, what a run and its check are, what an observation is of, what may be said of a hypothesis, and what the producer's proofs and the package's record say of all that. tests/test_assurance_package_history.py holds each with a consistent forgery that is wrong in just that, refused at this level and at the check that names it, or with a history that the producer takes, which the verifier takes too.",
+ "suites": [
+  "tests/test_assurance_package_history.py"
+ ],
+ "mutations": [
+  {
+   "name": "VA58_question_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          asked == [obj[\"seq\"]]\n          and obj[\"actor\"] == q.get(\"asked_by\") == o.get(\"owner\")\n          and o.get(\"statement\") == q.get(\"statement\")\n          and all(obj[\"seq\"] < at for at in answers),\n",
+   "replace": "          True,\n",
+   "rationale": "the question may not be the one the owner registered"
+  },
+  {
+   "name": "VA59_point_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          (o.get(\"question\") or {}).get(\"parameters\") ==\n          ctx[\"bundle\"].get(\"parameters\"),\n",
+   "replace": "          True,\n",
+   "rationale": "the run may answer another point than the one asked about"
+  },
+  {
+   "name": "VA60_prediction_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          (o.get(\"question\") or {}).get(\"prediction\") ==\n          hyp.get(\"prediction\"), f\"{hyp.get('prediction')}\")",
+   "replace": "          True, f\"{hyp.get('prediction')}\")",
+   "rationale": "the hypothesis may predict something the question did not ask"
+  },
+  {
+   "name": "VA61_hypothesis_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")",
+   "replace": "          True or h.get(\"prediction\") == hyp.get(\"prediction\")",
+   "rationale": "the hypothesis in the history may differ from the record's"
+  },
+  {
+   "name": "VA62_creation_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          create[\"action\"] == \"record.create\"",
+   "replace": "          True or create[\"action\"] == \"record.create\"",
+   "rationale": "the result may have been proposed citing other evidence"
+  },
+  {
+   "name": "VA63_capture_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          bool(runs) and bool(checks), f\"runs {runs}, checks {checks}\")\n",
+   "replace": "          True, f\"runs {runs}, checks {checks}\")\n",
+   "rationale": "evidence that no governed task made is not told as such"
+  },
+  {
+   "name": "VA64_verification_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          d[\"hash\"] == dv.get(\"hash\") and d[\"action\"] == dv.get(\"action\")",
+   "replace": "          True or d[\"hash\"] == dv.get(\"hash\") and d[\"action\"] == dv.get(\"action\")",
+   "rationale": "the verification may not be in the history as reported"
+  },
+  {
+   "name": "VA65_self_verification",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"it\", d[\"actor\"] != cp.get(\"proposer\"),",
+   "replace": "          \"it\", True,",
+   "rationale": "the proposer may verify its own result"
+  },
+  {
+   "name": "VA66_undone_result",
+   "path": "tools/verify_assurance.py",
+   "find": "          final == auth.get(\"final_state\") and final in STANDING\n          and all(dst in STANDING for dst in since),\n",
+   "replace": "          True,\n",
+   "rationale": "a result withdrawn since is reported as standing"
+  },
+  {
+   "name": "VA67_verdict_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          s[\"hash\"] == ds.get(\"hash\") and s[\"action\"] == ds.get(\"action\")",
+   "replace": "          True or s[\"hash\"] == ds.get(\"hash\") and s[\"action\"] == ds.get(\"action\")",
+   "rationale": "the verdict may not be in the history as reported"
+  },
+  {
+   "name": "VA68_basis_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          bool(good) and len(good) == len(seen) == len(set(basis))\n          == len(basis), f\"basis",
+   "replace": "          True, f\"basis",
+   "rationale": "the verdict may rest on an observation of something else"
+  },
+  {
+   "name": "VA69_retracted_verdict",
+   "path": "tools/verify_assurance.py",
+   "find": "          latest[-1:] == [s[\"seq\"]],\n",
+   "replace": "          True,\n",
+   "rationale": "a verdict retracted since is reported as standing"
+  },
+  {
+   "name": "VA70_proofs_of_other_records",
+   "path": "tools/verify_assurance.py",
+   "find": "              and pd.get(\"seq\") == at[\"seq\"] and pd.get(\"hash\") == at[\"hash\"]",
+   "replace": "              or pd.get(\"seq\") == at[\"seq\"] and pd.get(\"hash\") == at[\"hash\"]",
+   "rationale": "a decision proof may be about another record"
+  },
+  {
+   "name": "VA71_proof_evidence_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          pr.get(\"record_id\") == rr.get(\"record_id\")",
+   "replace": "          True or pr.get(\"record_id\") == rr.get(\"record_id\")",
+   "rationale": "the proof may cite other evidence, or one party"
+  },
+  {
+   "name": "VA72_proof_basis_unchecked",
+   "path": "tools/verify_assurance.py",
+   "find": "          bool(pb) and all(x.get(\"result_bundle\") == ev[\"result_bundle\"]",
+   "replace": "          True or all(x.get(\"result_bundle\") == ev[\"result_bundle\"]",
+   "rationale": "the verdict's proof may rest on an unverified result"
+  },
+  {
+   "name": "VA73_decisions_unreported",
+   "path": "tools/verify_assurance.py",
+   "find": "    if set(decisions) != {\"verified\", \"supported\"}:",
+   "replace": "    if False:",
+   "rationale": "a record may leave a decision unreported"
+  },
+  {
+   "name": "VA74_any_position",
+   "path": "tools/verify_assurance.py",
+   "find": "            not 0 <= seq < len(events):",
+   "replace": "            False:",
+   "rationale": "a position past the history is read"
+  },
+  {
+   "name": "VA_AG13_the_policy_need_not_match_the_report",
+   "path": "tools/verify_assurance.py",
+   "find": "          all(policy in (ADMISSION_V1, ADMISSION_V2)\n              and stated == (policy == ADMISSION_V2) for policy in under),\n",
+   "replace": "          all(policy in (ADMISSION_V1, ADMISSION_V2) for policy in under),\n",
+   "rationale": "AUD-025: an admission/2 decision whose report states no agreement (or the converse) passes"
+  },
+  {
+   "name": "VA_AG14_any_policy_is_read",
+   "path": "tools/verify_assurance.py",
+   "find": "          all(policy in (ADMISSION_V1, ADMISSION_V2)\n              and stated == (policy == ADMISSION_V2) for policy in under),\n",
+   "replace": "          all(stated == (policy == ADMISSION_V2) for policy in under),\n",
+   "rationale": "AUD-025: a decision under a policy nobody defined passes when its report states no agreement"
+  },
+  {
+   "name": "VA124_a_second_creation_is_no_stray",
+   "path": "tools/verify_assurance.py",
+   "find": "            if e[\"seq\"] != create[\"seq\"]:\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-308. a result proposed again after it was withdrawn stands on the moves it had before"
+  },
+  {
+   "name": "VA125_a_move_before_the_creation_is_none",
+   "path": "tools/verify_assurance.py",
+   "find": "            if (e[\"seq\"] < create[\"seq\"] or src != state\n                    or p.get(\"role\") != role\n                    or (e[\"actor\"] == proposer and not its_own)):\n",
+   "replace": "            if (src != state\n                    or p.get(\"role\") != role\n                    or (e[\"actor\"] == proposer and not its_own)):\n",
+   "rationale": "AUD-308. a result is verified before it is proposed"
+  },
+  {
+   "name": "VA126_a_move_from_any_state",
+   "path": "tools/verify_assurance.py",
+   "find": "            if (e[\"seq\"] < create[\"seq\"] or src != state\n                    or p.get(\"role\") != role\n                    or (e[\"actor\"] == proposer and not its_own)):\n",
+   "replace": "            if (e[\"seq\"] < create[\"seq\"] or False\n                    or p.get(\"role\") != role\n                    or (e[\"actor\"] == proposer and not its_own)):\n",
+   "rationale": "AUD-308. a result that went STALE stands again by a record that says it was under review"
+  },
+  {
+   "name": "VA127_a_move_in_any_role",
+   "path": "tools/verify_assurance.py",
+   "find": "            if (e[\"seq\"] < create[\"seq\"] or src != state\n                    or p.get(\"role\") != role\n                    or (e[\"actor\"] == proposer and not its_own)):\n",
+   "replace": "            if (e[\"seq\"] < create[\"seq\"] or src != state\n                    or (e[\"actor\"] == proposer and not its_own)):\n",
+   "rationale": "AUD-308. a move that the lifecycle does not have, or gives to another role, is one of the result's moves"
+  },
+  {
+   "name": "VA128_a_move_by_the_proposer",
+   "path": "tools/verify_assurance.py",
+   "find": "            if (e[\"seq\"] < create[\"seq\"] or src != state\n                    or p.get(\"role\") != role\n                    or (e[\"actor\"] == proposer and not its_own)):\n",
+   "replace": "            if (e[\"seq\"] < create[\"seq\"] or src != state\n                    or p.get(\"role\") != role\n                    or False):\n",
+   "rationale": "AUD-308. the result's proposer reviews it, or promotes it"
+  },
+  {
+   "name": "VA129_a_move_on_no_evidence",
+   "path": "tools/verify_assurance.py",
+   "find": "                if not _decided_on(k, has.get(k)):\n",
+   "replace": "                if False:\n",
+   "rationale": "AUD-308. a result is promoted under no policy, or withdrawn for no reason that anybody can read"
+  },
+  {
+   "name": "VA130_a_move_changes_what_is_cited",
+   "path": "tools/verify_assurance.py",
+   "find": "                if (brought[k] != cited[k] if k in cited\n                        else _HEX.fullmatch(str(brought[k]))):\n",
+   "replace": "                if (False if k in cited\n                        else _HEX.fullmatch(str(brought[k]))):\n",
+   "rationale": "AUD-308 and AUD-309. a reviewer puts another bundle under the key that the proposer cited, and the result goes on as the proposer's"
+  },
+  {
+   "name": "VA131_a_move_adds_to_what_is_cited",
+   "path": "tools/verify_assurance.py",
+   "find": "                if (brought[k] != cited[k] if k in cited\n                        else _HEX.fullmatch(str(brought[k]))):\n",
+   "replace": "                if (brought[k] != cited[k] if k in cited\n                        else False):\n",
+   "rationale": "AUD-308 and AUD-309. a move brings a digest that nothing asked for, and the result cites it from then on"
+  },
+  {
+   "name": "VA132_what_a_move_brought_is_forgotten",
+   "path": "tools/verify_assurance.py",
+   "find": "            cited, state = has, dst\n",
+   "replace": "            state = dst\n",
+   "rationale": "AUD-308. a promotion that names the report the result was verified on is refused as one that adds to what it cites"
+  },
+  {
+   "name": "VA133_strays_are_not_refused",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"own\", not strays, \"; \".join(strays[:3]))\n",
+   "replace": "          \"own\", True, \"; \".join(strays[:3]))\n",
+   "rationale": "AUD-308. what a store refuses among a result's moves is found and let pass"
+  },
+  {
+   "name": "VA134_withdrawn_and_moved_back_since",
+   "path": "tools/verify_assurance.py",
+   "find": "          final == auth.get(\"final_state\") and final in STANDING\n          and all(dst in STANDING for dst in since),\n",
+   "replace": "          final == auth.get(\"final_state\") and final in STANDING,\n",
+   "rationale": "AUD-308. a result withdrawn since its verification stands on the one it was given afterwards, which the package does not report"
+  },
+  {
+   "name": "VA135_a_verdict_that_does_not_follow",
+   "path": "tools/verify_assurance.py",
+   "find": "            if then not in _VERDICT_MOVES.get(now, ()):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-313. a verdict that was retracted stands again by a record that its ledger refuses"
+  },
+  {
+   "name": "VA136_a_question_asked_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "          asked == [obj[\"seq\"]]\n          and obj[\"actor\"] == q.get(\"asked_by\") == o.get(\"owner\")\n",
+   "replace": "          obj[\"actor\"] == q.get(\"asked_by\") == o.get(\"owner\")\n",
+   "rationale": "AUD-313. the owner asked another question at first, and the package reports the second"
+  },
+  {
+   "name": "VA137_a_question_in_anothers_name",
+   "path": "tools/verify_assurance.py",
+   "find": "          asked == [obj[\"seq\"]]\n          and obj[\"actor\"] == q.get(\"asked_by\") == o.get(\"owner\")\n",
+   "replace": "          asked == [obj[\"seq\"]]\n          and obj[\"actor\"] == q.get(\"asked_by\")\n",
+   "rationale": "AUD-313. somebody asks a question in the owner's name"
+  },
+  {
+   "name": "VA138_a_question_asked_once_it_was_answered",
+   "path": "tools/verify_assurance.py",
+   "find": "          and all(obj[\"seq\"] < at for at in answers),\n",
+   "replace": "          and True,\n",
+   "rationale": "AUD-313. the question is registered when its answer is known"
+  },
+  {
+   "name": "VA139_a_hypothesis_recorded_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\") != hev[0][\"actor\"]\n          and h.get(\"objective_id\") == of\n          and h.get(\"depends_on\") == [],\n",
+   "replace": "          h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\") != hev[0][\"actor\"]\n          and h.get(\"objective_id\") == of\n          and h.get(\"depends_on\") == [],\n",
+   "rationale": "AUD-313. the hypothesis was recorded again, and which of the two the verdict is of is not asked"
+  },
+  {
+   "name": "VA140_a_hypothesis_of_another_question",
+   "path": "tools/verify_assurance.py",
+   "find": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\") != hev[0][\"actor\"]\n          and h.get(\"objective_id\") == of\n          and h.get(\"depends_on\") == [],\n",
+   "replace": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\") != hev[0][\"actor\"]\n          and h.get(\"depends_on\") == [],\n",
+   "rationale": "AUD-313. the verdict is on a hypothesis that was made for something else than the question"
+  },
+  {
+   "name": "VA141_a_hypothesis_on_another",
+   "path": "tools/verify_assurance.py",
+   "find": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\") != hev[0][\"actor\"]\n          and h.get(\"objective_id\") == of\n          and h.get(\"depends_on\") == [],\n",
+   "replace": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\") != hev[0][\"actor\"]\n          and h.get(\"objective_id\") == of,\n",
+   "rationale": "AUD-313. the hypothesis rests on another, of which the package says nothing"
+  },
+  {
+   "name": "VA142_a_hypothesis_recorded_by_its_proposer",
+   "path": "tools/verify_assurance.py",
+   "find": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\") != hev[0][\"actor\"]\n          and h.get(\"objective_id\") == of\n          and h.get(\"depends_on\") == [],\n",
+   "replace": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")\n          and by == hyp.get(\"proposed_by\")\n          and h.get(\"objective_id\") == of\n          and h.get(\"depends_on\") == [],\n",
+   "rationale": "AUD-313. the hypothesis's proposer recorded it, and no policy decided on it"
+  },
+  {
+   "name": "VA143_what_became_of_the_question",
+   "path": "tools/verify_assurance.py",
+   "find": "          [x[2:] for x in ends] in ([], [(\"CONCLUDED\", [hid])])\n          and all(",
+   "replace": "          all(",
+   "rationale": "AUD-313. the question's conclusion was withdrawn, or is of another hypothesis"
+  },
+  {
+   "name": "VA144_a_result_on_another",
+   "path": "tools/verify_assurance.py",
+   "find": "          and cp.get(\"state\") == \"PROPOSED\" and cp.get(\"depends_on\") == []\n",
+   "replace": "          and cp.get(\"state\") == \"PROPOSED\"\n",
+   "rationale": "AUD-313. the result rests on another record, of which the package says nothing"
+  },
+  {
+   "name": "VA145_a_result_proposed_in_any_state",
+   "path": "tools/verify_assurance.py",
+   "find": "          and cp.get(\"state\") == \"PROPOSED\" and cp.get(\"depends_on\") == []\n",
+   "replace": "          and cp.get(\"depends_on\") == []\n",
+   "rationale": "AUD-313. a record says of itself that it was verified when it was made"
+  },
+  {
+   "name": "VA146_any_outcome",
+   "path": "tools/verify_assurance.py",
+   "find": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "replace": "            \"outcome\": p.get(\"outcome\"), \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "rationale": "AUD-313 and AUD-321. a run recorded as failed made the bundle"
+  },
+  {
+   "name": "VA147_any_exit_status",
+   "path": "tools/verify_assurance.py",
+   "find": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "replace": "            \"outcome\": \"COMPLETED\", \"exit_status\": p.get(\"exit_status\"), \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "rationale": "AUD-313 and AUD-321. a run that exited with an error made the bundle"
+  },
+  {
+   "name": "VA148_any_signal_number",
+   "path": "tools/verify_assurance.py",
+   "find": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "replace": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": p.get(\"signal_number\"),\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "rationale": "AUD-313 and AUD-321. a run that a signal ended made the bundle"
+  },
+  {
+   "name": "VA149_any_missing_outputs",
+   "path": "tools/verify_assurance.py",
+   "find": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "replace": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": p.get(\"missing_outputs\"), \"undeclared_writes\": []}\n",
+   "rationale": "AUD-313 and AUD-321. a run that left out what its contract declares made the bundle"
+  },
+  {
+   "name": "VA150_any_undeclared_writes",
+   "path": "tools/verify_assurance.py",
+   "find": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": []}\n",
+   "replace": "            \"outcome\": \"COMPLETED\", \"exit_status\": 0, \"signal_number\": None,\n            \"missing_outputs\": {}, \"undeclared_writes\": p.get(\"undeclared_writes\")}\n",
+   "rationale": "AUD-313 and AUD-321. a run that wrote where it had not said made the bundle"
+  },
+  {
+   "name": "VA151_a_run_of_any_tool",
+   "path": "tools/verify_assurance.py",
+   "find": "    return (p.get(\"tool_id\") == tool and {k:",
+   "replace": "    return (True and {k:",
+   "rationale": "AUD-313 and AUD-321. a record of another tool's run is the run of the task"
+  },
+  {
+   "name": "VA152_a_run_that_says_another_result",
+   "path": "tools/verify_assurance.py",
+   "find": "            and p.get(\"result_digest\") == run_digest(p))\n",
+   "replace": "            and True)\n",
+   "rationale": "AUD-313 and AUD-321. the digest a task is completed on is of nothing that its run says"
+  },
+  {
+   "name": "VA153_a_task_created_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"]:\n",
+   "replace": "            if p.get(\"submitter\") != e[\"actor\"]:\n",
+   "rationale": "AUD-313. a task is made again under the id of one that was verified"
+  },
+  {
+   "name": "VA154_a_task_in_anothers_name",
+   "path": "tools/verify_assurance.py",
+   "find": "            if tid in tools or p.get(\"submitter\") != e[\"actor\"]:\n",
+   "replace": "            if tid in tools or False:\n",
+   "rationale": "AUD-313. a task is submitted in the name of a party that did not submit it"
+  },
+  {
+   "name": "VA155_an_attempt_recorded_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "            if tid in gave or e[\"actor\"] != ran.get(tid):\n",
+   "replace": "            if e[\"actor\"] != ran.get(tid):\n",
+   "rationale": "AUD-313 and AUD-329. a second record of one run says again what it left"
+  },
+  {
+   "name": "VA156_a_run_recorded_by_anybody",
+   "path": "tools/verify_assurance.py",
+   "find": "            if tid in gave or e[\"actor\"] != ran.get(tid):\n",
+   "replace": "            if tid in gave or False:\n",
+   "rationale": "AUD-313. a run is recorded by a party that did not begin it"
+  },
+  {
+   "name": "VA157_an_attempt_keeps_the_run_before_it",
+   "path": "tools/verify_assurance.py",
+   "find": "                gave.pop(tid, None)      # it begins with no run\n",
+   "replace": "                pass\n",
+   "rationale": "AUD-313. a run made at a second attempt is refused as one recorded twice"
+  },
+  {
+   "name": "VA158_an_attempt_keeps_what_one_left",
+   "path": "tools/verify_assurance.py",
+   "find": "                left.pop(tid, None)      # and with nothing one left\n",
+   "replace": "                pass\n",
+   "rationale": "AUD-313 and AUD-329. a file of an attempt before it, swept again, is what the last one left"
+  },
+  {
+   "name": "VA159_an_attempt_keeps_what_was_captured",
+   "path": "tools/verify_assurance.py",
+   "find": "                held.pop(tid, None)\n            if p.get(\"src\")",
+   "replace": "            if p.get(\"src\")",
+   "rationale": "AUD-313 and AUD-329. a bundle that an attempt before it left is what the verified one made"
+  },
+  {
+   "name": "VA160_a_task_moved_from_any_state",
+   "path": "tools/verify_assurance.py",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "replace": "            if False \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "rationale": "AUD-313. a task is moved from a state that it is not in"
+  },
+  {
+   "name": "VA161_a_task_moved_in_any_role",
+   "path": "tools/verify_assurance.py",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "rationale": "AUD-313. a task makes a move that its lifecycle does not have, or gives to another role"
+  },
+  {
+   "name": "VA162_a_task_its_worker_verified",
+   "path": "tools/verify_assurance.py",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n",
+   "rationale": "AUD-313. the party that ran a task verifies it"
+  },
+  {
+   "name": "VA163_completed_with_no_run",
+   "path": "tools/verify_assurance.py",
+   "find": "                        gave.get(tid) is None or e[\"actor\"] != ran.get(tid)\n                        or p.get(\"result_digest\") != gave[tid])):\n",
+   "replace": "                        e[\"actor\"] != ran.get(tid)\n                        or p.get(\"result_digest\") != gave[tid])):\n",
+   "rationale": "AUD-313 and AUD-321. a task with no run in its last attempt is not told as such"
+  },
+  {
+   "name": "VA164_completed_by_anybody",
+   "path": "tools/verify_assurance.py",
+   "find": "                        gave.get(tid) is None or e[\"actor\"] != ran.get(tid)\n                        or p.get(\"result_digest\") != gave[tid])):\n",
+   "replace": "                        gave.get(tid) is None\n                        or p.get(\"result_digest\") != gave[tid])):\n",
+   "rationale": "AUD-313. a task is completed by a party that did not run it"
+  },
+  {
+   "name": "VA165_completed_on_any_result",
+   "path": "tools/verify_assurance.py",
+   "find": "                        gave.get(tid) is None or e[\"actor\"] != ran.get(tid)\n                        or p.get(\"result_digest\") != gave[tid])):\n",
+   "replace": "                        gave.get(tid) is None or e[\"actor\"] != ran.get(tid)\n                        or False)):\n",
+   "rationale": "AUD-313 and AUD-321. a task is completed on a digest that its run did not give"
+  },
+  {
+   "name": "VA166_captured_by_anybody",
+   "path": "tools/verify_assurance.py",
+   "find": "        elif a == \"task.evidence\" and e[\"actor\"] == _CAPTURER \\\n                and states.get(tid) == \"EXECUTING\":\n",
+   "replace": "        elif a == \"task.evidence\" and True \\\n                and states.get(tid) == \"EXECUTING\":\n",
+   "rationale": "AUD-313. any record that names a digest is a capture of it, whoever wrote it"
+  },
+  {
+   "name": "VA167_captured_at_any_time",
+   "path": "tools/verify_assurance.py",
+   "find": "        elif a == \"task.evidence\" and e[\"actor\"] == _CAPTURER \\\n                and states.get(tid) == \"EXECUTING\":\n",
+   "replace": "        elif a == \"task.evidence\" and e[\"actor\"] == _CAPTURER \\\n                and True:\n",
+   "rationale": "AUD-313. a finished task is given a file that it did not make"
+  },
+  {
+   "name": "VA168_captured_whatever_the_run_left",
+   "path": "tools/verify_assurance.py",
+   "find": "                if digest in left.get(tid, {}).values():\n",
+   "replace": "                if True:\n",
+   "rationale": "AUD-313 and AUD-329. a file that lay in the directory is what the run made"
+  },
+  {
+   "name": "VA169_a_task_that_does_not_stand",
+   "path": "tools/verify_assurance.py",
+   "find": "        if states.get(tid) == \"VERIFIED\" and tid not in strayed:\n",
+   "replace": "        if tid in judged and tid not in strayed:\n",
+   "rationale": "AUD-330. a run that was rejected, or withdrawn since, made the bundle"
+  },
+  {
+   "name": "VA170_a_task_that_strayed",
+   "path": "tools/verify_assurance.py",
+   "find": "        if states.get(tid) == \"VERIFIED\" and tid not in strayed:\n",
+   "replace": "        if states.get(tid) == \"VERIFIED\":\n",
+   "rationale": "AUD-313. what the ledger refuses of a task is found and let pass"
+  },
+  {
+   "name": "VA171_whatever_a_task_was_asked",
+   "path": "tools/verify_assurance.py",
+   "find": "            return t[\"asked\"] == asked_of(\n                t[\"tool\"], t[\"paths\"], t[\"executor\"], bundle=bundle,\n                bundle_sha256=ev[\"result_bundle\"], bundle_path=bundle_path)\n",
+   "replace": "            return True\n",
+   "rationale": "AUD-313. a run asked for another point, or a check of another bundle, stands for this package's"
+  },
+  {
+   "name": "VA172_whatever_the_run_was_asked",
+   "path": "tools/verify_assurance.py",
+   "find": "                 if t[\"tool\"] == _RUN_TOOL and t[\"task_id\"] in field\n                 and for_this(t)],\n",
+   "replace": "                 if t[\"tool\"] == _RUN_TOOL and t[\"task_id\"] in field],\n",
+   "rationale": "AUD-313. a run that was asked for another point made the bundle"
+  },
+  {
+   "name": "VA173_a_run_that_left_no_field",
+   "path": "tools/verify_assurance.py",
+   "find": "                 if t[\"tool\"] == _RUN_TOOL and t[\"task_id\"] in field\n                 and for_this(t)],\n",
+   "replace": "                 if t[\"tool\"] == _RUN_TOOL\n                 and for_this(t)],\n",
+   "rationale": "AUD-313. the bundle and its field are of two runs"
+  },
+  {
+   "name": "VA174_a_bundle_by_any_tool",
+   "path": "tools/verify_assurance.py",
+   "find": "                 if t[\"tool\"] == _RUN_TOOL and t[\"task_id\"] in field\n                 and for_this(t)],\n",
+   "replace": "                 if True and t[\"task_id\"] in field\n                 and for_this(t)],\n",
+   "rationale": "AUD-313. a tool that writes what it is given made the bundle"
+  },
+  {
+   "name": "VA175_a_report_by_any_tool",
+   "path": "tools/verify_assurance.py",
+   "find": "                 if t[\"tool\"] == _CHECK_TOOL\n                 and any(for_this(t, path) for path in sorted(lay))])\n",
+   "replace": "                 if True\n                 and any(for_this(t, path) for path in sorted(lay))])\n",
+   "rationale": "AUD-313. a tool that writes what it is given made the check's report"
+  },
+  {
+   "name": "VA176_whatever_the_check_was_asked",
+   "path": "tools/verify_assurance.py",
+   "find": "                 if t[\"tool\"] == _CHECK_TOOL\n                 and any(for_this(t, path) for path in sorted(lay))])\n",
+   "replace": "                 if t[\"tool\"] == _CHECK_TOOL\n                 and True])\n",
+   "rationale": "AUD-313. a check of another bundle is the check of this one"
+  },
+  {
+   "name": "VA177_checked_by_who_ran_it",
+   "path": "tools/verify_assurance.py",
+   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
+   "replace": "        no_judge = {proposer, d[\"actor\"],\n                                                    promoter}\n",
+   "rationale": "AUD-330. the party that ran the model checked it as well"
+  },
+  {
+   "name": "VA178_checked_by_its_proposer",
+   "path": "tools/verify_assurance.py",
+   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
+   "replace": "        no_judge = {t[\"executor\"] for t in runs} | {d[\"actor\"],\n                                                    promoter}\n",
+   "rationale": "AUD-330. the party that proposed the result checked it"
+  },
+  {
+   "name": "VA179_checked_by_who_verified_it",
+   "path": "tools/verify_assurance.py",
+   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
+   "replace": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, None,\n                                                    promoter}\n",
+   "rationale": "AUD-330. the party that verified the result checked it as well"
+  },
+  {
+   "name": "VA180_checked_by_who_promoted_it",
+   "path": "tools/verify_assurance.py",
+   "find": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    promoter}\n",
+   "replace": "        no_judge = {t[\"executor\"] for t in runs} | {proposer, d[\"actor\"],\n                                                    None}\n",
+   "rationale": "AUD-330. the party that promoted the result had checked it"
+  },
+  {
+   "name": "VA181_run_by_who_verified_it",
+   "path": "tools/verify_assurance.py",
+   "find": "        return ([t[\"task_id\"] for t in runs if t[\"executor\"] != d[\"actor\"]],\n",
+   "replace": "        return ([t[\"task_id\"] for t in runs],\n",
+   "rationale": "AUD-330. the party that verified the result ran the model"
+  },
+  {
+   "name": "VA182_whether_two_parties_stood_when_it_was_verified",
+   "path": "tools/verify_assurance.py",
+   "find": "    asked = [(d[\"seq\"], None), *((at, who) for at, who, dst in ctx[\"moves\"]\n                                 if at > d[\"seq\"] and dst == \"PROMOTED\"),\n             (len(events), None)]\n",
+   "replace": "    asked = [*((at, who) for at, who, dst in ctx[\"moves\"]\n                                 if at > d[\"seq\"] and dst == \"PROMOTED\"),\n             (len(events), None)]\n",
+   "rationale": "AUD-330. a result was verified on the check of the party that ran it, and another's came later"
+  },
+  {
+   "name": "VA183_whether_a_run_stood_when_it_was_promoted",
+   "path": "tools/verify_assurance.py",
+   "find": "    asked = [(d[\"seq\"], None), *((at, who) for at, who, dst in ctx[\"moves\"]\n                                 if at > d[\"seq\"] and dst == \"PROMOTED\"),\n             (len(events), None)]\n",
+   "replace": "    asked = [(d[\"seq\"], None), *((at, who) for at, who, dst in ctx[\"moves\"]\n                                 if at > d[\"seq\"] and False),\n             (len(events), None)]\n",
+   "rationale": "AUD-330. a result is promoted while no run of it stands, or by the party that checked it"
+  },
+  {
+   "name": "VA184_whether_a_run_stands_now",
+   "path": "tools/verify_assurance.py",
+   "find": "    asked = [(d[\"seq\"], None), *((at, who) for at, who, dst in ctx[\"moves\"]\n                                 if at > d[\"seq\"] and dst == \"PROMOTED\"),\n             (len(events), None)]\n",
+   "replace": "    asked = [(d[\"seq\"], None), *((at, who) for at, who, dst in ctx[\"moves\"]\n                                 if at > d[\"seq\"] and dst == \"PROMOTED\"),]\n",
+   "rationale": "AUD-330. the producer has withdrawn the run, or the check, and the verifier does not say so"
+  },
+  {
+   "name": "VA185_a_report_in_anybodys_name",
+   "path": "tools/verify_assurance.py",
+   "find": "          ctx[\"verification\"].get(\"verifier_id\") in\n          {t[\"executor\"] for t in checks},\n",
+   "replace": "          True,\n",
+   "rationale": "AUD-313. the check's report names another party than the one that ran it"
+  },
+  {
+   "name": "VA186_an_observation_of_nothing",
+   "path": "tools/verify_assurance.py",
+   "find": "            and \"T_at_half\" in values and all(\n",
+   "replace": "            and all(\n",
+   "rationale": "AUD-313. the verdict rests on an observation that gives no temperature"
+  },
+  {
+   "name": "VA187_an_observation_of_what_was_not_compared",
+   "path": "tools/verify_assurance.py",
+   "find": "                n in outs and (n in agreed or not agreed)\n",
+   "replace": "                n in outs\n",
+   "rationale": "AUD-313. an observation gives an output that no check has compared"
+  },
+  {
+   "name": "VA188_an_observation_made_again",
+   "path": "tools/verify_assurance.py",
+   "find": "          bool(good) and len(good) == len(seen) == len(set(basis))\n          == len(basis), f\"basis",
+   "replace": "          bool(good) and len(good), f\"basis",
+   "rationale": "AUD-313. an observation is recorded again with other values, and the first is quoted"
+  },
+  {
+   "name": "VA189_an_observation_counted_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "          bool(good) and len(good) == len(seen) == len(set(basis))\n          == len(basis), f\"basis",
+   "replace": "          bool(good) and len(good) == len(seen) == len(set(basis)), f\"basis",
+   "rationale": "AUD-313. a verdict on two observations rests on one, named twice"
+  },
+  {
+   "name": "VA190_an_observation_withdrawn",
+   "path": "tools/verify_assurance.py",
+   "find": "          not withdrawn and all(e[\"seq\"] < s[\"seq\"] and state_at(e[\"seq\"])\n                                in STANDING for e in seen),\n",
+   "replace": "          all(e[\"seq\"] < s[\"seq\"] and state_at(e[\"seq\"])\n                                in STANDING for e in seen),\n",
+   "rationale": "AUD-313. the verdict rests on an observation that was withdrawn"
+  },
+  {
+   "name": "VA191_an_observation_made_later",
+   "path": "tools/verify_assurance.py",
+   "find": "          not withdrawn and all(e[\"seq\"] < s[\"seq\"] and state_at(e[\"seq\"])\n                                in STANDING for e in seen),\n",
+   "replace": "          not withdrawn and all(state_at(e[\"seq\"])\n                                in STANDING for e in seen),\n",
+   "rationale": "AUD-313. the verdict rests on an observation that was recorded after it"
+  },
+  {
+   "name": "VA192_an_observation_of_what_did_not_stand",
+   "path": "tools/verify_assurance.py",
+   "find": "          not withdrawn and all(e[\"seq\"] < s[\"seq\"] and state_at(e[\"seq\"])\n                                in STANDING for e in seen),\n",
+   "replace": "          not withdrawn and all(e[\"seq\"] < s[\"seq\"] and True for e in seen),\n",
+   "rationale": "AUD-313. the result was observed before anybody had verified it"
+  },
+  {
+   "name": "VA193_verdicts_strays_are_not_refused",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"before\", not strays, \"; \".join(strays[:3]))\n",
+   "replace": "          \"before\", True, \"; \".join(strays[:3]))\n",
+   "rationale": "AUD-313. what the ledger refuses among the verdicts is found and let pass"
+  },
+  {
+   "name": "VA194_a_proof_says_what_it_likes",
+   "path": "tools/verify_assurance.py",
+   "find": "              \"what the history says\", not apart,\n",
+   "replace": "              \"what the history says\", True,\n",
+   "rationale": "AUD-314. the producer's proof names another party as the one that ran the model"
+  },
+  {
+   "name": "VA195_a_proofs_grants_are_not_compared",
+   "path": "tools/verify_assurance.py",
+   "find": "        \"execution\": {**_sans(run, \"tool\", \"asked\", \"paths\"),\n                      \"capabilities\": under}}\n",
+   "replace": "        \"execution\": {**_sans(run, \"tool\", \"asked\", \"paths\"),\n                      \"capabilities\": pv[\"execution\"].get(\"capabilities\")}}\n",
+   "rationale": "AUD-314. the producer's proof names a grant that the run was not made under"
+  },
+  {
+   "name": "VA196_a_record_under_any_name",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"of\", not lost, \"; \".join(lost[:3]))\n",
+   "replace": "          \"of\", True, \"; \".join(lost[:3]))\n",
+   "rationale": "AUD-313. a withdrawal is filed under another name than the one it speaks of, and not read"
+  },
+  {
+   "name": "VA197_a_status_under_any_name",
+   "path": "tools/verify_assurance.py",
+   "find": "_ABOUT = {\"record.create\": \"record_id\", \"record.transition\": \"record_id\",\n          \"research.status\": \"target_id\",\n          \"research.objective\": \"objective_id\",\n          \"research.hypothesis\": \"hypothesis_id\",\n          \"research.observation\": \"observation_id\",\n",
+   "replace": "_ABOUT = {\"record.create\": \"record_id\", \"record.transition\": \"record_id\",\n          \"research.objective\": \"objective_id\",\n          \"research.hypothesis\": \"hypothesis_id\",\n          \"research.observation\": \"observation_id\",\n",
+   "rationale": "AUD-313. the verdict is withdrawn under another name than the hypothesis's"
+  },
+  {
+   "name": "VA198_an_observation_under_any_name",
+   "path": "tools/verify_assurance.py",
+   "find": "_ABOUT = {\"record.create\": \"record_id\", \"record.transition\": \"record_id\",\n          \"research.status\": \"target_id\",\n          \"research.objective\": \"objective_id\",\n          \"research.hypothesis\": \"hypothesis_id\",\n          \"research.observation\": \"observation_id\",\n",
+   "replace": "_ABOUT = {\"record.create\": \"record_id\", \"record.transition\": \"record_id\",\n          \"research.status\": \"target_id\",\n          \"research.objective\": \"objective_id\",\n          \"research.hypothesis\": \"hypothesis_id\",\n",
+   "rationale": "AUD-313. the observation is recorded again, with other values, under another name"
+  },
+  {
+   "name": "VA199_the_record_says_what_it_likes",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"decisions and the history is what the history says\", not apart,\n",
+   "replace": "          \"decisions and the history is what the history says\", True,\n",
+   "rationale": "AUD-314. the record gives the hypothesis in words that nobody recorded"
+  },
+  {
+   "name": "VA226_a_verification_on_the_report_it_had",
+   "path": "tools/verify_assurance.py",
+   "find": "            if dst == \"VERIFIED\" and has.get(\"verification_report\") == \\\n                    cited.get(\"verification_report\"):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-308. a result that went STALE is verified again on the report that it had, which verifies nothing anew"
+  },
+  {
+   "name": "VA227_a_move_on_any_words",
+   "path": "tools/verify_assurance.py",
+   "find": "        value if key == \"policy_id\" else _HEX.fullmatch(value))\n",
+   "replace": "        value)\n",
+   "rationale": "AUD-308. a result is withdrawn for a reason that nobody can look up"
+  },
+  {
+   "name": "VA228_a_move_brings_all_that_it_is_on",
+   "path": "tools/verify_assurance.py",
+   "find": "                if not _decided_on(k, has.get(k)):\n",
+   "replace": "                if not _decided_on(k, brought.get(k)):\n",
+   "rationale": "AUD-308. a withdrawal for the reason of the one before it, which the store takes, is refused"
+  },
+  {
+   "name": "VA229_a_promotion_under_any_policy",
+   "path": "tools/verify_assurance.py",
+   "find": "            if off:\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-308. a result is promoted under a policy that nobody published"
+  },
+  {
+   "name": "VA230_a_promotion_under_no_policy",
+   "path": "tools/verify_assurance.py",
+   "find": "        if not _decided_on(\"policy_id\", name) or bound and (\n                by not in bound[0] or ends is not None and now > ends):\n",
+   "replace": "        if bound and (\n                by not in bound[0] or ends is not None and now > ends):\n",
+   "rationale": "AUD-308. a promotion names no policy, on a history that does not say who may publish one"
+  },
+  {
+   "name": "VA231_a_policy_that_anybody_published",
+   "path": "tools/verify_assurance.py",
+   "find": "        if not _decided_on(\"policy_id\", name) or bound and (\n                by not in bound[0] or ends is not None and now > ends):\n",
+   "replace": "        if not _decided_on(\"policy_id\", name) or bound and (\n                ends is not None and now > ends):\n",
+   "rationale": "AUD-308. a result is promoted under a version of its policy that another than the history names has published"
+  },
+  {
+   "name": "VA232_a_policy_that_ran_out",
+   "path": "tools/verify_assurance.py",
+   "find": "        if not _decided_on(\"policy_id\", name) or bound and (\n                by not in bound[0] or ends is not None and now > ends):\n",
+   "replace": "        if not _decided_on(\"policy_id\", name) or bound and (\n                by not in bound[0]):\n",
+   "rationale": "AUD-308. a result is promoted under a policy that had run out"
+  },
+  {
+   "name": "VA233_a_history_that_binds_no_policy",
+   "path": "tools/verify_assurance.py",
+   "find": "        if not _decided_on(\"policy_id\", name) or bound and (\n                by not in bound[0] or ends is not None and now > ends):\n",
+   "replace": "        if not _decided_on(\"policy_id\", name) or (\n                by not in bound[0] or ends is not None and now > ends):\n",
+   "rationale": "AUD-308. a promotion on a history that does not say who may publish its policies, which the store takes, is refused"
+  },
+  {
+   "name": "VA234_a_policy_of_any_version",
+   "path": "tools/verify_assurance.py",
+   "find": "                and e[\"payload\"][\"document\"].get(\"policy_id\") == name\n                and isinstance(e[\"payload\"][\"document\"].get(\"version\"), int)]\n",
+   "replace": "                and e[\"payload\"][\"document\"].get(\"policy_id\") == name]\n",
+   "rationale": "AUD-308. a policy whose version is no number, which the store does not count as published, is in force"
+  },
+  {
+   "name": "VA235_the_policy_that_the_result_was_proposed_under",
+   "path": "tools/verify_assurance.py",
+   "find": "                p.get(\"policy_id\") or made.get(\"policy_id\"),\n                has.get(\"policy_id\"))) if dst == \"PROMOTED\" else []\n",
+   "replace": "                p.get(\"policy_id\"),\n                has.get(\"policy_id\"))) if dst == \"PROMOTED\" else []\n",
+   "rationale": "AUD-308. a promotion that leaves its policy to the result's creation, which the store takes, is refused"
+  },
+  {
+   "name": "VA236_the_policy_that_a_promotion_names",
+   "path": "tools/verify_assurance.py",
+   "find": "                p.get(\"policy_id\") or made.get(\"policy_id\"),\n                has.get(\"policy_id\"))) if dst == \"PROMOTED\" else []\n",
+   "replace": "                made.get(\"policy_id\"),\n                has.get(\"policy_id\"))) if dst == \"PROMOTED\" else []\n",
+   "rationale": "AUD-308. a promotion names a policy that nobody published, and is judged by the one that the result was proposed under"
+  },
+  {
+   "name": "VA237_the_policy_that_a_promotion_cites",
+   "path": "tools/verify_assurance.py",
+   "find": "                p.get(\"policy_id\") or made.get(\"policy_id\"),\n                has.get(\"policy_id\"))) if dst == \"PROMOTED\" else []\n",
+   "replace": "                p.get(\"policy_id\") or made.get(\"policy_id\"),\n                )) if dst == \"PROMOTED\" else []\n",
+   "rationale": "AUD-308. a promotion cites a policy that nobody published, and is judged by the one that it names"
+  },
+  {
+   "name": "VA238_a_promotion_under_any_admission",
+   "path": "tools/verify_assurance.py",
+   "find": "    under = [dp.get(\"admission_policy\")] + [\n",
+   "replace": "    under = [dp.get(\"admission_policy\")] or [\n",
+   "rationale": "AUD-308. a result is promoted without having been admitted again, which the store refuses"
+  },
+  {
+   "name": "VA239_an_objective_of_a_name_used_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "             if e[\"action\"] in _NAMED and e[\"target\"] == of]\n",
+   "replace": "             if e[\"action\"] == \"research.objective\" and e[\"target\"] == of]\n",
+   "rationale": "AUD-313. something else is recorded under the question's name, which its ledger refuses"
+  },
+  {
+   "name": "VA240_a_hypothesis_of_a_name_used_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "    hev = [e for e in events if e[\"action\"] in _NAMED\n",
+   "replace": "    hev = [e for e in events if e[\"action\"] == \"research.hypothesis\"\n",
+   "rationale": "AUD-313. something else is recorded under the hypothesis's name, which its ledger refuses"
+  },
+  {
+   "name": "VA241_an_observation_of_a_name_used_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "    seen = [e for e in events if e[\"action\"] in _NAMED\n",
+   "replace": "    seen = [e for e in events if e[\"action\"] == \"research.observation\"\n",
+   "rationale": "AUD-313. something else is recorded under the observation's name, which its ledger refuses"
+  },
+  {
+   "name": "VA242_a_hypothesis_of_anybody",
+   "path": "tools/verify_assurance.py",
+   "find": "          by in list(o.get(\"assignees\", [by])),\n",
+   "replace": "          True,\n",
+   "rationale": "AUD-313. a question that was put to some is answered by another"
+  },
+  {
+   "name": "VA243_evidence_that_ages",
+   "path": "tools/verify_assurance.py",
+   "find": "          not any(e[\"action\"] == \"research.freshness\"\n                  and _body(e).get(\"objective_id\") == of for e in events),\n",
+   "replace": "          True,\n",
+   "rationale": "AUD-313. a verdict rests on an observation that had run out by a rule of its owner's, which this verifier does not restate"
+  },
+  {
+   "name": "VA244_a_rule_for_another_question",
+   "path": "tools/verify_assurance.py",
+   "find": "          not any(e[\"action\"] == \"research.freshness\"\n                  and _body(e).get(\"objective_id\") == of for e in events),\n",
+   "replace": "          not any(e[\"action\"] == \"research.freshness\" for e in events),\n",
+   "rationale": "AUD-313. a rule for how long another question's evidence holds, which says nothing of this one, is a refusal"
+  },
+  {
+   "name": "VA245_a_question_concluded_before_it_was_decided",
+   "path": "tools/verify_assurance.py",
+   "find": "                  in ([\"SUPPORTED\"], [\"REFUTED\"]) for end in ends),\n",
+   "replace": "                  in ([\"SUPPORTED\"], [\"REFUTED\"]) or True for end in ends),\n",
+   "rationale": "AUD-313. the question is concluded on a hypothesis that nothing had decided"
+  },
+  {
+   "name": "VA246_a_verdict_given_twice",
+   "path": "tools/verify_assurance.py",
+   "find": "    \"SUPPORTED\": (\"INCONCLUSIVE\", \"RETRACTED\", \"STALE\", \"SUPERSEDED\"),\n",
+   "replace": "    \"SUPPORTED\": (\"INCONCLUSIVE\", \"RETRACTED\", \"STALE\", \"SUPERSEDED\",\n                  \"SUPPORTED\"),\n",
+   "rationale": "AUD-313. a verdict is given again while nothing it rested on had lapsed, which its ledger refuses"
+  },
+  {
+   "name": "VA247_a_verdict_its_observation_does_not_give",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"tell counted against it\", set(says) == {\"SUPPORTED\"}, f\"{says}\")\n",
+   "replace": "          \"tell counted against it\", True, f\"{says}\")\n",
+   "rationale": "AUD-313. the observation is too coarse to decide the hypothesis, which its ledger calls INCONCLUSIVE, and the package says SUPPORTED"
+  },
+  {
+   "name": "VA248_a_task_moved_in_its_submitters_name",
+   "path": "tools/verify_assurance.py",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "rationale": "AUD-313. a task is moved as its submitter's by a party that did not submit it"
+  },
+  {
+   "name": "VA249_a_move_that_names_another_as_who_ran_it",
+   "path": "tools/verify_assurance.py",
+   "find": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or p.get(\"executed_by\") not in (None, ran.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "replace": "            if p.get(\"src\") != now \\\n                    or p.get(\"role\") not in _TASK_MOVES.get((now, to), ()) \\\n                    or (p[\"role\"] == \"SUBMITTER\"\n                        and e[\"actor\"] != asker.get(tid)) \\\n                    or (to == \"VERIFIED\" and e[\"actor\"] == ran.get(tid)) \\\n",
+   "rationale": "AUD-313. a verification says that somebody else had run the task"
+  },
+  {
+   "name": "VA_AG2_a_package_before_the_agreement_is_refused",
+   "path": "tools/verify_assurance.py",
+   "find": "    if \"agreement\" not in ver:\n        return {}, []\n",
+   "replace": "    if \"agreement\" not in ver:\n        return {}, [\"no agreement\"]\n",
+   "rationale": "AUD-025 migration: every package decided under admission/1 stops verifying"
+  }
+ ]
+}

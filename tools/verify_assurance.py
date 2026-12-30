@@ -29,7 +29,11 @@ never passed.
                 the error budget's point and value. The record states the
                 problem this verifier can recheck, claims no kind of
                 establishment the package cannot carry, and names every gap
-                this verifier knows of;
+                this verifier knows of. All else it says of its evidence is
+                what the evidence says, and what it and the guide say in
+                words is what this verifier says in their place. The bundle
+                and its check's report have the parts this verifier knows,
+                and no other;
   HISTORY       the event log is a hash chain from its genesis, each record
                 in the canonical encoding, ending at the head the record
                 states;
@@ -46,12 +50,18 @@ never passed.
                 role, over that scope, at that position: the producer's
                 rules, restated. A history holding a governed act whose
                 rules are not restated here is refused;
-  DECISION      what the record reports is in that history as reported: the
-                question the owner registered, the hypothesis, the result
-                proposed by one party and verified by another citing exactly
-                this package's evidence and not undone since, the hypothesis
-                decided on an observation of this result, and the producer's
-                decision proofs about these same records;
+  DECISION      what the record reports is in that history as reported, and
+                by records the producer's own ledgers take: the question its
+                owner registered, once and before anything was recorded of
+                an answer; the hypothesis, which rests on no other; the
+                result, proposed by one party and verified by another on
+                exactly this package's evidence, each of its moves one its
+                lifecycle has, and not withdrawn since; the governed run that
+                made the bundle and another party's check of it, each asked
+                for just that, which stood then and stand at the head of the
+                history; the hypothesis decided on an observation of this
+                result; and the producer's proofs of the two decisions, part
+                by part;
   RECHECK       the verifier's own computation. It solves the stated
                 equations in closed form (an eigenfunction series, its
                 coefficients integrated exactly, its eigenvalues found by
@@ -60,8 +70,8 @@ never passed.
                 model's whole final profile, the budget's measured
                 discretization, the parametric spread (the same declared
                 draws, propagated through the exact solution instead of the
-                model), the budget's arithmetic, and the hypothesis's
-                verdict.
+                model), the budget's arithmetic, what the check measured,
+                the model's heat balance, and the hypothesis's verdict.
 
 WHAT IT CANNOT ESTABLISH is listed in NOT_ESTABLISHED and reported on every
 run. Two of the items an operator can supply: a package digest and a history
@@ -91,7 +101,7 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
-VERSION = 2
+VERSION = 3
 RECORD_SCHEMA = "scientific-assurance-record/2"
 REPORT_SCHEMA = "assurance-verification/2"
 #: the one problem this verifier can recheck, by name; a package about any
@@ -120,6 +130,7 @@ MAX_LINE_BYTES = 1 << 20
 #: bound (agent_substrate.events.MAX_NESTING), restated here as a number
 MAX_NESTING = 64
 _PATH = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
+_PACKAGE_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 _HEX = re.compile(r"[0-9a-f]{64}")
 _SUM_LINE = re.compile(r"([0-9a-f]{64})  (\S+)")
 _EPS = sys.float_info.epsilon
@@ -143,6 +154,19 @@ UNITS = {"L_m": "m", "T0_K": "K", "T_inf_K": "K", "h_W_m2_K": "W m^-2 K^-1",
 #: where the model reports a temperature, as a fraction of L
 SAMPLES = {"T_at_0": 0.0, "T_at_quarter": 0.25, "T_at_half": 0.5,
            "T_at_three_quarter": 0.75, "T_at_L": 1.0}
+#: what else it reports: the heat put in, the heat that left, what the slab
+#: holds more than at the start, and how far the three are from balancing
+ENERGIES = {"energy_in": "J m^-2", "energy_out": "J m^-2",
+            "stored_energy_change": "J m^-2",
+            "energy_relative_residual": "1"}
+#: the bound the model holds that balance to
+BALANCE = 1e-9
+#: the check of the model whose report a package carries: the one whose
+#: criterion this verifier can apply again
+CHECK = {"check_id": "thermal.slab_method_of_lines",
+         "check_type": "INDEPENDENT_IMPLEMENTATION",
+         "independence": "DIFFERENT_DISCRETIZATION",
+         "evidence": [], "observations": []}
 #: Roache's factor of safety on a two-level discretization estimate: the
 #: criterion the producer's own analytic check applies, restated here
 GCI_SAFETY = 3.0
@@ -180,8 +204,9 @@ NOT_ESTABLISHED = (
      "the producer's statement, chained, and signed with the keys the "
      "package carries."),
     ("MODEL_IMPLEMENTATION",
-     "that the code at the stated implementation digest computed the "
-     "bundle: re-running it needs the producer's source."),
+     "that the code at the stated implementation digests computed the "
+     "bundle and made its check: re-running either needs the producer's "
+     "source."),
     ("ROOT_ORIGIN",
      "that the key and role registries are the ones the producer's "
      "deployment holds: the history's first record pins their digests, so "
@@ -211,12 +236,220 @@ NOT_ESTABLISHED = (
      "clock."),
     ("HISTORY_SEMANTICS",
      "what the history's other records mean: the verifier reads the "
-     "objective, the hypothesis, the result's creation and transitions, the "
-     "captured evidence, the observation and the hypothesis's statuses. "
-     "Every other record is chained and not interpreted."),
+     "question, the hypothesis and what was said of either, the "
+     "observations of the result, the result's creation and transitions, "
+     "and the creation, transitions, runs and captured evidence of the "
+     "governed tasks, with the capabilities issued for the one that ran the "
+     "model and the policies that a promotion names. Every other record is "
+     "chained, signed and not interpreted, and so is what one of these says "
+     "that nothing here rests on: a note, a reason, a limit, a lease, a key, "
+     "a path, a process, what a tool printed, what else lay where it "
+     "wrote."),
+    ("PROPOSAL_PROVENANCE",
+     "which inference, asked under which context, gave a proposal: the "
+     "producer's proofs of the two decisions say so, and the verifier reads "
+     "no proposal and no inference."),
+    ("PRODUCER_WORDS",
+     "what the evidence and the history say in words: the sentences of the "
+     "question and of the hypothesis, the descriptions, methods, bases, "
+     "notes, criteria, warnings and limitations are the producer's, in the "
+     "record too. The verifier reads the prediction, the numbers, the units, "
+     "the names, the digests and the verdicts, and all else that the record "
+     "and the guide say is in its own words."),
 )
 LEVELS = ("INTEGRITY", "CONSISTENCY", "HISTORY", "AUTHENTICATION",
           "AUTHORIZATION", "DECISION", "RECHECK")
+
+# ---------------------------------------------------- the package's words
+#
+# WHAT A PACKAGE SAYS THAT IS NO COPY OF ITS EVIDENCE OR ITS HISTORY: the
+# problem it is about, what it assumes, what is established and what is not,
+# what a reader has to trust, and how to check it all. The words are this
+# verifier's, and the producer writes the record and the guide with them from
+# here. A package that says anything else in their place is refused, for
+# nothing in it could hold it to anything (AUD-314).
+
+NON_AUTHORITATIVE = "NON_AUTHORITATIVE"
+PACKAGES = "docs/assurance/package/"
+EQUATIONS = (
+    "rho_c dT/dt = k d2T/dx2 + q, for 0 < x < L and t > 0",
+    "dT/dx = 0 at x = 0: the face is insulated (the slab's symmetry plane)",
+    "-k dT/dx = h (T - T_inf) at x = L: convection to the surroundings",
+    "T = T0 at t = 0, everywhere")
+EXACT = ("T = T_s(x) + sum_n c_n exp(-k t z_n^2 / (rho_c L^2)) cos(z_n x / L),"
+         " T_s = T_inf + q L / h + q (L^2 - x^2) / (2 k),"
+         " z_n tan z_n = h L / k,"
+         " c_n the projection of T0 - T_s on cos(z_n x / L)")
+ASSUMPTIONS = (
+    "conduction in one dimension, with k and rho_c constant",
+    "a uniform volumetric source q",
+    "an insulated face at x = 0 and convection with a constant h at x = L, "
+    "with no radiation",
+    "a uniform initial temperature T0",
+    "the inputs are exact at the documented point; the budget's parametric "
+    "part is conditional on declared, illustrative spreads")
+TRUST_ROOTS = (
+    "the verifier, tools/verify_assurance.py, obtained independently of this "
+    "package, from the repository at a commit you trust; this package does "
+    "not carry it",
+    "a Python 3 interpreter and its standard library",
+    "for the package's origin: the sha256 of SHA256SUMS, obtained from a "
+    "channel independent of the package, such as the repository's history "
+    "at a commit you trust; the package is not signed, because signing needs "
+    "an identity only the owner can provision",
+    "for the history: a head (seq and hash) from a witness independent of "
+    "the producer; none is offered here",
+    "for authority: the key and role registries the history's first "
+    "record declares, which the package carries and the verifier holds "
+    "every record and every governed act to. Their keys are TEST "
+    "identities, whose secrets anyone can derive from their names; a "
+    "production registry is an owner decision")
+#: Who ran the check whose report the package carries, and the two checks
+#: beside it: the budget's, and this verifier's own.
+CHECK_RUN_BY = ("the producer's governed check task, verified separately "
+                "before the reviewer decided")
+OTHER_CHECKS = (
+    {"check_id": "thermal.slab_series", "evidence": "error_budget",
+     "status": "MEASURED",
+     "establishes": "the model's discretization error at the point, against "
+                    "the closed-form series",
+     "run_by": "tools/slab_uq.py"},
+    {"check_id": "verify_assurance.exact_solution", "evidence": None,
+     "status": "RUN_BY_THE_VERIFIER",
+     "establishes": "agreement with the verifier's own closed-form solution, "
+                    "and the verdict it gives",
+     "run_by": "whoever runs the verifier: the result is in their report, "
+               "never in this record"})
+ANCHORED_BY = ("nothing outside this package: compare the head with one "
+               "obtained independently (--expect-head)")
+
+
+def reproduction(package_id: str) -> list:
+    """How a reader checks the package, step by step."""
+    return [
+        f"1. Obtain the package: the directory {PACKAGES}{package_id} of the "
+        "repository at a commit you trust, and tools/verify_assurance.py "
+        "from that commit or another you trust.",
+        "2. Verify its integrity and origin: python3 -I verify_assurance.py "
+        "PACKAGE --expect-package-digest DIGEST, with DIGEST the sha256 of "
+        "SHA256SUMS as your trusted channel gives it.",
+        "3. Identify its dependencies: verifying needs only Python 3 and its "
+        "standard library. Re-running the model needs the repository at a "
+        "commit whose model closure digests to the record's "
+        "implementation_digest, with its locked environment (uv sync).",
+        "4. Run the independent check: the verifier's RECHECK level solves "
+        "the stated equations in closed form and reports what it measured.",
+        "5. Inspect the assumptions: the record's mathematical_statement and "
+        "assumptions, the budget's contributions and the check's limitations "
+        "(evidence files named in the record).",
+        "6. Confirm the authority decision: the verifier's DECISION level; "
+        "with the repository, python tools/assurance_package.py --check also "
+        "re-runs the model at the recorded inputs.",
+        "7. Corrupt an artifact and observe the refusal: change one byte of "
+        "any file of a copy and run the verifier again; it refuses at "
+        "INTEGRITY and names the file.",
+    ]
+
+
+def said(package_id: str) -> dict:
+    """What a record says in words, by its fields."""
+    return {
+        "schema": RECORD_SCHEMA,
+        "package_id": package_id,
+        "verifier": {"program": "tools/verify_assurance.py",
+                     "version": VERSION,
+                     "obtain": "from the repository at a commit you trust; "
+                               "never from this package, which does not "
+                               "carry it"},
+        "mathematical_statement": {
+            "problem": PROBLEM, "equations": list(EQUATIONS),
+            "output": "T_at_half = T(L/2, t_end)",
+            "exact_solution": EXACT,
+            "discretization": "the model: cell-centred finite volume with "
+                              "Crank-Nicolson in time, at n_cells and "
+                              "n_steps; samples interpolated linearly "
+                              "between cell centres"},
+        "assumptions": list(ASSUMPTIONS),
+        "formal": {"status": "NOT_RUN",
+                   "reason": "no machine-checked proof of any statement here "
+                             "exists: the Lean toolchain was not permitted to "
+                             "execute where this was produced, an owner "
+                             "decision that is pending"},
+        "establishment": {
+            "FORMALLY_PROVED": "NOT_RUN: no proof exists",
+            "NUMERICALLY_VERIFIED": "CLAIMED: an independent method-of-lines "
+                                    "check passed, and the closed-form series "
+                                    "measured the discretization; the "
+                                    "verifier re-derives the agreement",
+            "INDEPENDENTLY_REPRODUCED": "NOT_ESTABLISHED: no party but the "
+                                        "producer has run the verifier on "
+                                        "this package; a reader who runs it "
+                                        "holds their own evidence, which "
+                                        "this record does not claim",
+            "EXPERIMENTALLY_VALIDATED": "NOT_RUN: no temperature of a real "
+                                        "slab was observed",
+            "MODEL_ASSESSED": "NOT_RUN: every proposal came from a scripted "
+                              "agent; no language model assessed anything"},
+        "authority": NON_AUTHORITATIVE,
+        "trust_roots": list(TRUST_ROOTS),
+        "not_established": [{"id": k, "why": v} for k, v in NOT_ESTABLISHED],
+        "reproduction": reproduction(package_id),
+    }
+
+
+def guide(package_id: str) -> bytes:
+    """The package's README. It cites no digest: the record holds them, and a
+    guide that restated one could disagree with it."""
+    steps = "\n".join(reproduction(package_id))
+    gaps = "\n".join(f"- {k}: {v}" for k, v in NOT_ESTABLISHED)
+    roots = "\n".join(f"- {r}" for r in TRUST_ROOTS)
+    return f"""# Assurance package: the slab's mid-plane temperature
+
+A portable package of evidence for one answer: whether the transient slab's
+temperature at x = L/2 stays below 1000 K at the documented point. It is
+evidence and authorizes nothing (NON_AUTHORITATIVE), and it is a statement
+about a model (MODEL_ONLY): no temperature of a real slab was observed.
+
+The record is `assurance_record.json`. The run's event log is
+`history/log.jsonl`. Each piece of evidence is `evidence/<sha256>`, named by
+its own digest, and the record says which is which. `SHA256SUMS` lists
+every other file.
+
+## Checking it
+
+    python3 -I verify_assurance.py PATH/TO/THIS/DIRECTORY \\
+        [--expect-package-digest SHA256] [--expect-head SEQ:SHA256]
+
+The verifier imports the Python standard library and nothing else. Obtain
+it independently of this package: a package cannot vouch for its own
+checker. It reports seven levels (INTEGRITY, CONSISTENCY, HISTORY,
+AUTHENTICATION, AUTHORIZATION, DECISION, RECHECK) and exits 0 only when every
+one holds and every expectation you supplied matched. At AUTHENTICATION and
+AUTHORIZATION it holds every record of the history to a key, and every act
+the role registry governs to a grant, under the two registries the
+history's first record declares and this package carries. At DECISION it
+holds the question, the run, its check, the result and the verdict to the
+rules the producer's own ledgers keep. At RECHECK it solves the slab
+equations itself, in closed form, and holds the package's numbers to its own.
+The words of this guide and of the record are the verifier's too: it refuses
+a package that says anything else in their place.
+
+## What you must trust
+
+{roots}
+
+## What no offline check establishes
+
+The verifier lists these on every run. Without the two expectations, a
+package anyone assembled consistently passes every level: consistency is
+not origin.
+
+{gaps}
+
+## Reproducing it
+
+{steps}
+""".encode()
 
 
 class Misuse(Exception):
@@ -452,13 +685,14 @@ def _propagate(base: dict, spreads: dict, *, rel_step: Any, samples: Any,
         raise Refused("the propagation is one this verifier can repeat",
                       f"{samples!r} samples, seed {seed!r}, step "
                       f"{rel_step!r}, spreads {spreads}")
-    var = 0.0
+    var, slopes = 0.0, {}
     for name in sorted(spreads):
         p0 = float(base[name])
         step = rel_step * (abs(p0) if p0 != 0 else 1.0)
         up = exact_temperature({**base, name: p0 + step}, 0.5)
         dn = exact_temperature({**base, name: p0 - step}, 0.5)
-        var += ((up - dn) / (2.0 * step) * spreads[name]) ** 2
+        slopes[name] = (up - dn) / (2.0 * step)
+        var += (slopes[name] * spreads[name]) ** 2
     rng = random.Random(seed)
     ys: list = []
     redrawn = 0
@@ -484,7 +718,8 @@ def _propagate(base: dict, spreads: dict, *, rel_step: Any, samples: Any,
         hi = min(lo + 1, n - 1)
         return ys[lo] + (ys[hi] - ys[lo]) * (i - lo)
 
-    return {"std_linear": math.sqrt(var), "mean": mean, "std": std,
+    return {"std_linear": math.sqrt(var), "slopes": slopes,
+            "mean": mean, "std": std,
             "p2_5": quantile(0.025), "p97_5": quantile(0.975),
             "redrawn": redrawn}
 
@@ -1033,6 +1268,126 @@ def _agreement(ver: dict, bundle: dict) -> tuple:
     return found, problems
 
 
+def _parts_apart(stated: dict, told: dict) -> list:
+    """Each part of ``stated`` that is not as ``told``, with the parts either
+    has and the other has not: ``(part, the one's, the other's)``."""
+    return [(k, stated.get(k), told.get(k)) for k in sorted({*stated, *told})
+            if k not in stated or k not in told
+            or canonical(stated[k]) != canonical(told[k])]
+
+
+def _sans(doc, *keys):
+    """``doc`` without ``keys``, when it is something that has any."""
+    return {k: v for k, v in doc.items() if k not in keys} \
+        if isinstance(doc, dict) else doc
+
+
+def _wordless(doc: dict, *words) -> dict:
+    """``doc`` without its ``words``: parts it has, each of them text or a
+    list of texts, that this verifier reads for nothing. One that is not
+    there, or that is no text, stays and is named."""
+    def text(v) -> bool:
+        return isinstance(v, str) or isinstance(v, list) and all(
+            isinstance(x, str) for x in v)
+    odd = [w for w in words if w not in doc or not text(doc[w])]
+    return {**_sans(doc, *words), **({"no text": odd} if odd else {})}
+
+
+def _quantity(value, unit, resolution=None, kind="NOT_STATED", digits=None,
+              *, exact=False) -> dict:
+    """A quantity as this verifier writes one, without the words that say
+    where its resolution is from. Whether it is a zero follows from the
+    rest, and nobody has assessed its uncertainty."""
+    zero = ("EXACT_ZERO" if value == 0 else "RESOLVED") if exact else \
+        "RESOLUTION_NOT_STATED" if resolution is None else \
+        "BELOW_RESOLUTION" if abs(value) <= resolution else "RESOLVED"
+    return {"value": value, "unit": unit, "resolution": resolution,
+            "resolution_class": kind, "reporting_digits": digits,
+            "exact": exact, "zero_state": zero,
+            "uncertainty_class": "NOT_ASSESSED"}
+
+
+def _bundle_told(bundle: dict, ident: dict) -> tuple:
+    """The bundle without its words, as it states it, and as this verifier
+    writes one around the names, numbers and digests that it holds the
+    bundle to elsewhere."""
+    def plain(q):
+        return _wordless(q, "resolution_basis")
+    stated = {
+        **_wordless(bundle, "warnings"),
+        "convergence": _wordless(bundle["convergence"], "method",
+                                 "estimate"),
+        "solver_config": _wordless(bundle["solver_config"], "tridiagonal"),
+        "provenance": _wordless(bundle["provenance"], "solver"),
+        "artifacts": [_wordless(a, "description")
+                      for a in bundle["artifacts"]],
+        "outputs": [{**o, "quantity": plain(o["quantity"])}
+                    for o in bundle["outputs"]],
+        "invariants": [{**_wordless(x, "criterion", "derivation"),
+                        "measured": plain(x["measured"]),
+                        "threshold": plain(x["threshold"])}
+                       for x in bundle["invariants"]]}
+
+    def output(o):
+        q, name = o["quantity"], o["name"]
+        return {"name": name, "status": "OK", "reason": "",
+                "quantity": _quantity(
+                    q["value"], q["unit"], q["resolution"],
+                    *(("DISCRETIZATION_ESTIMATE", 10) if name in SAMPLES
+                      else ("ACCUMULATED_BOUND",
+                            6 if ENERGIES[name] == "1" else 10)))}
+
+    def held(x):
+        exact = x["invariant_id"] == "finite"
+        return {"invariant_id": x["invariant_id"], "holds": True, **{
+            k: _quantity(x[k]["value"], x[k]["unit"], exact=exact)
+            for k in ("measured", "threshold")}}
+    params, (art,) = bundle["parameters"], bundle["artifacts"]
+    return stated, {
+        **{k: bundle[k] for k in (
+            "model_id", "model_version", "implementation_digest",
+            "parameters", "parameter_digest", "environment_digest")},
+        "schema_version": 1, "observation_kind": "SIMULATION_RESULT",
+        "seeds": [], "solver_config": {},
+        "convergence": {k: params[k] for k in ("n_cells", "n_steps")},
+        "provenance": {"environment": bundle["provenance"]["environment"],
+                       "run_identity": ident},
+        "artifacts": [{"name": "temperature_field",
+                       "media_type": "application/octet-stream",
+                       "digest": art["digest"],
+                       "size_bytes": art["size_bytes"]}],
+        "outputs": [output(o) for o in bundle["outputs"]],
+        "invariants": [held(x) for x in bundle["invariants"]]}
+
+
+def _report_told(ver: dict) -> tuple:
+    """The check's report without its words, as :func:`_bundle_told` has the
+    bundle."""
+    def plain(q):
+        return _wordless(q, "resolution_basis")
+    stated = {**_wordless(ver, "criterion", "criterion_derivation",
+                          "limitations", "shared_components"),
+              "measured": plain(ver["measured"]),
+              "threshold": plain(ver["threshold"])}
+    told = {**CHECK, "status": "PASS",
+            "establishes": "INDEPENDENT_NUMERICAL_AGREEMENT",
+            **{k: ver[k] for k in (
+                "subject_model", "subject_digest", "verifier_id",
+                "producer_implementation_digest")},
+            "verifier_implementation_digest": next(iter(_HEX.findall(
+                str(ver["verifier_implementation_digest"]))), None),
+            "measured": _quantity(ver["measured"]["value"], "1", 1e-6,
+                                  "SINGLE_EVALUATION", 6),
+            "threshold": _quantity(ver["threshold"]["value"], "1",
+                                   exact=True)}
+    if "agreement" in ver:
+        stated["agreement"] = [[n, plain(q)] for n, q in ver["agreement"]]
+        told["agreement"] = [[n, _quantity(
+            q["value"], "K", q["resolution"], "DISCRETIZATION_ESTIMATE")]
+            for n, q in ver["agreement"]]
+    return stated, told
+
+
 def _observed(th: dict, agreed) -> dict:
     """What an observation of the bundle's T_at_half may say: its value and
     unit, and the producer's resolution widened to what the check's
@@ -1051,6 +1406,9 @@ def _level_consistency(ctx, check):
     if not isinstance(rec, dict):
         raise Refused("the record is an object", type(rec).__name__)
     ctx["record"] = rec
+    name = rec.get("package_id")
+    if not isinstance(name, str) or not _PACKAGE_ID.fullmatch(name):
+        raise Refused("the record names its package", f"{name!r}")
     check("the record has exactly the record's fields",
           set(rec) == RECORD_KEYS,
           f"extra {sorted(set(rec) - RECORD_KEYS)}, missing "
@@ -1118,6 +1476,18 @@ def _level_consistency(ctx, check):
               _q(th).get(k) == stated.get(k)
               for k in ("value", "unit", "resolution", "resolution_basis")),
           f"bundle {_q(th)}, record {stated}")
+    names = [o.get("name") for o in bundle.get("outputs") or ()]
+    check("the bundle reports each output this verifier knows, once, and no "
+          "other", sorted(names) == sorted({**SAMPLES, **ENERGIES})
+          and all(o.get("status") == "OK" and not o.get("reason")
+                  for o in outs.values()), f"{names}")
+    grid = bundle.get("convergence") or {}
+    check("the bundle was computed on the grid its parameters name, and drew "
+          "nothing at random",
+          [grid.get("n_cells"), grid.get("n_steps"), bundle.get("seeds"),
+           bundle.get("schema_version")] ==
+          [params.get("n_cells"), params.get("n_steps"), [], 1],
+          f"{grid}, seeds {bundle.get('seeds')}")
     arts = bundle.get("artifacts") or []
     check("the bundle's one artifact is the field the record names",
           len(arts) == 1 and arts[0].get("digest") == ev["temperature_field"]
@@ -1128,7 +1498,20 @@ def _level_consistency(ctx, check):
               "parameter_digest", "environment_digest"):
         check(f"the run identity's {k} is the bundle's",
               ident.get(k) == bundle.get(k), f"{ident.get(k)!r}")
-    env = ((bundle.get("provenance") or {}).get("environment") or {})
+    origin = bundle.get("provenance") or {}
+    env = origin.get("environment") or {}
+    check("the bundle's environment is the one its digest names",
+          bundle.get("environment_digest") == sha(canonical(env)),
+          "it is another")
+    check("the run identity is the bundle's, of a run that rested on no "
+          "other",
+          ident == origin.get("run_identity") == {
+              **{k: bundle.get(k) for k in (
+                  "model_id", "model_version", "implementation_digest",
+                  "parameter_digest", "environment_digest", "seeds")},
+              "backend_status": env.get("backend_status"),
+              "upstream_evidence": [], "workflow_revision": ""},
+          f"{ident}")
     tool = rec.get("toolchain") or {}
     check("the record's toolchain is what the bundle states",
           tool.get("environment_digest") == bundle.get("environment_digest")
@@ -1148,6 +1531,12 @@ def _level_consistency(ctx, check):
           (None, bundle.get("implementation_digest")),
           f"producer {ver.get('producer_implementation_digest')}, verifier "
           f"{ver.get('verifier_implementation_digest')}")
+    check("the check is the one this verifier knows, of this model",
+          not _parts_apart({k: ver.get(k) for k in CHECK}, CHECK)
+          and ver.get("subject_model") ==
+          f"{bundle.get('model_id')}@{bundle.get('model_version')}",
+          f"{ {k: ver.get(k) for k in CHECK} } of "
+          f"{ver.get('subject_model')!r}")
     mv = (ver.get("measured") or {}).get("value")
     tv = (ver.get("threshold") or {}).get("value")
     check("the check passed on what it measured",
@@ -1162,6 +1551,14 @@ def _level_consistency(ctx, check):
     check("the check states its agreement, if it states one, as its own "
           "value and error for outputs it compared, T_at_half among them",
           not unread, "; ".join(unread))
+    claimed = {str(x.get("uncertainty_class")) for x in (
+        *map(_q, outs.values()), ver.get("measured") or {},
+        ver.get("threshold") or {},
+        *(x for _, x in ver.get("agreement") or ()),
+        *(x.get(k) or {} for x in bundle.get("invariants") or ()
+          for k in ("measured", "threshold")))}
+    check("no quantity claims an uncertainty that somebody assessed",
+          claimed == {"NOT_ASSESSED"}, f"{sorted(claimed)}")
     checks = rec.get("independent_checks") or []
     first = checks[0] if checks else {}
     check("the record's check is the one in the evidence",
@@ -1223,6 +1620,39 @@ def _level_consistency(ctx, check):
     hidden = [i for i, _ in NOT_ESTABLISHED if i not in gaps]
     check("the record names every gap this verifier knows of", not hidden,
           f"not named: {hidden}")
+    told = {
+        **said(name),
+        "model": {**{k: bundle.get(k) for k in (
+            "model_id", "model_version", "implementation_digest")},
+            "method": grid.get("method")},
+        "inputs": {k: {"value": v, "unit": UNITS.get(k)}
+                   for k, v in params.items()},
+        "toolchain": {
+            "stated_by": "producer",
+            "environment_digest": bundle.get("environment_digest"),
+            **{k: env.get(k) for k in ("python", "implementation", "machine",
+                                       "distributions")}},
+        "results": {"T_at_half": {k: _q(th).get(k) for k in (
+            "value", "unit", "resolution", "resolution_basis")}},
+        "error_budget": {
+            "evidence": "error_budget", "statement": b.get("statement"),
+            "total_half_width": (b.get("total") or {}).get("half_width")},
+        "independent_checks": [
+            {"evidence": "verification_report", "run_by": CHECK_RUN_BY,
+             **{k: ver.get(k) for k in ("check_id", "status", "independence",
+                                        "establishes")}}, *OTHER_CHECKS]}
+    odd = [f"{what}: {k}: {x}, not {y}" for what, pair in (
+        ("bundle", _bundle_told(bundle, ident)),
+        ("report", _report_told(ver))) for k, x, y in _parts_apart(*pair)]
+    check("the bundle and its check's report have the parts this verifier "
+          "knows, each quantity whole, and what it does not read is text",
+          not odd, "; ".join(odd[:2]))
+    apart = _parts_apart({k: rec.get(k) for k in told}, told)
+    check("all else the record says is what its evidence says, or this "
+          "verifier in words", not apart,
+          "; ".join(f"{k}: {x}, not {y}" for k, x, y in apart[:2]))
+    check("the guide is this verifier's, word for word",
+          files[README] == guide(name), "it says something else")
 
 
 def _nests_deeper(value, bound: int) -> bool:
@@ -1343,6 +1773,73 @@ _RECORD_ROLES = {"PROPOSER": ("PROPOSER",), "VERIFIER": ("VERIFIER",),
 #: moves are not acts the registry governs.
 _TASK_ROLES = {"SUBMITTER": "PROPOSER", "WORKER": "EXECUTOR",
                "VERIFIER": "VERIFIER"}
+#: The moves a record's lifecycle has: the role each is made in, whether the
+#: record's proposer may make it, and the evidence it is decided on, which it
+#: must carry: the producer's, restated (AUD-308).
+_RECORD_MOVES: dict = {
+    ("PROPOSED", "UNDER_REVIEW"): ("VERIFIER", False, ()),
+    ("PROPOSED", "REJECTED"): ("VERIFIER", False, ("rejection_reason",)),
+    ("UNDER_REVIEW", "VERIFIED"): ("VERIFIER", False,
+                                   ("verification_report",)),
+    ("UNDER_REVIEW", "REJECTED"): ("VERIFIER", False, ("rejection_reason",)),
+    ("VERIFIED", "PROMOTED"): ("PROMOTER", False, ("policy_id",)),
+    ("VERIFIED", "STALE"): ("SYSTEM", True, ("invalidated_by",)),
+    ("PROMOTED", "STALE"): ("SYSTEM", True, ("invalidated_by",)),
+    ("PROMOTED", "SUPERSEDED"): ("PROMOTER", True, ("superseded_by",)),
+    ("PROMOTED", "REVOKED"): ("PROMOTER", True, ("revocation_reason",)),
+    ("VERIFIED", "REVOKED"): ("PROMOTER", True, ("revocation_reason",)),
+    ("STALE", "UNDER_REVIEW"): ("VERIFIER", False, ()),
+    ("STALE", "SUPERSEDED"): ("PROMOTER", True, ("superseded_by",)),
+    ("STALE", "REVOKED"): ("PROMOTER", True, ("revocation_reason",)),
+    ("SUPERSEDED", "REVOKED"): ("PROMOTER", True, ("revocation_reason",)),
+}
+#: What may be said of a hypothesis after each thing said of it, from OPEN:
+#: the research ledger's moves, restated (AUD-313). After one that is not
+#: here, nothing may. The ledger also takes the same verdict again, once an
+#: observation under it has lapsed. When one lapses is not restated here, so
+#: a verdict given twice is refused, and not read as a renewal.
+_VERDICT_MOVES: dict = {
+    "OPEN": ("INCONCLUSIVE", "REFUTED", "RETRACTED", "STALE", "SUPERSEDED",
+             "SUPPORTED"),
+    "INCONCLUSIVE": ("REFUTED", "RETRACTED", "STALE", "SUPERSEDED",
+                     "SUPPORTED"),
+    "SUPPORTED": ("INCONCLUSIVE", "RETRACTED", "STALE", "SUPERSEDED"),
+    "REFUTED": ("INCONCLUSIVE", "RETRACTED", "STALE", "SUPERSEDED"),
+}
+#: The research records that are named out of one list of ids.
+_NAMED = ("research.objective", "research.hypothesis",
+          "research.observation")
+#: The moves a governed task's lifecycle has, and the roles each is made in:
+#: the producer's, restated (AUD-313).
+_TASK_MOVES: dict = {
+    ("CREATED", "VALIDATED"): ("SCHEDULER", "SUBMITTER"),
+    ("CREATED", "REJECTED"): ("SCHEDULER", "SUBMITTER"),
+    ("CREATED", "CANCELLED"): ("SCHEDULER", "SUBMITTER", "SYSTEM"),
+    ("VALIDATED", "QUEUED"): ("SCHEDULER",),
+    ("VALIDATED", "CANCELLED"): ("SCHEDULER", "SUBMITTER", "SYSTEM"),
+    ("QUEUED", "LEASED"): ("SCHEDULER", "WORKER"),
+    ("QUEUED", "CANCELLED"): ("SCHEDULER", "SUBMITTER", "SYSTEM"),
+    ("LEASED", "EXECUTING"): ("WORKER",),
+    ("LEASED", "CANCELLED"): ("SCHEDULER", "SUBMITTER", "SYSTEM"),
+    ("LEASED", "QUEUED"): ("SCHEDULER", "SYSTEM"),
+    ("EXECUTING", "COMPLETED"): ("WORKER",),
+    ("EXECUTING", "FAILED"): ("WORKER",),
+    ("EXECUTING", "TIMED_OUT"): ("SYSTEM", "WORKER"),
+    ("EXECUTING", "CANCELLED"): ("SCHEDULER", "SUBMITTER", "SYSTEM"),
+    ("EXECUTING", "QUEUED"): ("SCHEDULER", "SYSTEM"),
+    ("COMPLETED", "VERIFIED"): ("VERIFIER",),
+    ("COMPLETED", "REJECTED"): ("VERIFIER",),
+    ("FAILED", "QUEUED"): ("SCHEDULER",),
+    ("TIMED_OUT", "QUEUED"): ("SCHEDULER",),
+    ("VERIFIED", "INVALIDATED"): ("SYSTEM",),
+}
+#: Who records what a governed tool produced, and only while its task
+#: executes; the tool that runs this package's model, and the one that
+#: checks a result: what the producer's admission asks of the tasks behind a
+#: verification, restated (AUD-313).
+_CAPTURER = "system"
+_RUN_TOOL = "model.thermal.slab_transient.run"
+_CHECK_TOOL = "model.independent_check"
 #: Acts the registry governs whose rules this verifier does not restate. A
 #: history holding one is refused rather than read as authorized.
 UNREAD_GOVERNED_ACTS = ("role.delegate", "role.revoke", "secret.grant",
@@ -1574,6 +2071,249 @@ def _level_authorization(ctx, check):
         "not_governed": dict(sorted(other.items()))}
 
 
+# --------------------------------------------- the ledgers' rules, restated
+
+def _body(e: dict) -> dict:
+    """The document a research record carries, under its own name."""
+    said_ = (e.get("payload") or {}).get(e["action"].rpartition(".")[2])
+    return said_ if isinstance(said_, dict) else {}
+
+
+def _decided_on(key, value) -> bool:
+    """Whether ``value`` is what a move can be decided on: the digest of
+    something that says why, or, of a policy, its name."""
+    return isinstance(value, str) and bool(
+        value if key == "policy_id" else _HEX.fullmatch(value))
+
+
+def not_in_force(events: list, at: int, names: Iterable) -> list:
+    """Which of the policies ``names`` a promotion at ``at`` may not stand
+    on. Each has a name; and where the history says who may publish them,
+    each was published, in its last version by one of those, and had not run
+    out, by the history's own clock (WALL_TIMES). A history that withdraws a
+    policy is refused before this is asked (UNREAD_GOVERNED_ACTS)."""
+    bound = [e["payload"].get("publishers") for e in events[:at]
+             if e["action"] == "authority.policy_binding"]
+    now = max(e["wall_time"] for e in events[:at + 1])
+    off = []
+    for name in names:
+        made = [(e["actor"], e["payload"]["document"].get("not_after"))
+                for e in events[:at] if e["action"] == "policy.publish"
+                and e["payload"]["document"].get("policy_id") == name
+                and isinstance(e["payload"]["document"].get("version"), int)]
+        by, ends = made[-1] if made else (None, None)
+        if not _decided_on("policy_id", name) or bound and (
+                by not in bound[0] or ends is not None and now > ends):
+            off.append(name)
+    return off
+
+
+def stray_moves(events: list, rid, create: dict) -> list:
+    """What a store would refuse among the records that made and moved
+    ``rid``: a second creation, a move before the creation at ``create``, one
+    from a state the moves before it had not left it in, one its lifecycle
+    does not have, one made in a role or by a party it does not allow, one
+    without the evidence it is decided on, or one that changes or adds to
+    what the record cites beyond that. A verification brings a report that
+    the record did not cite already, and a promotion is made under a policy
+    in force."""
+    strays: list = []
+    state: Any = "PROPOSED"
+    made = create.get("payload") or {}
+    proposer, cited = made.get("proposer"), dict(made.get("evidence") or {})
+    for e in events:
+        p = e.get("payload") or {}
+        if e["action"] == "record.create" and p.get("record_id") == rid:
+            if e["seq"] != create["seq"]:
+                strays.append(f"seq {e['seq']}: proposed again")
+        elif e["action"] == "record.transition" \
+                and p.get("record_id") == rid:
+            src, dst = p.get("src"), p.get("dst")
+            role, its_own, on = _RECORD_MOVES.get((src, dst),
+                                                  ("nobody's", False, ()))
+            if (e["seq"] < create["seq"] or src != state
+                    or p.get("role") != role
+                    or (e["actor"] == proposer and not its_own)):
+                strays.append(f"seq {e['seq']}: {state}, moved from {src} "
+                              f"to {dst} by {e['actor']!r} as "
+                              f"{p.get('role')}")
+            brought = p.get("evidence") or {}
+            has = {**cited, **brought}
+            for k in on:
+                if not _decided_on(k, has.get(k)):
+                    strays.append(f"seq {e['seq']}: {dst}, on no {k!r}")
+            if dst == "VERIFIED" and has.get("verification_report") == \
+                    cited.get("verification_report"):
+                strays.append(f"seq {e['seq']}: verified on the report it "
+                              "had")
+            off = not_in_force(events, e["seq"], (
+                p.get("policy_id") or made.get("policy_id"),
+                has.get("policy_id"))) if dst == "PROMOTED" else []
+            if off:
+                strays.append(f"seq {e['seq']}: promoted under {off}, not "
+                              "in force")
+            for k in sorted(set(brought) - set(on)):
+                if (brought[k] != cited[k] if k in cited
+                        else _HEX.fullmatch(str(brought[k]))):
+                    strays.append(f"seq {e['seq']}: brings another {k!r}")
+            cited, state = has, dst
+    return strays
+
+
+def stray_verdicts(events: list, hypothesis) -> list:
+    """What was said of ``hypothesis`` that the producer's ledger refuses:
+    after something that ends it, or that does not follow from what was said
+    before."""
+    strays: list = []
+    now = "OPEN"
+    for e in events:
+        if e["action"] == "research.status" and e["target"] == hypothesis:
+            then = str((e.get("payload") or {}).get("status"))
+            if then not in _VERDICT_MOVES.get(now, ()):
+                strays.append(f"seq {e['seq']}: {now}, and then {then}")
+            now = then
+    return strays
+
+
+def run_digest(p: dict) -> str:
+    """What an execution record's ``result_digest`` is the digest of: all
+    else it says."""
+    return sha(canonical({k: v for k, v in p.items()
+                          if k not in ("task_id", "result_digest")}))
+
+
+def asked_of(tool, paths: dict, who, *, bundle: dict, bundle_sha256=None,
+             bundle_path=None) -> str:
+    """The ``inputs_digest`` a task of ``tool`` is created with when it is
+    asked for this package's work: the model at the bundle's parameters, or
+    the check of these bytes by ``who`` runs it, and the directory that it
+    leaves its files in, by ``paths``."""
+    wrote = paths.get("bundle" if tool == _RUN_TOOL else "verification")
+    into = {"out_dir": str(wrote).rpartition("/")[0]}
+    return sha(canonical({**into, **{k: bundle.get(k) for k in (
+        "model_id", "model_version", "parameters")}}
+        if tool == _RUN_TOOL else {
+            **into, "bundle_path": bundle_path, "verifier_id": who,
+            "bundle_sha256": bundle_sha256, "check_id": CHECK["check_id"]}))
+
+
+def _ran(p: dict, tool) -> bool:
+    """An execution record of a run of ``tool`` that completed: it says so,
+    with the exit status of one, it left what its contract declares and
+    nothing else, and the result its task is completed on is the digest of
+    all it says (AUD-321)."""
+    return (p.get("tool_id") == tool and {k: p.get(k, "not said") for k in (
+        "outcome", "exit_status", "signal_number", "missing_outputs",
+        "undeclared_writes")} == {
+            "outcome": "COMPLETED", "exit_status": 0, "signal_number": None,
+            "missing_outputs": {}, "undeclared_writes": []}
+            and p.get("result_digest") == run_digest(p))
+
+
+#: where each record that this verifier reads says what it is about
+_ABOUT = {"record.create": "record_id", "record.transition": "record_id",
+          "research.status": "target_id",
+          "research.objective": "objective_id",
+          "research.hypothesis": "hypothesis_id",
+          "research.observation": "observation_id",
+          **{f"task.{k}": "task_id" for k in (
+              "create", "transition", "execution", "evidence")}}
+
+
+def misfiled(events: list) -> list:
+    """The records this verifier reads that are filed under another name
+    than the one they speak of: no writer of the producer's makes one, and
+    whichever name a reader goes by, it misses what the other says."""
+    lost = []
+    for e in events:
+        key = _ABOUT.get(e["action"])
+        if key is not None:
+            of = {**(e.get("payload") or {}), **_body(e)}.get(key)
+            if of != e["target"]:
+                lost.append(f"seq {e['seq']}: {e['action']} of {of!r}, "
+                            f"filed under {e['target']!r}")
+    return lost
+
+
+def produced(events: list, before: int) -> dict:
+    """What governed tasks produced, by digest: the tool, what it was asked,
+    where it left its files, who ran it and who verified it, for each task
+    whose runner captured it while the task executed, and that was VERIFIED
+    at ``before``, by moves its lifecycle has, on a run that completed and
+    left it, and not by the party that ran it. A record that names a digest
+    is no capture of it, one appended for a finished task changes nothing of
+    its run, and what an attempt before the last one left is nothing the
+    task was verified on. An attempt has one run, and one party begins it,
+    runs it and completes it: the lease's holder, to the producer. A second
+    record of the run would say who ran the work, and what it left, again
+    (AUD-329). The records are read by the name each is filed under, which
+    is the one it speaks of (:func:`misfiled`)."""
+    asker: dict = {}
+    tools: dict = {}
+    asked: dict = {}
+    paths: dict = {}
+    states: dict = {}
+    ran: dict = {}
+    gave: dict = {}
+    left: dict = {}
+    judged: dict = {}
+    held: dict = {}
+    strayed: set = set()
+    for e in events[:before]:
+        a, tid, p = e["action"], e["target"], e.get("payload") or {}
+        if a == "task.create":
+            if tid in tools or p.get("submitter") != e["actor"]:
+                strayed.add(tid)
+            asker.setdefault(tid, e["actor"])
+            tools.setdefault(tid, p.get("tool_id"))
+            asked.setdefault(tid, p.get("inputs_digest"))
+        elif a == "task.execution":
+            if tid in gave or e["actor"] != ran.get(tid):
+                strayed.add(tid)
+                continue
+            gave[tid] = p.get("result_digest") \
+                if _ran(p, tools.get(tid)) else None
+            left[tid] = p.get("output_digests") or {}
+            paths[tid] = p.get("output_paths") or {}
+        elif a == "task.transition":
+            now, to = states.get(tid, "CREATED"), p.get("dst")
+            if to == "EXECUTING":
+                ran[tid] = e["actor"]    # whoever begins an attempt runs it
+                gave.pop(tid, None)      # it begins with no run
+                left.pop(tid, None)      # and with nothing one left
+                held.pop(tid, None)
+            if p.get("src") != now \
+                    or p.get("role") not in _TASK_MOVES.get((now, to), ()) \
+                    or (p["role"] == "SUBMITTER"
+                        and e["actor"] != asker.get(tid)) \
+                    or p.get("executed_by") not in (None, ran.get(tid)) \
+                    or (to == "VERIFIED" and e["actor"] == ran.get(tid)) \
+                    or (to == "COMPLETED" and (
+                        gave.get(tid) is None or e["actor"] != ran.get(tid)
+                        or p.get("result_digest") != gave[tid])):
+                strayed.add(tid)
+            states[tid] = to
+            if to == "VERIFIED":
+                judged[tid] = e["actor"]
+        elif a == "task.evidence" and e["actor"] == _CAPTURER \
+                and states.get(tid) == "EXECUTING":
+            # and it is what the run left: hashed when the process ended, by
+            # who ran it, and again by the runner when it swept
+            for digest in (p.get("artifacts") or {}).values():
+                if digest in left.get(tid, {}).values():
+                    held.setdefault(tid, []).append((str(digest), e["seq"]))
+    out: dict = {}
+    for tid, files in held.items():
+        if states.get(tid) == "VERIFIED" and tid not in strayed:
+            for digest, seq in files:
+                out.setdefault(digest, []).append({
+                    "tool": tools.get(tid), "asked": asked.get(tid),
+                    "paths": paths.get(tid), "task_id": tid,
+                    "captured_seq": seq, "executor": ran.get(tid),
+                    "task_verifier": judged[tid]})
+    return out
+
+
 def _at(events: list, seq) -> dict:
     if not isinstance(seq, int) or isinstance(seq, bool) or \
             not 0 <= seq < len(events):
@@ -1582,73 +2322,92 @@ def _at(events: list, seq) -> dict:
     return events[seq]
 
 
-def _level_decision(ctx, check):
-    rec, events, ev = ctx["record"], ctx["events"], ctx["evidence"]
-    bundle = ctx["bundle"]
+def _the_question(ctx, check) -> tuple:
+    """The question as its owner registered it, and the hypothesis made for
+    it: the two records."""
+    rec, events = ctx["record"], ctx["events"]
     q, hyp = rec.get("question") or {}, rec.get("hypothesis") or {}
-    auth = rec.get("authorization") or {}
-    rr = auth.get("result_record") or {}
-    decisions = {d.get("name"): d for d in auth.get("decisions") or ()
-                 if isinstance(d, dict)}
-    if set(decisions) != {"verified", "supported"}:
-        raise Refused("the record reports the result's verification and "
-                      "the hypothesis's verdict",
-                      f"{sorted(map(str, decisions))}")
-    dv, ds = decisions["verified"], decisions["supported"]
-
-    obj = _at(events, q.get("registered_seq"))
-    o = (obj.get("payload") or {}).get("objective") or {}
-    check("the question is the one the owner registered",
-          obj["action"] == "research.objective"
-          and obj["target"] == q.get("objective_id")
-          and obj["actor"] == q.get("asked_by")
-          and o.get("statement") == q.get("statement"),
+    obj, of = _at(events, q.get("registered_seq")), q.get("objective_id")
+    o = _body(obj)
+    asked = [e["seq"] for e in events
+             if e["action"] in _NAMED and e["target"] == of]
+    answers = [e["seq"] for e in events
+               if e["action"] in ("research.hypothesis",
+                                  "research.observation")
+               and _body(e).get("objective_id") == of]
+    check("the question is the one the owner registered, once, and before "
+          "anything was recorded of an answer",
+          asked == [obj["seq"]]
+          and obj["actor"] == q.get("asked_by") == o.get("owner")
+          and o.get("statement") == q.get("statement")
+          and all(obj["seq"] < at for at in answers),
           f"seq {obj['seq']}: {obj['action']} {obj['target']} by "
-          f"{obj['actor']}")
+          f"{obj['actor']}; registered at {asked}, answered at {answers}")
     check("the run answered the point the question asked about",
           (o.get("question") or {}).get("parameters") ==
-          bundle.get("parameters"),
+          ctx["bundle"].get("parameters"),
           f"asked {(o.get('question') or {}).get('parameters')}")
     check("the hypothesis predicts what the question asked",
           (o.get("question") or {}).get("prediction") ==
           hyp.get("prediction"), f"{hyp.get('prediction')}")
-    hev = [e for e in events if e["action"] == "research.hypothesis"
-           and e["target"] == hyp.get("hypothesis_id")]
-    h = ((hev[0]["payload"] or {}).get("hypothesis") or {}) if hev else {}
-    check("the hypothesis is in the history once, as the record states it",
+    hid = hyp.get("hypothesis_id")
+    hev = [e for e in events if e["action"] in _NAMED
+           and e["target"] == hid]
+    h = _body(hev[0]) if hev else {}
+    by = h.get("proposed_by")
+    check("the hypothesis is in the history once, as the record states it, "
+          "resting on no other and recorded by another than its proposer",
           len(hev) == 1 and h.get("prediction") == hyp.get("prediction")
-          and h.get("proposed_by") == hyp.get("proposed_by")
-          and h.get("objective_id") == q.get("objective_id"),
+          and by == hyp.get("proposed_by") != hev[0]["actor"]
+          and h.get("objective_id") == of
+          and h.get("depends_on") == [],
           f"{len(hev)} records; {h}")
+    check("the hypothesis is by a party that the question was put to",
+          by in list(o.get("assignees", [by])),
+          f"{by!r}, and it was put to {o.get('assignees')}")
+    check("no rule is set for how long an observation answers the question: "
+          "this verifier does not restate those",
+          not any(e["action"] == "research.freshness"
+                  and _body(e).get("objective_id") == of for e in events),
+          "the history holds a research.freshness for it")
+    said_ = [(e["seq"], e["target"], e["payload"].get("status"),
+              e["payload"].get("basis")) for e in events
+             if e["action"] == "research.status" and e["target"] in (of, hid)]
+    ends = [x for x in said_ if x[1] == of]
+    check("nothing is recorded of the question since but its conclusion on "
+          "this hypothesis, once that was decided",
+          [x[2:] for x in ends] in ([], [("CONCLUDED", [hid])])
+          and all([x[2] for x in said_ if x[1] == hid and x[0] < end[0]][-1:]
+                  in (["SUPPORTED"], ["REFUTED"]) for end in ends),
+          f"{said_}")
+    return obj, hev[0]
 
+
+def _the_result(ctx, check) -> tuple:
+    """The result, as it was proposed and as it was verified: the two
+    records."""
+    rec, events, ev = ctx["record"], ctx["events"], ctx["evidence"]
+    auth = rec["authorization"]
+    rr, dv = auth.get("result_record") or {}, ctx["decisions"]["verified"]
     create = _at(events, rr.get("created_seq"))
     cp = create.get("payload") or {}
     check("the result was proposed as the record states, citing this "
-          "package's bundle and run identity",
+          "package's bundle and run identity, and resting on no other",
           create["action"] == "record.create"
-          and create["target"] == rr.get("record_id")
+          and create["target"] == rr.get("record_id") == cp.get("record_id")
           and cp.get("kind") == rr.get("kind") == "scientific_result"
           and cp.get("proposer") == rr.get("proposer")
+          and cp.get("state") == "PROPOSED" and cp.get("depends_on") == []
           and (cp.get("evidence") or {}) == {
               "result_bundle": ev["result_bundle"],
               "run_identity": ev["run_identity"]},
           f"seq {create['seq']}: {create['action']} {cp}")
-    captured = set()
-    for e in events:
-        if e["action"] == "task.evidence":
-            captured |= set(((e.get("payload") or {}).get("artifacts")
-                             or {}).values())
-    check("a governed task captured the bundle, its field and the check's "
-          "report", {ev["result_bundle"], ev["temperature_field"],
-                     ev["verification_report"]} <= captured,
-          "not every one is in a task's evidence")
-
     d = _at(events, dv.get("seq"))
     dp = d.get("payload") or {}
     check("the verification is in the history as the record reports it",
           d["hash"] == dv.get("hash") and d["action"] == dv.get("action")
           == "record.transition" and d["actor"] == dv.get("actor")
-          and dp.get("record_id") == rr.get("record_id")
+          and d["target"] == dp.get("record_id") == rr.get("record_id")
           and dp.get("dst") == dv.get("outcome") == "VERIFIED"
           and dp.get("role") == dv.get("role") == "VERIFIER"
           and (dp.get("evidence") or {}) == {
@@ -1657,59 +2416,178 @@ def _level_decision(ctx, check):
     check("the party that verified the result is not the one that proposed "
           "it", d["actor"] != cp.get("proposer"),
           f"both {d['actor']!r}")
-    policy = dp.get("admission_policy")
-    stated = "agreement" in ctx["verification"]
-    check("the verification was decided under an admission policy this "
-          "verifier reads, and the check states its agreement exactly when "
-          "that policy asks for it",
-          policy in (ADMISSION_V1, ADMISSION_V2)
-          and stated == (policy == ADMISSION_V2),
-          f"policy {policy!r}; the report "
-          f"{'states' if stated else 'does not state'} an agreement")
-    moves = [e for e in events if e["action"] == "record.transition"
+    moved = [e for e in events if e["action"] == "record.transition"
              and (e.get("payload") or {}).get("record_id") ==
              rr.get("record_id")]
-    final = (moves[-1].get("payload") or {}).get("dst") if moves else None
+    under = [dp.get("admission_policy")] + [
+        e["payload"].get("admission_policy") for e in moved
+        if e["seq"] > d["seq"] and e["payload"].get("dst") == "PROMOTED"]
+    stated = "agreement" in ctx["verification"]
+    check("the verification, and each promotion since, was decided under an "
+          "admission policy this verifier reads, and the check states its "
+          "agreement exactly when that policy asks for it",
+          all(policy in (ADMISSION_V1, ADMISSION_V2)
+              and stated == (policy == ADMISSION_V2) for policy in under),
+          f"policies {under}; the report "
+          f"{'states' if stated else 'does not state'} an agreement")
+    strays = stray_moves(events, rr.get("record_id"), create)
+    check("the result was proposed once, and each of its moves is one its "
+          "lifecycle has, from where the last left it, on evidence of its "
+          "own", not strays, "; ".join(strays[:3]))
+    moves = [(e["seq"], e["actor"], e["payload"].get("dst")) for e in moved]
+    ctx["moves"] = moves
+    final = moves[-1][2] if moves else None
+    since = [dst for at, _, dst in moves if at > d["seq"]]
     check("the result still stands at the head of the history",
-          final == auth.get("final_state") and final in STANDING,
-          f"its last transition is to {final!r}; the record says "
+          final == auth.get("final_state") and final in STANDING
+          and all(dst in STANDING for dst in since),
+          f"its last transition is to {final!r}, and since its verification "
+          f"it was moved to {since}; the record says "
           f"{auth.get('final_state')!r}")
+    return create, d
 
+
+def _the_work(ctx, check, create: dict, d: dict) -> None:
+    """The governed tasks the result stands on: a run of the model that made
+    the bundle and its field, and a check of it by another party."""
+    events, ev = ctx["events"], ctx["evidence"]
+    bundle = ctx["bundle"]
+    proposer = (create.get("payload") or {}).get("proposer")
+    # where any run left the bundle: its check was asked to read one of them
+    lay = {str(e["payload"]["output_paths"].get(name)) for e in events
+           if e["action"] == "task.execution"
+           for name, digest in e["payload"]["output_digests"].items()
+           if digest == ev["result_bundle"]}
+
+    def standing(before: int) -> tuple:
+        made = produced(events, before)
+        field = {t["task_id"] for t in made.get(ev["temperature_field"], ())}
+
+        def for_this(t, bundle_path=None) -> bool:
+            return t["asked"] == asked_of(
+                t["tool"], t["paths"], t["executor"], bundle=bundle,
+                bundle_sha256=ev["result_bundle"], bundle_path=bundle_path)
+        return ([t for t in made.get(ev["result_bundle"], ())
+                 if t["tool"] == _RUN_TOOL and t["task_id"] in field
+                 and for_this(t)],
+                [t for t in made.get(ev["verification_report"], ())
+                 if t["tool"] == _CHECK_TOOL
+                 and any(for_this(t, path) for path in sorted(lay))])
+
+    def apart(before: int, promoter=None) -> tuple:
+        """The runs that stood before ``before`` and are not the work of who
+        verified the result, and the checks by neither of the two, nor by
+        who proposed the result or promotes it."""
+        runs, checks = standing(before)
+        no_judge = {t["executor"] for t in runs} | {proposer, d["actor"],
+                                                    promoter}
+        return ([t["task_id"] for t in runs if t["executor"] != d["actor"]],
+                [t["task_id"] for t in checks
+                 if t["executor"] not in no_judge])
+
+    runs, checks = standing(d["seq"])
+    check("a governed run made the bundle and its field, and a governed "
+          "check its report, each asked for just that, and verified before "
+          "the result was",
+          bool(runs) and bool(checks), f"runs {runs}, checks {checks}")
+    check("the report names the party that ran the check",
+          ctx["verification"].get("verifier_id") in
+          {t["executor"] for t in checks},
+          f"{ctx['verification'].get('verifier_id')!r}, run by "
+          f"{sorted({t['executor'] for t in checks})}")
+    asked = [(d["seq"], None), *((at, who) for at, who, dst in ctx["moves"]
+                                 if at > d["seq"] and dst == "PROMOTED"),
+             (len(events), None)]
+    lost = [at for at, who in asked if not all(apart(at, who))]
+    check("a run that made the bundle and its field, by another party than "
+          "verified the result, and a check of it by a third, stood wherever "
+          "it was promoted, and stand at the head of the history", not lost,
+          "; ".join(f"before seq {at}: {standing(at)}" for at in lost[:2]))
+
+
+def _the_verdict(ctx, check) -> dict:
+    """The record that decided the hypothesis."""
+    rec, events, ev = ctx["record"], ctx["events"], ctx["evidence"]
+    bundle, agreed = ctx["bundle"], ctx["agreement"]
+    hid = (rec.get("hypothesis") or {}).get("hypothesis_id")
+    rid = rec["authorization"]["result_record"].get("record_id")
+    ds = ctx["decisions"]["supported"]
     s = _at(events, ds.get("seq"))
     sp = s.get("payload") or {}
     check("the verdict is in the history as the record reports it",
           s["hash"] == ds.get("hash") and s["action"] == ds.get("action")
           == "research.status" and s["actor"] == ds.get("actor")
-          and s["target"] == hyp.get("hypothesis_id")
+          and s["target"] == hid == sp.get("target_id")
           and sp.get("status") == ds.get("outcome") == "SUPPORTED",
           f"seq {s['seq']}: {s['action']} {s['target']} by {s['actor']}: "
           f"{sp.get('status')!r}")
-    basis = set(sp.get("basis") or ())
-    th = _q(next((o for o in bundle.get("outputs") or ()
-                  if o.get("name") == "T_at_half"), {}))
-    observed = _observed(th, ctx["agreement"].get("T_at_half"))
-    seen = [e for e in events if e["action"] == "research.observation"
-            and e["target"] in basis and e["seq"] < s["seq"]]
-    good = [e for e in seen if ((e.get("payload") or {}).get("observation")
-                                or {}).get("record_id") == rr.get("record_id")
-            and ((e.get("payload") or {}).get("observation") or {}).get(
-                "result_bundle") == ev["result_bundle"]
-            and (((e.get("payload") or {}).get("observation") or {}).get(
-                "values") or {}).get("T_at_half") == observed]
+    outs = {o.get("name"): _q(o) for o in bundle.get("outputs") or ()}
+
+    def as_it_is(e) -> bool:
+        """Whether an observation says of this result what may be said."""
+        body = _body(e)
+        values = body.get("values") or {}
+        return _sans(body, "values") == {
+            "observation_id": e["target"], "record_id": rid,
+            "objective_id": rec["question"].get("objective_id"),
+            "model_id": bundle.get("model_id"),
+            "parameter_digest": bundle.get("parameter_digest"),
+            "result_bundle": ev["result_bundle"]} \
+            and "T_at_half" in values and all(
+                n in outs and (n in agreed or not agreed)
+                and x == _observed(outs[n], agreed.get(n))
+                for n, x in values.items())
+
+    basis = list(sp.get("basis") or ())
+    seen = [e for e in events if e["action"] in _NAMED
+            and e["target"] in basis]
+    good = [e for e in seen if as_it_is(e)]
     check("the verdict rests on an observation of this result's T_at_half, "
           "no more precise than its check's agreement supports",
-          bool(good) and len(good) == len(seen) == len(basis),
-          f"basis {sorted(basis)}; {len(good)} of {len(seen)} observations "
-          f"cite this result as it is, {observed}")
-    latest = [e for e in events if e["action"] == "research.status"
-              and e["target"] == hyp.get("hypothesis_id")]
-    check("the verdict still stands at the head of the history",
-          bool(latest) and latest[-1]["seq"] == s["seq"],
-          f"the hypothesis's last status is at seq "
-          f"{latest[-1]['seq'] if latest else None}")
+          bool(good) and len(good) == len(seen) == len(set(basis))
+          == len(basis), f"basis {basis}; {len(good)} of {len(seen)} "
+          "observations cite this result as it is")
 
-    for name, proof, at in (("verified", ctx["proof_verified"], d),
-                            ("supported", ctx["proof_supported"], s)):
+    pred = (rec.get("hypothesis") or {}).get("prediction") or {}
+    says = [_evaluate(pred["op"], t["value"] - t["resolution"],
+                      t["value"] + t["resolution"], pred["value"])
+            for t in (_body(e)["values"]["T_at_half"] for e in good)]
+    check("each observation the verdict rests on gives it, what it cannot "
+          "tell counted against it", set(says) == {"SUPPORTED"}, f"{says}")
+
+    def state_at(seq: int):
+        return next((dst for at, _, dst in reversed(ctx["moves"])
+                     if at < seq), None)
+    withdrawn = [e["seq"] for e in events if e["action"] == "research.status"
+                 and e["target"] in basis]
+    check("each observation the verdict rests on was made before it, of a "
+          "result that stood then, and was not withdrawn",
+          not withdrawn and all(e["seq"] < s["seq"] and state_at(e["seq"])
+                                in STANDING for e in seen),
+          f"withdrawn at {withdrawn}; made at {[e['seq'] for e in seen]}, "
+          f"where the result was {[state_at(e['seq']) for e in seen]}")
+    strays = stray_verdicts(events, hid)
+    check("each thing said of the hypothesis follows from what was said "
+          "before", not strays, "; ".join(strays[:3]))
+    latest = [e["seq"] for e in events if e["action"] == "research.status"
+              and e["target"] == hid]
+    check("the verdict still stands at the head of the history",
+          latest[-1:] == [s["seq"]],
+          f"the hypothesis's last status is at seq {latest[-1:]}")
+    ctx["observed"] = good
+    ctx["result_at_verdict"] = state_at(s["seq"])
+    return s
+
+
+def _the_proofs(ctx, check, create: dict, d: dict, s: dict,
+                hev: dict) -> None:
+    """The producer's proofs of the two decisions, each part held to what
+    the history says; where a proposal came from is not read
+    (PROPOSAL_PROVENANCE)."""
+    rec, events, ev = ctx["record"], ctx["events"], ctx["evidence"]
+    rr = rec["authorization"]["result_record"]
+    pv, ps = ctx["proof_verified"], ctx["proof_supported"]
+    for name, proof, at in (("verified", pv, d), ("supported", ps, s)):
         pd = proof.get("decision") or {}
         before = _at(events, at["seq"] - 1)
         check(f"the producer's proof of the {name} decision is about this "
@@ -1722,27 +2600,121 @@ def _level_decision(ctx, check):
               and proof.get("head") == {"seq": before["seq"],
                                         "hash": before["hash"]},
               f"proof decision {pd}, head {proof.get('head')}")
-    pr = ctx["proof_verified"].get("record") or {}
-    sod = ctx["proof_verified"].get("separation_of_duties") or {}
+    pr = pv.get("record") or {}
+    sod = pv.get("separation_of_duties") or {}
+    cited = {k: ev[k] for k in ("result_bundle", "run_identity",
+                                "verification_report")}
     check("the proof of the verification cites this package's evidence and "
           "two parties",
           pr.get("record_id") == rr.get("record_id")
           and pr.get("proposer") == rr.get("proposer")
-          and pr.get("evidence") == {
-              "result_bundle": ev["result_bundle"],
-              "run_identity": ev["run_identity"],
-              "verification_report": ev["verification_report"]}
+          and pr.get("evidence") == cited
           and sod == {"proposer": rr.get("proposer"), "decider": d["actor"],
                       "distinct": True},
           f"record {pr}, separation {sod}")
-    pb = ctx["proof_supported"].get("basis") or []
+    pb = ps.get("basis") or []
     check("the proof of the verdict rests on this result, verified",
           bool(pb) and all(x.get("result_bundle") == ev["result_bundle"]
                            and x.get("record_state") in STANDING
                            for x in pb)
-          and (ctx["proof_supported"].get("hypothesis") or {}).get(
-              "prediction") == hyp.get("prediction"),
+          and (ps.get("hypothesis") or {}).get("prediction") ==
+          (rec.get("hypothesis") or {}).get("prediction"),
           f"basis {pb}")
+
+    def decided(at: dict, **more) -> dict:
+        return {**{k: at[k] for k in ("seq", "hash", "actor", "action")},
+                "subject": at["target"], **more}
+    # the run the proof names is the last that had left the bundle when the
+    # result was proposed on it
+    run: dict = max((t for t in produced(events, create["seq"]).get(
+        ev["result_bundle"], ()) if t["tool"] == _RUN_TOOL),
+        key=lambda t: t["captured_seq"], default={})
+    under = sorted(str(e["payload"].get("capability_id"))
+                   for e in events[:create["seq"]]
+                   if e["action"] == "capability.issue"
+                   and e["payload"].get("task_id") == run.get("task_id"))
+    told_verified = {
+        "schema": "decision-proof/1", "accepted": True, "head": pv["head"],
+        "decision": decided(d, kind="record", role="VERIFIER",
+                            outcome="VERIFIED"),
+        "record": {**{k: rr.get(k) for k in ("record_id", "kind", "proposer",
+                                             "created_seq")},
+                   "policy_id": create["payload"].get("policy_id"),
+                   "admission": "ADMITTED", "depends_on": {},
+                   "evidence": cited},
+        "separation_of_duties": sod,
+        "evidence_held": dict.fromkeys(cited, True),
+        "execution": {**_sans(run, "tool", "asked", "paths"),
+                      "capabilities": under}}
+    h = _body(hev)
+    told_supported = {
+        "schema": "decision-proof/1", "accepted": True, "head": ps["head"],
+        "decision": decided(s, kind="research", outcome="SUPPORTED"),
+        "hypothesis": {k: h.get(k) for k in (
+            "hypothesis_id", "prediction", "proposal_id", "proposed_by")},
+        "basis": [{**{k: _body(e).get(k) for k in (
+            "observation_id", "record_id", "result_bundle", "values")},
+            "record_state": ctx["result_at_verdict"], "bundle_held": True,
+            "freshness": "HISTORICAL"} for e in sorted(
+                ctx["observed"], key=lambda e: s["payload"]["basis"].index(
+                    e["target"]))]}
+    stated = {**pv, "execution": _sans(pv.get("execution"), "proposal")}
+    for name, proof, told in (
+            ("verified", stated, told_verified),
+            ("supported", _sans(ps, "proposal"), told_supported)):
+        apart = _parts_apart(proof, told)
+        check(f"each part of the producer's proof of the {name} decision is "
+              "what the history says", not apart,
+              "; ".join(f"{k}: {x}, not {y}" for k, x, y in apart[:2]))
+
+
+def _level_decision(ctx, check):
+    rec, events = ctx["record"], ctx["events"]
+    auth = rec.get("authorization") or {}
+    decisions = {d.get("name"): d for d in auth.get("decisions") or ()
+                 if isinstance(d, dict)}
+    if set(decisions) != {"verified", "supported"}:
+        raise Refused("the record reports the result's verification and "
+                      "the hypothesis's verdict",
+                      f"{sorted(map(str, decisions))}")
+    ctx["decisions"] = decisions
+    obj, hev = _the_question(ctx, check)
+    create, d = _the_result(ctx, check)
+    _the_work(ctx, check, create, d)
+    s = _the_verdict(ctx, check)
+    _the_proofs(ctx, check, create, d, s, hev)
+    h = _body(hev)
+
+    def reported(at: dict, name: str, outcome: str, **more) -> dict:
+        return {"name": name, "outcome": outcome,
+                "proof": f"decision_proof_{name}",
+                **{k: at[k] for k in ("seq", "hash", "action", "actor")},
+                **more}
+    told = {
+        "question": {"objective_id": obj["target"], "asked_by": obj["actor"],
+                     "statement": _body(obj).get("statement"),
+                     "registered_seq": obj["seq"]},
+        "hypothesis": {k: h.get(k) for k in (
+            "hypothesis_id", "statement", "prediction", "proposed_by")},
+        "authorization": {
+            "result_record": {
+                "record_id": create["target"], "created_seq": create["seq"],
+                **{k: create["payload"].get(k) for k in ("kind",
+                                                         "proposer")}},
+            "decisions": [reported(d, "verified", "VERIFIED",
+                                   role=d["payload"]["role"]),
+                          reported(s, "supported", "SUPPORTED")],
+            "final_state": ctx["moves"][-1][2], "roots": auth.get("roots")},
+        "history": {"log": LOG, "events": len(events),
+                    "head": {k: events[-1][k] for k in ("seq", "hash")},
+                    "anchored_by": ANCHORED_BY}}
+    lost = misfiled(events)
+    check("each record this verifier reads is filed under the name it speaks "
+          "of", not lost, "; ".join(lost[:3]))
+    apart = _parts_apart({k: rec.get(k) for k in told}, told)
+    check("all else the record says of the question, the hypothesis, the "
+          "decisions and the history is what the history says", not apart,
+          "; ".join(f"{k}: {x}, not {y}" for k, x, y in apart[:2]))
 
 
 def _evaluate(op: str, lo: float, hi: float, value: float) -> str:
@@ -1757,6 +2729,163 @@ def _evaluate(op: str, lo: float, hi: float, value: float) -> str:
         raise Refused("the prediction's comparison is one this verifier "
                       "evaluates", f"{op!r}")
     return "SUPPORTED" if holds else "REFUTED" if fails else "INCONCLUSIVE"
+
+
+def _near(stated, told) -> bool:
+    """Whether ``stated`` is ``told``, each float to its last digits: the
+    same sum has not the same last one on every interpreter."""
+    if isinstance(told, float):
+        return isinstance(stated, float) and math.isclose(
+            stated, told, rel_tol=1e-12)
+    if isinstance(told, dict):
+        return isinstance(stated, dict) and set(stated) == set(told) and all(
+            _near(stated[k], told[k]) for k in told)
+    if isinstance(told, list):
+        return isinstance(stated, list) and len(stated) == len(told) and all(
+            map(_near, stated, told))
+    return type(stated) is type(told) and stated == told
+
+
+#: What the budget says of itself, and each contribution it has: its class,
+#: its basis, and the estimate it replaces.
+BUDGET_STATUS = ("MODEL_ONLY: no physical observation; the parametric "
+                 "interval is conditional on declared spreads")
+_CONTRIBUTIONS = {
+    "discretization": ("NUMERICAL", "ESTIMATED", None),
+    "discretization_against_the_series": ("NUMERICAL", "MEASURED",
+                                          "discretization"),
+    "series_reference": ("NUMERICAL", "ESTIMATED", None),
+    "rounding": ("NUMERICAL", "ESTIMATED", None),
+    "parameters": ("PARAMETRIC", "ASSUMED", None),
+    "model_form": ("MODEL_FORM", "NOT_ESTABLISHED", None),
+    "measurement": ("MEASUREMENT", "NOT_ESTABLISHED", None)}
+#: the step of the producer's central differences, as a part of the input
+_REL_STEP = 1e-3
+#: how many standard errors its two propagations may be apart
+_AGREEMENT_SE = 3.0
+
+
+def _budget_told(ctx, budget: dict) -> tuple:
+    """The budget without its words, as it states it, and as its own numbers
+    make it from the ones this verifier has held to its solution."""
+    b, p = budget["budget"], ctx["bundle"]["parameters"]
+    model = ctx["record"]["model"]
+    prop = budget["propagation"]
+    lin, mc = prop["linear"], prop["monte_carlo"]
+    th = next(_q(o) for o in ctx["bundle"]["outputs"]
+              if o["name"] == "T_at_half")
+    cs = {c["name"]: c for c in b["contributions"]}
+    measured = cs["discretization_against_the_series"]["half_width"]
+    est, half = th["resolution"], 0.5 * (mc["p97_5"] - mc["p2_5"])
+    widths = {"discretization": est, "series_reference": 0.0,
+              "discretization_against_the_series": measured,
+              "rounding": 64 * _EPS * abs(th["value"]), "parameters": half}
+    slopes = {r["parameter"]: r["coefficient"] for r in lin["rows"]}
+    spreads = budget["spreads"]
+    parts = {k: (slopes[k] * spreads[k]) ** 2 for k in sorted(spreads)}
+    var = math.fsum(parts.values())
+    gap = abs(mc["std"] - lin["std"])
+    se = mc["std"] / math.sqrt(2.0 * (mc["samples"] - 1))
+    used = [k for k in _CONTRIBUTIONS if k in widths
+            and k != "discretization"]
+    left = [k for k in _CONTRIBUTIONS if k not in widths]
+    total = math.fsum(widths[k] for k in used)
+    name = f"{model['model_id']}@{model['model_version']}"
+    told = {
+        "schema": "slab-error-budget/1", "status": BUDGET_STATUS,
+        "authority": NON_AUTHORITATIVE, "point": p, "spreads": spreads,
+        "model": {"id": model["model_id"], "version": model["model_version"],
+                  "implementation_digest": model["implementation_digest"]},
+        "reference": {"check": "thermal.slab_series", "unit": "K",
+                      "value": budget["reference"]["value"]},
+        "estimate_covers_measured": {
+            "estimate": est, "measured": measured, "ratio": measured / est,
+            "verdict": "ESTIMATE_COVERS_MEASURED" if measured <= est
+            else "ESTIMATE_DOES_NOT_COVER"},
+        "propagation": {
+            "linear": {
+                "method": "LINEAR_CENTRAL_DIFFERENCE", "rel_step": _REL_STEP,
+                "value_at_base": th["value"], "std": math.sqrt(var),
+                "evaluations": 1 + 2 * len(spreads),
+                "rows": [{"parameter": k, "sigma": spreads[k],
+                          "coefficient": slopes[k], "variance_part": parts[k],
+                          "share": parts[k] / var} for k in parts]},
+            "monte_carlo": {
+                "method": "MONTE_CARLO", "std_standard_error": se,
+                **{k: mc[k] for k in ("samples", "seed", "redrawn", "mean",
+                                      "std", "p2_5", "p97_5")}},
+            "agreement": {
+                "std_linear": lin["std"], "std_monte_carlo": mc["std"],
+                "gap": gap, "monte_carlo_standard_error": se,
+                "verdict": "AGREE_WITHIN_SAMPLING"
+                if gap <= _AGREEMENT_SE * se else "DIFFER"}},
+        "budget": {
+            "schema": "error-budget/1", "authority": NON_AUTHORITATIVE,
+            "model": name, "output": "T_at_half", "unit": "K",
+            "value": th["value"],
+            "contributions": [
+                {"name": k, "class": c, "basis": how, "supersedes": old,
+                 "half_width": widths.get(k)}
+                for k, (c, how, old) in _CONTRIBUTIONS.items()],
+            "total": {"half_width": total, "includes": used,
+                      "replaced_by_a_measurement": ["discretization"],
+                      "excludes_not_established": left},
+            "statement": f"T_at_half = {th['value']:.6g} +/- {total:.3g} K: "
+                         "the parametric part at 95% under the declared "
+                         "input distributions, the numerical part as "
+                         "measured or estimated, each said which; not "
+                         "established: " + ", ".join(left)}}
+    stated = {
+        **budget,
+        "propagation": {
+            **prop, "linear": _wordless(lin, "assumes"),
+            "monte_carlo": _wordless(mc, "generator"),
+            "agreement": _wordless(prop["agreement"], "reading")},
+        "budget": {**b, "total": _wordless(b["total"], "combination"),
+                   "contributions": [_wordless(c, "method", "note")
+                                     for c in b["contributions"]]}}
+    return stated, told
+
+
+def _balance(ctx, check, outs: dict, ts: tuple) -> None:
+    """The energies the model reports and the invariants it says it held,
+    from its inputs and its final profile."""
+    p = ctx["bundle"]["parameters"]
+    ein, eout, gained, resid = (outs[k]["value"] for k in ENERGIES)
+    given = p["q_W_m3"] * p["L_m"] * p["t_end_s"]
+    holds = p["rho_c_J_m3_K"] * p["L_m"] / len(ts) * math.fsum(
+        t - p["T0_K"] for t in ts)
+    scale = max(abs(ein), abs(gained), 1e-300)
+    off = (ein - eout - gained) / scale
+    check("the model's heat balance is of the heat its source gives and the "
+          "heat its final profile holds, and closes",
+          math.isclose(ein, given, rel_tol=1e-12)
+          and abs(gained - holds) <= BALANCE * scale and _near(resid, off)
+          and abs(off) <= BALANCE,
+          f"in {ein!r}, given {given!r}; gained {gained!r}, held {holds!r}; "
+          f"out {eout!r}; residual {resid!r}, recomputed {off!r}")
+    bound = 4 * (p["n_cells"] + p["n_steps"]) * _EPS
+    check("each of its terms is in its unit, to the rounding of its sums",
+          all(outs[k].get("unit") == unit and _near(
+              outs[k].get("resolution"), BALANCE if unit == "1" else
+              bound * max(scale, abs(outs[k]["value"])))
+              for k, unit in ENERGIES.items()),
+          str([(k, outs[k].get("resolution"), outs[k].get("unit"))
+               for k in ENERGIES]))
+    hottest = max(abs(t) for t in ts)
+    told = [("finite", True, 0.0, "1", 0.0, "1"),
+            ("energy_balance", True, abs(resid), "1", BALANCE, "1"),
+            ("minimum_principle", True,
+             max(0.0, min(p["T0_K"], p["T_inf_K"]) - min(ts)), "K",
+             64 * _EPS * hottest, "K")]
+    stated = [[x.get("invariant_id"), x.get("holds"),
+               *((x.get(k) or {}).get(v) for k in ("measured", "threshold")
+                 for v in ("value", "unit"))]
+              for x in ctx["bundle"].get("invariants") or ()]
+    check("the model's invariants are the three this verifier knows, each "
+          "measured and held to its bound",
+          _near(stated, [list(x) for x in told])
+          and all(x[2] <= x[4] for x in told), f"{stated}, not {told}")
 
 
 def _level_recheck(ctx, check):
@@ -1785,6 +2914,17 @@ def _level_recheck(ctx, check):
                   "the error it states for it",
                   abs(vc - ex) <= crit,
                   f"check {vc!r}, exact {ex!r}, criterion {crit!r}")
+    if ctx["agreement"]:
+        ver = ctx["verification"]
+        apart = max(abs(outs[k]["value"] - vc) /
+                    (GCI_SAFETY * outs[k]["resolution"] + rc)
+                    for k, (vc, rc) in ctx["agreement"].items())
+        check("the check measured what the agreement it states gives, on a "
+              "bound of one",
+              math.isclose(ver["measured"]["value"], apart, rel_tol=1e-9)
+              and ver["threshold"]["value"] == 1.0,
+              f"measured {ver['measured']['value']!r}, the agreement gives "
+              f"{apart!r}, threshold {ver['threshold']['value']!r}")
     xs, ts = ctx["field"]
     L = p["L_m"]
     worst = max(abs(t - exact_temperature(p, x / L)) for x, t in zip(xs, ts))
@@ -1796,6 +2936,7 @@ def _level_recheck(ctx, check):
           "3 times its widest estimate",
           len(xs) == p.get("n_cells") and worst <= tol,
           f"{len(xs)} cells, largest deviation {worst!r}, criterion {tol!r}")
+    _balance(ctx, check, outs, ts)
 
     model_t = outs["T_at_half"]["value"]
     e = exact["T_at_half"]
@@ -1832,6 +2973,11 @@ def _level_recheck(ctx, check):
               isinstance(v, float) and abs(v - mine[k_mine]) <= tol,
               f"recorded {v!r}, recomputed {mine[k_mine]!r}, criterion "
               f"{tol!r}")
+    lost = [r.get("parameter") for r in lin.get("rows") or ()
+            if not abs(r["coefficient"] - mine["slopes"][r["parameter"]])
+            * spreads[r["parameter"]] <= tol]
+    check("the answer's dependence on each input is the exact solution's",
+          not lost, f"another for {lost}")
     check("the same draws needed the same redraws",
           mc.get("redrawn") == mine["redrawn"],
           f"recorded {mc.get('redrawn')!r}, recomputed {mine['redrawn']}")
@@ -1887,6 +3033,12 @@ def _level_recheck(ctx, check):
                                    "ESTIMATE_DOES_NOT_COVER")
           and ratio.get("estimate") == est,
           f"recorded {ratio.get('verdict')!r}")
+    stated, told = _budget_told(ctx, budget)
+    parts = [k for k in sorted({*stated, *told})
+             if not _near(stated.get(k), told.get(k))]
+    check("each number and name of the budget is what its own numbers give",
+          not parts, "; ".join(f"{k}: {stated.get(k)}, not {told.get(k)}"
+                               for k in parts[:1]))
 
     pred = (ctx["record"].get("hypothesis") or {}).get("prediction") or {}
     check("the prediction is of a temperature this verifier computes",

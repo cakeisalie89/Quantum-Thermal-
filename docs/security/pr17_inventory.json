@@ -1,19 +1,19 @@
 {
  "counts": {
   "by_change": {
-   "ADDED": 711,
+   "ADDED": 714,
    "MODIFIED": 32
   },
   "by_risk": {
    "CRITICAL": 25,
    "HIGH": 61,
-   "LOW": 260,
-   "MEDIUM": 397
+   "LOW": 262,
+   "MEDIUM": 398
   },
   "by_subsystem": {
    "agent-substrate": 34,
    "ai-ingress": 3,
-   "assurance": 172,
+   "assurance": 173,
    "authority-core": 5,
    "boundaries": 6,
    "ci-workflows": 6,
@@ -31,13 +31,13 @@
    "scientific-core": 33,
    "scientific-verification": 7,
    "supply-chain": 5,
-   "tests": 235,
+   "tests": 237,
    "tooling": 56,
    "workflow": 1
   },
   "deleted_classified_in_repository_inventory": 384,
   "deleted_from_default_branch": 384,
-  "files": 743
+  "files": 746
  },
  "critical_or_high_python_no_test_names": [
   "agent_substrate/_index_tool.py",
@@ -608,6 +608,7 @@
      "tests/test_archive.py",
      "tests/test_assurance_graph.py",
      "tests/test_assurance_package.py",
+     "tests/test_assurance_package_history.py",
      "tests/test_audit_ledger.py",
      "tests/test_authenticated_history.py",
      "tests/test_authorities_registry.py",
@@ -978,6 +979,7 @@
      "tests/test_agent_substrate_properties.py",
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
+     "tests/test_assurance_package_history.py",
      "tests/test_authority_record_forms.py",
      "tests/test_checkpoint_recovery.py",
      "tests/test_claim_check.py",
@@ -1633,6 +1635,7 @@
      "tests/test_adversarial_controls.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_assurance_graph.py",
+     "tests/test_assurance_package_history.py",
      "tests/test_authenticated_history.py",
      "tests/test_completion_matrix.py",
      "tests/test_evidence_objects.py",
@@ -1710,6 +1713,7 @@
      "tests/test_agent_second_reader.py",
      "tests/test_agent_secret_provider.py",
      "tests/test_agent_separate_verify.py",
+     "tests/test_assurance_package_history.py",
      "tests/test_authenticated_history.py",
      "tests/test_closed_by.py",
      "tests/test_completion_matrix.py",
@@ -2441,6 +2445,7 @@
      "tests/test_agent_snapshot_coherence.py",
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
+     "tests/test_assurance_package_history.py",
      "tests/test_authenticated_history.py",
      "tests/test_claim_check.py",
      "tests/test_composed_campaigns.py",
@@ -2849,6 +2854,7 @@
      "tests/test_agent_scheduler.py",
      "tests/test_agent_second_reader.py",
      "tests/test_agent_separate_verify.py",
+     "tests/test_assurance_package_history.py",
      "tests/test_closed_by.py",
      "tests/test_decided_appends.py",
      "tests/test_decided_under_lock.py",
@@ -3180,7 +3186,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/1478106d59e554c53c967b64aeb7a5ebc83b5b8a0012ab6ca70881123281513f",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3193,7 +3199,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/21391da49f1bf100f24b8ef3b41186bedb584b8711dc0e29deed39b74d93590a",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/865f767a2e9f6b4aee410c593304cb13897e1c9d22c06751d925a8ed3b4c7e97",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3206,33 +3212,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/61065aee364df9e2aefe9cc05717765f7b9a3a3282738724a409d4d5d0f6528e",
-   "risk": "MEDIUM",
-   "runtime_dependencies": [],
-   "subsystem": "evidence",
-   "trust_boundary": "derived documents and evidence",
-   "verification": {
-    "findings": [],
-    "mutation_specs": [],
-    "tests": []
-   }
-  },
-  {
-   "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/702f926da187f4da3d19ea746ab5598aad79f643b0bc66279f0f4f8786020b38",
-   "risk": "MEDIUM",
-   "runtime_dependencies": [],
-   "subsystem": "evidence",
-   "trust_boundary": "derived documents and evidence",
-   "verification": {
-    "findings": [],
-    "mutation_specs": [],
-    "tests": []
-   }
-  },
-  {
-   "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/b944adabbe06faeb10cdc8593b032a1a1f411a8b2bc33ad9ab8dce4f5695aa52",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/b957cd2c3ad5c27d1bb183f6497a9a806f79bc81aeeee8b9d6b6ce20fa46bcd2",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3246,6 +3226,32 @@
   {
    "change": "ADDED",
    "path": "docs/assurance/package/slab-mid-plane/evidence/e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "evidence",
+   "trust_boundary": "derived documents and evidence",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/ec050149fe98b32d1afc3bc2fd92a72586fe774324aa4f0811aed103ba2c9f68",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "evidence",
+   "trust_boundary": "derived documents and evidence",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/f65854a78ebc404b7259269e30c2350736b5748d135fcebc14efbe1f7ab04332",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -7431,7 +7437,9 @@
     "mutation_specs": [],
     "tests": [
      "tests/test_agent_substrate_isolation.py",
-     "tests/test_assurance_package_build.py"
+     "tests/test_assurance_package_build.py",
+     "tests/test_assurance_package_history.py",
+     "tests/test_assurance_package_places.py"
     ]
    }
   },
@@ -7446,6 +7454,40 @@
     "findings": [],
     "mutation_specs": [],
     "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/test_assurance_package_history.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": [
+     "tests/test_agent_substrate_isolation.py"
+    ]
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "tests/test_assurance_package_places.py",
+   "risk": "LOW",
+   "runtime_dependencies": [
+    "pytest"
+   ],
+   "subsystem": "tests",
+   "trust_boundary": "verification only",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": [
+     "tests/test_agent_substrate_isolation.py"
+    ]
    }
   },
   {
@@ -10112,7 +10154,8 @@
     "tests": [
      "tests/test_agent_substrate_isolation.py",
      "tests/test_assurance_package.py",
-     "tests/test_assurance_package_build.py"
+     "tests/test_assurance_package_build.py",
+     "tests/test_assurance_package_places.py"
     ]
    }
   },
@@ -13008,6 +13051,19 @@
   },
   {
    "change": "ADDED",
+   "path": "tools/mutations/verify_assurance_history.json",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "assurance",
+   "trust_boundary": "mutation specifications",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
    "path": "tools/mutations/witness.json",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
@@ -13471,11 +13527,14 @@
      "tools/mutations/ed25519_encodings.json",
      "tools/mutations/json_nesting.json",
      "tools/mutations/separate_governed.json",
-     "tools/mutations/verify_assurance.json"
+     "tools/mutations/verify_assurance.json",
+     "tools/mutations/verify_assurance_history.json"
     ],
     "tests": [
      "tests/test_assurance_package.py",
      "tests/test_assurance_package_build.py",
+     "tests/test_assurance_package_history.py",
+     "tests/test_assurance_package_places.py",
      "tests/test_ed25519_encodings.py",
      "tests/test_json_nesting.py",
      "tests/test_reproduce_guide.py",

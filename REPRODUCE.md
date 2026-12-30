@@ -31,15 +31,18 @@ anywhere, and run:
 library and checks seven levels:
 
 - the files are the listed ones;
-- the record agrees with its evidence;
+- the record agrees with its evidence, part by part;
 - the event log is one hash chain;
 - the history declares the key and role registries the package carries,
   and every record is signed by a key that registry holds for its actor;
 - every act the role registry governs was made by a party a grant names,
   for that role, over that scope, at that position;
-- the reported decisions are in that chain;
+- the reported decisions are in that chain, by records that the producer's
+  own ledgers take, and nothing since has withdrawn them or the run and the
+  check they stand on;
 - its own closed-form solution of the slab equations agrees with the
-  model's numbers and gives the recorded verdict.
+  model's numbers and with the error budget's, and gives the recorded
+  verdict.
 
 **What it does not establish.** It lists these on every run: physical
 validity (no real slab was observed), the registries' origin, the custody

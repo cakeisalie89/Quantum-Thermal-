@@ -27,3 +27,37 @@ OTHER = {**PARAMS, "n_cells": 40, "n_steps": 120}
 #: (D-2026-131).
 INVALID = {**PARAMS, "n_cells": 12}
 RUN_TOOL = "model.thermal.slab_transient.run"
+
+
+def captured_late(open_log, path, task_id: str, late=lambda rel: True,
+                  at_head: bool = False) -> int:
+    """The history at ``path``, appended anew, with the runner's capture of
+    what ``task_id`` left written once the task has its verdict, or
+    ``at_head`` once all is done, for the files that ``late`` names. The
+    record made while the task ran keeps its place and the rest of them: a
+    grant names its own position, and nothing before the late record moves.
+    ``open_log`` is the substrate's EventLog, which this file does not import.
+    Returns how many files were late."""
+    events = open_log(path).read()
+    path.unlink()
+    log, kept = open_log(path), []
+
+    def again(ev, **over):
+        log.append(actor=ev.actor, action=ev.action, target=ev.target,
+                   payload={**ev.payload, **over}, wall_time=ev.wall_time)
+    for ev in events:
+        of = ev.payload.get("task_id") == task_id
+        if of and ev.action == "task.evidence":
+            files = ev.payload["artifacts"]
+            kept.append((ev, {r: s for r, s in files.items() if late(r)}))
+            again(ev, artifacts={r: s for r, s in files.items()
+                                 if not late(r)})
+            continue
+        again(ev)
+        if ev is events[-1] if at_head else (
+                of and ev.action == "task.transition"
+                and ev.payload["dst"] == "VERIFIED"):
+            for held, files in kept:
+                if files:
+                    again(held, artifacts=files)
+    return sum(len(files) for _, files in kept)

@@ -285,9 +285,13 @@ def test_a_child_that_outlives_its_parent_does_not_hold_its_byte(tmp_path):
            f"sys.path.insert(0, {str(ROOT)!r}); "
            "from agent_substrate.hostid import presence; "
            f"held = presence({str(lock)!r})\n"
-           "if os.fork() == 0:\n    print(os.getpid(), flush=True)\n"
+           # Two processes share the pipe. A line is one write, which a pipe
+           # keeps whole; `print` makes two of it where output is unbuffered,
+           # and the two lines ran together.
+           "say = lambda x: os.write(1, f'{x}\\n'.encode())\n"
+           "if os.fork() == 0:\n    say(os.getpid())\n"
            "    os.close(1); os.close(2); time.sleep(30); os._exit(0)\n"
-           "print(held.to_record(), flush=True)\n")
+           "say(held.to_record())\n")
     out = subprocess.run([sys.executable, "-c", src], capture_output=True,
                          text=True, timeout=60).stdout.split("\n")
     child = next(int(x) for x in out if x.isdigit())

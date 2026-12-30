@@ -405,125 +405,6 @@
    "rationale": "the record may miscount the history"
   },
   {
-   "name": "VA58_question_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          obj[\"action\"] == \"research.objective\"",
-   "replace": "          True or obj[\"action\"] == \"research.objective\"",
-   "rationale": "the question may not be the one the owner registered"
-  },
-  {
-   "name": "VA59_point_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          (o.get(\"question\") or {}).get(\"parameters\") ==\n          bundle.get(\"parameters\"),",
-   "replace": "          True,",
-   "rationale": "the run may answer another point than the one asked about"
-  },
-  {
-   "name": "VA60_prediction_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          (o.get(\"question\") or {}).get(\"prediction\") ==\n          hyp.get(\"prediction\"), f\"{hyp.get('prediction')}\")",
-   "replace": "          True, f\"{hyp.get('prediction')}\")",
-   "rationale": "the hypothesis may predict something the question did not ask"
-  },
-  {
-   "name": "VA61_hypothesis_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          len(hev) == 1 and h.get(\"prediction\") == hyp.get(\"prediction\")",
-   "replace": "          True or h.get(\"prediction\") == hyp.get(\"prediction\")",
-   "rationale": "the hypothesis in the history may differ from the record's"
-  },
-  {
-   "name": "VA62_creation_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          create[\"action\"] == \"record.create\"",
-   "replace": "          True or create[\"action\"] == \"record.create\"",
-   "rationale": "the result may have been proposed citing other evidence"
-  },
-  {
-   "name": "VA63_capture_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "                     ev[\"verification_report\"]} <= captured,",
-   "replace": "                     ev[\"verification_report\"]} <= captured or True,",
-   "rationale": "evidence no governed task captured is accepted"
-  },
-  {
-   "name": "VA64_verification_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          d[\"hash\"] == dv.get(\"hash\") and d[\"action\"] == dv.get(\"action\")",
-   "replace": "          True or d[\"hash\"] == dv.get(\"hash\") and d[\"action\"] == dv.get(\"action\")",
-   "rationale": "the verification may not be in the history as reported"
-  },
-  {
-   "name": "VA65_self_verification",
-   "path": "tools/verify_assurance.py",
-   "find": "          \"it\", d[\"actor\"] != cp.get(\"proposer\"),",
-   "replace": "          \"it\", True,",
-   "rationale": "the proposer may verify its own result"
-  },
-  {
-   "name": "VA66_undone_result",
-   "path": "tools/verify_assurance.py",
-   "find": "          final == auth.get(\"final_state\") and final in STANDING,",
-   "replace": "          True,",
-   "rationale": "a result withdrawn since is reported as standing"
-  },
-  {
-   "name": "VA67_verdict_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          s[\"hash\"] == ds.get(\"hash\") and s[\"action\"] == ds.get(\"action\")",
-   "replace": "          True or s[\"hash\"] == ds.get(\"hash\") and s[\"action\"] == ds.get(\"action\")",
-   "rationale": "the verdict may not be in the history as reported"
-  },
-  {
-   "name": "VA68_basis_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          bool(good) and len(good) == len(seen) == len(basis),",
-   "replace": "          True,",
-   "rationale": "the verdict may rest on an observation of something else"
-  },
-  {
-   "name": "VA69_retracted_verdict",
-   "path": "tools/verify_assurance.py",
-   "find": "          bool(latest) and latest[-1][\"seq\"] == s[\"seq\"],",
-   "replace": "          True,",
-   "rationale": "a verdict retracted since is reported as standing"
-  },
-  {
-   "name": "VA70_proofs_of_other_records",
-   "path": "tools/verify_assurance.py",
-   "find": "              and pd.get(\"seq\") == at[\"seq\"] and pd.get(\"hash\") == at[\"hash\"]",
-   "replace": "              or pd.get(\"seq\") == at[\"seq\"] and pd.get(\"hash\") == at[\"hash\"]",
-   "rationale": "a decision proof may be about another record"
-  },
-  {
-   "name": "VA71_proof_evidence_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          pr.get(\"record_id\") == rr.get(\"record_id\")",
-   "replace": "          True or pr.get(\"record_id\") == rr.get(\"record_id\")",
-   "rationale": "the proof may cite other evidence, or one party"
-  },
-  {
-   "name": "VA72_proof_basis_unchecked",
-   "path": "tools/verify_assurance.py",
-   "find": "          bool(pb) and all(x.get(\"result_bundle\") == ev[\"result_bundle\"]",
-   "replace": "          True or all(x.get(\"result_bundle\") == ev[\"result_bundle\"]",
-   "rationale": "the verdict's proof may rest on an unverified result"
-  },
-  {
-   "name": "VA73_decisions_unreported",
-   "path": "tools/verify_assurance.py",
-   "find": "    if set(decisions) != {\"verified\", \"supported\"}:",
-   "replace": "    if False:",
-   "rationale": "a record may leave a decision unreported"
-  },
-  {
-   "name": "VA74_any_position",
-   "path": "tools/verify_assurance.py",
-   "find": "            not 0 <= seq < len(events):",
-   "replace": "            False:",
-   "rationale": "a position past the history is read"
-  },
-  {
    "name": "VA75_samples_unchecked",
    "path": "tools/verify_assurance.py",
    "find": "              ok and abs(v - e) <= tol,",
@@ -867,13 +748,6 @@
    "rationale": "AUD-025: an agreement the verifier cannot read passes CONSISTENCY"
   },
   {
-   "name": "VA_AG2_a_package_before_the_agreement_is_refused",
-   "path": "tools/verify_assurance.py",
-   "find": "    if \"agreement\" not in ver:\n        return {}, []\n",
-   "replace": "    if \"agreement\" not in ver:\n        return {}, [\"no agreement\"]\n",
-   "rationale": "AUD-025 migration: every package decided under admission/1 stops verifying"
-  },
-  {
    "name": "VA_AG3_an_agreement_of_any_type_is_none",
    "path": "tools/verify_assurance.py",
    "find": "    if not isinstance(agree, list):\n        return {}, [f\"the agreement is {agree!r}\"]\n",
@@ -944,20 +818,6 @@
    "rationale": "AUD-025: the verifier expects an observation more precise than the producer stated"
   },
   {
-   "name": "VA_AG13_the_policy_need_not_match_the_report",
-   "path": "tools/verify_assurance.py",
-   "find": "          policy in (ADMISSION_V1, ADMISSION_V2)\n          and stated == (policy == ADMISSION_V2),\n",
-   "replace": "          policy in (ADMISSION_V1, ADMISSION_V2),\n",
-   "rationale": "AUD-025: an admission/2 decision whose report states no agreement (or the converse) passes"
-  },
-  {
-   "name": "VA_AG14_any_policy_is_read",
-   "path": "tools/verify_assurance.py",
-   "find": "          policy in (ADMISSION_V1, ADMISSION_V2)\n          and stated == (policy == ADMISSION_V2),\n",
-   "replace": "          stated == (policy == ADMISSION_V2),\n",
-   "rationale": "AUD-025: a decision under a policy nobody defined passes when its report states no agreement"
-  },
-  {
    "name": "VA_AG15_the_check_s_values_are_not_rechecked",
    "path": "tools/verify_assurance.py",
    "find": "                  abs(vc - ex) <= crit,\n",
@@ -991,6 +851,188 @@
    "find": "            and all(_number(s) and s > 0 for s in spreads.values())):\n",
    "replace": "            and all(isinstance(s, (int, float)) and math.isfinite(s)\n                    and s > 0 for s in spreads.values())):\n",
    "rationale": "AUD-034: a 400-digit integer as a declared spread raises OverflowError out of the verifier, and a boolean spread is read as 1, instead of the package being refused at RECHECK"
+  },
+  {
+   "name": "VA200_any_outputs",
+   "path": "tools/verify_assurance.py",
+   "find": "          \"other\", sorted(names) == sorted({**SAMPLES, **ENERGIES})\n",
+   "replace": "          \"other\", True\n",
+   "rationale": "AUD-314. the bundle reports an output that nothing here is asked of"
+  },
+  {
+   "name": "VA201_an_output_that_failed",
+   "path": "tools/verify_assurance.py",
+   "find": "          and all(o.get(\"status\") == \"OK\" and not o.get(\"reason\")\n                  for o in outs.values()), f\"{names}\")\n",
+   "replace": "          and True, f\"{names}\")\n",
+   "rationale": "AUD-314. the bundle says that an output failed, and is verified"
+  },
+  {
+   "name": "VA202_any_grid",
+   "path": "tools/verify_assurance.py",
+   "find": "          [grid.get(\"n_cells\"), grid.get(\"n_steps\"), bundle.get(\"seeds\"),\n           bundle.get(\"schema_version\")] ==\n          [params.get(\"n_cells\"), params.get(\"n_steps\"), [], 1],\n",
+   "replace": "          True,\n",
+   "rationale": "AUD-314. the bundle names another grid than its parameters, or seeds for a run that draws nothing"
+  },
+  {
+   "name": "VA203_any_environment",
+   "path": "tools/verify_assurance.py",
+   "find": "          bundle.get(\"environment_digest\") == sha(canonical(env)),\n",
+   "replace": "          True,\n",
+   "rationale": "AUD-314. the environment that the package gives is not the one it was run in by its digest"
+  },
+  {
+   "name": "VA204_a_run_on_anothers_evidence",
+   "path": "tools/verify_assurance.py",
+   "find": "              \"upstream_evidence\": [], \"workflow_revision\": \"\"},\n",
+   "replace": "              \"upstream_evidence\": ident.get(\"upstream_evidence\"),\n              \"workflow_revision\": \"\"},\n",
+   "rationale": "AUD-314. the run rested on evidence of which the package says nothing"
+  },
+  {
+   "name": "VA205_any_check",
+   "path": "tools/verify_assurance.py",
+   "find": "          not _parts_apart({k: ver.get(k) for k in CHECK}, CHECK)\n          and ver.get(\"subject_model\") ==\n          f\"{bundle.get('model_id')}@{bundle.get('model_version')}\",\n",
+   "replace": "          ver.get(\"subject_model\") ==\n          f\"{bundle.get('model_id')}@{bundle.get('model_version')}\",\n",
+   "rationale": "AUD-314. the report is of a check whose criterion this verifier does not know"
+  },
+  {
+   "name": "VA206_a_check_of_any_model",
+   "path": "tools/verify_assurance.py",
+   "find": "          not _parts_apart({k: ver.get(k) for k in CHECK}, CHECK)\n          and ver.get(\"subject_model\") ==\n          f\"{bundle.get('model_id')}@{bundle.get('model_version')}\",\n",
+   "replace": "          not _parts_apart({k: ver.get(k) for k in CHECK}, CHECK),\n",
+   "rationale": "AUD-314. the report says that it is of another model"
+  },
+  {
+   "name": "VA207_an_uncertainty_is_claimed",
+   "path": "tools/verify_assurance.py",
+   "find": "          claimed == {\"NOT_ASSESSED\"}, f\"{sorted(claimed)}\")\n",
+   "replace": "          True, f\"{sorted(claimed)}\")\n",
+   "rationale": "AUD-314. a quantity says that its uncertainty was measured, and nothing here could have"
+  },
+  {
+   "name": "VA208_any_part_of_a_bundle",
+   "path": "tools/verify_assurance.py",
+   "find": "          not odd, \"; \".join(odd[:2]))\n",
+   "replace": "          True, \"; \".join(odd[:2]))\n",
+   "rationale": "AUD-314. the bundle says that a laboratory validated it, and is verified"
+  },
+  {
+   "name": "VA209_a_word_that_is_not_there",
+   "path": "tools/verify_assurance.py",
+   "find": "    odd = [w for w in words if w not in doc or not text(doc[w])]\n",
+   "replace": "    odd = [w for w in words if w in doc and not text(doc[w])]\n",
+   "rationale": "AUD-314. a part that this verifier reads for nothing may be left out, and nobody is told"
+  },
+  {
+   "name": "VA210_a_word_that_is_a_number",
+   "path": "tools/verify_assurance.py",
+   "find": "    odd = [w for w in words if w not in doc or not text(doc[w])]\n",
+   "replace": "    odd = [w for w in words if w not in doc]\n",
+   "rationale": "AUD-314. a number stands where the verifier says that there are only words"
+  },
+  {
+   "name": "VA211_whatever_the_check_measured",
+   "path": "tools/verify_assurance.py",
+   "find": "              math.isclose(ver[\"measured\"][\"value\"], apart, rel_tol=1e-9)\n              and ver[\"threshold\"][\"value\"] == 1.0,\n",
+   "replace": "              True\n              and ver[\"threshold\"][\"value\"] == 1.0,\n",
+   "rationale": "AUD-314. the check says that it measured less than its own values give"
+  },
+  {
+   "name": "VA212_whatever_the_checks_bound",
+   "path": "tools/verify_assurance.py",
+   "find": "              math.isclose(ver[\"measured\"][\"value\"], apart, rel_tol=1e-9)\n              and ver[\"threshold\"][\"value\"] == 1.0,\n",
+   "replace": "              math.isclose(ver[\"measured\"][\"value\"], apart, rel_tol=1e-9),\n",
+   "rationale": "AUD-314. the check passed on a bound that is not its criterion's"
+  },
+  {
+   "name": "VA213_any_heat_put_in",
+   "path": "tools/verify_assurance.py",
+   "find": "          math.isclose(ein, given, rel_tol=1e-12)\n          and abs(gained - holds) <= BALANCE * scale and _near(resid, off)\n          and abs(off) <= BALANCE,\n",
+   "replace": "          True\n          and abs(gained - holds) <= BALANCE * scale and _near(resid, off)\n          and abs(off) <= BALANCE,\n",
+   "rationale": "AUD-314. the model says that more heat was put in than its source gives"
+  },
+  {
+   "name": "VA214_any_heat_held",
+   "path": "tools/verify_assurance.py",
+   "find": "          math.isclose(ein, given, rel_tol=1e-12)\n          and abs(gained - holds) <= BALANCE * scale and _near(resid, off)\n          and abs(off) <= BALANCE,\n",
+   "replace": "          math.isclose(ein, given, rel_tol=1e-12)\n          and _near(resid, off)\n          and abs(off) <= BALANCE,\n",
+   "rationale": "AUD-314. the model says that the slab holds other heat than its final profile does"
+  },
+  {
+   "name": "VA215_any_residual",
+   "path": "tools/verify_assurance.py",
+   "find": "          math.isclose(ein, given, rel_tol=1e-12)\n          and abs(gained - holds) <= BALANCE * scale and _near(resid, off)\n          and abs(off) <= BALANCE,\n",
+   "replace": "          math.isclose(ein, given, rel_tol=1e-12)\n          and abs(gained - holds) <= BALANCE * scale\n          and abs(off) <= BALANCE,\n",
+   "rationale": "AUD-314. the model says that its heat balances better than its own terms do"
+  },
+  {
+   "name": "VA216_a_balance_that_does_not_close",
+   "path": "tools/verify_assurance.py",
+   "find": "          math.isclose(ein, given, rel_tol=1e-12)\n          and abs(gained - holds) <= BALANCE * scale and _near(resid, off)\n          and abs(off) <= BALANCE,\n",
+   "replace": "          math.isclose(ein, given, rel_tol=1e-12)\n          and abs(gained - holds) <= BALANCE * scale and _near(resid, off),\n",
+   "rationale": "AUD-314. heat is lost, and the model says how much, and that its balance holds"
+  },
+  {
+   "name": "VA217_heat_in_any_unit",
+   "path": "tools/verify_assurance.py",
+   "find": "          all(outs[k].get(\"unit\") == unit and _near(\n",
+   "replace": "          all(_near(\n",
+   "rationale": "AUD-314. the heat is given in another unit than it is computed in"
+  },
+  {
+   "name": "VA218_heat_to_any_rounding",
+   "path": "tools/verify_assurance.py",
+   "find": "              bound * max(scale, abs(outs[k][\"value\"])))\n",
+   "replace": "              bound * max(scale, abs(outs[k][\"value\"]))) or True\n",
+   "rationale": "AUD-314. the heat is given to more digits than its sums keep"
+  },
+  {
+   "name": "VA219_any_invariants",
+   "path": "tools/verify_assurance.py",
+   "find": "          _near(stated, [list(x) for x in told])\n          and all(x[2] <= x[4] for x in told), f\"{stated}, not {told}\")\n",
+   "replace": "          True\n          and all(x[2] <= x[4] for x in told), f\"{stated}, not {told}\")\n",
+   "rationale": "AUD-314. an invariant is left out, or is given another measure or bound than the model's"
+  },
+  {
+   "name": "VA220_an_invariant_past_its_bound",
+   "path": "tools/verify_assurance.py",
+   "find": "          _near(stated, [list(x) for x in told])\n          and all(x[2] <= x[4] for x in told), f\"{stated}, not {told}\")\n",
+   "replace": "          _near(stated, [list(x) for x in told]), f\"{stated}, not {told}\")\n",
+   "rationale": "AUD-314. an invariant that did not hold is measured, and called held"
+  },
+  {
+   "name": "VA221_any_dependence",
+   "path": "tools/verify_assurance.py",
+   "find": "          not lost, f\"another for {lost}\")\n",
+   "replace": "          True, f\"another for {lost}\")\n",
+   "rationale": "AUD-314. the budget says that the answer does not depend on an input that it does depend on"
+  },
+  {
+   "name": "VA222_any_number_of_the_budget",
+   "path": "tools/verify_assurance.py",
+   "find": "          not parts, \"; \".join(f\"{k}: {stated.get(k)}, not {told.get(k)}\"\n",
+   "replace": "          True, \"; \".join(f\"{k}: {stated.get(k)}, not {told.get(k)}\"\n",
+   "rationale": "AUD-314. the budget gives a standard error, a share or a basis that its own numbers do not"
+  },
+  {
+   "name": "VA223_a_part_more_is_near_enough",
+   "path": "tools/verify_assurance.py",
+   "find": "        return isinstance(stated, dict) and set(stated) == set(told) and all(\n",
+   "replace": "        return isinstance(stated, dict) and set(stated) >= set(told) and all(\n",
+   "rationale": "AUD-314. the budget says that a laboratory approved it"
+  },
+  {
+   "name": "VA224_a_number_of_any_type",
+   "path": "tools/verify_assurance.py",
+   "find": "    return type(stated) is type(told) and stated == told\n",
+   "replace": "    return stated == told\n",
+   "rationale": "AUD-314. a count is given as a measured number"
+  },
+  {
+   "name": "VA225_near_enough_is_a_tenth",
+   "path": "tools/verify_assurance.py",
+   "find": "            stated, told, rel_tol=1e-12)\n",
+   "replace": "            stated, told, rel_tol=1e-1)\n",
+   "rationale": "AUD-314. a number of the budget is a tenth off what its own numbers give"
   }
  ]
 }

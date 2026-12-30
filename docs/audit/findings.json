@@ -9920,6 +9920,39 @@
    ]
   },
   {
+   "id": "AUD-308",
+   "title": "The standalone verifier took a result for VERIFIED by where its last move led",
+   "severity": "P1",
+   "subsystem": "the portable assurance package's standalone verifier",
+   "files": [
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "stray_moves, _RECORD_MOVES, _the_result"
+    },
+    {
+     "path": "tests/test_assurance_package_history.py",
+     "lines": "the forged moves of the result"
+    }
+   ],
+   "behavior": "tools/verify_assurance.py reads a packaged history with nothing but the standard library, and says whether the result that the package reports stands in it.",
+   "invariant": "What the verifier says stands is what the producer's own store would say stands.",
+   "mechanism": "It looked at where the last of the result's moves led. Whether the move could be made, by whom, from which state and on what evidence, was not asked, and what had happened since the verification was not looked at.",
+   "reproduction": "tests/test_assurance_package_history.py::test_a_consistent_forgery_of_a_decision_is_refused, failing at c5468f9",
+   "observed": "At c5468f9 a result that had gone STALE or been REVOKED, and was moved to VERIFIED again by a record that the store refuses, was reported VERIFIED. So was one that its own proposer had reviewed. 20 forged histories of this kind passed.",
+   "expected": "The package is refused, and the refusal names the move.",
+   "correction": "Every move is held to the edges of a record's lifecycle, restated here: from the state that the one before it led to, in its role, by another than the proposer where the lifecycle says so, on the evidence that it is decided on, and changing nothing that the record cites (AUD-309). A second verification needs a report of its own, as the store asks. A promotion needs its verification to have been admitted, and the policies that it names to have been published by whom they name and to be in force. A result that was withdrawn since the verification that the package reports does not stand, whatever came after.",
+   "regression_tests": [
+    "tests/test_assurance_package_history.py::test_a_consistent_forgery_of_a_decision_is_refused",
+    "tests/test_assurance_package_history.py::test_a_history_that_the_producer_takes_is_taken"
+   ],
+   "residual_risk": "The lifecycles are restated, not imported, because this file is copied out alone. A test holds each restated table to the producer's (test_the_restated_lifecycles_are_the_producers); the conditions beside the tables are held by a case each.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/verify_assurance_history.json: VA66, VA_AG13 and VA_AG14, moved to the changed lines, VA124 to VA134 and VA226 to VA238"
+   ]
+  },
+  {
    "id": "AUD-309",
    "title": "Whoever moved a record could replace the evidence that its proposer cited",
    "severity": "P1",
@@ -10002,6 +10035,91 @@
    "mutations": [
     "tools/mutations/decision_proof.json: DP15 to DP25",
     "tools/mutations/inference_gateway.json: MX2, moved to the changed line"
+   ]
+  },
+  {
+   "id": "AUD-313",
+   "title": "The standalone verifier took one record for each thing that a package cites, and did not ask what else the history says of it",
+   "severity": "P1",
+   "subsystem": "the portable assurance package's standalone verifier",
+   "files": [
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "_the_question, _the_work, _the_verdict, produced, asked_of, misfiled, stray_verdicts"
+    },
+    {
+     "path": "tests/test_assurance_package_history.py",
+     "lines": "the forged questions, runs, checks, observations and verdicts"
+    },
+    {
+     "path": "tests/test_assurance_package_places.py",
+     "lines": "every record of the history that the verifier reads, changed one place at a time"
+    }
+   ],
+   "behavior": "A package reports a question, a hypothesis, a run, its check, an observation and a verdict, and gives the place in the history where each is recorded.",
+   "invariant": "What a package cites is accepted by the producer's own ledgers, over the whole history that the package carries.",
+   "mechanism": "Each was found by the place, or the digest, that the package gives, and what the history says of it elsewhere was not asked. Evidence was a governed task's when any record named its digest, whoever had written the record.",
+   "reproduction": "tests/test_assurance_package_history.py::test_a_consistent_forgery_of_a_decision_is_refused and tests/test_assurance_package_places.py::test_every_place_is_read_or_said_not_to_be, failing at c5468f9",
+   "observed": "At c5468f9 a verdict on an observation that had been withdrawn before it was VERIFIED. So was one on a question that was registered after its answer, or that its owner had asked otherwise at first, and a result of a run that had failed, that another tool had made, or whose bundle its own worker had captured, for which it was enough that some record named the digest. 65 forged histories of this kind passed.",
+   "expected": "The package is refused, and the refusal names what the history says.",
+   "correction": "The verifier restates what the producer's ledgers make of each. The question is registered once, by its owner, before anything is recorded of an answer. The hypothesis rests on no other and is recorded by another than its proposer. A run and its check are tasks whose own runner captured what their one run left, asked for exactly this package's work, and moved by their lifecycle. The observation is of a result that stood, says what the bundle and the agreement say, and was not withdrawn. A question, a hypothesis and an observation have one list of names between them. Each thing said of the hypothesis follows from what was said before, and each observation that it rests on gives the verdict by its own value and resolution. A record that is filed under another name than the one it speaks of is refused, because a reader that goes by either name misses the other.",
+   "regression_tests": [
+    "tests/test_assurance_package_history.py::test_a_consistent_forgery_of_a_decision_is_refused",
+    "tests/test_assurance_package_history.py::test_a_record_filed_under_another_name_is_refused",
+    "tests/test_assurance_package_history.py::test_a_history_that_the_producer_takes_is_taken",
+    "tests/test_assurance_package_places.py::test_every_place_is_read_or_said_not_to_be"
+   ],
+   "residual_risk": "The rules are this verifier's own statement of the producer's, for the records that a package rests on. Every other record of the history is chained, signed and not interpreted, which the verifier says on every run (HISTORY_SEMANTICS). That a run did what its record says is the producer's word (PRODUCER_EXECUTION).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/verify_assurance_history.json: VA58, VA59, VA63, VA68 and VA69, moved to the changed lines, VA135 to VA168, VA170 to VA176, VA185 to VA193, VA196 to VA198 and VA239 to VA249"
+   ]
+  },
+  {
+   "id": "AUD-314",
+   "title": "A package that verified could say what nothing in it was held to",
+   "severity": "P1",
+   "subsystem": "the portable assurance package's standalone verifier",
+   "files": [
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "said, guide, _bundle_told, _report_told, _the_proofs, _budget_told, _balance, _parts_apart"
+    },
+    {
+     "path": "tools/assurance_package.py",
+     "lines": "the record is built from the verifier's own words, and forge() for the tests"
+    },
+    {
+     "path": "tests/test_assurance_package_places.py",
+     "lines": "the table of what is read for nothing, by the gap that says so"
+    },
+    {
+     "path": "docs/assurance/package/slab-mid-plane",
+     "lines": "built again"
+    }
+   ],
+   "behavior": "The package's record states the question, the model, the results, the error budget, what was checked and what was not, and its guide says the same in words. The producer's proofs of the two decisions are carried beside it.",
+   "invariant": "Everything in a package that verifies was held to something, or is named by the verifier among what it does not establish.",
+   "mechanism": "The verifier compared the parts of the record that somebody had thought of, one by one. What it did not compare, it did not say.",
+   "reproduction": "tests/test_assurance_package_places.py::test_every_place_is_read_or_said_not_to_be, failing at c5468f9",
+   "observed": "At c5468f9 every value of the package was changed, one at a time, by a forger who then renames every digest that the change touches. The verifier passed a hypothesis in other words, a second result beside the one it checks, equations other than those it solves, and a validation that was \"NOT_RUN, and confirmed since\". The producer's proof of the verification could name another party as the one that ran the model, and the proof of the verdict could say REFUTED.",
+   "expected": "Each such package is refused, or the place is in the list of what the verifier does not establish.",
+   "correction": "The record is compared whole with what the evidence, the history and, for its words, the verifier itself give in its place, and the guide byte by byte. The proofs are compared part by part with the history. The bundle, its identity, the check's report and the error budget have the parts that the verifier knows, with the values that the others or its own computation give, and no other part. Two gaps are new in the list of what is not established: PROPOSAL_PROVENANCE and PRODUCER_WORDS, and HISTORY_SEMANTICS says more. A test changes every value of the package, takes out every part and adds one to each object and list, and holds each to a refusal or to an entry of a table of what is read for nothing, by the gap that says so. The package is built again, and the verifier is version 3.",
+   "regression_tests": [
+    "tests/test_assurance_package_places.py::test_every_place_is_read_or_said_not_to_be",
+    "tests/test_assurance_package_places.py::test_the_table_says_nothing_that_no_change_shows",
+    "tests/test_assurance_package_places.py::test_the_guide_is_read_whole",
+    "tests/test_assurance_package.py::test_a_record_that_says_otherwise_is_refused",
+    "tests/test_assurance_package.py::test_evidence_that_disagrees_is_refused",
+    "tests/test_assurance_package.py::test_a_consistent_forgery_of_the_science_is_refused"
+   ],
+   "residual_risk": "The table holds what the verifier reads for nothing to the gaps that it names, not to what a reader takes from a gap's words. The sentences of the question and of the hypothesis are the producer's.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/verify_assurance_history.json: VA194, VA195 and VA199",
+    "tools/mutations/verify_assurance.json: VA200 to VA225"
    ]
   },
   {
@@ -10219,6 +10337,39 @@
    ]
   },
   {
+   "id": "AUD-330",
+   "title": "A package was VERIFIED on a run that its own history says was withdrawn",
+   "severity": "P1",
+   "subsystem": "the portable assurance package's standalone verifier",
+   "files": [
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "_the_work, produced"
+    },
+    {
+     "path": "tests/test_assurance_package_history.py",
+     "lines": "the withdrawn runs and checks, and the runs made again"
+    }
+   ],
+   "behavior": "A producer that withdraws a run, or a check, records it of the task, and marks what rested on it STALE by records of its own, afterwards. Until then its own tools refuse the result.",
+   "invariant": "A result stands on a run and on a check of it by another party, wherever it is relied on and at the end of the history.",
+   "mechanism": "The verifier asked whether the result had been withdrawn. Whether its run or its check had been was not asked.",
+   "reproduction": "tests/test_assurance_package_history.py::test_a_consistent_forgery_of_a_decision_is_refused, failing at c5468f9",
+   "observed": "At c5468f9 a package whose own history holds the withdrawal of the run that made its bundle was VERIFIED. 15 forged histories of this kind passed.",
+   "expected": "The package is refused.",
+   "correction": "A run that made the bundle and its field, and a check of it by another party, have to stand when the result was verified, wherever it was promoted since, and at the head of the history. It need not be the same run at each, if the bytes are the same. A run or a check that was made again is asked whose it is as the first was: the run is not the work of the party that verified the result, and the check is not the work of that party, of the one that ran the model, of the proposer or of the promoter.",
+   "regression_tests": [
+    "tests/test_assurance_package_history.py::test_a_consistent_forgery_of_a_decision_is_refused",
+    "tests/test_assurance_package_history.py::test_a_history_that_the_producer_takes_is_taken"
+   ],
+   "residual_risk": "Parties are told apart by their names here. That two names can be one person's, by what a principal directory says, is asked with AUD-272's rules, which are written again after these.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/verify_assurance_history.json: VA169 and VA177 to VA184"
+   ]
+  },
+  {
    "id": "AUD-337",
    "title": "A worker held nothing where its interpreter has no name for the lock",
    "severity": "P2",
@@ -10325,6 +10476,72 @@
     "tools/mutations/generic_consistency.json: GC16",
     "tools/mutations/supply_chain.json: SC6 and SC8",
     "tools/mutations/second_reader_rules.json: SR4 to SR6"
+   ]
+  },
+  {
+   "id": "AUD-340",
+   "title": "Three older rules could be taken away and no test would fail, once a rule of the seventy-ninth pass answered before them",
+   "severity": "P2",
+   "subsystem": "the tests",
+   "files": [
+    {
+     "path": "tests/test_scientific_authority_replay.py",
+     "lines": "a report captured after the check's verdict"
+    },
+    {
+     "path": "tests/test_scientific_invalidation.py",
+     "lines": "bytes captured after the verdict"
+    },
+    {
+     "path": "tests/governed_case.py",
+     "lines": "captured_late"
+    }
+   ],
+   "behavior": "What was judged is what had been captured by the time of the verdict. Three mutations take that rule away, from the store, from the second reader and from the withdrawal of evidence.",
+   "invariant": "A rule that is taken away is missed by a test, whatever other rule refuses the same.",
+   "mechanism": "The seventy-ninth pass made a capture count only for what the task's run had left (AUD-329). The tests of these three rules forged late bytes that no run had left, so the new rule refused them whenever they were captured.",
+   "reproduction": "mutations SA9, RX5 and SI10 at 8800033 and at c5468f9",
+   "observed": "All three SURVIVED in hosted CI at 8800033, in shards 3 and 5, and again at c5468f9.",
+   "expected": "Each of them is killed.",
+   "correction": "The late bytes are ones that the run left, by its own record: a helper appends a history anew, and moves the runner's capture of a file behind the verdict. The same history with the capture in time is the control, and both readers take it.",
+   "regression_tests": [
+    "tests/test_scientific_authority_replay.py::test_a_report_captured_after_the_verdict_counts_for_neither_reader",
+    "tests/test_scientific_invalidation.py::test_bytes_captured_after_the_verdict_carry_no_authority_either"
+   ],
+   "residual_risk": "This is the third time that a wider rule hid an older one from its test (AUD-339 was the second). The thirteen specifications that this pass touches or that share a file it changes were run whole here; the others are run by hosted CI alone, after the push.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_authority_replay.json: SA9 and RX5, as they were",
+    "tools/mutations/scientific_invalidation.json: SI10, as it was"
+   ]
+  },
+  {
+   "id": "AUD-344",
+   "title": "A test failed by chance where Python's output is unbuffered",
+   "severity": "P3",
+   "subsystem": "the tests",
+   "files": [
+    {
+     "path": "tests/test_agent_recovery.py",
+     "lines": "test_a_child_that_outlives_its_parent_does_not_hold_its_byte"
+    }
+   ],
+   "behavior": "A process that holds a byte forks a child and ends. Each writes who it is into one pipe, a line, and the test reads the two lines.",
+   "invariant": "A test fails for what it is named for.",
+   "mechanism": "`print` writes a line and its end one after the other where output is unbuffered, as it is in the container that this audit works in (PYTHONUNBUFFERED=1). The lines of the two processes ran together, and the test found none that is a number.",
+   "reproduction": "tests/test_agent_recovery.py::test_a_child_that_outlives_its_parent_does_not_hold_its_byte, called 200 times with PYTHONUNBUFFERED=1 at c5468f9",
+   "observed": "39 of the 200 failed, and none of 200 with buffered output. The gates of this pass failed on it once, at 01:46 UTC on 30 December. Hosted CI does not set the variable, and has not failed on it.",
+   "expected": "None fails.",
+   "correction": "Each line is one write, which a pipe keeps whole. 200 of 200 pass, buffered and unbuffered. The gates were stopped, and run again from the start.",
+   "regression_tests": [
+    "tests/test_agent_recovery.py::test_a_child_that_outlives_its_parent_does_not_hold_its_byte"
+   ],
+   "residual_risk": "A mutation run counts any failure as a catch, so this test may have been one's catch in this container since 17bac60. Hosted CI caught each of the 36 mutations of the specification that runs this file twice at c5468f9, none of them by this test, and they were run whole again here.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_recovery.json: run whole again, as it was"
    ]
   }
  ]

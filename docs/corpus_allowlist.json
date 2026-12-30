@@ -2,7 +2,7 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "f3ace2c572e2afcd83d6a19c20d73a848647014522973f7a6bf598fcf69d4e8c",
+  "entries_digest": "d8f8af23f77127062d115cbe7e7bf60599c39d4fbdbd2dcdea431633ff1dff4f",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
@@ -26,7 +26,7 @@
     },
     {
       "path": "HARNESS_STATUS.md",
-      "sha256": "667e8dd1a914a1711e395f1c5e70b445e05cca505e740a8c2167a28c2e0d8afa"
+      "sha256": "b8327c5510f4895c609f920862855c2f5ff50cbb52d2c5b1cab835582ed64422"
     },
     {
       "path": "HDF5_DATA_MODEL.md",
@@ -50,7 +50,7 @@
     },
     {
       "path": "REPRODUCE.md",
-      "sha256": "46f9f8d78ecf41ed7fb0f5cf711005904cded6070562d9ee89f34dd3433f9a38"
+      "sha256": "b36a1d137c885c884309ed8da4760ab56aae1562ec31a8cf01e0c78697475f15"
     },
     {
       "path": "RO_CRATE_PROFILE.md",
@@ -94,15 +94,15 @@
     },
     {
       "path": "docs/assurance/package/slab-mid-plane/README.md",
-      "sha256": "bc7984d61628117ecd592bc5801470982efc84b0513ffba1f4e607a3593be49d"
+      "sha256": "c5cdb172e42794bbd0c1e07bb53f8cf9ff76a106fac2e8c1310441653948aaee"
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "ba2b0ebb9691d315e06908507e071dab3ee99cb9225fafbf9c6709480867258a"
+      "sha256": "f0acfac76f85202110ee0bbfd5a8701d0b9f45152d2ca7d5887185a4fb09987b"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "482dce9793281ee6b52f0dbf60244c2362570e2651aeba169f8afab003c5a1bc"
+      "sha256": "447d133e4868c581655c53e15459acf012a8b5cba15ca7fba6ffb041fae7366b"
     },
     {
       "path": "docs/formal/README.md",

@@ -42,7 +42,7 @@ from agent_substrate.governed_tasks import SUBMITTER_ID  # noqa: E402
 from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 
 WS = "verification/stage10/_pytest_models_replay"
-from governed_case import CHECK, MODEL, PARAMS  # noqa: E402
+from governed_case import CHECK, MODEL, PARAMS, captured_late  # noqa: E402
 PROMOTER = "result-promoter"
 
 
@@ -245,6 +245,30 @@ def test_a_forged_admission_is_refused_by_both_readers(world, case):
     assert refused, (case, recon.unauthorized)
     assert recon.records[f["rid"]]["state"] == "UNDER_REVIEW"
     assert recon.records[f["rid"]]["admission"] is None
+
+
+@pytest.mark.parametrize("late", [True, False], ids=["late", "in time"])
+def test_a_report_captured_after_the_verdict_counts_for_neither_reader(
+        world, late):
+    """The run left the report, by its own record; the runner captured it
+    once the check had its verdict. What was judged is what had been captured
+    by then: "late-evidence" adds a report that the run had not left, which
+    is refused for that (AUD-329), whenever it is captured."""
+    run, chk = world
+    base = _copy(f"captured-{'late' if late else 'in-time'}")
+    moved = captured_late(EventLog, base / "log.jsonl", _check_task(base, chk),
+                          late=lambda rel: late)
+    assert bool(moved) is late
+    recon = _second_reader(base)
+    if not late:                                                  # control
+        assert _open(base).authority.get(run.record_id).state \
+            is State.VERIFIED
+        assert recon.records[run.record_id]["state"] == "VERIFIED"
+        return
+    with pytest.raises(StoreError, match="not admissible"):
+        _open(base)
+    assert recon.records[run.record_id]["state"] == "UNDER_REVIEW"
+    assert any(run.record_id in u for u in recon.unauthorized)
 
 
 def test_each_forgery_fails_for_its_own_reason(world):

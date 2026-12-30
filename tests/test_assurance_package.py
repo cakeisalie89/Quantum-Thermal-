@@ -25,6 +25,7 @@ origin, and the verifier says so on every run.
 from __future__ import annotations
 
 import ast
+import functools
 import hashlib
 import json
 import shutil
@@ -43,6 +44,24 @@ import assurance_package as AP  # noqa: E402
 import verify_assurance as V  # noqa: E402
 
 PACKAGE = AP.PACKAGE
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _once():
+    """Each distinct signature is checked once in this file, and each
+    distinct point solved once: both are functions of their arguments, and
+    most of the packages here differ from one another in a few records."""
+    verified, solved = V.ed25519_verify, V.exact_temperature
+
+    @functools.lru_cache(maxsize=1 << 16)
+    def solve(point, frac):
+        return solved(dict(point), frac)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(V, "ed25519_verify",
+                      functools.lru_cache(maxsize=1 << 16)(verified))
+        patch.setattr(V, "exact_temperature", lambda p, frac: solve(
+            tuple(sorted(p.items())), frac))
+        yield
 
 
 def _record(pkg: Path) -> dict:
@@ -357,6 +376,16 @@ RECORD_CASES = [
     ("a gap hidden", lambda r: r.update(not_established=[
         g for g in r["not_established"] if g["id"] != "PHYSICAL_VALIDITY"]),
      "names every gap this verifier knows of"),
+    # what a record says beside its evidence is the verifier's (AUD-314)
+    ("a name that is none", lambda r: r.update(package_id="../x"),
+     "the record names its package"),
+    ("other equations", lambda r: r["mathematical_statement"].update(
+        equations=["dT/dt = 0"]), "or this verifier in words"),
+    ("a second result", lambda r: r["results"].update(
+        T_max={"value": 332.0, "unit": "K"}), "or this verifier in words"),
+    ("a validation in passing", lambda r: r["establishment"].update(
+        EXPERIMENTALLY_VALIDATED="NOT_RUN, and confirmed since"),
+     "or this verifier in words"),
 ]
 
 
@@ -430,16 +459,38 @@ def _drop_agreed(s, name):
     rep["agreement"] = [e for e in rep["agreement"] if e[0] != name]
 
 
+def _observe(s, said):
+    """Each output the result's observation and the proof of the verdict
+    speak of, as ``said`` has it: ``(name, the bundle's quantity)`` to what
+    is said of it."""
+    outs = {o["name"]: o["quantity"] for o in _bundle(s)["outputs"]}
+    for values in (*(e["payload"]["observation"]["values"]
+                     for e in _events_of(s, "research.observation")),
+                   *(x["values"] for x in s["json"][
+                       "decision_proof_supported"]["basis"])):
+        for name in values:
+            values[name] = said(name, outs[name])
+
+
 def _reobserve(s):
-    """The observation's T_at_half resolution, everywhere it is stated, set
-    to what the rule gives for the package as it now is:
-    max(r_producer, |v_producer - v_check| + r_check) (AUD-025)."""
-    th, q = _th(s), _agreed(s)
-    r = max(th["resolution"], abs(th["value"] - q["value"]) + q["resolution"])
-    for e in _events_of(s, "research.observation"):
-        e["payload"]["observation"]["values"]["T_at_half"]["resolution"] = r
-    for x in s["json"]["decision_proof_supported"]["basis"]:
-        x["values"]["T_at_half"]["resolution"] = r
+    """The observation set to what the rule gives for the package as it now
+    is: each output's value, at max(r_producer, |v_producer - v_check| +
+    r_check) (AUD-025)."""
+    def said(name, q):
+        a = _agreed(s, name)
+        return {"value": q["value"], "unit": q["unit"], "resolution": max(
+            q["resolution"], abs(q["value"] - a["value"]) + a["resolution"])}
+    _observe(s, said)
+
+
+def _in_both(find, key, value):
+    """``key`` set where ``find`` looks, and in both places that the run's
+    identity is kept."""
+    def edit(s):
+        for doc in (find(s), s["json"]["run_identity"],
+                    _bundle(s)["provenance"]["run_identity"]):
+            doc[key] = value
+    return edit
 
 
 EVIDENCE_CASES = [
@@ -504,6 +555,65 @@ EVIDENCE_CASES = [
     ("agreement error no float holds", lambda s: _agreed(s).update(
         resolution=10 ** 400),
      "the check states its agreement, if it states one"),
+    # the bundle, the run's identity and the report, whole (AUD-314)
+    ("an output more", lambda s: _bundle(s)["outputs"].append({
+        **_first(_bundle(s)["outputs"], "T_at_half"), "name": "T_max"}),
+     "each output this verifier knows, once, and no other"),
+    ("an output twice", lambda s: _bundle(s)["outputs"].append(
+        _first(_bundle(s)["outputs"], "energy_in")),
+     "each output this verifier knows, once, and no other"),
+    ("an output that failed", lambda s: _first(
+        _bundle(s)["outputs"], "energy_out").update(reason="no number"),
+     "each output this verifier knows, once, and no other"),
+    ("another grid", lambda s: _bundle(s)["convergence"].update(n_cells=81),
+     "computed on the grid its parameters name"),
+    ("a run that drew", _in_both(lambda s: _bundle(s), "seeds", [7]),
+     "and drew nothing at random"),
+    ("another environment", lambda s: _bundle(s)["provenance"][
+        "environment"].update(python="4.0"),
+     "the bundle's environment is the one its digest names"),
+    ("a run on another's evidence", _in_both(
+        lambda s: _bundle(s)["provenance"]["run_identity"],
+        "upstream_evidence", ["0" * 64]), "of a run that rested on no other"),
+    ("another check", lambda s: (
+        s["json"]["verification_report"].update(check_id="a.b"),
+        s["record"]["independent_checks"][0].update(check_id="a.b")),
+     "the check is the one this verifier knows"),
+    ("a check of another model", lambda s: s["json"][
+        "verification_report"].update(subject_model="x@1"),
+     "the check is the one this verifier knows"),
+    ("an uncertainty assessed", lambda s: _first(
+        _bundle(s)["outputs"], "T_at_L")["quantity"].update(
+            uncertainty_class="MEASUREMENT"),
+     "no quantity claims an uncertainty"),
+    ("a bundle with something more", lambda s: _bundle(s).update(
+        validated_by="a laboratory"), "have the parts this verifier knows"),
+    ("a bundle with a word that is none", lambda s: _bundle(s)[
+        "convergence"].update(estimate={"error_K": 0.0}),
+     "have the parts this verifier knows"),
+    ("a bundle without a word", lambda s: _bundle(s).pop("warnings"),
+     "have the parts this verifier knows"),
+    ("a temperature that is exact", lambda s: _first(
+        _bundle(s)["outputs"], "T_at_L")["quantity"].update(exact=True),
+     "have the parts this verifier knows"),
+    ("a zero that is resolved", lambda s: _first(
+        _bundle(s)["outputs"], "energy_relative_residual")[
+            "quantity"].update(zero_state="RESOLVED"),
+     "have the parts this verifier knows"),
+    ("an invariant that did not hold", lambda s: _bundle(s)["invariants"][
+        1].update(holds=False), "have the parts this verifier knows"),
+    ("a field in another format", lambda s: _bundle(s)["artifacts"][
+        0].update(media_type="image/png"),
+     "have the parts this verifier knows"),
+    ("a report with something more", lambda s: s["json"][
+        "verification_report"].update(confirmed_by="a laboratory"),
+     "have the parts this verifier knows"),
+    ("a check by no code", lambda s: s["json"]["verification_report"].update(
+        verifier_implementation_digest="by hand"),
+     "have the parts this verifier knows"),
+    ("a bound that is measured", lambda s: s["json"]["verification_report"][
+        "threshold"].update(exact=False),
+     "have the parts this verifier knows"),
 ]
 
 
@@ -588,7 +698,7 @@ def test_a_record_that_miscounts_the_history_is_refused(tmp_path):
     _assert_refused(V.verify(pkg), "HISTORY", "counts the history's records")
 
 
-# ------------------------------------------------------- DECISION
+# ------------------------------------- what the forgeries below are made of
 
 def _events_of(s, action, target=None):
     return [e for e in s["events"] if e["action"] == action
@@ -603,15 +713,17 @@ def _append(s, action, target, actor, payload):
     """A record appended at the head, as a later process would: the forger
     re-chains it, and the record's head follows."""
     last = s["events"][-1]
-    e = {"seq": last["seq"] + 1, "event_id": "f" * 32,
-         "wall_time": last["wall_time"] + 1.0, "actor": actor,
-         "action": action, "target": target, "payload": payload,
-         "prev_hash": last["hash"], "hash": "e" * 64,
-         "canonical_form_version": 1}
-    s["events"].append(e)
-    s["original"]["hashes"].append("e" * 64)
+    seq = last["seq"] + 1
+    held = V.sha(f"the hash of the record appended at {seq}".encode())
+    s["events"].append({
+        "seq": seq, "event_id": "f" * 32,
+        "wall_time": last["wall_time"] + 1.0, "actor": actor,
+        "action": action, "target": target, "payload": payload,
+        "prev_hash": last["hash"], "hash": held,
+        "canonical_form_version": 1})
+    s["original"]["hashes"].append(held)
     s["record"]["history"].update(events=len(s["events"]),
-                                  head={"seq": e["seq"], "hash": "e" * 64})
+                                  head={"seq": seq, "hash": held})
 
 
 def _self_verified(s):
@@ -623,88 +735,14 @@ def _self_verified(s):
     p["separation_of_duties"].update(decider=rr["proposer"], distinct=False)
 
 
-def _withdrawn(s):
-    rid = s["record"]["authorization"]["result_record"]["record_id"]
-    _append(s, "record.transition", rid, "model-result-reviewer",
-            {"dst": "STALE", "record_id": rid, "role": "VERIFIER",
-             "src": "VERIFIED", "evidence": {}})
-
-
-def _retracted(s):
-    _append(s, "research.status", "h1", "research-controller",
-            {"basis": [], "reason": "retracted", "status": "INCONCLUSIVE",
-             "target_id": "h1"})
-
-
-def _moved_point(s):
-    obj = _events_of(s, "research.objective")[0]
-    obj["payload"]["objective"]["question"]["parameters"]["q_W_m3"] = 2e7
-
-
-def _other_question(s):
-    s["record"]["question"]["statement"] = "a question nobody asked"
-
-
-def _other_prediction(s):
-    hyp = _events_of(s, "research.hypothesis", "h1")[0]
-    hyp["payload"]["hypothesis"]["proposed_by"] = "someone else"
-
-
-def _other_hypothesis(s):
-    obj = _events_of(s, "research.objective")[0]
-    obj["payload"]["objective"]["question"]["prediction"]["value"] = 999.0
-
-
-def _other_bundle(s):
-    rid = s["record"]["authorization"]["result_record"]["record_id"]
-    create = _events_of(s, "record.create", rid)[0]
-    create["payload"]["evidence"]["result_bundle"] = "0" * 64
-
-
-def _uncaptured(s):
-    for e in _events_of(s, "task.evidence"):
-        e["payload"]["artifacts"] = {}
-
-
-def _other_role(s):
-    d = _decision(s, "verified")
-    s["events"][d["seq"]]["payload"]["role"] = "PROMOTER"
-
-
-def _other_observation(s):
-    for e in _events_of(s, "research.observation"):
-        e["payload"]["observation"]["values"]["T_at_half"][
-            "resolution"] = 1.0
-
-
-def _proof_of_another(s):
-    s["json"]["decision_proof_verified"]["decision"]["seq"] -= 1
-
-
-def _proof_cites_other(s):
-    s["json"]["decision_proof_verified"]["record"]["evidence"].pop(
-        "run_identity")
-
-
-def _proof_unverified(s):
-    for x in s["json"]["decision_proof_supported"]["basis"]:
-        x["record_state"] = "PROPOSED"
-
-
-def _unreported(s):
-    s["record"]["authorization"]["decisions"].pop()
-
-
-def _nowhere(s):
-    s["record"]["question"]["registered_seq"] = 10 ** 6
-
-
 def _grant(s, principal, role, scope):
     """A grant added to the registry the history declares: the forger
     re-declares it at genesis and signs every record again."""
+    name = f"g-added-{principal}-{role}-{scope}".lower()
     s["role_registry"]["grants"] = sorted(
-        s["role_registry"]["grants"] + [{
-            "grant_id": f"g-added-{principal}-{role}".lower(),
+        [g for g in s["role_registry"]["grants"] if g["grant_id"] != name]
+        + [{
+            "grant_id": name,
             "principal": principal, "role": role, "scope": [scope],
             "valid_from_seq": 0, "valid_until_seq": None,
             "revoked_at_seq": None, "revocation_reason": None,
@@ -714,119 +752,6 @@ def _grant(s, principal, role, scope):
 def _grant_of(s, principal, role):
     return next(g for g in s["role_registry"]["grants"]
                 if g["principal"] == principal and g["role"] == role)
-
-
-def _self_verified_granted(s):
-    """The proposer granted VERIFIER over the result's kind: every act
-    authorized, so separation of duties alone refuses it."""
-    rr = s["record"]["authorization"]["result_record"]
-    _grant(s, rr["proposer"], "VERIFIER", f"kind:{rr['kind']}")
-    _self_verified(s)
-
-
-def _other_role_granted(s):
-    """The reviewer granted PROMOTER too: the act is authorized, and the
-    record's account of it is what disagrees."""
-    d = _decision(s, "verified")
-    rr = s["record"]["authorization"]["result_record"]
-    _grant(s, d["actor"], "PROMOTER", f"kind:{rr['kind']}")
-    _other_role(s)
-
-
-def _misreported(s):
-    _decision(s, "supported")["actor"] = "owner"
-
-
-def _admitted_under(policy):
-    def edit(s):
-        d = _decision(s, "verified")
-        s["events"][d["seq"]]["payload"]["admission_policy"] = policy
-    return edit
-
-
-def _agreement_stripped(s):
-    """The report's agreement removed, its admission still /2: what the
-    store refuses to admit, here past the store."""
-    s["json"]["verification_report"].pop("agreement")
-
-
-def _as_precise_as_the_producer(s):
-    """AUD-025 itself: the observation keeps the producer's resolution,
-    which the check's agreement does not support."""
-    th = _th(s)
-    for e in _events_of(s, "research.observation"):
-        e["payload"]["observation"]["values"]["T_at_half"][
-            "resolution"] = th["resolution"]
-    for x in s["json"]["decision_proof_supported"]["basis"]:
-        x["values"]["T_at_half"]["resolution"] = th["resolution"]
-
-
-DECISION_CASES = [
-    ("self-verified", _self_verified_granted,
-     "not the one that proposed it"),
-    ("withdrawn", _withdrawn, "the result still stands"),
-    ("retracted", _retracted, "the verdict still stands"),
-    ("moved point", _moved_point, "answered the point the question asked"),
-    ("other question", _other_question, "the one the owner registered"),
-    ("other proposer", _other_prediction,
-     "the hypothesis is in the history once"),
-    ("other hypothesis", _other_hypothesis,
-     "the hypothesis predicts what the question asked"),
-    ("other bundle", _other_bundle, "the result was proposed as the record"),
-    ("uncaptured", _uncaptured, "a governed task captured"),
-    ("other role", _other_role_granted,
-     "the verification is in the history as"),
-    ("other observation", _other_observation,
-     "rests on an observation of this result"),
-    ("proof of another", _proof_of_another,
-     "proof of the verified decision is about this history"),
-    ("proof cites other", _proof_cites_other,
-     "cites this package's evidence and two parties"),
-    ("proof unverified", _proof_unverified,
-     "the proof of the verdict rests on this result"),
-    ("unreported", _unreported, "reports the result's verification"),
-    ("nowhere", _nowhere, "every position the record names"),
-    ("misreported", _misreported, "the verdict is in the history as"),
-    ("admitted under the older policy", _admitted_under(
-        "scientific_result.admission/1"),
-     "decided under an admission policy this verifier reads"),
-    ("admitted under no policy it reads", _admitted_under(
-        "scientific_result.admission/3"),
-     "decided under an admission policy this verifier reads"),
-    ("agreement stripped", _agreement_stripped,
-     "decided under an admission policy this verifier reads"),
-    ("as precise as the producer", _as_precise_as_the_producer,
-     "no more precise than its check's agreement supports"),
-    ("admitted under no policy it reads, stating none", lambda s: (
-        _admitted_under("scientific_result.admission/3")(s),
-        _agreement_stripped(s)),
-     "decided under an admission policy this verifier reads"),
-]
-
-
-@pytest.mark.parametrize("name, edit, check", DECISION_CASES,
-                         ids=[c[0] for c in DECISION_CASES])
-def test_a_consistent_forgery_of_a_decision_is_refused(tmp_path, name, edit,
-                                                       check):
-    _assert_refused(V.verify(_forged(tmp_path, edit)), "DECISION", check)
-
-
-def _as_admission_1(s):
-    """The package as it was before AUD-025: no agreement, the verification
-    decided under admission/1, the observation at the producer's
-    resolution."""
-    _agreement_stripped(s)
-    _admitted_under("scientific_result.admission/1")(s)
-    _as_precise_as_the_producer(s)
-
-
-def test_a_package_decided_under_admission_1_still_verifies(tmp_path):
-    """Migration, not reinterpretation: a package whose result was admitted
-    before the agreement -- every statement as admission/1 made it -- still
-    verifies at every level; only a digest obtained independently tells it
-    from the committed one."""
-    report = V.verify(_forged(tmp_path, _as_admission_1))
-    assert report["verdict"] == "VERIFIED", report["levels"]
 
 
 def test_what_a_level_did_not_expect_fails_that_level(tmp_path):
@@ -926,6 +851,7 @@ def _check_elsewhere_at_the_boundary(s):
     about T_at_half, so only a recheck of every value the check states can
     refuse it."""
     _agreed(s, "T_at_0")["value"] += 1e-3
+    _reobserve(s)
 
 
 def _check_elsewhere(s):
@@ -938,6 +864,7 @@ def _check_elsewhere(s):
 
 def _cooler_edge(s):
     _first(_bundle(s)["outputs"], "T_at_L")["quantity"]["value"] -= 0.01
+    _reobserve(s)
 
 
 def _hot_cell(s):
@@ -1024,6 +951,18 @@ def _threshold(value):
     return edit
 
 
+def _threshold_between(s):
+    """A threshold above all that the observation, by its resolution, leaves
+    open, and within what the model was measured to be off by."""
+    seen = _events_of(s, "research.observation")[-1]["payload"][
+        "observation"]["values"]["T_at_half"]
+    exact = V.exact_temperature(_bundle(s)["parameters"], 0.5)
+    most = seen["value"] + seen["resolution"]
+    off = exact + abs(exact - seen["value"])
+    assert most < off, "the observation leaves it open too"
+    _threshold((most + off) / 2)(s)
+
+
 def _quantity(s):
     for p in (_events_of(s, "research.objective")[0]["payload"][
             "objective"]["question"]["prediction"],
@@ -1037,6 +976,23 @@ def _quantity(s):
 
 def _samples(s):
     _budget(s)["propagation"]["monte_carlo"]["samples"] = 20_001
+
+
+def _heat(**more):
+    """The heat balance with ``more`` in one of its terms, and its residual
+    computed again: what the terms say agrees, and is not so."""
+    def edit(s):
+        q = {o["name"]: o["quantity"] for o in _bundle(s)["outputs"]}
+        for name, d in more.items():
+            q[name]["value"] += d
+        into, out, held = (q[k]["value"] for k in (
+            "energy_in", "energy_out", "stored_energy_change"))
+        off = (into - out - held) / max(abs(into), abs(held), 1e-300)
+        resid = q["energy_relative_residual"]
+        resid.update(value=off, zero_state="BELOW_RESOLUTION"
+                     if abs(off) <= resid["resolution"] else "RESOLVED")
+        _bundle(s)["invariants"][1]["measured"]["value"] = abs(off)
+    return edit
 
 
 RECHECK_CASES = [
@@ -1069,9 +1025,7 @@ RECHECK_CASES = [
     ("numbered gap", _numbered_gap, "carries a number exactly when"),
     ("measurement for a measurement", _measurement_replaces_measurement,
      "replaces only an estimate"),
-    ("threshold below", _threshold(300.0),
-     "the recorded verdict is the one the exact solution gives"),
-    ("threshold at", _threshold(331.0184),
+    ("threshold nearer than the exact solution tells", _threshold_between,
      "the recorded verdict is the one the exact solution gives"),
     ("quantity", _quantity, "a temperature this verifier computes"),
     ("samples", _samples, "the propagation is one this verifier can repeat"),
@@ -1079,6 +1033,56 @@ RECHECK_CASES = [
      "the propagation is one this verifier can repeat"),
     ("spread a boolean", _spread_set(True),
      "the propagation is one this verifier can repeat"),
+    # the check's own measurement, the balance and the budget (AUD-314)
+    ("a check that measured less", lambda s: s["json"][
+        "verification_report"]["measured"].update(value=0.1),
+     "the check measured what the agreement it states gives"),
+    ("a check with a looser bound", lambda s: s["json"][
+        "verification_report"]["threshold"].update(value=2.0),
+     "on a bound of one"),
+    # of the first two, each balances: the heat that came in, or that stayed,
+    # is what is not so
+    ("more heat put in", _heat(energy_in=1.0, energy_out=1.0),
+     "the model's heat balance"),
+    ("more heat held", _heat(stored_energy_change=1.0, energy_out=-1.0),
+     "the model's heat balance"),
+    ("heat that is nowhere", _heat(energy_out=1.0),
+     "the model's heat balance"),
+    ("a balance said to close", lambda s: _first(
+        _bundle(s)["outputs"], "energy_relative_residual")[
+            "quantity"].update(value=0.0), "the model's heat balance"),
+    ("heat in another unit", lambda s: _first(
+        _bundle(s)["outputs"], "energy_in")["quantity"].update(
+            unit="kJ m^-2"), "each of its terms is in its unit"),
+    ("heat without its rounding", lambda s: _first(
+        _bundle(s)["outputs"], "energy_out")["quantity"].update(
+            resolution=1e-12), "to the rounding of its sums"),
+    ("an invariant less", lambda s: _bundle(s)["invariants"].pop(),
+     "the model's invariants are the three"),
+    ("an invariant measured otherwise", lambda s: _bundle(s)["invariants"][
+        1]["measured"].update(value=1e-10),
+     "the model's invariants are the three"),
+    ("an invariant with a looser bound", lambda s: _bundle(s)["invariants"][
+        1]["threshold"].update(value=1e-3),
+     "the model's invariants are the three"),
+    ("a dependence that is not there", lambda s: _budget(s)["propagation"][
+        "linear"]["rows"][0].update(coefficient=0.0),
+     "the answer's dependence on each input"),
+    ("another standard error", _stat("monte_carlo", "std_standard_error",
+                                     1e-11), "what its own numbers give"),
+    ("a contribution on another basis", lambda s: next(
+        c for c in _budget(s)["budget"]["contributions"]
+        if c["name"] == "series_reference").update(basis="MEASURED"),
+     "what its own numbers give"),
+    ("a count that is no whole number", lambda s: _budget(s)["propagation"][
+        "linear"].update(evaluations=float(_budget(s)["propagation"][
+            "linear"]["evaluations"])), "what its own numbers give"),
+    ("a budget with something more", lambda s: _budget(s).update(
+        approved_by="a laboratory"), "what its own numbers give"),
+    ("a budget without a word", lambda s: _budget(s)["budget"]["total"].pop(
+        "combination"), "what its own numbers give"),
+    ("a budget of an observation", lambda s: _budget(s).update(
+        status="OBSERVED"), "what its own numbers give"),
 ]
 
 
@@ -1087,6 +1091,35 @@ RECHECK_CASES = [
 def test_a_consistent_forgery_of_the_science_is_refused(tmp_path, name, edit,
                                                         check):
     _assert_refused(V.verify(_forged(tmp_path, edit)), "RECHECK", check)
+
+
+@pytest.mark.parametrize("below, holds", [(0.0, True), (1e-6, False)])
+def test_an_invariant_that_is_measured_is_also_held_to_its_bound(below,
+                                                                 holds):
+    """A slab that begins at the temperature around it and is given no heat
+    stays there. One cell of it is a little below: nearer to the solution
+    than the model's own error, stated as it is measured, and called held."""
+    p = {"q_W_m3": 0.0, "L_m": 0.1, "t_end_s": 1.0, "rho_c_J_m3_K": 1e6,
+         "T0_K": 300.0, "T_inf_K": 300.0, "n_cells": 4, "n_steps": 4}
+    ts = (300.0,) * 3 + (300.0 - below,)
+    lost = p["rho_c_J_m3_K"] * p["L_m"] / 4 * sum(t - 300.0 for t in ts)
+    bound = 4 * 8 * V._EPS * max(abs(lost), 1e-300)
+    outs = {name: {"value": value, "unit": unit, "resolution":
+                   V.BALANCE if unit == "1" else bound}
+            for (name, unit), value in zip(V.ENERGIES.items(),
+                                           (0.0, -lost, lost, 0.0))}
+    told = [("finite", 0.0, "1", 0.0), ("energy_balance", 0.0, "1",
+                                        V.BALANCE),
+            ("minimum_principle", 300.0 - ts[-1], "K",
+             64 * V._EPS * 300.0)]
+    said = {}
+    V._balance({"bundle": {"parameters": p, "invariants": [
+        {"invariant_id": name, "holds": True,
+         "measured": {"value": was, "unit": unit},
+         "threshold": {"value": most, "unit": unit}}
+        for name, was, unit, most in told]}},
+        lambda check, ok, detail: said.update({check: ok}), outs, ts)
+    assert list(said.values()) == [True, True, holds]
 
 
 def test_inputs_outside_the_equations_are_refused(tmp_path):
@@ -1098,8 +1131,9 @@ def test_inputs_outside_the_equations_are_refused(tmp_path):
             p["h_W_m2_K"] = -50.0
         _bundle(s)["parameter_digest"] = V.sha(V.canonical(
             _bundle(s)["parameters"]))
-        s["json"]["run_identity"]["parameter_digest"] = \
-            _bundle(s)["parameter_digest"]
+        for ident in (s["json"]["run_identity"],
+                      _bundle(s)["provenance"]["run_identity"]):
+            ident["parameter_digest"] = _bundle(s)["parameter_digest"]
         s["record"]["inputs"]["h_W_m2_K"]["value"] = -50.0
         for e in _events_of(s, "research.observation"):
             e["payload"]["observation"]["parameter_digest"] = \

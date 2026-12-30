@@ -15628,3 +15628,139 @@ once the check that made it was withdrawn.
 - Whether the report that a verification brings is of the evidence the record
   cites is asked for the kinds of record that have rules of admission, and of
   no other.
+
+### Stage 5, eighty-first pass: the verifier that reads a package alone, and three rules no test asked for (AUD-308, AUD-313, AUD-314, AUD-330, AUD-340 and AUD-344)
+
+The fourth part of the findings that were lost and are written again: four P1,
+all of tools/verify_assurance.py, under the numbers they had. It is the file
+that somebody who trusts nothing here copies out and runs, with a package and
+Python's standard library. Two more, a P2 and a P3, are of the tests: hosted
+CI found the one, and this pass's own gates the other. What is said here of
+the code before was measured again at c5468f9.
+
+**Hosted CI.** At 8800033, the seventy-ninth pass's commit, all 44 check runs
+had ended by 20:56 UTC on 29 December, 34 passed and ten failed, and Gate I is
+not met there. The ten are mutation shards 3, 4, 5 and 7 in both runs, and the
+job that sums the shards up. Nine mutations survived: GC16, SC6, SC8 and SR4
+to SR6, which the eightieth pass killed (AUD-339), and SA9, RX5 and SI10. At
+c5468f9, the eightieth's, all 44 had ended by 22:33 UTC, 38 passed and six
+failed, for the same SA9, RX5 and SI10 in shards 3 and 5. So Gate I is not met
+there either. The tests that kill the three are in this pass (AUD-340). No job
+was run again.
+
+**AUD-308, fixed (P1).** The verifier took a result for VERIFIED by where its
+last move led. It did not ask whether the move could be made. A result that
+had gone STALE and was moved back to VERIFIED, by a record that the producer's
+own store refuses, was passed. Each move is held to the lifecycle now: the
+state it is made from, the role, who may not make it, and the evidence it is
+decided on. A result that was withdrawn since the verification that the
+package reports does not stand, whatever came after.
+
+**AUD-313, fixed (P1).** Of everything that a package cites the verifier found
+one record, by the place that the package gives, and did not ask what else the
+history says of it. It passed a verdict on an observation withdrawn before it,
+a question registered after its answer, the bundle of a run that had failed,
+and one that only its own worker had captured: it was enough that some record
+named the digest. What the producer's ledgers make of each is restated in the
+verifier now, over the whole history.
+
+**AUD-314, fixed (P1).** A package states much more than a verdict, and the
+verifier compared what somebody had thought of. A hypothesis in other words
+passed, and a second result beside the one that is checked, and a validation
+that was "NOT_RUN, and confirmed since". The record is compared whole now,
+with what the evidence, the history and the verifier's own words give in its
+place. So are the guide and the producer's two proofs. What nothing in the
+package bears out is in the list of what the verifier does not establish,
+where two entries are new. A test changes every value of the package, one at a
+time, renames every digest that the change touches, and holds each to a
+refusal or to an entry of that list.
+
+**AUD-330, fixed (P1).** A package was passed on a run that its own history
+says was withdrawn, for as long as nobody had marked the result STALE. A run
+and a check of it by another party have to stand now where the result was
+verified, where it was promoted, and at the head of the history.
+
+**AUD-340, fixed (P2).** What was judged is what had been captured by the time
+of the verdict. Three mutations take that rule away, and no test missed it
+once the seventy-ninth pass had made a capture count only for what the run had
+left: the late bytes that the tests forged were bytes that no run had left,
+and were refused for that. They are ones that the run left now. A helper
+appends a history anew and moves the runner's capture of a file behind the
+verdict, and the same history with the capture in time is taken by both
+readers.
+
+**AUD-344, fixed (P3).** A test failed by chance where Python's output is
+unbuffered, as it is in the container that this audit works in. Two processes
+wrote a line each into one pipe. `print` writes a line in two parts there, and
+the lines ran together. The gates of this pass failed on it once, at 01:46 UTC
+on 30 December, and were stopped, and run again from the start. Called 200
+times, the test failed 39 times as it stood at c5468f9, and not once since
+each line is one write. With buffered output neither fails, and hosted CI,
+which buffers, has not failed on it. A mutation run counts any failure as a
+catch: of the 36 mutations of the specification that runs this test, hosted CI
+caught each twice at c5468f9, and none by this test.
+
+**What the rules were compared with.** They were read against the producer's
+own, record by record, once more after the notes had been followed. That
+showed what the notes did not have, and it is asked now: a second verification
+brings a report of its own; the policies that a promotion names were published
+by whom they name and have not run out; an observation gives the verdict by
+its own value and resolution; and a question, a hypothesis and an observation
+do not share a name. A test holds each table that the verifier restates to the
+producer's table, and histories that the producer takes are cases of their
+own: the verifier takes each of them.
+
+**Before the tests.** The six test files that this pass changes for the first
+five, as it ends with them, were run on the code as it stood at c5468f9, on 30
+December from 00:47 to 01:18 UTC. Of 141 forged histories the verifier passed
+105, and refused ten for something else than what is wrong in them: 20 of the
+105 are AUD-308's, 65 are AUD-313's, 15 are AUD-330's and five AUD-314's. Of
+the packages forged in what they say of the science it passed 41 more, and one
+whose guide had a sentence more (AUD-314). A forger changed the package in
+4,378 places, one at a time: the verifier passed 1,411 for which its list of
+what is not established has no entry, not even as this pass extends it. Of
+those 622 are in the result bundle, 247 in the history of the run, and none in
+the two registries. Four more tests ask for a name which this pass adds, and
+say nothing of the code before; for the places, the tool that builds the
+package was lent the one helper that the test asks of it. The tests of AUD-340
+pass on that code, for the rules that they hold were there: what they show is
+in the mutations.
+
+**Mutations.** The two specifications of the verifier and the two that AUD-340
+is about were run whole here, 325 mutations. Eleven survived. For most of them
+the forged case had a second thing wrong with it, which another rule refused,
+and the others had no case at all: heat put in or held otherwise with a
+balance that closes, a number of the budget a tenth off, a history that was
+admitted before AUD-025's agreement, and a move, a capture or a tool that only
+one rule asks about. The cases were corrected, or written. The specification
+of the history was run whole again then, with the five entries of the other
+that ask about heat and the budget, 125 mutations, and after that the eight
+other specifications that share a changed file, whole, with SA9, RX5 and SI10,
+110 mutations. The specification that runs AUD-344's test was run whole on the
+repaired test, 36 mutations. Each is killed.
+
+**Where the cases are.** The forged histories have a test file and a mutation
+specification of their own, tests/test_assurance_package_history.py and
+tools/mutations/verify_assurance_history.json, taken out of
+tests/test_assurance_package.py and tools/mutations/verify_assurance.json. A
+mutation of a history's rule is run against the cases of a history alone. The
+two specifications are placed in hosted CI's shards by the seconds that they
+took here.
+
+**The package was built again.** Its record says what the verifier's own words
+say, its guide is the verifier's, and the verifier is version 3. The numbers
+in it are the ones it had.
+
+**What is not established.**
+
+- Fifty-four of the sixty-eight are not in this commit under their numbers.
+  None of them is P1. One of them, AUD-315, is AUD-338 of the seventy-ninth
+  pass.
+- Parties are told apart by name. That two names may be one person's, by what
+  a principal directory in the history says, is asked with the rules of
+  AUD-277 and AUD-331, which are written again next.
+- The verifier restates the rules for the records that a package rests on.
+  Every other record of the history is chained and signed and is not
+  interpreted, which it says on every run (HISTORY_SEMANTICS).
+- That the rules are the producer's is held by tables compared with tables and
+  by cases, not by a proof.

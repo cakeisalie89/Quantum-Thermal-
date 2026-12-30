@@ -44,7 +44,9 @@ from agent_substrate.governed_tasks import SUBMITTER_ID  # noqa: E402
 from agent_substrate.tasks import TaskState, TaskTransitionError  # noqa: E402
 
 WS = "verification/stage10/_pytest_invalidation"
-from governed_case import CHECK, MODEL, OTHER, PARAMS  # noqa: E402
+from governed_case import (  # noqa: E402
+    CHECK, MODEL, OTHER, PARAMS, captured_late,
+)
 PROMOTER = "result-promoter"
 
 
@@ -229,6 +231,22 @@ def test_bytes_attached_to_a_task_after_its_verdict_carry_no_authority(world):
     assert _replayed(base, a.record_id, refused=[
         f"seq {late_seq}: {chk.governed.task_id} capture recorded by "
         "'system' while VERIFIED"]) == {a.record_id: State.VERIFIED}
+
+
+def test_bytes_captured_after_the_verdict_carry_no_authority_either(world):
+    """The run left this file, by its own record, and the runner captured it
+    once the task had its verdict. The bytes in the test above are refused
+    for another reason besides, which is that no run left them."""
+    (a, _) = world["a"]
+    (field,) = [r for r in a.governed.artifacts
+                if not r.endswith("bundle.json")]
+    base = _copy("captured-late")
+    assert captured_late(EventLog, base / "log.jsonl", a.governed.task_id,
+                         late=lambda rel: rel == field, at_head=True) == 1
+    with pytest.raises(ModelRunRefused, match="no authority here"):
+        _open(base).withdraw_evidence(a.governed.artifacts[field],
+                                      reason="r")
+    assert _open(base).authority.get(a.record_id).state is State.VERIFIED
 
 
 # ---- how far it reaches ----------------------------------------------------

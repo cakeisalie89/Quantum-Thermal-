@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import functools
 import json
 import os
 import shutil
@@ -75,121 +76,6 @@ _INDENT = 1
 
 def _dump(obj) -> bytes:
     return (json.dumps(obj, indent=_INDENT, sort_keys=True) + "\n").encode()
-
-
-# ------------------------------------------------------------- the record
-
-EQUATIONS = (
-    "rho_c dT/dt = k d2T/dx2 + q, for 0 < x < L and t > 0",
-    "dT/dx = 0 at x = 0: the face is insulated (the slab's symmetry plane)",
-    "-k dT/dx = h (T - T_inf) at x = L: convection to the surroundings",
-    "T = T0 at t = 0, everywhere")
-EXACT = ("T = T_s(x) + sum_n c_n exp(-k t z_n^2 / (rho_c L^2)) cos(z_n x / L),"
-         " T_s = T_inf + q L / h + q (L^2 - x^2) / (2 k),"
-         " z_n tan z_n = h L / k,"
-         " c_n the projection of T0 - T_s on cos(z_n x / L)")
-ASSUMPTIONS = (
-    "conduction in one dimension, with k and rho_c constant",
-    "a uniform volumetric source q",
-    "an insulated face at x = 0 and convection with a constant h at x = L, "
-    "with no radiation",
-    "a uniform initial temperature T0",
-    "the inputs are exact at the documented point; the budget's parametric "
-    "part is conditional on declared, illustrative spreads")
-TRUST_ROOTS = (
-    "the verifier, tools/verify_assurance.py, obtained independently of this "
-    "package, from the repository at a commit you trust; this package does "
-    "not carry it",
-    "a Python 3 interpreter and its standard library",
-    "for the package's origin: the sha256 of SHA256SUMS, obtained from a "
-    "channel independent of the package, such as the repository's history "
-    "at a commit you trust; the package is not signed, because signing needs "
-    "an identity only the owner can provision",
-    "for the history: a head (seq and hash) from a witness independent of "
-    "the producer; none is offered here",
-    "for authority: the key and role registries the history's first "
-    "record declares, which the package carries and the verifier holds "
-    "every record and every governed act to. Their keys are TEST "
-    "identities, whose secrets anyone can derive from their names; a "
-    "production registry is an owner decision")
-
-
-def _reproduction() -> list:
-    return [
-        "1. Obtain the package: the directory docs/assurance/package/"
-        f"{PACKAGE_ID} of the repository at a commit you trust, and "
-        "tools/verify_assurance.py from that commit or another you trust.",
-        "2. Verify its integrity and origin: python3 -I verify_assurance.py "
-        "PACKAGE --expect-package-digest DIGEST, with DIGEST the sha256 of "
-        "SHA256SUMS as your trusted channel gives it.",
-        "3. Identify its dependencies: verifying needs only Python 3 and its "
-        "standard library. Re-running the model needs the repository at a "
-        "commit whose model closure digests to the record's "
-        "implementation_digest, with its locked environment (uv sync).",
-        "4. Run the independent check: the verifier's RECHECK level solves "
-        "the stated equations in closed form and reports what it measured.",
-        "5. Inspect the assumptions: the record's mathematical_statement and "
-        "assumptions, the budget's contributions and the check's limitations "
-        "(evidence files named in the record).",
-        "6. Confirm the authority decision: the verifier's DECISION level; "
-        "with the repository, python tools/assurance_package.py --check also "
-        "re-runs the model at the recorded inputs.",
-        "7. Corrupt an artifact and observe the refusal: change one byte of "
-        "any file of a copy and run the verifier again; it refuses at "
-        "INTEGRITY and names the file.",
-    ]
-
-
-def _readme() -> bytes:
-    """The guide. It cites no digest: the record holds them, and a guide
-    that restated one could disagree with it."""
-    steps = "\n".join(_reproduction())
-    gaps = "\n".join(f"- {k}: {v}" for k, v in V.NOT_ESTABLISHED)
-    roots = "\n".join(f"- {r}" for r in TRUST_ROOTS)
-    return f"""# Assurance package: the slab's mid-plane temperature
-
-A portable package of evidence for one answer: whether the transient slab's
-temperature at x = L/2 stays below 1000 K at the documented point. It is
-evidence and authorizes nothing (NON_AUTHORITATIVE), and it is a statement
-about a model (MODEL_ONLY): no temperature of a real slab was observed.
-
-The record is `assurance_record.json`. The run's event log is
-`history/log.jsonl`. Each piece of evidence is `evidence/<sha256>`, named by
-its own digest, and the record says which is which. `SHA256SUMS` lists
-every other file.
-
-## Checking it
-
-    python3 -I verify_assurance.py PATH/TO/THIS/DIRECTORY \\
-        [--expect-package-digest SHA256] [--expect-head SEQ:SHA256]
-
-The verifier imports the Python standard library and nothing else. Obtain
-it independently of this package: a package cannot vouch for its own
-checker. It reports seven levels (INTEGRITY, CONSISTENCY, HISTORY,
-AUTHENTICATION, AUTHORIZATION, DECISION, RECHECK) and exits 0 only when every
-one holds and every expectation you supplied matched. At AUTHENTICATION and
-AUTHORIZATION it holds every record of the history to a key, and every act
-the role registry governs to a grant, under the two registries the
-history's first record declares and this package carries. At RECHECK it
-solves the slab equations itself, in closed form, and holds the package's
-numbers to its own.
-
-## What you must trust
-
-{roots}
-
-## What no offline check establishes
-
-The verifier lists these on every run. Without the two expectations, a
-package anyone assembled consistently passes every level: consistency is
-not origin.
-
-{gaps}
-
-## Reproducing it
-
-{steps}
-""".encode()
 
 
 # ------------------------------------------------------------- the build
@@ -266,13 +152,7 @@ def build(out: Path, *, name: str | None = None) -> dict:
     q = th["quantity"]
     b = budget["budget"]
     record = {
-        "schema": V.RECORD_SCHEMA,
-        "package_id": PACKAGE_ID,
-        "verifier": {"program": "tools/verify_assurance.py",
-                     "version": V.VERSION,
-                     "obtain": "from the repository at a commit you trust; "
-                               "never from this package, which does not "
-                               "carry it"},
+        **V.said(PACKAGE_ID),
         "question": {"objective_id": obj.target,
                      "statement": obj.payload["objective"]["statement"],
                      "asked_by": obj.actor, "registered_seq": obj.seq},
@@ -281,15 +161,6 @@ def build(out: Path, *, name: str | None = None) -> dict:
                        "prediction": hyp.payload["hypothesis"]["prediction"],
                        "proposed_by": hyp.payload["hypothesis"][
                            "proposed_by"]},
-        "mathematical_statement": {
-            "problem": V.PROBLEM, "equations": list(EQUATIONS),
-            "output": "T_at_half = T(L/2, t_end)",
-            "exact_solution": EXACT,
-            "discretization": "the model: cell-centred finite volume with "
-                              "Crank-Nicolson in time, at n_cells and "
-                              "n_steps; samples interpolated linearly "
-                              "between cell centres"},
-        "assumptions": list(ASSUMPTIONS),
         "model": {"model_id": bundle["model_id"],
                   "model_version": bundle["model_version"],
                   "implementation_digest": bundle["implementation_digest"],
@@ -311,24 +182,7 @@ def build(out: Path, *, name: str | None = None) -> dict:
             {"check_id": ver["check_id"], "evidence": "verification_report",
              "status": ver["status"], "independence": ver["independence"],
              "establishes": ver["establishes"],
-             "run_by": "the producer's governed check task, verified "
-                       "separately before the reviewer decided"},
-            {"check_id": "thermal.slab_series", "evidence": "error_budget",
-             "status": "MEASURED",
-             "establishes": "the model's discretization error at the point, "
-                            "against the closed-form series",
-             "run_by": "tools/slab_uq.py"},
-            {"check_id": "verify_assurance.exact_solution", "evidence": None,
-             "status": "RUN_BY_THE_VERIFIER",
-             "establishes": "agreement with the verifier's own closed-form "
-                            "solution, and the verdict it gives",
-             "run_by": "whoever runs the verifier: the result is in their "
-                       "report, never in this record"}],
-        "formal": {"status": "NOT_RUN",
-                   "reason": "no machine-checked proof of any statement here "
-                             "exists: the Lean toolchain was not permitted to "
-                             "execute where this was produced, an owner "
-                             "decision that is pending"},
+             "run_by": V.CHECK_RUN_BY}, *V.OTHER_CHECKS],
         "evidence": ev,
         "authorization": {
             "result_record": {"record_id": rid,
@@ -349,32 +203,10 @@ def build(out: Path, *, name: str | None = None) -> dict:
         "history": {"log": V.LOG, "events": len(events),
                     "head": {"seq": events[-1].seq,
                              "hash": events[-1].hash},
-                    "anchored_by": "nothing outside this package: compare "
-                                   "the head with one obtained "
-                                   "independently (--expect-head)"},
-        "establishment": {
-            "FORMALLY_PROVED": "NOT_RUN: no proof exists",
-            "NUMERICALLY_VERIFIED": "CLAIMED: an independent method-of-lines "
-                                    "check passed, and the closed-form series "
-                                    "measured the discretization; the "
-                                    "verifier re-derives the agreement",
-            "INDEPENDENTLY_REPRODUCED": "NOT_ESTABLISHED: no party but the "
-                                        "producer has run the verifier on "
-                                        "this package; a reader who runs it "
-                                        "holds their own evidence, which "
-                                        "this record does not claim",
-            "EXPERIMENTALLY_VALIDATED": "NOT_RUN: no temperature of a real "
-                                        "slab was observed",
-            "MODEL_ASSESSED": "NOT_RUN: every proposal came from a scripted "
-                              "agent; no language model assessed anything"},
-        "authority": "NON_AUTHORITATIVE",
-        "trust_roots": list(TRUST_ROOTS),
-        "not_established": [{"id": k, "why": v}
-                            for k, v in V.NOT_ESTABLISHED],
-        "reproduction": _reproduction(),
+                    "anchored_by": V.ANCHORED_BY},
     }
-    files = {V.RECORD: _dump(record), V.README: _readme(), V.LOG: log_bytes,
-             **roots_files}
+    files = {V.RECORD: _dump(record), V.README: V.guide(PACKAGE_ID),
+             V.LOG: log_bytes, **roots_files}
     files.update({V.EVIDENCE + ev[r]: blobs[r] for r in ev})
     _write(out, files)
     rc, report = run_verifier(out)
@@ -462,26 +294,33 @@ def load(package: Path) -> dict:
     return state
 
 
+@functools.lru_cache(maxsize=1 << 16)
+def _signature(actor: str, event_hash: str) -> dict:
+    """``actor``'s attestation of a record: a key's signature of the same
+    bytes is always the same, so each is made once."""
+    from agent_substrate import principals as P
+    signer = P.test_identity(actor)
+    return {"key_id": signer.key_id, "sig": signer.provider.sign(
+        signer.secret, P.DOMAIN + event_hash.encode("ascii")).hex()}
+
+
 def _sign(events: list) -> bytes:
     """An attestation file for ``events``, each record signed with the TEST
     identity of its actor: what anyone can do, since a TEST identity's
     secret is derived from its name."""
-    from agent_substrate import principals as P
     lines = []
     for e in events:
-        signer = P.test_identity(e["actor"])
         lines.append(V.canonical({
             "seq": e["seq"], "event_hash": e["hash"],
-            "key_id": signer.key_id,
-            "sig": signer.provider.sign(
-                signer.secret, P.DOMAIN + e["hash"].encode("ascii")).hex()})
-            + b"\n")
+            **_signature(e["actor"], e["hash"])}) + b"\n")
     return b"".join(lines)
 
 
 def forge(state: dict, out: Path) -> None:
     """Write ``state`` as a package a forger who rewrites everything would:
-    each digest the edits changed renamed wherever it is cited, the log
+    each digest the edits changed renamed wherever it is cited, what a task
+    is asked digested again (with what ``asked`` says otherwise of it) and
+    what its run says (but where ``as_written`` names the record), the log
     re-chained with its first record declaring the registries the package
     now carries, every record signed again with its actor's TEST key, its
     hashes renamed in the proofs and the record, and SHA256SUMS recomputed.
@@ -508,9 +347,30 @@ def forge(state: dict, out: Path) -> None:
     genesis = state["events"][0]["payload"]
     genesis["key_registry"] = V.sha(V.canonical(state["key_registry"]))
     genesis["role_registry"] = V.sha(V.canonical(state["role_registry"]))
+    ran = {e["target"]: e for e in state["events"]
+           if e["action"] == "task.execution"}
+
+    def wrote(e: dict) -> dict:
+        paths = e["payload"].get("output_paths")
+        return paths if isinstance(paths, dict) else {}
+    lay = next((wrote(e)["bundle"] for e in ran.values()
+                if "bundle" in wrote(e)), None)
     prev, lines, chained = "0" * 64, [], []
     for old, e in zip(orig["hashes"], state["events"]):
         e = _swap(e, mapping)
+        p, written = e["payload"], e["seq"] in state.get("as_written", ())
+        if e["action"] == "task.create" and e["target"] in ran:
+            run = ran[e["target"]]
+            p["inputs_digest"] = V.asked_of(p.get("tool_id"), **{
+                "paths": wrote(run), "who": run["actor"],
+                "bundle": js["result_bundle"],
+                "bundle_path": None if "bundle" in wrote(run) else lay,
+                "bundle_sha256": V.sha(blobs["result_bundle"]),
+                **state.get("asked", {}).get(e["target"], {})})
+        if e["action"] == "task.execution" and not written:
+            was = p.get("result_digest")
+            p["result_digest"] = V.run_digest(p)
+            rename(was, p["result_digest"])
         e["prev_hash"] = prev
         e["hash"] = V.sha(V.canonical({f: e[f] for f in V._EVENT_FIELDS}))
         rename(old, e["hash"])

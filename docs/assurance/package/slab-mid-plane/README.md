@@ -22,9 +22,12 @@ AUTHENTICATION, AUTHORIZATION, DECISION, RECHECK) and exits 0 only when every
 one holds and every expectation you supplied matched. At AUTHENTICATION and
 AUTHORIZATION it holds every record of the history to a key, and every act
 the role registry governs to a grant, under the two registries the
-history's first record declares and this package carries. At RECHECK it
-solves the slab equations itself, in closed form, and holds the package's
-numbers to its own.
+history's first record declares and this package carries. At DECISION it
+holds the question, the run, its check, the result and the verdict to the
+rules the producer's own ledgers keep. At RECHECK it solves the slab
+equations itself, in closed form, and holds the package's numbers to its own.
+The words of this guide and of the record are the verifier's too: it refuses
+a package that says anything else in their place.
 
 ## What you must trust
 
@@ -43,7 +46,7 @@ not origin.
 - PACKAGE_ORIGIN: that this is the package that was published: a package anyone assembled consistently passes every level. Supply --expect-package-digest, obtained independently of the package.
 - HISTORY_ANCHORED: that the history is the producer's whole history and not a consistent rewrite: the chain binds its records to one another, not to anything outside. Supply --expect-head from an independent witness.
 - PRODUCER_EXECUTION: that the producer's processes did what the log records: the log is the producer's statement, chained, and signed with the keys the package carries.
-- MODEL_IMPLEMENTATION: that the code at the stated implementation digest computed the bundle: re-running it needs the producer's source.
+- MODEL_IMPLEMENTATION: that the code at the stated implementation digests computed the bundle and made its check: re-running either needs the producer's source.
 - ROOT_ORIGIN: that the key and role registries are the ones the producer's deployment holds: the history's first record pins their digests, so they are the history's own, and a history and registries assembled together pass. Supply --expect-package-digest or --expect-head, obtained independently of the package.
 - KEY_CUSTODY: that each record was signed by the party it names: every key in the registry is a TEST identity, whose secret anyone can derive from its name, so the signatures show that the protocol was followed, not who acted. No production key is provisioned (an owner decision).
 - VERDICT_AUTHORITY: that the party that concluded the hypothesis was entitled to: a research conclusion is not an act the role registry governs.
@@ -52,7 +55,9 @@ not origin.
 - INPUT_DISTRIBUTIONS: that the declared input spreads are right: they are declared, not measured.
 - PRODUCER_TOOLCHAIN: the producer's interpreter, libraries and machine: the bundle states them, and nothing here can see them.
 - WALL_TIMES: when anything happened: the times in the log are the producer's clock.
-- HISTORY_SEMANTICS: what the history's other records mean: the verifier reads the objective, the hypothesis, the result's creation and transitions, the captured evidence, the observation and the hypothesis's statuses. Every other record is chained and not interpreted.
+- HISTORY_SEMANTICS: what the history's other records mean: the verifier reads the question, the hypothesis and what was said of either, the observations of the result, the result's creation and transitions, and the creation, transitions, runs and captured evidence of the governed tasks, with the capabilities issued for the one that ran the model and the policies that a promotion names. Every other record is chained, signed and not interpreted, and so is what one of these says that nothing here rests on: a note, a reason, a limit, a lease, a key, a path, a process, what a tool printed, what else lay where it wrote.
+- PROPOSAL_PROVENANCE: which inference, asked under which context, gave a proposal: the producer's proofs of the two decisions say so, and the verifier reads no proposal and no inference.
+- PRODUCER_WORDS: what the evidence and the history say in words: the sentences of the question and of the hypothesis, the descriptions, methods, bases, notes, criteria, warnings and limitations are the producer's, in the record too. The verifier reads the prediction, the numbers, the units, the names, the digests and the verdicts, and all else that the record and the guide say is in its own words.
 
 ## Reproducing it
 

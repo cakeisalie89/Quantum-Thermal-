@@ -101,6 +101,8 @@ ALLOWED_IMPORTERS = {
     # signed with the producer's TEST keys and against the producer's own
     # role-registry reader.
     "tests/test_assurance_package.py",
+    "tests/test_assurance_package_history.py",
+    "tests/test_assurance_package_places.py",
     "tests/test_agent_audit_cli.py",
     "tests/test_agent_substrate.py",
     "tests/test_agent_substrate_properties.py",

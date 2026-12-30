@@ -12,7 +12,7 @@
    {
     "action": "record.transition",
     "actor": "model-result-reviewer",
-    "hash": "46307653f5641b7f2e1793c3c7a97cd5129468696ffe7b5cd59beabc5b81a4f6",
+    "hash": "274d2499a8cd97ed24d034d0af48f0f8f14d10c5099f93a1ac7e86eb03f3bc8f",
     "name": "verified",
     "outcome": "VERIFIED",
     "proof": "decision_proof_verified",
@@ -22,7 +22,7 @@
    {
     "action": "research.status",
     "actor": "research-controller",
-    "hash": "00319861364aa12cbbb665c7c2e858466d6117e0827da253a874a367cd684114",
+    "hash": "e99b77e3fbf0cf7b9d4be76de2e476ae31ca796b2bea2e49148d7f9db942c0ba",
     "name": "supported",
     "outcome": "SUPPORTED",
     "proof": "decision_proof_supported",
@@ -34,7 +34,7 @@
    "created_seq": 50,
    "kind": "scientific_result",
    "proposer": "ai-researcher",
-   "record_id": "result-task-1ce0d774b700"
+   "record_id": "result-task-686da8de022f"
   },
   "roots": {
    "attestations": "history/attestations.jsonl",
@@ -63,13 +63,13 @@
   "NUMERICALLY_VERIFIED": "CLAIMED: an independent method-of-lines check passed, and the closed-form series measured the discretization; the verifier re-derives the agreement"
  },
  "evidence": {
-  "decision_proof_supported": "21391da49f1bf100f24b8ef3b41186bedb584b8711dc0e29deed39b74d93590a",
-  "decision_proof_verified": "702f926da187f4da3d19ea746ab5598aad79f643b0bc66279f0f4f8786020b38",
+  "decision_proof_supported": "ec050149fe98b32d1afc3bc2fd92a72586fe774324aa4f0811aed103ba2c9f68",
+  "decision_proof_verified": "865f767a2e9f6b4aee410c593304cb13897e1c9d22c06751d925a8ed3b4c7e97",
   "error_budget": "e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
-  "result_bundle": "1478106d59e554c53c967b64aeb7a5ebc83b5b8a0012ab6ca70881123281513f",
-  "run_identity": "61065aee364df9e2aefe9cc05717765f7b9a3a3282738724a409d4d5d0f6528e",
+  "result_bundle": "843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
+  "run_identity": "b957cd2c3ad5c27d1bb183f6497a9a806f79bc81aeeee8b9d6b6ce20fa46bcd2",
   "temperature_field": "f73b33685d13ca2dc15c2f1220d9807546eb58390b115f6a33a740623d111dac",
-  "verification_report": "b944adabbe06faeb10cdc8593b032a1a1f411a8b2bc33ad9ab8dce4f5695aa52"
+  "verification_report": "f65854a78ebc404b7259269e30c2350736b5748d135fcebc14efbe1f7ab04332"
  },
  "formal": {
   "reason": "no machine-checked proof of any statement here exists: the Lean toolchain was not permitted to execute where this was produced, an owner decision that is pending",
@@ -79,7 +79,7 @@
   "anchored_by": "nothing outside this package: compare the head with one obtained independently (--expect-head)",
   "events": 86,
   "head": {
-   "hash": "c0d528073727c4cd2664c2b889f95e7b29801dc196382be39b4bc59a8c79f01f",
+   "hash": "6a798e74eda9dc317a9acd1a5a4c78d1d5d142c0c4daa36cf0cd881d8b82fca7",
    "seq": 85
   },
   "log": "history/log.jsonl"
@@ -195,7 +195,7 @@
   },
   {
    "id": "MODEL_IMPLEMENTATION",
-   "why": "that the code at the stated implementation digest computed the bundle: re-running it needs the producer's source."
+   "why": "that the code at the stated implementation digests computed the bundle and made its check: re-running either needs the producer's source."
   },
   {
    "id": "ROOT_ORIGIN",
@@ -231,7 +231,15 @@
   },
   {
    "id": "HISTORY_SEMANTICS",
-   "why": "what the history's other records mean: the verifier reads the objective, the hypothesis, the result's creation and transitions, the captured evidence, the observation and the hypothesis's statuses. Every other record is chained and not interpreted."
+   "why": "what the history's other records mean: the verifier reads the question, the hypothesis and what was said of either, the observations of the result, the result's creation and transitions, and the creation, transitions, runs and captured evidence of the governed tasks, with the capabilities issued for the one that ran the model and the policies that a promotion names. Every other record is chained, signed and not interpreted, and so is what one of these says that nothing here rests on: a note, a reason, a limit, a lease, a key, a path, a process, what a tool printed, what else lay where it wrote."
+  },
+  {
+   "id": "PROPOSAL_PROVENANCE",
+   "why": "which inference, asked under which context, gave a proposal: the producer's proofs of the two decisions say so, and the verifier reads no proposal and no inference."
+  },
+  {
+   "id": "PRODUCER_WORDS",
+   "why": "what the evidence and the history say in words: the sentences of the question and of the hypothesis, the descriptions, methods, bases, notes, criteria, warnings and limitations are the producer's, in the record too. The verifier reads the prediction, the numbers, the units, the names, the digests and the verdicts, and all else that the record and the guide say is in its own words."
   }
  ],
  "package_id": "slab-mid-plane",
@@ -264,7 +272,7 @@
    "numpy": "2.4.4",
    "scipy": "1.17.1"
   },
-  "environment_digest": "396f302a8d71df677ba2e15b1a566050117839a1ba2b2bc0af13b520b6ff8448",
+  "environment_digest": "10603bf38846c660f8ba559b4f3fbda8360da0e96eff05b4fcb551caf520ebcb",
   "implementation": "cpython",
   "machine": "x86_64",
   "python": "3.12.3",
@@ -280,6 +288,6 @@
  "verifier": {
   "obtain": "from the repository at a commit you trust; never from this package, which does not carry it",
   "program": "tools/verify_assurance.py",
-  "version": 2
+  "version": 3
  }
 }
