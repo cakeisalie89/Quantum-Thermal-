@@ -83,8 +83,8 @@
     {
       "name": "V12_the_second_reader_does_not_count_the_budget",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    if not sid:\n        return\n    key = f\"{sid}/{task}\"",
-      "replace": "    if True:\n        return\n    key = f\"{sid}/{task}\"",
+      "find": "    if not sid:\n        return\n    key = (sid, task)",
+      "replace": "    if True:\n        return\n    key = (sid, task)",
       "rationale": "the budget the scheduler believes is spent and the one the log shows stop being two numbers that can be compared"
     },
     {

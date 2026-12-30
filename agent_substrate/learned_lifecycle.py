@@ -139,7 +139,13 @@ class LearnedLedger:
                 raise LedgerError(f"a {kind} record depends on a {up_kind} "
                                   "record; none was named")
             for up in ups[up_kind]:
-                why = check(document, up)
+                try:
+                    why = check(document, up)
+                except KeyError as exc:
+                    # this ledger's refusal, and not Python's (AUD-377)
+                    raise LedgerError(
+                        f"{kind}: what links it to a {up_kind} is missing "
+                        f"from one of them: {exc!r}") from None
                 if why is not None:
                     raise LedgerError(f"{kind}: {why}")
         dg = self.evidence.put(canonical_bytes(document),

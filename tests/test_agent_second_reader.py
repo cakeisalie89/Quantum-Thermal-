@@ -550,7 +550,7 @@ def test_the_second_reader_counts_the_budget_and_notices_it_passed(gov):
     gov.log.append(actor="w", action=ACT_NET_REQUEST, target="t1",
                    payload=spent)                       # a third, around it
     recon = reconstruct_subsystems(gov.log)
-    assert recon.service_calls["registrar/t1"] == 3
+    assert recon.service_calls["registrar", "t1"] == 3
     assert any("past its 2-call budget" in a for a in recon.anomalies), \
         recon.anomalies
 
@@ -563,7 +563,7 @@ def test_a_refused_call_does_not_count_against_the_budget(gov):
     assert refused["allowed"] is False
     assert refused["service_id"] == "registrar"
     recon = reconstruct_subsystems(gov.log)
-    assert recon.service_calls.get("registrar/t1", 0) == 0
+    assert recon.service_calls.get(("registrar", "t1"), 0) == 0
     assert not recon.anomalies, recon.anomalies
 
 
@@ -1560,10 +1560,9 @@ def test_the_second_reader_refuses_a_compensation_citing_an_open_question(
 # projection from a snapshot instead of replaying the log -- so R14's rule
 # requires a second reader for it, and this is that reader's tests.
 #
-# What it can check is bounded and the bound is stated: shape, ordering, one
-# position not given two states, and the claimed head hash WHEN the claim
-# names the position immediately before it. A claim about an older position
-# is recorded as not hash-checked rather than left looking checked.
+# Here its form and its place: it names the position directly before its own,
+# and the hash of the record there. What it says of the state is held to the
+# state in tests/test_agent_checkpoint.py (AUD-378).
 # ---------------------------------------------------------------------------
 
 ACT_CHECKPOINT_STATE = "checkpoint.state"
@@ -1581,28 +1580,25 @@ def _anchor(gov, **over):
 
 
 def test_the_second_reader_follows_an_honest_checkpoint_anchor(gov):
-    """Anti-vacuity, and the only case where the hash CAN be checked here."""
+    """Anti-vacuity."""
     _run(gov)
     recon = _anchor(gov)
     assert recon.anomalies == [], recon.anomalies
     (rec,) = list(recon.checkpoints.values())
-    assert rec["head_hash_checked"] is True
+    assert rec["at_seq"] == rec["through_seq"] + 1
     assert rec["recorded_by"] == "checkpointer"
 
 
-def test_the_second_reader_records_an_older_claim_as_unchecked(gov):
-    """The bound, asserted rather than described.
-
-    A claim about a position further back is structurally fine and this
-    reader cannot verify its hash without an index over the whole log. It
-    says so in the record instead of implying it checked.
-    """
+def test_the_second_reader_refuses_an_anchor_for_an_older_position(gov):
+    """AUD-378. It was taken, with its hash reported as not checked. Whoever
+    takes a snapshot anchors it before anything else is written."""
     _run(gov)
     head = gov.log.verify().head_seq
     recon = _anchor(gov, through_seq=head - 3)
-    assert recon.anomalies == [], recon.anomalies
-    (rec,) = list(recon.checkpoints.values())
-    assert rec["head_hash_checked"] is False
+    (said,) = recon.anomalies
+    assert (f"for seq {head - 3} stands directly after seq {head};"
+            in said), said
+    assert recon.checkpoints == {}
 
 
 def test_the_second_reader_refuses_a_claim_about_its_own_position(gov):
@@ -1638,13 +1634,17 @@ def test_the_second_reader_refuses_two_states_for_one_position(gov):
     a checkpoint file is exactly what this record exists to adjudicate.
     """
     _run(gov)
-    head = gov.log.verify().head_seq
-    _anchor(gov, through_seq=head - 2, state_digest=_dg(b"one state"))
-    recon = _anchor(gov, through_seq=head - 2, state_digest=_dg(b"another"))
-    assert any("two different states" in a for a in recon.anomalies), \
-        recon.anomalies
+    head = gov.log.verify()
+    _anchor(gov, state_digest=_dg(b"one state"))
+    recon = _anchor(gov, through_seq=head.head_seq, head_hash=head.head_hash,
+                    state_digest=_dg(b"another"))
+    # Only one record stands directly after a position.
+    (said,) = recon.anomalies
+    assert (f"for seq {head.head_seq} stands directly after seq "
+            f"{head.head_seq + 1};" in said), said
     # The first one stands; a later record does not replace it.
-    assert recon.checkpoints[head - 2]["state_digest"] == _dg(b"one state")
+    assert recon.checkpoints[head.head_seq]["state_digest"] == \
+        _dg(b"one state")
 
 
 def test_the_second_reader_refuses_an_anchor_with_no_position(gov):
@@ -1652,6 +1652,36 @@ def test_the_second_reader_refuses_an_anchor_with_no_position(gov):
     recon = _anchor(gov, through_seq="recently")
     assert any("no through_seq this reader can read" in a
                for a in recon.anomalies), recon.anomalies
+
+
+@pytest.mark.parametrize("through, taken", [
+    (1, True), (True, False), (1.0, False), ("1", False), (None, False)])
+def test_a_position_is_a_whole_number_to_the_second_reader(
+        tmp_path, through, taken):
+    """True is 1 to Python, and the record directly before the anchor is
+    at 1. The store takes neither it nor 1.0 for a position."""
+    from agent_substrate.store import AuthorityStore, StoreError
+    log = EventLog(tmp_path / "log.jsonl")
+    for rid in ("r1", "r2"):
+        log.append(actor="ann", action="record.create", target=rid, payload={
+            "record_id": rid, "kind": "claim", "proposer": "ann",
+            "evidence": {}, "depends_on": [], "policy_id": None})
+    head = log.verify()
+    assert head.head_seq == 1
+    log.append(actor="m", action=ACT_CHECKPOINT_STATE, target="seq:1",
+               payload={"through_seq": through, "head_hash": head.head_hash,
+                        "state_digest": _dg(b"a projection")})
+    recon = reconstruct_subsystems(log)
+    assert list(recon.checkpoints) == [1] * taken
+    assert [a.partition(": ")[2] for a in recon.anomalies] == (
+        [] if taken else ["checkpoint anchor names no through_seq this "
+                          "reader can read"])
+    if taken:
+        AuthorityStore(log).load()
+    else:
+        with pytest.raises(StoreError, match="a checkpoint's anchor names"):
+            AuthorityStore(log).load()
+
 
 # --- a create introduces a claim: the store's rules, restated ---------------
 #
@@ -1862,7 +1892,9 @@ def test_a_checkpoint_naming_an_unreadable_record_is_still_hash_checked(gov):
     assert recon.anomalies == [_unreadable(bad, "scheduler.priority")]
     (rec,) = list(recon.checkpoints.values())
     assert rec["through_seq"] == bad
-    assert rec["head_hash_checked"] is True
+    recon = _anchor(gov, head_hash=_dg(b"some other history"))
+    assert any("history this log does not have" in a
+               for a in recon.anomalies), recon.anomalies
 
 
 def test_a_failure_that_is_not_a_records_still_raises(tmp_path):

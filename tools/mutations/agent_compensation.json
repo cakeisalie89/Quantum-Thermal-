@@ -85,22 +85,22 @@
     {
       "name": "X12_undeclared_writes_are_detected_and_ignored",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "        if result.undeclared_writes:",
-      "replace": "        if False:",
+      "find": "        if result.undeclared_writes:\n            return (f\"the tool wrote",
+      "replace": "        if False:\n            return (f\"the tool wrote",
       "rationale": "the check exists and nothing consumes it, which is the shape of a defence with no caller"
     },
     {
       "name": "X13_the_inventory_walks_the_whole_working_directory",
       "path": "agent_substrate/execution.py",
-      "find": "    for scope in scopes:\n        root = cwd / scope",
-      "replace": "    for scope in [\"\"]:\n        root = cwd / scope",
+      "find": "    for scope in scopes:\n        # os.walk enters no link",
+      "replace": "    for scope in [\"\"]:\n        # os.walk enters no link",
       "rationale": "a bounded execution becomes proportional to the checkout, and every concurrent change anywhere is reported as this tool's write"
     },
     {
       "name": "X14_deletions_are_not_undeclared_writes",
       "path": "agent_substrate/execution.py",
-      "find": "    for rel in sorted(before):\n        if rel not in after and not unattributable(rel):\n",
-      "replace": "    for rel in sorted(before):\n        if False:\n",
+      "find": "        if rel not in after and not unattributable(rel) \\\n                and not rel.startswith(shut):\n",
+      "replace": "        if False:\n",
       "rationale": "a tool that REMOVES a file it did not declare has changed the workspace just as much, and this is the more destructive half"
     },
     {
@@ -127,9 +127,9 @@
     {
       "name": "X18_what_the_store_refuses_stops_the_supervisor",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "        except EvidenceError as exc:\n",
-      "replace": "        except ZeroDivisionError as exc:\n",
-      "rationale": "AUD-257: a link or an oversized file is raised out of the run, and the task stays EXECUTING"
+      "find": "        except (EvidenceError, SafeIOError, OSError) as exc:\n            drift",
+      "replace": "        except (SafeIOError, OSError) as exc:\n            drift",
+      "rationale": "AUD-257: a file over the store's bound is raised out of the run, and the task stays EXECUTING"
     },
     {
       "name": "X19_replay_asks_nobody_whether_it_is_here",
@@ -214,6 +214,55 @@
       "find": "                    \"task.compensation.authorize\": \"EXECUTOR\",\n",
       "replace": "                    \"task.compensation.authorized\": \"EXECUTOR\",\n",
       "rationale": "AUD-342. an explanation says nothing of an undo by a party that had left"
+    },
+    {
+      "name": "X31_what_the_reader_refuses_stops_the_supervisor",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        except (EvidenceError, SafeIOError, OSError) as exc:\n            drift",
+      "replace": "        except (EvidenceError, OSError) as exc:\n            drift",
+      "rationale": "a link among the files that a run left is raised out of the run, and the task stays EXECUTING"
+    },
+    {
+      "name": "X32_what_the_kernel_refuses_stops_the_supervisor",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        except (EvidenceError, SafeIOError, OSError) as exc:\n            drift",
+      "replace": "        except (EvidenceError, SafeIOError) as exc:\n            drift",
+      "rationale": "AUD-359: a file or a directory that a tool closed is raised out of the run, and the task stays EXECUTING"
+    },
+    {
+      "name": "X33_the_capture_passes_over_a_closed_directory",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        base, onerror=refuse) for name in names]\n",
+      "replace": "        base) for name in names]\n",
+      "rationale": "AUD-359: what lies in a directory that a tool closed is in no record of what its run left"
+    },
+    {
+      "name": "X34_the_capture_passes_over_a_link",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                  in (stat.S_IFREG, stat.S_IFLNK))\n",
+      "replace": "                  in (stat.S_IFREG,))\n",
+      "rationale": "a link that lies among a run's outputs is in no record of them, and refuses nothing"
+    },
+    {
+      "name": "X35_an_undo_s_record_leaves_out_what_it_wrote",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                     \"undeclared_writes\": list(result.undeclared_writes),\n                     \"declared_compensation\"",
+      "replace": "                     \"undeclared_writes\": [],\n                     \"declared_compensation\"",
+      "rationale": "AUD-360: what an undo wrote that its contract does not name was found, and its record says it wrote nothing"
+    },
+    {
+      "name": "X36_whoever_asked_for_an_undo_is_not_told_what_it_wrote",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                \"undeclared_writes\": list(result.undeclared_writes),\n                \"authorized_by_escalation\"",
+      "replace": "                \"undeclared_writes\": [],\n                \"authorized_by_escalation\"",
+      "rationale": "AUD-360: whoever had something undone is told that the undo wrote only what its contract names"
+    },
+    {
+      "name": "X37_the_second_reader_leaves_out_what_an_undo_wrote",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        \"undeclared_writes\": p.get(\"undeclared_writes\"),\n",
+      "replace": "        \"undeclared_writes\": None,\n",
+      "rationale": "AUD-360: an auditor reading an undo is not told of the files that it wrote beside its contract"
     }
   ]
 }

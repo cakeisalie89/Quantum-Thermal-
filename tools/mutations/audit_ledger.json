@@ -1,6 +1,6 @@
 {
   "title": "The audit ledger: what it takes as regenerated",
-  "note": "AUD-141. tools/audit_ledger.py takes the files in DERIVED as regenerated, so that no disposition binds to their content. Its entry for the learned-model status named docs/neural/evidence/current_status.json, which no commit has held, where tools/neural.py status writes docs/neural/current_status.json. AL1 restores the path that named nothing; AL2 lets a regenerated file take a status bound to its content.",
+  "note": "AUD-141. tools/audit_ledger.py takes the files in DERIVED as regenerated, so that no disposition binds to their content. Its entry for the learned-model status named docs/neural/evidence/current_status.json, which no commit has held, where tools/neural.py status writes docs/neural/current_status.json. AL1 restores the path that named nothing; AL2 lets a regenerated file take a status bound to its content. AL3 to AL6 (AUD-376) are the remark that a review leaves on a file: it stands until somebody says what became of it.",
   "suites": [
     "tests/test_audit_ledger.py"
   ],
@@ -18,6 +18,34 @@
       "find": "    return _is_audit(path) or path in DERIVED\n",
       "replace": "    return _is_audit(path)\n",
       "rationale": "AUD-141. a file regenerated on every tree change takes a status bound to content it does not keep"
+    },
+    {
+      "name": "AL3_a_changed_file_loses_its_remark",
+      "path": "tools/audit_ledger.py",
+      "find": "                             + (_REMARK + said if said else \"\")}\n",
+      "replace": "                             }\n",
+      "rationale": "AUD-376: what a review had seen in a file and left is gone from the ledger once the file changes"
+    },
+    {
+      "name": "AL4_a_review_that_says_nothing_of_the_remark_clears_it",
+      "path": "tools/audit_ledger.py",
+      "find": "        e[\"note\"] = _remark(e) if note is None else note\n",
+      "replace": "        e[\"note\"] = note or \"\"\n",
+      "rationale": "AUD-376: a file reviewed again without a word on its remark has none from then on"
+    },
+    {
+      "name": "AL5_a_remark_cannot_be_settled",
+      "path": "tools/audit_ledger.py",
+      "find": "        e[\"note\"] = _remark(e) if note is None else note\n",
+      "replace": "        e[\"note\"] = note or _remark(e)\n",
+      "rationale": "a remark that somebody settled, with an empty note, stands as if it were open"
+    },
+    {
+      "name": "AL6_why_it_must_be_read_again_is_a_remark_on_it",
+      "path": "tools/audit_ledger.py",
+      "find": "    if e[\"status\"] == \"NOT_REVIEWED\":\n        return e[\"note\"].partition(_REMARK)[2]\n",
+      "replace": "    if False:\n        return \"\"\n",
+      "rationale": "a file reviewed again carries the words that said it was not reviewed"
     }
   ]
 }

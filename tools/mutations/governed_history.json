@@ -1,6 +1,6 @@
 {
   "title": "A governed history is read only with the registries it declares, by every reader",
-  "note": "Stage 1, AUD-020. GH1 to GH6 remove a rule of the log's gate and its declaration: the GOVERNED refusal, either registry's comparison, the strength of a pinned profile, the declaration's shape, and the signed declaration. GH7 and GH8 remove the binding of every role-enforcing reader to its log's registry. GH9 makes the declaration name the wrong registry. GH10 to GH13 remove the independent reader's restatement. tests/test_governed_history.py holds each with a real authenticated history and a principal who is authenticated and not authorized.",
+  "note": "Stage 1, AUD-020. GH1 to GH6 remove a rule of the log's gate and its declaration: the GOVERNED refusal, either registry's comparison, the strength of a pinned profile, the declaration's shape, and the signed declaration. GH7 and GH8 remove the binding of every role-enforcing reader to its log's registry. GH9 makes the declaration name the wrong registry. GH10 to GH13 remove the independent reader's restatement. tests/test_governed_history.py holds each with a real authenticated history and a principal who is authenticated and not authorized. GH16 and GH17 (AUD-366) have the auditor ask a second reader that was given neither, or no registry.",
   "suites": [
     "tests/test_governed_history.py"
   ],
@@ -109,6 +109,20 @@
       "find": "                                     roles=self.roles)\n",
       "replace": "                                     roles=None)\n",
       "rationale": "AUD-285. a research ledger given another registry than its log was opened with does not say so"
+    },
+    {
+      "name": "GH16_the_auditor_s_second_reader_is_given_no_roots",
+      "path": "agent_substrate/audit.py",
+      "find": "            whole._roots = {k: getattr(log, k, None) for k in whole._roots}\n",
+      "replace": "            whole._roots = dict(whole._roots)\n",
+      "rationale": "AUD-366: a governed history's decisions are all said not to have been come to, and one under a policy that a stranger published is not told from them"
+    },
+    {
+      "name": "GH17_the_auditor_s_second_reader_is_given_no_roles",
+      "path": "agent_substrate/audit.py",
+      "find": "        self._roots: dict = {\"authenticator\": None, \"roles\": None}\n",
+      "replace": "        self._roots: dict = {\"authenticator\": None}\n",
+      "rationale": "AUD-366: a policy published by whom no grant names decides, in the auditor's account"
     }
   ]
 }

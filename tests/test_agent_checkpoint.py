@@ -17,6 +17,7 @@ ROOT = str(Path(__file__).resolve().parent.parent)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+import test_role_authority as RA  # noqa: E402
 from agent_substrate import checkpoint as cp_mod  # noqa: E402
 from agent_substrate.authority import Role, State  # noqa: E402
 from agent_substrate.canonical import (  # noqa: E402
@@ -29,6 +30,10 @@ from agent_substrate.checkpoint import (  # noqa: E402
 )
 from agent_substrate.events import ChainBroken, EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
+from agent_substrate.reconstruct import (  # noqa: E402
+    reconstruct, reconstruct_subsystems,
+)
+from agent_substrate.roles import RoleDelegations  # noqa: E402
 from agent_substrate.store import (  # noqa: E402
     SNAPSHOT_VERSION, AuthorityStore, StoreError,
 )
@@ -2074,6 +2079,11 @@ def _agrees(d, ops, clock):
         assert cheap.loaded_prefix_verified is False
         assert cheap.snapshot() == full, (cp_file.name, ops)
         assert _held(cheap) == held, (cp_file.name, ops)
+    # and what each of them says of the state is what the second reader's
+    # own replay has there (AUD-378)
+    second = reconstruct(log, evidence=blobs)
+    assert (second.anchors_asked, second.anomalies, second.unauthorized) == (
+        len(taken), [], []), ops
     return log, blobs, whole, full, taken
 
 
@@ -2454,3 +2464,301 @@ def test_what_a_key_completed_survives_a_checkpointed_load(tmp_path):
         policy_id="pol-1", evidence={"policy_id": "pol-1"},
         idempotency_key="k-promote").state is State.PROMOTED
     assert log.verify().count == count
+
+
+# --- AUD-378: what an anchor says of the state is what the replay has ------
+#
+# A load from a checkpoint takes the anchor's word for what the history
+# before it replays to, and whoever can append can write one. No replay asked
+# whether it is so.
+def _much(d, clock):
+    """A history with something in every part of a snapshot, its evidence, and
+    the snapshot itself."""
+    from agent_substrate.agents import (
+        AgentDirectory, AgentIdentity, AgentRole, PrincipalKind,
+    )
+    clock.now = _EPOCH
+    log, blobs = _replay(d, [
+        ("publish", "pol-1", None), ("publish", "pol-1", 60.0),
+        ("publish", "pol-2", None), ("bind", "owner"), ("walk", 0, 3),
+        ("depend", 1, 0), ("withdraw", "pol-2"), ("clock", 10.0),
+        ("cascade", 0)], clock)
+    who = AgentDirectory(log)
+    for name in ("w.1", "w.2"):
+        who.register(AgentIdentity(
+            "w", name, PrincipalKind.AGENT,
+            frozenset({AgentRole.EXECUTOR})), by="system")
+    who.retire("w.2", by="system", reason="gone")
+    s = AuthorityStore(log, evidence=blobs).load()
+    s.create(record_id="keyed", kind="k", proposer="p",
+             idempotency_key="k-create")
+    s.transition(record_id="keyed", dst=State.UNDER_REVIEW, actor="v",
+                 role=Role.VERIFIER, idempotency_key="k-move")
+    snap = json.loads(canonical_bytes(s.snapshot()))
+    assert {k for k, v in snap.items() if not v} == set(), snap
+    return log, blobs, snap
+
+
+def _vouched(base, d, blobs, snap, *, actor="mallory", roles=None, **said):
+    """What each reader says of a copy of the history at ``base`` with an
+    anchor for ``snap`` appended to it: what a full load raises, or None,
+    what the second reader notes, and whether it had the snapshot to ask."""
+    import shutil
+    shutil.copytree(base, d)
+    log = EventLog(d / "l.jsonl")
+    head = log.verify()
+    dg = snap if isinstance(snap, str) else blobs.put(
+        snap if isinstance(snap, bytes) else canonical_bytes(snap))
+    log.append(actor=actor, action="checkpoint.state",
+               target=f"seq:{head.head_seq}", payload={
+                   "through_seq": head.head_seq, "state_digest": dg,
+                   "head_hash": head.head_hash, **said})
+    try:
+        AuthorityStore(log, evidence=blobs, roles=roles).load()
+        refused = None
+    except StoreError as exc:
+        refused = str(exc)
+    second = reconstruct(log, evidence=blobs, roles=roles)
+    assert second.unauthorized == []
+    return refused, second.anomalies + reconstruct_subsystems(
+        log, roles=roles).anomalies, second.anchors_asked
+
+
+def _others(v):
+    """Every value that differs from ``v`` in one thing, and where: a value
+    for another of its kind, an entry left out, an entry more."""
+    if isinstance(v, dict):
+        for k in v:
+            yield (k,), {a: b for a, b in v.items() if a != k}
+            for at, new in _others(v[k]):
+                yield (k, *at), {**v, k: new}
+        yield ("+",), {**v, "zzz": 1}
+    elif isinstance(v, list):
+        for i, x in enumerate(v):
+            yield (i,), v[:i] + v[i + 1:]
+            for at, new in _others(x):
+                yield (i, *at), [*v[:i], new, *v[i + 1:]]
+        yield ("+",), [*v, "zzz"]
+    elif v is None or isinstance(v, str):
+        yield (), f"{v}x"
+    else:
+        yield (), v + 1
+
+
+def test_a_snapshot_that_somebody_vouched_for_is_found_by_a_full_replay(
+        tmp_path):
+    """The reproducer. Nobody but its writer had to be asked: the snapshot is
+    theirs, and so are the anchor and the file. The cheap load reads nothing
+    before the anchor and takes its word, and says that it did; a full load
+    of the same log had nothing to say either, and nor had its second
+    reader."""
+    log, blobs, s, _ = _promoted_store(tmp_path)
+    cps = CheckpointStore(tmp_path / "cp")
+    snap = json.loads(canonical_bytes(s.snapshot()))
+    snap["records"]["r1"].update(state="PROMOTED", policy_id="pol-1")
+    dg = blobs.put(canonical_bytes(snap))
+    cp = create(log, state_digest=dg)
+    log.append(actor="mallory", action="checkpoint.state",
+               target=f"seq:{cp.seq}", payload={
+                   "through_seq": cp.seq, "state_digest": dg,
+                   "head_hash": cp.head_hash})
+    cps.write(cp)
+
+    cheap, report = AuthorityStore.recover(log, cps, blobs=blobs,
+                                           evidence=blobs)
+    assert cheap.get("r1").state is State.PROMOTED
+    assert report["mode"] == "CHECKPOINT_ASSISTED"
+    assert report["prefix_verified"] is False
+
+    says = "^seq 3: a checkpoint's anchor vouches for the snapshot .*'records'"
+    with pytest.raises(StoreError, match=says):
+        AuthorityStore(log, evidence=blobs).load()
+    with pytest.raises(StoreError, match=says):
+        AuthorityStore.recover_and_compare(log, cps, blobs=blobs,
+                                           evidence=blobs)
+    second = reconstruct(log, evidence=blobs)
+    (said,) = second.anomalies
+    assert said.endswith("['records']['r1']['policy_id'] is 'pol-1'; this "
+                         "replay has None")
+    assert second.records["r1"]["state"] == "VERIFIED"
+
+
+def test_whatever_a_snapshot_says_otherwise_is_found_by_both_readers(
+        tmp_path, history_clock):
+    """Each thing in it, one at a time. What neither asks is what each reader
+    decides for itself, a record's admission, and which reducer made it: a
+    snapshot of another is not restored."""
+    base = tmp_path / "base"
+    base.mkdir()
+    log, blobs, snap = _much(base, history_clock)
+    assert _vouched(base, tmp_path / "true", blobs, snap) == (None, [], 1)
+    unlike, passed = [], set()
+    for n, (at, other) in enumerate(_others(snap)):
+        refused, noted, asked = _vouched(base, tmp_path / str(n), blobs,
+                                         other)
+        if at[0] in ("projection", "snapshot_version") or at[-1] in (
+                "admission", "admission_basis"):
+            passed.add((at[0], at[-1], bool(asked)))
+            taken = refused is None and noted == []
+        else:
+            taken = bool(refused and noted and asked)
+        if not taken:
+            unlike.append((at, refused, noted, asked))
+    assert unlike == []
+    assert n > 150
+    assert passed == {
+        ("records", "admission", True), ("records", "admission_basis", True),
+        ("snapshot_version", "snapshot_version", False),
+        ("projection", "projection", False),
+        ("projection", "reducer_version", False),
+        ("projection", "+", True), ("projection", "projection_kind", True),
+        ("projection", "reducer_id", True),
+        ("projection", "reducer_digest", True),
+        ("projection", "projection_schema_version", True)}
+
+
+@pytest.mark.parametrize("path, value, says", [
+    (("snapshot_version",), 6.0, True),
+    (("loaded_through",), 2.0, True),
+    (("records", "r1", "revision"), 3.0, True),
+    (("records", "r1", "created_seq"), False, True),
+    (("projection", "reducer_version"), 1.0, False),
+    (("projection", "reducer_version"), True, False),
+])
+def test_a_number_of_another_form_is_another_to_both_readers(
+        tmp_path, path, value, says):
+    """6.0 is 6 and True is 1 to Python, and the history says neither. A
+    reducer that names its version so is not this one to either reader."""
+    (tmp_path / "base").mkdir()
+    _, blobs, s, _ = _promoted_store(tmp_path / "base")
+    snap = s.snapshot()
+    *at, last = path
+    part = snap
+    for k in at:
+        part = part[k]
+    assert part[last] == value and type(part[last]) is not type(value)
+    part[last] = value
+    refused, noted, asked = _vouched(tmp_path / "base", tmp_path / "x",
+                                     blobs, snap)
+    assert (bool(refused), len(noted), asked) == (says, says, says)
+
+
+def test_what_is_said_of_a_snapshot_is_one_line(tmp_path):
+    """What it holds is whoever's that wrote it."""
+    (tmp_path / "base").mkdir()
+    _, blobs, s, _ = _promoted_store(tmp_path / "base")
+    refused, (noted,), _ = _vouched(
+        tmp_path / "base", tmp_path / "x", blobs,
+        {**s.snapshot(), "x\ny\x1b[2J": "z\n"})
+    for said in (refused, noted):
+        assert "x\\ny\\x1b[2J" in said
+        assert said.isprintable()
+
+
+def test_what_another_reducer_made_of_the_history_is_said_and_not_refused(
+        tmp_path, history_clock):
+    """The store restores nothing from it, so a changed reducer can still
+    read its own history. The second reader says that the two differ."""
+    base = tmp_path / "base"
+    base.mkdir()
+    _, blobs, snap = _much(base, history_clock)
+    snap["projection"]["reducer_digest"] = "0" * 64
+    assert snap["records"]["r0"]["state"] == "PROMOTED"
+    snap["records"]["r0"]["state"] = "VERIFIED"
+    refused, (noted,), asked = _vouched(base, tmp_path / "x", blobs, snap)
+    assert refused is None and asked == 1
+    assert noted.endswith("['records']['r0']['state'] is 'VERIFIED'; this "
+                          "replay has 'PROMOTED'")
+
+
+@pytest.mark.parametrize("said, why", [
+    ({"through_seq": 1}, "names seq 1 and the head hash"),
+    ({"through_seq": 2.0}, "names seq 2.0 and the head hash"),
+    ({"through_seq": None}, "names seq None and the head hash"),
+    ({"head_hash": "0" * 64}, "and the head hash '000000000000', and stands "),
+    ({"head_hash": None}, "and the head hash 'None', and stands "),
+    ({"state_digest": "the usual"}, "cites its snapshot as 'the usual'"),
+])
+def test_an_anchor_stands_where_it_says_and_cites_a_snapshot(
+        tmp_path, said, why):
+    """Of a snapshot that is true, so that nothing else refuses it."""
+    (tmp_path / "base").mkdir()
+    log, blobs, s, _ = _promoted_store(tmp_path / "base")
+    assert log.verify().head_seq == 2
+    refused, noted, _ = _vouched(tmp_path / "base", tmp_path / "x", blobs,
+                                 s.snapshot(), **said)
+    assert refused.startswith("seq 3: a checkpoint's anchor ")
+    assert why in refused
+    assert len(noted) == 1 and noted[0].startswith("seq 3: checkpoint anchor")
+
+
+def test_an_anchor_for_a_position_that_the_history_has_left_is_refused(
+        tmp_path):
+    """The state it is of was the state there. Whoever takes a snapshot
+    anchors it under the lock, before anything else is written."""
+    (tmp_path / "base").mkdir()
+    log, blobs, s, _ = _promoted_store(tmp_path / "base")
+    then, head = s.snapshot(), log.verify()
+    s.create(record_id="r2", kind="claim", proposer="p")
+    refused, noted, asked = _vouched(
+        tmp_path / "base", tmp_path / "x", blobs, then,
+        through_seq=head.head_seq, head_hash=head.head_hash)
+    assert "names seq 2 " in refused and "after seq 3," in refused
+    assert len(noted) == 2 and asked == 1
+    assert "an anchor vouches for the snapshot " in noted[0]
+    assert "for seq 2 stands directly after seq 3" in noted[1]
+
+
+@pytest.mark.parametrize("raw", [b"[]", b"no JSON"])
+def test_bytes_that_are_no_snapshot_are_not_vouched_for(tmp_path, raw):
+    (tmp_path / "base").mkdir()
+    _, blobs, *_ = _promoted_store(tmp_path / "base")
+    refused, (noted,), asked = _vouched(tmp_path / "base", tmp_path / "x",
+                                        blobs, raw)
+    assert "which is no snapshot" in refused
+    assert "which is no snapshot" in noted and asked == 1
+
+
+def test_of_a_snapshot_that_is_not_at_hand_nothing_is_said(tmp_path):
+    """An auditor sees how many of the anchors were asked."""
+    (tmp_path / "base").mkdir()
+    log, blobs, *_ = _promoted_store(tmp_path / "base")
+    dg = digest({"kept": "elsewhere"})
+    assert _vouched(tmp_path / "base", tmp_path / "x", blobs, dg) == (
+        None, [], 0)
+    assert _vouched(tmp_path / "base", tmp_path / "y", None, dg) == (
+        None, [], 0)
+
+
+def test_the_grants_a_snapshot_was_folded_under_are_held_to_the_history(
+        tmp_path):
+    """Under a role registry, by a reader that holds the same one. By one
+    that holds another, or none, the snapshot is not restored, and who may do
+    what is not asked of it."""
+    base, reg = tmp_path / "base", RA._reg()
+    base.mkdir()
+    log, blobs = EventLog(base / "l.jsonl"), EvidenceStore(tmp_path / "blobs")
+    RoleDelegations(log, reg).load().delegate(
+        actor="vic", delegation_id="d0", parent="g-vic", principal="walt",
+        scope=["kind:note"])
+    AuthorityStore(log, evidence=blobs, roles=reg).load().create(
+        record_id="r1", kind="note", proposer="alice")
+    snap = json.loads(canonical_bytes(
+        AuthorityStore(log, evidence=blobs, roles=reg).load().snapshot()))
+    assert _vouched(base, tmp_path / "true", blobs, snap, roles=reg) == (
+        None, [], 1)
+    unlike = []
+    for n, (at, other) in enumerate(_others(snap["roles"])):
+        got = _vouched(base, tmp_path / str(n), blobs,
+                       {**snap, "roles": other}, roles=reg)
+        # with another registry, or none, it is another reader's
+        if (got[0] is None) != (at[0] in ("registry",)) or \
+                bool(got[1]) == (at[0] in ("registry",)):
+            unlike.append((at, got))
+    assert unlike == [] and n > 10
+    forged = json.loads(canonical_bytes(snap))
+    forged["roles"]["delegations"][0]["principal"] = "mallory"
+    assert _vouched(base, tmp_path / "none", blobs, forged) == (None, [], 1)
+    forged["records"]["r1"]["state"] = "PROMOTED"
+    refused, noted, asked = _vouched(base, tmp_path / "said", blobs, forged)
+    assert refused is None and len(noted) == asked == 1

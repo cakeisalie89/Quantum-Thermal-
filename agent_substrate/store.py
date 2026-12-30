@@ -48,7 +48,7 @@ from .authority import (
     TransitionRequest,
     check,
 )
-from .canonical import canonical_bytes, digest, is_digest
+from .canonical import canonical_bytes, digest, is_digest, json_object
 from .events import (Anchor, ChainBroken, Event, EventLog, EventLogError,
                      judged_at, projection_fold, projection_load,
                      require_extends)
@@ -146,14 +146,32 @@ ACT_DEPEND = "record.depend"
 #: authenticated that: the file's self-hash is recomputable by whoever can
 #: write the file, so a rewritten checkpoint pointing at a forged snapshot
 #: restored cleanly while the log itself still verified. The claim is now
-#: also made IN the log, where the hash chain covers it. See D-2026-30.
+#: also made IN the log, where the hash chain covers it. See D-2026-30. And
+#: every replay holds it to the state that it has there (AUD-378).
 ACT_CHECKPOINT_STATE = "checkpoint.state"
 
-#: Default actor for a checkpoint anchor. A snapshot asserts no authority
-#: over any record -- it is a statement about a POSITION -- so this record
-#: needs no role and grants none. It is still attributed, because an
-#: unattributed record in an audited log is a gap in the audit.
+#: Default actor for a checkpoint anchor. Whoever can append can write one,
+#: and it needs no role: what it says of the state is what the replay has at
+#: its position, or it is refused with the history that holds it. It is
+#: attributed, because an unattributed record in an audited log is a gap in
+#: the audit.
 CHECKPOINT_ACTOR = "checkpointer"
+
+#: What a snapshot says of a record that each reader decides for itself, by
+#: the evidence it is given, and on which no two need agree.
+_DECIDED_HERE = ("admission", "admission_basis")
+
+
+def _told(state: dict) -> dict:
+    """A snapshot's parts, each as the one text it has, without what each
+    reader decides for itself."""
+    records = state.get("records")
+    if isinstance(records, dict):
+        records = {rid: {k: v for k, v in r.items() if k not in _DECIDED_HERE}
+                   if isinstance(r, dict) else r
+                   for rid, r in records.items()}
+    return {part: canonical_bytes(records if part == "records" else held)
+            for part, held in state.items()}
 
 #: A history's declaration that every later promotion on it names a policy
 #: that was published on it, by a principal the declaration names, and that
@@ -548,6 +566,7 @@ class AuthorityStore:
         that older readers quietly drop -- and the state those readers
         reconstruct would then be confidently wrong.
         """
+        reached = self._latest_wall
         self._latest_wall = judged_at(self._latest_wall, ev.wall_time)
         try:
             kind = actions.require_known(ev.action, mine=OWNED,
@@ -603,7 +622,12 @@ class AuthorityStore:
             # Folding it into records would make "somebody took a snapshot"
             # and "somebody changed a record" the same kind of event. It
             # moves the position and nothing else; load_from reads it back
-            # out of the tail to check what a checkpoint file claims.
+            # out of the tail to check what a checkpoint file claims. And
+            # what it says of the state is held to the state.
+            untrue = self._anchor_untrue(ev.payload, reached)
+            if untrue is not None:
+                raise StoreError(f"seq {ev.seq}: a checkpoint's anchor "
+                                 f"{untrue}")
             self._loaded_through, self._loaded_hash = ev.seq, ev.hash
             return
         key = p.get("idempotency_key")
@@ -1065,6 +1089,54 @@ class AuthorityStore:
                              for pid, v in policies.items()}
 
     # ---- checkpointing -------------------------------------------------
+    def _anchor_untrue(self, p: dict, reached: float | None) -> str | None:
+        """What an anchor says that this replay does not find so, or None
+        (AUD-378). ``reached`` is the wall time that the history had reached
+        before it.
+
+        A load from a checkpoint takes the anchor's word for what 0..K replay
+        to. No replay read it: a snapshot that somebody had written, vouched
+        for by an anchor of theirs, restored a record PROMOTED that the
+        history leaves PROPOSED, and a full load of the same log found
+        nothing to say.
+
+        It names the position directly before its own, where the one writer
+        puts it, and the record there. The snapshot is compared where it is
+        at hand and is this reducer's, under these role grants: one that is
+        another's is not restored here either (:meth:`load_from`), and of one
+        that is not held nothing can be said.
+        """
+        through, dg = p.get("through_seq"), p.get("state_digest")
+        if type(through) is not int or through != self._loaded_through \
+                or p.get("head_hash") != self._loaded_hash:
+            return (f"names seq {through!r} and the head hash "
+                    f"{str(p.get('head_hash'))[:12]!r}, and stands directly "
+                    f"after seq {self._loaded_through}, which hashes to "
+                    f"{str(self._loaded_hash)[:12]!r}")
+        if not is_digest(dg):
+            return f"cites its snapshot as {dg!r:.80}, which is no digest"
+        if self._fetch is None:
+            return None                                 # none to read it from
+        mine = {**self.snapshot(), "latest_wall": reached}
+        if digest(mine) == dg:
+            return None
+        try:
+            held = self._fetch(dg)
+        except Exception:                               # noqa: BLE001
+            return None                                 # not at hand
+        snap = json_object(held)
+        if snap is None:
+            return f"vouches for {dg[:12]}, which is no snapshot"
+        if self._foreign_reducer(snap) or self._foreign_roles(snap):
+            return None
+        here, there = _told(mine), _told(snap)
+        differ = sorted(k for k in {*here, *there}
+                        if here.get(k) != there.get(k))
+        return (f"vouches for the snapshot {dg[:12]}, whose "
+                f"{', '.join(map(repr, differ))} this history does not "
+                "replay to") \
+            if differ else None
+
     def checkpoint(self, checkpoints, *, blobs=None,
                    actor: str = CHECKPOINT_ACTOR):
         """Verify the log in full, snapshot the projection, pin both.
@@ -1171,7 +1243,10 @@ class AuthorityStore:
           checkpoint that describes the log is restored and the tail folded:
           CHECKPOINT_ASSISTED, with the weaker trust that implies -- the
           prefix is not re-read, ``loaded_prefix_verified`` is False, and a
-          corrupt newer checkpoint is reported, not skipped silently;
+          corrupt newer checkpoint is reported, not skipped silently. That
+          the snapshot is what the prefix replays to is taken from the log's
+          own anchor, which whoever can append can write: a full replay that
+          has the snapshot asks it, and refuses the history (AUD-378);
         * NONE_USABLE -- the store holds checkpoints and none describes this
           log (foreign, corrupt, or ahead of a truncated log): a full replay
           from genesis, and the verdict says NONE_USABLE -- a recovery that

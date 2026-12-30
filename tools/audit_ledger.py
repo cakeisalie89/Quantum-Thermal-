@@ -30,9 +30,14 @@ ledger stale, and each ledger update would make them stale. For the same
 reason the ledger records no content facts (blob, size, digest) for them,
 only that they changed.
 
+WHAT A NOTE IS. What a reviewer saw in a file and left as it is. It says so of
+the file and not of a version of it, so it stands when the file changes and is
+reviewed again, until somebody says what became of it: ``--note`` puts another
+in its place, and ``--note ''`` settles it (AUD-376).
+
     python tools/audit_ledger.py derive [--base SHA]
     python tools/audit_ledger.py set --status S --method M \
-        [--finding F]... PATH...
+        [--finding F]... [--note N] PATH...
     python tools/audit_ledger.py check
     python tools/audit_ledger.py crosscheck GITHUB_FILES.json
     python tools/audit_ledger.py summary
@@ -441,6 +446,19 @@ def save(doc: dict) -> None:
                       encoding="utf-8")
 
 
+#: In the note of an entry that went stale, what stands before the note that
+#: the entry had.
+_REMARK = "; its note: "
+
+
+def _remark(e: dict) -> str:
+    """What a reviewer noted of the file, or "": not why nobody has reviewed
+    it, which is what the note of such an entry says."""
+    if e["status"] == "NOT_REVIEWED":
+        return e["note"].partition(_REMARK)[2]
+    return e.get("note") or ""
+
+
 def _default_disposition(e: dict) -> dict:
     if _is_audit(e["path"]):
         return {"status": "AUDIT_ARTIFACT", "reviewed_blob": None,
@@ -474,10 +492,12 @@ def derive(base: str | None = None) -> dict:
                 d = {k: p[k] for k in ("status", "reviewed_blob", "method",
                                        "findings", "note")}
             else:
+                said = _remark(p)
                 d = {**d, "findings": p["findings"],
                      "note": f"STALE: {p['status']} at blob "
                              f"{p['reviewed_blob']}, changed since; "
-                             f"was: {p['method']}"}
+                             f"was: {p['method']}"
+                             + (_REMARK + said if said else "")}
         elif p is not None and p["status"] == "NOT_REVIEWED":
             d = {**d, "findings": p["findings"], "note": p["note"]}
         entries.append({**e, **d})
@@ -546,7 +566,9 @@ def problems(doc: dict, live: list | None = None) -> list:
 
 
 def set_status(paths: list, status: str, method: str, findings: list,
-               note: str) -> list:
+               note: str | None = None) -> list:
+    """Say how ``paths`` were reviewed. The note that each has stands, unless
+    ``note`` says something else of it (AUD-376)."""
     if status not in STATUSES:
         raise SystemExit(f"unknown status {status!r}")
     if status in BOUND and any(_volatile(p) for p in paths):
@@ -560,11 +582,11 @@ def set_status(paths: list, status: str, method: str, findings: list,
         raise SystemExit(f"not changed by the PR: {missing}")
     for p in paths:
         e = by[p]
+        e["note"] = _remark(e) if note is None else note
         e["status"] = status
         e["reviewed_blob"] = _current_blob(e) if status in BOUND else None
         e["method"] = method
         e["findings"] = sorted(set(e.get("findings", [])) | set(findings))
-        e["note"] = note
     save(doc)
     return paths
 
@@ -616,7 +638,8 @@ def main(argv=None) -> int:
     s.add_argument("--status", required=True)
     s.add_argument("--method", required=True)
     s.add_argument("--finding", action="append", default=[])
-    s.add_argument("--note", default="")
+    s.add_argument("--note", help="what is said of the file from now on; "
+                   "left out, what was said of it stands")
     s.add_argument("paths", nargs="+")
     sub.add_parser("check")
     c = sub.add_parser("crosscheck")

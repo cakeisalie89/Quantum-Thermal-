@@ -297,6 +297,135 @@ def test_a_run_that_was_denied_was_under_no_grant(gov, monkeypatch):
     assert exp.outcome == "FAILED" and exp.complete, exp.gaps
 
 
+# --- what a verdict stands on (AUD-371) -------------------------------------
+
+SEPARATE, AGAIN = "task.separate_verification", "task.reexecution"
+
+
+def _judged(told, tmp_path, change):
+    """The run's explanation where ``change`` says what stands in the place
+    of each of its records: given the actor, the action and what is said, a
+    list of the same three. Where it hands back none a record stands that is
+    about nothing, for what comes after cites where it is."""
+    log = EventLog(tmp_path / "judged.jsonl")
+    for actor, action, target, p in told[1]:
+        there = change(actor, action, p)
+        for who, what, says in there or [("somebody", "agent.message", {})]:
+            log.append(actor=who, action=what, payload=says,
+                       target=target if there else "nothing")
+    return AuditIndex.from_log(log).explain_task(told[0])
+
+
+def _instead(which, *there):
+    """``there`` in the place of each record that is ``which``: an action, or
+    a question asked of the three."""
+    def change(actor, action, p):
+        asked = which(actor, action, p) if callable(which) \
+            else action == which
+        return [(who or actor, what or action, {**p, **says})
+                for who, what, says in there] if asked \
+            else [(actor, action, p)]
+    return change
+
+
+def _completes(_actor, action, p) -> bool:
+    return action == "task.transition" and p["dst"] == "COMPLETED"
+
+
+def _to_run_again(_actor, action, p) -> bool:
+    return action == "capability.issue" and (
+        p["subject"], p["action"]) == (VERIFIER_ID, "EXECUTE_TOOL")
+
+
+FOUND = {"ok": False, "findings": ["seq 3: something"]}
+
+
+@pytest.mark.parametrize("change, why", [
+    (_instead(SEPARATE, (None, None, FOUND)), "it found ['seq 3: something']"),
+    (_instead(SEPARATE, (None, None, {}), (None, None, FOUND)),
+     "it found ['seq 3: something']"),
+    (_instead(SEPARATE, (None, None, {"ok": "yes"})), "says so"),
+    (_instead(SEPARATE), "in a process of its own is recorded"),
+    (_instead(SEPARATE, ("another", None, {})),
+     "in a process of its own is recorded"),
+    (_instead(AGAIN), "no second run of"),
+    (_instead(AGAIN, ("another", None, {})), "no second run of"),
+], ids=["that-refused-it", "that-refused-it-at-last", "that-says-neither",
+        "never-made", "by-another", "never-run-again", "run-again-by-another"])
+def test_a_verdict_is_explained_by_the_checks_of_whoever_gave_it(
+        told, tmp_path, change, why):
+    """The explanation of a VERIFIED task whose verifier's own check had
+    refused it was complete, and so was one of a task nobody had checked."""
+    exp = _judged(told, tmp_path, change)
+    assert exp.outcome == "VERIFIED" and not exp.complete
+    (gap,) = exp.gaps
+    assert f"VERIFIED by {VERIFIER_ID!r}" in gap and why in gap
+
+
+@pytest.mark.parametrize("action, why", [
+    (SEPARATE, "in a process of its own is recorded"),
+    (AGAIN, "no second run of")])
+def test_a_check_made_before_the_work_was_done_explains_no_verdict(
+        told, tmp_path, action, why):
+    (check,) = [(a, x, p) for a, x, _t, p in told[1] if x == action]
+
+    def early(actor, what, p):
+        if what == action:
+            return []
+        return [*([check] if _completes(actor, what, p) else []),
+                (actor, what, p)]
+    exp = _judged(told, tmp_path, early)
+    (gap,) = exp.gaps
+    assert why in gap
+
+
+@pytest.mark.parametrize("change", [
+    _instead("no such action"),
+    _instead(SEPARATE, ("another", None, FOUND), (None, None, {})),
+    _instead(SEPARATE, (None, None, FOUND), (None, None, {})),
+], ids=["as-it-was", "after-one-who-stopped", "asked-again"])
+def test_control_a_verdict_that_its_checks_explain(told, tmp_path, change):
+    exp = _judged(told, tmp_path, change)
+    assert exp.outcome == "VERIFIED" and exp.complete, exp.gaps
+
+
+def test_a_tool_that_promises_less_is_not_run_again(told, tmp_path):
+    def change(actor, action, p):
+        if action == "task.execution":
+            return [(actor, action, {**p, "determinism": "NONDETERMINISTIC"})]
+        return [] if action == AGAIN else [(actor, action, p)]
+    exp = _judged(told, tmp_path, change)
+    assert exp.complete, exp.gaps
+
+
+@pytest.mark.parametrize("there", [
+    (), ((None, None, {"subject": "another"}),),
+    ((None, None, {"action": "READ_PATHS"}),),
+    ((None, None, {"tool_id": "stage10.other"}),),
+    ((None, None, {"expires_after_seq": 3}),),
+], ids=["none", "another-s", "to-read", "for-another-tool", "that-had-ended"])
+def test_a_second_run_is_let_by_a_grant_as_the_first_was(told, tmp_path,
+                                                         there):
+    """Whoever verifies runs the tool under a grant of their own."""
+    exp = _judged(told, tmp_path, _instead(_to_run_again, *there))
+    (gap,) = exp.gaps
+    assert "ran 'stage10.emit_artifact' again" in gap
+    assert "no grant to run it was theirs" in gap
+
+
+def test_a_grant_given_once_the_tool_had_run_again_let_nobody_run_it(
+        told, tmp_path):
+    grant = next((a, x, p) for a, x, _t, p in told[1]
+                 if _to_run_again(a, x, p))
+
+    def late(actor, action, p):
+        if _to_run_again(actor, action, p):
+            return []
+        return [(actor, action, p), *([grant] if action == AGAIN else [])]
+    exp = _judged(told, tmp_path, late)
+    assert ["again" in g and "no grant" in g for g in exp.gaps] == [True]
+
+
 # --- an audit over an unverified log is worse than none ---------------------
 
 def test_an_audit_refuses_a_tampered_log(gov):
@@ -863,6 +992,93 @@ def test_a_job_s_record_is_filed_under_the_job(tmp_path):
     assert not [g for g in idx.explain_task("job-1").gaps if "filed" in g]
 
 
+# ---- a record that names nothing (AUD-367) ----------------------------------
+
+#: What a name may be that is none.
+NAMELESS = {"not-there": {}, "null": {"NAME": None}, "empty": {"NAME": ""}}
+
+
+def _without(payload, name, instead) -> dict:
+    return {**{k: v for k, v in payload.items() if k != name},
+            **{name: v for v in instead.values()}}
+
+
+@pytest.mark.parametrize("instead", NAMELESS.values(), ids=list(NAMELESS))
+def test_records_that_name_no_task_make_no_complete_task(told, tmp_path,
+                                                         instead):
+    """The task ledger folds none of them, and both explained the task that
+    they were filed under as a complete one and left it out of the sweep."""
+    from agent_substrate.audit import _TASK_ACTIONS
+    from agent_substrate.reconstruct import reconstruct_tasks
+    task_id, records = told
+    log = EventLog(tmp_path / "log.jsonl")
+    nameless = 0
+    for actor, action, target, p in records:
+        if action in _TASK_ACTIONS:
+            p, nameless = _without(p, "task_id", instead), nameless + 1
+        log.append(actor=actor, action=action, target=target, payload=p)
+    assert reconstruct_tasks(log).verified_ids() == ()
+    idx = AuditIndex.from_log(log)
+    exp = idx.explain_task(task_id)
+    said = [g for g in exp.gaps if "its task_id names nothing" in g]
+    assert len(said) == nameless > 10 and not exp.complete
+    assert task_id in [e.subject for e in idx.audit_all()]
+
+
+@pytest.mark.parametrize("instead", NAMELESS.values(), ids=list(NAMELESS))
+def test_the_sweep_finds_a_task_that_no_record_names(tmp_path, instead):
+    """The grant and the job of the task above name it as well. Of this one
+    there is a record that does not, and no other."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="w", action="task.transition", target="t9",
+               payload=_without({"task_id": "t9", "src": "LEASED",
+                                 "dst": "EXECUTING"}, "task_id", instead))
+    (exp,) = AuditIndex.from_log(log).audit_all()
+    assert exp.subject == "t9" and not exp.complete
+
+
+@pytest.mark.parametrize("instead", NAMELESS.values(), ids=list(NAMELESS))
+def test_records_that_name_no_record_make_no_complete_one(tmp_path, instead):
+    log, ev, store, Role, State = _authority_world(tmp_path)
+    _promote(store, ev, Role, State, "r1")
+    other = EventLog(tmp_path / "nameless.jsonl")
+    for e in log.read():
+        p = e.payload if not e.action.startswith("record.") else \
+            _without(e.payload, "record_id", instead)
+        other.append(actor=e.actor, action=e.action, target=e.target,
+                     payload=p)
+    assert AuditIndex.from_log(log).explain_record("r1").complete
+    exp = AuditIndex.from_log(other).explain_record("r1")
+    assert exp.outcome == "PROMOTED" and not exp.complete
+    assert sum("its record_id names nothing" in g for g in exp.gaps) == 4
+
+
+def test_a_name_of_another_kind_is_told_of_once(tmp_path):
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="x", action="task.create", target="t",
+               payload={"task_id": ["t"]})
+    log.append(actor="x", action="policy.withdraw", target="p", payload={})
+    idx = AuditIndex.from_log(log)
+    assert list(idx.misread) == [0]
+    (left,) = idx.misread[0]
+    assert "is not text" in left
+
+
+def test_control_a_claim_about_no_task_names_the_nothing_it_is_filed_under(
+        tmp_path):
+    from agent_substrate.agents import AgentDirectory, AgentRole, identity
+    from agent_substrate.agents import PrincipalKind
+    log = EventLog(tmp_path / "log.jsonl")
+    d = AgentDirectory(log).load()
+    d.register(identity(agent_id="a", instance_id="a",
+                        kind=PrincipalKind.AGENT,
+                        roles={AgentRole.REVIEWER}), by="a")
+    d.claim(claim_id="c", task_id="", subject="s", value_digest="a" * 64,
+            by_instance="a", role=AgentRole.REVIEWER)
+    assert log.read()[-1].target == ""
+    assert AuditIndex.from_log(log).misread == {}
+
+
 def test_audit_records_puts_the_holes_first(tmp_path):
     log, ev, store, Role, State = _authority_world(tmp_path)
     _promote(store, ev, Role, State, "a-clean")
@@ -1025,6 +1241,156 @@ def test_a_decision_under_a_policy_this_log_never_published_is_a_gap(tmp_path):
     assert not exp.complete
     (gap,) = exp.gaps
     assert "never published" in gap
+
+
+# ---- a decision is of the document in force, and what it gives (AUD-366) ----
+
+def _ruled(tmp_path):
+    """A policy with two versions, and a request that each decides."""
+    from agent_substrate.policy import (Effect, PolicyRequest, document,
+                                        rule)
+    rules = [rule(rule_id="read-it", effect=Effect.ALLOW, actions=["read"],
+                  subjects=["ann"], roles=["*"], resources=["x"],
+                  obligations=["record_evidence"])]
+    one = document(policy_id="p", version=1, rules=rules, not_after=200.0)
+    two = document(policy_id="p", version=2, rules=[rule(
+        rule_id="nobody", effect=Effect.DENY, actions=["*"], subjects=["*"],
+        roles=["*"], resources=["*"])])
+
+    def ask(subject="ann", resource="x"):
+        return PolicyRequest(action="read", subject=subject, role="A",
+                             resource=resource)
+    return EventLog(tmp_path / "log.jsonl"), one, two, ask
+
+
+def _published(log, doc, at=1.0):
+    log.append(actor="owner", action="policy.publish", target=doc.policy_id,
+               payload={"document": doc.body(), "policy_digest":
+                        doc.digest()}, wall_time=at)
+
+
+def _decided(log, doc, req, at=2.0, **over) -> int:
+    from agent_substrate.canonical import digest
+    made = {**doc.evaluate(req).to_record(), **over}
+    return log.append(
+        actor="gate", action="policy.decision", target="p", wall_time=at,
+        payload={"decision": made, "decision_digest": digest(
+            {k: v for k, v in made.items() if k != "at_seq"})}).seq
+
+
+def _an_allow_no_rule_gives(log, one, two, ask):
+    _published(log, one)
+    return _decided(log, one, ask("mallory", "everything"), allowed=True,
+                    effect="ALLOW", rule_id="read-it")
+
+
+def _an_allow_with_no_condition(log, one, two, ask):
+    _published(log, one)
+    return _decided(log, one, ask(), obligations=[])
+
+
+def _words_that_the_rule_has_not(log, one, two, ask):
+    _published(log, one)
+    return _decided(log, one, ask(), reason="the owner said so")
+
+
+def _under_the_version_before(log, one, two, ask):
+    _published(log, one)
+    _published(log, two)
+    return _decided(log, one, ask())
+
+
+def _under_one_published_afterwards(log, one, two, ask):
+    seq = _decided(log, one, ask())
+    _published(log, one)
+    return seq
+
+
+def _under_one_that_had_ended(log, one, two, ask):
+    _published(log, one)
+    return _decided(log, one, ask(), at=201.0)
+
+
+def _under_one_that_skips_a_version(log, one, two, ask):
+    _published(log, two)
+    return _decided(log, two, ask())
+
+
+@pytest.mark.parametrize("forge, why", [
+    (_an_allow_no_rule_gives, "the rules give (False, 'DENY', None, [])"),
+    (_an_allow_with_no_condition, "the rules give (True, 'ALLOW', "
+                                  "'read-it', ['record_evidence'])"),
+    (_words_that_the_rule_has_not, "says in ['reason'] what the rules do "
+                                   "not"),
+    (_under_the_version_before, "other than the version in force"),
+    (_under_one_published_afterwards, "which nothing published"),
+    (_under_one_that_had_ended, "expired at 200.0"),
+    (_under_one_that_skips_a_version, "its versions run from 1"),
+], ids=["no-rule-gives-it", "without-its-condition", "in-other-words",
+        "of-the-version-before", "of-one-published-afterwards",
+        "of-one-that-had-ended", "of-one-that-skips-a-version"])
+def test_a_decision_is_what_the_document_in_force_gives(tmp_path, forge, why):
+    """Each of these was explained as complete: the document that it cites is
+    published in the log, and both digests are right. The policy store
+    refuses every one of these histories."""
+    from agent_substrate.policy import PolicyError, PolicyStore
+    log, one, two, ask = _ruled(tmp_path)
+    seq = forge(log, one, two, ask)
+    with pytest.raises(PolicyError):
+        PolicyStore(log).load()
+    exp = AuditIndex.from_log(log).explain_decision(seq)
+    assert not exp.complete
+    assert all(g.startswith("the second reader: seq ") for g in exp.gaps)
+    assert why in " ".join(exp.gaps)
+
+
+def test_control_a_decision_under_the_version_in_force_then_is_complete(
+        tmp_path):
+    """Before the next version, after it, and at the last moment of one."""
+    from agent_substrate.policy import PolicyStore
+    log, one, two, ask = _ruled(tmp_path)
+    _published(log, one)
+    first = [_decided(log, one, ask(), at=200.0),
+             _decided(log, one, ask("mallory"), at=200.0)]
+    _published(log, two, at=200.0)
+    then = _decided(log, two, ask(), at=201.0)
+    PolicyStore(log).load()
+    idx = AuditIndex.from_log(log)
+    assert [idx.explain_decision(s).outcome for s in (*first, then)] == [
+        "ALLOW", "DENY", "DENY"]
+    for seq in (*first, then):
+        exp = idx.explain_decision(seq)
+        assert exp.complete and len(exp.steps) == 2, exp.gaps
+
+
+def test_a_decision_that_the_second_reader_did_not_come_to(tmp_path,
+                                                          monkeypatch):
+    """It stops at a history of records it cannot read, and has then found
+    nothing wrong with what comes after."""
+    import agent_substrate.reconstruct as rc
+    monkeypatch.setattr(rc, "_UNREADABLE_LIMIT", 0)
+    log, one, _two, ask = _ruled(tmp_path)
+    _published(log, one)
+    seen = _decided(log, one, ask())
+    log.append(actor="x", action="agent.retire", target="a", wall_time=2.0,
+               payload={"instance_id": ["a"]})
+    unseen = _decided(log, one, ask())
+    idx = AuditIndex.from_log(log)
+    assert idx.explain_decision(seen).complete
+    assert idx.explain_decision(unseen).gaps == (
+        f"the second reader: seq {unseen}: this decision was not come to",)
+
+
+def test_a_part_of_a_history_is_not_given_to_the_second_reader(tmp_path):
+    """It holds a version to have come after the one before, which a window
+    left out. That it is a window is what the explanation says."""
+    log, one, two, ask = _ruled(tmp_path)
+    _published(log, one)
+    _published(log, two)
+    seq = _decided(log, two, ask())
+    exp = AuditIndex.from_log(log, since_seq=1).explain_decision(seq)
+    (gap,) = exp.gaps
+    assert "this index covers seq 1..end only" in gap
 
 
 def test_an_absent_decision_is_reported_not_invented(tmp_path):
@@ -1315,10 +1681,172 @@ def test_cross_task_queries_answer_without_the_caller_assembling_them(
     touched = dict(idx.tasks_touched_by("a0"))
     assert set(touched) == {"t0", "t1"}
     assert touched["t0"] == ("record.create",)
+    # and none of these records says that a tool was run
+    assert idx.tool_uses("tool-1") == ()
 
-    uses = idx.tool_uses("tool-1")
-    assert uses and all("tool-1" in s.detail.get("tool_id", "") for s in uses)
+
+# ---- what was done, and not what was only provided for (AUD-368) -------------
+
+TOOL = "stage10.emit_artifact"
+
+
+def _again(told, tmp_path, *, over=lambda action, p: p, before=(), after=()):
+    """The governed run's history again, each record as ``over`` has it, with
+    ``before`` just before its work began and ``after`` at the end."""
+    log = EventLog(tmp_path / "again.jsonl")
+    for actor, action, target, p in told[1]:
+        for b in before if (action, p.get("dst")) == (
+                "task.transition", "EXECUTING") else ():
+            log.append(**b)
+        if _to_run_it(action, p):
+            p = {**p, "capability_id": "cap-run"}
+        log.append(actor=actor, action=action, target=target,
+                   payload=over(action, p))
+    for a in after:
+        log.append(**a)
+    return AuditIndex.from_log(log)
+
+
+def _at(idx, action) -> tuple:
+    return tuple(e.seq for e in idx.events if e.action == action)
+
+
+def _granted_to(idx, who, action) -> str:
+    (cap,) = [e.payload["capability_id"] for e in idx.events
+              if e.action == "capability.issue"
+              and (e.payload["subject"], e.payload["action"]) == (who, action)]
+    return cap
+
+
+def test_a_grant_was_used_for_what_was_done_under_it(told, tmp_path):
+    """Each query was answered with the grant's own record: the run that the
+    first let happen was not there, and a grant nobody used was used for
+    the task that it names."""
+    unused = _parent(told, capability_id="cap-unused", tool_id="another")
+    idx = _again(told, tmp_path, before=[unused], after=[_revoked()])
+    task = told[0]
+    assert idx.tasks_using_capability("cap-run") == (
+        (task, _at(idx, "task.execution")),)
+    assert idx.tasks_using_capability(_granted_to(
+        idx, VERIFIER_ID, "EXECUTE_TOOL")) == (
+            (task, _at(idx, "task.reexecution")),)
+    reads = _at(idx, "file.read")
+    assert reads and idx.tasks_using_capability(_granted_to(
+        idx, VERIFIER_ID, "READ_PATHS")) == ((task, reads),)
+    assert idx.tasks_using_capability("cap-unused") == ()
+    assert idx.tasks_using_capability("cap-nobody-issued") == ()
+
+
+def test_a_read_of_no_task_is_told_by_what_it_is_filed_under(tmp_path):
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="v", action="file.read", target="docs/x.md", payload={
+        "capability_id": "c", "allowed": True, "request": {"task_id": ""}})
+    assert AuditIndex.from_log(log).tasks_using_capability("c") == (
+        ("docs/x.md", (0,)),)
+
+
+def test_a_run_is_under_the_last_grant_its_runner_had_for_it(told, tmp_path):
+    def later(**over):
+        return _parent(told, capability_id="cap-later",
+                       **{"subject": WORKER_ID, **over})
+    idx = _again(told, tmp_path / "later", before=[later()])
+    assert idx.tasks_using_capability("cap-run") == ()
+    assert idx.tasks_using_capability("cap-later") == (
+        (told[0], _at(idx, "task.execution")),)
+    for n, over in enumerate(({"subject": "s"}, {"tool_id": "another"},
+                              {"task_id": "another"},
+                              {"action": "READ_PATHS"})):
+        idx = _again(told, tmp_path / str(n), before=[later(**over)])
+        assert idx.tasks_using_capability("cap-later") == (), over
+        assert idx.tasks_using_capability("cap-run") == (
+            (told[0], _at(idx, "task.execution")),), over
+
+
+@pytest.mark.parametrize("action, over", [
+    ("task.execution", {"outcome": "DENIED"}),
+    ("file.read", {"allowed": False})], ids=["a-run", "a-read"])
+def test_what_a_grant_did_not_let_happen_is_no_use_of_it(told, tmp_path,
+                                                         action, over):
+    idx = _again(told, tmp_path, over=lambda a, p: {
+        **p, **over} if a == action else p)
+    cap = "cap-run" if action == "task.execution" else _granted_to(
+        idx, VERIFIER_ID, "READ_PATHS")
+    assert idx.tasks_using_capability(cap) == ()
+
+
+def test_an_undo_is_a_run_of_the_tool_that_undoes(told, tmp_path):
+    undo = dict(actor=WORKER_ID, action="task.compensation", target=told[0],
+                payload={"task_id": told[0], "compensated_tool": TOOL,
+                         "compensating_tool": "undo", "outcome": "FAILED"})
+    grant = _parent(told, capability_id="cap-undo", subject=WORKER_ID,
+                    tool_id="undo")
+    idx = _again(told, tmp_path, after=[grant, undo])
+    assert idx.tasks_using_capability("cap-undo") == (
+        (told[0], _at(idx, "task.compensation")),)
+    (step,) = idx.tool_uses("undo")
+    assert (step.seq,) == _at(idx, "task.compensation")
+    assert step.summary == f"task.compensation of undo on {told[0]} -> FAILED"
+    assert "task.compensation" not in [s.action for s in idx.tool_uses(TOOL)]
+
+
+def test_the_executions_of_a_tool_are_its_executions(told, tmp_path):
+    """The task made for it, the grant to run it and the key bound to it
+    were three more."""
+    idx = _again(told, tmp_path)
+    uses = idx.tool_uses(TOOL)
+    assert [s.action for s in uses] == ["task.execution", "task.reexecution"]
+    assert [s.summary for s in uses] == [
+        f"task.execution of {TOOL} on {told[0]} -> COMPLETED",
+        f"task.reexecution of {TOOL} on {told[0]}"]
     assert idx.tool_uses("no-such-tool") == ()
+
+
+def test_an_actor_touched_tasks_and_nothing_else_that_a_record_is_of(
+        told, tmp_path):
+    """A policy, a party and the history itself were listed as tasks. A read
+    names its task in its request, and a job in the job."""
+    idx = _again(told, tmp_path, after=[
+        dict(actor="q", action="scheduler.enqueue", target="job-1",
+             payload={"job": {"job_id": "job-1", "task_id": told[0]}}),
+        dict(actor="q", action="scheduler.enqueue", target="job-2",
+             payload={"job": {"job_id": "job-2", "task_id": ["t"]}}),
+        dict(actor="q", action="scheduler.enqueue", target="job-3",
+             payload={"job": {"job_id": "job-3", "task_id": ""}})])
+    assert {t for a in idx.actors() for t, _ in idx.tasks_touched_by(a)} == {
+        told[0]}
+    assert "file.read" in dict(idx.tasks_touched_by(VERIFIER_ID))[told[0]]
+    (gate,) = {e.actor for e in idx.events if e.action == "policy.decision"}
+    assert "policy.decision" in dict(idx.tasks_touched_by(gate))[told[0]]
+    assert dict(idx.tasks_touched_by("q")) == {
+        told[0]: ("scheduler.enqueue",)}
+    by = {e.actor for e in idx.events if e.action == "policy.publish"}
+    assert by and all("policy.publish" not in acts for a in by
+                      for _t, acts in idx.tasks_touched_by(a))
+
+
+def test_a_record_of_a_task_that_names_none_touched_what_it_is_filed_under(
+        tmp_path):
+    """As its explanation has it, which calls it a hole."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="q", action="task.create", target="t", payload={})
+    assert AuditIndex.from_log(log).tasks_touched_by("q") == (
+        ("t", ("task.create",)),)
+
+
+def test_what_was_refused_is_counted_wherever_a_record_says_so(tmp_path):
+    log = EventLog(tmp_path / "log.jsonl")
+    for action, payload in (
+            ("policy.decision", {"decision": {"allowed": False}}),
+            ("policy.decision", {"decision": {"allowed": True}}),
+            ("network.request", {"task_id": "t", "allowed": False,
+                                 "decision": {"allowed": False}}),
+            ("file.read", {"allowed": False}),
+            ("file.read", {"allowed": True}),
+            ("task.separate_verification", {"task_id": "t", "ok": False}),
+            ("task.separate_verification", {"task_id": "t", "ok": True})):
+        log.append(actor="x", action=action, target="t", payload=payload)
+    m = AuditIndex.from_log(log).metrics()
+    assert (m["policy_denials"], m["recorded_refusals"]) == (1, 3)
 
 
 def test_metrics_are_derived_from_the_log_not_counted_alongside_it(tmp_path):

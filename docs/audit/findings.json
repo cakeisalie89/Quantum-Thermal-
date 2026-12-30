@@ -12808,6 +12808,437 @@
    ]
   },
   {
+   "id": "AUD-352",
+   "title": "A principal whose name holds a comma was not asked to sign by the reader in another process",
+   "severity": "P2",
+   "subsystem": "the separate verifier",
+   "files": [
+    {
+     "path": "agent_substrate/separate_verify.py",
+     "lines": "_root_args"
+    },
+    {
+     "path": "tools/independent_verify.py",
+     "lines": "--require-file"
+    }
+   ],
+   "behavior": "An authenticator may ask only some principals to sign. The second reader runs in a process of its own, which is told whom.",
+   "invariant": "Both readers ask the same principals.",
+   "mechanism": "The names were joined by commas on the command line, and taken apart at commas on the other side. A principal's name may hold one.",
+   "reproduction": "tests/test_separate_reads_governed.py::test_whom_the_authenticator_asks_is_handed_over_as_it_is, failing at 702d627",
+   "observed": "At 702d627, with 'lab,b' asked to sign, the other process asked 'lab' and 'b', of whom there is no record. An unsigned record of 'lab,b', which the first reader refuses, was read by the second without a word.",
+   "expected": "The other process is handed the names as they are.",
+   "correction": "They are handed over as a JSON document, read as strictly as every other one that the process is given: a list of names, each of them text that is not empty. The option that took a list with commas is gone.",
+   "regression_tests": [
+    "tests/test_separate_reads_governed.py::test_whom_the_authenticator_asks_is_handed_over_as_it_is",
+    "tests/test_separate_reads_governed.py::test_principals_that_are_no_list_of_names_ask_nobody"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/separate_governed.json: SG20 to SG24"
+   ]
+  },
+  {
+   "id": "AUD-353",
+   "title": "Two services whose names and tasks join alike shared one budget in the second reader",
+   "severity": "P2",
+   "subsystem": "the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems: service calls"
+    }
+   ],
+   "behavior": "A service has a number of calls for each task. Both readers count them.",
+   "invariant": "What the second reader says of a faultless history is that it is one.",
+   "mechanism": "It counted under the service's name and the task's joined by a slash. Both names may hold one: service 'a' for task 'b/c' and service 'a/b' for task 'c' had one count.",
+   "reproduction": "tests/test_recorded_egress.py::test_two_services_whose_names_join_alike_have_a_budget_each, failing at 702d627",
+   "observed": "At 702d627 a history in which each of the two stayed within its budget was reported as past it.",
+   "expected": "Each pair has its own count, as in the first reader.",
+   "correction": "The second reader counts by the pair.",
+   "regression_tests": [
+    "tests/test_recorded_egress.py::test_two_services_whose_names_join_alike_have_a_budget_each",
+    "tests/test_recorded_egress.py::test_a_forged_allowed_request_is_refused_by_both_readers",
+    "tests/test_recorded_egress.py::test_both_readers_take_and_refuse_the_same_records",
+    "tests/test_agent_second_reader.py::test_the_second_reader_counts_the_budget_and_notices_it_passed"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/recorded_egress.json: RE45"
+   ]
+  },
+  {
+   "id": "AUD-354",
+   "title": "The research loop took any record under a name for its own, so that a model could keep a result out of the ledger",
+   "severity": "P1",
+   "subsystem": "the research loop",
+   "files": [
+    {
+     "path": "agent_substrate/research_loop.py",
+     "lines": "ResearchController._do_hypothesis, _do_model_run"
+    },
+    {
+     "path": "agent_substrate/research.py",
+     "lines": "ResearchLedger.record_step"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems: research.step"
+    }
+   ],
+   "behavior": "A step of the loop records what came of a proposal: a hypothesis, an observation of a verified result, or the objective's end.",
+   "invariant": "A step says of the ledger what the ledger holds, and of its own proposal alone.",
+   "mechanism": "What a step had done was told by a name. The loop names what step n observes obs-<objective>-<n>, and the model names its hypotheses. A hypothesis of that name took the place of the observation: the step found the name in use, and said OBSERVED. A hypothesis under any name in use was RECORDED (already) in the same way. The ledger took any step at its word.",
+   "reproduction": "tests/test_research_loop.py::test_a_result_is_observed_whatever_the_model_names_its_hypotheses, failing at 702d627",
+   "observed": "At 702d627 a verified result that refutes a hypothesis was never observed, the step said OBSERVED, and the hypothesis stayed open. The model alone could bring it about.",
+   "expected": "The result is observed whatever the model names its hypotheses, and a step that says what the ledger does not hold is refused.",
+   "correction": "Names that begin with obs- are the loop's, and a hypothesis is refused one. Whether a record is a step's own is told by the proposal or the result that it cites. The ledger, and its second reader, refuse a step that says RECORDED, OBSERVED, CONCLUDED, ABSTAINED or BLOCKED of what was not recorded since the step before.",
+   "regression_tests": [
+    "tests/test_research_loop.py::test_a_result_is_observed_whatever_the_model_names_its_hypotheses",
+    "tests/test_research_loop.py::test_a_result_the_ledger_refuses_is_not_said_to_be_observed",
+    "tests/test_research_loop.py::test_a_hypothesis_under_a_name_in_use_is_refused",
+    "tests/test_research_ledger.py::test_a_step_says_only_what_is_on_record",
+    "tests/test_research_ledger.py::test_a_step_speaks_of_its_own_proposal_s_hypothesis",
+    "tests/test_research_ledger.py::test_every_status_a_record_was_given_is_kept"
+   ],
+   "residual_risk": "A history recorded before this may hold such a step; the second reader names it. No history of the loop is kept in the repository.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RL9 to RL14, RS51 to RS58 and RR26 to RR32"
+   ]
+  },
+  {
+   "id": "AUD-355",
+   "title": "The step that ended an objective was never recorded if its controller was stopped between the two",
+   "severity": "P2",
+   "subsystem": "the research loop",
+   "files": [
+    {
+     "path": "agent_substrate/research_loop.py",
+     "lines": "ResearchController.step, _last_step, _ended, _end"
+    }
+   ],
+   "behavior": "A controller that is stopped anywhere in a step and started again ends where an uninterrupted run would have.",
+   "invariant": "Every step that was taken is on record.",
+   "mechanism": "The end is recorded before the step. After a stop between them the objective was no longer open, and a controller did nothing for one that is not.",
+   "reproduction": "tests/test_research_loop.py::test_the_step_that_ends_an_objective_is_recorded_after_a_crash, failing at 702d627",
+   "observed": "At 702d627 the last step of an objective that was concluded, abstained from or blocked was missing for good after such a stop.",
+   "expected": "The next controller records it, and nothing else about an objective that has ended.",
+   "correction": "It is recorded where the objective was given, since the proposal was received, the end that the proposal asks for. An end that somebody else gave it is not the step's.",
+   "regression_tests": [
+    "tests/test_research_loop.py::test_a_crash_in_the_first_or_the_last_step_resumes_as_well",
+    "tests/test_research_loop.py::test_the_step_that_ends_an_objective_is_recorded_after_a_crash",
+    "tests/test_research_loop.py::test_an_end_that_was_not_the_step_s_is_not_given_to_it",
+    "tests/test_research_loop.py::test_a_conclusion_on_another_hypothesis_is_not_the_step_s",
+    "tests/test_research_loop.py::test_a_question_answered_before_the_restart_is_not_asked_again"
+   ],
+   "residual_risk": "Two that ask for the same end of one objective at one time are told apart by when it was given, and by nothing else.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RL15 to RL25"
+   ]
+  },
+  {
+   "id": "AUD-356",
+   "title": "Another agent's controller recorded a step as refused while its own controller was acting on it",
+   "severity": "P2",
+   "subsystem": "the research loop",
+   "files": [
+    {
+     "path": "agent_substrate/research_loop.py",
+     "lines": "ResearchController.step"
+    }
+   ],
+   "behavior": "Two controllers may work on one objective. The gateway gives each step's question to one of them.",
+   "invariant": "A step is recorded by whoever took it.",
+   "mechanism": "A controller that found the step's question answered took the answer up, whoever had asked. Of another agent's question the answer is no proposal of its own, and it recorded the step as a refused proposal.",
+   "reproduction": "tests/test_research_loop.py::test_a_step_is_ended_by_a_controller_of_the_agent_it_asked, failing at 702d627",
+   "observed": "At 702d627 the step was REFUSED on the record, with no proposal, while the first controller's run went on and its result was observed.",
+   "expected": "The second controller stops and records nothing, as it does for a question still open.",
+   "correction": "It is stopped where the question is another agent's.",
+   "regression_tests": [
+    "tests/test_research_loop.py::test_a_step_is_ended_by_a_controller_of_the_agent_it_asked"
+   ],
+   "residual_risk": "If the first agent never comes back, its step stays open, and the objective with it, until a controller of that agent ends it.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RL26"
+   ]
+  },
+  {
+   "id": "AUD-357",
+   "title": "One recorded answer became two proposals after a restart with other sources, and its model run was made twice",
+   "severity": "P1",
+   "subsystem": "the research loop and the proposal ingress",
+   "files": [
+    {
+     "path": "agent_substrate/research_loop.py",
+     "lines": "ResearchController.step"
+    },
+    {
+     "path": "agent_substrate/proposals.py",
+     "lines": "ProposalIngress.receive, answered"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems: agent.proposal"
+    }
+   ],
+   "behavior": "Every effect after a step's question is keyed by the proposal, so that it is made once.",
+   "invariant": "One answer is one proposal.",
+   "mechanism": "The proposal was sealed again from the recorded answer after each restart, with the retrieval context of that moment. With other sources it was another proposal, with another name for its run.",
+   "reproduction": "tests/test_research_loop.py::test_a_step_resumed_with_other_sources_is_not_done_twice, failing at 702d627",
+   "observed": "At 702d627 a controller stopped after its run and started again with other sources had the run made a second time: three executions where two had been asked for.",
+   "expected": "The answer that was received is acted on as it was received.",
+   "correction": "The ingress takes one proposal for one answer, keeps which, and says so to the loop, which seals an answer only if none was received of it. The second reader refuses a second proposal of an answer.",
+   "regression_tests": [
+    "tests/test_research_loop.py::test_a_step_resumed_with_other_sources_is_not_done_twice",
+    "tests/test_inference_second_reader.py::test_an_answer_is_received_as_one_proposal",
+    "tests/test_inference_second_reader.py::test_an_answer_whose_receipt_was_not_written_is_received_as_nothing",
+    "tests/test_agent_incremental.py::test_an_anchor_behind_its_own_appends_does_not_hide_a_restored_history",
+    "tests/test_agent_incremental.py::test_a_log_that_only_grew_is_caught_up_on_both_routes",
+    "tests/test_agent_incremental.py::test_a_log_restored_to_before_what_was_folded_is_refused"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RL27",
+    "tools/mutations/inference_gateway.json: IG53 to IG58, RI35 and RI36"
+   ]
+  },
+  {
+   "id": "AUD-358",
+   "title": "A grant over a directory of one root covered the whole of a root whose name begins with it",
+   "severity": "P3",
+   "subsystem": "the read path",
+   "files": [
+    {
+     "path": "agent_substrate/readpath.py",
+     "lines": "GovernedReader"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems: read roots"
+    }
+   ],
+   "behavior": "What a grant to read covers is named as <root>/<path>.",
+   "invariant": "A name says one thing.",
+   "mechanism": "A root's own name could hold a slash. What 'a/b' names was directory b of root 'a', and the whole of a root named 'a/b'.",
+   "reproduction": "tests/test_agent_readpath.py::test_a_root_is_named_by_one_segment, failing at 702d627",
+   "observed": "At 702d627 a grant over directory b of the root 'a' let its holder read every file of a root named 'a/b'. No root of the repository has such a name.",
+   "expected": "A root is named by one segment of a path.",
+   "correction": "A reader refuses to be opened under any other name, and the second reader refuses a read recorded under one.",
+   "regression_tests": [
+    "tests/test_agent_readpath.py::test_a_root_is_named_by_one_segment"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_readpath.json: R23 to R28"
+   ]
+  },
+  {
+   "id": "AUD-359",
+   "title": "What a tool wrote in a directory that it then closed was in no inventory, and the run was verified",
+   "severity": "P2",
+   "subsystem": "the executor and the capture of what a run leaves",
+   "files": [
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "_inventory, _shut, _undeclared_writes"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "GovernedTasks._capture, _files_beneath"
+    }
+   ],
+   "behavior": "A run that writes what its contract does not name completes nothing. An inventory of its writable scope before and after says what it wrote, and what it leaves is captured as evidence.",
+   "invariant": "What could not be looked at is said to be unknown.",
+   "mechanism": "The walk of the scope passed over a directory that it could not list, and the capture passed over it too. A tool may close one by taking its own permission away, where the tool and the supervisor are one user and neither is root.",
+   "reproduction": "tests/test_agent_execution.py::test_what_a_tool_closed_behind_it_is_reported, failing at 702d627, with a tool that is another user than root",
+   "observed": "At 702d627 a tool that wrote a file, and closed the directory it lay in, had no undeclared write. Its task was VERIFIED, and the evidence held nothing of that file.",
+   "expected": "The run fails, and says which directory cannot be looked into.",
+   "correction": "The inventory records what it cannot list or look at, and a directory that is closed after the run, or that was before it, is reported by name. The capture opens every file beneath the root that it holds, and fails the run where one cannot be opened.",
+   "regression_tests": [
+    "tests/test_agent_execution.py::test_what_a_tool_closed_behind_it_is_reported",
+    "tests/test_agent_execution.py::test_what_was_closed_before_the_run_is_reported_as_well",
+    "tests/test_agent_execution.py::test_what_a_run_opened_that_was_closed_is_reported",
+    "tests/test_agent_execution.py::test_a_closed_directory_is_one_finding_and_not_one_for_each_file",
+    "tests/test_agent_execution.py::test_a_directory_that_no_tool_of_this_user_can_enter_is_as_it_was",
+    "tests/test_agent_compensation.py::test_a_directory_that_nobody_can_list_fails_the_run",
+    "tests/test_agent_compensation.py::test_a_file_that_nobody_can_read_fails_the_run",
+    "tests/test_agent_compensation.py::test_what_is_captured_is_every_file_and_every_link_to_one"
+   ],
+   "residual_risk": "A directory of another user that no tool of this one may enter is passed over, and says so in the inventory. What a tool changes and changes back within its run is not seen, as before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_execution.json: X85 to X94",
+    "tools/mutations/agent_compensation.json: X31 to X34"
+   ]
+  },
+  {
+   "id": "AUD-360",
+   "title": "What a tool wrote when it was run a second time, by the verifier, was asked of nobody",
+   "severity": "P2",
+   "subsystem": "governed verification",
+   "files": [
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "GovernedTasks._reexecute_and_compare, compensate"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct: compensations"
+    }
+   ],
+   "behavior": "A tool that gives the same bytes twice is verified by running it again and comparing. A run that writes what its contract does not name completes nothing.",
+   "invariant": "The second run is held to the contract that the first is held to.",
+   "mechanism": "The writes that the executor reported of the second run were not looked at. Nor were those of a run that undoes an effect.",
+   "reproduction": "tests/test_agent_governed_breadth.py::test_what_a_second_run_wrote_is_asked_about_as_the_firsts_is, failing at 702d627",
+   "observed": "At 702d627 a tool that knew itself run again wrote over the file under review, and the task was VERIFIED.",
+   "expected": "Nothing is verified by a run that wrote what its contract does not name, and an undo's record says what it wrote.",
+   "correction": "The verifier refuses a second run that wrote elsewhere. What an undo wrote is in its record, in the answer to whoever asked for it, and in the second reader's.",
+   "regression_tests": [
+    "tests/test_agent_governed_breadth.py::test_what_a_second_run_wrote_is_asked_about_as_the_firsts_is",
+    "tests/test_agent_governed_breadth.py::test_what_a_second_run_closed_is_gone_with_it",
+    "tests/test_agent_compensation.py::test_what_an_undo_wrote_is_in_its_record"
+   ],
+   "residual_risk": "An undo is recorded and not refused for what it wrote: it has run, and what it was asked to undo is undone or is not.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/governed_breadth.json: G24",
+    "tools/mutations/agent_compensation.json: X35 to X37"
+   ]
+  },
+  {
+   "id": "AUD-361",
+   "title": "A file was judged under a name and read under it again, so that another could be read in its place",
+   "severity": "P3",
+   "subsystem": "the evidence store and the executor",
+   "files": [
+    {
+     "path": "agent_substrate/evidence.py",
+     "lines": "EvidenceStore.put_file, _put_open"
+    },
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "_hash_output"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "GovernedTasks._capture"
+    }
+   ],
+   "behavior": "A file that a run left is hashed, and stored under its digest, if it is a regular file beneath the run's directory.",
+   "invariant": "What was judged is what is read.",
+   "mechanism": "The name was looked at, and then opened, twice for the store. A process that outlives its tool, which only a host with no PID namespace allows, could put a link or a pipe there in between. Both were on record as remarks for the owner.",
+   "reproduction": "tests/test_agent_evidence.py::test_a_name_given_to_another_after_it_was_looked_at_is_not_followed, failing at 702d627",
+   "observed": "At 702d627 the file that the link named was stored as the tool's own, and a pipe held the capture up.",
+   "expected": "What is read is the file that was judged, or the capture is refused.",
+   "correction": "Each file is opened once, beneath the root that its caller holds open, through no link and without waiting, and is asked what it is by its descriptor.",
+   "regression_tests": [
+    "tests/test_agent_evidence.py::test_a_name_given_to_another_after_it_was_looked_at_is_not_followed",
+    "tests/test_agent_evidence.py::test_what_is_stored_is_the_file_that_was_opened",
+    "tests/test_agent_evidence.py::test_a_file_beneath_a_root_is_reached_through_no_link",
+    "tests/test_agent_evidence.py::test_a_file_written_between_the_passes_is_not_stored",
+    "tests/test_agent_execution.py::test_an_output_is_hashed_as_it_was_opened",
+    "tests/test_agent_execution.py::test_an_output_is_opened_through_no_link",
+    "tests/test_agent_evidence.py::test_a_file_that_grows_after_it_was_measured_is_not_hashed_whole",
+    "tests/test_agent_evidence.py::test_a_file_that_grows_between_the_passes_is_read_within_the_bound",
+    "tests/test_agent_compensation.py::test_what_cannot_be_captured_fails_the_run"
+   ],
+   "residual_risk": "A file that is written while it is read is refused where the two passes over it differ, and not otherwise.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_evidence.json: E27 to E32",
+    "tools/mutations/agent_execution.json: X101"
+   ]
+  },
+  {
+   "id": "AUD-362",
+   "title": "Two installs from a lock of hashes would build a release that has no wheel, and so run code that the lock does not pin",
+   "severity": "P3",
+   "subsystem": "the runtimes and the supply-chain job",
+   "files": [
+    {
+     "path": "tools/isolated_runtime.py",
+     "lines": "install"
+    },
+    {
+     "path": ".github/workflows/supply-chain.yml",
+     "lines": "the verification tools"
+    }
+   ],
+   "behavior": "A lock of hashes says which files an install may use.",
+   "invariant": "What runs during an install is pinned.",
+   "mechanism": "A lock names a release's source beside its wheels. Where no wheel fits the platform, the source is built: its build code runs, with tools that the lock does not name.",
+   "reproduction": "tests/test_dependency_declarations.py::test_a_release_with_no_wheel_is_not_built, failing at 702d627, with a release of the test's own and no index",
+   "observed": "At 702d627 the release's build code ran. On the hosted runner's platform every pinned release has a wheel, and nothing was built there.",
+   "expected": "An install that would have to build is refused.",
+   "correction": "Both ask for wheels alone.",
+   "regression_tests": [
+    "tests/test_dependency_declarations.py::test_a_release_with_no_wheel_is_not_built",
+    "tests/test_dependency_declarations.py::test_a_release_with_a_wheel_is_installed_from_it",
+    "tests/test_dependency_declarations.py::test_a_wheel_that_the_lock_does_not_vouch_for_is_refused",
+    "tests/test_dependency_declarations.py::test_no_workflow_builds_what_it_installs_from_a_lock_of_hashes"
+   ],
+   "residual_risk": "The project's own lock holds one release with a source alone, connection-pool 0.0.3. It is still built from its pinned source, with build tools that are not pinned: recorded for the owner before, and so still.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/dependency_declarations.json: DD16 to DD18"
+   ]
+  },
+  {
+   "id": "AUD-363",
+   "title": "A tool that closed the directory of what it printed stopped the supervisor, and its task stayed EXECUTING",
+   "severity": "P2",
+   "subsystem": "the executor",
+   "files": [
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "run_bounded, _read_capped, _output_size, remove_tree"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "GovernedTasks._reexecute_and_compare"
+    }
+   ],
+   "behavior": "What a tool prints goes to two files in a directory of the executor's, which are read after the run and removed.",
+   "invariant": "What a tool does ends its run and no more.",
+   "mechanism": "The files were opened again by their names after the run. The directory lies in the tool's reach, and a tool may take its own permission away from it, confined or not, where it runs as the user who runs the supervisor, and that is not root.",
+   "reproduction": "tests/test_agent_execution.py::test_what_a_tool_printed_is_read_whatever_it_did_to_the_files, failing at 702d627, with a tool that is another user than root",
+   "observed": "At 702d627 the read raised PermissionError out of the executor. The task stayed EXECUTING, and a directory that the tool had closed outlived the run.",
+   "expected": "The run ends with a result, what was printed is in it, and the directory is gone.",
+   "correction": "The files are opened for reading before the tool starts. What is removed after a run is opened first, where the tool had closed it, and no link is followed.",
+   "regression_tests": [
+    "tests/test_agent_execution.py::test_what_a_tool_printed_is_read_whatever_it_did_to_the_files",
+    "tests/test_agent_execution.py::test_a_tool_that_prints_from_behind_a_closed_door_is_not_idle",
+    "tests/test_agent_execution.py::test_what_a_tool_closed_in_its_scratch_is_gone_with_the_run",
+    "tests/test_agent_execution.py::test_a_link_in_the_place_of_a_tree_is_not_followed",
+    "tests/test_agent_governed_breadth.py::test_what_a_second_run_closed_is_gone_with_it"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_execution.json: X95 to X99",
+    "tools/mutations/governed_breadth.json: G25"
+   ]
+  },
+  {
    "id": "AUD-364",
    "title": "A test of a recorded report asked a run for the patch release of Python that the record was made under, so it failed on the hosted runner",
    "severity": "P2",
@@ -12838,6 +13269,570 @@
    "resolution": "FIXED",
    "mutations": [
     "tools/mutations/neural_parallel.json: NP7 and NP8, which change the record"
+   ]
+  },
+  {
+   "id": "AUD-365",
+   "title": "The auditor's replay asked two of the second reader's three parts, and found nothing in a history whose policy decision was forged",
+   "severity": "P1",
+   "subsystem": "the auditor's command",
+   "files": [
+    {
+     "path": "tools/audit_log.py",
+     "lines": "cmd_replay"
+    }
+   ],
+   "behavior": "The replay reads a history again with the second reader, which shares no reducer with the live projections, and says what it refuses.",
+   "invariant": "A command that says it found nothing has asked.",
+   "mechanism": "The second reader is three replays: of the records, of the tasks, and of every other ledger -- policies and decisions, grants, parties, memory, jobs, research. The command asked the first two.",
+   "reproduction": "tests/test_agent_audit_cli.py::test_the_replay_asks_every_ledger_s_reader, failing at 702d627",
+   "observed": "At 702d627 a history held an ALLOW that no rule of its policy gives. The policy store and the third replay each refuse it. The command said that the independent replay found nothing to report, and exited 0. Hosted CI runs that command over the governed run's own history.",
+   "expected": "What any of the three refuses is a finding, and the command exits with one.",
+   "correction": "All three are asked. The report gives each a line of its own, and so does the JSON form.",
+   "regression_tests": [
+    "tests/test_agent_audit_cli.py::test_the_replay_asks_every_ledger_s_reader"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_audit_cli.json: AL9, AL11"
+   ]
+  },
+  {
+   "id": "AUD-366",
+   "title": "An explanation called a policy decision complete that the document in force does not give",
+   "severity": "P2",
+   "subsystem": "the audit index",
+   "files": [
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex.explain_decision, _second, from_log"
+    },
+    {
+     "path": "tools/audit_log.py",
+     "lines": "cmd_gaps"
+    }
+   ],
+   "behavior": "An explanation of a decision names the document that made it, and what is missing from that account.",
+   "invariant": "An explanation that calls itself complete is of a decision that somebody could have made.",
+   "mechanism": "The explanation held a decision to a document that some publication holds, and to its rule by name. It did not ask whether that was the version in force at its place, whether it had ended, or whether its rules give this answer.",
+   "reproduction": "tests/test_agent_audit.py::test_a_decision_is_what_the_document_in_force_gives, failing at 702d627",
+   "observed": "At 702d627 seven forged decisions were explained as complete: an ALLOW that no rule gives, one without its obligation, one with another reason, and four under a document that was superseded, published later, had ended or skipped a version. The sweep for gaps went over tasks and records, and over no decision.",
+   "expected": "Each is explained with what is wrong with it.",
+   "correction": "Where the joins find nothing amiss, the second reader is asked what it says of the decision and of the publication that it cites, under the roots that the history is read with. The sweep goes over each decision as well.",
+   "regression_tests": [
+    "tests/test_agent_audit.py::test_a_decision_is_what_the_document_in_force_gives",
+    "tests/test_agent_audit.py::test_control_a_decision_under_the_version_in_force_then_is_complete",
+    "tests/test_agent_audit.py::test_a_decision_that_the_second_reader_did_not_come_to",
+    "tests/test_agent_audit.py::test_a_part_of_a_history_is_not_given_to_the_second_reader",
+    "tests/test_agent_audit_cli.py::test_the_sweep_asks_about_each_decision",
+    "tests/test_governed_history.py::test_the_auditor_explains_a_decision_under_the_history_s_roots"
+   ],
+   "residual_risk": "An index of a part of a history does not ask the second reader, which cannot fold a part. It says already that it holds a part.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_audit.json: A63 to A67",
+    "tools/mutations/governed_history.json: GH16 and GH17",
+    "tools/mutations/agent_audit_cli.json: AL12"
+   ]
+  },
+  {
+   "id": "AUD-367",
+   "title": "A task or a record whose own records name nothing was explained as complete",
+   "severity": "P2",
+   "subsystem": "the audit index",
+   "files": [
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex.__init__, audit_all"
+    }
+   ],
+   "behavior": "Each record of a task names it in its payload, and is filed under the same name.",
+   "invariant": "An explanation is of what the records say.",
+   "mechanism": "A record that names no task, by leaving the name out or by an empty one, was read for whatever it was filed under. No ledger folds it.",
+   "reproduction": "tests/test_agent_audit.py::test_records_that_name_no_task_make_no_complete_task, failing at 702d627",
+   "observed": "At 702d627 a task whose every record had lost its name was explained as complete. So was a result.",
+   "expected": "A record that names nothing is a gap in what it was filed under.",
+   "correction": "It is one, and the sweep finds a task that only such records are filed under.",
+   "regression_tests": [
+    "tests/test_agent_audit.py::test_records_that_name_no_task_make_no_complete_task",
+    "tests/test_agent_audit.py::test_records_that_name_no_record_make_no_complete_one",
+    "tests/test_agent_audit.py::test_the_sweep_finds_a_task_that_no_record_names",
+    "tests/test_agent_audit.py::test_a_name_of_another_kind_is_told_of_once",
+    "tests/test_agent_audit.py::test_control_a_claim_about_no_task_names_the_nothing_it_is_filed_under"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_audit.json: A58 to A62"
+   ]
+  },
+  {
+   "id": "AUD-368",
+   "title": "What a grant was used for was answered with the grant's own record, and the run that it let happen with nothing",
+   "severity": "P3",
+   "subsystem": "the audit index",
+   "files": [
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex.tasks_using_capability, tool_uses, tasks_touched_by, metrics"
+    }
+   ],
+   "behavior": "Four queries go across tasks: what a grant was used for, every execution of a tool, what an actor touched, and what was refused.",
+   "invariant": "A query answers with what happened, or with nothing.",
+   "mechanism": "Every record that names a grant counted as a use of it, and the first of those issues it. A run names no grant. Every record that names a tool counted as an execution of it, among them grants and tasks made for it; an undo, which names the tool that undoes, did not. What a record of no task is filed under, a policy or a history, was listed as a task. A refusal was counted where a record says it one way of two.",
+   "reproduction": "tests/test_agent_audit.py::test_a_grant_was_used_for_what_was_done_under_it, failing at 702d627",
+   "observed": "At 702d627 a grant that nobody had used was answered with the task it was issued for, a run under a grant was in no answer, and a history in which each read was refused counted no refusal.",
+   "expected": "A grant was used by the reads that it let through and by the runs made under it.",
+   "correction": "Each query takes the records that say what it asks. A run is under the last grant that whoever ran it had been given for that tool and that task.",
+   "regression_tests": [
+    "tests/test_agent_audit.py::test_a_grant_was_used_for_what_was_done_under_it",
+    "tests/test_agent_audit.py::test_a_read_of_no_task_is_told_by_what_it_is_filed_under",
+    "tests/test_agent_audit.py::test_a_run_is_under_the_last_grant_its_runner_had_for_it",
+    "tests/test_agent_audit.py::test_what_a_grant_did_not_let_happen_is_no_use_of_it",
+    "tests/test_agent_audit.py::test_an_undo_is_a_run_of_the_tool_that_undoes",
+    "tests/test_agent_audit.py::test_the_executions_of_a_tool_are_its_executions",
+    "tests/test_agent_audit.py::test_an_actor_touched_tasks_and_nothing_else_that_a_record_is_of",
+    "tests/test_agent_audit.py::test_a_record_of_a_task_that_names_none_touched_what_it_is_filed_under",
+    "tests/test_agent_audit.py::test_what_was_refused_is_counted_wherever_a_record_says_so",
+    "tests/test_agent_audit.py::test_cross_task_queries_answer_without_the_caller_assembling_them"
+   ],
+   "residual_risk": "One test held the defect: it asked that a grant for a tool be among the tool's uses. It asks for the runs now.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_audit.json: A70, Q10, Q17 to Q35"
+   ]
+  },
+  {
+   "id": "AUD-369",
+   "title": "Four tools published that the second reader had found nothing, and had asked one of its three replays",
+   "severity": "P2",
+   "subsystem": "the measurement tools",
+   "files": [
+    {
+     "path": "tools/adversarial_eval.py",
+     "lines": "second_reader_says, second_reader_disagrees"
+    },
+    {
+     "path": "tools/multi_agent_research.py",
+     "lines": "coordinated"
+    },
+    {
+     "path": "tools/research_horizon.py",
+     "lines": "Campaign: a stage's record"
+    },
+    {
+     "path": "tools/integration_demo.py",
+     "lines": "_intact, altered_history, step 17"
+    }
+   ],
+   "behavior": "The adversarial campaign holds nine invariants after every run, one of them that the second reader agrees. The multi-agent study, the long run and the integrated demonstration each publish what that reader found.",
+   "invariant": "What a tool publishes of a check is of the whole check.",
+   "mechanism": "Each called the replay of the ledgers beside the records and the tasks, and neither of the other two. The invariant was also the only one of the nine that no test had seen broken.",
+   "reproduction": "tests/test_adversarial_controls.py::test_the_second_reader_is_asked_of_everything_it_replays, failing at 702d627",
+   "observed": "At 702d627 a promotion that a stranger had recorded broke no invariant.",
+   "expected": "The number that is published is of all that the second reader refuses.",
+   "correction": "One function asks the three replays, and the four tools use it. A test looks through every tool for one that asks a part.",
+   "regression_tests": [
+    "tests/test_adversarial_controls.py::test_a_run_reports_that_the_second_reader_disagrees",
+    "tests/test_adversarial_controls.py::test_the_second_reader_is_asked_of_everything_it_replays",
+    "tests/test_adversarial_controls.py::test_no_tool_says_what_was_found_and_asks_a_part"
+   ],
+   "residual_risk": "Three of the four have what they recorded made again by CI and compared, and it stands. The long run's record, of a thousand decisions and 36 minutes, was counted with the one replay and has not been made again; the run of a hundred decisions that CI makes finds nothing with all three.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/adversarial_eval_harness.json: AH10 to AH20"
+   ]
+  },
+  {
+   "id": "AUD-370",
+   "title": "A tool that left a tree of a thousand levels stopped the supervisor, and its task stayed EXECUTING",
+   "severity": "P2",
+   "subsystem": "the executor",
+   "files": [
+    {
+     "path": "agent_substrate/execution.py",
+     "lines": "remove_tree, _entered, _emptied"
+    }
+   ],
+   "behavior": "A run has a directory of its own for temporary files, which is removed when the run is over.",
+   "invariant": "What a tool does ends its run and no more.",
+   "mechanism": "The directory was removed by shutil.rmtree, told to ignore errors. It calls itself for each level, and past a thousand it raises RecursionError, which is no OSError and is not ignored.",
+   "reproduction": "tests/test_agent_execution.py::test_a_tool_may_leave_a_tree_of_any_depth, failing at 702d627, with a confined tool that makes three thousand directories, each in the last",
+   "observed": "At 702d627 the executor raised RecursionError. The task stayed EXECUTING, and the directory stayed where it was.",
+   "expected": "The run ends with a result, and the directory is gone.",
+   "correction": "Each directory is moved up into the first before it is emptied, so that none is reached through more than two names. Each is reached beneath a descriptor, and through no link.",
+   "regression_tests": [
+    "tests/test_agent_execution.py::test_a_tool_may_leave_a_tree_of_any_depth",
+    "tests/test_agent_execution.py::test_a_tree_is_removed_whole"
+   ],
+   "residual_risk": "A tree that a tool leaves in the scope it may write in, too deep for a path to name, fails its run as a directory that cannot be looked into (AUD-359), and stays there for a person to remove.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_execution.json: X100, X102, X103"
+   ]
+  },
+  {
+   "id": "AUD-371",
+   "title": "A verdict could stand against the checks that its own verifier had recorded, and nobody said so",
+   "severity": "P2",
+   "subsystem": "the second reader, the auditor",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_against_its_record, _each_of, reconstruct_tasks"
+    },
+    {
+     "path": "agent_substrate/audit.py",
+     "lines": "AuditIndex._verdict_gaps"
+    }
+   ],
+   "behavior": "Whoever verifies a task runs a tool again that promises the same bytes, and has the history read in a process of its own. Both are recorded before the verdict.",
+   "invariant": "What the readers call VERIFIED was found so by whoever said it, by their own record.",
+   "mechanism": "The gate judges a verdict by who gives it and from which state. Each check was read by itself, for whether its writer could have written it, and nothing put the verdict beside the checks, or the completion beside what was captured.",
+   "reproduction": "tests/test_second_reader_audit_actions.py::test_a_verdict_stands_on_its_own_maker_s_checks and tests/test_agent_audit.py::test_a_verdict_is_explained_by_the_checks_of_whoever_gave_it, failing at 702d627",
+   "observed": "At 702d627 a history in which a verifier's separate check of a task found it wrong, and the same verifier then gave VERIFIED, was read without a word by the second reader, and explained as complete by the auditor. So was a verdict on checks that another party had made, one with no second run of a tool that promises the same bytes, a second run compared with some other file or made with no grant, and a task completed on an output that nobody had captured, or had captured as something else.",
+   "expected": "Each of them is named.",
+   "correction": "The second reader names a completion whose outputs were not captured as the run left them, or whose run wrote what its contract does not name; a second run that was not compared with each output; and a verdict that no standing check of its own maker bears out. It applies them, for the gate reads none of this, and both readers have the task where the record puts it. The auditor's explanation has a gap for a verdict whose maker made no such check once the task had completed, or whose check refused, and for a second run made with no grant of theirs.",
+   "regression_tests": [
+    "tests/test_second_reader_audit_actions.py::test_a_verdict_stands_on_its_own_maker_s_checks",
+    "tests/test_second_reader_audit_actions.py::test_what_a_completed_run_left_was_captured",
+    "tests/test_second_reader_audit_actions.py::test_a_completed_run_wrote_what_its_contract_names",
+    "tests/test_second_reader_audit_actions.py::test_a_second_run_is_compared_with_what_the_first_left",
+    "tests/test_agent_audit.py::test_a_verdict_is_explained_by_the_checks_of_whoever_gave_it",
+    "tests/test_agent_audit.py::test_a_check_made_before_the_work_was_done_explains_no_verdict",
+    "tests/test_agent_audit.py::test_a_second_run_is_let_by_a_grant_as_the_first_was",
+    "tests/test_agent_audit.py::test_a_grant_given_once_the_tool_had_run_again_let_nobody_run_it",
+    "tests/test_second_reader_audit_actions.py::test_a_second_run_is_compared_with_each_that_the_first_left",
+    "tests/test_second_reader_audit_actions.py::test_where_a_run_left_what_it_left"
+   ],
+   "residual_risk": "The gate asks for no check, and a party that holds the verifier's role can still give a verdict without one. A history of a verdict with no check at all is named by the auditor, and not by the second reader.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_audit_actions.json: AR27 to AR42",
+    "tools/mutations/agent_audit.json: A71 to A84"
+   ]
+  },
+  {
+   "id": "AUD-372",
+   "title": "A decision proof held for a verdict on a value that the evidence in the checker's hands does not hold",
+   "severity": "P1",
+   "subsystem": "the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct_subsystems, _rs_not_its_bundle, _rs_values, _heard, _research_proof"
+    },
+    {
+     "path": "tools/adversarial_eval.py",
+     "lines": "second_reader_says"
+    },
+    {
+     "path": "tools/audit_log.py",
+     "lines": "replay"
+    },
+    {
+     "path": "tools/generic_consistency.py",
+     "lines": "verify"
+    },
+    {
+     "path": "agent_substrate/separate_verify.py",
+     "lines": "verify_in_separate_process"
+    },
+    {
+     "path": "tools/independent_verify.py",
+     "lines": "main"
+    }
+   ],
+   "behavior": "An observation restates what a verified result's bundle says, within what the check of that result found. A hypothesis is supported or refuted on it, and a proof of the verdict is checked by the second reader.",
+   "invariant": "A proof that holds is of a verdict that follows from the evidence, and the second reader names what the first refuses.",
+   "mechanism": "The ledger reads the bundle again as it replays. The second reader read an observation's record and asked who made it, of which result and by which run, and not whether its values are the bundle's, though it was given the evidence.",
+   "reproduction": "tests/test_decision_proof.py::test_a_verdict_on_values_that_its_evidence_does_not_hold, failing at 702d627",
+   "observed": "At 702d627 an observation was recorded as saying a million kelvin, where its bundle says 331, and the verdict that follows from it. The ledger refuses that history. The second reader had nothing to say of it, and the proof of the verdict, checked with that bundle at hand, held. The auditor's replay and the consistency check, given the evidence, said nothing either.",
+   "expected": "The observation is named and not applied, and the proof does not hold.",
+   "correction": "Given the evidence, the second reader reads the bundle and the report that the result's record cites, works out again what each output may be said to be, and names an observation that says other values, another model, time or point, or that is of what is not held. It states this for itself, and a test puts four hundred bundles and reports to both statements. The proof's check, the auditor's replay, the consistency check and the four tools that publish what the second reader found hand it the evidence they hold. The check in a process of its own used the evidence it was given for a proof alone, and uses it for the whole history now. What the second reader could not decide with the evidence in its hands, because it is not there, was in a list of its own that neither that process nor the four tools read; they read it.",
+   "regression_tests": [
+    "tests/test_decision_proof.py::test_a_verdict_on_values_that_its_evidence_does_not_hold",
+    "tests/test_research_ledger.py::test_an_observation_says_what_its_bundle_does_to_both_readers",
+    "tests/test_research_ledger.py::test_an_observation_of_what_is_not_held_is_refused_by_both",
+    "tests/test_research_ledger.py::test_both_readers_read_a_bundle_alike",
+    "tests/test_agent_differential.py::test_the_second_reader_names_each_record_that_a_ledger_refuses",
+    "tests/test_agent_audit_cli.py::test_the_replay_reads_the_bundle_that_an_observation_is_of",
+    "tests/test_generic_consistency.py::test_an_observation_that_its_bundle_does_not_bear_out_is_a_finding",
+    "tests/test_agent_separate_verify.py::test_the_child_reads_the_evidence_that_it_is_given",
+    "tests/test_agent_separate_verify.py::test_the_child_decides_an_admission_by_the_evidence_it_is_given",
+    "tests/test_adversarial_controls.py::test_an_admission_on_what_nobody_holds_is_said",
+    "tests/test_research_ledger.py::test_an_observation_of_a_bundle_that_is_no_object_is_refused",
+    "tests/test_adversarial_controls.py::test_an_observation_of_what_its_run_did_not_find_is_said"
+   ],
+   "residual_risk": "A replay that is given no evidence takes an observation at its word, and its documentation says so. The governed runner's check of a task in a separate process is given none, so what it calls clean is the records and not what they cite. Nor are the auditor's explanation of a policy decision, the memory's trust and the grounding experiment, which say nothing of an observation.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RR33 to RR47",
+    "tools/mutations/decision_proof.json: DP26, DP27",
+    "tools/mutations/agent_audit_cli.json: AL13",
+    "tools/mutations/generic_consistency.json: GC24",
+    "tools/mutations/adversarial_eval_harness.json: AH21, AH22",
+    "tools/mutations/agent_separate_verify.json: S28 to S32"
+   ]
+  },
+  {
+   "id": "AUD-373",
+   "title": "A run given its directory with a slash at the end did its work and was FAILED, for a reason that was not so",
+   "severity": "P3",
+   "subsystem": "the tool contract",
+   "files": [
+    {
+     "path": "agent_substrate/tools.py",
+     "lines": "ToolSpec.resolve_outputs"
+    }
+   ],
+   "behavior": "A contract names each output by a path beneath a directory that the task gives. The runner compares what the tool left there with what was captured.",
+   "invariant": "What a run is said to have FAILED for is what happened.",
+   "mechanism": "The path was kept as it was written. The capture names a file as it lies, so of out/ and ./out it found the output under a name that the contract had not used.",
+   "reproduction": "tests/test_agent_governed_tasks.py::test_a_directory_written_another_way_is_the_same_directory, failing at 702d627",
+   "observed": "At 702d627 such a run was FAILED after its tool had written the output: it 'is not among the captured artifacts; it did not survive to the capture'.",
+   "expected": "The task is VERIFIED, as it is with the directory written plainly.",
+   "correction": "An output's path is resolved to the one that it lies at.",
+   "regression_tests": [
+    "tests/test_agent_execution.py::test_an_output_is_named_as_it_lies",
+    "tests/test_agent_governed_tasks.py::test_a_directory_written_another_way_is_the_same_directory"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_execution.json: X104"
+   ]
+  },
+  {
+   "id": "AUD-374",
+   "title": "A count, a tool, an id and a yes that were none were taken for one, and the second reader read clean three histories that a ledger refuses",
+   "severity": "P3",
+   "subsystem": "the ledgers, the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/scheduler.py",
+     "lines": "Scheduler._reauthorize_enqueue, p_reason"
+    },
+    {
+     "path": "agent_substrate/capability.py",
+     "lines": "issue, CapabilityLedger"
+    },
+    {
+     "path": "agent_substrate/agents.py",
+     "lines": "message_from_record"
+    },
+    {
+     "path": "agent_substrate/policy.py",
+     "lines": "PolicyStore._recheck_withdrawal"
+    },
+    {
+     "path": "agent_substrate/secrets.py",
+     "lines": "SecretStore"
+    },
+    {
+     "path": "agent_substrate/governed_tasks.py",
+     "lines": "GovernedTasks: task.compensation, task.compensation.authorize"
+    },
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "InferenceGateway._apply_reserve"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_enqueue, _sub_priority, _sub_grant_unread, _sub_message, _sub_inference_reserve"
+    }
+   ],
+   "behavior": "Each ledger refuses a record that its writer would not have made, in its own words. The second reader names what a ledger refuses.",
+   "invariant": "What is no count, no name, no id and no answer is not taken for one.",
+   "mechanism": "The checks asked whether a value was empty or zero, or looked it up. Null, an empty text and an empty list are as empty as zero is. A list cannot be looked up.",
+   "reproduction": "tests/test_record_forms.py::test_a_record_no_writer_makes_is_refused_and_noted, tests/test_scheduler_replay_rules.py::test_a_raise_that_says_no_why_is_refused_by_both_readers and tests/test_every_action.py::test_an_acting_reader_refuses_in_its_own_words, failing at 702d627",
+   "observed": "At 702d627 a job enqueued with null for its attempts was taken, and its first hand-out, which adds one to them, ended the replay of the queue in TypeError. A grant for the tool null was taken, and a delegation of it refused for naming another tool. A job made more urgent for no reason was refused by the queue. The second reader had nothing to say of any of the three. A message to nobody, for no task, under a number for its id, was delivered, and a reservation granted \"no\" was granted. A list in the place of an id ended the load of five ledgers in TypeError: in the withdrawal of a grant, of a policy and of a secret's grant, in a secret's source, in a message and what it answers, and in an undo and its authorization.",
+   "expected": "Each is refused by its ledger in the ledger's own words, and named by the second reader.",
+   "correction": "A count is a whole number, a tool, a reason and an id are text, and a reservation is granted or it is not. What an enqueue may not set is held by its type as well as by its value: False is not 0. Both readers ask it, each for itself.",
+   "regression_tests": [
+    "tests/test_record_forms.py::test_a_record_no_writer_makes_is_refused_and_noted",
+    "tests/test_record_forms.py::test_the_forms_name_what_the_acting_readers_name",
+    "tests/test_scheduler_replay_rules.py::test_a_raise_that_says_no_why_is_refused_by_both_readers",
+    "tests/test_inference_second_reader.py::test_a_reservation_is_granted_or_it_is_not",
+    "tests/test_every_action.py::test_an_acting_reader_refuses_in_its_own_words",
+    "tests/test_every_action.py::test_the_acting_reader_refuses_what_the_second_does"
+   ],
+   "residual_risk": "What a record says to a person and nothing decides on, such as why a policy was withdrawn or how long a model took, is asked its type by neither reader.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/second_reader_forms.json: FM38 to FM56",
+    "tools/mutations/acting_readers.json: AR16 to AR22",
+    "tools/mutations/scheduler_replay_rules.json: SK65 to SK67",
+    "tools/mutations/inference_gateway.json: IG59, RI37"
+   ]
+  },
+  {
+   "id": "AUD-375",
+   "title": "A job was handed out to nobody, or under a lease that began a thousand renewals short, and the record of one run could end another",
+   "severity": "P2",
+   "subsystem": "the job queue, the task store, the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/scheduler.py",
+     "lines": "reauthorize_job_edge"
+    },
+    {
+     "path": "agent_substrate/tasks.py",
+     "lines": "check"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_sub_job_transition, _task_refusal"
+    }
+   ],
+   "behavior": "A lease says who holds a piece of work, until when, and how often that was put off: sixteen times and no more. What ends a run is said of that run.",
+   "invariant": "A hand-out names its holder and its lease, which nobody has renewed yet, and a record that cites a lease cites the one that the task is held under.",
+   "mechanism": "Each rule of a hand-out was about what the record says: how many attempts, for which task, until when. None asked whether it names a holder, or where the count of renewals begins. A lease was asked for where a run succeeds. A record that a run ended otherwise may leave it out, and what one cites was not read.",
+   "reproduction": "tests/test_scheduler_replay_rules.py::test_a_hand_out_names_its_holder_and_a_new_lease and tests/test_record_forms.py::test_a_run_that_did_not_finish_was_under_the_tasks_own_lease, failing at 702d627",
+   "observed": "At 702d627 both readers took a hand-out that names no holder, and one that names no lease. One that counted -1000 renewals was renewed forty times without a refusal, where the seventeenth is refused. And a worker that had taken a task again was told by a record of its run before, under that run's lease, that this one had timed out. The queue wrote the first two itself, for a worker or a lease with an empty name. The others need a record that no writer here makes.",
+   "expected": "Each is refused by the queue or the task store, and named by the second reader.",
+   "correction": "A hand-out names a holder and a lease, and counts no renewal. A move that need cite no lease, and cites one, cites the one that the task is held under. Both readers ask it, each for itself.",
+   "regression_tests": [
+    "tests/test_scheduler_replay_rules.py::test_a_hand_out_names_its_holder_and_a_new_lease",
+    "tests/test_scheduler_replay_rules.py::test_a_hand_out_as_its_writer_writes_it_is_taken",
+    "tests/test_scheduler_replay_rules.py::test_the_queue_hands_nothing_out_to_nobody",
+    "tests/test_record_forms.py::test_a_run_that_did_not_finish_was_under_the_tasks_own_lease",
+    "tests/test_record_forms.py::test_a_run_that_did_not_finish_need_not_cite_its_lease",
+    "tests/test_record_forms.py::test_a_task_that_nobody_holds_is_moved_under_no_lease"
+   ],
+   "residual_risk": "A hand-out whose lease has ended where it is written is still taken: other records may land between the decision and the record, and the queue takes such a job back.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scheduler_replay_rules.json: SK68 to SK75",
+    "tools/mutations/second_reader_forms.json: FM57 to FM62"
+   ]
+  },
+  {
+   "id": "AUD-376",
+   "title": "a remark that a review had left on a file was gone from the audit's ledger as soon as the file changed",
+   "severity": "P2",
+   "subsystem": "the audit's own ledger",
+   "files": [
+    {
+     "path": "tools/audit_ledger.py",
+     "lines": "derive, set_status"
+    }
+   ],
+   "behavior": "The ledger says of each file of the pull request how it was reviewed. derive() demotes a file that has changed since, and set records the review of what it holds now. The note is what the review saw and left as it is.",
+   "invariant": "What a review noted of a file stands until somebody says what became of it.",
+   "mechanism": "derive() put its own words where the note had been: that the entry is stale, and what the method was. set wrote the note that it was given, and an empty one where it was given none.",
+   "reproduction": "tests/test_audit_ledger.py::test_a_remark_stands_when_its_file_is_reviewed_again, failing at 702d627",
+   "observed": "At 702d627, in the 117 versions of the ledger compared, thirty-nine remarks had been dropped so. Twenty-five still hold of the file as it is, among them that no job of one workflow but its mutation shards has a time limit, and that nothing asks whether a hosted run exercises the row that it is attached to. Two were defects nobody had repaired (AUD-377).",
+   "expected": "The remark is in the ledger, or somebody has said that it is settled.",
+   "correction": "derive() keeps the note of an entry that it demotes, behind its own words, and set leaves it unless --note says something else; --note '' settles it. The twenty-five are put back, in today's words. Four that this pass settles are taken away.",
+   "regression_tests": [
+    "tests/test_audit_ledger.py::test_a_remark_stands_when_its_file_is_reviewed_again",
+    "tests/test_audit_ledger.py::test_a_remark_goes_when_somebody_says_what_became_of_it",
+    "tests/test_audit_ledger.py::test_why_nobody_has_reviewed_a_file_is_no_remark_on_it"
+   ],
+   "residual_risk": "The versions compared are the ones that were committed. A remark that was written and lost between two commits is not among them.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/audit_ledger.json: AL3 to AL6"
+   ]
+  },
+  {
+   "id": "AUD-377",
+   "title": "a learned model's document without the field of its link, and an exported history without a field, ended their readers in Python's own error",
+   "severity": "P3",
+   "subsystem": "the learned models' ledger, the provenance export",
+   "files": [
+    {
+     "path": "agent_substrate/learned_lifecycle.py",
+     "lines": "LearnedLedger.register"
+    },
+    {
+     "path": "agent_substrate/prov_export.py",
+     "lines": "activities"
+    }
+   ],
+   "behavior": "The ledger takes a document for what the one it rests on holds, and the reader of an export reads the activities back out of it.",
+   "invariant": "Whoever handles a module's refusal handles each of them.",
+   "mechanism": "Both read a field that the document need not have. edges(), the export's other reader, says so in the module's own words.",
+   "reproduction": "tests/test_neural_provenance.py::test_a_document_without_the_field_of_its_link_is_refused and tests/test_prov_export.py::test_a_document_without_a_field_is_refused_by_its_reader, failing at 702d627",
+   "observed": "At 702d627 each ended in KeyError. The first of the two left nothing in the ledger. Both had been noted by an earlier review, and the notes were lost (AUD-376).",
+   "expected": "LedgerError and ProvExportError.",
+   "correction": "Each says which field is missing, as its module's refusal.",
+   "regression_tests": [
+    "tests/test_neural_provenance.py::test_a_document_without_the_field_of_its_link_is_refused",
+    "tests/test_prov_export.py::test_a_document_without_a_field_is_refused_by_its_reader"
+   ],
+   "residual_risk": "",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/prov_export.json: PX16",
+    "tools/mutations/neural_authority.json: NU39"
+   ]
+  },
+  {
+   "id": "AUD-378",
+   "title": "whoever could append to the log could vouch for a state that the history never reached, and no replay found it",
+   "severity": "P1",
+   "subsystem": "the authority store, checkpoints, the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "AuthorityStore._fold_one, _anchor_untrue"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct, _anchor_said, _sub_checkpoint"
+    }
+   ],
+   "behavior": "A load from a checkpoint reads none of the records before it. It takes the log's own checkpoint.state record for what they replay to, and restores the snapshot that the record names.",
+   "invariant": "A false statement about the log is found by whoever replays it: that is what the checkpoint module says a checkpoint is worth.",
+   "mechanism": "The store folded such a record as a position and nothing else. The second reader held its form and, where it stood directly after the position it names, the hash of the record there; one that stood later it took, and reported as not checked. Neither asked what the snapshot says.",
+   "reproduction": "tests/test_agent_checkpoint.py::test_a_snapshot_that_somebody_vouched_for_is_found_by_a_full_replay, failing at 702d627",
+   "observed": "At 702d627 a snapshot was written with one record PROMOTED that the history leaves PROPOSED, with a record of the log that vouches for it and a checkpoint file. The recovery restored it, PROMOTED, and called itself healthy. A full load of the same log said nothing, and nor did the second reader, given the evidence that held the snapshot. It needs somebody who can append to the log and write in the directory of the checkpoints.",
+   "expected": "A full load refuses the history and the second reader names what differs.",
+   "correction": "Such a record names the position directly before its own and the record there. Its snapshot, where it is at hand and is of this reducer, says what the replay has there: each record, the keys and what was asked under them, the binding, the policies, the parties, the delegations and the time reached. The second reader asks the same of its own replay. What each decides for itself, a result's admission, is left out.",
+   "regression_tests": [
+    "tests/test_agent_checkpoint.py::test_a_snapshot_that_somebody_vouched_for_is_found_by_a_full_replay",
+    "tests/test_agent_checkpoint.py::test_whatever_a_snapshot_says_otherwise_is_found_by_both_readers",
+    "tests/test_agent_checkpoint.py::test_a_number_of_another_form_is_another_to_both_readers",
+    "tests/test_agent_checkpoint.py::test_what_is_said_of_a_snapshot_is_one_line",
+    "tests/test_agent_checkpoint.py::test_what_another_reducer_made_of_the_history_is_said_and_not_refused",
+    "tests/test_agent_checkpoint.py::test_an_anchor_stands_where_it_says_and_cites_a_snapshot",
+    "tests/test_agent_checkpoint.py::test_an_anchor_for_a_position_that_the_history_has_left_is_refused",
+    "tests/test_agent_checkpoint.py::test_bytes_that_are_no_snapshot_are_not_vouched_for",
+    "tests/test_agent_checkpoint.py::test_of_a_snapshot_that_is_not_at_hand_nothing_is_said",
+    "tests/test_agent_checkpoint.py::test_the_grants_a_snapshot_was_folded_under_are_held_to_the_history",
+    "tests/test_scientific_authority_replay.py::test_a_snapshot_restore_re_derives_admission",
+    "tests/test_agent_second_reader.py::test_the_second_reader_refuses_an_anchor_for_an_older_position",
+    "tests/test_agent_second_reader.py::test_a_position_is_a_whole_number_to_the_second_reader",
+    "tests/test_agent_differential.py::test_the_restated_form_of_a_snapshot_matches_production",
+    "tests/test_agent_separate_verify.py::test_the_child_holds_a_checkpoints_anchor_to_the_history",
+    "tests/test_agent_audit_cli.py::test_the_replay_holds_a_checkpoints_anchor_to_the_history",
+    "tests/test_agent_second_reader.py::test_the_second_reader_refuses_two_states_for_one_position",
+    "tests/test_agent_differential.py::test_an_anchor_two_records_back_is_refused_for_where_it_stands"
+   ],
+   "residual_risk": "The load from a checkpoint still takes the record as said, and says that it did (loaded_prefix_verified is False, and the recovery reports prefix_verified). Until somebody replays the whole log a false one stands. A full load that is given the evidence takes about as much longer, for each such record, as its snapshot took to make: 0.70 s and not 0.14 s over five thousand records with fifty of them, on this machine. Of a snapshot that a reader is not given it says nothing; the second reader counts the ones it was given (anchors_asked).",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/agent_checkpoint.json: CA1 to CA30",
+    "tools/mutations/agent_second_reader.json: R93 to R95",
+    "tools/mutations/agent_audit_cli.json: AL14",
+    "tools/mutations/agent_separate_verify.json: S33"
    ]
   }
  ]

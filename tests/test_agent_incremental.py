@@ -508,7 +508,8 @@ def _projections():
                             lambda p, ev: p.apply(ev)), True),
         "proposals": (ProposalIngress, lambda p: p._catch_up(),
                       own("_folded_through", "_folded_hash",
-                          lambda p, ev: _fold_receipts([ev], p._received)),
+                          lambda p, ev: _fold_receipts([ev], p._received,
+                                                       p._answers)),
                       True),
     }
 

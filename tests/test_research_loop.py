@@ -313,6 +313,269 @@ def test_an_answer_that_is_no_proposal_is_a_refused_step(kind, request_):
         w.clean()
 
 
+# ------------------------------------------- whose record, answer and end it is
+
+def _in_turn(*answers):
+    """An agent that gives these answers, and the last of them from then on."""
+    left = list(answers)
+
+    def script(req, prompt, n):
+        kind, request = left.pop(0) if len(left) > 1 else left[0]
+        return _always(kind, request)(req, prompt, n)
+    return script
+
+
+def _stop(w, point, step=1):
+    """A fault that stops a controller of ``w`` once, at ``point`` of
+    ``step``, as a crash would."""
+    fired = []
+
+    def fault(p):
+        if p == point and not fired and len(R.ResearchLedger(
+                w.log).load().steps("slab-q")) == step - 1:
+            fired.append(p)
+            raise L.Crash(p)
+    return fault
+
+
+def _stopped(w, point, step=1):
+    with pytest.raises(L.Crash):
+        w.controller(fault=_stop(w, point, step)).run("slab-q")
+
+
+def test_a_result_is_observed_whatever_the_model_names_its_hypotheses():
+    """AUD-354. The loop names what step 3 observes obs-slab-q-3. Given to
+    a hypothesis by the model, the name was found taken: the step was
+    recorded OBSERVED, the verified result never reached the ledger, and
+    the hypothesis it decides stayed open."""
+    w = World("names", _in_turn(
+        ("HYPOTHESIS", hypothesis()),
+        ("HYPOTHESIS", dict(hypothesis(1.0), hypothesis_id="obs-slab-q-3")),
+        ("MODEL_RUN", SLAB["request"])), max_steps=3)
+    try:
+        report = w.controller().run("slab-q")
+        assert [(s.action, s.outcome) for s in report.steps] == [
+            ("HYPOTHESIS", "RECORDED"), ("HYPOTHESIS", "REFUSED"),
+            ("MODEL_RUN", "OBSERVED")]
+        assert "a name this loop gives what it observes" in \
+            report.steps[1].detail
+        led = R.ResearchLedger(w.log).load()
+        assert led.of("slab-q", "observation") == ("obs-slab-q-3",)
+        assert led.get("h1").status == "SUPPORTED"
+        assert reconstruct_subsystems(w.log).anomalies == []
+    finally:
+        w.clean()
+
+
+def test_a_result_the_ledger_refuses_is_not_said_to_be_observed():
+    """AUD-354. The name the loop would give the observation is in use, by
+    somebody else's leave: the step says that it was refused, and why."""
+    w = World("taken", _always("MODEL_RUN", SLAB["request"]), max_steps=1)
+    try:
+        R.ResearchLedger(w.log).load().register(
+            objective_id="obs-slab-q-1", statement="a name in use",
+            owner="owner", max_steps=1, max_inference_calls=1)
+        (step,) = w.controller().run("slab-q").steps
+        assert (step.action, step.outcome) == ("MODEL_RUN", "REFUSED")
+        assert "'obs-slab-q-1' recorded twice" in step.detail
+        assert R.ResearchLedger(w.log).load().of(
+            "slab-q", "observation") == ()
+        assert reconstruct_subsystems(w.log).anomalies == []
+    finally:
+        w.clean()
+
+
+def test_a_hypothesis_under_a_name_in_use_is_refused():
+    """AUD-354. Another hypothesis under the first one's name, and one
+    under the objective's own, were each recorded as RECORDED (already)."""
+    w = World("in-use", _in_turn(
+        ("HYPOTHESIS", hypothesis()), ("HYPOTHESIS", hypothesis(2.0)),
+        ("HYPOTHESIS", dict(hypothesis(3.0), hypothesis_id="slab-q"))),
+        max_steps=3)
+    try:
+        report = w.controller().run("slab-q")
+        assert [s.outcome for s in report.steps] == [
+            "RECORDED", "REFUSED", "REFUSED"]
+        for step, name in zip(report.steps[1:], ("h1", "slab-q"),
+                              strict=True):
+            assert f"{name!r} recorded twice" in step.detail
+        led = R.ResearchLedger(w.log).load()
+        assert led.of("slab-q", "hypothesis") == ("h1",)
+        assert led.get("h1").body["prediction"]["value"] == 1000.0
+    finally:
+        w.clean()
+
+
+@pytest.mark.parametrize("point", ["after_receive", "before_step_record"])
+@pytest.mark.parametrize("step", [1, 3], ids=["the first", "the last"])
+def test_a_crash_in_the_first_or_the_last_step_resumes_as_well(
+        reference, step, point):
+    """AUD-355. Stopped after the conclusion was recorded and before its
+    step was, a controller started again found the objective ended and did
+    nothing: which proposal had ended it was on record nowhere."""
+    ref, _ = reference
+    w = World(f"stop-{step}-{point}", L.scripted_agent(
+        hypothesis=hypothesis(), run=SLAB["request"]))
+    try:
+        _stopped(w, point, step)
+        w.controller().run("slab-q")
+        assert w.summary() == ref.summary()
+        assert w.calls == ref.calls
+        assert set(w.executions().values()) == {1}
+        assert w.controller().run("slab-q").steps == []
+        assert reconstruct_subsystems(w.log).anomalies == []
+    finally:
+        w.clean()
+
+
+_ENDS = {"ABSTAIN": ({"reason": "the question is not well posed " * 20},
+                     "ABSTAINED"),
+         "DIAGNOSTIC": ({"question": "at which point, and why? " * 20,
+                         "subject": "slab-q"}, "BLOCKED")}
+
+
+def _given(w) -> list:
+    """The statuses the objective was given, in order."""
+    return [m[1] for m in R.ResearchLedger(w.log).load().get("slab-q").moves]
+
+
+@pytest.mark.parametrize("kind", _ENDS)
+def test_the_step_that_ends_an_objective_is_recorded_after_a_crash(kind):
+    """AUD-355, for the ends that rest on nothing but the proposal."""
+    request, status = _ENDS[kind]
+    w = World(f"end-{kind.lower()}", _always(kind, request))
+    try:
+        _stopped(w, "before_step_record")
+        led = R.ResearchLedger(w.log).load()
+        assert led.get("slab-q").status == status and not led.steps("slab-q")
+        report = w.controller().run("slab-q")
+        assert [(s.step, s.action, s.outcome) for s in report.steps] == [
+            (1, kind, status)]
+        assert _given(w) == [status] and w.calls == 1
+        assert w.controller().run("slab-q").steps == []
+        assert reconstruct_subsystems(w.log).anomalies == []
+    finally:
+        w.clean()
+
+
+@pytest.mark.parametrize("point, calls", [("before_infer", 0),
+                                          ("after_infer", 1),
+                                          ("after_receive", 1)])
+@pytest.mark.parametrize("status, reason", [
+    ("ABSTAINED", "its owner withdrew it"), ("BLOCKED", "ill posed")])
+def test_an_end_that_was_not_the_step_s_is_not_given_to_it(
+        point, calls, status, reason):
+    """AUD-355. An objective somebody ended while the controller was down
+    is asked nothing more, and no step says that it ended it: neither for
+    the word the step would have ended it with, nor for the reason."""
+    w = World(f"ended-{point}-{status.lower()}",
+              _always("ABSTAIN", {"reason": "ill posed"}))
+    try:
+        _stopped(w, point)
+        R.ResearchLedger(w.log).load().set_status("slab-q", status,
+                                                  reason=reason)
+        before = w.log.head().seq
+        report = w.controller().run("slab-q")
+        assert (report.status, report.steps) == (status, [])
+        assert (w.log.head().seq, w.calls) == (before, calls)
+    finally:
+        w.clean()
+
+
+def test_a_conclusion_on_another_hypothesis_is_not_the_step_s():
+    """AUD-355. The step proposed to conclude on h1. While its controller
+    was down the objective was concluded, on h2."""
+    w = World("another", _in_turn(
+        ("HYPOTHESIS", hypothesis()),
+        ("HYPOTHESIS", dict(hypothesis(2.0, ">"), hypothesis_id="h2")),
+        ("MODEL_RUN", SLAB["request"]),
+        ("CONCLUDE", {"hypothesis_id": "h1", "summary": "it holds"})),
+        max_steps=4)
+    try:
+        _stopped(w, "after_receive", 4)
+        led = R.ResearchLedger(w.log).load()
+        assert led.get("h2").status == "SUPPORTED"
+        led.set_status("slab-q", "CONCLUDED", reason="on the other",
+                       basis=["h2"])
+        report = w.controller().run("slab-q")
+        assert (report.status, report.steps) == ("CONCLUDED", [])
+        assert len(R.ResearchLedger(w.log).load().steps("slab-q")) == 3
+    finally:
+        w.clean()
+
+
+def test_a_question_answered_before_the_restart_is_not_asked_again():
+    """AUD-355. The step's question was put and answered while its
+    controller was down: the step is recorded, and the next one asks. Put
+    a second time, the same question waits for a second answer."""
+    request, _ = _ENDS["DIAGNOSTIC"]
+    w = World("answered", _always("DIAGNOSTIC", request))
+    try:
+        _stopped(w, "before_step_record")
+        R.ResearchLedger(w.log, actor="owner").load().set_status(
+            "slab-q", "OPEN", reason="at its middle")
+        report = w.controller().run("slab-q")
+        assert [(s.step, s.outcome) for s in report.steps] == [
+            (1, "BLOCKED"), (2, "BLOCKED")]
+        assert _given(w) == ["BLOCKED", "OPEN", "BLOCKED"]
+        assert w.calls == 2
+        assert reconstruct_subsystems(w.log).anomalies == []
+    finally:
+        w.clean()
+
+
+@pytest.mark.parametrize("point, step", [("after_receive", 2),
+                                         ("before_step_record", 3)])
+def test_a_step_is_ended_by_a_controller_of_the_agent_it_asked(
+        reference, point, step):
+    """AUD-356. Another agent's controller found the step asked and
+    answered, took the answer as its own agent's, and recorded the step
+    REFUSED while the first one's run went on."""
+    ref, _ = reference
+    w = World(f"theirs-{step}", L.scripted_agent(hypothesis=hypothesis(),
+                                                 run=SLAB["request"]))
+    try:
+        _stopped(w, point, step)
+        before = w.log.head().seq
+        other = w.controller()
+        other.agent_id = "ai-colleague"
+        if step == 3:                        # the objective has ended
+            assert other.run("slab-q").steps == []
+        else:
+            with pytest.raises(I.KeyHeld, match=f"was asked for {AGENT!r}"):
+                other.run("slab-q")
+        assert w.log.head().seq == before and w.calls == step
+        w.controller().run("slab-q")
+        assert w.summary() == ref.summary() and w.calls == ref.calls
+    finally:
+        w.clean()
+
+
+@pytest.mark.parametrize("point", ["after_receive", "after_run",
+                                   "after_decide"])
+def test_a_step_resumed_with_other_sources_is_not_done_twice(
+        reference, point):
+    """AUD-357. A controller started again after its sources changed sealed
+    the recorded answer into another proposal, and ran the model again
+    under it."""
+    ref, _ = reference
+    w = World(f"sources-{point}", L.scripted_agent(
+        hypothesis=hypothesis(), run=SLAB["request"]))
+    try:
+        _stopped(w, point, 2)
+        c = w.controller()
+        c.retrieval = PR.assemble_context(
+            "slab, indexed again", retrieve=lambda q, k: {"hits": []})
+        c.run("slab-q")
+        assert w.summary() == ref.summary() and w.calls == ref.calls
+        assert set(w.executions().values()) == {1}
+        assert len(w.executions()) == len(ref.executions())
+        assert sum(e.action == PR.ACT_PROPOSAL_RECEIVE
+                   for e in w.events()) == w.calls
+    finally:
+        w.clean()
+
+
 def test_an_unassigned_agent_asks_nothing_and_writes_nothing():
     """Gate E: an objective that names its assignees is not stepped by any
     other agent's controller -- refused before a context is built or a

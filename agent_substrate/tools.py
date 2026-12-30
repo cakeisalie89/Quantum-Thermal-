@@ -388,7 +388,12 @@ class ToolSpec:
                     f"{list(self.writable_scope)} the contract declares and "
                     "the tool's capability is asked about. An input does not "
                     "get to relocate a declared output.")
-            resolved.append((out.name, rel, out.required))
+            # as it lies, however it was written: the capture names what it
+            # finds there, and a run given its directory with a slash at the
+            # end had done its work and FAILED, with its output said to be
+            # gone (AUD-373)
+            resolved.append((out.name, PurePosixPath(rel).as_posix(),
+                             out.required))
         return tuple(resolved)
 
 

@@ -174,10 +174,17 @@ def _roots(args):
             raise ValueError("--key-registry without --attestations")
         doc = restated.strict_json(Path(args.key_registry).read_bytes(),
                                    "the key registry")
+        asked = None
+        if args.require_file is not None:
+            asked = restated.strict_json(
+                Path(args.require_file).read_bytes(), "the principals asked")
+            if not isinstance(asked, list) or not all(
+                    isinstance(p, str) and p for p in asked):
+                raise ValueError("--require-file holds a list of principals")
+            asked = frozenset(asked)
         authenticator = restated.RestatedAuthenticator(
             args.attestations, doc, allow_test_keys=args.allow_test_keys,
-            require=None if args.require is None
-            else frozenset(p for p in args.require.split(",") if p))
+            require=asked)
     roles = None
     if args.role_registry is not None:
         roles = restated.held_document(restated.strict_json(
@@ -200,8 +207,8 @@ def main() -> int:
     ap.add_argument("--proof", default=None,
                     help="a decision-proof/1 JSON file to verify")
     ap.add_argument("--evidence", default=None,
-                    help="the evidence store's directory, for the bytes a "
-                         "decision cites")
+                    help="the evidence store's directory, for the bytes the "
+                         "decision, or the history, cites")
     # The history's roots, for an authenticated or GOVERNED history (S2-2):
     # public documents, never a secret. They are read with the restated
     # authentication of tools/verify_assurance.py -- this process may not
@@ -217,8 +224,8 @@ def main() -> int:
                          "under")
     ap.add_argument("--allow-test-keys", action="store_true",
                     help="admit TEST keys in the key registry")
-    ap.add_argument("--require", default=None,
-                    help="comma-separated principals the authenticator "
+    ap.add_argument("--require-file", default=None,
+                    help="a JSON list of the principals the authenticator "
                          "asks; every actor when absent")
     args = ap.parse_args()
 
@@ -263,12 +270,12 @@ def main() -> int:
         "chain_ok": not report.problems,
     }
 
+    evidence = _FileEvidence(args.evidence) if args.evidence else None
     if args.proof is not None:
         try:
             proof = json.loads(Path(args.proof).read_text(encoding="utf-8"))
             findings.extend(verify_decision_proof(
-                log, proof, evidence=_FileEvidence(args.evidence)
-                if args.evidence else None, authenticator=authenticator,
+                log, proof, evidence=evidence, authenticator=authenticator,
                 roles=roles))
         except Exception as exc:                        # noqa: BLE001
             print(json.dumps({
@@ -287,8 +294,9 @@ def main() -> int:
         return 1 if findings else 0
 
     try:
-        subs = reconstruct_subsystems(log, roles=roles)
-        recs = reconstruct(log, authenticator=authenticator, roles=roles)
+        subs = reconstruct_subsystems(log, roles=roles, evidence=evidence)
+        recs = reconstruct(log, authenticator=authenticator, roles=roles,
+                           evidence=evidence)
         tasks = reconstruct_tasks(log, roles=roles)
     except Exception as exc:                            # noqa: BLE001
         print(json.dumps({
@@ -304,10 +312,11 @@ def main() -> int:
     # machine would not take, or a record by a party that may not make it,
     # is kept out of the state and listed as unauthorized, not as an
     # anomaly; a log carrying one was reported clean here while the same
-    # reader, in-process, refused it. ``unverifiable`` is not counted: it
-    # says this process was given no evidence to decide an admission with,
-    # which is not a fault of the log.
+    # reader, in-process, refused it. ``unverifiable`` is not counted where
+    # this process was given no evidence to decide an admission with, which is
+    # not a fault of the log. Given it, what an admission cites is not there.
     findings.extend(getattr(recs, "unauthorized", ()) or ())
+    findings.extend(recs.unverifiable if evidence is not None else ())
     findings.extend(getattr(tasks, "unauthorized", ()) or ())
 
     result.update({
@@ -323,6 +332,9 @@ def main() -> int:
         # is a verifier whose silence about the others reads as agreement.
         "claims": len(subs.claims),
         "checkpoint_anchors": len(subs.checkpoints),
+        # of these, the ones whose snapshot was at hand and was held to the
+        # replay (AUD-378)
+        "anchors_asked": getattr(recs, "anchors_asked", 0),
         "compensations": sum(len(v) for v in subs.compensations.values()),
         "root_issuer": subs.root_issuer,
         "records": len(getattr(recs, "records", ()) or ()),

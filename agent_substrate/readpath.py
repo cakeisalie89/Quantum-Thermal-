@@ -88,6 +88,13 @@ class GovernedReader:
     def __init__(self, log, *, root_id: str, root_path,
                  capabilities=None, max_bytes: int | None = None):
         self.log = log
+        # A grant covers ``<root>/<path>``: a root named by more than one
+        # segment lies, to a grant, inside another root's directory
+        # (AUD-358).
+        if not isinstance(root_id, str) or "/" in root_id or \
+                root_id in ("", ".", ".."):
+            raise ValueError(f"a root is named by one path segment, not "
+                             f"{root_id!r}")
         self.root_id = root_id
         self._root = ReadRoot(root_path, **(
             {"max_bytes": max_bytes} if max_bytes else {}))

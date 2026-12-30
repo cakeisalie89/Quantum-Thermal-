@@ -28,7 +28,9 @@ Every key is a TEST identity; every history below is real.
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -293,3 +295,57 @@ def test_memory_trust_reconstructs_a_governed_history_under_its_roots(g):
     answer = trust.answers["consistently_reconstructed"]
     assert answer.holds, answer
     assert trust.answers["authenticated_actor"].holds
+
+
+@pytest.mark.parametrize("who", ["lab-b", "lab,b", " lab b "])
+def test_whom_the_authenticator_asks_is_handed_over_as_it_is(tmp_path, who):
+    """AUD-352. An authenticator may ask only some principals to sign. They
+    were handed to the other process joined by commas and split again, and
+    one whose name holds a comma was not asked there: what it had not
+    signed was refused here and confirmed there."""
+    evidence = EvidenceStore(tmp_path / "evidence")
+    log = EventLog(tmp_path / "log.jsonl")
+    AuthorityStore(log, evidence=evidence).load().create(
+        record_id="r1", kind="note", proposer=who,
+        evidence={"claim": evidence.put(b"r1: the claim")})
+    att = tmp_path / "log.attestations.jsonl"
+    att.touch()
+
+    def asked(*names):
+        auth = pr.Authenticator(
+            pr.Attestations(att), pr.KeyRegistry(
+                [pr.test_identity(who).registered()], allow_test_keys=True),
+            require=frozenset(names))
+        report, _ = EventLog(log.path, authenticator=auth).read_verified()
+        return report.ok, verify_in_separate_process(
+            log.path, root=ROOT, authenticator=auth)
+
+    here, there = asked(who)
+    assert not here and not there.ok
+    assert "MISSING" in there.reason + " ".join(there.findings), there
+    here, there = asked("somebody else")
+    assert here and there.ok, there.reason
+
+
+@pytest.mark.parametrize("asked", ['"bob"', '{"bob": 1}', '["bob", 5]',
+                                   '["bob", ""]', '["bob"'])
+def test_principals_that_are_no_list_of_names_ask_nobody(tmp_path, asked):
+    """AUD-352. The other process reads the list as it reads every document
+    it is handed, and answers for no history without one it can read."""
+    log = EventLog(tmp_path / "log.jsonl")
+    EvidenceStore(tmp_path / "evidence")
+    AuthorityStore(log).load().create(record_id="r1", kind="note",
+                                      proposer="bob", evidence={})
+    for name, text in (("att.jsonl", ""), ("asked.json", asked),
+                       ("keys.json", json.dumps(_keys().to_document()))):
+        (tmp_path / name).write_text(text)
+    got = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "independent_verify.py"),
+         str(log.path), "--root", str(ROOT), "--allow-test-keys",
+         "--attestations", str(tmp_path / "att.jsonl"),
+         "--key-registry", str(tmp_path / "keys.json"),
+         "--require-file", str(tmp_path / "asked.json")],
+        capture_output=True, text=True, timeout=120, check=False)
+    said = json.loads(got.stdout)
+    assert got.returncode == 2 and said["ok"] is False, (got, said)
+    assert "principals" in said["reason"], said

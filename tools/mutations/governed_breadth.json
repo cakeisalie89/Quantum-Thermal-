@@ -166,6 +166,20 @@
       "find": "            \"sha256\": hashlib.sha256(data).hexdigest(),",
       "replace": "            \"sha256\": WS.sha256_file(target),",
       "rationale": "AUD-305. a file is indexed with the length of one version and the digest of another"
+    },
+    {
+      "name": "G24_what_the_second_run_wrote_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            if result.undeclared_writes:\n                return False, (\n",
+      "replace": "            if False:\n                return False, (\n",
+      "rationale": "AUD-360: a tool that is run again to check it writes over the file under review, and is VERIFIED"
+    },
+    {
+      "name": "G25_the_second_run_s_directory_stays",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            remove_tree(scratch)\n",
+      "replace": "            pass\n",
+      "rationale": "what the second run wrote stays in the scope, among what the first one is judged by"
     }
   ]
 }

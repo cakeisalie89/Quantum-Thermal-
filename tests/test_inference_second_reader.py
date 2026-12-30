@@ -247,6 +247,84 @@ def test_a_v2_receipt_the_gateway_wrote_reads_clean(tmp_path):
     assert _anomalies(w) == []
 
 
+def test_an_answer_is_received_as_one_proposal(tmp_path):
+    """AUD-357. Sealed with another retrieval context, one recorded answer
+    is another envelope with an id of its own. Both were received, and a
+    run it asked for could be executed under each."""
+    w = G.World(tmp_path)
+    out = w.infer()
+
+    def sealed(query):
+        return I.envelope_from_inference(
+            out, context=PR.assemble_context(
+                query, retrieve=lambda q, k: {"hits": []}),
+            agent_id=G.CALLER, manifest_digest=w.context.manifest.digest())
+
+    def ingress():
+        return PR.ProposalIngress(w.log,
+                                  inference_check=w.gw.binding_problems)
+
+    # one that receives it, and one that reads of it afterwards
+    held, late = ingress(), ingress()
+    assert held.answered(out.request_id) is None
+    assert late.answered(out.request_id) is None
+    first = held.receive(sealed("one")).envelope
+    # asked by itself: a restarted caller asks this before it seals anything
+    assert late.answered(out.request_id)["envelope"].record == first.record
+    assert held.receive(sealed("one")).duplicate
+    before = w.log.head().seq
+    for at in (held, late, ingress()):
+        with pytest.raises(PR.ProposalRefused,
+                           match=f"was received as {first.proposal_id}"):
+            at.receive(sealed("another"))
+        assert at.answered(out.request_id)["envelope"].record == first.record
+        assert at.answered("infer-" + "0" * 64) is None
+    assert w.log.head().seq == before
+    assert _anomalies(w) == []
+    # appended around the gate: no reader of receipts takes it
+    env = PR.ProposalEnvelope.parse(sealed("another"))
+    w.log.append(actor=PR.INGRESS_ID, action=PR.ACT_PROPOSAL_RECEIVE,
+                 target=env.proposal_id,
+                 payload={"envelope": env.record,
+                          "envelope_digest": env.digest(),
+                          "received_by": PR.INGRESS_ID,
+                          "authority": PR.AUTHORITY})
+    with pytest.raises(PR.ProposalRefused, match="is not received again"):
+        PR.received(w.log)
+    recon = reconstruct_subsystems(w.log)
+    assert len(recon.anomalies) == 1 and \
+        f"and is received again as {env.proposal_id}" in recon.anomalies[0]
+    assert list(recon.proposals) == [first.proposal_id]
+
+
+def test_an_answer_whose_receipt_was_not_written_is_received_as_nothing(
+        tmp_path):
+    """AUD-357. The receipt was judged, and then the signer had no key. The
+    answer may still be received, and as another proposal."""
+    from agent_substrate.events import EventLogError
+
+    class NoKey:
+        def prepare(self, _log, ev):
+            raise EventLogError(f"no key for {ev.actor!r}")
+
+    w = G.World(tmp_path)
+    out = w.infer()
+
+    def sealed(query):
+        return I.envelope_from_inference(
+            out, context=PR.assemble_context(
+                query, retrieve=lambda q, k: {"hits": []}),
+            agent_id=G.CALLER, manifest_digest=w.context.manifest.digest())
+    ing = PR.ProposalIngress(w.log, inference_check=w.gw.binding_problems)
+    was, w.log.signing = w.log.signing, NoKey()
+    with pytest.raises(EventLogError, match="no key for"):
+        ing.receive(sealed("one"))
+    w.log.signing = was
+    assert ing.answered(out.request_id) is None
+    assert not ing.receive(sealed("another")).duplicate
+    assert _anomalies(w) == []
+
+
 # ------------------------------------------------ the gateway's parse (AUD-114)
 #
 # A budget, a request and an answer the gateway's own parse refuses. Each
@@ -376,6 +454,25 @@ def test_a_reservation_whose_request_the_gateway_cannot_read(
     _both_refuse(w, words, "whose request the gateway cannot read")
     sub = reconstruct_subsystems(w.log)
     assert not sub.inference_attempts and not sub.inference_keys
+
+
+@pytest.mark.parametrize("said", [1, "no", 0, None, "", []], ids=repr)
+def test_a_reservation_is_granted_or_it_is_not(tmp_path, said):
+    """AUD-374. 1 and "no" were a yes to the gateway and to this reader, and
+    to the reader of a decision's chain a no; 0 and null were a refusal."""
+    w = G.World(tmp_path)
+    att = w.gw._reserve(w.request(), w.prompt)
+    honest = w.log.read()[-1]
+    assert honest.action == I.ACT_RESERVE and honest.payload["granted"] is True
+    assert not reconstruct_subsystems(w.log).anomalies and att.attempt == 1
+    other = w.request(key="k-other").body()
+    rid = "infer-" + digest(other)
+    G._append_raw(w, I.ACT_RESERVE, rid, {
+        **honest.payload, "request": other, "request_id": rid,
+        "refusal": None if said else "BUDGET_UNKNOWN", "granted": said})
+    _both_refuse(w, "is granted or it is not", "is no yes and no no")
+    assert not [k for k in reconstruct_subsystems(w.log).inference_attempts
+                if k[0] == rid]
 
 
 @pytest.mark.parametrize("named", ["not-a-digest", "A" * 64, "ab" * 31,

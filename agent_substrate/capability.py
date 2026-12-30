@@ -504,6 +504,10 @@ def issue(*, capability_id: str, subject: str, action: Action, task_id: str,
             "with no boundary")
     if not isinstance(action, Action):
         raise CapabilityError(f"action must be an Action, got {action!r}")
+    if not isinstance(tool_id, str):
+        # None, 0 and [] read as no tool, and a delegation of such a grant,
+        # whose own names none, was refused for naming another (AUD-374).
+        raise CapabilityError(f"tool_id must be a str, got {tool_id!r}")
     if action is Action.EXECUTE_TOOL and not tool_id:
         raise CapabilityError(
             "EXECUTE_TOOL requires a tool_id; a grant to run 'some tool' is "
@@ -705,7 +709,8 @@ class CapabilityLedger(DecidedWriter):
             self._issued_by[cap.capability_id] = ev.actor
         elif ev.action == ACT_REVOKE:
             cap_id = ev.payload.get("capability_id")
-            if not cap_id:
+            if not isinstance(cap_id, str) or not cap_id:
+                # a list is no id, and looking it up is a TypeError (AUD-374)
                 raise CapabilityError(
                     f"seq {ev.seq}: revocation names no capability")
             self._authorize_revoke(ev, cap_id)

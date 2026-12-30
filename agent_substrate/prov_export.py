@@ -215,12 +215,16 @@ def edges(doc: dict) -> set:
 def activities(doc: dict) -> dict:
     """seq -> (action, actor, wall time) from a document: the time as ISO,
     or the number recorded where no date holds it."""
-    actor = {r["prov:activity"]: _node(r["prov:agent"])[len("actor:"):]
-             for r in (doc.get("wasAssociatedWith") or {}).values()}
-    return {a["qt:seq"]: (a["qt:action"], actor.get(qn),
-                          a["prov:startTime"] if "prov:startTime" in a
-                          else a["qt:wallTime"])
-            for qn, a in (doc.get("activity") or {}).items()}
+    try:
+        actor = {r["prov:activity"]: _node(r["prov:agent"])[len("actor:"):]
+                 for r in (doc.get("wasAssociatedWith") or {}).values()}
+        return {a["qt:seq"]: (a["qt:action"], actor.get(qn),
+                              a["prov:startTime"] if "prov:startTime" in a
+                              else a["qt:wallTime"])
+                for qn, a in (doc.get("activity") or {}).items()}
+    except KeyError as exc:
+        # as edges() answers: this module's refusal, not Python's (AUD-377)
+        raise ProvExportError(f"activity: {exc!r}") from None
 
 
 def problems(doc: dict) -> list:

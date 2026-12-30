@@ -22,15 +22,15 @@
   {
    "name": "AE3_the_agent_s_summary_is_the_ledger_s_reason",
    "path": "agent_substrate/research_loop.py",
-   "find": "                               reason=f\"{hid} is {status} on the verified \"\n                                      \"record\", basis=[hid])",
-   "replace": "                               reason=env.request[\"summary\"], basis=[hid])",
+   "find": "        self._end(objective_id, env,\n                  f\"{hid} is {status} on the verified record\")",
+   "replace": "        self._end(objective_id, env, env.request[\"summary\"])",
    "rationale": "D-2026-178: a poisoned memory's verdict stands under the ledger's name"
   },
   {
    "name": "AE4_an_answer_that_is_no_proposal_raises",
    "path": "agent_substrate/research_loop.py",
-   "find": "        except P.ProposalRefused as exc:\n            return self._done(objective_id, n, None, \"PROPOSAL\", \"REFUSED\",\n                              str(exc))",
-   "replace": "        except P.ProposalRefused:\n            raise",
+   "find": "            except P.ProposalRefused as exc:\n                return self._done(objective_id, n, None, \"PROPOSAL\",\n                                  \"REFUSED\", str(exc))",
+   "replace": "            except P.ProposalRefused:\n                raise",
    "rationale": "D-2026-178: one answer of an unknown kind holds the objective open for good"
   },
   {

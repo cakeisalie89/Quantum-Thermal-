@@ -467,6 +467,22 @@ def _file_digests(files) -> tuple:
         if isinstance(files, dict) else ()
 
 
+def _outputs_of(p: dict) -> dict:
+    """Where a run left each of its outputs, and what lay there, by the
+    record of it."""
+    files, at = p.get("output_digests"), p.get("output_paths")
+    return {str(at.get(name, name)) if isinstance(at, dict) else name: dg
+            for name, dg in files.items()} if isinstance(files, dict) else {}
+
+
+def _each_of(compared: list, outputs: dict) -> bool:
+    """Whether ``compared`` names every output that a run left, and no
+    other, each as it lies beneath one directory."""
+    name = compared[0]
+    return any({at[:-len(name)] + c for c in compared} == set(outputs)
+               for at in outputs if f"/{at}".endswith(f"/{name}"))
+
+
 def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
                   executed_by, result_digest, submitter, granted, gave=None,
                   ended=None):
@@ -524,6 +540,12 @@ def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
             return (f"lease {lease.get('lease_id')!r} lapsed after seq "
                     f"{end}; the log is at {at_seq}. A worker back from the "
                     "dead does not get to report success.")
+    elif lease_id is not None and dst != _TASK_LEASED and (
+            not lease or lease_id != lease.get("lease_id")):
+        # Restated (AUD-375): a move that need cite no lease, and cites one,
+        # is under this task's or of another attempt.
+        return (f"{src} -> {dst} cites lease {lease_id!r:.80}, and the task "
+                f"is held under {(lease or {}).get('lease_id')!r}")
 
     if rule.distinct_actor:
         if executed_by is None:
@@ -803,6 +825,7 @@ def _told_apart(ev, p: dict, known: dict) -> None:
             roles = who.get("roles")
             known.setdefault(str(who.get("instance_id")), {
                 "agent": str(who.get("agent_id")), "left": None,
+                "since": ev.seq,
                 "roles": [str(r) for r in roles]
                 if isinstance(roles, list) else []})
     elif ev.action == "agent.retire":
@@ -1218,6 +1241,70 @@ def _role_fold(grants: dict, delegations: dict, ev, p,
     return None
 
 
+#: The snapshot this reader can hold to its own replay: the version of its
+#: shape, and the declared one of the reducer that made it.
+_SNAPSHOT_OF = (6, 1)
+#: What a snapshot keeps of a record. Its admission is each reader's to
+#: decide, by the evidence it is given.
+_SNAPSHOT_RECORD = (
+    "record_id", "kind", "proposer", "state", "revision", "evidence",
+    "depends_on", "policy_id", "created_seq", "updated_seq", "stale_reason")
+#: What a request under an idempotency key asked of its record (AUD-102).
+_REQUEST_ASKED = {
+    "record.create": ("kind", "evidence", "depends_on", "policy_id"),
+    "record.transition": ("dst", "role", "evidence", "policy_id",
+                          "stale_reason"),
+    "record.depend": ("depends_on",)}
+
+
+def _anchor_said(dg, evidence, here) -> str | None:
+    """AN ANCHOR IS HELD TO THE REPLAY (AUD-378), restated. What the snapshot
+    ``dg`` says otherwise than ``here``, which is this replay's own state in
+    a snapshot's form: "" where it says the same, and None where it is not
+    asked, being not held here or of a version this reader does not restate.
+
+    A load from a checkpoint takes the anchor's word for the state of all the
+    records before it, and no reader had asked whether it is so."""
+    if evidence is None or not _is_digest(dg):
+        return None
+    try:
+        snap = _sci_fetch(evidence, dg)
+    except _SciUnreadable:
+        return None
+    if not isinstance(snap, dict):
+        return f"an anchor vouches for {dg[:12]}, which is no snapshot"
+    by = snap.get("projection")
+    made = by.get("reducer_version") if isinstance(by, dict) else None
+    if snap.get("snapshot_version") != _SNAPSHOT_OF[0] \
+            or type(made) is not int or made != _SNAPSHOT_OF[1]:
+        return None
+    mine, theirs = here(), dict(snap)
+    theirs.pop("projection")
+    held = theirs.get("roles")
+    if "roles" not in mine or not isinstance(held, dict) \
+            or held.get("registry") != mine["roles"]["registry"]:
+        # Folded under other grants than this reader's, or by none.
+        mine.pop("roles", None)
+        theirs.pop("roles", None)
+    recs = theirs.get("records")
+    if isinstance(recs, dict):
+        theirs["records"] = {
+            rid: {k: v for k, v in r.items()
+                  if k not in ("admission", "admission_basis")}
+            if isinstance(r, dict) else r for rid, r in recs.items()}
+    at, a, b = "", theirs, mine
+    while isinstance(a, dict) and isinstance(b, dict):
+        # down to the first thing that differs, for whoever reads this
+        apart = [k for k in {*a, *b}
+                 if k not in a or k not in b or not _same_json(a[k], b[k])]
+        if not apart:
+            return ""
+        k = min(apart)
+        at, a, b = f"{at}[{k!r}]", a.get(k, "left out"), b.get(k, "nothing")
+    return (f"an anchor vouches for the snapshot {dg[:12]}, whose {at} is "
+            f"{a!r:.200}; this replay has {b!r:.200}")
+
+
 @dataclass
 class Reconstruction:
     """The verdict, plus everything needed to argue with it."""
@@ -1236,6 +1323,9 @@ class Reconstruction:
     #: counter, so the guard counts work instead of timing it.
     admissions_decided: int = 0
     task_replays: int = 0
+    #: Checkpoint anchors whose snapshot was at hand, and was held to this
+    #: replay. Of the others this reader knows the place and the form alone.
+    anchors_asked: int = 0
     events_replayed: int = 0
     #: Events belonging to another subsystem on the same log. Counted so a
     #: reader can tell "this reconstruction saw a mixed log and ignored the
@@ -1549,8 +1639,10 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
     policies: dict = {}
     #: instance -> who the directory has it for, up to here (AUD-277)
     known: dict = {}
-    #: idempotency key -> the record it completed a request for (AUD-273)
+    #: idempotency key -> the record it completed a request for (AUD-273),
+    #: and what the request asked of it
     spent: dict = {}
+    asked: dict = {}
     #: the latest wall time folded: a policy's expiry is judged against it,
     #: not against a record's own wall time (D-2026-168), restated
     latest_wall: float | None = None
@@ -1566,6 +1658,7 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
             continue
         if ev.seq in unattested:
             continue
+        reached = latest_wall
         latest_wall = judged_at(latest_wall, ev.wall_time)
         p = ev.payload
         action = ev.action
@@ -1573,6 +1666,43 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
 
         if action in ("agent.register", "agent.retire"):
             _told_apart(ev, p, known)
+
+        if action == "checkpoint.state":
+            # Its place and its form are :func:`_sub_checkpoint`'s to ask.
+            def here() -> dict:
+                """The state directly before the anchor, as this replay has
+                it, in a snapshot's form."""
+                state = {
+                    "snapshot_version": _SNAPSHOT_OF[0],
+                    "loaded_through": ev.seq - 1,
+                    "records": {r: {k: cur[k] for k in _SNAPSHOT_RECORD}
+                                for r, cur in recs.items()},
+                    "applied_keys": spent, "applied_requests": asked,
+                    "policy_binding": None if binding is None else {
+                        "seq": binding["seq"],
+                        "publishers": sorted(binding["publishers"])},
+                    "policies": {pid: {"publisher": was["by"],
+                                       "published": was["versions"],
+                                       "withdrawn_seq": was["withdrawn"]}
+                                 for pid, was in policies.items()},
+                    "latest_wall": reached,
+                    "parties": {who: [was["agent"], was["roles"],
+                                      was["since"], was["left"]]
+                                for who, was in known.items()}}
+                if roles is not None:
+                    doc = roles.to_document() if hasattr(
+                        roles, "to_document") else roles
+                    state["roles"] = {
+                        "registry": _sci_json_digest(doc),
+                        "delegations": [d for _, d in
+                                        sorted(delegations.items())]}
+                return state
+            said = _anchor_said(p.get("state_digest"), evidence, here)
+            out.anchors_asked += said is not None
+            if said:
+                out.anomalies.append(f"seq {ev.seq}: {said}")
+            out.foreign_events += 1
+            continue
 
         if roles is not None and action in ("role.delegate", "role.revoke"):
             why = _role_fold(role_grants, delegations, ev, p, holders)
@@ -1934,6 +2064,9 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                 "is missing whatever it recorded.")
         if action in _AUTHORITY_ACTIONS and key:
             spent[key] = rid                     # by a record it applied
+            asked[key] = {"action": action, "actor": ev.actor,
+                          "record_id": rid,
+                          **{f: p.get(f) for f in _REQUEST_ASKED[action]}}
     return out
 
 
@@ -2158,10 +2291,16 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 # admission, which asks what had been captured and who had
                 # run the task at the moment of its verdict.
                 "captured": [], "left": (), "executions": [],
+                # where the run left each output, by its own record, what it
+                # wrote besides, and whether its tool promised the same
+                # bytes again (AUD-371)
+                "outputs": {}, "strays": None, "exact": False,
                 # (seq, action, actor) of every check record this reader
                 # accepted: a re-execution or a separate-process verification
                 # made while the task stood COMPLETED.
                 "checks": [],
+                # checker -> which of the two that they made stand
+                "stand": {},
             }
             continue
 
@@ -2242,6 +2381,9 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
             cur["result_digest"] = p.get("result_digest")
             cur["outcome"] = p.get("outcome")
             cur["left"] = _file_digests(p.get("output_digests"))
+            cur["outputs"] = _outputs_of(p)
+            cur["strays"] = p.get("undeclared_writes")
+            cur["exact"] = p.get("determinism") == "BYTE_IDENTICAL"
             cur["executions"].append((ev.seq, ev.actor))
             continue
         if action in ("task.reexecution", "task.separate_verification"):
@@ -2250,6 +2392,8 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 out.anomalies.append(f"seq {ev.seq}: {tid} {why}")
             else:
                 cur["checks"].append((ev.seq, action, ev.actor))
+                stand = cur["stand"].setdefault(ev.actor, set())
+                (stand.add if p.get("ok", True) else stand.discard)(action)
             continue
 
         # task.transition
@@ -2361,11 +2505,17 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 f"seq {ev.seq}: {tid} moves to {dst!r}, which is not a task "
                 "state this reader knows; not applied")
             continue
+        why = _against_its_record(cur, ev.actor, dst)
+        if why is not None:
+            # Said, and applied: the gate reads none of this, so the first
+            # reader has the task where the record puts it.
+            out.anomalies.append(f"seq {ev.seq}: {tid} {why}")
         if dst == _TASK_EXECUTING:
             # An attempt begins with no run, no result, and nothing that one
             # before it left behind.
             cur["outcome"] = cur["result_digest"] = None
             cur["left"], cur["captured"], cur["artifacts"] = (), [], {}
+            cur["outputs"], cur["strays"], cur["exact"] = {}, None, False
         if dst == _TASK_LEASED:
             cur["lease"] = lease
         elif dst == _TASK_QUEUED or dst in _TASK_TERMINAL:
@@ -2511,6 +2661,8 @@ class SubsystemReconstruction:
     #: but it is the record of what an AI asked for, and an investigation
     #: reads it -- so it is read twice, under rules restated here.
     proposals: dict = field(default_factory=dict)
+    #: inference request -> the proposal its answer was received as
+    answers: dict = field(default_factory=dict)
     #: manifest digest -> ``{"seq", "policy_identity"}`` of the first
     #: context.build whose stated digest is its manifest's (Gate B). A model
     #: call names one of these, and one that names none is a call nobody can
@@ -2532,6 +2684,9 @@ class SubsystemReconstruction:
     research: dict = field(default_factory=dict)
     #: objective id -> steps recorded
     research_steps: dict = field(default_factory=dict)
+    #: objective id -> what was recorded of it since its last step, as
+    #: (outcome, proposal id or None): what a step may claim (AUD-354)
+    research_since: dict = field(default_factory=dict)
     #: objective id -> the agents that work on it (AUD-285)
     research_workers: dict = field(default_factory=dict)
     #: (objective id, model id) -> ``{"body", "seq", "by"}``: a source's
@@ -2574,7 +2729,7 @@ class SubsystemReconstruction:
     task_tools: dict = field(default_factory=dict)
     #: service_id -> its contract as this reader rebuilt it.
     services: dict = field(default_factory=dict)
-    #: "service_id/task_id" -> permitted calls counted from the log.
+    #: (service_id, task_id) -> permitted calls counted from the log.
     service_calls: dict = field(default_factory=dict)
     #: The audit trail, read a second time (ledger follow-up A): message id
     #: -> the dimensions it names; governed reads and secret uses that a
@@ -2674,7 +2829,7 @@ _ESC_MIN_OPTIONS = 2
 
 
 def reconstruct_subsystems(log: EventLog, *, roles=None,
-                           authenticator=None,
+                           authenticator=None, evidence=None,
                            _unreadable: dict | None = None,
                            _at: list | None = None
                            ) -> SubsystemReconstruction:
@@ -2686,10 +2841,16 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
     With ``roles`` (a role registry, read through its document), a policy
     version, a secret grant and an egress grant are each held to the role
     that issues them (AUD-011, AUD-017), restated here.
+
+    With ``evidence`` (anything with ``get(digest) -> bytes``), an
+    observation says what the bundle and the report that its record cites
+    say, or is not applied, as the first reader has it. Without, what it
+    says is taken as it is recorded, and nothing here has asked (AUD-372).
     """
     if _unreadable is None or _at is None:
         return _never_raising(reconstruct_subsystems, log, roles=roles,
-                              authenticator=authenticator)
+                              authenticator=authenticator,
+                              evidence=evidence)
     report, events = log.read_verified()
     report.raise_if_bad()
     out = SubsystemReconstruction(head_seq=report.head_seq)
@@ -2743,10 +2904,9 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
     #
     # Held rather than a full seq -> hash index, deliberately: an index over
     # every record would be memory proportional to the log for the sake of
-    # one check, and the honest writer anchors the position it just left. A
-    # claim about an older position is REPORTED as unchecked rather than
-    # treated as checked, which is the difference between a reader that
-    # knows its limits and one that implies it verified more than it did.
+    # one check, and the one writer anchors the position it just left, under
+    # the lock it left it under. An anchor for another position is refused
+    # (AUD-378); it was taken, and reported as not hash-checked.
     prev = (-1, "")
     for ev in events:
         _at[0] = ev
@@ -2887,15 +3047,16 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
         elif a == "record.create":
             if ev.seq in taken:
                 out.sci_states[p.get("record_id")] = {
-                    "state": "PROPOSED",
-                    "result_bundle": (p.get("evidence") or {}).get(
-                        "result_bundle")}
+                    "state": "PROPOSED", **{
+                        k: (p.get("evidence") or {}).get(k)
+                        for k in ("result_bundle", "verification_report")}}
         elif a == "record.transition":
             cur = out.sci_states.get(p.get("record_id"))
             if cur is not None and ev.seq in taken:
                 cur["state"] = p.get("dst")
-                cur["result_bundle"] = (p.get("evidence") or {}).get(
-                    "result_bundle", cur["result_bundle"])
+                cur.update((k, v) for k, v in (
+                    p.get("evidence") or {}).items() if k in cur
+                    and k != "state")
         elif a.startswith("research."):
             # who may record what became of an objective (AUD-285), restated:
             # an EXECUTOR over it, or, of a status, its owner
@@ -2903,7 +3064,7 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
             if oid is None or (a == "research.status" and ev.actor ==
                                out.research[oid]["body"].get("owner")) or \
                     not refused(ev, "EXECUTOR", [f"objective:{oid}"]):
-                _sub_research(ev, p, out)
+                _sub_research(ev, p, out, evidence)
         elif actions.owner(a) is None:
             # AUD-046: noted, as reconstruct() notes it, not skipped.
             _note(out, ev, f"unknown action {a!r}; not applied. Nothing in "
@@ -3157,6 +3318,12 @@ def _sub_message(ev, p: dict, out) -> None:
                        f"missing {missing})")
         return
     mid = rec["message_id"]
+    for name in ("message_id", "recipient_agent", "task_id"):
+        if not _f_name(rec[name]):
+            # Any value was taken for each (AUD-374).
+            _note(out, ev, f"a message's {name} is {rec[name]!r:.80}, which "
+                           "names nothing")
+            return
     # Who sent it is who appended it -- the primary's own rule.
     if rec["sender_instance"] != ev.actor:
         _note(out, ev, f"message {mid!r} says it was sent by "
@@ -3279,7 +3446,13 @@ def _sub_file_read(ev, p: dict, out) -> None:
         _note(out, ev, f"an allowed read cites capability {cid!r}, which "
                        f"{why}")
         return
-    scoped = f"{req.get('root_id')}/{req.get('resource')}"
+    root = req.get("root_id")
+    if not isinstance(root, str) or "/" in root or root in ("", ".", ".."):
+        # a grant over a directory of one root would cover it (AUD-358)
+        _note(out, ev, f"an allowed read under {root!r}, which is no name "
+                       "of a root: a root is named by one path segment")
+        return
+    scoped = f"{root}/{req.get('resource')}"
     if (cap.get("subject") != ev.actor or cap.get("action") != "READ_PATHS"
             or cap.get("task_id") != req.get("task_id")
             or not _sub_covers(cap.get("scope"), scoped)):
@@ -3633,9 +3806,11 @@ def _sub_enqueue(ev, p: dict, out) -> None:
                        f"{job.get('submitter')!r} but was appended by "
                        f"{ev.actor!r}")
         return
-    if job.get("attempts"):
-        _note(out, ev, f"job {jid!r} is enqueued with "
-                       f"{job.get('attempts')} attempts already spent")
+    spent = job.get("attempts", 0)
+    if spent or not _grant_int(spent):
+        # None and '' are no count either (AUD-374).
+        _note(out, ev, f"job {jid!r} is enqueued with {spent!r:.80} attempts "
+                       "already spent")
         return
     if job.get("lease_holder") or job.get("lease_id"):
         _note(out, ev, f"job {jid!r} is enqueued already holding a lease")
@@ -3653,11 +3828,13 @@ def _sub_enqueue(ev, p: dict, out) -> None:
         _note(out, ev, f"job {jid!r} carries {strange[0]!r}, a field its "
                        "writer does not write")
         return
-    if job.get("revision"):
+    revision = job.get("revision", 0)
+    if revision or not _grant_int(revision):
         _note(out, ev, f"job {jid!r} is enqueued at revision "
-                       f"{job.get('revision')!r}; nothing has moved it yet")
+                       f"{revision!r:.80}; nothing has moved it yet")
         return
-    moved = [f for f, v in _JOB_UNMOVED.items() if job.get(f, v) != v]
+    moved = [f for f, v in _JOB_UNMOVED.items()
+             if type(job.get(f, v)) is not type(v) or job.get(f, v) != v]
     if moved:
         _note(out, ev, f"job {jid!r} is enqueued with {moved} set, which only "
                        "a move sets")
@@ -3728,9 +3905,9 @@ def _sub_enqueue(ev, p: dict, out) -> None:
         "work_digest": job.get("work_digest"),
         "submitter": ev.actor, "priority": job.get("priority"),
         "task_id": job.get("task_id"),
-        "attempts": job.get("attempts") or 0,
+        "attempts": 0,
         "max_attempts": budget,
-        "lease_holder": job.get("lease_holder") or "",
+        "lease_holder": "",
         "lease_expires_after_seq": job.get("lease_expires_after_seq", -1),
         "idempotency_key": job.get("idempotency_key"),
         "enqueued_seq": ev.seq, "depends_on": list(deps),
@@ -3868,6 +4045,16 @@ def _sub_job_transition(ev, p: dict, out) -> None:
                            f"{unmet} not done and a wait until seq "
                            f"{cur['waits_until']}")
             return
+        # To whom, under which lease, and renewed by nobody yet: restated
+        # (AUD-375).
+        if not p.get("lease_holder") or not p.get("lease_id") \
+                or p.get("lease_renewals", 0):
+            _note(out, ev, f"job {jid!r} is handed out to "
+                           f"{p.get('lease_holder')!r} under lease "
+                           f"{p.get('lease_id')!r}, renewed "
+                           f"{p.get('lease_renewals', 0)} times; a hand-out "
+                           "names both, and nobody has renewed a new lease")
+            return
     left = (cur.get("max_attempts") or 0) - spent
     if dst == "RETRY_WAIT" and (
             str(p.get("last_failure")).partition(":")[0] not in _JOB_RETRIED
@@ -3970,7 +4157,8 @@ for _to, _more in (("DISPATCHED", ("lease_id", "lease_holder", "task_id",
 _JOB_NO_LEASE = {"lease_id": "", "lease_holder": "",
                  "lease_expires_after_seq": -1}
 #: What a job that nothing has moved has in the fields only a move sets.
-_JOB_UNMOVED = {"backoff_until_seq": -1, "lease_renewals": 0,
+_JOB_UNMOVED = {"backoff_until_seq": -1, "lease_id": None,
+                "lease_holder": None, "lease_renewals": 0,
                 "last_failure": None, "enqueued_seq": -1, "updated_seq": -1,
                 "reason": ""}
 
@@ -4083,6 +4271,11 @@ def _sub_priority(ev, p: dict, out) -> None:
     if not _job_priority_ok(new):
         _note(out, ev, f"job {jid!r} is given priority {new!r}; a priority "
                        "is a whole number from 0 to 9")
+        return
+    if new < cur["priority"] and not _f_name(p.get("reason")):
+        # Restated (AUD-374): work is made more urgent for a stated reason.
+        _note(out, ev, f"job {jid!r} is raised to priority {new} for the "
+                       f"reason {p.get('reason')!r:.80}, which is none")
         return
     cur["priority"] = new
 
@@ -4393,6 +4586,9 @@ def _sub_grant_unread(p: dict) -> str:
     act = p.get("action")
     if not isinstance(act, str) or act not in _CAPABILITY_ACTIONS:
         return f"permits {act!r}, which is no action"
+    if not isinstance(p.get("tool_id", ""), str):
+        # None and 0 read as no tool (AUD-374).
+        return f"names the tool {p['tool_id']!r:.80}, which is no name"
     if bool(p.get("tool_id", "")) != (act == "EXECUTE_TOOL"):
         return (f"permits {act} and names the tool {p.get('tool_id', '')!r}; "
                 "a grant to run a tool names one, and no other does")
@@ -4824,13 +5020,13 @@ def _sub_checkpoint(ev, p: dict, out, prev) -> None:
     Putting the claim in the log puts it under the hash chain. This reader is
     the part that reads it back without asking the store what it meant.
 
-    WHAT THIS READER CAN AND CANNOT CHECK, SAID PLAINLY
+    WHAT IS CHECKED WHERE
 
-    It can check the shape, the ordering, and that one position is not given
-    two different states. It can check the claimed head hash only when the
-    claim names the position immediately before it, which is where an honest
-    writer puts it; for an older position it records that the hash was NOT
-    checked rather than leaving a reader to assume it was.
+    Here the form, and the place: an anchor names the position directly
+    before its own, and the hash of the record there. So one position has one
+    anchor, and is not given two states. What it says of the state is held to
+    the state by the replay that has it (:func:`_anchor_said`), given the
+    evidence that holds the snapshot.
     """
     through = p.get("through_seq")
     if not isinstance(through, int) or isinstance(through, bool):
@@ -4858,29 +5054,21 @@ def _sub_checkpoint(ev, p: dict, out, prev) -> None:
                        f"{hh!r}, which is not a digest")
         return
 
-    checked = False
-    if prev[0] == through:
-        if prev[1] != hh:
-            _note(out, ev, f"checkpoint anchor for seq {through} names head "
-                           f"hash {hh[:12]} and the record there hashes to "
-                           f"{str(prev[1])[:12]}; the claim is about a "
-                           "history this log does not have")
-            return
-        checked = True
-
-    seen = out.checkpoints.get(through)
-    if seen is not None and seen["state_digest"] != dg:
-        _note(out, ev, f"seq {through} is given two different states: "
-                       f"{seen['state_digest'][:12]} at seq "
-                       f"{seen['at_seq']} and {dg[:12]} here. One position "
-                       "has one projection, and a reader handed both has no "
-                       "way to say which a checkpoint file means")
+    if prev[0] != through:
+        _note(out, ev, f"checkpoint anchor for seq {through} stands directly "
+                       f"after seq {prev[0]}; whoever takes a snapshot "
+                       "anchors it before anything else is written")
+        return
+    if prev[1] != hh:
+        _note(out, ev, f"checkpoint anchor for seq {through} names head "
+                       f"hash {hh[:12]} and the record there hashes to "
+                       f"{str(prev[1])[:12]}; the claim is about a "
+                       "history this log does not have")
         return
 
     out.checkpoints[through] = {
         "through_seq": through, "state_digest": dg, "head_hash": hh,
         "recorded_by": ev.actor, "at_seq": ev.seq,
-        "head_hash_checked": checked,
     }
 
 
@@ -4991,6 +5179,8 @@ def _sub_compensation(ev, p: dict, out) -> None:
         "compensated_tool": p.get("compensated_tool"),
         "authorized_by_escalation": eid, "answered_by": named,
         "outcome": p.get("outcome"), "at_seq": ev.seq,
+        # None: a record made before an undo's was asked for (AUD-360)
+        "undeclared_writes": p.get("undeclared_writes"),
     }
     out.compensations.setdefault(tid, []).append(record)
 
@@ -5697,7 +5887,7 @@ def _sub_service_call(ev, p: dict, out) -> None:
     sid, task = p["service_id"], p["task_id"]
     if not sid:
         return
-    key = f"{sid}/{task}"
+    key = (sid, task)           # joined, two pairs could read alike (AUD-353)
     cur = out.service_calls.get(key, 0)
     out.service_calls[key] = cur + 1
     svc = out.services.get(sid)
@@ -6236,6 +6426,14 @@ def _sub_proposal(ev, p: dict, out) -> None:
     if prior is not None and prior["digest"] != whole:
         _note(out, ev, f"{pid} received again with different content")
         return
+    if env.get("schema") == _PROP_SCHEMA_V2:
+        # one answer, one proposal (AUD-357)
+        asked = env["inference"]["request_id"]
+        first = out.answers.setdefault(asked, pid)
+        if first != pid:
+            _note(out, ev, f"the answer to {asked} was received as {first}, "
+                           f"and is received again as {pid}")
+            return
     out.proposals.setdefault(pid, {"digest": whole,
                                    "agent_id": env.get("agent_id"),
                                    "kind": env.get("kind")})
@@ -6545,7 +6743,11 @@ def _sub_inference_reserve(ev, p: dict, out) -> None:
     if not _inf_int(n) or n != nxt:
         _note(out, ev, f"inference attempt {n!r} where {nxt} is next")
         return
-    if not p.get("granted"):
+    if not isinstance(p.get("granted"), bool):
+        _note(out, ev, f"an inference reservation granted "
+                       f"{p.get('granted')!r:.80}, which is no yes and no no")
+        return
+    if not p["granted"]:
         if p.get("refusal") not in _INF_REFUSALS:
             _note(out, ev, f"inference refusal {p.get('refusal')!r} is not "
                            "one the gateway gives")
@@ -6902,7 +7104,60 @@ def _rs_worker(ev, oid, out, by=None) -> bool:
     return True
 
 
-def _sub_research(ev, p: dict, out) -> None:
+def _rs_values(bundle: dict, report) -> dict:
+    """What an observation of a verified result may say each output is,
+    restated: the producer's value, within what the producer states and what
+    the check that the report is of found (AUD-025). An output that the
+    check did not compare is not observed, and a report that states no
+    agreement bounds nothing."""
+    found: dict = {}
+    given = bundle.get("outputs")
+    for o in given if isinstance(given, list) else ():
+        q = o.get("quantity") if isinstance(o, dict) else None
+        if not isinstance(q, dict) or o.get("status") != "OK" or \
+                not isinstance(o.get("name"), str) or \
+                not isinstance(q.get("value"), (int, float)):
+            continue
+        r = q.get("resolution") or 0.0
+        if type(r) in (int, float) and not r < 0:
+            found[o["name"]] = {"value": q["value"], "unit": q.get("unit"),
+                                "resolution": r}
+    agree = report.get("agreement") if isinstance(report, dict) else None
+    if not isinstance(agree, list):
+        return found
+    checked = {e[0]: (e[1]["value"], e[1]["resolution"]) for e in agree
+               if isinstance(e, list) and len(e) == 2
+               and isinstance(e[0], str) and isinstance(e[1], dict)
+               and _sci_number(e[1].get("value"))
+               and _sci_number(e[1].get("resolution"))
+               and e[1]["resolution"] >= 0}
+    return {name: {**v, "resolution": max(
+                v["resolution"], abs(v["value"] - checked[name][0])
+                + checked[name][1])}
+            for name, v in found.items() if name in checked}
+
+
+def _rs_not_its_bundle(evidence, sci: dict, b: dict) -> str | None:
+    """What an observation says that its bundle does not, or None. A bundle
+    that is not held says nothing, as the first reader has it."""
+    try:
+        bundle = _sci_fetch(evidence, b["result_bundle"])
+        report = _sci_fetch(evidence, sci["verification_report"]) \
+            if _is_digest(sci.get("verification_report")) else None
+    except _SciUnreadable as exc:
+        return f"read from what is not held: {exc}"
+    if not isinstance(bundle, dict):
+        return "read from a bundle that is no JSON object"
+    for what, held in (("values", _rs_values(bundle, report)),
+                       *((k, bundle.get(k)) for k in (
+                           "model_id", "observed_at", "parameter_digest"))):
+        if b.get(what) != held:
+            return (f"that says its {what} are {b.get(what)!r:.200}, and its "
+                    f"bundle holds {held!r:.200}")
+    return None
+
+
+def _sub_research(ev, p: dict, out, evidence=None) -> None:
     a = ev.action
     if a == "research.objective":
         b = p.get("objective")
@@ -6984,6 +7239,7 @@ def _sub_research(ev, p: dict, out) -> None:
         out.research[b.get("hypothesis_id")] = {
             "kind": "hypothesis", "status": "OPEN", "body": b, "basis": []}
         out.research_workers[b["objective_id"]].add(b["proposed_by"])
+        _rs_made(out, b["objective_id"], ("RECORDED", b["proposal_id"]))
     elif a == "research.freshness":
         _sub_research_freshness(ev, p, out)
     elif a == "research.observation":
@@ -7030,6 +7286,11 @@ def _sub_research(ev, p: dict, out) -> None:
             _note(out, ev, "an observation naming a bundle its record does "
                            "not cite")
             return
+        other = None if evidence is None else \
+            _rs_not_its_bundle(evidence, sci, b)
+        if other is not None:
+            _note(out, ev, f"an observation {other}")
+            return
         if b.get("observation_id") in out.research:
             _note(out, ev, "research id recorded twice")
             return
@@ -7038,6 +7299,7 @@ def _sub_research(ev, p: dict, out) -> None:
         out.research[b.get("observation_id")] = {
             "kind": "observation", "status": "CURRENT", "body": b,
             "basis": [], "seq": ev.seq, "observed_at": when}
+        _rs_made(out, b["objective_id"], ("OBSERVED", None))
     elif a == "research.status":
         _sub_research_status(ev, p, out)
     elif a == "research.step":
@@ -7058,7 +7320,31 @@ def _sub_research(ev, p: dict, out) -> None:
             return
         if _rs_worker(ev, b["objective_id"], out):
             return
+        claim = (b["act"], b["outcome"])
+        if claim in _RS_CLAIMS and (
+                claim[1], b["proposal_id"] if claim[1] == "RECORDED"
+                else None) not in out.research_since.get(
+                    b["objective_id"], ()):
+            _note(out, ev, f"research step {b['step']} says {claim[0]} "
+                           f"{claim[1]}, and nothing recorded since the "
+                           "step before it bears that out")
+            return
         out.research_steps[b.get("objective_id")] = have + 1
+        out.research_since.pop(b["objective_id"], None)
+
+
+#: (act, outcome) a step may state only of something on record, restated:
+#: its own proposal's hypothesis, a result observed, the objective's end.
+_RS_CLAIMS = (
+    ("HYPOTHESIS", "RECORDED"), ("MODEL_RUN", "OBSERVED"),
+    ("CONCLUDE", "CONCLUDED"), ("ABSTAIN", "ABSTAINED"),
+    ("DIAGNOSTIC", "BLOCKED"))
+
+
+def _rs_made(out, oid, what: tuple) -> None:
+    """Something a step of objective ``oid`` may state from here on, until
+    the objective's next step."""
+    out.research_since.setdefault(oid, []).append(what)
 
 
 def _sub_research_freshness(ev, p: dict, out) -> None:
@@ -7195,6 +7481,8 @@ def _sub_research_status(ev, p: dict, out) -> None:
     rec["status"] = status
     if status in ("SUPPORTED", "REFUTED", "INCONCLUSIVE", "CONCLUDED"):
         rec["basis"] = list(basis)
+    if rec["kind"] == "objective":
+        _rs_made(out, rid, (status, None))
 
 
 def compare_subsystems(primary: dict, recon: SubsystemReconstruction) -> tuple:
@@ -7394,6 +7682,10 @@ def _task_check_record(action: str, ev, p: dict, cur: dict) -> str:
         if not isinstance(compared, list) or not compared \
                 or not all(isinstance(c, str) and c for c in compared):
             return "re-execution compared nothing"
+        if not _each_of(compared, cur["outputs"]):
+            return (f"re-execution compared {compared}, and the run left "
+                    f"{sorted(cur['outputs'])}; what was not compared was "
+                    "not reproduced")
         return ""
     ok, findings = p.get("ok"), p.get("findings")
     if not isinstance(ok, bool) or not isinstance(findings, list):
@@ -7409,6 +7701,38 @@ def _task_check_record(action: str, ev, p: dict, cur: dict) -> str:
         return (f"separate verification read the log through {head!r}; "
                 "it must cover the task's completion and precede itself")
     return ""
+
+
+def _against_its_record(cur: dict, actor: str, dst: str) -> str | None:
+    """What a completion, or a verdict, is recorded against the record of,
+    or None.
+
+    The gate judges a move by who makes it and from where. That what the run
+    left was captured, and that the checks were made and passed, is the
+    runner's to see to before it asks for the move, and it does. So a
+    history in which it was not so was none of the runner's, and nobody said
+    so: a task whose own check in a separate process had refused it stood
+    VERIFIED, for every reader (AUD-371). A task of which no check at all is
+    recorded is the auditor's to name."""
+    if dst == _TASK_COMPLETED:
+        lost = sorted(at for at, dg in cur["outputs"].items()
+                      if cur["artifacts"].get(at) != dg)
+        if lost:
+            return (f"completed, and what its run left at {lost} was not "
+                    "captured as it was; a run whose outputs are not held "
+                    "has FAILED")
+        if cur["strays"]:
+            return (f"completed, and its run wrote {cur['strays']!r:.200}, "
+                    "which its contract does not name; such a run has FAILED")
+    elif dst == _TASK_VERIFIED and cur["checks"]:
+        lacks = {"task.separate_verification"} | (
+            {"task.reexecution"} if cur["exact"] else set())
+        lacks -= cur["stand"].get(actor, set())
+        if lacks:
+            return (f"is VERIFIED by {actor!r}, and no {sorted(lacks)} of "
+                    "theirs bears that out; the checks are made by whoever "
+                    "gives the verdict, and each has to stand")
+    return None
 
 
 def _lease_of(cur: dict):
@@ -7591,7 +7915,7 @@ def _heard(report, events: list, before: int, evidence, roots) -> list:
     silent: set = set()
     for out in (reconstruct(log, evidence=evidence, **roots),
                 reconstruct_tasks(log, **roots),
-                reconstruct_subsystems(log, **roots)):
+                reconstruct_subsystems(log, evidence=evidence, **roots)):
         silent |= {_spoken_of(x) for x in (
             *out.anomalies, *getattr(out, "unauthorized", ()))}
         silent |= {e.seq for e in events[out.events_replayed:]}
@@ -7827,7 +8151,8 @@ def _research_proof(base, report, events, ev, p, evidence, roots):
     hid, outcome = ev.target, p.get("status")
     sub = reconstruct_subsystems(_at(report, events, ev.seq),
                                  roles=roots["roles"],
-                                 authenticator=roots["authenticator"])
+                                 authenticator=roots["authenticator"],
+                                 evidence=evidence)
     recs = reconstruct(_at(report, events, ev.seq), **roots).records
     told = _heard(report, events, ev.seq, evidence, roots)
     hyp = next((e.payload.get("hypothesis") or {} for e in told
@@ -7847,7 +8172,8 @@ def _research_proof(base, report, events, ev, p, evidence, roots):
     # before it, at the time the decision record carries (Assurance F)
     before = reconstruct_subsystems(_at(report, events, ev.seq - 1),
                                     roles=roots["roles"],
-                                    authenticator=roots["authenticator"])
+                                    authenticator=roots["authenticator"],
+                                    evidence=evidence)
     at = judged_at(before.latest_wall, ev.wall_time)
     basis = []
     for oid in p.get("basis") or ():

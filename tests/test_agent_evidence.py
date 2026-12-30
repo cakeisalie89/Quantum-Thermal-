@@ -31,6 +31,7 @@ from agent_substrate.evidence import (  # noqa: E402
     CHUNK_BYTES, CorruptEvidence, EvidenceError, EvidenceStore,
     EvidenceTooLarge, MalformedDigest, UnknownEvidence, require_resolvable,
 )
+from agent_substrate.safeio import ReadRoot, SymlinkRefused  # noqa: E402
 from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 
 REPORT = b'{"result":"verified","gates":83,"pass":0}'
@@ -267,7 +268,7 @@ def test_put_file_refuses_a_symlink(store, tmp_path):
     target.write_bytes(REPORT)
     link = tmp_path / "link.txt"
     link.symlink_to(target)
-    with pytest.raises(EvidenceError, match="symlink"):
+    with pytest.raises(EvidenceError, match="is a symlink; refusing to store"):
         store.put_file(link)
 
 
@@ -728,31 +729,66 @@ def test_an_oversized_blob_is_diagnosed_before_it_is_read(tmp_path):
     assert "grew" not in str(exc.value)
 
 
+def _as_read(monkeypatch, reading: int, then) -> dict:
+    """What a store reads a file through does ``then()`` as it is read from
+    its start for the ``reading``-th time. What was seen comes back."""
+    seen = {"readings": 0, "largest": 0}
+    real = os.fdopen
+
+    class Held:
+        def __init__(self, fh):
+            self._fh, self._at_start = fh, True
+
+        def fileno(self):
+            return self._fh.fileno()
+
+        def seek(self, at):
+            self._at_start = at == 0
+            return self._fh.seek(at)
+
+        def read(self, *a):
+            if self._at_start:
+                self._at_start = False
+                seen["readings"] += 1
+                if seen["readings"] == reading:
+                    then()
+            got = self._fh.read(*a)
+            if seen["readings"] == reading:
+                seen["largest"] = max(seen["largest"], len(got))
+            return got
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self._fh.close()
+
+    monkeypatch.setattr(os, "fdopen", lambda fd, mode="r", *a, **k: (
+        Held(real(fd, mode, *a, **k)) if mode == "rb"
+        else real(fd, mode, *a, **k)))
+    return seen
+
+
+def _appended(src, extra: bytes) -> None:
+    with src.open("ab") as fh:
+        fh.write(extra)
+
+
 def test_a_file_that_grows_after_it_was_measured_is_not_hashed_whole(
         tmp_path, monkeypatch):
     """The first reading counts its bytes. A file that was small when it
-    was measured and grows before it is opened is refused there, and is not
-    opened again: the second pass refuses it too, after the first has read
+    was measured and grows before it is read is refused there, and is not
+    read again: the second pass refuses it too, after the first has read
     and hashed all of it."""
     bound = 1024
     st = EvidenceStore(tmp_path / "ev", max_blob_bytes=bound)
     src = tmp_path / "src.bin"
     src.write_bytes(b"a" * 100)
-    real_open = Path.open
-    opens: list = []
-
-    def growing_open(self, *a, **k):
-        if self == src:
-            opens.append(1)
-            if len(opens) == 1:
-                with real_open(self, "ab") as fh:
-                    fh.write(b"b" * (50 * bound))
-        return real_open(self, *a, **k)
-
-    monkeypatch.setattr(Path, "open", growing_open)
+    seen = _as_read(monkeypatch, 1,
+                    lambda: _appended(src, b"b" * (50 * bound)))
     with pytest.raises(EvidenceTooLarge, match="while being read"):
         st.put_file(src)
-    assert len(opens) == 1
+    assert seen["readings"] == 1
 
 
 def test_a_file_that_grows_between_the_passes_is_read_within_the_bound(
@@ -769,39 +805,79 @@ def test_a_file_that_grows_between_the_passes_is_read_within_the_bound(
     st = EvidenceStore(tmp_path / "ev", max_blob_bytes=bound)
     src = tmp_path / "src.bin"
     src.write_bytes(b"a" * 100)
-    real_open = Path.open
-    opens: list = []
-    largest: list = [0]
-
-    class Counting:
-        def __init__(self, fh):
-            self._fh = fh
-
-        def read(self, *a):
-            got = self._fh.read(*a)
-            largest[0] = max(largest[0], len(got))
-            return got
-
-        def __enter__(self):
-            self._fh.__enter__()
-            return self
-
-        def __exit__(self, *exc):
-            return self._fh.__exit__(*exc)
-
-    def growing_open(self, *a, **k):
-        if self == src:
-            opens.append(1)
-            if len(opens) == 2:
-                with real_open(self, "ab") as fh:
-                    fh.write(b"b" * (50 * bound))
-                return Counting(real_open(self, *a, **k))
-        return real_open(self, *a, **k)
-
-    monkeypatch.setattr(Path, "open", growing_open)
+    seen = _as_read(monkeypatch, 2,
+                    lambda: _appended(src, b"b" * (50 * bound)))
     with pytest.raises(EvidenceTooLarge, match="between hashing and storing"):
         st.put_file(src)
-    assert len(opens) == 2, "the file was not read a second time"
-    assert largest[0] <= bound + 1, (
-        f"the second read took {largest[0]} bytes at once; the bound is "
+    assert seen["readings"] == 2, "the file was not read a second time"
+    assert seen["largest"] <= bound + 1, (
+        f"the second read took {seen['largest']} bytes at once; the bound is "
         f"{bound}")
+
+
+def test_a_file_written_between_the_passes_is_not_stored(
+        tmp_path, monkeypatch):
+    """Within the bound, and other bytes than were hashed."""
+    st = EvidenceStore(tmp_path / "ev", max_blob_bytes=1024)
+    src = tmp_path / "src.bin"
+    src.write_bytes(b"a" * 100)
+    _as_read(monkeypatch, 2, lambda: _appended(src, b"b"))
+    with pytest.raises(CorruptEvidence, match="changed while being stored"):
+        st.put_file(src)
+    assert not [p for p in (tmp_path / "ev").rglob("*") if p.is_file()]
+
+
+# --- the file that is judged is the one that is stored (AUD-361) ------------
+
+@pytest.mark.parametrize("now, said", [
+    ("a link", "is a symlink now"), ("a pipe", "is not a regular file")])
+def test_a_name_given_to_another_after_it_was_looked_at_is_not_followed(
+        tmp_path, monkeypatch, now, said):
+    """The name was looked at, and then opened. A process that had outlived
+    its tool could have put a link there by then, and the store took what
+    that led to under the artifact's name; or a pipe, and the store waited at
+    it."""
+    st = EvidenceStore(tmp_path / "ev")
+    src, other = tmp_path / "artifact.json", tmp_path / "other"
+    src.write_bytes(b"{}")
+    other.write_bytes(b"somebody else's")
+    real, looked = Path.lstat, []
+
+    def looks(self):
+        found = real(self)
+        if self == src and not looked:
+            looked.append(found)
+            src.unlink()
+            src.symlink_to(other) if now == "a link" else os.mkfifo(src)
+        return found
+
+    monkeypatch.setattr(Path, "lstat", looks)
+    with deadline(10), pytest.raises(EvidenceError, match=said):
+        st.put_file(src)
+    assert looked and not [p for p in (tmp_path / "ev").rglob("*")
+                           if p.is_file()]
+
+
+def test_what_is_stored_is_the_file_that_was_opened(tmp_path, monkeypatch):
+    """Whatever its name stands for by then."""
+    st = EvidenceStore(tmp_path / "ev")
+    src, other = tmp_path / "artifact.json", tmp_path / "other"
+    src.write_bytes(b"as it was opened")
+    other.write_bytes(b"somebody else's.")
+    _as_read(monkeypatch, 2, lambda: os.replace(other, src))
+    dg = st.put_file(src)
+    assert src.read_bytes() == b"somebody else's."
+    assert dg == digest_bytes(b"as it was opened") and \
+        st.get(dg) == b"as it was opened"
+
+
+def test_a_file_beneath_a_root_is_reached_through_no_link(tmp_path):
+    ws = tmp_path / "ws"
+    (ws / "real").mkdir(parents=True)
+    (ws / "real" / "a.json").write_bytes(b"{}")
+    (ws / "led").symlink_to("real")
+    st = EvidenceStore(tmp_path / "ev")
+    with ReadRoot(ws) as held:
+        with pytest.raises(SymlinkRefused):
+            st.put_file("led/a.json", beneath=held)
+        assert st.put_file("real/a.json", beneath=held) == digest_bytes(b"{}")

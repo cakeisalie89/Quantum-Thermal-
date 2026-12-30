@@ -63,7 +63,8 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate.audit import AuditIndex, one_line  # noqa: E402
 from agent_substrate.events import ChainBroken, EventLog  # noqa: E402
-from agent_substrate.reconstruct import reconstruct, reconstruct_tasks  # noqa: E402
+from agent_substrate.reconstruct import (  # noqa: E402
+    reconstruct, reconstruct_subsystems, reconstruct_tasks)
 
 OK, FINDING, CANNOT_ASK = 0, 1, 2
 
@@ -134,6 +135,10 @@ def cmd_gaps(log, args) -> int:
     This is the command to run when nobody has told you where to look, and
     it is the reason the index keeps its own list of subjects: an auditor
     who has to know the task id in advance can only confirm suspicions.
+
+    Each task and each record under its name, and each policy decision by
+    its place: a history whose only fault was a decision that its policy
+    does not give had no gap here (AUD-366).
     """
     ix = AuditIndex.from_log(log)
     found = []
@@ -143,6 +148,11 @@ def cmd_gaps(log, args) -> int:
             if exp.steps and exp.gaps:
                 found.append({"subject": subject, "kind": kind,
                               "outcome": exp.outcome, "gaps": list(exp.gaps)})
+    for step in ix.decisions():
+        exp = ix.explain_decision(step.seq)
+        if exp.gaps:
+            found.append({"subject": exp.subject, "kind": "policy",
+                          "outcome": exp.outcome, "gaps": list(exp.gaps)})
     if args.json:
         _out(found, as_json=True, lines=())
     elif not found:
@@ -188,13 +198,20 @@ def cmd_timeline(log, args) -> int:
 def cmd_replay(log, args) -> int:
     """A second reader over the same bytes, and whether it agrees.
 
-    The two reconstructions share no reducer with the live projections. What
+    The reconstructions share no reducer with the live projections. What
     this reports is what they REFUSE -- a transition that would not be
     authorized today is in the log and is not state -- and any structural
     anomaly they found on the way.
 
+    There are three: of the authority records, of the tasks, and of every
+    other ledger's records, which is where a policy, a grant, a party, a
+    memory and an egress decision are read. This asked the first two, and
+    said of a history holding an ALLOW that no rule gives that the replay
+    had found nothing to report (AUD-365).
+
     A scientific result's admission needs the evidence it cites: with
-    ``--evidence`` the second reader reads it and decides; without, every
+    ``--evidence`` the second reader reads it and decides, and reads the
+    bundle that each observation is of (AUD-372); without, every
     such admission is UNVERIFIABLE. Either way an admission it could not
     decide is a FINDING -- an auditor that cannot stand behind a claim of
     scientific authority does not exit as though it could.
@@ -208,9 +225,11 @@ def cmd_replay(log, args) -> int:
         evidence = EvidenceStore(Path(args.evidence))
     rec = reconstruct(log, evidence=evidence)
     tasks = reconstruct_tasks(log)
+    subs = reconstruct_subsystems(log, evidence=evidence)
     payload: dict[str, Any] = {
         "records": {"replayed": rec.events_replayed,
                     "foreign": rec.foreign_events,
+                    "anchors_asked": rec.anchors_asked,
                     "states": rec.states(),
                     "admission": {rid: r["admission"]
                                   for rid, r in sorted(rec.records.items())
@@ -225,9 +244,12 @@ def cmd_replay(log, args) -> int:
                   "verified": list(tasks.verified_ids()),
                   "unauthorized": tasks.unauthorized,
                   "anomalies": tasks.anomalies},
+        "subsystems": {"replayed": subs.events_replayed,
+                       "anomalies": subs.anomalies},
     }
     findings = (rec.unauthorized + rec.anomalies + rec.unverifiable
-                + tasks.unauthorized + tasks.anomalies)
+                + tasks.unauthorized + tasks.anomalies
+                + subs.anomalies)
     if args.json:
         _out(payload, as_json=True, lines=())
     else:
@@ -237,6 +259,8 @@ def cmd_replay(log, args) -> int:
                in payload["records"]["admission"].items()),
              f"tasks: {len(tasks.tasks)} "
              f"({len(tasks.verified_ids())} verified)",
+             f"policies, grants, parties, memory, jobs and the rest: "
+             f"{subs.events_replayed} events replayed",
              *(f"  FINDING: {f}" for f in findings))
         if not findings:
             _say("the independent replay found nothing to report")
@@ -284,7 +308,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="what an independent second reader finds")
     r.add_argument("--evidence", metavar="DIR",
                    help="the evidence store the log cites; without it a "
-                        "scientific result's admission cannot be decided")
+                        "scientific result's admission cannot be decided, "
+                        "and nobody asks whether an observation says what "
+                        "its bundle does")
     return p
 
 

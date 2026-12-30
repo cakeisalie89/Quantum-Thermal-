@@ -150,15 +150,15 @@
   {
    "name": "OR21_the_ingress_asks_no_judge",
    "path": "agent_substrate/proposals.py",
-   "find": "            ev = self.log.append_decided(decide, judge=lambda ev: (\n                _fold_receipts([ev], ChainMap({}, self._received))))\n",
+   "find": "            ev = self.log.append_decided(decide, judge=lambda ev: (\n                _fold_receipts([ev], ChainMap({}, self._received),\n                               ChainMap({}, self._answers))))\n",
    "replace": "            ev = self.log.append_decided(decide)\n",
    "rationale": "AUD-246. a receipt no reader of receipts takes is written, and every ingress refuses the log from then on"
   },
   {
    "name": "OR22_a_judged_receipt_is_held",
    "path": "agent_substrate/proposals.py",
-   "find": "                _fold_receipts([ev], ChainMap({}, self._received))))\n",
-   "replace": "                _fold_receipts([ev], self._received)))\n",
+   "find": "                _fold_receipts([ev], ChainMap({}, self._received),\n                               ChainMap({}, self._answers))))\n",
+   "replace": "                _fold_receipts([ev], self._received,\n                               ChainMap({}, self._answers))))\n",
    "rationale": "AUD-246. a receipt whose write then fails is held as received, and the proposal is answered as a duplicate of nothing"
   }
  ]

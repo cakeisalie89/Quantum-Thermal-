@@ -109,6 +109,11 @@ def verify_in_separate_process(
     disk and the evidence under ``evidence_root``, and reports every way the
     proof departs from it and every condition the decision fails.
 
+    With ``evidence_root`` and no proof, the child decides each scientific
+    admission by the evidence it cites, and asks whether each observation
+    says what its bundle does. Without one it asks neither, and its answer is
+    of the records alone (AUD-372).
+
     ``authenticator`` and ``roles`` are the history's roots (S2-2): the
     child is handed their PUBLIC part -- the attestation file's path, the
     key-registry and role-registry documents -- and reads the history
@@ -151,8 +156,8 @@ def verify_in_separate_process(
         with held:
             json.dump(proof, held, sort_keys=True)
         argv += ["--proof", held.name]
-        if evidence_root is not None:
-            argv += ["--evidence", str(Path(evidence_root).absolute())]
+    if evidence_root is not None:
+        argv += ["--evidence", str(Path(evidence_root).absolute())]
     try:
         return _run(argv, root=root, timeout_s=timeout_s, asked=asked)
     finally:
@@ -191,7 +196,11 @@ def _root_args(authenticator, roles, into: Path) -> list:
             argv.append("--allow-test-keys")
         scope = getattr(authenticator, "require", None)
         if scope is not None:
-            argv += ["--require", ",".join(sorted(scope))]
+            # As a list, not joined: a principal's name may hold any
+            # character that would separate two (AUD-352).
+            asked = into / "asked.json"
+            asked.write_text(json.dumps(sorted(scope)), encoding="utf-8")
+            argv += ["--require-file", str(asked)]
     if roles is not None:
         held = into / "role-registry.json"
         held.write_text(json.dumps(roles.to_document(), sort_keys=True),

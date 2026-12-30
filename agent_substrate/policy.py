@@ -809,7 +809,8 @@ class PolicyStore:
         kept of it: when, by whom and why."""
         p = ev.payload if isinstance(ev.payload, dict) else {}
         pid = p.get("policy_id")
-        if pid not in self._published:
+        if not isinstance(pid, str) or pid not in self._published:
+            # a list is no id, and looking it up is a TypeError (AUD-374)
             raise PolicyError(
                 f"seq {ev.seq}: withdrawal of {pid!r}, which nothing "
                 "published")

@@ -109,6 +109,27 @@
       "find": "                \"use\": _use(users.get(n, set())),",
       "replace": "                \"use\": prev.get(\"use\", _use(users.get(n, set()))),",
       "rationale": "AUD-133. the inventory's use column is carried from the committed file, and the check rebuilds the inventory from itself"
+    },
+    {
+      "name": "DD16_a_release_without_a_wheel_is_built",
+      "path": "tools/isolated_runtime.py",
+      "find": "                    \"--require-hashes\", \"--only-binary\", \":all:\",\n",
+      "replace": "                    \"--require-hashes\",\n",
+      "rationale": "AUD-362: a release's build code runs, and build tools that no lock names"
+    },
+    {
+      "name": "DD17_a_lock_need_give_no_hash",
+      "path": "tools/isolated_runtime.py",
+      "find": "                    \"--require-hashes\", \"--only-binary\", \":all:\",\n",
+      "replace": "                    \"--only-binary\", \":all:\",\n",
+      "rationale": "a line of the lock that gives no hash is installed from whatever the index serves"
+    },
+    {
+      "name": "DD18_the_verification_job_builds_what_it_installs",
+      "path": ".github/workflows/supply-chain.yml",
+      "find": "            --only-binary :all: -r ",
+      "replace": "            -r ",
+      "rationale": "AUD-362: the job that verifies a release runs the build code of what it verifies with"
     }
   ]
 }

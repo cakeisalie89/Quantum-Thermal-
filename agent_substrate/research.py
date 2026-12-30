@@ -107,6 +107,8 @@ ACT_FRESHNESS = "research.freshness"
 ACTIONS = (ACT_OBJECTIVE, ACT_HYPOTHESIS, ACT_OBSERVATION, ACT_STATUS,
            ACT_STEP, ACT_FRESHNESS)
 CONTROLLER_ID = "research-controller"
+#: characters of a status's reason that are recorded
+MAX_REASON = 500
 
 #: What a source record must be for an observation read from it to be
 #: current.
@@ -170,6 +172,13 @@ _OBSERVATION_TIMED = _OBSERVATION_KEYS | {"observed_at"}
 _OBSERVATION_OPTIONAL = {"observed_at", "parameter_digest"}
 _STEP_KEYS = {"objective_id", "step", "proposal_id", "act", "outcome",
               "detail"}
+#: (act, outcome) a step states only where the ledger holds what it states,
+#: recorded since the step before (AUD-354): a hypothesis of the step's own
+#: proposal, an observation, the objective's end. A tuple, looked through:
+#: neither word need be one that can be hashed.
+STEP_CLAIMS = (("HYPOTHESIS", "RECORDED"), ("MODEL_RUN", "OBSERVED"),
+               ("CONCLUDE", "CONCLUDED"), ("ABSTAIN", "ABSTAINED"),
+               ("DIAGNOSTIC", "BLOCKED"))
 
 
 class ResearchError(Exception):
@@ -416,6 +425,8 @@ class _Rec:
     basis: tuple = ()
     reason: str = ""
     history: list = field(default_factory=list)
+    #: every status it was given, as recorded: (seq, status, reason, basis)
+    moves: list = field(default_factory=list)
 
 
 class ResearchLedger(DecidedWriter):
@@ -461,6 +472,9 @@ class ResearchLedger(DecidedWriter):
         self._proposals: dict = {}
         #: objective_id -> {step: record}
         self._steps: dict = {}
+        #: objective id -> what was recorded of it since its last step, as
+        #: (outcome, proposal id or None): what a step may claim
+        self._since: dict = {}
         #: (objective_id, model_id) -> {"body", "seq", "by"}: the freshness
         #: policy of one source, and who recorded it where
         self._freshness: dict = {}
@@ -686,6 +700,7 @@ class ResearchLedger(DecidedWriter):
         self._new(ev, hid, "hypothesis", b, "OPEN", commit)
         if commit:
             self._workers[b["objective_id"]].add(b["proposed_by"])
+            self._made(b["objective_id"], "RECORDED", b["proposal_id"])
 
     def _apply_observation(self, ev, p: dict, commit: bool = True) -> None:
         raw = p.get("observation")
@@ -732,6 +747,7 @@ class ResearchLedger(DecidedWriter):
             self._observed_at[oid] = observed
             self._by_source.setdefault(
                 (b["objective_id"], b["model_id"]), []).append(oid)
+            self._made(b["objective_id"], "OBSERVED")
 
     def _report_of(self, sci: dict) -> dict | None:
         """The verification report the record cites, as JSON, or None when
@@ -932,10 +948,14 @@ class ResearchLedger(DecidedWriter):
         if not commit:
             return
         rec.history.append((ev.seq, rec.status))
+        rec.moves.append((ev.seq, status, str(p.get("reason", "")),
+                          tuple(basis)))
         rec.status = status
         if status in EVALUATED or status == "CONCLUDED":
             rec.basis = tuple(basis)
         rec.reason = str(p.get("reason", ""))
+        if rec.kind == "objective":
+            self._made(rid, status)
 
     def _apply_step(self, ev, p: dict, commit: bool = True) -> None:
         b = _exact(p.get("step"), _STEP_KEYS, "step")
@@ -951,8 +971,22 @@ class ResearchLedger(DecidedWriter):
             raise ResearchError(f"seq {ev.seq}: step {n} is past the "
                                 "objective's limit")
         self._require_recorder(ev, b["objective_id"])
+        act, said = b["act"], b["outcome"]
+        if (act, said) in STEP_CLAIMS and (
+                said, b["proposal_id"] if said == "RECORDED" else None) \
+                not in self._since.get(b["objective_id"], ()):
+            raise ResearchError(
+                f"seq {ev.seq}: step {n} says {act} {said}, and nothing "
+                "recorded since the step before it bears that out")
         if commit:
             self._steps.setdefault(b["objective_id"], {})[n] = b
+            self._since.pop(b["objective_id"], None)
+
+    def _made(self, objective_id: str, outcome: str,
+              proposal_id: str | None = None) -> None:
+        """Something a step of this objective may now claim."""
+        self._since.setdefault(objective_id, []).append(
+            (outcome, proposal_id))
 
     # ---- reads ----------------------------------------------------------
     def get(self, rid: str) -> _Rec:
@@ -1149,7 +1183,7 @@ class ResearchLedger(DecidedWriter):
         def decide(head_seq: int) -> dict:
             now = self.clock()
             payload = {"target_id": target_id, "status": status,
-                       "reason": str(reason)[:500], "basis": basis}
+                       "reason": str(reason)[:MAX_REASON], "basis": basis}
             self._apply_status(_Draft(head_seq + 1, self.actor, now),
                                payload, commit=False)
             return {"actor": self.actor, "action": ACT_STATUS,

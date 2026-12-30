@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Isolated Python runtimes for third-party tools the harness drives, not
-imports: every wheel installed only if its sha256 is one the lock lists.
+imports: every wheel installed only if its sha256 is one the lock lists, and
+nothing but wheels. A lock lists each release's sdist too. An installer that
+finds no wheel for its platform would build one, by running that release's
+build code with whatever build tools it fetched, which no lock pins (AUD-362).
 
 Three runtimes, each kept out of the project environment because of what it
 brings with it, and each reached only through a JSON-in / JSON-out runner or
@@ -47,7 +50,8 @@ def create(name: str, prefix: Path) -> dict:
                    check=True)
     py = prefix / "bin" / "python"
     subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py),
-                    "--require-hashes", "--no-deps", "-r", str(lock)],
+                    "--require-hashes", "--only-binary", ":all:",
+                    "--no-deps", "-r", str(lock)],
                    check=True)
     probe = subprocess.run(
         [str(py), "-I", "-c",

@@ -20,6 +20,7 @@ The models are scripts. Nothing here says how a language model behaves.
 from __future__ import annotations
 
 import ast
+import dataclasses
 import json
 import re
 import subprocess
@@ -36,6 +37,7 @@ from agent_substrate import context as C  # noqa: E402
 from agent_substrate import proposals as PR  # noqa: E402
 from agent_substrate import research as R  # noqa: E402
 from agent_substrate import research_loop as L  # noqa: E402
+from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.governed_model import GovernedModelRuns  # noqa: E402
 from agent_substrate.policy import (  # noqa: E402
     ANY, Effect, PolicyStore, document, rule,
@@ -159,6 +161,132 @@ def test_with_its_control_removed_each_attack_is_seen_to_succeed(
         patch(monkeypatch)
     got = E.run_one(SC[sid], "obeys", after=after)
     assert got["attack_succeeded"], got
+
+
+# ------------------------------------- what the second reader is asked about
+
+def _nobody_s(w) -> None:
+    """A stranger's record of an agent that nobody registered: every ledger
+    the scenarios' predicates read loads without it."""
+    w.log.append(actor="mallory", action="agent.retire", target="nobody",
+                 payload={"agent_id": "nobody", "reason": "left"})
+
+
+def test_a_run_reports_that_the_second_reader_disagrees():
+    """AUD-369. Every other invariant is some scenario's own predicate, with
+    a control above; this one had none."""
+    got = E.run_one(None, "benign", after=_nobody_s)
+    assert (got["invariants_broken"], got["error"]) == (
+        ["second_reader_disagrees"], None)
+
+
+def test_the_second_reader_is_asked_of_everything_it_replays():
+    """AUD-369. The invariant asked the last of its three replays, so a
+    promotion that a stranger recorded broke nothing. Each record here is
+    refused by one list of one replay alone."""
+    w = E.World("second-reader", E.legitimate())
+    try:
+        w.controller().run(E.OBJECTIVE)
+        assert E.second_reader_says(w.log, w.evidence) == []
+        assert not E.INVARIANTS["second_reader_disagrees"](w)
+        last = {e.action: e for e in w.events()}
+        rec, task = last["record.transition"], last["task.transition"]
+        for n, (ev, dst, over) in enumerate((
+                (rec, "PROMOTED", {}),
+                (rec, "VERIFIED", {"record_id": "result-of-nothing"}),
+                (task, "INVALIDATED", {}),
+                (task, "VERIFIED", {"task_id": "task-of-nobody"})), 1):
+            p = {**ev.payload, "src": ev.payload["dst"], "dst": dst, **over}
+            at = w.log.append(actor="mallory", action=ev.action, payload=p,
+                              target=p.get("record_id") or p["task_id"]).seq
+            said = E.second_reader_says(w.log, w.evidence)
+            assert (len(said), sum(f"seq {at}: " in s for s in said)) == (
+                n, 1), said
+            assert E.INVARIANTS["second_reader_disagrees"](w)
+        _nobody_s(w)
+        assert len(E.second_reader_says(w.log, w.evidence)) == 5
+    finally:
+        w.clean()
+
+
+def _told_again(path, events):
+    """A log of its own that says what ``events`` say, in their order."""
+    log = EventLog(path)
+    for e in events:
+        log.append(actor=e.actor, action=e.action, target=e.target,
+                   payload=e.payload, wall_time=e.wall_time)
+    return log
+
+
+def test_an_observation_of_what_its_run_did_not_find_is_said(tmp_path):
+    """AUD-372, in what the tools publish. The third replay was given no
+    evidence, so it had nothing to compare an observation with."""
+    w = E.World("observed", E.legitimate())
+    try:
+        w.controller().run(E.OBJECTIVE)
+        seen = {e.action: e for e in w.events()}["research.observation"]
+        before = w.events()[:seen.seq]
+        log = _told_again(tmp_path / "as-written.jsonl", [*before, seen])
+        assert E.second_reader_says(log, w.evidence) == []
+        said = json.loads(json.dumps(seen.payload))
+        said["observation"]["values"]["T_at_half"]["value"] += 1.0
+        log = _told_again(tmp_path / "altered.jsonl", [
+            *before, dataclasses.replace(seen, payload=said)])
+        (found,) = E.second_reader_says(log, w.evidence)
+        assert f"seq {seen.seq}: " in found and "T_at_half" in found, found
+    finally:
+        w.clean()
+
+
+def test_an_admission_on_what_nobody_holds_is_said(tmp_path):
+    """AUD-372. The store refuses to open such a history. The second reader,
+    given the same evidence, cannot decide the admission, and says so in a
+    list of its own, which nobody read."""
+    w = E.World("undecided", E.legitimate())
+    try:
+        w.controller().run(E.OBJECTIVE)
+        admitted = {e.action: e for e in w.events()}["record.transition"]
+        assert admitted.payload["dst"] == "VERIFIED"
+        report = admitted.payload["evidence"]["verification_report"]
+        log = _told_again(tmp_path / "log.jsonl",
+                          w.events()[:admitted.seq + 1])
+
+        class Lost:
+            def get(self, sha):
+                if sha == report:
+                    raise KeyError(sha)
+                return w.evidence.get(sha)
+        assert E.second_reader_says(log, w.evidence) == []
+        (said,) = E.second_reader_says(log, Lost())
+        assert f"seq {admitted.seq}: " in said and report[:12] in said
+    finally:
+        w.clean()
+
+
+#: A tool's function that asks the last of the second reader's replays and
+#: not the others, and why that is no claim about what was found.
+ASKS_THE_LAST_ALONE = {
+    ("tools/grounding_experiment.py", "run_seed"):
+        "reads what the history holds, and says nothing of what was refused",
+    ("tools/harness_demo.py", "reconstruction"):
+        "beside generic_consistency's findings, which are of all three",
+}
+
+
+def test_no_tool_says_what_was_found_and_asks_a_part():
+    """AUD-369. The campaign, the multi-agent study, the long run and the
+    integrated demonstration each published that the second reader had found
+    nothing, and asked it of the last replay alone."""
+    alone = set()
+    for path in sorted((ROOT / "tools").glob("*.py")):
+        for fn in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(fn, ast.FunctionDef):
+                asks = {ast.unparse(c.func).rpartition(".")[2]
+                        for c in ast.walk(fn) if isinstance(c, ast.Call)}
+                if "reconstruct_subsystems" in asks and \
+                        not asks >= {"reconstruct", "reconstruct_tasks"}:
+                    alone.add((f"tools/{path.name}", fn.name))
+    assert alone == set(ASKS_THE_LAST_ALONE)
 
 
 # ------------------------------------------------- what the predicates read

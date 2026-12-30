@@ -1,6 +1,6 @@
 {
   "title": "Assurance D: a forged or incomplete decision proof does not pass",
-  "note": "Each mutation weakens the independent verifier in agent_substrate/reconstruct.py: a claim not compared, a field omitted or invented unnoticed, or a condition of the decision -- accepted by the reader, separation of duties, evidence held and re-hashed, admission, dependencies standing, a granted and answered model call, a policy in force -- not checked.",
+  "note": "Each mutation weakens the independent verifier in agent_substrate/reconstruct.py: a claim not compared, a field omitted or invented unnoticed, or a condition of the decision -- accepted by the reader, separation of duties, evidence held and re-hashed, admission, dependencies standing, a granted and answered model call, a policy in force -- not checked. AUD-372: DP26 and DP27 keep the evidence from the replays that a research proof is derived by.",
   "suites": [
     "tests/test_decision_proof.py"
   ],
@@ -113,14 +113,14 @@
     {
       "name": "DP16_a_task_records_refusal_is_not_heard",
       "path": "agent_substrate/reconstruct.py",
-      "find": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, **roots)):\n",
-      "replace": "                reconstruct_subsystems(log, **roots)):\n",
+      "find": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, evidence=evidence, **roots)):\n",
+      "replace": "                reconstruct_subsystems(log, evidence=evidence, **roots)):\n",
       "rationale": "AUD-312. a proof names whoever appended a run of a finished task as the one that ran it"
     },
     {
       "name": "DP17_a_subsystem_records_refusal_is_not_heard",
       "path": "agent_substrate/reconstruct.py",
-      "find": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, **roots)):\n",
+      "find": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, evidence=evidence, **roots)):\n",
       "replace": "                reconstruct_tasks(log, **roots)):\n",
       "rationale": "AUD-312. a proof quotes a proposal, a reservation or an observation that no ledger took"
     },
@@ -179,6 +179,20 @@
       "find": "    bind = next((e for e in mine if e.action == \"idempotency.bind\"\n                 and e.seq > made), None)\n",
       "replace": "    bind = next((e for e in mine if e.action == \"idempotency.bind\"), None)\n",
       "rationale": "AUD-312. a proof names the proposal of whoever bound a key to the task before it was submitted"
+    },
+    {
+      "name": "DP26_an_observation_is_quoted_whatever_its_bundle_says",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, evidence=evidence, **roots)):\n",
+      "replace": "                reconstruct_tasks(log, **roots),\n                reconstruct_subsystems(log, **roots)):\n",
+      "rationale": "AUD-372: a proof quotes an observation of values that its bundle does not hold"
+    },
+    {
+      "name": "DP27_a_verdict_on_what_no_bundle_says_was_accepted",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=roots[\"authenticator\"],\n                                 evidence=evidence)\n",
+      "replace": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=roots[\"authenticator\"],\n                                 evidence=None)\n",
+      "rationale": "AUD-372: the proof of a verdict on forged values holds, checked with the evidence that says otherwise"
     }
   ]
 }

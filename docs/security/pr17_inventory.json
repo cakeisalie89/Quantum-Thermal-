@@ -40,8 +40,7 @@
   "files": 749
  },
  "critical_or_high_python_no_test_names": [
-  "agent_substrate/_inference_worker.py",
-  "tools/isolated_runtime.py"
+  "agent_substrate/_inference_worker.py"
  ],
  "default_branch_commit": "096fb90fff089a62e4b20513de729a3e45a69f35",
  "files": [
@@ -160,7 +159,9 @@
    "trust_boundary": "CI authority: tokens, OIDC, secrets, what may push or sign",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/dependency_declarations.json"
+    ],
     "tests": [
      "tests/test_ci_authority.py",
      "tests/test_deployment_evidence.py",
@@ -832,6 +833,7 @@
      "tools/mutations/raised_answered.json",
      "tools/mutations/recorded_lists.json",
      "tools/mutations/role_authority.json",
+     "tools/mutations/second_reader_forms.json",
      "tools/mutations/second_reader_rules.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/task_execution_phase.json",
@@ -840,9 +842,12 @@
     ],
     "tests": [
      "tests/test_agent_agents.py",
+     "tests/test_agent_audit.py",
+     "tests/test_agent_checkpoint.py",
      "tests/test_agent_collusion.py",
      "tests/test_agent_compensation.py",
      "tests/test_agent_crash_recovery.py",
+     "tests/test_agent_differential.py",
      "tests/test_agent_directory_records.py",
      "tests/test_agent_governed_tasks.py",
      "tests/test_agent_hostile_campaign.py",
@@ -934,6 +939,7 @@
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/agent_substrate.json",
      "tools/mutations/documents_by_digest.json",
+     "tools/mutations/governed_history.json",
      "tools/mutations/policy_binding.json",
      "tools/mutations/record_parties.json",
      "tools/mutations/second_reader_rules.json",
@@ -955,6 +961,7 @@
      "tests/test_authenticated_history.py",
      "tests/test_completion_matrix.py",
      "tests/test_documents_by_digest.py",
+     "tests/test_governed_history.py",
      "tests/test_own_reader.py",
      "tests/test_policy_binding.py",
      "tests/test_record_parties.py",
@@ -1088,6 +1095,7 @@
      "tests/test_agent_result_rules.py",
      "tests/test_agent_scheduler.py",
      "tests/test_agent_second_reader.py",
+     "tests/test_agent_separate_verify.py",
      "tests/test_agent_snapshot_coherence.py",
      "tests/test_agent_substrate.py",
      "tests/test_agent_substrate_isolation.py",
@@ -1099,6 +1107,7 @@
      "tests/test_decided_appends.py",
      "tests/test_documents_by_digest.py",
      "tests/test_every_action.py",
+     "tests/test_governed_history.py",
      "tests/test_governed_model.py",
      "tests/test_governed_model_reuse.py",
      "tests/test_hostile_composition.py",
@@ -1116,6 +1125,7 @@
      "tests/test_scheduler_replay_rules.py",
      "tests/test_scientific_authority_replay.py",
      "tests/test_scientific_identity.py",
+     "tests/test_second_reader_audit_actions.py",
      "tests/test_second_reader_rules.py",
      "tests/test_signed_append_lifecycle.py",
      "tests/test_task_execution_phase.py",
@@ -1137,12 +1147,14 @@
      "T-2"
     ],
     "mutation_specs": [
+     "tools/mutations/acting_readers.json",
      "tools/mutations/agent_delegation.json",
      "tools/mutations/agent_execution.json",
      "tools/mutations/agent_snapshot_coherence.json",
      "tools/mutations/decided_appends.json",
      "tools/mutations/hostile_campaign.json",
      "tools/mutations/own_reader.json",
+     "tools/mutations/second_reader_forms.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/type_confusion.json",
      "tools/mutations/unknown_actions.json"
@@ -1151,6 +1163,7 @@
      "tests/test_agent_crash_recovery.py",
      "tests/test_agent_cross_process.py",
      "tests/test_agent_delegation.py",
+     "tests/test_agent_differential.py",
      "tests/test_agent_execution.py",
      "tests/test_agent_governed_tasks.py",
      "tests/test_agent_hostile_campaign.py",
@@ -1340,6 +1353,7 @@
     ],
     "tests": [
      "tests/test_actor_authentication.py",
+     "tests/test_adversarial_controls.py",
      "tests/test_agent_agents.py",
      "tests/test_agent_atomicity.py",
      "tests/test_agent_audit.py",
@@ -1410,6 +1424,7 @@
      "tests/test_hostile_composition.py",
      "tests/test_inference_concurrency.py",
      "tests/test_inference_gateway.py",
+     "tests/test_inference_second_reader.py",
      "tests/test_json_nesting.py",
      "tests/test_memory_trust.py",
      "tests/test_neural_provenance.py",
@@ -1806,6 +1821,7 @@
      "tools/mutations/own_reader.json"
     ],
     "tests": [
+     "tests/test_agent_differential.py",
      "tests/test_agent_hostile_campaign.py",
      "tests/test_agent_idempotency.py",
      "tests/test_agent_incremental.py",
@@ -1951,6 +1967,7 @@
      "tools/mutations/t2_closure.json"
     ],
     "tests": [
+     "tests/test_agent_differential.py",
      "tests/test_agent_incremental.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_agent_memory.py",
@@ -2089,10 +2106,12 @@
     "tests": [
      "tests/test_adversarial_controls.py",
      "tests/test_agent_audit.py",
+     "tests/test_agent_audit_cli.py",
      "tests/test_agent_checkpoint.py",
      "tests/test_agent_concurrency.py",
      "tests/test_agent_crash_recovery.py",
      "tests/test_agent_cross_process.py",
+     "tests/test_agent_differential.py",
      "tests/test_agent_fault_injection.py",
      "tests/test_agent_fuzz.py",
      "tests/test_agent_governed_tasks.py",
@@ -2377,6 +2396,7 @@
      "tests/test_actor_authentication.py",
      "tests/test_agent_agents.py",
      "tests/test_agent_atomicity.py",
+     "tests/test_agent_audit.py",
      "tests/test_agent_checkpoint.py",
      "tests/test_agent_compensation.py",
      "tests/test_agent_crash_recovery.py",
@@ -2384,6 +2404,7 @@
      "tests/test_agent_differential.py",
      "tests/test_agent_directory_records.py",
      "tests/test_agent_fuzz.py",
+     "tests/test_agent_governed_tasks.py",
      "tests/test_agent_hostile_campaign.py",
      "tests/test_agent_idempotency.py",
      "tests/test_agent_long_horizon.py",
@@ -2486,6 +2507,7 @@
     ],
     "tests": [
      "tests/test_adversarial_controls.py",
+     "tests/test_agent_differential.py",
      "tests/test_agent_snapshot_coherence.py",
      "tests/test_agent_writers.py",
      "tests/test_assurance_graph.py",
@@ -2584,6 +2606,7 @@
      "tools/mutations/unknown_actions.json"
     ],
     "tests": [
+     "tests/test_agent_checkpoint.py",
      "tests/test_agent_compensation.py",
      "tests/test_agent_snapshot_coherence.py",
      "tests/test_agent_writers.py",
@@ -2619,6 +2642,8 @@
      "tools/mutations/agent_substrate.json"
     ],
     "tests": [
+     "tests/test_agent_compensation.py",
+     "tests/test_agent_evidence.py",
      "tests/test_agent_readpath.py",
      "tests/test_agent_secret_provider.py",
      "tests/test_agent_separate_verify.py"
@@ -2643,6 +2668,7 @@
      "tools/mutations/hostile_campaign.json",
      "tools/mutations/performance_counters.json",
      "tools/mutations/scheduler_replay_rules.json",
+     "tools/mutations/second_reader_forms.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/unknown_actions.json"
     ],
@@ -2701,6 +2727,7 @@
      "tools/mutations/decided_appends.json",
      "tools/mutations/own_reader.json",
      "tools/mutations/role_authority.json",
+     "tools/mutations/second_reader_forms.json",
      "tools/mutations/second_reader_rules.json",
      "tools/mutations/t2_closure.json",
      "tools/mutations/unknown_actions.json"
@@ -2893,6 +2920,7 @@
     "mutation_specs": [
      "tools/mutations/agent_second_reader.json",
      "tools/mutations/agent_tasks.json",
+     "tools/mutations/second_reader_forms.json",
      "tools/mutations/task_execution_phase.json"
     ],
     "tests": [
@@ -2917,6 +2945,7 @@
      "tests/test_governed_model.py",
      "tests/test_governed_model_reuse.py",
      "tests/test_proposal_crash_recovery.py",
+     "tests/test_record_forms.py",
      "tests/test_role_authority.py",
      "tests/test_scientific_invalidation.py",
      "tests/test_second_reader_rules.py",
@@ -6734,6 +6763,7 @@
     "findings": [],
     "mutation_specs": [],
     "tests": [
+     "tests/test_agent_second_reader.py",
      "tests/test_agent_substrate_isolation.py"
     ]
    }
@@ -10205,6 +10235,7 @@
      "tests/test_adversarial_controls.py",
      "tests/test_adversarial_eval.py",
      "tests/test_adversarial_scenarios.py",
+     "tests/test_agent_differential.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_counterfactual_eval.py",
      "tests/test_governed_research_run.py",
@@ -10691,6 +10722,7 @@
      "tools/mutations/grounding_experiment.json"
     ],
     "tests": [
+     "tests/test_adversarial_controls.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_grounding_experiment.py"
     ]
@@ -10710,6 +10742,7 @@
      "tools/mutations/workflow_generic.json"
     ],
     "tests": [
+     "tests/test_adversarial_controls.py",
      "tests/test_agent_long_horizon.py",
      "tests/test_agent_substrate_isolation.py",
      "tests/test_completion_matrix.py",
@@ -10792,6 +10825,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/adversarial_eval_harness.json",
      "tools/mutations/integration_demo_harness.json"
     ],
     "tests": [
@@ -10810,8 +10844,12 @@
    "trust_boundary": "hash-pinned runtimes",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/dependency_declarations.json"
+    ],
+    "tests": [
+     "tests/test_dependency_declarations.py"
+    ]
    }
   },
   {
@@ -10877,6 +10915,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/adversarial_eval_harness.json",
      "tools/mutations/multi_agent_research.json"
     ],
     "tests": [
@@ -13468,6 +13507,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/adversarial_eval_harness.json",
      "tools/mutations/research_horizon.json",
      "tools/mutations/research_horizon_resume.json"
     ],

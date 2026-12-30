@@ -24,6 +24,7 @@ and it names which field disagrees rather than reporting "they differ".
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.events import EventLog, VerifyReport  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
     ACT_TASK_TRANSITION, SUBMITTER_ID, VERIFIER_ID, WORKER_ID,
@@ -613,6 +614,26 @@ def test_the_restated_digest_rule_matches_production():
                   "0123456789abcdef" * 4, None, 7, b"a" * 64,
                   "a" * 63 + "\n"):
         assert is_digest(value) == _R._is_digest(value), value
+
+
+def test_the_restated_form_of_a_snapshot_matches_production():
+    """What an anchor is held to (AUD-378): the version of a snapshot and of
+    the reducer that writes it, what it keeps of a record but for the
+    admission, which each reader decides, and what of a key's request."""
+    import dataclasses
+
+    from agent_substrate import store as ST
+
+    assert _R._SNAPSHOT_OF == (ST.SNAPSHOT_VERSION, ST.REDUCER_VERSION)
+    kept = {f.name for f in dataclasses.fields(ST.Record)}
+    assert {*_R._SNAPSHOT_RECORD} == kept - {*ST._DECIDED_HERE}
+    assert {*ST._DECIDED_HERE} <= kept
+    assert set(_R._REQUEST_ASKED) == {
+        ST.ACT_CREATE, ST.ACT_TRANSITION, ST.ACT_DEPEND}
+    for action, asked in _R._REQUEST_ASKED.items():
+        assert ST._request(action, "ann", {"record_id": "r1"}) == {
+            "action": action, "actor": "ann", "record_id": "r1",
+            **dict.fromkeys(asked)}, action
 
 
 # --- 3. the restatement is load-bearing ------------------------------------
@@ -1421,7 +1442,8 @@ def test_the_second_reader_refuses_an_anchor_naming_a_head_hash_of_prose(
     it, which is the case that matters: when the claim sits directly after
     the position it names, the reader compares the hash against the record
     there and the lie dies on that comparison instead. Two records back,
-    there is nothing left but the digest rule.
+    there is nothing left but the digest rule, which is asked before the
+    place (AUD-378).
     """
     log = EventLog(tmp_path / "anchor.jsonl")
     for i in range(4):
@@ -1445,11 +1467,10 @@ def test_the_second_reader_refuses_an_anchor_naming_a_head_hash_of_prose(
         "pinned to a head hash no history has")
 
 
-def test_an_anchor_two_records_back_is_otherwise_accepted(tmp_path):
-    """ANTI-VACUITY for the test above: the DISTANCE is not what refused it.
-
-    If an anchor naming an older position were rejected on its own, the test
-    above would pass without the digest rule it exists for.
+def test_an_anchor_two_records_back_is_refused_for_where_it_stands(tmp_path):
+    """Control for the test above, with a head hash that is a digest: the
+    distance refuses it now, in words of its own (AUD-378), and the digest
+    rule says nothing of it.
     """
     log = EventLog(tmp_path / "anchor_ok.jsonl")
     for i in range(4):
@@ -1465,9 +1486,11 @@ def test_an_anchor_two_records_back_is_otherwise_accepted(tmp_path):
                         "head_hash": "f" * 64})
     recon = _subsystems(log)
 
-    assert recon.anomalies == [], recon.anomalies
-    assert recon.checkpoints[through]["head_hash_checked"] is False, (
-        "the reader claims it checked a hash it cannot reach from here")
+    (said,) = recon.anomalies
+    assert (f"for seq {through} stands directly after seq {through + 2};"
+            in said), said
+    assert "which is not a digest" not in said
+    assert through not in recon.checkpoints
 
 
 # --- 5. the scheduler's language, restated and checked against production --
@@ -1591,3 +1614,135 @@ def test_the_second_reader_folds_a_move_the_machine_does_have(tmp_path):
 
     assert recon.anomalies == [], recon.anomalies
     assert recon.jobs["j1"]["state"] == "READY"
+
+
+# --- every field of every record, changed by itself (AUD-371, AUD-372) --------
+
+class _Written(Exception):
+    """A reader would first write what the history lacks."""
+
+
+class _Told(EventLog):
+    """The log with other records in it, as its readers are given one: all
+    that is asked of them is what the records say. Nothing is written to it."""
+
+    def exclusive(self):
+        raise _Written
+
+    def __init__(self, log, events):
+        super().__init__(log.path)
+        self.events = list(events)
+
+    def read_verified(self, **_):
+        return VerifyReport(ok=True, count=len(self.events),
+                            head_seq=self.events[-1].seq,
+                            head_hash=self.events[-1].hash), self.events
+
+    def read(self, **_):
+        return self.events
+
+    def advance(self, anchor):
+        return [], anchor
+
+
+def _changes(payload: dict):
+    """What a record says, with one of its fields gone, or saying something
+    else of the same kind: of a digest, another digest too."""
+    def other(v):
+        if isinstance(v, bool):
+            return not v
+        if isinstance(v, str):
+            return v + "x"
+        if isinstance(v, (int, float)):
+            return v + 1
+        if isinstance(v, list):
+            return v[:-1] if v else ["x"]
+        return {} if v else {"x": "x"}
+
+    def at(part: dict, path: tuple):
+        for k, v in part.items():
+            yield (*path, k), None
+            yield (*path, k), other(v)
+            if isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v):
+                yield (*path, k), v[:-1] + ("1" if v[-1] == "0" else "0")
+            if isinstance(v, dict) and len(path) < 3:
+                yield from at(v, (*path, k))
+    for path, says in at(payload, ()):
+        out = json.loads(json.dumps(payload))
+        part = out
+        for k in path[:-1]:
+            part = part[k]
+        if says is None:
+            del part[path[-1]]
+        else:
+            part[path[-1]] = says
+        yield ".".join(path), out
+
+
+@pytest.fixture(scope="module")
+def answered():
+    """One question put to a model, from its objective to its conclusion."""
+    from tools import adversarial_eval as E
+    w = E.World("every-field", E.legitimate())
+    w.controller().run(E.OBJECTIVE)
+    yield w, w.events()
+    w.clean()
+
+
+@pytest.mark.parametrize("lane", range(4))
+def test_the_second_reader_names_each_record_that_a_ledger_refuses(answered,
+                                                                   lane):
+    """Every field of every record of a history taken out, or changed, by
+    itself. Where a ledger refuses the history the second reader has
+    something to say of it. It had nothing to say of an observation whose
+    values no bundle holds."""
+    import dataclasses
+    from tools import adversarial_eval as E
+    from agent_substrate import reconstruct as rc
+    from agent_substrate.agents import AgentDirectory
+    from agent_substrate.capability import CapabilityLedger
+    from agent_substrate.idempotency import IdempotencyLedger
+    from agent_substrate.memory import MemoryStore
+    from agent_substrate.policy import PolicyStore
+    from agent_substrate.research import ResearchLedger
+    from agent_substrate.store import AuthorityStore
+    (w, events), held = answered, answered[0].evidence
+
+    def second(log) -> list:
+        return E.second_reader_says(log, held)
+    first = {
+        "authority": lambda log: AuthorityStore(log, evidence=held).load(),
+        "tasks": lambda log: GovernedTasks(root=ROOT, log=log,
+                                           evidence=held).projection(),
+        "memory": lambda log: MemoryStore(log, evidence=held).load(),
+        "research": lambda log: ResearchLedger(log, evidence=held).load(),
+        "grants": lambda log: CapabilityLedger(log).load(),
+        "parties": lambda log: AgentDirectory(log).load(),
+        "policies": lambda log: PolicyStore(log).load(),
+        "keys": lambda log: IdempotencyLedger(log).load()}
+    whole = _Told(w.log, events)
+    assert second(whole) == [] and rc.reconstruct(
+        whole, evidence=held).unverifiable == []
+    for load in first.values():
+        load(whole)
+    named, quiet, missed = 0, 0, []
+    for i, e in enumerate(events):
+        for n, (field, says) in enumerate(_changes(e.payload)):
+            if (i + n) % 4 != lane:
+                continue
+            log = _Told(w.log, [
+                *events[:i], dataclasses.replace(e, payload=says),
+                *events[i + 1:]])
+            if second(log):
+                named += 1
+                continue
+            quiet += 1
+            for name, load in first.items():
+                try:
+                    load(log)
+                except _Written:
+                    continue
+                except Exception as exc:
+                    missed.append(f"{e.action} {field}: {name}: {exc}")
+    assert missed == []
+    assert named > 300 and quiet > 100, (named, quiet)

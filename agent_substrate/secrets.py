@@ -939,6 +939,11 @@ class SecretStore(DecidedWriter):
             # processes would resolve different credentials under one grant.
             p = ev.payload if isinstance(ev.payload, dict) else {}
             sid, desc = p.get("secret_id"), p.get("provider")
+            if not isinstance(sid, str) or not sid:
+                # a list is no id, and looking it up is a TypeError (AUD-374)
+                raise SecretError(f"seq {ev.seq}: a provisioning record "
+                                  f"names the secret {sid!r:.80}, which is "
+                                  "no name")
             first = self._provisioned.get(sid)
             if first is not None and first != desc:
                 raise SecretError(
@@ -962,7 +967,7 @@ class SecretStore(DecidedWriter):
         p = ev.payload
         if p.get("revoke"):
             gid = p.get("grant_id")
-            if gid not in self._grants:
+            if not isinstance(gid, str) or gid not in self._grants:
                 raise SecretError(
                     f"seq {ev.seq}: revocation names secret grant {gid!r}, "
                     "which this log never issued")
@@ -1064,7 +1069,8 @@ class SecretStore(DecidedWriter):
 
         Returns the reference. The value goes provider -> store and is never
         returned, never logged and never digested; what is recorded is the
-        id, the provider's ``describe()`` and who asked.
+        id, how many bytes the value has, the provider's ``describe()`` and
+        who asked.
 
         No digest, for the reason the module records everywhere else: a
         digest of a credential is an offline guessing oracle, and this

@@ -91,7 +91,6 @@ from agent_substrate import research_loop as L  # noqa: E402
 from agent_substrate.checkpoint import CheckpointStore  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.governed_model import GovernedModelRuns  # noqa: E402
-from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
 from agent_substrate.store import AuthorityStore  # noqa: E402
 
 SCHEMA = "research-horizon/1"
@@ -440,7 +439,7 @@ class Campaign:
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
         t2 = time.monotonic()
-        anomalies = reconstruct_subsystems(log).anomalies
+        anomalies = E.second_reader_says(log, self.w.evidence)
         t3 = time.monotonic()
         store = AuthorityStore(log, evidence=self.w.evidence).load()
         if os.environ.get("RESEARCH_HORIZON_DIE_AT") == \

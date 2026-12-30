@@ -32,7 +32,7 @@ if HERE not in sys.path:
 from hangguard import deadline  # noqa: E402
 from agent_substrate.canonical import digest_bytes  # noqa: E402
 from agent_substrate.capability import (  # noqa: E402
-    Action, CapabilitySet, issue,
+    Action, CapabilityLedger, CapabilitySet, issue,
 )
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.readpath import (  # noqa: E402
@@ -974,3 +974,32 @@ def test_a_root_that_exists_but_cannot_be_opened_is_a_plain_refusal(
     monkeypatch.undo()
     assert not isinstance(exc.value, RootMissing)
     assert "could not be opened" in str(exc.value)
+
+
+@pytest.mark.parametrize("name", ["workspace/sub", "/", "", ".", "..", None])
+def test_a_root_is_named_by_one_segment(tmp_path, tree, name):
+    """AUD-358. A grant names what it covers as ``<root>/<path>``. Over the
+    directory ``sub`` of ``workspace``, it covered every file of another
+    root that was named ``workspace/sub``."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    log = EventLog(tmp_path / "log.jsonl")
+    led = CapabilityLedger(log).load()
+    led.issue(issue(capability_id="c1", subject=ACTOR, task_id=TASK,
+                    action=Action.READ_PATHS, scope=("workspace/sub/",),
+                    issued_seq=1), actor="root")
+    with pytest.raises(ValueError, match="named by one path segment"):
+        GovernedReader(log, root_id=name, root_path=tree["base"],
+                       capabilities=led)
+    with GovernedReader(log, root_id=ROOT_ID, root_path=tree["root"],
+                        capabilities=led) as r:
+        r.read(ReadRequest(actor=ACTOR, task_id=TASK, root_id=ROOT_ID,
+                           resource="sub/nested.txt"), capability_id="c1")
+    assert reconstruct_subsystems(log).anomalies == []
+    # recorded around the reader: the second one says so
+    was = log.read()[-1]
+    p = {**was.payload, "request": {**was.payload["request"],
+                                    "root_id": name,
+                                    "resource": "outside.txt"}}
+    log.append(actor=ACTOR, action=ACT_FILE_READ, target=was.target, payload=p)
+    found = reconstruct_subsystems(log).anomalies
+    assert len(found) == 1 and "is no name of a root" in found[0], found

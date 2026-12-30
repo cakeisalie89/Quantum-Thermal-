@@ -33,7 +33,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import audit_log as CLI  # noqa: E402
 
 from agent_substrate.authority import Role, State  # noqa: E402
-from agent_substrate.canonical import digest_bytes  # noqa: E402
+from agent_substrate.canonical import (  # noqa: E402
+    canonical_bytes, digest_bytes)
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.audit import one_line  # noqa: E402
@@ -197,6 +198,107 @@ def test_the_replay_reports_what_it_refused(forged, capsys):
     out = capsys.readouterr().out
     assert "would be refused today" in out
     assert "0 verified" in out
+
+
+def _policy_history(tmp_path, **over):
+    """A policy, and one decision under it that says ``over``."""
+    from agent_substrate.canonical import digest
+    from agent_substrate.policy import (Effect, PolicyRequest, PolicyStore,
+                                        document, rule)
+    log = EventLog(tmp_path / "log.jsonl")
+    doc = document(policy_id="p", version=1, rules=[rule(
+        rule_id="r", effect=Effect.ALLOW, actions=["read"],
+        subjects=["ann"], roles=["*"], resources=["x"])])
+    PolicyStore(log).load().publish(doc, actor="owner")
+    made = {**doc.evaluate(PolicyRequest(
+        action="read", subject="mallory", role="A",
+        resource="x")).to_record(), **over}
+    seq = log.append(actor="gate", action="policy.decision", target="p",
+                     payload={"decision": made, "decision_digest": digest(
+                         {k: v for k, v in made.items() if k != "at_seq"})}
+                     ).seq
+    return log, seq
+
+
+#: An ALLOW that the policy of the history does not give.
+AN_ALLOW = {"allowed": True, "effect": "ALLOW", "rule_id": "r",
+            "reason": "allowed by rule r"}
+
+
+@pytest.mark.parametrize("over, said", [(AN_ALLOW, True), ({}, False)],
+                         ids=["forged", "control"])
+def test_the_replay_asks_every_ledger_s_reader(tmp_path, capsys, over, said):
+    """AUD-365. It asked the records' reader and the tasks'. The third reads
+    every other ledger's records, refused this decision, and was not asked:
+    "the independent replay found nothing to report", and an exit of 0."""
+    log, seq = _policy_history(tmp_path, **over)
+    assert _run(log.path, "replay") == (CLI.FINDING if said else CLI.OK)
+    out = capsys.readouterr().out
+    assert (f"FINDING: seq {seq}: a decision the rules of 'p' do not give"
+            in out) is said
+    assert ("found nothing to report" in out) is not said
+    assert "and the rest: 2 events replayed" in out
+    assert _run(log.path, "--json", "replay") == (
+        CLI.FINDING if said else CLI.OK)
+    subs = json.loads(capsys.readouterr().out)["subsystems"]
+    assert (subs["replayed"], bool(subs["anomalies"])) == (2, said)
+
+
+@pytest.mark.parametrize("value, said", [(1.0e6, True), (350.0, False)],
+                         ids=["forged", "control"])
+def test_the_replay_reads_the_bundle_that_an_observation_is_of(
+        tmp_path, capsys, value, said):
+    """AUD-372. It was given the evidence for a result's admission, and did
+    not ask with it whether what was observed is what the result says."""
+    import test_research_ledger as LR
+    w = LR.World(tmp_path)
+    w.verified(parameters=LR.POINT, report=LR.FOUND)
+    LR._append_observation(w, **LR._says(value=value))
+    assert _run(w.log.path, "replay", "--evidence", str(w.evidence.root)) \
+        == (CLI.FINDING if said else CLI.OK)
+    out = capsys.readouterr().out
+    assert ("that says its values are" in out) is said
+    assert ("found nothing to report" in out) is not said
+
+
+@pytest.mark.parametrize("state, said", [("PROMOTED", True),
+                                         ("PROPOSED", False)],
+                         ids=["forged", "control"])
+def test_the_replay_holds_a_checkpoints_anchor_to_the_history(
+        tmp_path, capsys, state, said):
+    """AUD-378. The log's own record vouches for the state of every record
+    before it, and the auditor asked nothing of what it vouches for."""
+    log, blobs = EventLog(tmp_path / "log.jsonl"), EvidenceStore(
+        tmp_path / "evidence")
+    store = AuthorityStore(log, evidence=blobs).load()
+    store.create(record_id="r1", kind="claim", proposer="ann", evidence={})
+    snap = store.snapshot()
+    snap["records"]["r1"]["state"] = state
+    log.append(actor="mal", action="checkpoint.state", target="seq:0",
+               payload={"through_seq": 0, "head_hash": log.read()[0].hash,
+                        "state_digest": blobs.put(canonical_bytes(snap))})
+    for given, asked in ((("--evidence", str(blobs.root)), 1), ((), 0)):
+        said_here = said and bool(given)
+        assert _run(log.path, "--json", "replay", *given) == (
+            CLI.FINDING if said_here else CLI.OK)
+        records = json.loads(capsys.readouterr().out)["records"]
+        assert records["anchors_asked"] == asked
+        assert [f"['r1']['state'] is '{state}'" in a
+                for a in records["anomalies"]] == [True] * said_here
+
+
+@pytest.mark.parametrize("over, said", [(AN_ALLOW, True), ({}, False)],
+                         ids=["forged", "control"])
+def test_the_sweep_asks_about_each_decision(tmp_path, capsys, over, said):
+    """AUD-366. It went over the tasks and the records, and said that this
+    history had no provenance gaps."""
+    log, seq = _policy_history(tmp_path, **over)
+    assert _run(log.path, "gaps") == (CLI.FINDING if said else CLI.OK)
+    out = capsys.readouterr().out
+    assert out.startswith(f"policy decision@{seq}: ALLOW\n    - the second "
+                          "reader: " if said else "no provenance gaps\n")
+    assert _run(log.path, "decision", str(seq)) == (
+        CLI.FINDING if said else CLI.OK)
 
 
 def test_an_admission_nobody_could_decide_is_a_finding(tmp_path, capsys):

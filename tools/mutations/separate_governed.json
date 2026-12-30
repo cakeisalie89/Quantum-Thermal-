@@ -139,6 +139,41 @@
       "find": "            status = (\"COMPROMISED\"\n                      if key[\"compromised_from_seq\"] is not None else\n                      \"REVOKED\" if",
       "replace": "            status = (\"REVOKED\" if",
       "rationale": "AUD-282. the standalone verifier names a compromised key by what else became of it"
+    },
+    {
+      "name": "SG20_the_principals_asked_are_joined",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "            asked.write_text(json.dumps(sorted(scope)), encoding=\"utf-8\")\n",
+      "replace": "            asked.write_text(json.dumps(\",\".join(sorted(scope)).split(\",\")),\n                             encoding=\"utf-8\")\n",
+      "rationale": "AUD-352. a principal whose name holds a comma is asked for no signature by the other process"
+    },
+    {
+      "name": "SG21_a_scope_of_any_form_is_read",
+      "path": "tools/independent_verify.py",
+      "find": "            if not isinstance(asked, list) or not all(\n                    isinstance(p, str) and p for p in asked):\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-352. a scope that is one name is read as its letters, and nobody of that name is asked"
+    },
+    {
+      "name": "SG22_a_scope_is_a_list_of_anything",
+      "path": "tools/independent_verify.py",
+      "find": "            if not isinstance(asked, list) or not all(\n                    isinstance(p, str) and p for p in asked):\n",
+      "replace": "            if not isinstance(asked, list):\n",
+      "rationale": "AUD-352. a scope names what no actor can be called, and is taken for one that asks somebody"
+    },
+    {
+      "name": "SG23_a_scope_of_no_list_is_a_scope",
+      "path": "tools/independent_verify.py",
+      "find": "            if not isinstance(asked, list) or not all(\n                    isinstance(p, str) and p for p in asked):\n",
+      "replace": "            if not all(\n                    isinstance(p, str) and p for p in asked):\n",
+      "rationale": "AUD-352. a scope that is one name is read as its letters, and nobody of that name is asked"
+    },
+    {
+      "name": "SG24_a_principal_with_no_name_is_asked",
+      "path": "tools/independent_verify.py",
+      "find": "                    isinstance(p, str) and p for p in asked):\n",
+      "replace": "                    isinstance(p, str) for p in asked):\n",
+      "rationale": "AUD-352. a scope names a principal by no name, and is taken for one that asks somebody"
     }
   ]
 }

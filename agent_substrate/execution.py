@@ -85,11 +85,12 @@ import time
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from .canonical import digest_bytes
 from .capability import Action, CapabilityDenied, CapabilitySet, Request
 from .hostid import identify
+from .safeio import ReadRoot, SafeIOError, open_beneath
 from .tools import (Registry, SideEffect, ToolContractViolation,
                     ToolSpec, is_seconds)
 
@@ -643,26 +644,79 @@ def _kill_group(proc: subprocess.Popen, sig: int) -> None:
         pass
 
 
-def _read_capped(path: Path, cap: int) -> tuple:
+def _read_capped(fh: BinaryIO, cap: int) -> tuple:
     """Read at most ``cap`` bytes; report true size and whether cut."""
+    size = os.fstat(fh.fileno()).st_size
+    return fh.read(cap), size, size > cap
+
+
+def _output_size(files) -> int:
+    """Total bytes written so far."""
+    return sum(os.fstat(fh.fileno()).st_size for fh in files)
+
+
+def _entered(name: str, at: int | None = None) -> int:
+    """A descriptor of the directory ``name`` beneath ``at``, whose mode is
+    first set so that its owner may enter it, read it and write in it. A
+    link there is an error, and what it leads to keeps its mode."""
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(name, os.O_PATH | flags, dir_fd=at)
     try:
-        size = path.stat().st_size
-    except OSError:
-        return b"", 0, False
-    with path.open("rb") as fh:
-        data = fh.read(cap)
-    return data, size, size > cap
+        with contextlib.suppress(OSError):
+            os.chmod(f"/proc/self/fd/{fd}", 0o700)
+    finally:
+        os.close(fd)
+    return os.open(name, os.O_RDONLY | flags, dir_fd=at)
 
 
-def _output_size(*paths) -> int:
-    """Total bytes written so far. Missing files count as zero."""
-    total = 0
-    for p in paths:
+def _emptied(fd: int) -> list:
+    """Unlink what the directory ``fd`` holds, and name what is left: the
+    directories in it."""
+    left = []
+    for name in os.listdir(fd):
         try:
-            total += p.stat().st_size
+            os.unlink(name, dir_fd=fd)
         except OSError:
-            pass
-    return total
+            left.append(name)
+    return left
+
+
+def remove_tree(base: Path) -> None:
+    """Remove ``base`` and what is beneath it, as far as this user may.
+
+    A mode keeps a user out of the user's own directory. One that a tool
+    left closed stayed where it was, under a name that was to be gone with
+    the run (AUD-363), so each is opened first.
+
+    HOWEVER DEEP IT IS (AUD-370). ``shutil.rmtree`` calls itself for each
+    level, and what it raises past a thousand of them is no OSError: told to
+    ignore errors, it ended the run of a tool that had left such a tree, and
+    the supervisor with it. Each directory is moved up into ``base`` before
+    it is emptied, so that none is reached through more than two names."""
+    up, moved = f".removed-{os.urandom(8).hex()}-", 0
+    with contextlib.suppress(OSError):
+        top = _entered(str(base))
+        try:
+            todo = _emptied(top)
+            while todo:
+                name = todo.pop()
+                with contextlib.suppress(OSError):
+                    fd = _entered(name, top)
+                    try:
+                        for inner in _emptied(fd):
+                            with contextlib.suppress(OSError):
+                                # its "..", which it holds, is to change
+                                os.close(_entered(inner, fd))
+                                os.rename(inner, f"{up}{moved}",
+                                          src_dir_fd=fd, dst_dir_fd=top)
+                                todo.append(f"{up}{moved}")
+                                moved += 1
+                    finally:
+                        os.close(fd)
+                    os.rmdir(name, dir_fd=top)
+        finally:
+            os.close(top)
+        os.rmdir(base)
 
 
 #: Read in fixed-size blocks so a declared output that turns out to be large
@@ -711,28 +765,58 @@ def _inventory(cwd: Path, scopes) -> dict:
     target happens to look like. One that points to a directory is walked as
     a directory is, and was dropped there unrecorded (AUD-256). A directory
     itself is not recorded: an empty one that a tool leaves goes unnoticed.
+
+    One that cannot be listed, or whose files cannot be looked at, is
+    recorded in their place (AUD-359): what it holds is not known, and an
+    inventory that went on without it had seen nothing there. A tool that
+    closed the directory it had written in had written nothing. No rule of
+    the kernel's that confines a tool keeps it from changing a mode, so the
+    directory may be its scope itself, or one above that.
     """
     out: dict = {}
+    shut: list = []
+
+    def unlisted(exc: OSError) -> None:
+        shut.append((exc.filename, exc))
     for scope in scopes:
-        root = cwd / scope
-        if not root.is_dir():
-            continue
         # os.walk enters no link to a directory, and names each beside the
-        # directories it does enter.
-        for dirpath, dirnames, filenames in os.walk(root):
+        # directories it does enter. A scope that is not there holds nothing.
+        for dirpath, dirnames, filenames in os.walk(cwd / scope,
+                                                    onerror=unlisted):
             for name in filenames + [
                     d for d in dirnames
                     if os.path.islink(os.path.join(dirpath, d))]:
                 full = os.path.join(dirpath, name)
                 try:
                     st = os.stat(full, follow_symlinks=False)
-                except OSError:                      # pragma: no cover
+                except OSError as exc:
+                    shut.append((dirpath, exc))
                     continue
                 # Relative to CWD, not to the scope, so these are the same
                 # strings the declared output paths are expressed in.
                 rel = os.path.relpath(full, cwd)
                 out[rel] = _stamp(st)
+    for path, why in shut:
+        # Not there, or gone since it was named: what another supervisor
+        # writes beside a run comes and goes.
+        if not isinstance(why, (FileNotFoundError, NotADirectoryError)):
+            out[os.path.relpath(path, cwd)] = _shut(path)
     return out
+
+
+def _shut(path) -> tuple | None:
+    """What stands in an inventory for a directory it could not look into:
+    None, or the directory's own stamp where no tool of this user could have
+    entered it. This user's own directory a tool opens, writes in and closes
+    again; one that may be entered and not listed it writes in as it is."""
+    try:
+        st = os.stat(path, follow_symlinks=False)
+    except OSError:
+        return None
+    if st.st_uid == os.geteuid() or os.access(path, os.X_OK,
+                                              effective_ids=True):
+        return None
+    return _stamp(st)
 
 
 def _undeclared_writes(before: dict, after: dict, declared_paths,
@@ -769,6 +853,11 @@ def _undeclared_writes(before: dict, after: dict, declared_paths,
     supervisor made while a tool ran was charged to that tool, and the run
     refused for writes it never made (D-2026-118).
 
+    A DIRECTORY THAT CANNOT BE LOOKED INTO IS REPORTED, also where it was
+    so before the run (AUD-359): nobody can say that nothing was written
+    there. One that no tool of this user could enter, or open, is reported
+    if it is new or has changed, as a file is.
+
     An entry with a ``*`` is a PATTERN over names at its own depth -- the
     temp file the head witness is atomically replaced through, which
     another supervisor's append leaves beside the log for an instant
@@ -788,11 +877,18 @@ def _undeclared_writes(before: dict, after: dict, declared_paths,
     for rel, stamp in sorted(after.items()):
         if unattributable(rel):
             continue
-        if before.get(rel) != stamp:
+        if stamp is None:
+            found.append(f"{rel}: cannot be looked into, so what was written "
+                         "there is not known")
+        elif before.get(rel) != stamp:
             found.append(f"{rel}: {'changed' if rel in before else 'created'}")
+    shut = tuple(f"{rel}/" for rel, stamp in after.items() if stamp is None)
     for rel in sorted(before):
-        if rel not in after and not unattributable(rel):
-            found.append(f"{rel}: deleted")
+        if rel not in after and not unattributable(rel) \
+                and not rel.startswith(shut):
+            found.append(f"{rel}: deleted" if before[rel] is not None else
+                         f"{rel}: could not be looked into before the run, "
+                         "so what the run changed there is not known")
     return tuple(found)
 
 
@@ -815,6 +911,12 @@ def _collect_outputs(cwd: Path, declared: tuple, before: dict) -> tuple:
     that was there before, and is the same one with nothing written to it
     since, is no output of this run. Nor is one that the path reaches through
     a link: the link is what the run left there, and the file is another's.
+
+    THE FILE THAT IS JUDGED IS THE ONE THAT IS READ (AUD-361). It was looked
+    at by its name and then opened by it, and a process that had outlived
+    its tool, where the host gives no process namespace, could put another
+    there in between. It is opened once, beneath the working directory and
+    through no link, and asked about as opened.
 
     Returns ``(digests, paths, missing)``. Nothing raises: a collection
     problem is evidence about the run, and turning it into an exception would
@@ -854,32 +956,39 @@ def _collect_outputs(cwd: Path, declared: tuple, before: dict) -> tuple:
                 "that the run wrote where the contract says.")
             continue
         try:
-            st = os.stat(real, follow_symlinks=False)
-        except OSError:
+            digests[name] = _hash_output(root, at, before)
+        except FileNotFoundError:
             missing[name] = f"{rel}: not produced"
-            continue
+        except _NoOutput as why:
+            missing[name] = f"{rel}: {why}"
+        except (SafeIOError, OSError) as exc:
+            missing[name] = f"{rel}: could not be read: {exc}"
+    return digests, paths, missing
+
+
+class _NoOutput(Exception):
+    """What lies where an output was declared is no output of this run."""
+
+
+def _hash_output(root: Path, at: str, before: dict) -> str:
+    """The digest of the file at ``at`` beneath ``root``, as it was opened."""
+    with ReadRoot(root) as held, \
+            os.fdopen(open_beneath(held.fd, at), "rb") as fh:
+        st = os.fstat(fh.fileno())
         if not stat.S_ISREG(st.st_mode):
-            missing[name] = (
-                f"{rel}: is not a regular file. A declared output has to be "
+            raise _NoOutput(
+                "is not a regular file. A declared output has to be "
                 "bytes somebody can re-read; a device or a FIFO in its place "
                 "would hang the reader instead of failing it.")
-            continue
         if before.get(at) == _stamp(st):
-            missing[name] = (
-                f"{rel}: not produced by this run: the file there is the one "
+            raise _NoOutput(
+                "not produced by this run: the file there is the one "
                 "that was there before it started, and nothing was written "
                 "to it since")
-            continue
-        try:
-            h = hashlib.sha256()
-            with open(real, "rb") as fh:
-                for block in iter(lambda: fh.read(_HASH_BLOCK), b""):
-                    h.update(block)
-        except OSError as exc:
-            missing[name] = f"{rel}: could not be read: {exc}"
-            continue
-        digests[name] = h.hexdigest()
-    return digests, paths, missing
+        h = hashlib.sha256()
+        for block in iter(lambda: fh.read(_HASH_BLOCK), b""):
+            h.update(block)
+        return h.hexdigest()
 
 
 def run_bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits,
@@ -1015,6 +1124,13 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
 
     out_dir = Path(tempfile.mkdtemp(prefix=".exec-", dir=str(cwd)))
     out_path, err_path = out_dir / "stdout", out_dir / "stderr"
+    # WHAT THE TOOL PRINTED IS READ THROUGH WHAT WAS OPENED BEFORE IT RAN
+    # (AUD-363). The two files were opened again by their names. A tool, a
+    # confined one too, may change a mode: one that closed either, or the
+    # directory of both, had this raise, and its supervisor stop with the
+    # task EXECUTING. An unconfined one may put a pipe there, and the
+    # supervisor would wait at it.
+    printed: list = []
     proc = None
     outcome, reason = Outcome.FAILED, ""
     exit_status = signal_number = None
@@ -1077,6 +1193,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
         filesystem["tmpdir"] = str(scratch)
     try:
         with out_path.open("wb") as fo, err_path.open("wb") as fe:
+            printed += [out_path.open("rb"), err_path.open("rb")]
             proc = subprocess.Popen(
                 full_argv, cwd=str(cwd), stdout=fo, stderr=fe,
                 stdin=subprocess.DEVNULL, env=run_env,
@@ -1112,7 +1229,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                     # signal this executor has. A tool that is thinking hard
                     # and silently looks identical to one that has deadlocked,
                     # and the wall bound is what covers the first case.
-                    size = _output_size(out_path, err_path)
+                    size = _output_size(printed)
                     now = time.monotonic()
                     if size != last_size:
                         last_size, last_progress = size, now
@@ -1239,8 +1356,8 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
             reason = ("confinement is required (high_assurance) and was "
                       f"not in force: {refused}. The tool did not run.")
 
-        out, out_size, out_cut = _read_capped(out_path, limits.output_bytes)
-        err, err_size, err_cut = _read_capped(err_path, limits.output_bytes)
+        (out, out_size, out_cut), (err, err_size, err_cut) = (
+            _read_capped(fh, limits.output_bytes) for fh in printed)
 
         # Collected whatever the outcome: a killed tool's half-written
         # declared output is evidence of where it got to, on exactly the
@@ -1290,13 +1407,9 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
         for fd in (status_r, status_w):
             if fd is not None:
                 os.close(fd)
-        for p in (out_path, err_path, probe):
-            p.unlink(missing_ok=True)
-        shutil.rmtree(scratch, ignore_errors=True)
-        try:
-            out_dir.rmdir()
-        except OSError:                              # pragma: no cover
-            pass
+        for fh in printed:
+            fh.close()
+        remove_tree(out_dir)
 
 
 def denied(spec: ToolSpec, why: object) -> ExecutionResult:

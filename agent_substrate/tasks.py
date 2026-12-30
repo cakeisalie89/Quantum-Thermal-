@@ -366,6 +366,16 @@ def check(req: TaskTransition, task: Task) -> TaskEdge:
                 f"lease {lease.lease_id!r} lapsed after seq "
                 f"{lease.expires_after_seq}; the log is at {req.at_seq}. A "
                 "worker back from the dead does not get to report success.")
+    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (
+            task.lease is None or req.lease_id != task.lease.lease_id):
+        # A run that did not finish is told of whether or not its lease still
+        # runs, and the record need not cite one. One that does cites this
+        # task's: under another's it is of another attempt, and it ended the
+        # one that was running (AUD-375).
+        raise LeaseError(
+            f"{req.src.value} -> {req.dst.value} cites lease "
+            f"{req.lease_id!r:.80}, and {req.task_id} is held under "
+            f"{task.lease.lease_id if task.lease else None!r}")
 
     # WHO EXECUTED IT IS ESTABLISHED ONCE, AND A LATER RECORD MAY ONLY
     # AGREE WITH IT.

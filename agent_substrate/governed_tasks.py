@@ -98,6 +98,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import stat
 import sys
 import time
 import uuid
@@ -118,7 +119,8 @@ from .capability import Action, CapabilityLedger, issue
 from .context import ACT_CONTEXT_BUILD, ContextBuilder, Tier, record_context
 from .events import Anchor, EventLog, EventLogError
 from .evidence import EvidenceError, EvidenceStore
-from .execution import Executor, Limits, Outcome, denied, scopes_held
+from .execution import (Executor, Limits, Outcome, denied, remove_tree,
+                        scopes_held)
 from .memory import MemoryStore
 from .netauth import NetworkAuthority, socket_guard
 from .roles import EXECUTOR, PROPOSER, VERIFIER as ROLE_VERIFIER
@@ -476,6 +478,20 @@ _TOOL_MODULE = {
     "stage10.emit_artifact": "agent_substrate._artifact_tool",
     "stage10.digest_index": "agent_substrate._index_tool",
 }
+
+
+def _files_beneath(base: Path) -> list:
+    """Every file beneath ``base``, and every link that does not stand for a
+    directory, by path.
+
+    A directory that cannot be listed raises. ``Path.rglob`` goes on without
+    it, and what a tool had left there was in no record of its run."""
+    def refuse(exc: OSError) -> None:
+        raise exc
+    found = [Path(at) / name for at, _dirs, names in os.walk(
+        base, onerror=refuse) for name in names]
+    return sorted(p for p in found if stat.S_IFMT(p.lstat().st_mode)
+                  in (stat.S_IFREG, stat.S_IFLNK))
 
 
 def tool_argv(tool_id: str, inputs: dict, *, modules=None) -> list:
@@ -1039,7 +1055,10 @@ class GovernedTasks:
                 # external undo a second time on one person's decision.
                 eid = p.get("authorized_by_escalation")
                 tid = p.get("task_id")
-                if not eid or tid not in tasks:
+                if not isinstance(eid, str) or not eid \
+                        or not isinstance(tid, str) or tid not in tasks:
+                    # a list is no id, and looking it up is a TypeError
+                    # (AUD-374)
                     raise TaskTransitionError(
                         f"seq {ev.seq}: a compensation authorization must "
                         "cite an escalation and a task this history holds")
@@ -1131,7 +1150,8 @@ class GovernedTasks:
                     # (D-2026-156), exactly once. An outcome with none
                     # is an undo nobody's answer was consumed for.
                     eid = p.get("authorized_by_escalation")
-                    granted = comps.get(eid) if eid else None
+                    granted = comps.get(eid) if isinstance(eid, str) \
+                        else None
                     if granted is None or \
                             granted["authorized_seq"] != \
                             p.get("authorization_seq") or \
@@ -1679,11 +1699,13 @@ class GovernedTasks:
         # What the store will not take fails the run (AUD-257). It refuses a
         # link, whatever is no regular file and what is over its bound, and
         # raised that out of here: the tool that left one had its supervisor
-        # stop with the task still EXECUTING and nothing said of why.
+        # stop with the task still EXECUTING and nothing said of why. So does
+        # what cannot be read at all: a tool may close a file, or the
+        # directory that it lies in, to whoever would read it (AUD-359).
         artifacts: dict = {}
         try:
             artifacts = self._capture(out_dir, task_id)
-        except EvidenceError as exc:
+        except (EvidenceError, SafeIOError, OSError) as exc:
             drift = f"what the tool left behind cannot be captured: {exc}"
         else:
             # Two independent observers of the same bytes: the executor
@@ -2247,9 +2269,12 @@ class GovernedTasks:
                      "answered_by": esc.answered_by,
                      "outcome": result.outcome.value,
                      "exit_status": result.exit_status,
+                     # what it wrote that its contract does not name
+                     "undeclared_writes": list(result.undeclared_writes),
                      "declared_compensation": spec.compensation})
         return {"task_id": task_id, "tool_id": undo.tool_id,
                 "outcome": result.outcome.value,
+                "undeclared_writes": list(result.undeclared_writes),
                 "authorized_by_escalation": escalation_id,
                 "answered_by": esc.answered_by,
                 # Said plainly, because the alternative is a report that
@@ -2842,12 +2867,16 @@ class GovernedTasks:
         return self.root / rel
 
     def _capture(self, out_dir: Path, task_id: str) -> dict:
-        """Content-address every file the tool produced, and record it."""
+        """Content-address every file the tool produced, and record it.
+
+        Each is opened beneath this runner's root and through no link, and a
+        directory that cannot be listed is not passed over (AUD-359)."""
         artifacts: dict = {}
-        for path in sorted(p for p in out_dir.rglob("*") if p.is_file()):
-            rel = path.relative_to(self.root).as_posix()
-            artifacts[rel] = self.evidence.put_file(
-                path, media_type="application/octet-stream")
+        with ReadRoot(self.root) as held:
+            for path in _files_beneath(out_dir):
+                rel = path.relative_to(self.root).as_posix()
+                artifacts[rel] = self.evidence.put_file(
+                    rel, media_type="application/octet-stream", beneath=held)
         self.log.append(actor=CAPTURER, action=ACT_EVIDENCE, target=task_id,
                         payload={"task_id": task_id,
                                  "artifacts": dict(sorted(artifacts.items()))})
@@ -2941,8 +2970,6 @@ class GovernedTasks:
             return True, (f"{tool_id} declares {spec.determinism.value}; "
                           "re-execution would compare bytes nobody promised "
                           "would match")
-        import shutil
-
         out_dir = inputs.get("out_dir")
         if not isinstance(out_dir, str) or not out_dir:
             return False, ("the task declares no out_dir, so there is nowhere "
@@ -3004,6 +3031,15 @@ class GovernedTasks:
             if result.outcome is not Outcome.COMPLETED:
                 return False, (f"re-execution of {tool_id} did not complete "
                                f"({result.outcome.value}): {result.reason}")
+            # ASKED OF THE SECOND RUN AS OF THE FIRST (AUD-360). A tool that
+            # knew itself run again wrote over the very file under review,
+            # and was VERIFIED on the bytes it had just replaced.
+            if result.undeclared_writes:
+                return False, (
+                    f"re-execution of {tool_id} wrote "
+                    f"{len(result.undeclared_writes)} file(s) that its "
+                    "contract does not name: "
+                    f"{list(result.undeclared_writes[:5])}")
             # READ THROUGH THE CONFINEMENT PRIMITIVE, not with read_bytes.
             #
             # These files were written by the very tool this check exists to
@@ -3067,7 +3103,9 @@ class GovernedTasks:
             return True, (f"{len(cited)} artifact(s) reproduced byte-for-byte "
                           "by re-running the tool from its declared inputs")
         finally:
-            shutil.rmtree(scratch, ignore_errors=True)
+            # whatever the second run closed there: left behind, it would
+            # have every later run in this scope refused (AUD-359)
+            remove_tree(scratch)
             held.close()
 
     def _verify_artifacts(self, artifacts: dict, *,

@@ -197,7 +197,7 @@ jobs:
           python3 --version
           python3 -m venv "$RUNNER_TEMP/sig"
           "$RUNNER_TEMP/sig/bin/pip" install --quiet --require-hashes --no-deps \
-            -r "$RUNNER_TEMP/ov/sigstore.lock"
+            --only-binary :all: -r "$RUNNER_TEMP/ov/sigstore.lock"
           "$RUNNER_TEMP/sig/bin/python" -I -c 'import importlib.metadata as m; print("sigstore", m.version("sigstore"))'
       - name: the trusted root, provisioned by this verifier's operator
         run: |

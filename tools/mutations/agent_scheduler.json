@@ -423,7 +423,7 @@
     {
       "name": "N60_an_enqueue_may_preset_its_attempts",
       "path": "agent_substrate/scheduler.py",
-      "find": "        if job.attempts or job.revision:",
+      "find": "        if (job.attempts or not _whole(job.attempts)\n                or job.revision or not _whole(job.revision)):\n",
       "replace": "        if False:",
       "rationale": "the retry budget is spent or refreshed before the work has run"
     },

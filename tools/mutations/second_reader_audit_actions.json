@@ -1,6 +1,6 @@
 {
   "title": "The audit trail, read a second time: seven durable actions that permit nothing",
-  "note": "Ledger follow-up A. agent.message, file.read, network.result, secret.access, secret.provision, task.reexecution and task.separate_verification record what happened and change nothing any reducer permits; each now has a second reader in agent_substrate/reconstruct.py, and each rule of it is removed here. AR mutates the readers; AR_REG takes secret.provision back out of the action registry (D-2026-85).",
+  "note": "Ledger follow-up A. agent.message, file.read, network.result, secret.access, secret.provision, task.reexecution and task.separate_verification record what happened and change nothing any reducer permits; each now has a second reader in agent_substrate/reconstruct.py, and each rule of it is removed here. AR mutates the readers; AR_REG takes secret.provision back out of the action registry (D-2026-85). AUD-371: AR27 to AR42 are of what a completion and a verdict stand on, and of what a second run is compared with.",
   "suites": [
     "tests/test_second_reader_audit_actions.py"
   ],
@@ -193,6 +193,118 @@
       "find": "    \"secret.provision\": \"secrets\",\n",
       "replace": "    # \"secret.provision\" unregistered\n",
       "rationale": "D-2026-85: provisioning a secret makes every reducer refuse the log"
+    },
+    {
+      "name": "AR27_what_a_completed_run_left_need_not_be_captured",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if lost:\n            return (f\"completed, and what its run left at {lost} was not \"\n",
+      "replace": "        if False:\n            return (f\"completed, and what its run left at {lost} was not \"\n",
+      "rationale": "AUD-371: a task completed though nobody holds what its run left reads clean"
+    },
+    {
+      "name": "AR28_what_was_captured_may_be_something_else",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                      if cur[\"artifacts\"].get(at) != dg)\n",
+      "replace": "                      if at not in cur[\"artifacts\"])\n",
+      "rationale": "AUD-371: a file captured with other bytes than the run left stands for it"
+    },
+    {
+      "name": "AR29_a_completed_run_may_write_anything",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if cur[\"strays\"]:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-371: a task completed on a run that wrote what its contract does not name reads clean"
+    },
+    {
+      "name": "AR30_a_verdict_stands_on_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    elif dst == _TASK_VERIFIED and cur[\"checks\"]:\n",
+      "replace": "    elif False:\n",
+      "rationale": "AUD-371: a task VERIFIED by the party whose own check had refused it reads clean"
+    },
+    {
+      "name": "AR31_a_history_of_no_checks_is_a_contradiction",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    elif dst == _TASK_VERIFIED and cur[\"checks\"]:\n",
+      "replace": "    elif dst == _TASK_VERIFIED:\n",
+      "rationale": "every verdict of a runner that records no check is an anomaly to the replay, where the auditor names what is not there"
+    },
+    {
+      "name": "AR32_a_tool_that_promises_the_same_bytes_is_not_run_again",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            {\"task.reexecution\"} if cur[\"exact\"] else set())\n",
+      "replace": "            set())\n",
+      "rationale": "AUD-371: a verdict on a tool that promises the same bytes, and nobody ran it again"
+    },
+    {
+      "name": "AR33_every_tool_is_run_again",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            {\"task.reexecution\"} if cur[\"exact\"] else set())\n",
+      "replace": "            {\"task.reexecution\"})\n",
+      "rationale": "a tool that promises nothing about its bytes is held to a second run that nobody owes"
+    },
+    {
+      "name": "AR34_another_s_check_bears_out_the_verdict",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        lacks -= cur[\"stand\"].get(actor, set())\n",
+      "replace": "        lacks -= set().union(*cur[\"stand\"].values())\n",
+      "rationale": "AUD-371: the checks of a party that gave no verdict stand for whoever did"
+    },
+    {
+      "name": "AR35_a_check_that_refused_stands",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                (stand.add if p.get(\"ok\", True) else stand.discard)(action)\n",
+      "replace": "                stand.add(action)\n",
+      "rationale": "AUD-371: a check that found the work wrong bears out the verdict that it was right"
+    },
+    {
+      "name": "AR36_a_refusal_takes_nothing_back",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                (stand.add if p.get(\"ok\", True) else stand.discard)(action)\n",
+      "replace": "                (stand.add if p.get(\"ok\", True) else bool)(action)\n",
+      "rationale": "AUD-371: a check that passed stands though its maker's next one refused"
+    },
+    {
+      "name": "AR37_a_second_run_need_not_compare_what_the_first_left",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not _each_of(compared, cur[\"outputs\"]):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-371: a second run compared with some other file stands for the run's outputs"
+    },
+    {
+      "name": "AR38_one_output_is_enough",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return any({at[:-len(name)] + c for c in compared} == set(outputs)\n",
+      "replace": "    return any({at[:-len(name)] + c for c in compared} <= set(outputs)\n",
+      "rationale": "AUD-371: of two outputs one is compared, and both were reproduced"
+    },
+    {
+      "name": "AR39_more_than_the_run_left_is_compared",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return any({at[:-len(name)] + c for c in compared} == set(outputs)\n",
+      "replace": "    return any({at[:-len(name)] + c for c in compared} >= set(outputs)\n",
+      "rationale": "a record of a comparison with files that the run never left reads clean"
+    },
+    {
+      "name": "AR40_a_part_of_a_name_is_the_name",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "               for at in outputs if f\"/{at}\".endswith(f\"/{name}\"))\n",
+      "replace": "               for at in outputs if at.endswith(name))\n",
+      "rationale": "a comparison of dentity.json stands for one of identity.json"
+    },
+    {
+      "name": "AR41_an_output_lies_at_its_name",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return {str(at.get(name, name)) if isinstance(at, dict) else name: dg\n",
+      "replace": "    return {name: dg\n",
+      "rationale": "what is looked for at the completion is the contract's name for a file, which is nowhere"
+    },
+    {
+      "name": "AR42_an_attempt_answers_for_the_one_before",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            cur[\"outputs\"], cur[\"strays\"], cur[\"exact\"] = {}, None, False\n",
+      "replace": "            cur[\"exact\"] = cur[\"exact\"]\n",
+      "rationale": "an attempt is held to what the run of the one before it left and promised"
     }
   ]
 }

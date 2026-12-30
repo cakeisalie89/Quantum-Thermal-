@@ -1021,7 +1021,13 @@ class InferenceGateway(DecidedWriter):
         if isinstance(n, bool) or n != nxt:
             raise InferenceError(f"seq {ev.seq}: attempt {p.get('attempt')!r}"
                                  f" where the next is {nxt}")
-        if not p.get("granted"):
+        if not isinstance(p.get("granted"), bool):
+            # 1 and "no" were each a yes here, and to the reader of a
+            # decision's chain neither (AUD-374).
+            raise InferenceError(f"seq {ev.seq}: a reservation is granted or "
+                                 f"it is not, and this one says "
+                                 f"{p.get('granted')!r:.80}")
+        if not p["granted"]:
             if p.get("refusal") not in REFUSALS:
                 raise InferenceError(f"seq {ev.seq}: refusal "
                                      f"{p.get('refusal')!r} is not one of "

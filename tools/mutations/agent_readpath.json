@@ -161,6 +161,48 @@
    "find": "    target = tuple(x for x in rel.split(\"/\") if x not in (\"\", \".\"))\n",
    "replace": "    target = tuple(x for x in rel.split(\"/\") if x)\n",
    "rationale": "AUD-217. a read of sub/./nested.txt under a grant on sub is noted as one nobody granted"
+  },
+  {
+   "name": "R23_a_root_is_named_as_a_path",
+   "path": "agent_substrate/readpath.py",
+   "find": "        if not isinstance(root_id, str) or \"/\" in root_id or \\\n                root_id in (\"\", \".\", \"..\"):\n",
+   "replace": "        if not isinstance(root_id, str) or \\\n                root_id in (\"\", \".\", \"..\"):\n",
+   "rationale": "AUD-358. a grant over a directory of one root covers the whole of a root named after it"
+  },
+  {
+   "name": "R24_a_root_has_no_name",
+   "path": "agent_substrate/readpath.py",
+   "find": "        if not isinstance(root_id, str) or \"/\" in root_id or \\\n                root_id in (\"\", \".\", \"..\"):\n",
+   "replace": "        if not isinstance(root_id, str) or \"/\" in root_id:\n",
+   "rationale": "AUD-358. a root is named by nothing, or as every directory names itself or the one above"
+  },
+  {
+   "name": "R25_a_root_is_named_by_anything",
+   "path": "agent_substrate/readpath.py",
+   "find": "        if not isinstance(root_id, str) or \"/\" in root_id or \\\n                root_id in (\"\", \".\", \"..\"):\n",
+   "replace": "        if \"/\" in str(root_id) or \\\n                root_id in (\"\", \".\", \"..\"):\n",
+   "rationale": "AUD-358. a root is named by what is no text, and a grant over the text it prints as covers it"
+  },
+  {
+   "name": "R26_the_second_reader_takes_a_root_named_as_a_path",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(root, str) or \"/\" in root or root in (\"\", \".\", \"..\"):\n",
+   "replace": "    if not isinstance(root, str) or root in (\"\", \".\", \"..\"):\n",
+   "rationale": "AUD-358. the independent reader takes a read of a root named after another's directory for a read of that directory"
+  },
+  {
+   "name": "R27_the_second_reader_takes_a_root_with_no_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(root, str) or \"/\" in root or root in (\"\", \".\", \"..\"):\n",
+   "replace": "    if not isinstance(root, str) or \"/\" in root:\n",
+   "rationale": "AUD-358. the independent reader says of a read under no root that its grant does not cover it, and not that there is no such root"
+  },
+  {
+   "name": "R28_the_second_reader_takes_a_root_named_by_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(root, str) or \"/\" in root or root in (\"\", \".\", \"..\"):\n",
+   "replace": "    if \"/\" in str(root) or root in (\"\", \".\", \"..\"):\n",
+   "rationale": "AUD-358. the independent reader takes what is no text for the name of a root"
   }
  ]
 }

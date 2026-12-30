@@ -62,16 +62,16 @@
   {
    "name": "E8_put_file_follows_symlink",
    "path": "agent_substrate/evidence.py",
-   "find": "        st = p.lstat()          # lstat: do not follow a symlink to decide\n",
-   "replace": "        st = p.stat()\n",
-   "rationale": "the bytes of an unrelated file would be stored under a name the caller chose"
+   "find": "            _refuse_other_than_a_file(p, p.lstat())   # not of a link's target\n",
+   "replace": "            _refuse_other_than_a_file(p, p.stat())\n",
+   "rationale": "a link is refused as if it had been put there since, which sends an operator after a race that never happened"
   },
   {
    "name": "E9_put_file_reads_non_regular",
    "path": "agent_substrate/evidence.py",
-   "find": "        if not stat.S_ISREG(st.st_mode):\n            raise EvidenceError(",
-   "replace": "        if False:\n            raise EvidenceError(",
-   "rationale": "put_file on a FIFO would hang instead of refusing"
+   "find": "    if not stat.S_ISREG(st.st_mode):\n        raise EvidenceError(\n",
+   "replace": "    if False:\n        raise EvidenceError(\n",
+   "rationale": "a pipe is stored as a file that holds nothing"
   },
   {
    "name": "E10_put_file_ignores_size_bound",
@@ -160,8 +160,8 @@
   {
    "name": "E22_the_second_read_is_unbounded",
    "path": "agent_substrate/evidence.py",
-   "find": "            again = fh.read(self.max_blob_bytes + 1)\n",
-   "replace": "            again = fh.read()\n",
+   "find": "        again = fh.read(self.max_blob_bytes + 1)\n",
+   "replace": "        again = fh.read()\n",
    "rationale": "D-2026-142: a file that grew between the passes is allocated in full before its digest refuses it"
   },
   {
@@ -181,8 +181,8 @@
   {
    "name": "E25_the_first_reading_counts_nothing",
    "path": "agent_substrate/evidence.py",
-   "find": "                if total > self.max_blob_bytes:\n",
-   "replace": "                if False:\n",
+   "find": "            if total > self.max_blob_bytes:\n",
+   "replace": "            if False:\n",
    "rationale": "a file that grew after it was measured is read and hashed whole before the second pass refuses it"
   },
   {
@@ -191,6 +191,48 @@
    "find": "        if not reads_as_digest(val):\n",
    "replace": "        if not is_digest(val):\n",
    "rationale": "AUD-224: a digest nobody stored stands in a record beside the ones that were resolved, spelled in the other case"
+  },
+  {
+   "name": "E27_what_was_opened_is_not_asked_what_it_is",
+   "path": "agent_substrate/evidence.py",
+   "find": "        st = os.fstat(fh.fileno())\n        _refuse_other_than_a_file(p, st)\n",
+   "replace": "        st = os.fstat(fh.fileno())\n",
+   "rationale": "AUD-361: a pipe put in the place of a file that was looked at is stored as an empty file"
+  },
+  {
+   "name": "E28_a_link_put_there_since_is_followed",
+   "path": "agent_substrate/evidence.py",
+   "find": "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK\n",
+   "replace": "os.O_RDONLY | os.O_NONBLOCK\n",
+   "rationale": "AUD-361: the bytes of whatever a link leads to are stored under the name of the file that was judged"
+  },
+  {
+   "name": "E29_a_pipe_put_there_since_is_waited_at",
+   "path": "agent_substrate/evidence.py",
+   "find": "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK\n",
+   "replace": "os.O_RDONLY | os.O_NOFOLLOW\n",
+   "rationale": "AUD-361: a supervisor that stores what a run left waits for a writer that never comes"
+  },
+  {
+   "name": "E30_the_kernel_s_word_for_a_link_is_passed_on",
+   "path": "agent_substrate/evidence.py",
+   "find": "                if exc.errno != errno.ELOOP:\n                    raise\n",
+   "replace": "                if True:\n                    raise\n",
+   "rationale": "a link put there since is no refusal of the store's, and reads as a fault of the disk"
+  },
+  {
+   "name": "E31_what_is_stored_is_opened_by_its_name_again",
+   "path": "agent_substrate/evidence.py",
+   "find": "        fh.seek(0)\n        again = fh.read(self.max_blob_bytes + 1)\n",
+   "replace": "        with p.open(\"rb\") as named:\n            again = named.read(self.max_blob_bytes + 1)\n",
+   "rationale": "AUD-361: the second reading is of whatever has the file's name by then"
+  },
+  {
+   "name": "E32_a_file_beneath_a_root_is_reached_through_a_link",
+   "path": "agent_substrate/evidence.py",
+   "find": "            fd = open_beneath(beneath.fd, p.as_posix())\n",
+   "replace": "            fd = os.open(Path(beneath.path) / p, os.O_RDONLY)\n",
+   "rationale": "a directory that a tool replaced by a link leads the store out of the workspace"
   }
  ]
 }

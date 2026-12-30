@@ -46,6 +46,7 @@ from agent_substrate.reconstruct import (  # noqa: E402
 from agent_substrate.secrets import SecretGrant, SecretStore  # noqa: E402
 from agent_substrate.store import AuthorityStore, StoreError  # noqa: E402
 from agent_substrate import transparency as T  # noqa: E402
+from agent_substrate.audit import AuditIndex  # noqa: E402
 from agent_substrate.checkpoint import CheckpointStore  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 
@@ -267,6 +268,32 @@ def test_policy_secret_and_egress_issuers_are_held_to_the_history_s_roots(
             schemes=("https",), hosts=("api.example.org",), ports=(443,),
             methods=("GET",), allow_unpinned_addresses=True),
             actor="mallory")
+
+
+@pytest.mark.parametrize("publisher", ["owner", "mallory"])
+def test_the_auditor_explains_a_decision_under_the_history_s_roots(
+        tmp_path, publisher):
+    """AUD-366. The auditor asks the second reader, which folds nothing of
+    this history without its keys and roles; and a policy published by one
+    whom no grant names decides nothing."""
+    from agent_substrate.canonical import digest
+    from agent_substrate.policy import PolicyRequest
+    h = History(tmp_path)
+    doc = document(policy_id="p1", version=1, rules=[rule(
+        rule_id="r", effect=Effect.ALLOW, actions=["read"],
+        subjects=["alice"], roles=["*"], resources=["x"])])
+    h.put(publisher, "policy.publish", "p1", {
+        "document": doc.body(), "policy_digest": doc.digest()})
+    made = doc.evaluate(PolicyRequest(action="read", subject="alice",
+                                      role="A", resource="x")).to_record()
+    h.put("bob", "policy.decision", "p1", {
+        "decision": made, "decision_digest": digest(
+            {k: v for k, v in made.items() if k != "at_seq"})})
+    exp = AuditIndex.from_log(h.open()).explain_decision(2)
+    assert exp.outcome == "ALLOW"
+    assert exp.complete is (publisher == "owner"), exp.gaps
+    if publisher != "owner":
+        assert any("'mallory' acts as POLICY_OWNER" in g for g in exp.gaps)
 
 
 def test_a_budget_and_a_question_are_held_to_the_history_s_roots(tmp_path):

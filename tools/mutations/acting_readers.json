@@ -1,6 +1,6 @@
 {
  "title": "What the second reader refuses, the acting reader refuses; and whose name a record carries",
- "note": "AUD-203 and AUD-204 (pass BU). AR1 to AR5 are the acting readers' refusals the second reader alone had; AR6 to AR9 the comparison of a job's judge with its task's; AR10 and AR11 put back two of the inventory's omissions; AR12 and AR13 are two writers' refusals of what their replay refuses.",
+ "note": "AUD-203 and AUD-204 (pass BU). AR1 to AR5 are the acting readers' refusals the second reader alone had; AR6 to AR9 the comparison of a job's judge with its task's; AR10 and AR11 put back two of the inventory's omissions; AR12 and AR13 are two writers' refusals of what their replay refuses. AR16 to AR22 (AUD-374) look a list up where a record names an id.",
  "suites": [
   "tests/test_every_action.py",
   "tests/test_closed_by.py",
@@ -112,6 +112,55 @@
    "find": "g = grant_from_record(p.get(\"grant\"))\n",
    "replace": "g = grant_from_record(p[\"grant\"])\n",
    "rationale": "AUD-350: a grant record with no grant ends the store's load with KeyError, past whoever handles its refusal"
+  },
+  {
+   "name": "AR16_a_grant_is_withdrawn_by_a_list",
+   "path": "agent_substrate/capability.py",
+   "find": "            if not isinstance(cap_id, str) or not cap_id:\n",
+   "replace": "            if not cap_id:\n",
+   "rationale": "AUD-374: a withdrawal that names a list ends the grants' load in TypeError, past whoever handles the ledger's refusal"
+  },
+  {
+   "name": "AR17_a_policy_is_withdrawn_by_a_list",
+   "path": "agent_substrate/policy.py",
+   "find": "        if not isinstance(pid, str) or pid not in self._published:\n",
+   "replace": "        if pid not in self._published:\n",
+   "rationale": "AUD-374, of a policy: the policies' load ends in TypeError, and so does every load that asks them"
+  },
+  {
+   "name": "AR18_a_list_names_a_secret",
+   "path": "agent_substrate/secrets.py",
+   "find": "            if not isinstance(sid, str) or not sid:\n",
+   "replace": "            if not sid:\n",
+   "rationale": "AUD-374, of a secret's source: the secrets' load ends in TypeError"
+  },
+  {
+   "name": "AR19_a_secret_s_grant_is_withdrawn_by_a_list",
+   "path": "agent_substrate/secrets.py",
+   "find": "            if not isinstance(gid, str) or gid not in self._grants:\n",
+   "replace": "            if gid not in self._grants:\n",
+   "rationale": "AUD-374, of a grant of a secret: the secrets' load ends in TypeError"
+  },
+  {
+   "name": "AR20_an_undo_is_authorized_by_a_list",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                if not isinstance(eid, str) or not eid \\\n",
+   "replace": "                if not eid \\\n",
+   "rationale": "AUD-374: an authorization that names a list for the answer it consumes ends the tasks' load in TypeError"
+  },
+  {
+   "name": "AR21_an_undo_of_a_list",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                        or not isinstance(tid, str) or tid not in tasks:\n",
+   "replace": "                        or tid not in tasks:\n",
+   "rationale": "AUD-374: an authorization that names a list for the task it undoes ends the tasks' load in TypeError"
+  },
+  {
+   "name": "AR22_an_undo_ran_under_a_list",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                    granted = comps.get(eid) if isinstance(eid, str) \\\n                        else None\n",
+   "replace": "                    granted = comps.get(eid) if eid \\\n                        else None\n",
+   "rationale": "AUD-374: an undo that names a list for what authorized it ends the tasks' load in TypeError"
   }
  ]
 }

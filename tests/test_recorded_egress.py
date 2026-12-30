@@ -212,7 +212,7 @@ def test_a_forged_allowed_request_is_refused_by_both_readers(tmp_path, name):
     assert len(recon.anomalies) == 1, recon.anomalies
     with pytest.raises(AssertionError, match=second):
         assert not recon.anomalies, recon.anomalies[0]
-    assert recon.service_calls == {f"registrar/{TASK}": 1}, (
+    assert recon.service_calls == {("registrar", TASK): 1}, (
         "a call the second reader refuses was spent")
 
 
@@ -539,9 +539,7 @@ def test_both_readers_take_and_refuse_the_same_records(tmp_path):
            for s in refused.keys() ^ noted.keys()}
     assert not odd, odd
     assert 150 < len(refused) < 450, len(refused)      # neither is idle
-    assert recon.service_calls == {
-        f"{sid}/{task}": n for (sid, task), n in
-        primary._service_calls.items()}
+    assert recon.service_calls == primary._service_calls
 
 
 @pytest.mark.parametrize("addr", [
@@ -557,3 +555,27 @@ def test_both_readers_take_and_refuse_the_same_records(tmp_path):
 def test_both_readers_class_an_address_alike(addr):
     """One by the interpreter's flags, the other by a table of its own."""
     assert rc._sub_address_class(addr) == classify_address(addr).value
+
+
+def test_two_services_whose_names_join_alike_have_a_budget_each(tmp_path):
+    """AUD-353. Service ``a`` called for task ``b/c`` and service ``a/b``
+    for task ``c`` were one count to the second reader, which kept it under
+    the two names joined: a history nothing is wrong with read as a budget
+    overspent."""
+    a = NetworkAuthority(EventLog(tmp_path / "log.jsonl")).load()
+    called = (("a", "one.example.com", "b/c"), ("a/b", "two.example.com", "c"))
+    for sid, host, task in called:
+        a.register_service(service(
+            service_id=sid, hosts=(host,), quota_per_task=1,
+            operations=(ServiceOperation("GET", "/x"),)), actor="scheduler")
+        a.issue(grant(grant_id=f"g-{sid}", subject="w", task_id=task,
+                      tool_id="fetch", schemes=("https",), hosts=(host,),
+                      ports=(443,), methods=("GET",)), actor="scheduler")
+        req = NetworkRequest(actor="w", task_id=task, tool_id="fetch",
+                             target=parse_target(f"https://{host}/x",
+                                                 method="GET"))
+        assert a.record(req, a.authorize(req), actor="w").allowed
+    recon = rc.reconstruct_subsystems(a.log)
+    assert recon.anomalies == []
+    assert recon.service_calls == a._service_calls == {
+        (sid, task): 1 for sid, _, task in called}

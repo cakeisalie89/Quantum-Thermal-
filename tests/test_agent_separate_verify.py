@@ -94,6 +94,85 @@ def test_a_clean_log_verifies(log):
     assert v.raise_if_bad() is v
 
 
+@pytest.mark.parametrize("value, says", [(1.0e6, True), (350.0, False)],
+                         ids=["forged", "control"])
+def test_the_child_reads_the_evidence_that_it_is_given(tmp_path, value,
+                                                       says):
+    """AUD-372. It was handed the evidence for a proof alone, and without one
+    said nothing of having been given it. An observation of what its bundle
+    does not say was read as clean."""
+    import test_research_ledger as LR
+    w = LR.World(tmp_path)
+    w.verified(parameters=LR.POINT, report=LR.FOUND)
+    LR._append_observation(w, **LR._says(value=value))
+    v = verify_in_separate_process(w.log.path, root=ROOT,
+                                   evidence_root=w.evidence.root)
+    assert v.ok is not says, v.reason
+    assert any("its bundle holds" in f for f in v.findings) is says
+    # and without it nobody has asked, as the documentation has it
+    assert verify_in_separate_process(w.log.path, root=ROOT).ok
+
+
+@pytest.mark.parametrize("state, says", [("PROMOTED", True),
+                                         ("PROPOSED", False)],
+                         ids=["forged", "control"])
+def test_the_child_holds_a_checkpoints_anchor_to_the_history(
+        tmp_path, state, says):
+    """AUD-378. A record of the log vouches for the state of all the records
+    before it, and nobody had asked whether it is so. The child says of how
+    many it was given the snapshot to ask."""
+    from agent_substrate.canonical import canonical_bytes
+    from agent_substrate.store import AuthorityStore
+    log, blobs = EventLog(tmp_path / "log.jsonl"), EvidenceStore(
+        tmp_path / "evidence")
+    store = AuthorityStore(log, evidence=blobs).load()
+    store.create(record_id="r1", kind="claim", proposer="ann", evidence={})
+    snap = store.snapshot()
+    snap["records"]["r1"]["state"] = state
+    log.append(actor="mal", action="checkpoint.state", target="seq:0",
+               payload={"through_seq": 0, "head_hash": log.read()[0].hash,
+                        "state_digest": blobs.put(canonical_bytes(snap))})
+    v = verify_in_separate_process(log.path, root=ROOT,
+                                   evidence_root=blobs.root)
+    assert v.ok is not says, v.reason
+    assert [f"['r1']['state'] is '{state}'" in f for f in v.findings] == (
+        [True] if says else [])
+    # and without the evidence there is no snapshot to ask, and it says so
+    assert verify_in_separate_process(log.path, root=ROOT).ok
+    for given, asked in (["--evidence", str(blobs.root)], 1), ([], 0):
+        said = json.loads(subprocess.run(
+            [sys.executable, str(VERIFIER), str(log.path), "--root",
+             str(ROOT), *given], capture_output=True, text=True).stdout)
+        assert (said["checkpoint_anchors"], said["anchors_asked"]) == (
+            1, asked)
+
+
+def test_the_child_decides_an_admission_by_the_evidence_it_is_given(
+        tmp_path):
+    """A result walked into VERIFIED around the store, on bytes that nobody
+    holds."""
+    from agent_substrate.canonical import digest_bytes
+    from agent_substrate.store import AuthorityStore
+    from agent_substrate.authority import Role, State
+    log = EventLog(tmp_path / "log.jsonl")
+    store = AuthorityStore(log).load()
+    store.create(record_id="r1", kind="scientific_result", proposer="worker",
+                 evidence={"result_bundle": digest_bytes(b"a bundle")})
+    store.transition(record_id="r1", dst=State.UNDER_REVIEW, actor="v1",
+                     role=Role.VERIFIER)
+    log.append(actor="v1", action="record.transition", target="r1", payload={
+        "record_id": "r1", "src": "UNDER_REVIEW", "dst": "VERIFIED",
+        "role": "VERIFIER",
+        "evidence": {"verification_report": digest_bytes(b"a report")},
+        "admission_policy": "scientific_result.admission/1"})
+    assert verify_in_separate_process(log.path, root=ROOT).ok
+    v = verify_in_separate_process(log.path, root=ROOT,
+                                   evidence_root=tmp_path / "evidence")
+    assert not v.ok and len(v.findings) == 1, v.findings
+    assert "seq 2: r1 -> VERIFIED: " in v.findings[0]
+    assert digest_bytes(b"a bundle")[:12] in v.findings[0]
+
+
 def test_the_verifier_refuses_to_import_the_reducers_it_checks():
     """The whole point, asserted as an ImportError rather than a convention.
 

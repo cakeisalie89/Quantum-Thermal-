@@ -339,6 +339,38 @@ def test_an_output_that_a_second_run_leaves_out_is_missed(
     assert f"did not reproduce {side}/field.json" in run.reason
 
 
+@pytest.mark.parametrize("again, said", [
+    ("(out.parent / 'left' / 'field.json').write_text('put there')",
+     "left/field.json: changed"),
+    ("(out.parent / 'planted').write_text('put there')", "planted: created"),
+    ("(out / 'more').write_text('put there')", "more: created")],
+    ids=["over-what-is-reviewed", "beside-it", "beside-its-own"])
+def test_what_a_second_run_wrote_is_asked_about_as_the_firsts_is(
+        gov, monkeypatch, again, said):
+    """AUD-360. A tool that knew itself run again wrote over the file under
+    review, after it had been read, and was VERIFIED: the run had been found
+    to write what its contract does not name, and nobody asked."""
+    run = _two_of_one_name(gov, monkeypatch, again=again)
+    assert run.state is TaskState.REJECTED, run.reason
+    assert "wrote 1 file(s) that its contract does not name" in run.reason
+    assert said in run.reason
+    assert not [e for e in gov.log.read() if e.action == ACT_REEXECUTION]
+
+
+def test_what_a_second_run_closed_is_gone_with_it(gov, monkeypatch):
+    """Left there, it would have every later run in this scope refused."""
+    from agent_substrate import governed_tasks
+    removed: list = []
+    real = governed_tasks.remove_tree
+    monkeypatch.setattr(governed_tasks, "remove_tree", lambda base: (
+        removed.append(sorted(p.name for p in base.iterdir())), real(base)))
+    run = _two_of_one_name(gov, monkeypatch)
+    assert run.state is TaskState.VERIFIED, run.reason
+    assert removed == [["left", "right"]]
+    assert sorted(p.name for p in (gov.root / gov.out_rel).iterdir()) == [
+        "left", "right"]
+
+
 def test_control_both_outputs_reproduced_are_both_named(gov, monkeypatch):
     run = _two_of_one_name(gov, monkeypatch)
     assert run.state is TaskState.VERIFIED, run.reason

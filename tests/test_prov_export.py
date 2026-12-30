@@ -179,6 +179,26 @@ def test_a_name_that_is_no_text_ends_no_export(tmp_path):
         "writer", "wri\ud800ter", "wri/t%er"]
 
 
+@pytest.mark.parametrize("part, field", [
+    ("activity", "qt:seq"), ("activity", "qt:action"),
+    ("activity", "prov:startTime"),
+    ("wasAssociatedWith", "prov:agent"),
+    ("wasAssociatedWith", "prov:activity")])
+def test_a_document_without_a_field_is_refused_by_its_reader(
+        tmp_path, part, field):
+    """AUD-377. The reader of the relations says so in this module's own
+    refusal, and the reader of the activities ended in KeyError."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="writer", action="note.fixture", target="t",
+               payload={})
+    doc = json.loads(json.dumps(PX.export_log(log)))
+    assert list(PX.activities(doc)) == [0]
+    for r in doc[part].values():
+        del r[field]
+    with pytest.raises(PX.ProvExportError, match="^activity: KeyError"):
+        PX.activities(doc)
+
+
 def test_a_history_that_does_not_verify_is_not_exported(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
     for i in range(3):

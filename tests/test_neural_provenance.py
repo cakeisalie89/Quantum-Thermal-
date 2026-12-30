@@ -382,6 +382,22 @@ def test_a_broken_link_is_refused_and_nothing_is_written(ledger, arch_docs,
     assert len(store.all_records()) == before
 
 
+@pytest.mark.parametrize("without", [
+    lambda d: {k: v for k, v in d.items() if k != "config_digest"},
+    lambda d: {**d, "config_digest": {}}], ids=["left out", "of another kind"])
+def test_a_document_without_the_field_of_its_link_is_refused(
+        ledger, arch_docs, without):
+    """AUD-377. It ended in KeyError, past whoever handles a refusal."""
+    _, _, store, led = ledger
+    man, rep = arch_docs
+    arch = led.register(man, actor="p")
+    before = len(store.all_records())
+    with pytest.raises(LedgerError, match="^learned_meta_validation: "):
+        led.register(without(rep), actor="p", depends_on=(arch,))
+    assert len(store.all_records()) == before
+    assert led.register(rep, actor="p", depends_on=(arch,))
+
+
 def test_a_record_needs_the_upstream_it_links_to(ledger):
     *_, led = ledger
     with pytest.raises(LedgerError, match="depends on"):

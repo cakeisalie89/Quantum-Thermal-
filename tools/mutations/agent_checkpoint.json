@@ -1,6 +1,6 @@
 {
   "title": "Checkpointing, incremental verification, and the projection snapshot",
-  "note": "A checkpoint caches a verification RESULT. These mutations delete the checks that keep it from becoming a second source of truth: the anchor is re-hashed rather than trusted, an incremental report is forced to admit it is incremental, and a checkpoint that does not describe the log in front of it is refused rather than used. C28-C34 attack D-2026-30: the checkpoint FILE pinned a snapshot and nothing anchored the pin, so a rewritten file naming a forged snapshot restored a canonical record no history could produce -- while the log itself went on verifying perfectly, because the forgery was never in it. The claim is now also a checkpoint.state record under the hash chain, and these remove one part of that binding each.  CD1-CD15 are Wave B's: each takes one field out of the snapshot, as it is written or as it is restored, or keeps the cheap load from folding the checkpoint's own record, so that a load from a checkpoint holds what a replay from genesis does not. Before the differential and its fixed paths, these suites killed 2 of the 15.",
+  "note": "A checkpoint caches a verification RESULT. These mutations delete the checks that keep it from becoming a second source of truth: the anchor is re-hashed rather than trusted, an incremental report is forced to admit it is incremental, and a checkpoint that does not describe the log in front of it is refused rather than used. C28-C34 attack D-2026-30: the checkpoint FILE pinned a snapshot and nothing anchored the pin, so a rewritten file naming a forged snapshot restored a canonical record no history could produce -- while the log itself went on verifying perfectly, because the forgery was never in it. The claim is now also a checkpoint.state record under the hash chain, and these remove one part of that binding each.  CD1-CD15 are Wave B's: each takes one field out of the snapshot, as it is written or as it is restored, or keeps the cheap load from folding the checkpoint's own record, so that a load from a checkpoint holds what a replay from genesis does not. Before the differential and its fixed paths, these suites killed 2 of the 15. CA1 to CA30 (AUD-378) are what an anchor says of the state, held to the state by a full load and by the second reader: its place, the record there, the snapshot, and what is left out because each reader decides it for itself.",
   "suites": [
     "tests/test_agent_checkpoint.py",
     "tests/test_agent_substrate.py",
@@ -652,6 +652,216 @@
       "find": "            os.replace(tmp, path)\n        except BaseException:",
       "replace": "            if path.exists():\n                tmp.unlink()\n            else:\n                os.replace(tmp, path)\n        except BaseException:",
       "rationale": "AUD-283. a checkpoint that was damaged on disk is never made good, for a position has one file"
+    },
+    {
+      "name": "CA1_a_full_load_asks_nothing_of_an_anchor",
+      "path": "agent_substrate/store.py",
+      "find": "            untrue = self._anchor_untrue(ev.payload, reached)\n",
+      "replace": "            untrue = None\n",
+      "rationale": "AUD-378: a snapshot that somebody wrote and vouched for is found by no replay, and a load from it restores what the history never reached"
+    },
+    {
+      "name": "CA2_an_anchor_may_stand_anywhere",
+      "path": "agent_substrate/store.py",
+      "find": "        if type(through) is not int or through != self._loaded_through \\\n                or p.get(\"head_hash\") != self._loaded_hash:\n",
+      "replace": "        if type(through) is not int \\\n                or p.get(\"head_hash\") != self._loaded_hash:\n",
+      "rationale": "an anchor that names a position the history has left is taken, though its writer anchors a snapshot under the lock it was taken under"
+    },
+    {
+      "name": "CA3_an_anchors_position_may_be_any_number",
+      "path": "agent_substrate/store.py",
+      "find": "        if type(through) is not int or through != self._loaded_through \\\n",
+      "replace": "        if through != self._loaded_through \\\n",
+      "rationale": "a position given as a float equal to it is taken here and refused by the second reader"
+    },
+    {
+      "name": "CA4_the_record_an_anchor_names_is_not_asked",
+      "path": "agent_substrate/store.py",
+      "find": "                or p.get(\"head_hash\") != self._loaded_hash:\n",
+      "replace": "                or p.get(\"head_hash\") == \"\":\n",
+      "rationale": "an anchor made for another history is taken in this one"
+    },
+    {
+      "name": "CA5_an_anchor_may_cite_prose",
+      "path": "agent_substrate/store.py",
+      "find": "        if not is_digest(dg):\n            return f\"cites its snapshot as",
+      "replace": "        if dg is None:\n            return f\"cites its snapshot as",
+      "rationale": "a snapshot that is cited by no digest can be held to nothing, and is taken"
+    },
+    {
+      "name": "CA6_bytes_that_are_no_snapshot_are_vouched_for",
+      "path": "agent_substrate/store.py",
+      "find": "            return f\"vouches for {dg[:12]}, which is no snapshot\"\n",
+      "replace": "            return None\n",
+      "rationale": "an anchor may vouch for bytes from which nothing can be restored"
+    },
+    {
+      "name": "CA7_another_reducers_snapshot_is_held_to_this_one",
+      "path": "agent_substrate/store.py",
+      "find": "        if self._foreign_reducer(snap) or self._foreign_roles(snap):\n            return None\n        here, there",
+      "replace": "        if self._foreign_roles(snap):\n            return None\n        here, there",
+      "rationale": "a changed reducer can no longer read a history that holds a snapshot of the old one"
+    },
+    {
+      "name": "CA8_a_snapshot_under_other_grants_is_held_to_these",
+      "path": "agent_substrate/store.py",
+      "find": "        if self._foreign_reducer(snap) or self._foreign_roles(snap):\n            return None\n        here, there",
+      "replace": "        if self._foreign_reducer(snap):\n            return None\n        here, there",
+      "rationale": "a reader under another registry, or none, refuses a snapshot that it would not restore"
+    },
+    {
+      "name": "CA9_every_reader_must_decide_an_admission_alike",
+      "path": "agent_substrate/store.py",
+      "find": "_DECIDED_HERE = (\"admission\", \"admission_basis\")\n",
+      "replace": "_DECIDED_HERE = (\"admission_basis\",)\n",
+      "rationale": "a store that can decide less than the one that took the snapshot refuses the whole history for it"
+    },
+    {
+      "name": "CA10_the_time_an_anchor_was_written_is_in_the_state_it_is_of",
+      "path": "agent_substrate/store.py",
+      "find": "        mine = {**self.snapshot(), \"latest_wall\": reached}\n",
+      "replace": "        mine = self.snapshot()\n",
+      "rationale": "a snapshot taken before the clock moved on is refused, though it says what the history had reached there"
+    },
+    {
+      "name": "CA11_only_the_records_of_a_snapshot_are_asked",
+      "path": "agent_substrate/store.py",
+      "find": "        differ = sorted(k for k in {*here, *there}\n",
+      "replace": "        differ = sorted(k for k in {\"records\"}\n",
+      "rationale": "a snapshot may drop a key that a request was completed under, a binding, a withdrawal or a party that left"
+    },
+    {
+      "name": "CA12_what_a_snapshot_has_in_addition_is_not_asked",
+      "path": "agent_substrate/store.py",
+      "find": "        differ = sorted(k for k in {*here, *there}\n",
+      "replace": "        differ = sorted(k for k in here\n",
+      "rationale": "a snapshot that holds more than this reducer writes is taken for its own"
+    },
+    {
+      "name": "CA13_a_snapshot_that_is_not_at_hand_refuses_the_history",
+      "path": "agent_substrate/store.py",
+      "find": "        except Exception:                               # noqa: BLE001\n            return None                                 # not at hand\n",
+      "replace": "        except Exception:                               # noqa: BLE001\n            return \"cites what is not held\"\n",
+      "rationale": "a history cannot be read by whoever keeps its snapshots elsewhere"
+    },
+    {
+      "name": "CA14_the_second_reader_asks_nothing_of_a_snapshot",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            said = _anchor_said(p.get(\"state_digest\"), evidence, here)\n",
+      "replace": "            said = None\n",
+      "rationale": "AUD-378: an auditor who was given the evidence hears nothing of a snapshot that the history does not replay to"
+    },
+    {
+      "name": "CA15_the_second_reader_says_what_differs_of_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if said:\n                out.anomalies.append(f\"seq {ev.seq}: {said}\")\n            out.foreign_events += 1\n",
+      "replace": "            out.foreign_events += 1\n",
+      "rationale": "the second reader compares the two and keeps to itself that they differ"
+    },
+    {
+      "name": "CA16_the_auditor_is_told_every_anchor_was_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            out.anchors_asked += said is not None\n",
+      "replace": "            out.anchors_asked += 1\n",
+      "rationale": "whoever reads the count takes a snapshot that was not at hand for one that was compared"
+    },
+    {
+      "name": "CA17_the_second_reader_holds_every_version_to_its_own",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if snap.get(\"snapshot_version\") != _SNAPSHOT_OF[0] \\\n            or type(made) is not int or made != _SNAPSHOT_OF[1]:\n        return None\n",
+      "replace": "    if made is None:\n        return None\n",
+      "rationale": "a snapshot of another version is said to be false, because it is of another shape"
+    },
+    {
+      "name": "CA18_the_second_reader_compares_an_admission",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                  if k not in (\"admission\", \"admission_basis\")}\n            if isinstance(r, dict) else r for rid, r in recs.items()}\n",
+      "replace": "                  if k not in (\"admission_basis\",)}\n            if isinstance(r, dict) else r for rid, r in recs.items()}\n",
+      "rationale": "every honest snapshot is said to be false, for what each reader decides for itself"
+    },
+    {
+      "name": "CA19_the_second_reader_takes_bytes_that_are_no_snapshot",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        return f\"an anchor vouches for {dg[:12]}, which is no snapshot\"\n",
+      "replace": "        return None\n",
+      "rationale": "the auditor hears nothing of an anchor from which nothing can be restored"
+    },
+    {
+      "name": "CA20_the_second_reader_holds_other_grants_to_its_own",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            or held.get(\"registry\") != mine[\"roles\"][\"registry\"]:\n",
+      "replace": "            or False:\n",
+      "rationale": "a snapshot folded under another registry is said to be false, and the store would not restore it"
+    },
+    {
+      "name": "CA21_the_second_reader_asks_no_delegation",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if \"roles\" not in mine or not isinstance(held, dict) \\\n",
+      "replace": "    if True or not isinstance(held, dict) \\\n",
+      "rationale": "a snapshot may give a delegated role to whom nobody delegated it, unsaid"
+    },
+    {
+      "name": "CA22_the_second_reader_passes_over_what_is_left_out",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                 if k not in a or k not in b or not _same_json(a[k], b[k])]\n",
+      "replace": "                 if k in a and k in b and not _same_json(a[k], b[k])]\n",
+      "rationale": "a snapshot that leaves out a record or a key is said to be what the history replays to"
+    },
+    {
+      "name": "CA23_the_second_reader_keeps_no_request_under_its_key",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                          **{f: p.get(f) for f in _REQUEST_ASKED[action]}}\n",
+      "replace": "                          **{f: p.get(f) for f in ()}}\n",
+      "rationale": "every honest snapshot is said to be false, or what a key's request asked is compared with nothing"
+    },
+    {
+      "name": "CA24_the_second_reader_forgets_when_a_party_registered",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                \"since\": ev.seq,\n",
+      "replace": "                \"since\": 0,\n",
+      "rationale": "an honest snapshot of a history with a registered party is said to be false"
+    },
+    {
+      "name": "CA25_the_second_reader_restates_another_version",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "_SNAPSHOT_OF = (6, 1)\n",
+      "replace": "_SNAPSHOT_OF = (6, 2)\n",
+      "rationale": "every snapshot of the reducer that runs is another reducer's to the second reader, and none is asked"
+    },
+    {
+      "name": "CA26_the_second_reader_restates_a_record_without_a_field",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    \"depends_on\", \"policy_id\", \"created_seq\", \"updated_seq\", \"stale_reason\")\n",
+      "replace": "    \"depends_on\", \"policy_id\", \"created_seq\", \"updated_seq\")\n",
+      "rationale": "every honest snapshot is said to hold more of a record than the history does"
+    },
+    {
+      "name": "CA27_the_second_reader_restates_a_request_without_a_field",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    \"record.transition\": (\"dst\", \"role\", \"evidence\", \"policy_id\",\n                          \"stale_reason\"),\n",
+      "replace": "    \"record.transition\": (\"dst\", \"role\", \"evidence\", \"policy_id\"),\n",
+      "rationale": "an honest snapshot of a history with a move under a key is said to be false"
+    },
+    {
+      "name": "CA28_a_part_is_printed_as_its_bytes_say",
+      "path": "agent_substrate/store.py",
+      "find": "                f\"{', '.join(map(repr, differ))} this history does not \"\n",
+      "replace": "                f\"{', '.join(differ)} this history does not \"\n",
+      "rationale": "whoever wrote the snapshot writes lines of the refusal, or clears the terminal that shows it"
+    },
+    {
+      "name": "CA29_the_second_reader_takes_true_for_a_version",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            or type(made) is not int or made != _SNAPSHOT_OF[1]:\n",
+      "replace": "            or made != _SNAPSHOT_OF[1]:\n",
+      "rationale": "a snapshot that the store takes for another reducer's is held to this one by the second reader"
+    },
+    {
+      "name": "CA30_the_second_reader_takes_a_version_of_another_form",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    theirs.pop(\"projection\")\n",
+      "replace": "    theirs.pop(\"projection\")\n    theirs[\"snapshot_version\"] = _SNAPSHOT_OF[0]\n",
+      "rationale": "a snapshot whose version is 6.0 is refused by the store, and the second reader has nothing to say of it"
     }
   ]
 }

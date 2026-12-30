@@ -109,6 +109,13 @@
    "find": "    return f\"{kind}:{unquote(ident, errors='surrogatepass')}\"\n",
    "replace": "    return f\"{kind}:{unquote(ident)}\"\n",
    "rationale": "AUD-349: a name that UTF-8 does not hold reads back as a row of question marks"
+  },
+  {
+   "name": "PX16_a_reader_ends_in_pythons_own_error",
+   "path": "agent_substrate/prov_export.py",
+   "find": "        raise ProvExportError(f\"activity: {exc!r}\") from None\n",
+   "replace": "        raise\n",
+   "rationale": "AUD-377: a document without a field ends its reader in KeyError, past whoever handles this module's refusal"
   }
  ]
 }

@@ -394,6 +394,16 @@ def message_from_record(rec: dict) -> Message:
         # (AUD-181).
         raise MessageError(
             "message record's delivered_to is not a list of instance ids")
+    for name in ("message_id", "recipient_agent", "task_id", "in_reply_to"):
+        # Any value was taken for each: a message that no reply can name, to
+        # nobody, for no task; and a list raised TypeError where it was
+        # looked up (AUD-374).
+        value = rec.get(name)
+        if name in rec and (not isinstance(value, str) or not value) \
+                and (name, value) != ("in_reply_to", None):
+            raise MessageError(
+                f"message record's {name} is {value!r:.80}, which names "
+                "nothing")
     try:
         return Message(
             message_id=rec["message_id"],

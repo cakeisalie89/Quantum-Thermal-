@@ -146,6 +146,57 @@ def test_derive_demotes_a_stale_disposition(tmp_path, monkeypatch):
     assert e["status"] == "REVIEWED_IN_FULL"
 
 
+@pytest.fixture
+def remarked(tmp_path, monkeypatch):
+    """A ledger of one file, reviewed with a remark and changed since: called
+    with the command line that reviews it again, what the ledger then says."""
+    monkeypatch.setattr(A, "LEDGER", tmp_path / "ledger.json")
+    monkeypatch.setattr(A, "_git", lambda *a: "HEAD\n")
+    monkeypatch.setattr(A, "changes",
+                        lambda base: [_fact("tools/x.py", blob="c" * 40)])
+    monkeypatch.setattr(A, "_current_blob", lambda e: e["new_blob"])
+
+    def reviewed(note, *more, derived=1):
+        A.save({"base": "x", "entries": [
+            _entry("tools/x.py", blob="a" * 40, note=note)]})
+        for _ in range(derived):
+            (e,) = A.derive()["entries"]
+        assert e["status"] == "NOT_REVIEWED" and e["note"].endswith(note)
+        assert A.main(["set", "--status", "REVIEWED_IN_FULL", "--method",
+                       "the change read", *more, "tools/x.py"]) == 0
+        (e,) = A.load()["entries"]
+        assert (e["status"], e["method"]) == (
+            "REVIEWED_IN_FULL", "the change read")
+        return e["note"]
+    return reviewed
+
+
+def test_a_remark_stands_when_its_file_is_reviewed_again(remarked):
+    """AUD-376. What a review had seen in a file and left was gone from the
+    ledger as soon as the file changed: thirty-nine had gone so, and no
+    reader of the ledger could tell."""
+    assert remarked("P3: a name is read twice") == "P3: a name is read twice"
+    # an entry that nobody reviews between two changes keeps it as well
+    assert remarked("P3: a name is read twice", derived=3) == \
+        "P3: a name is read twice"
+    # one that had none is given none: not why it had to be read again
+    assert remarked("") == ""
+
+
+def test_a_remark_goes_when_somebody_says_what_became_of_it(remarked):
+    said = "P3: a name is read twice"
+    assert remarked(said, "--note", "") == ""
+    assert remarked(said, "--note", "read once now") == "read once now"
+
+
+def test_why_nobody_has_reviewed_a_file_is_no_remark_on_it(remarked):
+    A.save({"base": "x", "entries": [_entry(
+        "tools/x.py", "NOT_REVIEWED", note="not yet examined", method="")]})
+    assert A.main(["set", "--status", "REVIEWED_IN_FULL", "--method",
+                   "read whole", "tools/x.py"]) == 0
+    assert A.load()["entries"][0]["note"] == ""
+
+
 def test_crosscheck_finds_what_the_api_disagrees_with(register):
     doc = _doc(_entry("tools/x.py", blob="a" * 40))
     api = [{"filename": "tools/x.py", "status": "modified",

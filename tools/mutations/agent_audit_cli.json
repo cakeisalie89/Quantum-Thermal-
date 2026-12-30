@@ -1,6 +1,6 @@
 {
   "title": "The read-only auditor: its exit status, and a line for each thing it says",
-  "note": "tools/audit_log.py had tests and no mutation. Each of these lets a finding exit 0, answers a question that could not be asked, or shows a name as it is, so that a record's name writes a line of the report (AUD-349). tests/test_agent_audit_cli.py holds each.",
+  "note": "tools/audit_log.py had tests and no mutation. Each of these lets a finding exit 0, answers a question that could not be asked, or shows a name as it is, so that a record's name writes a line of the report (AUD-349). tests/test_agent_audit_cli.py holds each. AUD-372: AL13.",
   "suites": [
     "tests/test_agent_audit_cli.py"
   ],
@@ -64,8 +64,8 @@
     {
       "name": "AL9_what_the_task_replay_refused_is_not_said",
       "path": "tools/audit_log.py",
-      "find": "                + tasks.unauthorized + tasks.anomalies)\n",
-      "replace": "                + tasks.anomalies)\n",
+      "find": "                + tasks.unauthorized + tasks.anomalies\n",
+      "replace": "                + tasks.anomalies\n",
       "rationale": "a transition that a second reader refuses is left out of the finding"
     },
     {
@@ -74,6 +74,34 @@
       "find": "        print(f\"no {args.kind} {args.subject!r} in this log\", file=sys.stderr)\n        return CANNOT_ASK\n",
       "replace": "        print(f\"no {args.kind} {args.subject!r} in this log\", file=sys.stderr)\n        return OK\n",
       "rationale": "a question that could not be asked reads as one that was answered"
+    },
+    {
+      "name": "AL11_the_third_replay_is_not_said",
+      "path": "tools/audit_log.py",
+      "find": "                + tasks.unauthorized + tasks.anomalies\n                + subs.anomalies)\n",
+      "replace": "                + tasks.unauthorized + tasks.anomalies)\n",
+      "rationale": "AUD-365: an ALLOW that no rule gives is refused by a second reader, and the replay has found nothing to report"
+    },
+    {
+      "name": "AL12_the_sweep_asks_about_no_decision",
+      "path": "tools/audit_log.py",
+      "find": "    for step in ix.decisions():\n",
+      "replace": "    for step in ():\n",
+      "rationale": "AUD-366: a history whose one fault is a forged decision has no provenance gaps"
+    },
+    {
+      "name": "AL13_the_third_replay_is_given_no_evidence",
+      "path": "tools/audit_log.py",
+      "find": "    subs = reconstruct_subsystems(log, evidence=evidence)\n",
+      "replace": "    subs = reconstruct_subsystems(log)\n",
+      "rationale": "AUD-372: --evidence is taken, and an observation is not read against it"
+    },
+    {
+      "name": "AL14_the_replay_counts_no_anchor",
+      "path": "tools/audit_log.py",
+      "find": "                    \"anchors_asked\": rec.anchors_asked,\n",
+      "replace": "                    \"anchors_asked\": 0,\n",
+      "rationale": "AUD-378: whoever reads the replay cannot tell a snapshot that was held to the history from one that was not at hand"
     }
   ]
 }

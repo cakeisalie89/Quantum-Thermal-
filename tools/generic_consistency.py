@@ -180,7 +180,7 @@ def verify(log_path: Path, evidence_dir: Path) -> dict:
     # a stranger had captured for a task was asked about by nothing here
     # (AUD-317).
     tasks = rc.reconstruct_tasks(log)
-    subs = rc.reconstruct_subsystems(log)
+    subs = rc.reconstruct_subsystems(log, evidence=evidence)
     for what, said in (
             ("refused", [*recon.unauthorized, *tasks.unauthorized]),
             ("anomaly", [*recon.anomalies, *tasks.anomalies,

@@ -528,13 +528,15 @@ def received(log) -> dict:
     # in every other reader -- never an empty projection.
     report, events = log.read_verified()
     report.raise_if_bad()
-    return _fold_receipts(events, out)
+    return _fold_receipts(events, out, {})
 
 
-def _fold_receipts(events, out: MutableMapping) -> Any:
+def _fold_receipts(events, out: MutableMapping,
+                   answers: MutableMapping) -> Any:
     """Fold the proposal.receive records among ``events`` into ``out``. The
     one reading of a receipt: :func:`received` over a whole verified read,
-    and an ingress catching up over what it has not yet seen."""
+    and an ingress catching up over what it has not yet seen. ``answers``
+    maps each recorded answer to the proposal it was received as."""
     for ev in events:
         if ev.action != ACT_PROPOSAL_RECEIVE:
             continue
@@ -566,6 +568,17 @@ def _fold_receipts(events, out: MutableMapping) -> Any:
             raise ProposalRefused(
                 f"seq {ev.seq}: a receipt claiming authority "
                 f"{p['authority']!r}")
+        # An answer proposes once (AUD-357). Sealed again with other
+        # citations, one answer was a second proposal, with an id of its
+        # own, and the run it asked for a second run.
+        if env.record["schema"] == SCHEMA_V2:
+            asked = env.record["inference"]["request_id"]
+            first = answers.setdefault(asked, env.proposal_id)
+            if first != env.proposal_id:
+                raise ProposalRefused(
+                    f"seq {ev.seq}: the answer to {asked} was received as "
+                    f"{first}; it is not received again as "
+                    f"{env.proposal_id}")
         # One id cannot name two contents: the parse holds the id to the
         # digest of the content, so a second receipt of an id is the same
         # envelope and the first stands.
@@ -610,6 +623,7 @@ class ProposalIngress:
         #: ingress without one takes no proposal that cites any.
         self.source_digest = source_digest
         self._received: dict = {}
+        self._answers: dict = {}
         self._folded_through = -1
         #: The hash of the record at ``_folded_through``: what a catch-up
         #: holds the log to (events.require_extends).
@@ -638,14 +652,15 @@ class ProposalIngress:
                                 self._folded_hash, after=self._anchor)
                 _fold_receipts([ev for ev in events
                                 if ev.seq > self._folded_through],
-                               self._received)
+                               self._received, self._answers)
                 if events and events[-1].seq > self._folded_through:
                     self._folded_through = events[-1].seq
                     self._folded_hash = events[-1].hash
                 return self._received
         report, events = self.log.read_verified()
         report.raise_if_bad()
-        self._received = _fold_receipts(events, {})
+        self._received, self._answers = {}, {}
+        _fold_receipts(events, self._received, self._answers)
         self._folded_through = events[-1].seq if events else -1
         self._folded_hash = events[-1].hash if events else None
         self._anchor = report.verified_anchor
@@ -687,10 +702,11 @@ class ProposalIngress:
             # What the receipts' reader refuses is not written: it is put to
             # that reader first, over what is held here and not into it.
             ev = self.log.append_decided(decide, judge=lambda ev: (
-                _fold_receipts([ev], ChainMap({}, self._received))))
+                _fold_receipts([ev], ChainMap({}, self._received),
+                               ChainMap({}, self._answers))))
         except _AlreadyReceived as already:
             return Receipt(env, already.have["seq"], True)
-        _fold_receipts([ev], self._received)
+        _fold_receipts([ev], self._received, self._answers)
         if ev.seq > self._folded_through:
             self._folded_through, self._folded_hash = ev.seq, ev.hash
         return Receipt(env, ev.seq, False)
@@ -713,6 +729,13 @@ class ProposalIngress:
                     f"cites {c['path']}:{c['line_start']}-"
                     f"{c['line_end']} at {c['source_sha256'][:12]}, "
                     f"which is now {str(now)[:12]}: a stale context")
+
+    def answered(self, request_id: str) -> dict | None:
+        """The receipt of the proposal the answer to an inference request
+        was received as, or None: what a restarted caller goes on from,
+        where sealing the answer again could give another proposal."""
+        held = self._catch_up()
+        return held.get(self._answers.get(request_id))
 
     def pending(self, submitted: Callable[[str], bool]) -> list:
         """Received MODEL_RUN proposals not yet submitted: what recovery

@@ -203,7 +203,19 @@ def test_the_audit_index_finds_a_decision_whose_digest_is_not_its_own(
     log = _log(tmp_path, _publish(DOC.body()), _decide(stated="0" * 64))
     exp = AuditIndex.from_log(log).explain_decision(1)
     assert not exp.complete
-    assert any("not its content's" in g for g in exp.gaps), exp.gaps
+    assert exp.gaps == ("the decision's stated digest is not its content's: "
+                        "what is recorded is not what was decided",)
+
+
+def test_the_audit_index_says_so_beside_another_hole(tmp_path):
+    """The second reader names such a digest too, and is asked only where the
+    auditor's own joins found nothing: of a decision that also cites a
+    document this log does not hold, they alone say it."""
+    log = _log(tmp_path, _publish(DOC.body()),
+               _decide(stated="0" * 64, policy_digest="f" * 64))
+    gaps = AuditIndex.from_log(log).explain_decision(1).gaps
+    assert any("not its content's" in g for g in gaps), gaps
+    assert any("matches no version" in g for g in gaps), gaps
 
 
 def test_a_decision_in_its_own_words_is_explained_whole(tmp_path):

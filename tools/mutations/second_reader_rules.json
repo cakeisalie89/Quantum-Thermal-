@@ -92,8 +92,8 @@
   {
    "name": "SR13_a_research_proof_reads_its_subsystems_unauthenticated",
    "path": "agent_substrate/reconstruct.py",
-   "find": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=roots[\"authenticator\"])\n",
-   "replace": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=None)\n",
+   "find": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=roots[\"authenticator\"],\n                                 evidence=evidence)\n",
+   "replace": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=None,\n                                 evidence=evidence)\n",
    "rationale": "a research proof's subsystem replay reads the history unauthenticated"
   },
   {
@@ -666,8 +666,8 @@
   {
    "name": "SR91_reader_a_second_registration_counts",
    "path": "agent_substrate/reconstruct.py",
-   "find": "            known.setdefault(str(who.get(\"instance_id\")), {\n                \"agent\": str(who.get(\"agent_id\")), \"left\": None,\n                \"roles\": [str(r) for r in roles]\n                if isinstance(roles, list) else []})\n",
-   "replace": "            known[str(who.get(\"instance_id\"))] = {\n                \"agent\": str(who.get(\"agent_id\")), \"left\": None,\n                \"roles\": [str(r) for r in roles]\n                if isinstance(roles, list) else []}\n",
+   "find": "            known.setdefault(str(who.get(\"instance_id\")), {\n                \"agent\": str(who.get(\"agent_id\")), \"left\": None,\n                \"since\": ev.seq,\n                \"roles\": [str(r) for r in roles]\n                if isinstance(roles, list) else []})\n",
+   "replace": "            known[str(who.get(\"instance_id\"))] = {\n                \"agent\": str(who.get(\"agent_id\")), \"left\": None,\n                \"since\": ev.seq,\n                \"roles\": [str(r) for r in roles]\n                if isinstance(roles, list) else []}\n",
    "rationale": "AUD-331. a party that is registered again, which the directory refuses, is another agent's from there on"
   },
   {

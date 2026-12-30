@@ -56,17 +56,32 @@ of what that step asked. A restarted controller finds it and resumes from
 its recorded prompt rather than building a new context, which would already
 contain the step's own effects. Every effect after the request is
 idempotent, keyed by the proposal or the step: the receipt, the governed
-submission, the check, the decision, the observation and the step record.
-So a crash anywhere in a step, followed by a restart with no memory, ends
-where an uninterrupted run would have, with nothing done twice.
+submission, the check, the decision, the observation, the objective's end
+and the step record. So a crash anywhere in a step, followed by a restart
+with no memory, ends where an uninterrupted run would have, with nothing
+done twice. That holds for the step that ended its objective too: stopped
+between the end and the record of it, the step is recorded by the next
+controller, where the end is the one its proposal asked for, given since
+that proposal was received (AUD-355). And it holds where the sources have
+changed since: an answer that was received is not sealed into a proposal
+again, and the ingress takes one proposal for one answer (AUD-357).
 
 ONE STEP, ONE QUESTION. Two controllers on one objective at once may both
 find no request for a step and each build one. The gateway grants the
 first under the step's key and refuses the other (``KeyHeld``), so a step
 is never asked twice or acted on twice (D-2026-184). The refused
 controller stops without recording anything, as it does when it finds the
-step's call still open (``AttemptOutstanding``). The objective goes on
-under the other.
+step's call still open (``AttemptOutstanding``), or a step that another
+agent's controller asked and has not ended (AUD-356). The objective goes
+on under the other.
+
+WHAT A STEP SAYS. RECORDED, OBSERVED, CONCLUDED, ABSTAINED and BLOCKED are
+said of what the ledger holds, recorded since the step before; the ledger
+refuses a step that says one of them of nothing, and so does its second
+reader (AUD-354). What a step observes is named by the loop,
+``obs-<objective>-<step>``, and a hypothesis may not be. Whether a record
+is the step's own is told by the proposal or the result it cites, never by
+its name.
 """
 from __future__ import annotations
 
@@ -78,7 +93,7 @@ from . import inference as I
 from . import proposals as P
 from .canonical import canonical_bytes, digest
 from .context import ContextBuilder, ContextError, Tier, record_context
-from .research import ResearchError, ResearchLedger
+from .research import MAX_REASON, ResearchError, ResearchLedger
 
 #: model id -> the independent check the controller asks for it. A model
 #: with no entry is not run by the loop: a result nobody can check
@@ -90,6 +105,9 @@ from .research import ResearchError, ResearchLedger
 #: independent implementation, by another executor, that PASSed.
 CHECKS = {"thermal.slab_transient": "thermal.slab_method_of_lines",
           "surface.langmuir_capture": "surface_adsorption.rk4_pressure_form"}
+#: How the loop names what it observes: ``obs-<objective>-<step>``. The
+#: model names its hypotheses, and an id that begins so is not its to give.
+OBSERVED_AS = "obs-"
 INSTRUCTION = (
     "Advance the research objective in TASK_STATE. Answer with exactly one "
     "proposal: HYPOTHESIS (a structured prediction about one named output "
@@ -183,18 +201,25 @@ class ResearchController:
     def step(self, objective_id: str) -> StepResult | None:
         """One step, or None when the objective is no longer OPEN."""
         obj = self.ledger.get(objective_id)
+        n = len(self.ledger.steps(objective_id)) + 1
+        key = f"{objective_id}/step-{n}"
+        req = self.gateway.request_for(key)
         if obj.status != "OPEN":
-            return None
+            return self._last_step(objective_id, n, req)
         who = obj.body.get("assignees")
         if who is not None and self.agent_id not in who:
             # refused before anything is asked or written: an unassigned
             # agent spends neither the objective's steps nor its calls
             raise ResearchError(f"{self.agent_id!r} is not assigned to "
                                 f"{objective_id!r}")
-        n = len(self.ledger.steps(objective_id)) + 1
+        if req is not None and req.caller != self.agent_id:
+            # Another agent's step, which its own controller ends. Taken
+            # up here, its answer was no proposal of this agent's, and the
+            # step was recorded REFUSED while its run went on (AUD-356).
+            raise I.KeyHeld(f"{key} was asked for {req.caller!r}; a "
+                            "controller of that agent ends it, and "
+                            f"{self.agent_id!r} takes a later step")
         lim = obj.body["limits"]
-        key = f"{objective_id}/step-{n}"
-        req = self.gateway.request_for(key)
         if req is None and (
                 n > lim["max_steps"] or self.gateway.attempts_under(
                     f"{objective_id}/") >= lim["max_inference_calls"]):
@@ -233,16 +258,27 @@ class ResearchController:
         # recorded like any other: raised instead, it would be re-read from
         # the recorded answer on every restart and hold the objective open
         # for good, with nothing in the record to say why (D-2026-178).
-        try:
-            rec = I.envelope_from_inference(
-                out, context=self.retrieval, agent_id=self.agent_id,
-                manifest_digest=req.context_manifest_digest)
-            receipt = self.ingress.receive(rec)
-        except P.ProposalRefused as exc:
-            return self._done(objective_id, n, None, "PROPOSAL", "REFUSED",
-                              str(exc))
-        env = receipt.envelope
+        # An answer already received is not sealed again: with other
+        # sources than when it was, it would be another proposal, and its
+        # run another run (AUD-357).
+        got = self.ingress.answered(req.request_id)
+        if got is not None:
+            env = got["envelope"]
+        else:
+            try:
+                rec = I.envelope_from_inference(
+                    out, context=self.retrieval, agent_id=self.agent_id,
+                    manifest_digest=req.context_manifest_digest)
+                env = self.ingress.receive(rec).envelope
+            except P.ProposalRefused as exc:
+                return self._done(objective_id, n, None, "PROPOSAL",
+                                  "REFUSED", str(exc))
         self.fault("after_receive")
+        return self._act(objective_id, n, env)
+
+    def _act(self, objective_id, n, env) -> StepResult:
+        """Do what the proposal asks by its kind's one route, and record
+        the step."""
         kind = env.kind
         try:
             outcome, detail = getattr(self, f"_do_{kind.lower()}",
@@ -252,6 +288,35 @@ class ResearchController:
         self.fault("before_step_record")
         return self._done(objective_id, n, env.proposal_id, kind, outcome,
                           detail)
+
+    def _last_step(self, objective_id, n, req) -> StepResult | None:
+        """Record the step that ended the objective, where its controller
+        was stopped between the two (AUD-355). An objective that anything
+        else ended has no such step, and nothing is asked or done for it."""
+        if req is None or req.caller != self.agent_id:
+            return None
+        got = self.ingress.answered(req.request_id)
+        if got is None or not self._ended(objective_id, got):
+            return None
+        return self._act(objective_id, n, got["envelope"])
+
+    def _ended(self, objective_id, got) -> bool:
+        """Whether the objective was given, since the proposal's receipt
+        ``got``, the end that proposal asks for."""
+        want = _end_asked(got["envelope"])
+        return bool(want) and any(
+            seq > got["seq"] and (status, basis) == (want[0], want[2])
+            and want[1] in (None, reason)
+            for seq, status, reason, basis
+            in self.ledger.get(objective_id).moves)
+
+    def _end(self, objective_id, env, reason) -> None:
+        """End the objective as the proposal asks, once."""
+        got = self.ingress.answered(env.record["inference"]["request_id"])
+        if not self._ended(objective_id, got):
+            status, _, basis = _end_asked(env)
+            self.ledger.set_status(objective_id, status, reason=reason,
+                                   basis=basis)
 
     def _done(self, objective_id, n, pid, action, outcome, detail):
         if n not in self.ledger.steps(objective_id):
@@ -303,11 +368,20 @@ class ResearchController:
     def _do_hypothesis(self, objective_id, n, env):
         req = env.request
         hid = req["hypothesis_id"]
+        if hid.startswith(OBSERVED_AS):
+            # Given to a hypothesis, the name of a later step's
+            # observation kept that step's result out of the ledger, and
+            # the step was recorded OBSERVED (AUD-354).
+            return "REFUSED", (f"{hid!r} is a name this loop gives what it "
+                               "observes; a hypothesis has another")
         try:
-            self.ledger.get(hid)
-            return "RECORDED", f"{hid} (already)"
+            have = self.ledger.get(hid)
         except ResearchError:
-            pass
+            have = None
+        if have is not None and have.kind == "hypothesis" and \
+                have.body["proposal_id"] == env.proposal_id:
+            return "RECORDED", f"{hid} (already)"
+        # a name anything else has is refused by the ledger
         self.ledger.hypothesize(
             hypothesis_id=hid, objective_id=objective_id,
             statement=req["statement"], prediction=req["prediction"],
@@ -337,12 +411,12 @@ class ResearchController:
         self.fault("after_decide")
         if rec.state.value not in ("VERIFIED", "PROMOTED"):
             return rec.state.value, f"{run.record_id} was not admitted"
-        oid = f"obs-{objective_id}-{n}"
-        try:
-            self.ledger.get(oid)
-        except ResearchError:
+        # Told by the result it is of, not by its name.
+        if not any(self.ledger.get(o).body["record_id"] == run.record_id
+                   for o in self.ledger.of(objective_id, "observation")):
             self.ledger.observe(
-                observation_id=oid, objective_id=objective_id,
+                observation_id=f"{OBSERVED_AS}{objective_id}-{n}",
+                objective_id=objective_id,
                 record_id=run.record_id,
                 bundle_bytes=self.runs.evidence.get(
                     rec.evidence["result_bundle"]))
@@ -353,35 +427,42 @@ class ResearchController:
 
     def _do_conclude(self, objective_id, n, env):
         hid = env.request["hypothesis_id"]
-        if self.ledger.get(objective_id).status == "CONCLUDED":
-            return "CONCLUDED", hid
         # The reason is what the record decided, in the ledger's words. The
         # agent's summary stays in its receipt, as the agent's: recorded as
         # the reason, it would stand under the ledger's name and could say
         # "refuted" of a hypothesis the record supports (D-2026-178).
         status = self.ledger.get(hid).status
-        self.ledger.set_status(objective_id, "CONCLUDED",
-                               reason=f"{hid} is {status} on the verified "
-                                      "record", basis=[hid])
+        self._end(objective_id, env,
+                  f"{hid} is {status} on the verified record")
         return "CONCLUDED", hid
 
-
     def _do_abstain(self, objective_id, n, env):
-        if self.ledger.get(objective_id).status != "ABSTAINED":
-            self.ledger.set_status(objective_id, "ABSTAINED",
-                                   reason=env.request["reason"])
+        self._end(objective_id, env, env.request["reason"])
         return "ABSTAINED", env.request["reason"]
 
     def _do_diagnostic(self, objective_id, n, env):
-        if self.ledger.get(objective_id).status != "BLOCKED":
-            self.ledger.set_status(
-                objective_id, "BLOCKED",
-                reason=f"missing information: {env.request['question']}")
+        self._end(objective_id, env,
+                  f"missing information: {env.request['question']}")
         return "BLOCKED", env.request["question"]
 
     def _do_refused(self, objective_id, n, env):
         return "REFUSED", (f"{env.kind} maps to no tool contract in the "
                            "research loop")
+
+
+def _end_asked(env) -> tuple:
+    """``(status, reason, basis)`` of the end a proposal asks for, and an
+    empty tuple where it asks for none. A conclusion's reason is the
+    ledger's, and is not the proposal's to state."""
+    req = env.request
+    if env.kind == "CONCLUDE":
+        return "CONCLUDED", None, (req["hypothesis_id"],)
+    if env.kind == "ABSTAIN":
+        return "ABSTAINED", req["reason"][:MAX_REASON], ()
+    if env.kind == "DIAGNOSTIC":
+        return ("BLOCKED", f"missing information: {req['question']}"
+                [:MAX_REASON], ())
+    return ()
 
 
 def _check_table(checks) -> dict:

@@ -734,9 +734,10 @@ def test_the_same_invariant_holds_for_the_task_machine():
                 task, lease=Lease("L", "worker", 0, 10 ** 6))
         role = sorted(edge.roles, key=lambda r: r.value)[0]
         actor = "verifier" if edge.requires_distinct_actor else "worker"
+        cited = "L" if task.lease or edge.dst is TaskState.LEASED else None
         req = TaskTransition(
             task_id="t", src=edge.src, dst=edge.dst, actor=actor, role=role,
-            at_seq=1, lease_id="L", result_digest="1" * 64)
+            at_seq=1, lease_id=cited, result_digest="1" * 64)
         assert check(req, task) is edge, (
             f"{edge.src.value} -> {edge.dst.value} is declared and refused")
     assert TaskState.VERIFIED not in T_SEALED

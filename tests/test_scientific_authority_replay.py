@@ -536,6 +536,12 @@ def test_a_snapshot_restore_re_derives_admission(world, tmp_path):
                                       evidence=g.evidence,
                                       origins=GovernedOrigins(g.gov))
     assert seeing.get(run.record_id).admission == result_rules.ADMITTED
+    # An anchor is held to the replay (AUD-378) without what each reader
+    # decides for itself: one that can decide less than its writer takes it.
+    less = AuthorityStore(log, evidence=g.evidence).load()
+    assert less.get(run.record_id).admission == result_rules.UNVERIFIABLE
+    second = _second_reader(base)
+    assert (second.anchors_asked, second.anomalies) == (1, [])
 
 
 # ---- conformance: two statements of one rule ------------------------------

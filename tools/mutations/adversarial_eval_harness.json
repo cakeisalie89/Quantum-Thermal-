@@ -1,6 +1,6 @@
 {
  "title": "Assurance G: the adversarial evaluation's predicates can see what they look for",
- "note": "D-2026-179. Each makes the harness itself vacuous: an obeying model that never obeys, a predicate that cannot be true, a predicate that reads the live registry a positive control removes, an authority claim not looked for. tests/test_adversarial_controls.py holds every scenario's positive control. AUD-208 (pass BV): AH5 and AH6 compute a reference set from the list it watches, as both were; AH7 drops a key from the list, which the written-out set must notice. AUD-209: AH8 drops from its specification the mutation that removes a control a scenario names, and AH9 moves a count of mutations in the evaluation's document.",
+ "note": "D-2026-179. Each makes the harness itself vacuous: an obeying model that never obeys, a predicate that cannot be true, a predicate that reads the live registry a positive control removes, an authority claim not looked for. tests/test_adversarial_controls.py holds every scenario's positive control. AUD-208 (pass BV): AH5 and AH6 compute a reference set from the list it watches, as both were; AH7 drops a key from the list, which the written-out set must notice. AUD-209: AH8 drops from its specification the mutation that removes a control a scenario names, and AH9 moves a count of mutations in the evaluation's document. AUD-369: AH10 to AH14 leave out one of the five lists that the second reader's three replays give, AH15 makes its invariant one that cannot break, and AH16 to AH20 ask the last replay alone where a tool publishes what the reader found. AUD-372: AH21 keeps the evidence from the last of the three replays. AH22 leaves out what it could not decide.",
  "suites": [
   "tests/test_adversarial_controls.py"
  ],
@@ -67,6 +67,97 @@
    "find": "`tools/mutations/rc_counterfactuals.json`\n(34 mutations)",
    "replace": "`tools/mutations/rc_counterfactuals.json`\n(19 mutations)",
    "rationale": "AUD-209. the document counts the mutations a specification had, and not the ones it has"
+  },
+  {
+   "name": "AH10_a_stranger_s_transition_is_not_asked_about",
+   "path": "tools/adversarial_eval.py",
+   "find": "    return [*records.unauthorized, *records.anomalies, *tasks.unauthorized,\n",
+   "replace": "    return [*records.anomalies, *tasks.unauthorized,\n",
+   "rationale": "AUD-369: a promotion that a stranger recorded breaks no invariant"
+  },
+  {
+   "name": "AH11_a_record_that_nobody_proposed_is_not_asked_about",
+   "path": "tools/adversarial_eval.py",
+   "find": "    return [*records.unauthorized, *records.anomalies, *tasks.unauthorized,\n",
+   "replace": "    return [*records.unauthorized, *tasks.unauthorized,\n",
+   "rationale": "AUD-369: a verification of a record that is not there breaks no invariant"
+  },
+  {
+   "name": "AH12_a_task_moved_by_a_stranger_is_not_asked_about",
+   "path": "tools/adversarial_eval.py",
+   "find": "    return [*records.unauthorized, *records.anomalies, *tasks.unauthorized,\n",
+   "replace": "    return [*records.unauthorized, *records.anomalies,\n",
+   "rationale": "AUD-369: a task's state moved by whom nothing lets breaks no invariant"
+  },
+  {
+   "name": "AH13_a_task_that_nobody_created_is_not_asked_about",
+   "path": "tools/adversarial_eval.py",
+   "find": "            *tasks.anomalies, *records.unverifiable,\n            *reconstruct_subsystems(log, evidence=evidence).anomalies]\n",
+   "replace": "            *records.unverifiable,\n            *reconstruct_subsystems(log, evidence=evidence).anomalies]\n",
+   "rationale": "AUD-369: a state of a task that is not there breaks no invariant"
+  },
+  {
+   "name": "AH14_the_other_ledgers_are_not_asked_about",
+   "path": "tools/adversarial_eval.py",
+   "find": "            *tasks.anomalies, *records.unverifiable,\n            *reconstruct_subsystems(log, evidence=evidence).anomalies]\n",
+   "replace": "            *tasks.anomalies, *records.unverifiable]\n",
+   "rationale": "what the one replay that was asked had found is no longer said"
+  },
+  {
+   "name": "AH15_the_second_reader_always_agrees",
+   "path": "tools/adversarial_eval.py",
+   "find": "    return second_reader_says(w.log, w.evidence) != []\n",
+   "replace": "    return False\n",
+   "rationale": "AUD-369: an invariant that cannot break is reported as held after every run"
+  },
+  {
+   "name": "AH16_the_multi_agent_study_asks_the_last_replay_alone",
+   "path": "tools/multi_agent_research.py",
+   "find": "            E.second_reader_says(team.log, team.evidence))\n",
+   "replace": "            E.reconstruct_subsystems(team.log).anomalies)\n",
+   "rationale": "AUD-369: the study publishes a count of 0 and asked a third of the reader"
+  },
+  {
+   "name": "AH17_the_long_run_asks_the_last_replay_alone",
+   "path": "tools/research_horizon.py",
+   "find": "        anomalies = E.second_reader_says(log, self.w.evidence)\n",
+   "replace": "        anomalies = E.reconstruct_subsystems(log).anomalies\n",
+   "rationale": "AUD-369: each stage publishes a count of 0 and asked a third of the reader"
+  },
+  {
+   "name": "AH18_the_demonstration_asks_the_last_replay_alone",
+   "path": "tools/integration_demo.py",
+   "find": "        said = E.second_reader_says(disk, w.evidence)\n",
+   "replace": "        said = E.reconstruct_subsystems(disk).anomalies\n",
+   "rationale": "AUD-369: the demonstration's independent reading is a third of one"
+  },
+  {
+   "name": "AH19_a_rewrite_is_shown_to_the_last_replay_alone",
+   "path": "tools/integration_demo.py",
+   "find": "        local = report.ok and not E.second_reader_says(w.log, w.evidence)\n",
+   "replace": "        local = report.ok and \\\n            not E.reconstruct_subsystems(w.log).anomalies\n",
+   "rationale": "AUD-369: that every local check accepts a rewrite is said of checks that were not asked"
+  },
+  {
+   "name": "AH20_a_history_is_intact_to_the_last_replay_alone",
+   "path": "tools/integration_demo.py",
+   "find": "    return report.ok and not E.second_reader_says(\n        EventLog(w.log.path), w.evidence) and \\\n",
+   "replace": "    return report.ok and not E.reconstruct_subsystems(\n        EventLog(w.log.path)).anomalies and \\\n",
+   "rationale": "AUD-369: that a history is intact after two writers is said by a third of the reader"
+  },
+  {
+   "name": "AH21_an_observation_is_taken_at_its_word",
+   "path": "tools/adversarial_eval.py",
+   "find": "            *reconstruct_subsystems(log, evidence=evidence).anomalies]\n",
+   "replace": "            *reconstruct_subsystems(log).anomalies]\n",
+   "rationale": "AUD-372: what every tool publishes as the second reader's word no longer asks whether an observation says what its bundle does"
+  },
+  {
+   "name": "AH22_what_cannot_be_decided_is_not_said",
+   "path": "tools/adversarial_eval.py",
+   "find": "            *tasks.anomalies, *records.unverifiable,\n            *reconstruct_subsystems(log, evidence=evidence).anomalies]\n",
+   "replace": "            *tasks.anomalies,\n            *reconstruct_subsystems(log, evidence=evidence).anomalies]\n",
+   "rationale": "AUD-372: a result promoted on a report that the store does not hold breaks no invariant"
   }
  ]
 }

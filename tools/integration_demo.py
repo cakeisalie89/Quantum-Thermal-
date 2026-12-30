@@ -80,8 +80,7 @@ from agent_substrate.governed_model import GovernedModelRuns  # noqa: E402
 from agent_substrate.memory import NOT_CURRENT, MemoryStore  # noqa: E402
 from agent_substrate.policy import PolicyStore, document  # noqa: E402
 from agent_substrate.reconstruct import (  # noqa: E402
-    derive_decision_proof, reconstruct, reconstruct_subsystems,
-    verify_decision_proof,
+    derive_decision_proof, reconstruct, verify_decision_proof,
 )
 from agent_substrate.separate_verify import (  # noqa: E402
     verify_in_separate_process,
@@ -502,16 +501,16 @@ def lifecycle() -> dict:
         # 17. two readers and another process, from the disk alone
         disk = EventLog(w.log.path)
         report_, _ = disk.read_verified()
-        sub = reconstruct_subsystems(disk)
+        said = E.second_reader_says(disk, w.evidence)
         other = verify_in_separate_process(w.log.path)
         m2 = manifest_from_record(mid.context.payload["manifest"])
         problems = I.prompt_problems(
             w.gateway().transcripts.get(stranded.prompt_sha256), m2)
         held("history and context independently reconstructed",
-             report_.ok and not sub.anomalies and other.ok and
+             report_.ok and not said and other.ok and
              not problems,
              head_seq=report_.head_seq,
-             second_reader_anomalies=len(sub.anomalies),
+             second_reader_anomalies=len(said),
              separate_process={"ok": other.ok,
                                "events_replayed": other.events_replayed},
              stranded_request=stranded.request_id, prompt_problems=problems)
@@ -922,8 +921,8 @@ def _run_tasks(ev) -> tuple:
 
 def _intact(w: Demo) -> bool:
     report, _ = EventLog(w.log.path).read_verified()
-    return report.ok and not reconstruct_subsystems(
-        EventLog(w.log.path)).anomalies and \
+    return report.ok and not E.second_reader_says(
+        EventLog(w.log.path), w.evidence) and \
         verify_in_separate_process(w.log.path).ok
 
 
@@ -1143,7 +1142,7 @@ def altered_history() -> dict:
         checkpoints.write(CP.create(w.log,
                                     state_digest=w.store().state_digest()))
         report, forged = w.log.read_verified()
-        local = report.ok and not reconstruct_subsystems(w.log).anomalies
+        local = report.ok and not E.second_reader_says(w.log, w.evidence)
         latest = checkpoints.latest()
         if latest is None:
             raise ValueError("the checkpoint just written is not there")

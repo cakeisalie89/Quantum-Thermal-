@@ -10,15 +10,19 @@ import hashlib
 import json
 import os
 import signal
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import pytest
 
-ROOT = str(Path(__file__).resolve().parent.parent)
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+HERE = Path(__file__).resolve().parent
+ROOT = str(HERE.parent)
+for _p in (ROOT, str(HERE)):    # so hangguard imports without pytest too
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from agent_substrate.capability import (  # noqa: E402
     Action, Capability, CapabilityDenied, CapabilityError,
@@ -35,6 +39,7 @@ from agent_substrate.tools import (  # noqa: E402
     Determinism, Field_, OutputFile, Registry, SideEffect,
     ToolContractViolation, ToolError, ToolNotRegistered, ToolSpec,
 )
+from hangguard import deadline  # noqa: E402
 
 PY = sys.executable
 SCOPE = ("verification/stage10/probe",)
@@ -691,7 +696,6 @@ def test_run_bounded_leaves_no_temporary_files_behind(env, tmp_path,
     """Neither where the tool runs nor where temporary files go: the run is
     given a directory for its output and the tool's own, one the tool was
     seen to use."""
-    import tempfile
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(elsewhere))
@@ -1312,6 +1316,275 @@ def test_a_declared_output_that_is_a_symlink_out_is_refused_not_hashed(
     assert "outside the working directory" in r.missing_outputs["artifact"]
 
 
+# --- what a tool closes behind it (AUD-359, AUD-363) -------------------------
+
+#: A user whom a mode keeps out, where the tests are run by root.
+NOBODY = 65534
+
+
+@pytest.fixture()
+def kept_out():
+    """A working directory with an empty scope ``d``, of a user whom a mode
+    keeps out of it. It keeps root out of nothing: run by root, a test is
+    run as another user, and is root again when it is over."""
+    root = os.geteuid() == 0
+    ws = Path(tempfile.mkdtemp(prefix="kept-out-",
+                               dir="/tmp" if root else None))
+    (ws / "d").mkdir()
+    if root:
+        for p in (ws, ws / "d"):
+            os.chown(p, NOBODY, NOBODY)
+        os.setresgid(NOBODY, NOBODY, 0)
+        os.setresuid(NOBODY, NOBODY, 0)
+    try:
+        yield ws
+    finally:
+        if root:
+            os.setresuid(0, 0, 0)
+            os.setresgid(0, 0, 0)
+        _swept(ws)
+
+
+def _swept(ws: Path) -> None:
+    """Take ``ws`` away, however deep it is and whatever is closed in it, by
+    no code of this interpreter's or of the executor's."""
+    subprocess.run(["chmod", "-R", "u+rwx", str(ws)], check=True)
+    subprocess.run(["rm", "-rf", str(ws)], check=True)
+
+
+def _shell(ws, script: str, scope: str = "d", **limits):
+    """Run by the shell: what another user may start is here, and not where
+    this interpreter is, everywhere."""
+    return run_bounded(
+        ["/bin/sh", "-c", script], cwd=ws, env={"PATH": "/usr/bin:/bin"},
+        spec=_spec(writable_scope=(scope,)), collect=(),
+        limits=Limits(wall_seconds=20.0, isolate=False, **limits))
+
+
+SHUT = ": cannot be looked into, so what was written there is not known"
+
+
+@pytest.mark.parametrize("script, scope, at", [
+    ("mkdir d/s; echo x > d/s/left; chmod 0 d/s", "d", "d/s"),
+    ("mkdir d/s; echo x > d/s/left; chmod 0311 d/s", "d", "d/s"),
+    ("mkdir d/s; echo x > d/s/left; chmod 0444 d/s", "d", "d/s"),
+    ("echo x > d/left; chmod 0 d", "d", "d"),
+    ("mkdir d/s; echo x > d/s/left; chmod 0 d", "d/s", "d/s")],
+    ids=["to-everybody", "to-be-listed", "to-be-entered", "its-scope",
+         "above-its-scope"])
+def test_what_a_tool_closed_behind_it_is_reported(kept_out, script, scope, at):
+    """AUD-359. A directory that the inventory could not list held nothing,
+    and one whose files it could not look at held none of them. A tool that
+    wrote what its contract does not name, and closed the directory, had
+    written nothing."""
+    r = _shell(kept_out, script, scope)
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    assert r.undeclared_writes == (at + SHUT,)
+
+
+@pytest.mark.parametrize("script, scope, said", [
+    ("true", "new", ()),
+    ("mkdir new; echo x > new/left", "new", ("new/left: created",)),
+    ("true", "file/new", ())],
+    ids=["nor-after-it", "made-by-the-tool", "nor-can-be"])
+def test_a_scope_that_is_not_there_is_not_one_that_is_closed(
+        kept_out, script, scope, said):
+    """Nobody has made it yet: it holds nothing, and that is known."""
+    (kept_out / "file").write_text("x")
+    r = _shell(kept_out, script, scope)
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    assert r.undeclared_writes == said
+
+
+def test_what_was_closed_before_the_run_is_reported_as_well(kept_out):
+    """A tool can open it, write there and close it again, and one that may
+    be entered it need not open."""
+    (kept_out / "d" / "s").mkdir(mode=0)
+    assert _shell(kept_out, "true").undeclared_writes == ("d/s" + SHUT,)
+
+
+@pytest.mark.parametrize("mode, script, said", [
+    (0, "true", ()),
+    (0, "chmod 0700 d/s; echo x > d/s/left; chmod 0 d/s",
+     ("d/s: changed",)),
+    (0o311, "true", ("d/s" + SHUT,))],
+    ids=["untouched", "changed", "that-anybody-may-enter"])
+def test_a_directory_that_no_tool_of_this_user_can_enter_is_as_it_was(
+        kept_out, monkeypatch, mode, script, said):
+    """Another user's, such as the one a file system keeps for what it finds
+    lost. It is asked about as a file is, and refuses no run by being there.
+    Here it is this user's own, and the inventory is told that it is not."""
+    (kept_out / "d" / "s").mkdir(mode=mode)
+    monkeypatch.setattr(X.os, "geteuid", lambda: NOBODY - 1)
+    assert _shell(kept_out, script).undeclared_writes == said
+
+
+def test_what_a_run_opened_that_was_closed_is_reported():
+    """What it changed there is not known: what was there before is not."""
+    found = X._undeclared_writes(
+        {"d/s": None}, {"d/s/a": (1, 1, 1, 1)}, ())
+    assert found == (
+        "d/s/a: created",
+        "d/s: could not be looked into before the run, so what the run "
+        "changed there is not known")
+
+
+def test_a_closed_directory_is_one_finding_and_not_one_for_each_file():
+    """What lay there before the run is not known to be gone."""
+    found = X._undeclared_writes(
+        {"d/s/a": (1, 1, 1, 1), "d/s-old": (1, 1, 1, 1)}, {"d/s": None}, ())
+    assert found == ("d/s" + SHUT, "d/s-old: deleted")
+
+
+@pytest.mark.parametrize("script", [
+    "chmod 0 .exec-*", "chmod 0 .exec-*/stdout .exec-*/stderr",
+    "cd .exec-*; rm stdout stderr; mkfifo stdout stderr"],
+    ids=["their-directory", "both", "for-two-pipes"])
+def test_what_a_tool_printed_is_read_whatever_it_did_to_the_files(
+        kept_out, script):
+    """AUD-363. They were opened again by their names. A tool that had closed
+    one stopped its supervisor, and its task stayed EXECUTING; at a pipe in
+    its place the supervisor waited."""
+    with deadline(15):
+        r = _shell(kept_out, "echo said; echo wrong >&2; " + script)
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    assert (r.stdout_excerpt, r.stderr_excerpt) == ("said\n", "wrong\n")
+    assert (r.stdout_bytes, r.stderr_bytes) == (5, 6)
+    assert [p.name for p in kept_out.iterdir()] == ["d"]
+
+
+def test_a_tool_that_prints_from_behind_a_closed_door_is_not_idle(kept_out):
+    r = _shell(kept_out, "chmod 0 .exec-*; for i in 1 2 3 4 5 6; do "
+                         "echo $i >&2; sleep 0.4; done", idle_seconds=1.6)
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    assert r.stderr_bytes == 12
+
+
+def test_what_a_tool_closed_in_its_scratch_is_gone_with_the_run(kept_out):
+    before = (kept_out / "d").stat().st_mode
+    _shell(kept_out, "cd .exec-*/tmp; mkdir -p a/b; echo x > a/b/left; "
+                     "ln -s ../../d out; test -d out/. || exit 1; "
+                     "chmod 0 a/b; chmod 0 a")
+    assert [p.name for p in kept_out.iterdir()] == ["d"]
+    assert (kept_out / "d").stat().st_mode == before
+
+
+def test_a_link_in_the_place_of_a_tree_is_not_followed(tmp_path):
+    """What it leads to keeps its mode, and what is in it."""
+    other = tmp_path / "other"
+    other.mkdir(mode=0o750)
+    (other / "kept").write_text("x")
+    link = tmp_path / "scratch"
+    link.symlink_to(other)
+    X.remove_tree(link)
+    assert other.stat().st_mode & 0o777 == 0o750
+    assert (other / "kept").exists()
+
+
+# --- however deep the tree is that a tool leaves (AUD-370) -------------------
+
+def test_a_tool_may_leave_a_tree_of_any_depth(tmp_path, request):
+    """The removal of the run's directory called itself for each level, and
+    what that raises past a thousand is no OSError. It ended the executor,
+    and the task stayed EXECUTING. An executor that leaves the tree leaves it
+    to pytest, which removes the directories of its earlier runs level by
+    level too, and three runs later ends with no test named."""
+    request.addfinalizer(lambda: _swept(tmp_path))
+    (tmp_path / "d").mkdir()
+    r = run_bounded([sys.executable, "-c", (
+        "import glob, os\n"
+        "os.chdir(os.environ.get('TMPDIR') or glob.glob('.exec-*/tmp')[0])\n"
+        "for _ in range(3000):\n"
+        "    os.mkdir('d')\n"
+        "    os.chdir('d')\n")], spec=_out_spec(), cwd=tmp_path,
+        limits=Limits(wall_seconds=60.0), env={})
+    assert r.outcome is Outcome.COMPLETED, r.reason
+    assert [p.name for p in tmp_path.iterdir()] == ["d"]
+
+
+@pytest.mark.parametrize("levels", [4, 1500])
+def test_a_tree_is_removed_whole(kept_out, levels):
+    """Whatever lies on each level, and under the same names on every one: a
+    file, a pipe, a link to a directory that is another's, and directories,
+    closed ones among them."""
+    base, other = kept_out / "base", kept_out / "other"
+    base.mkdir()
+    other.mkdir(mode=0o750)
+    (other / "kept").write_text("x")
+    at = os.open(base, os.O_RDONLY)
+    for _ in range(levels):
+        os.close(os.open("file", os.O_CREAT | os.O_WRONLY, dir_fd=at))
+        os.mkfifo("pipe", dir_fd=at)
+        os.symlink(other, "link", dir_fd=at)
+        for name in ("aside", "down"):
+            os.mkdir(name, dir_fd=at)
+            new = os.open(name, os.O_RDONLY, dir_fd=at)
+            os.mkdir("empty", 0, dir_fd=new)
+            shut = new if name == "aside" else at
+            os.fchmod(shut, 0)
+            os.close(shut)
+        at = new
+    os.close(at)
+    X.remove_tree(base)
+    assert sorted(p.name for p in kept_out.iterdir()) == ["d", "other"]
+    assert other.stat().st_mode & 0o777 == 0o750
+    assert (other / "kept").exists()
+
+
+# --- the file that is judged is the one that is read (AUD-361) ---------------
+
+@pytest.mark.parametrize("now", ["another file", "a link"])
+def test_an_output_is_hashed_as_it_was_opened(tmp_path, monkeypatch, now):
+    """It was looked at by its name and then opened by it. A process that had
+    outlived its tool could have put another there in between, or a link to
+    one that lies elsewhere, and the run's record named the bytes of that."""
+    spec = _out_spec()
+    (tmp_path / "d").mkdir()
+    at, other = tmp_path / "d" / "a.json", tmp_path / "other"
+    other.write_text("somebody else's")
+    real, asked = X._stamp, []
+
+    def stamp(st):
+        if not asked:                   # of the output, once it was looked at
+            asked.append(at.read_text())
+            at.unlink()
+            other.rename(at) if now == "another file" else \
+                at.symlink_to(other)
+        return real(st)
+
+    monkeypatch.setattr(X, "_stamp", stamp)
+    r = run_bounded(_write("d/a.json"), spec=spec, cwd=tmp_path,
+                    limits=Limits(wall_seconds=20.0), env={},
+                    collect=spec.resolve_outputs({"dir": "d",
+                                                  "name": "a.json"}))
+    assert asked == ["hello"] and at.read_text() == "somebody else's"
+    assert r.output_digests == {
+        "artifact": hashlib.sha256(b"hello").hexdigest()}
+
+
+def test_an_output_is_opened_through_no_link(tmp_path, monkeypatch):
+    """One that is put there once the path was found to lead through none."""
+    spec = _out_spec()
+    (tmp_path / "d").mkdir()
+    at, other = tmp_path / "d" / "a.json", tmp_path.parent / "other"
+    other.write_text("somebody else's")
+    real = X.ReadRoot
+
+    def root(path):
+        at.unlink()
+        at.symlink_to(other)
+        return real(path)
+
+    monkeypatch.setattr(X, "ReadRoot", root)
+    r = run_bounded(_write("d/a.json"), spec=spec, cwd=tmp_path,
+                    limits=Limits(wall_seconds=20.0), env={},
+                    collect=spec.resolve_outputs({"dir": "d",
+                                                  "name": "a.json"}))
+    assert r.outcome is Outcome.FAILED and not r.output_digests
+    assert "could not be read" in r.missing_outputs["artifact"]
+    assert "is a symbolic link" in r.missing_outputs["artifact"]
+
+
 # --- an output is what the run wrote (AUD-300) ------------------------------
 
 def _again(tmp_path, code: str, where: str = "d/.", **kw):
@@ -1339,6 +1612,30 @@ def test_what_an_earlier_attempt_left_is_no_output_of_this_one(tmp_path):
     assert r.outcome is Outcome.FAILED and not r.output_digests
     assert "not produced by this run" in r.missing_outputs["artifact"]
     assert r.undeclared_writes == ()
+
+
+@pytest.mark.parametrize("spelled", ["d/a.json", "d//a.json", "./d/a.json",
+                                     "d/./a.json"])
+def test_what_was_there_is_found_however_the_place_is_spelled(tmp_path,
+                                                              spelled):
+    """A contract resolves its places to one spelling (AUD-373). Whoever
+    calls the executor may give it another, and the inventory of what was
+    there has only the one."""
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "a.json").write_text("{}")
+
+    def run(code):
+        return run_bounded([PY, "-c", code], spec=_out_spec(), cwd=tmp_path,
+                           limits=Limits(wall_seconds=20.0), env={},
+                           collect=(("artifact", spelled, True),))
+
+    r = run("pass")
+    assert r.outcome is Outcome.FAILED and not r.output_digests
+    assert "not produced by this run" in r.missing_outputs["artifact"]
+    r = run("open('d/a.json', 'w').write('now')")
+    assert r.outcome is Outcome.COMPLETED and not r.missing_outputs
+    assert r.output_digests == {
+        "artifact": hashlib.sha256(b"now").hexdigest()}
 
 
 @pytest.mark.parametrize("code", [
@@ -1383,7 +1680,7 @@ def test_an_output_reached_through_a_link_is_not_the_run_s(
 # --- what a tool may write is what its grant was asked about (AUD-255) ------
 
 @pytest.mark.parametrize("where, refused", [
-    ("d", None), ("d/below", None), ("d/./below", None),
+    ("d", None), ("d/below", None),
     ("evidence", "outside the writable scope"),
     ("dx", "outside the writable scope"),
     (".", "outside the writable scope"),
@@ -1398,6 +1695,15 @@ def test_an_input_cannot_move_an_output_out_of_the_scope(where, refused):
         return
     with pytest.raises(ToolContractViolation, match=refused):
         spec.resolve_outputs({"dir": where, "name": "a.json"})
+
+
+@pytest.mark.parametrize("where", [
+    "d/below", "d/below/", "d/./below", "d//below", "./d/below", "d/below/."])
+def test_an_output_is_named_as_it_lies(where):
+    """AUD-373. Whoever looks for it afterwards finds it under one name."""
+    (_name, rel, _required), = _out_spec().resolve_outputs(
+        {"dir": where, "name": "a.json"})
+    assert rel == "d/below/a.json"
 
 
 @pytest.mark.parametrize("rel, covered", [

@@ -77,6 +77,9 @@ from typing import Sequence
 from .authority import (CANONICAL, INITIAL, State, find_edge,
                         not_its_own)
 from .canonical import CanonicalizationError, digest, is_digest
+from .events import VerifyReport
+from .reconstruct import (SubsystemReconstruction, _at, _spoken_of,
+                          reconstruct_subsystems)
 
 #: Patterns that must never leave this module intact. Deliberately coarse: a
 #: false positive costs a redacted string in a report, a false negative costs a
@@ -213,6 +216,9 @@ _TASK_ACTIONS = frozenset({
     "task.reexecution", "task.separate_verification", "task.compensation",
     "task.compensation.authorize", "capability.issue", "idempotency.bind",
     "agent.claim", "network.request"})
+#: What says that a tool was run: a task's own run, a second one by whoever
+#: verifies it, and an undo.
+_RUNS = frozenset({"task.execution", "task.reexecution", "task.compensation"})
 
 #: Who captures what a run left (governed_tasks.CAPTURER).
 _CAPTURER = "system"
@@ -249,6 +255,7 @@ _READ_AS: dict = {
     "task_id": str, "record_id": str, "src": str, "dst": str, "state": str,
     "executed_by": str, "policy_id": str, "policy_digest": str,
     "capability_id": str, "tool_id": str, "parent_id": str,
+    "compensating_tool": str, "subject": str, "action": str,
     "depends_on": list,
     "evidence": dict, "artifacts": dict, "output_digests": dict,
     "decision": dict, "request": dict,
@@ -313,11 +320,21 @@ class AuditIndex:
         self._said: dict = {}
         for ev in self.events:
             said, left = _as_written(ev.payload)
+            # No ledger folds a record of a task that names none. It was a
+            # step of whatever it was filed under, and the explanation of
+            # that one was complete (AUD-367).
+            named = self._named_by(ev)
+            if named and isinstance(ev.payload, dict) and \
+                    ev.payload.get(named) in (None, "") and \
+                    ev.payload.get(named) != ev.target:
+                left.append(f"its {named} names nothing")
             if left:
                 self._said[ev.seq], self.misread[ev.seq] = said, tuple(left)
         #: ``(lo, hi)`` when this index covers only part of the log, else
         #: None. Carried so an answer over a slice can say it is one.
         self.window: tuple | None = None
+        #: whose keys and roles the log is held to, for the second reader
+        self._roots: dict = {"authenticator": None, "roles": None}
         #: subject -> its records, and those filed under another name than
         #: the one they are about (AUD-286)
         self._by_subject: dict = {}
@@ -366,7 +383,9 @@ class AuditIndex:
         report, events = log.read_verified()
         report.raise_if_bad()
         if since_seq is None and until_seq is None:
-            return cls(events)
+            whole = cls(events)
+            whole._roots = {k: getattr(log, k, None) for k in whole._roots}
+            return whole
         lo = -1 if since_seq is None else int(since_seq)
         hi = None if until_seq is None else int(until_seq)
         if hi is not None and hi < lo:
@@ -379,6 +398,18 @@ class AuditIndex:
         idx.window = (lo, hi)
         return idx
 
+    @cached_property
+    def _second(self) -> SubsystemReconstruction | None:
+        """What the second reader makes of these records, or None for a
+        part of a history, which no reader can fold."""
+        if self.window is not None:
+            return None
+        whole = VerifyReport(ok=True, count=len(self.events), head_seq=-1,
+                             head_hash="")
+        return reconstruct_subsystems(
+            _at(whole, self.events, self.events[-1].seq)
+            if self.events else _at(whole, [], -1), **self._roots)
+
     def _says(self, ev) -> dict:
         """What ``ev`` says, in the kinds its fields are written in."""
         return self._said.get(ev.seq, ev.payload)
@@ -390,9 +421,32 @@ class AuditIndex:
         A move of one task that was filed under another was missing from the
         explanation of the first, which called itself complete, and was a
         step of the second (AUD-286)."""
-        key = ("record_id" if ev.action in _RECORD_ACTIONS else
-               "task_id" if ev.action in _TASK_ACTIONS else None)
+        key = self._named_by(ev)
         return (key and self._says(ev).get(key)) or ev.target
+
+    @staticmethod
+    def _named_by(ev) -> str | None:
+        """The field that names what ``ev`` is about, if one does."""
+        return ("record_id" if ev.action in _RECORD_ACTIONS else
+                "task_id" if ev.action in _TASK_ACTIONS else None)
+
+    def _task_of(self, ev) -> str | None:
+        """The task that ``ev`` is of, or None for a record of no task: a
+        policy, a party and an objective are none's.
+
+        Most writers name it on top; a read names it in its request, a
+        decision in the request it answers, a job in the job."""
+        if ev.action in _TASK_ACTIONS:
+            return self._about(ev)
+        said = [self._says(ev)]
+        for _ in range(3):
+            for part in said:
+                of = part.get("task_id")
+                if isinstance(of, str) and of:
+                    return of
+            said = [part[k] for part in said for k in sorted(part)
+                    if isinstance(part[k], dict)]
+        return None
 
     def _misfiled_gaps(self, subject: str, *, records: bool) -> tuple:
         return tuple(
@@ -467,22 +521,35 @@ class AuditIndex:
         """Which tasks a grant was USED for, not merely issued against.
 
         Issuance names one task, and the question an incident asks is what
-        the grant went on to touch. Read from the execution and read records
-        that cite it rather than from the grant, because a grant describes
-        an intention and those describe what happened.
+        the grant went on to touch. A read cites the grant that let it
+        through. A run of a tool cites none, and is under the last one that
+        whoever ran it had been given for that tool and that task.
+
+        Every record that names a grant was one of its uses, and the first
+        of those is its own: a grant that nobody used was answered with the
+        task it was issued for, and the run that one let happen with nothing
+        (AUD-368).
         """
+        held: dict = {}
         out: dict = {}
         for ev in self.events:
-            p = self._says(ev)
-            cited = (p.get("capability_id")
-                     or (p.get("capability") or {}).get("capability_id")
-                     if isinstance(p.get("capability"), dict)
-                     else p.get("capability_id"))
-            if cited != capability_id:
-                continue
-            tid = p.get("task_id") or ev.target
-            out.setdefault(tid, []).append(ev.seq)
+            p, of, under = self._says(ev), self._task_of(ev), None
+            if ev.action == "capability.issue":
+                if p.get("action") == "EXECUTE_TOOL":
+                    held[p.get("subject"), p.get("tool_id"), of] = \
+                        p.get("capability_id")
+            elif ev.action in _RUNS and p.get("outcome") != "DENIED":
+                under = held.get((ev.actor, self._tool_run(ev), of))
+            elif ev.action == "file.read" and p.get("allowed") is True:
+                under = p.get("capability_id")
+            if under is not None and under == capability_id:
+                out.setdefault(of or ev.target, []).append(ev.seq)
         return tuple(sorted((tid, tuple(seqs)) for tid, seqs in out.items()))
+
+    def _tool_run(self, ev) -> str | None:
+        """The tool that ``ev`` says was run."""
+        return self._says(ev).get("compensating_tool" if ev.action
+                                  == "task.compensation" else "tool_id")
 
     def decisions_by_policy_version(self, policy_id: str,
                                     version: int) -> tuple:
@@ -497,26 +564,35 @@ class AuditIndex:
             if step.detail.get("version") == version)
 
     def tasks_touched_by(self, actor: str) -> tuple:
-        """Every task one actor appears in, with the actions it took there."""
+        """Every task one actor appears in, with the actions it took there.
+
+        What a record of no task was filed under was listed as one: a
+        history, a policy, a research objective (AUD-368)."""
         out: dict = {}
         for ev in self._by_actor.get(actor, ()):
-            p = self._says(ev)
-            tid = p.get("task_id") or ev.target
-            out.setdefault(tid, set()).add(ev.action)
+            tid = self._task_of(ev)
+            if tid is not None:
+                out.setdefault(tid, set()).add(ev.action)
         return tuple(sorted((tid, tuple(sorted(acts)))
                             for tid, acts in out.items()))
 
     def tool_uses(self, tool_id: str) -> tuple:
-        """Every execution of one tool, across every task."""
+        """Every execution of one tool, across every task: a task's own
+        run, a second one by whoever verifies it, and an undo, each with how
+        it ended where its record says so.
+
+        A grant for the tool, a task made for it and a key bound to it were
+        each counted as an execution, and an undo was not (AUD-368)."""
         out = []
         for ev in self.events:
             p = self._says(ev)
-            if p.get("tool_id") != tool_id:
+            if ev.action not in _RUNS or self._tool_run(ev) != tool_id:
                 continue
             out.append(Step(
                 ev.seq, ev.wall_time, ev.actor, ev.action,
-                f"{ev.action} of {tool_id} on "
-                f"{p.get('task_id') or ev.target}", dict(p)))
+                f"{ev.action} of {tool_id} on {self._about(ev)}"
+                + (f" -> {p['outcome']}" if p.get("outcome") else ""),
+                dict(p)))
         return tuple(out)
 
     # ---- queries -------------------------------------------------------
@@ -614,6 +690,7 @@ class AuditIndex:
         gaps += self._execution_phase_gaps(task_id, steps)
         gaps += self._party_gaps(task_id, steps)
         gaps += self._grant_gaps(task_id, steps)
+        gaps += self._verdict_gaps(task_id, steps)
         gaps += self._misread_gaps(ev for ev in events
                                    if ev.action not in _RECORD_ACTIONS)
         gaps += misfiled + self._window_gap()
@@ -741,6 +818,57 @@ class AuditIndex:
                     "grant to run it was theirs and in force at seq "
                     f"{began}, where the work began; the gate asks for one "
                     "before the tool starts")
+        return tuple(found)
+
+    def _verdict_gaps(self, task_id: str, steps: Sequence[Step]) -> tuple:
+        """What a VERIFIED verdict stands on that is not there: a check in a
+        process of its own and, of a tool that promises the same bytes, a
+        second run of it (AUD-371).
+
+        Whoever gives the verdict makes both, once the task has completed,
+        and under a grant of their own. The gate asks for neither, so a
+        verdict without them, or against what they found, was permitted; and
+        its explanation was complete."""
+        found: list = []
+        exact, checks = False, {}
+        for s in steps:
+            if s.action == "task.execution":
+                exact = s.detail.get("determinism") == "BYTE_IDENTICAL"
+            elif s.action in ("task.separate_verification",
+                              "task.reexecution"):
+                checks[s.actor, s.action] = s
+            elif s.action != "task.transition":
+                continue
+            elif s.detail.get("dst") == "COMPLETED":
+                checks = {}
+            elif s.detail.get("dst") == "VERIFIED":
+                own = checks.get((s.actor, "task.separate_verification"))
+                if own is None or own.detail.get("ok") is not True:
+                    said = ("is recorded" if own is None else
+                            f"says so: at seq {own.seq} it found "
+                            f"{own.detail.get('findings')!r:.200}")
+                    found.append(
+                        f"seq {s.seq}: VERIFIED by {s.actor!r}, and no check "
+                        f"of {task_id} by them in a process of its own "
+                        f"{said}")
+                again = checks.get((s.actor, "task.reexecution"))
+                if exact and again is None:
+                    found.append(
+                        f"seq {s.seq}: VERIFIED by {s.actor!r}, and no "
+                        f"second run of {task_id} by them is recorded; its "
+                        "tool promises the same bytes, which is asked by "
+                        "running it again")
+                elif again is not None and not any(
+                        g.action == "capability.issue"
+                        and g.detail["subject"] == again.actor
+                        and g.detail["action"] == "EXECUTE_TOOL"
+                        and g.detail["tool_id"] == again.detail.get("tool_id")
+                        and self._stood(g.detail["capability_id"], g.seq + 1)
+                        for g in steps if g.seq < again.seq):
+                    found.append(
+                        f"seq {again.seq}: {again.actor!r} ran "
+                        f"{again.detail.get('tool_id')!r} again for "
+                        f"{task_id}, and no grant to run it was theirs")
         return tuple(found)
 
     def _gaps(self, task_id: str, outcome: str, seen: set,
@@ -1317,6 +1445,21 @@ class AuditIndex:
                 f"policy {d.get('policy_id')!r} was withdrawn by "
                 f"{withdrawn.actor!r} at seq {withdrawn.seq}, before this "
                 "decision: a withdrawn policy decides nothing (D-2026-148)")
+        # WHAT THE SECOND READER SAYS OF IT (AUD-366). The joins above hold
+        # a decision to a document that some publication holds. Nothing
+        # asked whether that was the version in force at its place, whether
+        # it had ended, or whether its rules give this answer: an ALLOW by a
+        # rule that the document has not, and one under a document published
+        # after it, were explained as complete, where the policy store and
+        # the second reader refuse them. It is asked where nothing above
+        # found a hole, so that one cause is told once.
+        second = None if gaps else self._second
+        if second is not None:
+            where = {at_seq, *(seq for seq, _, _ in match)}
+            found = [n for n in second.anomalies if _spoken_of(n) in where]
+            if not found and at_seq not in second.decisions:
+                found = [f"seq {at_seq}: this decision was not come to"]
+            gaps += [f"the second reader: {n}" for n in found]
         gaps += self._window_gap()
         return Explanation(
             f"decision@{at_seq}",
@@ -1378,9 +1521,13 @@ class AuditIndex:
             by_actor[ev.actor] = by_actor.get(ev.actor, 0) + 1
             p = ev.payload if isinstance(ev.payload, dict) else {}
             d = p.get("decision")
-            if isinstance(d, dict) and d.get("allowed") is False:
+            # A policy's, and not an egress decision, which is recorded
+            # under the same name; and what was refused wherever a record
+            # says so, a read and a request by "allowed" (AUD-368).
+            if ev.action == ACT_POLICY_DECISION and isinstance(d, dict) \
+                    and d.get("allowed") is False:
                 denials += 1
-            if p.get("ok") is False:
+            if p.get("ok") is False or p.get("allowed") is False:
                 refusals += 1
         return {
             "events": len(self.events),
@@ -1442,8 +1589,9 @@ class AuditIndex:
         out = []
         for ev in self.events:
             tid = self._says(ev).get("task_id")
-            if not tid and "task_id" in (ev.payload or {}) \
-                    and ev.seq in self.misread:
+            if not tid and (ev.action in _TASK_ACTIONS or (
+                    "task_id" in (ev.payload or {})
+                    and ev.seq in self.misread)):
                 tid = ev.target
             if tid and tid not in seen:
                 seen.add(tid)

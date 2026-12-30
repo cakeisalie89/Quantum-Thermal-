@@ -208,7 +208,8 @@ to obtain them; use container-level isolation instead.
 | completion and evidence state | `uv run python tools/harness_status.py verify` | a requirement's hosted evidence predates its implementation |
 | history consistency | `tools/generic_consistency.py`, `tools/independent_verify.py` (separate process) | the second reader refuses something in a ledger of the history, or disagrees with the live store or the task ledger |
 | head witness | `EventLog.head()` against the external witness | the log was cut short, or its record at the witnessed position is another one, however long it is now |
-| checkpoint audit | `AuthorityStore.recover` (reports `mode`, `healthy`) | a checkpoint the log does not pin, or from another reducer |
+| checkpoint audit | `AuthorityStore.recover` (reports `mode`, `healthy`, `prefix_verified`) | a checkpoint the log does not pin, or from another reducer |
+| what the log vouches for | `tools/audit_log.py LOG replay --evidence DIR` | a snapshot that a record of the log vouches for, and that its records do not lead to (AUD-378); a recovery from that checkpoint holds a false state |
 | undelivered escalations | `AgentDirectory.undelivered()` | a person was not told about a decision only they can make |
 | containment achieved | `ExecutionResult.isolation` in each execution record | tools ran without kernel namespaces |
 | workflow authority | `uv run python tools/workflow_contract.py --ref origin/main` | the deployed agent or a job holds more than its stated authority |
@@ -216,8 +217,11 @@ to obtain them; use container-level isolation instead.
 ## 8. Recovery
 
 * **Process restart.** `AuthorityStore.recover` loads from the newest usable
-  checkpoint, or replays from genesis and says why. Stranded durable
-  requests resume under their idempotency keys.
+  checkpoint, or replays from genesis and says why. From a checkpoint it
+  takes the log's record of the snapshot at its word and says so
+  (`prefix_verified` is false); a replay of the whole log, given the
+  evidence, holds that record to what it replays to (section 7). Stranded
+  durable requests resume under their idempotency keys.
 * **Interrupted writes.** Every authority-bearing write decides under the
   writer lock (`append_decided`). A crash leaves either the record or
   nothing, and never a record that a later load refuses (D-2026-147,

@@ -15,7 +15,8 @@ Two things are asked of them, each of which used to be asked by reading:
   second one notes. An audit is asked of a history nothing will load any
   more, and it said nothing of a registration as proposer and verifier both.
 * **AUD-350**, and in its own words: a record without what it is about ended
-  the load of two stores with KeyError.
+  the load of two stores with KeyError. **AUD-374**: so did one naming a list
+  where an id is looked up, with TypeError.
 """
 from __future__ import annotations
 
@@ -116,6 +117,7 @@ def _egress(log):
                          target=parse_target("https://api.example.com/v1"))
     assert a.record(req, a.authorize(req), actor="ann").allowed
     a.record_result(req, actor="ann", outcome="OK", status=200)
+    a.revoke("g1", actor="root", reason="the work is done")
 
 
 def _secrets(log):
@@ -127,6 +129,7 @@ def _secrets(log):
                          purposes=("auth",)), actor="root")
     s.resolve(SecretRef("token"), grant_id="sg1", actor="ann", task_id="t1",
               tool_id="fetch", purpose="auth").reveal()
+    s.revoke("sg1", actor="root", reason="the work is done")
 
 
 def _queue(log):
@@ -339,8 +342,6 @@ ACTING = {
 TOLERATED = {
     ("task.evidence", ""): "no projection folds it, and what reads it asks "
                            "that the runner wrote it, as it ran (AUD-062)",
-    ("checkpoint.state", ""): "the store passes it by; a load from a "
-                              "checkpoint asks the log for it",
     ("agent.escalation", "escalation.state"): "left out, it is OPEN, the "
                                               "one state escalate() writes",
     ("record.transition", "src"): "a move naming none is judged from the "
@@ -368,9 +369,9 @@ def _values(v, who) -> list:
     if isinstance(v, bool):
         return [not v, "yes", None]
     if isinstance(v, int):
-        return [-1, v + 1, True, str(v), None]
+        return [-1, v + 1, True, str(v), None, [v]]
     if isinstance(v, str):
-        return ["", "zzz", who, 7, None, v + "\ud800"]
+        return ["", "zzz", who, 7, None, v + "\ud800", [v]]
     if isinstance(v, list):
         return [[], [None], "abc", None]
     return [{}, None] if isinstance(v, dict) else ["zzz", who, 7]
@@ -440,7 +441,7 @@ def compared(histories, tmp_path_factory):
         for i, e in enumerate(events):
             if (e["action"], "") not in TOLERATED and \
                     ASKED.get(name) in (None, actions.owner(e["action"])):
-                first.setdefault(e["action"], i)
+                first.setdefault((e["action"], "revoke" in e["payload"]), i)
         out = done[name] = []
 
         def ask(action, field, before, actor, payload, e):
@@ -459,7 +460,7 @@ def compared(histories, tmp_path_factory):
                 raised = f"{type(exc).__name__}: {exc}"
             return action, field, raised, _second(at, seq, roles)
 
-        for action, i in first.items():
+        for (action, _), i in first.items():
             e = events[i]
             who = next((x["actor"] for x in events
                         if x["actor"] != e["actor"]), "zzz-somebody")

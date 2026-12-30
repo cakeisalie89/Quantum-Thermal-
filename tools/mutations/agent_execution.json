@@ -1,6 +1,6 @@
 {
   "title": "Capabilities, tool contracts, and bounded execution",
-  "note": "Authority here is an OBJECT, not a flag: each mutation removes one dimension a grant is bounded along (subject, task, tool, action, scope, revocation, expiry) or one bound execution is held to (deadline, cancellation, memory, output, process group, environment). The three outcomes that are not success -- TIMED_OUT, CANCELLED, DENIED -- have their own mutations, because collapsing any of them into COMPLETED is the failure that would matter most. Declared OUTPUTS are the second authority object here: the contract names the file before anything runs, so 'exited 0 and wrote nothing' is a failure and a path that leaves the workspace is refused rather than hashed. SideEffect.EXTERNAL is the third: it costs a retry, and a mutation that gives the retry back is the whole difference between a classification and a label.",
+  "note": "Authority here is an OBJECT, not a flag: each mutation removes one dimension a grant is bounded along (subject, task, tool, action, scope, revocation, expiry) or one bound execution is held to (deadline, cancellation, memory, output, process group, environment). The three outcomes that are not success -- TIMED_OUT, CANCELLED, DENIED -- have their own mutations, because collapsing any of them into COMPLETED is the failure that would matter most. Declared OUTPUTS are the second authority object here: the contract names the file before anything runs, so 'exited 0 and wrote nothing' is a failure and a path that leaves the workspace is refused rather than hashed. SideEffect.EXTERNAL is the third: it costs a retry, and a mutation that gives the retry back is the whole difference between a classification and a label. AUD-373: X104.",
   "suites": [
     "tests/test_agent_execution.py",
     "tests/test_agent_substrate.py",
@@ -255,7 +255,7 @@
     {
       "name": "X13_temp_output_files_leak",
       "path": "agent_substrate/execution.py",
-      "find": "        for p in (out_path, err_path, probe):\n            p.unlink(missing_ok=True)\n",
+      "find": "        remove_tree(out_dir)\n",
       "replace": "        pass\n",
       "rationale": "every run leaves its stdout and stderr behind"
     },
@@ -608,6 +608,146 @@
       "find": "    if isinstance(value, bool) or not isinstance(value, (int, float)):\n        return False\n    try:",
       "replace": "    if not isinstance(value, (int, float)):\n        return False\n    try:",
       "rationale": "AUD-302. True is taken for a second"
+    },
+    {
+      "name": "X85_what_cannot_be_listed_is_passed_over",
+      "path": "agent_substrate/execution.py",
+      "find": "        shut.append((exc.filename, exc))\n",
+      "replace": "        pass\n",
+      "rationale": "AUD-359: a tool that closed the directory it had written in is seen to have written nothing"
+    },
+    {
+      "name": "X86_what_cannot_be_looked_at_is_passed_over",
+      "path": "agent_substrate/execution.py",
+      "find": "                    shut.append((dirpath, exc))\n                    continue\n",
+      "replace": "                    continue\n",
+      "rationale": "AUD-359: of a directory that may be listed and not entered, no file is in the inventory"
+    },
+    {
+      "name": "X87_a_scope_that_is_not_there_is_shut",
+      "path": "agent_substrate/execution.py",
+      "find": "        if not isinstance(why, (FileNotFoundError, NotADirectoryError)):\n",
+      "replace": "        if True:\n",
+      "rationale": "a tool whose scope nobody has made yet is refused for what it wrote there"
+    },
+    {
+      "name": "X88_what_lies_above_is_not_asked_about",
+      "path": "agent_substrate/execution.py",
+      "find": "    except OSError:\n        return None\n    if st.st_uid",
+      "replace": "    except OSError:\n        raise\n    if st.st_uid",
+      "rationale": "AUD-359: a tool that closes a directory above its scope stops its supervisor"
+    },
+    {
+      "name": "X89_this_user_s_own_is_taken_for_another_s",
+      "path": "agent_substrate/execution.py",
+      "find": "    if st.st_uid == os.geteuid() or os.access(path, os.X_OK,\n                                              effective_ids=True):\n",
+      "replace": "    if os.access(path, os.X_OK, effective_ids=True):\n",
+      "rationale": "AUD-359: a directory that was closed before the run is as it was, whatever the tool did in it"
+    },
+    {
+      "name": "X90_one_that_may_be_entered_is_taken_for_closed",
+      "path": "agent_substrate/execution.py",
+      "find": "    if st.st_uid == os.geteuid() or os.access(path, os.X_OK,\n                                              effective_ids=True):\n",
+      "replace": "    if st.st_uid == os.geteuid():\n",
+      "rationale": "another user's directory that a tool may enter and not list is as it was, whatever the tool changed in it"
+    },
+    {
+      "name": "X91_another_user_s_closed_directory_refuses_every_run",
+      "path": "agent_substrate/execution.py",
+      "find": "        return None\n    return _stamp(st)\n",
+      "replace": "        return None\n    return None\n",
+      "rationale": "what a file system keeps for root in a scope has no run in it complete"
+    },
+    {
+      "name": "X92_what_was_closed_before_is_not_reported",
+      "path": "agent_substrate/execution.py",
+      "find": "        if stamp is None:\n            found.append(",
+      "replace": "        if stamp is None and rel not in before:\n            found.append(",
+      "rationale": "AUD-359: a tool writes in a directory that an earlier one closed, and closes it again"
+    },
+    {
+      "name": "X93_what_lay_in_a_closed_directory_is_deleted",
+      "path": "agent_substrate/execution.py",
+      "find": " \\\n                and not rel.startswith(shut):\n",
+      "replace": ":\n",
+      "rationale": "the run is said to have deleted files that nobody can look for"
+    },
+    {
+      "name": "X94_a_directory_that_was_opened_was_deleted",
+      "path": "agent_substrate/execution.py",
+      "find": "            found.append(f\"{rel}: deleted\" if before[rel] is not None else\n                         f\"{rel}: could not be looked into before the run, \"\n                         \"so what the run changed there is not known\")\n",
+      "replace": "            found.append(f\"{rel}: deleted\")\n",
+      "rationale": "a directory that the run opened is said to be gone, and what it changed there to be known"
+    },
+    {
+      "name": "X95_what_was_printed_is_opened_by_its_name",
+      "path": "agent_substrate/execution.py",
+      "find": "            _read_capped(fh, limits.output_bytes) for fh in printed)\n",
+      "replace": "            _read_capped(at.open(\"rb\"), limits.output_bytes)\n            for at in (out_path, err_path))\n",
+      "rationale": "AUD-363: a tool that closed the file it printed to stops its supervisor, and its task stays EXECUTING"
+    },
+    {
+      "name": "X96_progress_is_what_the_first_file_holds",
+      "path": "agent_substrate/execution.py",
+      "find": "                    size = _output_size(printed)\n",
+      "replace": "                    size = _output_size(printed[:1])\n",
+      "rationale": "a tool that says how far it is on its second stream alone is abandoned as idle"
+    },
+    {
+      "name": "X97_what_a_tool_closed_is_left_behind",
+      "path": "agent_substrate/execution.py",
+      "find": "            os.chmod(f\"/proc/self/fd/{fd}\", 0o700)\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-363: a directory that a tool closed in its scratch outlives the run"
+    },
+    {
+      "name": "X98_only_the_first_directory_is_opened",
+      "path": "agent_substrate/execution.py",
+      "find": "                                todo.append(f\"{up}{moved}\")\n",
+      "replace": "                                pass\n",
+      "rationale": "AUD-363: a directory that a tool closed inside another outlives the run"
+    },
+    {
+      "name": "X99_a_link_in_a_tree_s_place_is_followed",
+      "path": "agent_substrate/execution.py",
+      "find": "    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC\n",
+      "replace": "    flags = os.O_DIRECTORY | os.O_CLOEXEC\n",
+      "rationale": "the directory that a link leads to is given another mode by the clean-up of a run"
+    },
+    {
+      "name": "X100_a_deep_tree_ends_the_supervisor",
+      "path": "agent_substrate/execution.py",
+      "find": "        top = _entered(str(base))\n",
+      "replace": "        top = _entered(str(base))\n        shutil.rmtree(base, ignore_errors=True)\n",
+      "rationale": "AUD-370: a tool that leaves a tree of a thousand levels has its executor raise, and its task stay EXECUTING"
+    },
+    {
+      "name": "X101_an_output_is_opened_through_a_link",
+      "path": "agent_substrate/execution.py",
+      "find": "            os.fdopen(open_beneath(held.fd, at), \"rb\") as fh:\n",
+      "replace": "            open(root / at, \"rb\") as fh:\n",
+      "rationale": "AUD-361: a link put in the place of an output that was looked at is followed out of the workspace"
+    },
+    {
+      "name": "X102_two_are_moved_up_under_one_name",
+      "path": "agent_substrate/execution.py",
+      "find": "                                moved += 1\n",
+      "replace": "                                moved += 0\n",
+      "rationale": "AUD-370: the second directory that is moved up finds the first one's name in use, and stays"
+    },
+    {
+      "name": "X103_a_closed_one_is_moved_as_it_is",
+      "path": "agent_substrate/execution.py",
+      "find": "                                os.close(_entered(inner, fd))\n",
+      "replace": "                                pass\n",
+      "rationale": "AUD-370: a directory that its owner may not write in cannot be moved, and stays with all above it"
+    },
+    {
+      "name": "X104_an_output_is_named_as_it_was_written",
+      "path": "agent_substrate/tools.py",
+      "find": "            resolved.append((out.name, PurePosixPath(rel).as_posix(),\n                             out.required))\n",
+      "replace": "            resolved.append((out.name, rel,\n                             out.required))\n",
+      "rationale": "AUD-373: a run given its directory with a slash at the end has done its work and FAILED, its output said to be gone"
     }
   ]
 }

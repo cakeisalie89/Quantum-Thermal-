@@ -209,6 +209,19 @@ def test_what_every_other_ledger_refuses_is_a_finding(
     assert [f for f in found if "refuses the history" in f], found
 
 
+@pytest.mark.parametrize("value, said", [(1.0e6, True), (350.0, False)],
+                         ids=["forged", "control"])
+def test_an_observation_that_its_bundle_does_not_bear_out_is_a_finding(
+        tmp_path, value, said):
+    """AUD-372."""
+    import test_research_ledger as LR
+    w = LR.World(tmp_path)
+    w.verified(parameters=LR.POINT, report=LR.FOUND)
+    LR._append_observation(w, **LR._says(value=value))
+    found = GC.verify(w.log.path, w.evidence.root)["RECONSTRUCTION"]
+    assert any("that says its values are" in f for f in found) is said
+
+
 def test_the_task_ledger_is_compared_with_the_independent_reader(
         world, monkeypatch):
     monkeypatch.setattr(GC.rc, "compare_tasks", lambda projection, recon: (

@@ -52,7 +52,7 @@ import stat
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterator
+from typing import BinaryIO, Iterator
 
 from .canonical import digest_bytes, is_digest, reads_as_digest
 from .events import make_dirs, sync_dir
@@ -63,6 +63,7 @@ from .safeio import (
     SafeIOError,
     SourceChanged,
     SymlinkRefused,
+    open_beneath,
 )
 
 #: Refuse rather than truncate. Evidence is reports and manifests; a blob at
@@ -154,6 +155,18 @@ def _require_digest(value: object) -> str:
     return str(value)
 
 
+def _refuse_other_than_a_file(p: Path, st: os.stat_result) -> None:
+    if stat.S_ISLNK(st.st_mode):
+        raise EvidenceError(
+            f"{p} is a symlink; refusing to store the bytes of "
+            "whatever it points at under a name the caller chose for "
+            "the link")
+    if not stat.S_ISREG(st.st_mode):
+        raise EvidenceError(
+            f"{p} is not a regular file ({stat.filemode(st.st_mode)}); "
+            "refusing rather than blocking on a FIFO or reading a device")
+
+
 class EvidenceStore:
     """A content-addressed, append-only, self-verifying blob store."""
 
@@ -190,25 +203,42 @@ class EvidenceStore:
         return dg
 
     def put_file(self, path: Path | str, *,
-                 media_type: str = "application/octet-stream") -> str:
+                 media_type: str = "application/octet-stream",
+                 beneath: ReadRoot | None = None) -> str:
         """Store a file's bytes, hashing in bounded chunks.
 
         Refuses anything that is not a regular file *before* opening it. A
         FIFO would otherwise block this call forever waiting for a writer that
         may never come, turning a storage call into a hang -- a denial of
         service that looks like a slow disk.
+
+        And refuses it again once it is open, and reads it both times
+        through what it opened: a name can be given to another file after it
+        was looked at (AUD-361). With ``beneath``, ``path`` lies beneath that
+        root, and is reached through no link at all.
         """
         p = Path(path)
-        st = p.lstat()          # lstat: do not follow a symlink to decide
-        if stat.S_ISLNK(st.st_mode):
-            raise EvidenceError(
-                f"{p} is a symlink; refusing to store the bytes of "
-                "whatever it points at under a name the caller chose for "
-                "the link")
-        if not stat.S_ISREG(st.st_mode):
-            raise EvidenceError(
-                f"{p} is not a regular file ({stat.filemode(st.st_mode)}); "
-                "refusing rather than blocking on a FIFO or reading a device")
+        if beneath is None:
+            _refuse_other_than_a_file(p, p.lstat())   # not of a link's target
+            try:
+                fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                             | os.O_CLOEXEC)
+            except OSError as exc:
+                if exc.errno != errno.ELOOP:
+                    raise
+                raise EvidenceError(
+                    f"{p} is a symlink now, and was a file when it was "
+                    "looked at; refusing to follow it") from None
+        else:
+            fd = open_beneath(beneath.fd, p.as_posix())
+        with os.fdopen(fd, "rb") as fh:
+            return self._put_open(fh, p, media_type)
+
+    def _put_open(self, fh: BinaryIO, p: Path, media_type: str) -> str:
+        """Store what the open file ``fh`` holds; ``p`` is what it is called
+        in a refusal."""
+        st = os.fstat(fh.fileno())
+        _refuse_other_than_a_file(p, st)
         if st.st_size > self.max_blob_bytes:
             raise EvidenceTooLarge(
                 f"{p} is {st.st_size} bytes, over the "
@@ -216,18 +246,17 @@ class EvidenceStore:
 
         h = hashlib.sha256()
         total = 0
-        with p.open("rb") as fh:
-            while True:
-                chunk = fh.read(CHUNK_BYTES)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > self.max_blob_bytes:
-                    # The file grew between lstat and read.
-                    raise EvidenceTooLarge(
-                        f"{p} grew past the {self.max_blob_bytes}-byte bound "
-                        "while being read")
-                h.update(chunk)
+        while True:
+            chunk = fh.read(CHUNK_BYTES)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > self.max_blob_bytes:
+                # The file grew between the measuring and the reading.
+                raise EvidenceTooLarge(
+                    f"{p} grew past the {self.max_blob_bytes}-byte bound "
+                    "while being read")
+            h.update(chunk)
         dg = h.hexdigest()
 
         # Re-read to write. The file could have changed between the hashing
@@ -239,8 +268,8 @@ class EvidenceStore:
         # allocated a file that grew between the passes in full before its
         # changed digest could refuse it -- the allocation the bound exists
         # to prevent.
-        with p.open("rb") as fh:
-            again = fh.read(self.max_blob_bytes + 1)
+        fh.seek(0)
+        again = fh.read(self.max_blob_bytes + 1)
         if len(again) > self.max_blob_bytes:
             raise EvidenceTooLarge(
                 f"{p} grew past the {self.max_blob_bytes}-byte bound "

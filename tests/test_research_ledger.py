@@ -384,6 +384,97 @@ def test_a_step_is_recorded_once(w):
     assert any("research step 2 out of order" in a for a in found), found
 
 
+#: (act, outcome) -> what puts on record what a step then says of it
+_CLAIMED = {
+    ("HYPOTHESIS", "RECORDED"): lambda w: w.hypothesis("h1", "said"),
+    ("MODEL_RUN", "OBSERVED"): lambda w: w.observe("obs-1", "rec-1"),
+    ("CONCLUDE", "CONCLUDED"): lambda w: w.led.set_status(
+        "o1", "CONCLUDED", reason="decided", basis=["h0"]),
+    ("ABSTAIN", "ABSTAINED"): lambda w: w.led.set_status(
+        "o1", "ABSTAINED", reason="enough"),
+    ("DIAGNOSTIC", "BLOCKED"): lambda w: w.led.set_status(
+        "o1", "BLOCKED", reason="which point?"),
+}
+
+
+@pytest.mark.parametrize("claim", list(_CLAIMED), ids="-".join)
+def test_a_step_says_only_what_is_on_record(w, claim):
+    """AUD-354. A step may say that a hypothesis was recorded, a result
+    observed or the objective ended only where the ledger holds that, made
+    since the step before. The loop had said so of a hypothesis it did not
+    record and of a result it did not observe, and both readers took it."""
+    act, outcome = claim
+    w.hypothesis("h0", "first")
+    w.verified("rec-0", 350.0)
+    w.verified("rec-1", 351.0)
+    w.observe("obs-0", "rec-0")
+    assert w.led.evaluate_hypothesis("h0") == "SUPPORTED"
+    # the step before the one that claims: what came earlier is its own
+    w.led.record_step(objective_id="o1", step=1, proposal_id=None,
+                      act="INFER", outcome="OK")
+    pid = w.proposal("said")
+
+    def says(n):
+        return {"objective_id": "o1", "step": n, "proposal_id": pid,
+                "act": act, "outcome": outcome, "detail": ""}
+
+    def record(n):
+        w.led.record_step(**says(n))
+
+    unborne = f"says {act} {outcome}, and nothing recorded since"
+    refused(w, lambda: record(2), unborne)
+    _CLAIMED[claim](w)
+    record(2)
+    assert w.reload().steps("o1")[2]["outcome"] == outcome
+    assert _second(w) == []
+    # one effect, one step
+    refused(w, lambda: record(3), unborne)
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_STEP, target="o1",
+                 payload={"step": says(3)})
+    with pytest.raises(R.ResearchError, match=unborne):
+        w.reload()
+    found = _second(w)
+    assert len(found) == 1 and unborne in found[0], found
+
+
+@pytest.mark.parametrize("of", ["another-proposal", "another-question"])
+def test_a_step_speaks_of_its_own_proposal_s_hypothesis(w, of):
+    """AUD-354. Another proposal's hypothesis, recorded since the last step,
+    is not this step's to report, and nor is one for another question."""
+    if of == "another-proposal":
+        w.hypothesis("h1", "theirs")
+        pid = w.proposal("mine")
+    else:
+        w.led.register(objective_id="o2", statement="another question",
+                       owner="owner", max_steps=5, max_inference_calls=5)
+        pid = w.proposal("elsewhere")
+        w.hypothesis("h2", "elsewhere", objective="o2")
+    step = {"objective_id": "o1", "step": 1, "proposal_id": pid,
+            "act": "HYPOTHESIS", "outcome": "RECORDED",
+            "detail": "h1 (already)"}
+    says = "says HYPOTHESIS RECORDED, and nothing recorded since"
+    refused(w, lambda: w.led.record_step(**step), says)
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_STEP, target="o1",
+                 payload={"step": step})
+    with pytest.raises(R.ResearchError, match=says):
+        w.reload()
+    (found,) = _second(w)
+    assert says in found
+
+
+def test_every_status_a_record_was_given_is_kept(w):
+    """What a restarted controller asks whether its step had its effect."""
+    w.led.set_status("o1", "BLOCKED", reason="which point?")
+    first = w.log.head().seq
+    w.log.append(actor="owner", action=R.ACT_STATUS, target="o1",
+                 payload={"target_id": "o1", "status": "OPEN",
+                          "reason": "the documented one", "basis": []})
+    got = w.reload().get("o1")
+    assert got.moves == [(first, "BLOCKED", "which point?", ()),
+                         (first + 1, "OPEN", "the documented one", ())]
+    assert got.status == "OPEN"
+
+
 def test_values_are_read_from_ok_outputs_only():
     bundle = {"outputs": [
         {"name": "a", "status": "OK", "quantity": {"value": 1.0, "unit": "K",
@@ -793,9 +884,9 @@ def test_the_registry_says_who_records_what_became_of_an_objective(
             and says in noted[0]
 
 
-def _second(w) -> list:
+def _second(w, **given) -> list:
     from agent_substrate.reconstruct import reconstruct_subsystems
-    return reconstruct_subsystems(w.log).anomalies
+    return reconstruct_subsystems(w.log, **given).anomalies
 
 
 @pytest.mark.parametrize("forge, note", [
@@ -887,6 +978,128 @@ def test_the_second_reader_notes_each_forgery_too(w, forge, note):
         w.reload()
     found = _second(w)
     assert any(note in a for a in found), found
+
+
+# -------------------------------------- what an observation says (AUD-372)
+
+#: What a check found of rec-1's one output: a little off, within its error.
+FOUND = {"agreement": [["T_at_half", {"value": 350.25, "unit": "K",
+                                      "resolution": 0.5}]]}
+
+
+def _append_observation(w, **over):
+    """An observation of rec-1 as its ledger writes it, but for ``over``,
+    past the ledger."""
+    bundle = json.loads(w.bundles["rec-1"])
+    body = {"observation_id": "obs-1", "objective_id": "o1",
+            "record_id": "rec-1",
+            "result_bundle": digest_bytes(w.bundles["rec-1"]),
+            "model_id": bundle["model_id"],
+            "values": R.observed_values(bundle, FOUND),
+            "parameter_digest": bundle["parameter_digest"], **over}
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_OBSERVATION,
+                 target="obs-1", payload={"observation": {
+                     k: v for k, v in body.items() if v is not None}})
+
+
+def _says(**over) -> dict:
+    return {"values": {"T_at_half": {"value": 350.0, "unit": "K",
+                                     "resolution": 0.75, **over}}}
+
+
+def test_control_an_observation_that_says_what_its_bundle_does(w):
+    w.verified(parameters=POINT, report=FOUND)
+    _append_observation(w, **_says())
+    assert w.reload().get("obs-1").status == "CURRENT"
+    assert _second(w, evidence=w.evidence) == []
+
+
+@pytest.mark.parametrize("over, what", [
+    (_says(value=1000000.0), "values"), (_says(unit="degC"), "values"),
+    (_says(resolution=0.5), "values"), ({"values": {}}, "values"),
+    ({"model_id": "another.model"}, "model_id"),
+    ({"parameter_digest": "0" * 64}, "parameter_digest"),
+    ({"parameter_digest": None}, "parameter_digest"),
+    ({"observed_at": "2026-01-01T00:00:00+00:00"}, "observed_at"),
+], ids=["another-value", "another-unit", "surer-than-the-check", "nothing",
+        "of-another-model", "at-another-point", "at-no-point",
+        "at-a-time-not-given"])
+def test_an_observation_says_what_its_bundle_does_to_both_readers(
+        w, over, what):
+    """The first reader refuses it. The second, with the same evidence in
+    its hands, said nothing, and what was decided on it stood."""
+    w.verified(parameters=POINT, report=FOUND)
+    _append_observation(w, **over)
+    with pytest.raises(R.ResearchError, match="its bundle does not hold"):
+        w.reload()
+    (said,) = _second(w, evidence=w.evidence)
+    assert f"says its {what} are" in said and "its bundle holds" in said
+    # and without the evidence nobody has asked
+    assert _second(w) == []
+
+
+@pytest.mark.parametrize("gone", ["bundle", "report"])
+def test_an_observation_of_what_is_not_held_is_refused_by_both(w, gone):
+    from agent_substrate.evidence import EvidenceError
+    w.verified(parameters=POINT, report=FOUND)
+    _append_observation(w)
+    sha = digest_bytes(w.bundles["rec-1"] if gone == "bundle"
+                       else json.dumps(FOUND).encode())
+    (w.evidence.root / sha[:2] / sha[2:]).unlink()
+    with pytest.raises((R.ResearchError, EvidenceError)):
+        w.reload()
+    (said,) = _second(w, evidence=w.evidence)
+    assert "is not held" in said and sha[:12] in said
+
+
+def test_an_observation_of_a_bundle_that_is_no_object_is_refused(w):
+    w.verified(parameters=POINT, report=FOUND)
+    dg = w.evidence.put(b"[1, 2]")
+    store = w.store()
+    store.create(record_id="rec-2", kind="result", proposer="governed",
+                 evidence={"result_bundle": dg})
+    store.transition(record_id="rec-2", dst=State.UNDER_REVIEW,
+                     actor="reviewer", role=Role.VERIFIER)
+    store.transition(record_id="rec-2", dst=State.VERIFIED, actor="reviewer",
+                     role=Role.VERIFIER, evidence={
+                         "verification_report": w.evidence.put(b"checked")})
+    _append_observation(w, record_id="rec-2", result_bundle=dg)
+    with pytest.raises(R.ResearchError, match="not a JSON object"):
+        w.reload()
+    (said,) = _second(w, evidence=w.evidence)
+    assert "no JSON object" in said
+
+
+_QUANTITY = {"value": 350.0, "unit": "K", "resolution": 0.5}
+_OK = {"name": "T_at_half", "status": "OK", "quantity": _QUANTITY}
+
+
+@pytest.mark.parametrize("outputs", [
+    [_OK], [], None, {"T_at_half": _OK}, ["T_at_half", _OK],
+    [{**_OK, "status": "FAILED"}], [{**_OK, "name": 3}], [_OK, _OK],
+    [{**_OK, "quantity": None}], [{**_OK, "quantity": [350.0]}],
+    [_OK, {**_OK, "name": "T_at_0"}],
+    *([{**_OK, "quantity": {**_QUANTITY, **q}}] for q in (
+        {"value": "350"}, {"value": None}, {"value": True}, {"value": 350},
+        {"resolution": None}, {"resolution": 0}, {"resolution": True},
+        {"resolution": "0.5"}, {"resolution": -0.5}, {"unit": None})),
+])
+@pytest.mark.parametrize("report", [
+    None, "not JSON", {}, {"agreement": None}, {"agreement": []},
+    {"agreement": {"T_at_half": _QUANTITY}}, FOUND,
+    {"agreement": [*FOUND["agreement"], ["T_at_half", _QUANTITY]]},
+    *({"agreement": [one]} for one in (
+        "T_at_half", ["T_at_half"], ["T_at_half", _QUANTITY, 1],
+        [3, _QUANTITY], ["T_at_half", None], ["T_at_0", _QUANTITY],
+        *(["T_at_half", {**_QUANTITY, **q}] for q in (
+            {"value": "350"}, {"value": True}, {"resolution": None},
+            {"resolution": -1.0}, {"resolution": 0.0}, {"value": 10**400})))),
+])
+def test_both_readers_read_a_bundle_alike(outputs, report):
+    """What an observation may say of it, stated twice."""
+    from agent_substrate.reconstruct import _rs_values
+    bundle = {"outputs": outputs}
+    assert _rs_values(bundle, report) == R.observed_values(bundle, report)
 
 
 # ------------------------------------ a standing the store refuses (AUD-111)

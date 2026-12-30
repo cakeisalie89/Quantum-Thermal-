@@ -19,8 +19,11 @@ WHAT IT IS NOT
 
 An alternative source of truth. The log remains the truth; a checkpoint is a
 statement about the log, and a false statement about the log is still just a
-false statement -- it cannot make a forged record authoritative, because
-anyone can re-run the full verification and find the disagreement.
+false statement: anyone can re-run the full verification and find the
+disagreement. Of the state it pins that was not so (AUD-378). The log's own
+record of it was read by no replay; now a full load, and the second reader,
+hold it to the state that they have at its position, given the evidence that
+holds the snapshot. A load FROM the checkpoint still takes it as said.
 
 The design consequence is that **every use of a checkpoint is recorded as a
 weaker result**. :meth:`EventLog.verify_from` returns a report with

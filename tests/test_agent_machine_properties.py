@@ -204,10 +204,14 @@ def test_a_party_moves_only_what_is_its_own():
             task = _task(edge.src, executed_by="mine", submitter="mine",
                          outcome=tk.RAN_TO_COMPLETION, result_digest=DIG,
                          lease=held)
-            def ask(actor, src=edge.src, dst=edge.dst, role=role, task=task):
+            # a request cites the lease the task is held under, or is given
+            cited = "L1" if held or edge.dst is TaskState.LEASED else None
+
+            def ask(actor, src=edge.src, dst=edge.dst, role=role, task=task,
+                    cited=cited):
                 return tk.check(TaskTransition(
                     task_id="t1", src=src, dst=dst, actor=actor, role=role,
-                    at_seq=1, lease_id="L1", lease_holder="mine",
+                    at_seq=1, lease_id=cited, lease_holder="mine",
                     result_digest=DIG), task)
             assert ask("mine") is edge
             with pytest.raises((TaskTransitionError, LeaseError),

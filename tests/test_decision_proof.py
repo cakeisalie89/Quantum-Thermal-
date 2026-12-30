@@ -275,6 +275,39 @@ def test_a_decision_the_gates_refuse_cannot_be_proved_sound(decided,
     assert any("proposer" in f for f in found)
 
 
+def test_a_verdict_on_values_that_its_evidence_does_not_hold(decided,
+                                                             tmp_path):
+    """AUD-372. An observation recorded as saying a million kelvin, where its
+    bundle says 331, and the verdict that follows from it. The ledger refuses
+    the history. The proof of the verdict was checked with that bundle in the
+    checker's hands, and held."""
+    log = EventLog(tmp_path / "log.jsonl")
+    for e in decided.w.events()[:decided.verdict.seq + 1]:
+        p = copy.deepcopy(e.payload)
+        if e.action == "research.observation":
+            p["observation"]["values"]["T_at_half"]["value"] = 1.0e6
+        if e.seq == decided.verdict.seq:
+            p["status"] = "REFUTED"
+        log.append(actor=e.actor, action=e.action, target=e.target,
+                   payload=p, wall_time=e.wall_time)
+    evidence = EvidenceStore(decided.evidence)
+    with pytest.raises(R.ResearchError, match="its bundle does not hold"):
+        R.ResearchLedger(log, evidence=evidence).load()
+    proof = derive_decision_proof(log, decided.verdict.seq,
+                                  evidence=evidence)
+    found = verify_decision_proof(log, proof, evidence=evidence)
+    assert any("not one this reader accepted" in f for f in found), found
+    # nor does one that quotes the record as it stands
+    observed = next(e.payload["observation"] for e in log.read()
+                    if e.action == "research.observation")
+    honest = decided.proof(decided.verdict)
+    basis = {**honest["basis"][0], "values": observed["values"]}
+    found = verify_decision_proof(log, {**proof, "accepted": True, "basis": [
+        basis]}, evidence=evidence)
+    assert any("values" in f and "the history says None" in f
+               for f in found), found
+
+
 # ---------------------------------- records that the readers refuse (AUD-312)
 
 def _told_again(decided, tmp_path, decision, early=None, proposed=None,

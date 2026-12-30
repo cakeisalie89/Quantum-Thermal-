@@ -1,6 +1,6 @@
 {
  "title": "The scheduler's replay holds what its writer holds, and the second reader restates it",
- "note": "AUD-068 to AUD-071, AUD-265 and AUD-266. What enqueue() refuses is refused on replay -- a need that is not a whole, non-negative number of a named resource, a citation that is not a digest, an id that is not a str (SK1 to SK6); one grant of possession, a dispatch's lease or one renewal, reaches at most MAX_LEASE_SEQS (SK7 to SK10); a priority is an int as set_priority writes it (SK11); a malformed record is refused in the reducer's words, at its position (SK12 to SK18); the second reader restates the enqueue, lease and priority rules (SK19 to SK26); an enqueue names no lease end, and writes its lists and its map in the writer's form (SK27 to SK30); the second reader restates the enqueue's lease end and what a job waits on (SK31 to SK36). What dispatch() and report() refuse is refused on replay, a move carries what its writer writes and an enqueue nothing that only a move sets, in both readers (SK39 to SK48, SK50 to SK61); capacity is asked where the record is written (SK49). tests/test_scheduler_replay_rules.py holds each.",
+ "note": "AUD-068 to AUD-071, AUD-265 and AUD-266. What enqueue() refuses is refused on replay -- a need that is not a whole, non-negative number of a named resource, a citation that is not a digest, an id that is not a str (SK1 to SK6); one grant of possession, a dispatch's lease or one renewal, reaches at most MAX_LEASE_SEQS (SK7 to SK10); a priority is an int as set_priority writes it (SK11); a malformed record is refused in the reducer's words, at its position (SK12 to SK18); the second reader restates the enqueue, lease and priority rules (SK19 to SK26); an enqueue names no lease end, and writes its lists and its map in the writer's form (SK27 to SK30); the second reader restates the enqueue's lease end and what a job waits on (SK31 to SK36). What dispatch() and report() refuse is refused on replay, a move carries what its writer writes and an enqueue nothing that only a move sets, in both readers (SK39 to SK48, SK50 to SK61); capacity is asked where the record is written (SK49). tests/test_scheduler_replay_rules.py holds each. SK65 to SK67 (AUD-374) are a raise's reason, in both readers. SK68 to SK75 (AUD-375) are whom a job is handed out to, and that its lease is new, in both readers.",
  "suites": [
   "tests/test_scheduler_replay_rules.py"
  ],
@@ -330,7 +330,7 @@
   {
    "name": "SK47_an_enqueue_sets_what_a_move_sets",
    "path": "agent_substrate/scheduler.py",
-   "find": "        odd = [f for f, v in _UNMOVED.items() if getattr(job, f) != v]\n",
+   "find": "        odd = [f for f, v in _UNMOVED.items()\n               if type(getattr(job, f)) is not type(v)\n               or getattr(job, f) != v]\n",
    "replace": "        odd: list = []\n",
    "rationale": "AUD-265: a job is enqueued inside a backoff that never ends"
   },
@@ -452,6 +452,83 @@
    "find": "            task_id=job.task_id if task_id is None else task_id,\n",
    "replace": "            task_id=task_id,\n",
    "rationale": "a caller that says nothing of the task is refused its job, which was queued for one"
+  },
+  {
+   "name": "SK65_the_second_reader_takes_a_raise_that_says_no_why",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if new < cur[\"priority\"] and not _f_name(p.get(\"reason\")):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-374: a history that the scheduler refuses for a raise with no reason reads clean in the second reader"
+  },
+  {
+   "name": "SK66_to_lower_a_priority_needs_a_reason_too",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if new < cur[\"priority\"] and not _f_name(p.get(\"reason\")):\n",
+   "replace": "    if not _f_name(p.get(\"reason\")):\n",
+   "rationale": "the second reader notes a job made less urgent without a reason, which the scheduler takes"
+  },
+  {
+   "name": "SK67_a_number_is_a_reason",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    return reason if isinstance(reason, str) else \"\"\n",
+   "replace": "    return str(reason or \"\")\n",
+   "rationale": "AUD-374: work is made more urgent for the reason 7, or for a list"
+  },
+  {
+   "name": "SK68_a_job_is_handed_out_to_nobody",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        unsaid = [n for n in (\"lease_holder\", \"lease_id\")\n                  if not payload.get(n)]\n",
+   "replace": "        unsaid = [n for n in (\"lease_id\",)\n                  if not payload.get(n)]\n",
+   "rationale": "AUD-375: a hand-out that names no holder is folded, and only the end of its lease gives the job back"
+  },
+  {
+   "name": "SK69_a_job_is_handed_out_under_no_lease",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        unsaid = [n for n in (\"lease_holder\", \"lease_id\")\n                  if not payload.get(n)]\n",
+   "replace": "        unsaid = [n for n in (\"lease_holder\",)\n                  if not payload.get(n)]\n",
+   "rationale": "AUD-375: a hand-out that names no lease is folded, and a renewal has none to cite"
+  },
+  {
+   "name": "SK70_a_lease_begins_a_thousand_renewals_short",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if payload.get(\"lease_renewals\", 0):\n",
+   "replace": "        if payload.get(\"lease_renewals\", 0) > 0:\n",
+   "rationale": "AUD-375: a hand-out that counts -1000 renewals may be renewed past the bound on them"
+  },
+  {
+   "name": "SK71_a_new_lease_was_renewed_before",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if payload.get(\"lease_renewals\", 0):\n",
+   "replace": "        if payload.get(\"lease_renewals\", 0) < 0:\n",
+   "rationale": "AUD-375, the other way: a new lease arrives with renewals that nobody made, and is refused the ones it has"
+  },
+  {
+   "name": "SK72_the_second_reader_takes_a_hand_out_to_nobody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not p.get(\"lease_holder\") or not p.get(\"lease_id\") \\\n                or p.get(\"lease_renewals\", 0):\n",
+   "replace": "        if not p.get(\"lease_id\") \\\n                or p.get(\"lease_renewals\", 0):\n",
+   "rationale": "AUD-375: a job handed out to nobody, which the scheduler refuses, reads clean in the second reader"
+  },
+  {
+   "name": "SK73_the_second_reader_takes_a_hand_out_under_no_lease",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not p.get(\"lease_holder\") or not p.get(\"lease_id\") \\\n                or p.get(\"lease_renewals\", 0):\n",
+   "replace": "        if not p.get(\"lease_holder\") \\\n                or p.get(\"lease_renewals\", 0):\n",
+   "rationale": "AUD-375: a job handed out under no lease, which the scheduler refuses, reads clean in the second reader"
+  },
+  {
+   "name": "SK74_the_second_reader_takes_a_count_below_none",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not p.get(\"lease_holder\") or not p.get(\"lease_id\") \\\n                or p.get(\"lease_renewals\", 0):\n",
+   "replace": "        if not p.get(\"lease_holder\") or not p.get(\"lease_id\") \\\n                or p.get(\"lease_renewals\", 0) > 0:\n",
+   "rationale": "AUD-375: a hand-out that counts -1000 renewals reads clean in the second reader"
+  },
+  {
+   "name": "SK75_the_second_reader_takes_a_count_already_made",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not p.get(\"lease_holder\") or not p.get(\"lease_id\") \\\n                or p.get(\"lease_renewals\", 0):\n",
+   "replace": "        if not p.get(\"lease_holder\") or not p.get(\"lease_id\") \\\n                or p.get(\"lease_renewals\", 0) < 0:\n",
+   "rationale": "AUD-375, the other way: a new lease with renewals that nobody made reads clean in the second reader"
   }
  ]
 }

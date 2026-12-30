@@ -1,6 +1,6 @@
 {
  "title": "The form of each record, in the second reader",
- "note": "AUD-216 (pass BW). Each mutation takes one rule out of the second reader's account of what a record may hold, or puts back what it did before (FM8, FM25, FM36, FM37); FM34 and FM35 are the acting readers' own. The suites change one honest record at a time and ask both readers.",
+ "note": "AUD-216 (pass BW). Each mutation takes one rule out of the second reader's account of what a record may hold, or puts back what it did before (FM8, FM25, FM36, FM37); FM34 and FM35 are the acting readers' own. The suites change one honest record at a time and ask both readers. FM38 to FM56 (AUD-374) are counts, names and ids that are none, in the second reader and in the readers that act. FM57 to FM62 (AUD-375) are the lease that a record of a task's move cites, in both readers.",
  "suites": [
   "tests/test_record_forms.py",
   "tests/test_recorded_lists.py"
@@ -114,7 +114,7 @@
   {
    "name": "FM16_a_job_arrives_moved",
    "path": "agent_substrate/reconstruct.py",
-   "find": "    if job.get(\"revision\"):\n",
+   "find": "    if revision or not _grant_int(revision):\n",
    "replace": "    if False:\n",
    "rationale": "a job enqueued at a later revision is one nobody has moved"
   },
@@ -264,6 +264,181 @@
    "find": "    if not isinstance(delivered, list) or not all(\n            isinstance(i, str) and i for i in delivered):\n",
    "replace": "    if mid not in out.messages and (\n            not isinstance(delivered, list) or not all(\n            isinstance(i, str) and i for i in delivered)):\n",
    "rationale": "as it was: a redelivery is passed on what it repeats alone"
+  },
+  {
+   "name": "FM38_null_is_no_attempt_spent",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if spent or not _grant_int(spent):\n",
+   "replace": "    if spent:\n",
+   "rationale": "AUD-374: a job enqueued with null attempts, which ends the scheduler's replay, reads clean in the second reader"
+  },
+  {
+   "name": "FM39_null_is_no_revision",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if revision or not _grant_int(revision):\n",
+   "replace": "    if revision:\n",
+   "rationale": "AUD-374: a job enqueued at the revision null or '' is read as one that nobody has moved"
+  },
+  {
+   "name": "FM40_false_is_no_renewal",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    moved = [f for f, v in _JOB_UNMOVED.items()\n             if type(job.get(f, v)) is not type(v) or job.get(f, v) != v]\n",
+   "replace": "    moved = [f for f, v in _JOB_UNMOVED.items()\n             if job.get(f, v) != v]\n",
+   "rationale": "AUD-374: False equals 0 and -1.0 equals -1, and neither is what a writer records"
+  },
+  {
+   "name": "FM41_an_empty_lease_arrives",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "_JOB_UNMOVED = {\"backoff_until_seq\": -1, \"lease_id\": None,\n                \"lease_holder\": None, \"lease_renewals\": 0,\n",
+   "replace": "_JOB_UNMOVED = {\"backoff_until_seq\": -1, \"lease_renewals\": 0,\n",
+   "rationale": "AUD-374: a lease that is no text, or empty, arrives with the job and is read as none"
+  },
+  {
+   "name": "FM42_null_is_no_tool",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(p.get(\"tool_id\", \"\"), str):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-374: a grant for the tool null or 0 is taken, and the ledger then refuses what is delegated from it"
+  },
+  {
+   "name": "FM43_a_message_with_no_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if False:\n",
+   "rationale": "AUD-374: a message whose id is a number or null, to nobody, for no task, is held as sent"
+  },
+  {
+   "name": "FM44_a_message_to_nobody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "replace": "    for name in (\"message_id\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "rationale": "AUD-374, of whom it is for: a message to the agent null is held as sent"
+  },
+  {
+   "name": "FM45_a_message_for_no_task",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\"):\n        if not _f_name(rec[name]):\n",
+   "rationale": "AUD-374, of the task it is about: a message for the task null is held as sent"
+  },
+  {
+   "name": "FM46_the_scheduler_takes_null_for_no_attempt",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if (job.attempts or not _whole(job.attempts)\n                or job.revision or not _whole(job.revision)):\n",
+   "replace": "        if (job.attempts\n                or job.revision or not _whole(job.revision)):\n",
+   "rationale": "AUD-374: the first hand-out adds one to null, and the queue's replay ends in TypeError"
+  },
+  {
+   "name": "FM47_the_scheduler_takes_null_for_no_revision",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if (job.attempts or not _whole(job.attempts)\n                or job.revision or not _whole(job.revision)):\n",
+   "replace": "        if (job.attempts or not _whole(job.attempts)\n                or job.revision):\n",
+   "rationale": "AUD-374: the first move of the job adds one to null, and the queue's replay ends in TypeError"
+  },
+  {
+   "name": "FM48_the_scheduler_takes_false_for_no_renewal",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        odd = [f for f, v in _UNMOVED.items()\n               if type(getattr(job, f)) is not type(v)\n               or getattr(job, f) != v]\n",
+   "replace": "        odd = [f for f, v in _UNMOVED.items()\n               if getattr(job, f) != v]\n",
+   "rationale": "AUD-374: False equals 0 and -1.0 equals -1, and neither is what enqueue() records"
+  },
+  {
+   "name": "FM49_the_scheduler_takes_an_empty_lease",
+   "path": "agent_substrate/scheduler.py",
+   "find": "_UNMOVED = {\"backoff_until_seq\": -1, \"lease_id\": None, \"lease_holder\": None,\n            \"lease_renewals\": 0,",
+   "replace": "_UNMOVED = {\"backoff_until_seq\": -1,\n            \"lease_renewals\": 0,",
+   "rationale": "AUD-374: a lease that is no text, or empty, arrives with the job and is taken for none"
+  },
+  {
+   "name": "FM50_a_grant_for_the_tool_null",
+   "path": "agent_substrate/capability.py",
+   "find": "    if not isinstance(tool_id, str):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-374: a grant is issued for the tool null or 0, and refuses its own delegation for naming another"
+  },
+  {
+   "name": "FM51_the_directory_takes_a_message_with_no_name",
+   "path": "agent_substrate/agents.py",
+   "find": "        if name in rec and (not isinstance(value, str) or not value) \\\n                and (name, value) != (\"in_reply_to\", None):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-374: a message no reply can name is delivered to nobody, and an id that is a list ends the load in TypeError"
+  },
+  {
+   "name": "FM52_a_message_must_answer_another",
+   "path": "agent_substrate/agents.py",
+   "find": "        if name in rec and (not isinstance(value, str) or not value) \\\n                and (name, value) != (\"in_reply_to\", None):\n",
+   "replace": "        if name in rec and (not isinstance(value, str) or not value):\n",
+   "rationale": "a message that answers none, which is most of them, is refused by the directory"
+  },
+  {
+   "name": "FM53_a_message_is_not_asked_whom_it_is_for",
+   "path": "agent_substrate/agents.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\", \"in_reply_to\"):\n",
+   "replace": "    for name in (\"message_id\", \"task_id\", \"in_reply_to\"):\n",
+   "rationale": "AUD-374, of whom it is for: the directory takes a message to the agent null"
+  },
+  {
+   "name": "FM54_a_message_is_not_asked_its_task",
+   "path": "agent_substrate/agents.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\", \"in_reply_to\"):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\", \"in_reply_to\"):\n",
+   "rationale": "AUD-374, of the task it is about: the directory takes a message for the task null"
+  },
+  {
+   "name": "FM55_a_message_is_not_asked_what_it_answers",
+   "path": "agent_substrate/agents.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\", \"in_reply_to\"):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n",
+   "rationale": "AUD-374: a reply to a list ends the directory's load in TypeError"
+  },
+  {
+   "name": "FM56_a_secret_with_no_name",
+   "path": "agent_substrate/secrets.py",
+   "find": "            if not isinstance(sid, str) or not sid:\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-374: the store takes the secret null for one, and an id that is a list ends its load in TypeError"
+  },
+  {
+   "name": "FM57_a_run_ends_under_another_attempts_lease",
+   "path": "agent_substrate/tasks.py",
+   "find": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "replace": "    elif False:\n",
+   "rationale": "AUD-375: the record of a run that ended before ends the run of the same worker that is going on"
+  },
+  {
+   "name": "FM58_an_empty_lease_is_none_cited",
+   "path": "agent_substrate/tasks.py",
+   "find": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "replace": "    elif req.lease_id and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "rationale": "AUD-375: a record that cites the lease '' is taken for one that cites none"
+  },
+  {
+   "name": "FM59_a_task_nobody_holds_is_moved_under_a_lease",
+   "path": "agent_substrate/tasks.py",
+   "find": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "replace": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is not None and req.lease_id != task.lease.lease_id):\n",
+   "rationale": "AUD-375: a task that nobody holds is queued by a record that cites somebody's lease of it"
+  },
+  {
+   "name": "FM60_the_second_reader_takes_another_attempts_lease",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "replace": "    elif False:\n",
+   "rationale": "AUD-375: a record of another attempt, which the task store refuses, reads clean in the second reader"
+  },
+  {
+   "name": "FM61_the_second_reader_takes_an_empty_lease",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "replace": "    elif lease_id and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "rationale": "AUD-375: a record that cites the lease '' reads clean in the second reader"
+  },
+  {
+   "name": "FM62_the_second_reader_takes_a_lease_of_a_task_nobody_holds",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "replace": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            lease and lease_id != lease.get(\"lease_id\")):\n",
+   "rationale": "AUD-375: a move of a task that nobody holds cites a lease, and reads clean in the second reader"
   }
  ]
 }

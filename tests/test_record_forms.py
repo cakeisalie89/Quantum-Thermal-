@@ -29,6 +29,7 @@ from agent_substrate import actions, reconstruct as rc  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.research import ResearchLedger  # noqa: E402
+from agent_substrate.tasks import LeaseError  # noqa: E402
 
 ACTING = {**EA.ACTING,
           "research": lambda p: ResearchLedger(EventLog(p)).load()}
@@ -48,7 +49,8 @@ def _task(log):
             ("ann", "CREATED", "VALIDATED", "SUBMITTER", {}),
             ("root", "VALIDATED", "QUEUED", "SCHEDULER", {}),
             ("wes", "QUEUED", "LEASED", "WORKER", {"lease": lease}),
-            ("wes", "LEASED", "EXECUTING", "WORKER", {"lease_id": "L1"})):
+            ("wes", "LEASED", "EXECUTING", "WORKER", {"lease_id": "L1"}),
+            ("wes", "EXECUTING", "TIMED_OUT", "WORKER", {"lease_id": "L1"})):
         log.append(actor=who, action="task.transition", target="t1",
                    payload={"task_id": "t1", "src": src, "dst": dst,
                             "role": role, **more})
@@ -70,7 +72,8 @@ def _inquiry(log):
 def histories(tmp_path_factory) -> dict:
     out = {}
     for name, write in {**{n: EA.SMALL[n] for n in (
-            "directory", "grants", "egress", "queue", "notes")},
+            "directory", "grants", "egress", "secrets", "queue",
+            "notes")},
             "task": _task, "inquiry": _inquiry}.items():
         path = tmp_path_factory.mktemp(name) / "log.jsonl"
         write(EventLog(path))
@@ -261,6 +264,35 @@ CASES = [
 ]
 
 
+#: What is no count, no name and no id, and was taken for one: for none, for
+#: anything, or until Python looked it up (AUD-374).
+CASES += [
+    *[("queue", "scheduler.enqueue", {f"job.{name}": value}, said)
+      for name, said in (("attempts", "attempts already spent"),
+                         ("revision", "at revision"))
+      for value in (None, "", False, [])],
+    *[("queue", "scheduler.enqueue", {f"job.{name}": value}, name)
+      for name, value in (("lease_renewals", False), ("lease_id", ""),
+                          ("lease_holder", ""), ("enqueued_seq", -1.0),
+                          ("reason", None))],
+    *[("grants", "capability.issue", {"tool_id": value}, "names the tool")
+      for value in (None, 0, [], {})],
+    *[("directory", "agent.message", {f"message.{name}": value}, name)
+      for name in ("message_id", "recipient_agent", "task_id")
+      for value in ("", None, 7, ["m1"])],
+    ("directory", "agent.message", {"message.in_reply_to": ["m1"]},
+     "could not be read"),
+    ("directory", "agent.message", {"message.in_reply_to": ""},
+     "never sent"),
+    ("grants", "capability.revoke", {"capability_id": ["cap1"]},
+     "could not be read"),
+    ("queue", "policy.withdraw", {"policy_id": ["scheduler.default"]},
+     "could not be read"),
+    *[("secrets", "secret.provision", {"secret_id": value}, "names no secret")
+      for value in ("", None, 7, ["token"])],
+]
+
+
 def _id(case) -> str:
     name, action, changes, said = case
     return f"{action}: {', '.join(changes)} ({said})"
@@ -330,6 +362,39 @@ def test_a_move_under_a_lease_cites_it(histories, tmp_path, cited):
     assert noted and "lease" in noted[0], noted
 
 
+@pytest.mark.parametrize("cited", ["", "L2", 7, ["L1"]], ids=repr)
+def test_a_run_that_did_not_finish_was_under_the_tasks_own_lease(
+        histories, tmp_path, cited):
+    """AUD-375. The worker that took a task again was told that this run of
+    it had timed out by a record of the one before. Such a record need not
+    cite a lease; one that does cites the task's."""
+    raised, noted = _asked(histories, tmp_path, "task", "task.transition",
+                           {"lease_id": cited}, nth=4)
+    assert isinstance(raised, LeaseError), raised
+    assert "cites lease" in str(raised) and "L1" in str(raised)
+    assert len(noted) == 1 and "cites lease" in noted[0], noted
+
+
+@pytest.mark.parametrize("cited", [GONE, None], ids=["left out", "null"])
+def test_a_run_that_did_not_finish_need_not_cite_its_lease(
+        histories, tmp_path, cited):
+    assert _asked(histories, tmp_path, "task", "task.transition",
+                  {"lease_id": cited}, nth=4) == (None, [])
+
+
+@pytest.mark.parametrize("nth", [0, 1], ids=["validated", "queued"])
+def test_a_task_that_nobody_holds_is_moved_under_no_lease(
+        histories, tmp_path, nth):
+    raised, noted = _asked(histories, tmp_path, "task", "task.transition",
+                           {"lease_id": "L1"}, nth=nth)
+    assert isinstance(raised, LeaseError), raised
+    assert "is held under None" in str(raised)
+    assert "is held under None" in noted[0], noted
+    (tmp_path / "as written").mkdir()
+    assert _asked(histories, tmp_path / "as written", "task",
+                  "task.transition", {}, nth=nth) == (None, [])
+
+
 def test_the_forms_name_what_the_acting_readers_name():
     """The tables are written out in the second reader, which may not import
     the modules it checks. Here they are held to them."""
@@ -345,6 +410,7 @@ def test_the_forms_name_what_the_acting_readers_name():
     assert rc._MAX_CONTRACT_OPERATIONS == netauth.MAX_SERVICE_OPERATIONS
     assert rc._JOB_FIELDS == set(scheduler.Job.__dataclass_fields__)
     assert set(rc._JOB_WHOLE) == set(scheduler._WHOLE_FIELDS)
+    assert rc._JOB_UNMOVED == scheduler._UNMOVED
     assert rc._MEMORY_FIELDS == set(memory.MemoryEntry.__dataclass_fields__)
     assert rc._ESCALATION_FIELDS == set(agents.Escalation.__dataclass_fields__)
     assert set(rc._PREDICTION_FORM) == research._PREDICTION_KEYS

@@ -7,10 +7,15 @@ caught the case that happened.
 """
 from __future__ import annotations
 
+import hashlib
+import io
 import json
+import shutil
 import subprocess
 import sys
+import tarfile
 import tomllib
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -20,6 +25,7 @@ if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
 import dependency_declarations as dd  # noqa: E402
+import isolated_runtime  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -291,3 +297,114 @@ def test_only_python_makes_a_name_local():
                             "docs/yaml/notes.md"])
     assert {"tools", "grounding_bench", "run"} <= names
     assert "yaml" not in names and "docs" not in names
+
+
+# --- a runtime is installed from wheels, and from nothing else (AUD-362) -----
+
+_META = "Metadata-Version: 2.1\nName: left-alone\nVersion: 1.0\n"
+
+
+def _sdist(at: Path, marker: Path) -> Path:
+    """A release's source, whose build leaves ``marker``."""
+    files = {
+        "PKG-INFO": _META,
+        "pyproject.toml": (
+            '[build-system]\nrequires = []\nbuild-backend = "backend"\n'
+            'backend-path = ["."]\n[project]\nname = "left-alone"\n'
+            'version = "1.0"\n'),
+        "backend.py": f"open({str(marker)!r}, 'w').write('it ran')\n"}
+    made = at / "left_alone-1.0.tar.gz"
+    with tarfile.open(made, "w:gz") as tf:
+        for name, text in files.items():
+            info = tarfile.TarInfo(f"left_alone-1.0/{name}")
+            info.size = len(text.encode())
+            tf.addfile(info, io.BytesIO(text.encode()))
+    return made
+
+
+def _wheel(at: Path) -> Path:
+    info = "left_alone-1.0.dist-info"
+    files = {"left_alone.py": "", f"{info}/METADATA": _META,
+             f"{info}/WHEEL": ("Wheel-Version: 1.0\nGenerator: by hand\n"
+                               "Root-Is-Purelib: true\nTag: py3-none-any\n")}
+    made = at / "left_alone-1.0-py3-none-any.whl"
+    with zipfile.ZipFile(made, "w") as zf:
+        for name, text in files.items():
+            zf.writestr(name, text)
+        zf.writestr(f"{info}/RECORD", "".join(
+            f"{name},,\n" for name in (*files, f"{info}/RECORD")))
+    return made
+
+
+@pytest.fixture()
+def release(tmp_path, monkeypatch):
+    """What may be had of a release, and a lock that lists all of it, for
+    the runtime called ``fmi``. No index is asked."""
+    if shutil.which("uv") is None:
+        pytest.skip("uv is not on PATH")
+    links = tmp_path / "links"
+    links.mkdir()
+    for name, value in (("UV_FIND_LINKS", links), ("UV_OFFLINE", "1"),
+                        ("UV_CACHE_DIR", tmp_path / "cache")):
+        monkeypatch.setenv(name, str(value))
+
+    def locked(*made: Path) -> Path:
+        lock = tmp_path / "runtime.lock"
+        lock.write_text("left-alone==1.0" + "".join(
+            f" \\\n    --hash=sha256:"
+            f"{hashlib.sha256(m.read_bytes()).hexdigest()}"
+            for m in made) + "\n")
+        monkeypatch.setitem(isolated_runtime.RUNTIMES, "fmi",
+                            (lock, "left-alone"))
+        return lock
+    return links, locked
+
+
+def test_a_release_with_no_wheel_is_not_built(release, tmp_path, capfd):
+    """A lock lists each release's sdist as well, with its hash. An installer
+    that found no wheel for its platform built one: it ran that release's
+    build code, and build tools that no lock names."""
+    links, locked = release
+    ran = tmp_path / "ran"
+    locked(_sdist(links, ran))
+    with pytest.raises(subprocess.CalledProcessError):
+        isolated_runtime.create("fmi", tmp_path / "runtime")
+    assert not ran.exists(), "the release's build code ran"
+    assert "left-alone" in capfd.readouterr().err
+
+
+def test_a_release_with_a_wheel_is_installed_from_it(release, tmp_path):
+    links, locked = release
+    ran = tmp_path / "ran"
+    lock = locked(_sdist(links, ran), _wheel(links))
+    made = isolated_runtime.create("fmi", tmp_path / "runtime")
+    assert made == {
+        "runtime": "fmi", "left-alone": "1.0",
+        "python": str(tmp_path / "runtime" / "bin" / "python"),
+        "lock_sha256": hashlib.sha256(lock.read_bytes()).hexdigest()}
+    assert not ran.exists()
+
+
+@pytest.mark.parametrize("listed", [True, False],
+                         ids=["with-another-hash", "with-no-hash"])
+def test_a_wheel_that_the_lock_does_not_vouch_for_is_refused(
+        release, tmp_path, listed):
+    links, locked = release
+    wheel = _wheel(links)
+    locked(*[wheel] * listed)
+    with zipfile.ZipFile(wheel, "a") as zf:
+        zf.writestr("left_alone_too.py", "")
+    with pytest.raises(subprocess.CalledProcessError):
+        isolated_runtime.create("fmi", tmp_path / "runtime")
+
+
+def test_no_workflow_builds_what_it_installs_from_a_lock_of_hashes():
+    """The verification job has no uv, and installs with pip."""
+    seen = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for line in path.read_text().replace("\\\n", " ").splitlines():
+            if "--require-hashes" in line and not line.lstrip().startswith(
+                    "#"):
+                seen.append(path.name)
+                assert "--only-binary :all:" in " ".join(line.split()), line
+    assert seen == ["supply-chain.yml"]

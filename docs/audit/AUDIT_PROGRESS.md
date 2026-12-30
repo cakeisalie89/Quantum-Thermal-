@@ -16367,3 +16367,301 @@ package are the ones it had.
   Whoever has to be sure reads a report's exit status and its JSON.
 - container-verify stays red at the sixty-ninth pass's commit and at the
   seventy-fourth's until the owner runs it again.
+
+### Stage 5, eighty-sixth pass: what a step of the research loop says, what a tool leaves behind it, and what an auditor asks (AUD-352 to AUD-363, AUD-365 to AUD-378)
+
+Twenty-six that are new. Five came of reading again the modules around the
+second reader, and the research loop. Seven came of what the seventh pass had
+recorded for the owner without repairing it: a file that is judged under a
+name and opened under it again, and an install that may build what it
+installs. Five came of asking the auditor about histories that were forged,
+five of changing each field of each record of whole histories and putting that
+to every reader, two of what a tool may leave and where it is told to, and two
+of what the audit's own ledger had lost. What is said here of the code before
+was measured at 702d627.
+
+**Hosted CI.** All 44 check runs ended and passed at 702d627, the eighty-fifth
+pass's commit, by 18:38 UTC on 30 December. So Gate I is met there, and no job
+was run again. At 496dbe0, the eighty-fourth pass's commit, full-suite,
+dispatch-sensitivity and container-verify failed for one test that this audit
+had added there, which asked for the patch release of Python of the host that
+it was written on (AUD-364, fixed at 702d627). Shard 5 of the mutations failed
+with them, and mutation-matrices, which asks for every shard: the eight
+mutations of the file that holds that test were not run on a red baseline, and
+the shard's other 728 were killed. 35 of the 44 had passed by 20:49 UTC on 30
+December, and none was still running. Gate I is not met there, and no job was
+run again.
+
+**AUD-354, fixed (P1).** A step of the research loop told by a name what it
+had done. The loop names what step 3 observes `obs-<objective>-3`, and the
+model names its hypotheses. A hypothesis of that name took the place of the
+observation: the step found the name in use and said OBSERVED, and a verified
+result that refuted a hypothesis was never put to it. A hypothesis under any
+other name in use was "recorded already" in the same way. Names that begin so
+are the loop's now, and whether a record is a step's own is told by the
+proposal or the result that it cites. The ledger refuses a step that says what
+is not on record since the step before, and its second reader names one.
+
+**AUD-357, fixed (P1).** Every effect of a step is keyed by its proposal, so
+that nothing is done twice. After a restart the proposal was sealed again from
+the recorded answer, with the retrieval context of that moment. With other
+sources it was another proposal, and its model run was made a second time. The
+ingress takes one proposal for one answer now, and the loop acts on the one
+that was received. So does the second reader.
+
+**AUD-365, fixed (P1).** The auditor's command replays a history with the
+second reader, and says what it refuses. The second reader is three replays:
+of the records, of the tasks, and of every other ledger. The command asked the
+first two. In a history with an ALLOW that no rule gives, which the policy
+store and the third replay each refuse, it found nothing to report and exited
+0; and hosted CI runs it over the governed run's own history. It asks all
+three now.
+
+**AUD-372, fixed (P1).** An observation restates what a verified result's
+bundle says, and a hypothesis is supported or refuted on it. The second reader
+asked who had made the observation, of which result and by which run, and not
+whether its values are the bundle's. An observation of a million kelvin, where
+its bundle says 331, and the verdict that follows from it: the ledger refuses
+that history, and the second reader had nothing to say of it. The proof of the
+verdict, checked with that bundle at hand, held. So the auditor's replay and
+the consistency check, given the evidence, said nothing either. It reads the
+bundle and the report now, and works out again what each output may be said to
+be. A test changes each field of each record of a whole history by itself, and
+asks that wherever a ledger refuses the result the second reader has something
+to say. The check in a process of its own took a directory of evidence and
+used it for a proof alone; it uses it for the whole history now. And an
+admission that cites what the evidence does not hold is a finding for whoever
+gave the evidence, where it was in a list that nobody read.
+
+**AUD-378, fixed (P1).** A load from a checkpoint reads none of the records
+before it. It takes the word of a record in the log for the state that they
+lead to, and restores the snapshot which that record names. Whoever can append
+can write one. A snapshot that holds a record PROMOTED, which the history
+leaves PROPOSED, was restored from such a record and a file, by a recovery
+that called itself healthy. The checkpoint module says what makes that
+harmless: that anyone can replay the whole log, and find the disagreement.
+Nobody could. The store folded the record as a position, and the second reader
+held its form. Both hold the snapshot to the state that they have at that
+position now, where it is at hand and of this reducer, and the record stands
+directly after the position it is of. In 787 places of 235 recorded histories
+a true snapshot was taken by both, and 4,942 with one thing changed were
+refused by both. The load from a checkpoint still takes the record's word, as
+it always says that it does.
+
+**AUD-355, fixed (P2).** The end of an objective is recorded before the step
+that ended it. After a stop between the two the objective was no longer open,
+and the step was never recorded. The next controller records it, where the
+objective was given, since the proposal was received, the end that the
+proposal asks for.
+
+**AUD-356, fixed (P2).** Two controllers of two agents may work on one
+objective. The second took up the answer to the first one's question, found it
+no proposal of its own, and recorded the step as refused, while the first
+acted on it. It stops now and records nothing.
+
+**AUD-359, fixed (P2).** A run that writes what its contract does not name
+completes nothing. A tool that closed the directory it had written in was not
+held to that, where it is the same user as the supervisor and that is not
+root: the walk of its scope passed over a directory that it could not list,
+and so did the capture of what the run left. The task was verified. The
+inventory records what it cannot look into, before and after, and the run
+fails on it, by name.
+
+**AUD-360, fixed (P2).** A tool that gives the same bytes twice is verified by
+running it again. What the second run wrote was reported by the executor and
+asked of nobody, so a tool that knew itself run again wrote over the file
+under review and was verified. The second run is held to the contract as the
+first is. What an undo wrote is in its record.
+
+**AUD-363, fixed (P2).** What a tool prints goes to two files, which were
+opened again by their names once it had ended. A tool that closed their
+directory, confined or not, stopped the supervisor with Python's own error,
+and its task stayed EXECUTING. They are opened for reading before the tool
+starts. What is removed after a run is opened first, and no link is followed.
+
+**AUD-370, fixed (P2).** The directory of a run was removed by a function that
+calls itself for each level, and past a thousand levels raises what is no
+error of the system's, and so was not ignored. A confined tool that left such
+a tree in its own scratch stopped the supervisor in the same way. Each
+directory is moved up into the first before it is emptied now, and no depth is
+too much.
+
+**AUD-371, fixed (P2).** Whoever verifies a task has it read in a process of
+its own, and runs a tool again that promises the same bytes. Both checks are
+recorded before the verdict, and nothing put the verdict beside them. A task
+whose own verifier's check had refused it stood VERIFIED, and the second
+reader and the auditor's explanation were both content. The second reader
+names a verdict that no standing check of its maker bears out, a second run
+that was not compared with each output, and a completion whose outputs nobody
+captured as they were. The auditor names a verdict without the checks, and a
+second run without a grant. The gate asks for none of this, so what stands in
+a history is said, and stands.
+
+**AUD-366 and AUD-367, fixed (P2).** An explanation of a policy decision held
+it to a document that some publication holds, and to a rule by its name. It
+did not ask whether that document was in force at its place, or whether its
+rules give this answer, and so called seven forged decisions complete. Where
+the joins find nothing amiss, the second reader is asked now, and the sweep
+for gaps goes over each decision. And a record of a task that names no task,
+which no ledger folds, was read for whatever it was filed under; a task whose
+every record had lost its name was explained as complete. Such a record is a
+gap.
+
+**AUD-369, fixed (P2).** The adversarial campaign, the multi-agent study, the
+long run and the integrated demonstration each published that the second
+reader had found nothing, and had asked it one of its three replays. A
+promotion that a stranger had recorded broke no invariant of the campaign. One
+function asks all three, for each of them. What three of them had recorded
+stands: CI makes it again and compares. The long run's record, of a thousand
+decisions, was counted with the one replay and has not been made again.
+
+**AUD-352 and AUD-353, fixed (P2).** The reader in another process was handed
+the names of those who must sign, joined by commas, and a name may hold one:
+of `lab,b` an unsigned record was read without a word. It is handed a
+document. And the second reader counted a service's calls under its name and
+the task's joined by a slash, so that two pairs which join alike had one
+budget between them, and a faultless history was past it. It counts by the
+pair.
+
+**AUD-375, fixed (P2).** Both readers took a hand-out of a job that names no
+holder, and one that names no lease. The count of a lease's renewals was taken
+from where the hand-out began it: from -1000, the job was renewed forty times
+without a refusal, and sixteen is the most. And the record that a run timed
+out could cite the lease of the run before it, and ended the one that was
+going on. A hand-out names both now, and a lease that nobody has renewed, and
+a record that cites a lease cites the one that the task is held under.
+
+**AUD-376, fixed (P2).** The audit's ledger holds a note for what a review saw
+in a file and left. As soon as the file changed the note was gone: the tool
+wrote its own words in the place, and the next review cleared them.
+Thirty-nine were lost so, in the 117 versions of the ledger that were
+compared. Each was read against the code as it is. Twelve had been settled
+since, two were defects (AUD-377), and twenty-five still hold and are back. A
+note stands now until somebody says what became of it.
+
+**AUD-368, fixed (P3).** Four of the auditor's queries counted what names a
+thing for what happened to it. A grant that nobody had used was answered with
+the task it was issued for, and a run made under one with nothing; a grant for
+a tool was an execution of it; a policy and the history itself were tasks that
+somebody had touched; and a history in which each read was refused counted no
+refusal.
+
+**AUD-377, fixed (P3).** The two defects that those lost notes had named. The
+ledger of learned models, given a document without the field that links it to
+another, and the reader of an exported history, given one without a field,
+each ended in KeyError, past whoever handles the module's own refusal.
+
+**AUD-373, fixed (P3).** An output's path was kept as the task had written it,
+and the capture names a file as it lies. Of a directory given with a slash at
+its end the tool wrote its output, and the run was FAILED, for an output that
+"did not survive to the capture". The path is resolved to the one that the
+file lies at.
+
+**AUD-374, fixed (P3).** Each field of each record in 118 histories that the
+tests write was changed by itself and put to every reader. Three changes were
+refused by a ledger, and the second reader had nothing to say of them: a job
+enqueued with null for its attempts, to which its first hand-out adds one, so
+that the queue's replay ended in TypeError; a delegation of a grant for the
+tool null; and a job made more urgent for no reason. In five ledgers a list in
+the place of an id ended the load in TypeError as well, past whoever handles
+the ledger's own refusal. A message to nobody was delivered, and a reservation
+granted "no" was granted. A count is a whole number now, a tool, a reason and
+an id are text, and a reservation is granted or it is not, to both readers.
+None of it gave anybody an authority.
+
+**AUD-358, AUD-361 and AUD-362, fixed (P3).** A grant to read names what it
+covers as `<root>/<path>`. A root's own name could hold a slash, and a grant
+over directory `b` of root `a` covered the whole of a root named `a/b`; a root
+is named by one segment now. A file that a run left was judged under its name
+and opened under it again, twice for the store, so that a process that
+outlives its tool could put another there: it is opened once, beneath the root
+that its caller holds, and asked what it is by its descriptor. And two
+installs from a lock of hashes would build a release that has no wheel, and
+run build code that no lock pins: they take wheels alone.
+
+**Settled of what the seventh pass recorded for the owner.** Its notes on
+`_collect_outputs` and on `put_file` are AUD-361, the one on `_do_hypothesis`
+is part of AUD-354, and the one on the lock of sigstore is AUD-362.
+`write_paths` is gone from the executor, and `separate_verify` takes an answer
+for one only if it is an object whose `ok` is true. What it says of `uv.lock`
+stands: `connection-pool` 0.0.3 has no wheel, and is built from its pinned
+source with tools that are not pinned.
+
+**Before the tests.** The thirty-four test files that this pass changes were
+run, as it ends with them, on the code of the pass before it, on 30 December
+from 17:25 to 17:29 UTC, and the six that were changed after that again from
+21:05 to 21:07. Three of them had ended in errors at first, for a tree of
+1,500 levels that one test had left in the folder of all of them, and were run
+again. Where a test asks for the count of snapshots, which the code before
+does not keep, a stand-in gave it. Of the 3,168 tests 735 failed. 453 of them
+ask for a name or an argument that is new, 420 of these for the function with
+which the second reader reads a bundle now. The other 282 say what the code
+did. Each finding has some of them. A record whose count, tool or id is none
+was taken by one reader or by both, or ended a load in Python's own error
+(51). A snapshot that the history does not lead to was vouched for, or an
+anchor stood where it does not belong, and nobody said so (30). A verdict
+stood against what its own verifier had recorded, or an explanation did not
+say so (28). A count of calls was kept under two names joined, and most of
+these tests ask only how it is kept now (24). An observation of what no bundle
+says was taken (16), and so was a hand-out to nobody, or the lease of another
+run (16). A directory that a tool had closed was passed over (13). The rest
+are of nineteen findings, with ten or fewer each.
+
+Two test files changed for a reason of their own. Each put a lease on every
+request of a task, also where the task is held under none, which AUD-375
+refuses. They put one where the task has one, or is given one.
+
+**Mutations.** Of the specifications, 50 were run whole here, for this pass
+changes their entries or their tests, and of 29 others the 178 entries that
+mutate a function it changes: 2,355 mutations. Each was asked with the test
+that had killed it before, by itself: that test passes with a comment added to
+the file, and fails under the mutant. Those that it did not kill, most of them
+new, were asked with the whole suites. One of the mutants made its tool leave
+a tree so deep in the folder that pytest keeps that each later control failed
+there, so whatever had been asked after it was asked again. The 24 whose tests
+need a user other than root were asked as one. Nine lived. Six were given a
+test: that a tool is not refused for a place that nobody had made yet; that an
+output is found however its contract spells the place; that the second reader
+asks whose hypothesis a step reports; that an honest snapshot is not called
+false for a move made under a key; that an answer which another ingress
+received counts as received; and that the sweep names a task whose own records
+leave its name out. Two are of a call whose test another specification runs,
+and stand in that one now. The ninth is older: that an explanation says so
+when a decision hashes to another digest than it states. The second reader
+says that too since this pass (AUD-366), and the test took its word for the
+auditor's own. It asks for the auditor's own now, also beside another gap,
+where the second reader is not asked. Each of the mutations is killed.
+
+**The package was not built again.** What it states has not changed, and
+`tools/assurance_package.py --check` finds nothing to say of it on this tree.
+The standalone verifier is version 6, as before.
+
+**What is not established.**
+
+- Fifteen more defects are known, found while this pass was checked, and are
+  not in it. Two are P1: a stop between the record that withdraws a source and
+  those that move the notes resting on it leaves the notes current; and the
+  honest record of a verifier that did not finish has every later governed run
+  of its history refused. Their repairs are written and tested apart, and are
+  to follow.
+- Everything here was read by one reader. Nobody but the audit has read what
+  the audit wrote.
+- What a tool changes and changes back within its run is seen by nobody, and a
+  directory of another user that no tool of this one may enter is passed over.
+- The tests of a directory that a tool closed need two users, or one that is
+  not root. Here they run as root, with a tool that is `nobody`; on the hosted
+  runner as an ordinary user, with a tool that is the same one.
+- A history recorded before this pass may hold a step that says what is not
+  so. The second reader names it, and nothing repairs it.
+- If an agent never comes back, a step that it asked stays open.
+- Between a false record of a checkpoint and the next replay of the whole log,
+  a recovery that starts from it holds a false state, and says that it did not
+  read what came before. Of a snapshot that a reader was not given it says
+  nothing.
+- The runner's check of a task in a separate process is given no evidence.
+  What it calls clean is the records, and not what they cite.
+- The gate gives a verdict to whoever holds the verifier's role, whatever the
+  checks found. That is said by both of the later readers, and prevented by
+  neither.
+- The test that changes each field of a history changes one at a time, in one
+  history of 85 records. What two changes together would do it does not ask.

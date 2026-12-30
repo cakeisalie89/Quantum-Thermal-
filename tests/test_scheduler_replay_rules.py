@@ -417,6 +417,70 @@ def test_a_dispatch_record_with_an_end_the_writer_could_write_replays(
     assert sub.jobs["d"]["state"] == "DISPATCHED" and not sub.anomalies
 
 
+# ---- AUD-375: whose a hand-out is, and a lease that is new -----------------
+def _handed_out(log: EventLog, **changed) -> None:
+    """The record of a hand-out of job "h" as dispatch() writes it, but for
+    ``changed``; ``None`` leaves a field out."""
+    p = {"job_id": "h", "src": "READY", "dst": "DISPATCHED", "attempts": 1,
+         "lease_id": "L1", "lease_holder": "wes", "lease_renewals": 0,
+         "lease_expires_after_seq": len(log.read()) + 50,
+         "reason": "leased to wes", **changed}
+    log.append(actor="sched", action="scheduler.transition", target="h",
+               payload={k: v for k, v in p.items() if v is not None})
+
+
+@pytest.mark.parametrize("changed, words", [
+    ({"lease_holder": None}, "names no lease_holder"),
+    ({"lease_holder": ""}, "names no lease_holder"),
+    ({"lease_id": None}, "names no lease_id"),
+    ({"lease_id": ""}, "names no lease_id"),
+    ({"lease_id": "", "lease_holder": ""},
+     "names no lease_holder and no lease_id"),
+    ({"lease_renewals": -1}, "was renewed -1 times"),
+    ({"lease_renewals": -1000}, "was renewed -1000 times"),
+    ({"lease_renewals": 1}, "was renewed 1 times"),
+], ids=str)
+def test_a_hand_out_names_its_holder_and_a_new_lease(tmp_path, changed,
+                                                     words):
+    """One to nobody was folded by both readers. So was one whose lease had
+    been renewed -1000 times, and 16 is what bounds how often it may be."""
+    log, s = _world(tmp_path)
+    _ready(s, "h")
+    _handed_out(log, **changed)
+    with pytest.raises(JobTransitionError, match=re.escape(words)):
+        _fresh(log).load()
+    sub = _second(log)
+    assert sub.jobs["h"]["state"] == "READY"
+    assert len(sub.anomalies) == 1, sub.anomalies
+    assert "nobody has renewed a new lease" in sub.anomalies[0]
+
+
+@pytest.mark.parametrize("changed", [{}, {"lease_renewals": None}], ids=str)
+def test_a_hand_out_as_its_writer_writes_it_is_taken(tmp_path, changed):
+    """The control, and one that leaves the count out: the job's own, which
+    is none since it was queued."""
+    log, s = _world(tmp_path)
+    _ready(s, "h")
+    _handed_out(log, **changed)
+    job = _fresh(log).load().get("h")
+    assert (job.lease_holder, job.lease_id, job.lease_renewals) == (
+        "wes", "L1", 0)
+    sub = _second(log)
+    assert sub.jobs["h"]["state"] == "DISPATCHED" and not sub.anomalies
+
+
+@pytest.mark.parametrize("worker, lease_id", [("", "L1"), ("wes", "")])
+def test_the_queue_hands_nothing_out_to_nobody(tmp_path, worker, lease_id):
+    log, s = _world(tmp_path)
+    _ready(s, "h")
+    before = len(log.read())
+    with pytest.raises(JobTransitionError, match="is handed out and the"):
+        s.dispatch(job_id="h", worker=worker, lease_id=lease_id,
+                   lease_seqs=50)
+    assert len(log.read()) == before
+    assert _fresh(log).load().get("h").state is JobState.READY
+
+
 # ---- AUD-070: a priority as set_priority writes it ------------------------
 def _priority_record(log: EventLog, value) -> None:
     log.append(actor="sched", action="scheduler.priority", target="p",
@@ -458,6 +522,29 @@ def test_the_second_reader_refuses_an_enqueue_at_a_priority_out_of_range(
         _fresh(log).load()
     sub = _second(log)
     assert "forged" not in sub.jobs and sub.anomalies
+
+
+@pytest.mark.parametrize("reason", ["", None, 7, ["urgent"]],
+                         ids=["empty", "null", "a number", "a list"])
+def test_a_raise_that_says_no_why_is_refused_by_both_readers(tmp_path, reason):
+    """AUD-374. The second reader said nothing of a raise with no reason, and
+    the first took a number for one. To lower a job's urgency needs none."""
+    log, s = _world(tmp_path)
+    s.enqueue(job_id="p", work_digest=digest({"w": "p"}), submitter="owner",
+              priority=5)
+    for priority in (6, 4):
+        log.append(actor="sched", action="scheduler.priority", target="p",
+                   payload={"job_id": "p", "priority": priority,
+                            "role": "SCHEDULER", "reason": reason})
+        if priority == 6:
+            assert _fresh(log).load().get("p").priority == 6
+            assert not _second(log).anomalies
+    with pytest.raises(SchedulerError, match="with no reason"):
+        _fresh(log).load()
+    sub = _second(log)
+    assert sub.jobs["p"]["priority"] == 6
+    assert len(sub.anomalies) == 1, sub.anomalies
+    assert "is raised to priority 4 for the reason" in sub.anomalies[0]
 
 
 def test_a_raise_the_policy_allows_replays_in_both_readers(tmp_path):

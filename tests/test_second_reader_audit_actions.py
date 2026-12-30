@@ -467,6 +467,199 @@ def test_control_a_check_recorded_at_the_right_moment(governed):
     assert len(t.tasks[real["target"]]["checks"]) == 2
 
 
+# ---- what a completion and a verdict stand on (AUD-371) -----------------------
+
+def _told_again(governed, name, change):
+    """The history once more, with what ``change`` makes of each record of
+    its first task: given the record and a copy of what it says, it hands
+    back the records that stand there now, as ``(actor, action, payload)``;
+    where it hands back none, a record stands that says nothing of a task,
+    for what comes after cites where it is. A run that says something else
+    has another digest, and what cites it cites that."""
+    from agent_substrate.canonical import digest
+    dst = governed.parent / name
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.mkdir()
+    log, task, was = EventLog(dst / "log.jsonl"), None, {}
+    for e in EventLog(governed / "log.jsonl").read():
+        p = json.loads(json.dumps(e.payload))
+        if e.action == "task.create" and task is None:
+            task = p["task_id"]
+        told = [(e.actor, e.action, p)] if p.get("task_id") != task \
+            else change(e, p) or [("somebody", "agent.message", {})]
+        for actor, action, q in told:
+            if action == "task.execution":
+                now = digest({k: v for k, v in q.items()
+                              if k not in ("task_id", "result_digest")})
+                was[q["result_digest"]], q["result_digest"] = now, now
+            elif q.get("result_digest") in was:
+                q["result_digest"] = was[q["result_digest"]]
+            log.append(actor=actor, action=action, target=e.target, payload=q)
+    return log, task
+
+
+SEPARATE, AGAIN = "task.separate_verification", "task.reexecution"
+
+
+def _as(action, over=None, *, actor=None, before=()):
+    """A change of the records of one action: each says ``over`` as well, is
+    by ``actor``, and comes after ``before``. With no ``over``, none is."""
+    def change(e, p):
+        if e.action != action:
+            return [(e.actor, e.action, p)]
+        first = [(who, action, {**p, **says}) for who, says in before]
+        return first if over is None else [
+            *first, (actor or e.actor, action, {**p, **over})]
+    return change
+
+
+def _both(*changes):
+    def change(e, p):
+        out = [(e.actor, e.action, p)]
+        for one in changes:
+            out = [new for actor, action, q in out for new in one(
+                type("Rec", (), {"actor": actor, "action": action,
+                                 "target": e.target})(), q)]
+        return out
+    return change
+
+
+REFUSED = {"ok": False, "findings": ["seq 3: something"]}
+OTHER = "another-verifier"
+
+
+@pytest.mark.parametrize("change, lacks", [
+    (_as(SEPARATE, REFUSED), [SEPARATE]),
+    (_as(SEPARATE, REFUSED, before=[("stage10-verifier", {})]), [SEPARATE]),
+    (_as(SEPARATE), [SEPARATE]),
+    (_as(AGAIN), [AGAIN]),
+    (_as(SEPARATE, {}, actor=OTHER), [SEPARATE]),
+    (_both(_as(SEPARATE, {}, actor=OTHER), _as(AGAIN, {}, actor=OTHER)),
+     [AGAIN, SEPARATE]),
+], ids=["that-refused-it", "that-refused-it-at-last", "never-made",
+        "never-run-again", "by-another", "both-by-another"])
+def test_a_verdict_stands_on_its_own_maker_s_checks(governed, change, lacks):
+    """A task whose own check in a separate process had refused it stood
+    VERIFIED, and neither reader said a word of it. It stands there still:
+    the gate reads none of this, and the finding is that it did not hold."""
+    log, task = _told_again(governed, "verdict", change)
+    t = rc.reconstruct_tasks(log)
+    (said,) = t.anomalies
+    assert "is VERIFIED by 'stage10-verifier'" in said and str(lacks) in said
+    assert t.tasks[task]["state"] == "VERIFIED" and t.unauthorized == []
+
+
+@pytest.mark.parametrize("change", [
+    _as(SEPARATE, {}, before=[(OTHER, REFUSED)]),
+    _as(SEPARATE, {}, before=[("stage10-verifier", REFUSED)]),
+    _both(_as("task.execution", {"determinism": "NONDETERMINISTIC"}),
+          _as(AGAIN)),
+    _both(_as(SEPARATE), _as(AGAIN)),
+], ids=["after-one-who-stopped", "asked-again", "of-a-tool-that-promises-less",
+        "with-no-check-recorded"])
+def test_control_a_verdict_that_its_checks_bear_out(governed, change):
+    """What stood in the way may be gone when it is asked again, and another
+    may finish what a verifier that stopped began. A verdict with no check at
+    all recorded is no contradiction: the auditor names what is not there."""
+    log, task = _told_again(governed, "verdict-control", change)
+    t = rc.reconstruct_tasks(log)
+    assert t.anomalies == [] and t.tasks[task]["state"] == "VERIFIED"
+
+
+def _output(p) -> str:
+    """Where the run left the first of its outputs."""
+    return sorted(p["artifacts"])[0]
+
+
+@pytest.mark.parametrize("change", [
+    lambda p: p["artifacts"].pop(_output(p)),
+    lambda p: p["artifacts"].update({_output(p): DIGEST}),
+], ids=["not-at-all", "as-something-else"])
+def test_what_a_completed_run_left_was_captured(governed, change):
+    """The runner fails a run whose outputs it does not hold as they were."""
+    where = []
+
+    def lose(e, p):
+        if e.action == "task.evidence":
+            where.append(_output(p))
+            change(p)
+        return [(e.actor, e.action, p)]
+    log, task = _told_again(governed, "uncaptured", lose)
+    t = rc.reconstruct_tasks(log)
+    (said,) = t.anomalies
+    assert "not captured as it was" in said and str(where) in said
+    assert t.tasks[task]["state"] == "VERIFIED"
+
+
+def test_a_completed_run_wrote_what_its_contract_names(governed):
+    log, _task = _told_again(governed, "strays", _as("task.execution", {
+        "undeclared_writes": ["verification/stage10/left.txt: created"]}))
+    (said,) = rc.reconstruct_tasks(log).anomalies
+    assert "which its contract does not name" in said and "left.txt" in said
+
+
+@pytest.mark.parametrize("compared", [
+    ["identity.json", "one-more.json"], ["another.json"],
+    ["elsewhere/identity.json"], ["dentity.json"],
+], ids=["more", "another", "elsewhere", "part-of-a-name"])
+def test_a_second_run_is_compared_with_what_the_first_left(governed,
+                                                           compared):
+    log, _task = _told_again(governed, "compared", _as(AGAIN, {
+        "compared": compared}))
+    first, then = rc.reconstruct_tasks(log).anomalies
+    assert "what was not compared was not reproduced" in first
+    # and it stands for nothing at the verdict
+    assert str([AGAIN]) in then
+
+
+@pytest.mark.parametrize("compared, all_of_them", [
+    (["a.json", "b/a.json"], True), (["b/a.json", "a.json"], True),
+    (["a.json"], False), (["b/a.json"], False),
+    (["a.json", "a.json"], False), (["a.json", "b/a.json", "c"], False),
+    (["run/a.json", "run/b/a.json"], True),
+    (["out/run/a.json", "out/run/b/a.json"], True),
+    (["elsewhere/a.json", "elsewhere/b/a.json"], False),
+])
+def test_a_second_run_is_compared_with_each_that_the_first_left(
+        compared, all_of_them):
+    """One output that is not compared is one that was not reproduced, and
+    two of one name are two (AUD-325)."""
+    assert rc._each_of(compared, {
+        "out/run/a.json": DIGEST, "out/run/b/a.json": DIGEST}) is all_of_them
+
+
+def test_an_attempt_is_not_held_to_the_run_of_the_one_before(governed):
+    """Replayed without the gate: an attempt whose run nobody recorded left
+    nothing, by any record, and promised nothing."""
+    def twice(e, p):
+        if e.action != "task.execution":
+            return [(e.actor, e.action, p)] if e.action != AGAIN else []
+        p["undeclared_writes"] = ["left.txt: created"]
+        p["output_digests"]["more"] = DIGEST
+        return [(e.actor, e.action, p), *(
+            (e.actor, "task.transition", {"task_id": p["task_id"], "src": src,
+                                          "dst": dst, "role": "SYSTEM"})
+            for src, dst in (("EXECUTING", "QUEUED"), ("QUEUED", "LEASED"),
+                             ("LEASED", "EXECUTING")))]
+    log, task = _told_again(governed, "twice", twice)
+    t = rc.reconstruct_tasks(log, reauthorize=False)
+    assert t.anomalies == [] and t.tasks[task]["state"] == "VERIFIED"
+
+
+@pytest.mark.parametrize("record, at", [
+    ({"output_digests": {"a": DIGEST}, "output_paths": {"a": "out/a.json"}},
+     {"out/a.json": DIGEST}),
+    ({"output_digests": {"out/a.json": DIGEST}}, {"out/a.json": DIGEST}),
+    ({"output_digests": {"out/a.json": DIGEST}, "output_paths": {}},
+     {"out/a.json": DIGEST}),
+    ({"output_digests": {}}, {}), ({"output_digests": [DIGEST]}, {}),
+    ({}, {}),
+])
+def test_where_a_run_left_what_it_left(record, at):
+    assert rc._outputs_of(record) == at
+
+
 # ---- the registry -------------------------------------------------------------
 
 def test_every_durable_action_is_registered():

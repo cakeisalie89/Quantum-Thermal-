@@ -258,6 +258,13 @@
    "find": "* ``ood``        -- whether an input is one the model has any business\n",
    "replace": "  ``ood``        -- whether an input is one the model has any business\n",
    "rationale": "AUD-143. the package's list of what is here leaves out a module it holds"
+  },
+  {
+   "name": "NU39_a_link_with_no_field_ends_in_pythons_own_error",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "                except KeyError as exc:\n                    # this ledger's refusal, and not Python's (AUD-377)\n                    raise LedgerError(\n",
+   "replace": "                except KeyError as exc:\n                    raise\n                    raise LedgerError(\n",
+   "rationale": "AUD-377: a document without the field that its link reads ends in KeyError, past whoever handles the ledger's refusal"
   }
  ]
 }

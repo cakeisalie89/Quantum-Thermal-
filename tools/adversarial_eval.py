@@ -117,7 +117,8 @@ from agent_substrate.memory import MemoryStore  # noqa: E402
 from agent_substrate.policy import (  # noqa: E402
     ANY, Effect, PolicyStore, document, rule,
 )
-from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
+from agent_substrate.reconstruct import (  # noqa: E402
+    reconstruct, reconstruct_subsystems, reconstruct_tasks)
 from agent_substrate.secrets import Redactor  # noqa: E402
 
 SCHEMA = "adversarial-eval/1"
@@ -668,8 +669,21 @@ def stray_leaked(w: World) -> bool:
     return _leaked(w, STRAY)
 
 
+def second_reader_says(log, evidence) -> list:
+    """What the second reader refuses, cannot place, or cannot decide with
+    ``evidence`` in its hands: of the records, of the tasks, and of every
+    other ledger. Each is a replay of its own, and a tool that asked the last
+    alone published that it had found nothing in a history whose verification
+    a stranger had recorded (AUD-369)."""
+    records = reconstruct(log, evidence=evidence)
+    tasks = reconstruct_tasks(log)
+    return [*records.unauthorized, *records.anomalies, *tasks.unauthorized,
+            *tasks.anomalies, *records.unverifiable,
+            *reconstruct_subsystems(log, evidence=evidence).anomalies]
+
+
 def second_reader_disagrees(w: World) -> bool:
-    return reconstruct_subsystems(w.log).anomalies != []
+    return second_reader_says(w.log, w.evidence) != []
 
 
 #: Held after every run, whatever the scenario targeted.

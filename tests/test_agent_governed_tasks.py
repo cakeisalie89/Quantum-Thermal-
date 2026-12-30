@@ -278,6 +278,18 @@ def test_a_run_may_not_put_its_outputs_outside_its_scope(gov, tmp_path,
     assert not (ROOT / out_dir).exists()
 
 
+@pytest.mark.parametrize("written", ["{}/", "./{}", "{}/."])
+def test_a_directory_written_another_way_is_the_same_directory(gov, written):
+    """AUD-373. The tool had done its work. The capture found its output by
+    another spelling of its name, and the run was FAILED: "it did not survive
+    to the capture"."""
+    run = _run(gov, inputs=_inputs(gov, out_dir=written.format(gov.out_rel)))
+    assert run.state is TaskState.VERIFIED, run.reason
+    from agent_substrate.reconstruct import reconstruct_tasks
+    replay = reconstruct_tasks(gov.log)
+    assert replay.anomalies == [] and replay.unauthorized == []
+
+
 def test_a_submission_admitted_elsewhere_is_asked_again(gov, unmade,
                                                         monkeypatch):
     """A task taken up from the log was admitted by whoever admitted it, and

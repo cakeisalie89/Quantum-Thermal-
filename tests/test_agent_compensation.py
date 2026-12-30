@@ -18,6 +18,8 @@ cites it.
 """
 from __future__ import annotations
 
+import errno
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -36,6 +38,7 @@ from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
     ACT_COMPENSATION, GovernedTasks,
 )
+from agent_substrate.safeio import PathRefused  # noqa: E402
 from agent_substrate.tasks import TaskState  # noqa: E402
 from agent_substrate.tools import (  # noqa: E402
     Determinism, Field_, OutputFile, Registry, SideEffect, ToolError, ToolSpec,
@@ -677,10 +680,105 @@ def test_what_cannot_be_captured_fails_the_run(gov, monkeypatch, left, said):
 
     assert run.state is TaskState.FAILED, run.reason
     assert said in run.reason
-    assert ("is a symlink" in run.reason) is left.endswith("before")
+    assert ("is a symbolic link" in run.reason) is left.endswith("before")
     assert run.artifacts == {}
     assert gov.projection().get(run.task_id).state is TaskState.FAILED
     assert gov.scheduler.get(run.job_id).state.value == "FAILED"
+
+
+def test_a_directory_that_nobody_can_list_fails_the_run(gov, monkeypatch):
+    """AUD-359. What a tool wrote in a directory that it then closed was in
+    no inventory and in no capture, and the run was VERIFIED. Root lists such
+    a directory all the same, so it is refused here to whoever asks."""
+    shut = ROOT / gov.out_rel / "shut"
+    _reg, patched = _scoped_tool(gov, also=(
+        f"import os; os.mkdir({str(shut)!r}); "
+        f"open({str(shut / 'left')!r}, 'w').write('extra')"))
+    real = os.scandir
+
+    def refused(path="."):
+        if str(path) == str(shut):               # not a descriptor's number
+            raise PermissionError(errno.EACCES, "Permission denied", str(shut))
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", refused)
+    monkeypatch.setattr(type(gov.executor), "run", patched)
+
+    run = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov))
+
+    assert (shut / "left").exists(), "the tool did not write"
+    assert run.state is TaskState.FAILED, run.reason
+    assert "cannot be captured: " in run.reason
+    assert "Permission denied" in run.reason and "shut" in run.reason
+    (rec,) = [e.payload for e in gov.log.read() if e.action == "task.execution"]
+    assert rec["undeclared_writes"] == [
+        f"{gov.out_rel}/shut: cannot be looked into, so what was written "
+        "there is not known"]
+
+
+@pytest.mark.parametrize("refusal", [
+    PermissionError(errno.EACCES, "Permission denied"),
+    PathRefused("'left': is not readable by this process")],
+    ids=["by-the-kernel", "by-the-reader"])
+def test_a_file_that_nobody_can_read_fails_the_run(gov, monkeypatch, refusal):
+    """It raised out of the run, whose supervisor stopped with the task
+    EXECUTING."""
+    _scoped_tool(gov)
+
+    def put_file(path, **_kw):
+        raise refusal
+
+    monkeypatch.setattr(gov.evidence, "put_file", put_file)
+
+    run = gov.run(tool_id="stage10.emit_artifact", inputs=_inputs(gov))
+
+    assert run.state is TaskState.FAILED and run.artifacts == {}
+    assert run.reason == ("what the tool left behind cannot be captured: "
+                          f"{refusal}")
+    assert gov.projection().get(run.task_id).state is TaskState.FAILED
+
+
+def test_what_is_captured_is_every_file_and_every_link_to_one(tmp_path):
+    """In every directory, in order. A link to a directory stands for no
+    file, and is not entered; one that leads nowhere is not passed over."""
+    from agent_substrate.governed_tasks import _files_beneath
+    (tmp_path / "b" / "c").mkdir(parents=True)
+    for at in ("z", "b/a", "b/c/d"):
+        (tmp_path / at).write_text(at)
+    (tmp_path / "led").symlink_to("b")
+    (tmp_path / "file").symlink_to("z")
+    (tmp_path / "nowhere").symlink_to("gone")
+    os.mkfifo(tmp_path / "pipe")
+    assert [p.relative_to(tmp_path).as_posix()
+            for p in _files_beneath(tmp_path)] == [
+        "b/a", "b/c/d", "file", "nowhere", "z"]
+
+
+def test_what_an_undo_wrote_is_in_its_record(gov, monkeypatch):
+    """AUD-360. It was asked of the run that is undone, and of the undo it
+    was found and thrown away."""
+    run = _timed_out_run(gov, monkeypatch)
+    who = _human(gov)
+    gov.agents.answer(escalation_id=run.escalation_id, answered_by=who,
+                      answer="COMPENSATE", reason="the record was published")
+    left = ROOT / gov.out_rel / "undone.txt"
+    real_run = type(gov.executor).run
+
+    def _leaves(self, **kw):
+        kw["argv"] = [sys.executable, "-c",
+                      f"open({str(left)!r}, 'w').write('extra')"]
+        return real_run(self, **kw)
+
+    monkeypatch.setattr(type(gov.executor), "run", _leaves)
+    out = gov.compensate(task_id=run.task_id, escalation_id=run.escalation_id)
+
+    said = [f"{gov.out_rel}/undone.txt: created"]
+    assert out["outcome"] == "COMPLETED" and out["undeclared_writes"] == said
+    (rec,) = [e.payload for e in gov.log.read()
+              if e.action == ACT_COMPENSATION]
+    assert rec["undeclared_writes"] == said
+    (read,) = _second_reader(gov.log).compensations[run.task_id]
+    assert read["undeclared_writes"] == said
 
 
 def test_a_file_that_was_already_there_is_not_a_write(gov):

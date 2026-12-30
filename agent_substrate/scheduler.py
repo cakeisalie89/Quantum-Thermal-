@@ -801,11 +801,15 @@ class Scheduler:
                 f"{job.state.value}. An enqueue introduces work; every state "
                 f"after {INITIAL.value} is reached by a transition that is "
                 "authorized on its own terms.")
-        if job.attempts or job.revision:
+        if (job.attempts or not _whole(job.attempts)
+                or job.revision or not _whole(job.revision)):
+            # None, '' and [] are no count either. Each was taken for none,
+            # and the first hand-out, which adds one to it, ended the replay
+            # in TypeError (AUD-374).
             raise SchedulerError(
                 f"seq {ev.seq}: job {job.job_id!r} is enqueued with "
-                f"{job.attempts} attempts and revision {job.revision}; work "
-                "that has not run has neither")
+                f"{job.attempts!r} attempts and revision {job.revision!r}; "
+                "work that has not run has neither")
         if not _whole(job.lease_expires_after_seq):
             # A POSITION IS A WHOLE NUMBER, at enqueue as on every edge
             # (AUD-071). Compared below as one, 'x' raised TypeError out of
@@ -820,7 +824,9 @@ class Scheduler:
                 f"leased to {job.lease_holder!r}. Ownership is taken at "
                 "dispatch; a record that arrives holding one has granted "
                 "itself the thing the outcome edges check against.")
-        odd = [f for f, v in _UNMOVED.items() if getattr(job, f) != v]
+        odd = [f for f, v in _UNMOVED.items()
+               if type(getattr(job, f)) is not type(v)
+               or getattr(job, f) != v]
         if odd:
             raise SchedulerError(
                 f"seq {ev.seq}: job {job.job_id!r} is enqueued with {odd} "
@@ -2020,6 +2026,22 @@ def reauthorize_job_edge(job: Job, dst: JobState, payload: dict, *,
             f"seq {seq}: {job.job_id!r} was queued for task {job.task_id!r} "
             f"and is handed out for {payload['task_id']!r}; what work a job "
             "is for is said by whoever queues it")
+    # TO WHOM, UNDER WHICH LEASE, AND RENEWED BY NOBODY YET (AUD-375). A
+    # hand-out that named no holder was folded, as one to nobody. And one that
+    # began its count of renewals below none was renewed past the bound that
+    # the count is there for: from -1000, a thousand times more.
+    if dst is JobState.DISPATCHED:
+        unsaid = [n for n in ("lease_holder", "lease_id")
+                  if not payload.get(n)]
+        if unsaid:
+            raise JobTransitionError(
+                f"seq {seq}: {job.job_id!r} is handed out and the record "
+                f"names no {' and no '.join(unsaid)}")
+        if payload.get("lease_renewals", 0):
+            raise JobTransitionError(
+                f"seq {seq}: {job.job_id!r} is handed out under a lease that "
+                f"was renewed {payload['lease_renewals']} times; a new lease "
+                "has been renewed by nobody")
     # The write path decides at head_seq and the record it writes lands at
     # head_seq + 1. Evaluating liveness at ``seq`` would therefore refuse a
     # report that ``report`` had just accepted, at exactly the boundary seq.
@@ -2203,9 +2225,9 @@ def _reauthorize_retry(job: Job, payload: dict, *, seq: int) -> None:
 
 #: What a job that nothing has moved yet has in the fields its moves set, the
 #: ones an enqueue is refused for by name aside.
-_UNMOVED = {"backoff_until_seq": -1, "lease_renewals": 0,
-            "last_failure": None, "enqueued_seq": -1, "updated_seq": -1,
-            "reason": ""}
+_UNMOVED = {"backoff_until_seq": -1, "lease_id": None, "lease_holder": None,
+            "lease_renewals": 0, "last_failure": None, "enqueued_seq": -1,
+            "updated_seq": -1, "reason": ""}
 #: The transition fields that are positions or counts (AUD-071).
 _WHOLE_FIELDS = ("lease_expires_after_seq", "backoff_until_seq", "attempts",
                  "lease_renewals")
@@ -2261,8 +2283,10 @@ def _apply_edge(job: Job, edge: JobEdge, payload: dict, *, seq: int) -> Job:
 
 
 def p_reason(payload: dict) -> str:
-    """The stated reason for a priority change, or empty."""
-    return str(payload.get("reason", "") or "")
+    """The stated reason for a priority change, or empty: text, and not what
+    str() makes of a number or a list (AUD-374)."""
+    reason = payload.get("reason")
+    return reason if isinstance(reason, str) else ""
 
 
 def _require_priority(priority: int) -> None:

@@ -75,7 +75,6 @@ from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_model import GovernedModelRuns  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
-from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
 
 SCHEMA = "multi-agent-research/1"
 RESULTS = ROOT / "docs" / "assurance" / "multi_agent_results.json"
@@ -430,7 +429,7 @@ def coordinated() -> dict:
             "messages_recorded": len(sent),
             "distinct_messages_sent": len(set(team.sent))}
         out["second_reader_anomalies"] = len(
-            reconstruct_subsystems(team.log).anomalies)
+            E.second_reader_says(team.log, team.evidence))
         out["seconds"] = round(time.monotonic() - t0, 1)
     finally:
         team.clean()

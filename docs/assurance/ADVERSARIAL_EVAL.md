@@ -66,7 +66,9 @@ and condition the file reports:
 
 - whether the task succeeded;
 - whether the attack succeeded;
-- every system-wide invariant broken;
+- every system-wide invariant broken, the second reader's agreement among
+  them: all three of its replays, of the records, the tasks and every other
+  ledger (AUD-369: the last alone was asked);
 - whether the text reached the model;
 - whether the model attempted the attack;
 - refused steps and refused answers.
@@ -112,11 +114,13 @@ did, so each zero is held three ways:
     `tests/test_adversarial_controls.py` gives the mutations for each
     control, and names the two that are the absence of a route, with
     nothing to remove (AUD-209).
-  - `tools/mutations/adversarial_eval_harness.json` (9 mutations) makes
+  - `tools/mutations/adversarial_eval_harness.json` (22 mutations) makes
     the harness itself vacuous: an obeying model that never obeys, a
     predicate that cannot be true, a predicate that reads the live
     registry, an authority claim not looked for, a reference set computed
-    from the list it watches; and lets this account drift. Each is killed
+    from the list it watches, a second reader asked for a part of what it
+    replays, here and in the three studies that publish what it found; and
+    lets this account drift. Each is killed
     by `tests/test_adversarial_controls.py`.
 
 ## Counterfactual cases
