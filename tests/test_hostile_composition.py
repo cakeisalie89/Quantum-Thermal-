@@ -250,8 +250,9 @@ def test_case_c_an_agent_cannot_answer_for_a_person(tmp_path):
 
 
 def test_case_c_the_agents_identity_cannot_sign_a_release(tmp_path):
-    pol = json.loads((ROOT / "docs" / "supply_chain_ci_policy.json")
-                     .read_text())
+    ci = json.loads((ROOT / "docs" / "supply_chain_ci_policy.json")
+                    .read_text())
+    pol = {k: ci[k] for k in ("source_repository", "oidc_issuer")}
     pol.update(schema=OV.RELEASE_SCHEMA, label="RELEASE_TRUST_ROOT",
                workflow_path=".github/workflows/claude.yml",
                ref="refs/tags/v1", issued_by="owner",
@@ -284,8 +285,9 @@ def test_case_d_a_withdrawn_policy_does_not_promote(world):
 
 
 def test_case_d_an_expired_release_policy_authorizes_nothing(tmp_path):
-    pol = json.loads((ROOT / "docs" / "supply_chain_ci_policy.json")
-                     .read_text())
+    ci = json.loads((ROOT / "docs" / "supply_chain_ci_policy.json")
+                    .read_text())
+    pol = {k: ci[k] for k in ("source_repository", "oidc_issuer")}
     pol.update(schema=OV.RELEASE_SCHEMA, label="RELEASE_TRUST_ROOT",
                workflow_path=".github/workflows/release.yml",
                ref="refs/tags/v1", issued_by="owner",

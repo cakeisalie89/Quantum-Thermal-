@@ -92,8 +92,8 @@
   {
    "name": "EO13_a_citation_of_what_is_not_a_bundle_is_intact",
    "path": "agent_substrate/claim_check.py",
-   "find": "        elif (bundle := json_object(evidence.get(dg))) is None:\n",
-   "replace": "        elif (bundle := json_object(evidence.get(dg))) is None and False:\n",
+   "find": "    if bundle is None:\n        # a citation, not a crash",
+   "replace": "    if False:\n        # a citation, not a crash",
    "rationale": "a citation of bytes that are not a bundle is reported intact"
   }
  ]

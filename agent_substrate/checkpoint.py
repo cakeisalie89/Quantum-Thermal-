@@ -417,11 +417,13 @@ DEFAULT_KEEP = 8
 
 
 class CheckpointStore:
-    """Durable checkpoints, newest wins, nothing overwritten.
+    """Durable checkpoints: one for each position, and the newest wins.
 
     One file per checkpoint, named by seq, so an older one is still there to
     fall back to when the newest turns out to describe a log nobody has any
-    more. Writes are atomic; a crash leaves the previous newest in place.
+    more. One written where there is one already takes its place, which is how
+    a damaged one is made good; it overwrites no other. Writes are atomic; a
+    crash leaves the previous newest in place.
     """
 
     def __init__(self, root: Path | str):
@@ -531,7 +533,7 @@ class CheckpointStore:
         checkpoint is not necessarily a usable one. A checkpoint can parse
         and still describe a log this store no longer has -- that is what
         :meth:`latest_usable` walks backwards for, and it is the case the
-        whole "nothing is overwritten" design exists to survive.
+        whole design of a file for each position exists to survive.
 
         So keeping the newest N by NUMBER can delete the only checkpoint
         recovery could actually start from, while carefully preserving

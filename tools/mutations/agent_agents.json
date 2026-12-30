@@ -142,8 +142,8 @@
     {
       "name": "A20_message_bodies_carried_inline",
       "path": "agent_substrate/agents.py",
-      "find": "        if not is_digest(body_digest):\n            raise MessageError(",
-      "replace": "        if False:\n            raise MessageError(",
+      "find": "    if not is_digest(msg.body_digest):\n        return (",
+      "replace": "    if False:\n        return (",
       "rationale": "the bus becomes a second copy of everything anyone ever said"
     },
     {
@@ -537,6 +537,34 @@
       "find": "        gone = _sub_gone(out, ev.actor)\n        if gone:\n            _note(out, ev, f\"escalation {eid!r} is withdrawn, and {gone}\")\n            return\n",
       "replace": "        gone = \"\"\n        if gone:\n            _note(out, ev, f\"escalation {eid!r} is withdrawn, and {gone}\")\n            return\n",
       "rationale": "AUD-268. the second reader closes a question on the word of a party that has left"
+    },
+    {
+      "name": "A78_a_message_send_would_refuse_is_folded",
+      "path": "agent_substrate/agents.py",
+      "find": "            if refused is not None:\n                raise MessageError(f\"seq {ev.seq}: message \"",
+      "replace": "            if False:\n                raise MessageError(f\"seq {ev.seq}: message \"",
+      "rationale": "AUD-269. a message appended past send(), with its body in the open, is delivered"
+    },
+    {
+      "name": "A79_a_reply_to_nothing_is_held",
+      "path": "agent_substrate/agents.py",
+      "find": "    if msg.in_reply_to is not None and msg.in_reply_to not in sent:",
+      "replace": "    if False:",
+      "rationale": "AUD-269. a reply answers a message that nobody sent"
+    },
+    {
+      "name": "A80_a_subject_of_any_length_is_held",
+      "path": "agent_substrate/agents.py",
+      "find": "    if len(msg.subject) > MAX_MESSAGE_SUBJECT:",
+      "replace": "    if False:",
+      "rationale": "AUD-269. a body is carried in the subject line"
+    },
+    {
+      "name": "A81_another_agents_run_is_given_the_message",
+      "path": "agent_substrate/agents.py",
+      "find": "            elif ident.agent_id != agent_id:",
+      "replace": "            elif False:",
+      "rationale": "AUD-270. any instance is given the messages of an agent it is no run of"
     }
   ]
 }

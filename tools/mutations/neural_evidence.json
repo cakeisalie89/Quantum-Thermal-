@@ -88,6 +88,27 @@
       "find": "                  if k != \"claim_status\" and fresh.get(k) != committed.get(k))\n",
       "replace": "                  if False)\n",
       "rationale": "AUD-142. no field of a committed manifest is compared, in verify or in rederive"
+    },
+    {
+      "name": "NE13_a_checkpoint_is_not_evaluated_again",
+      "path": "tools/neural.py",
+      "find": "    need(not moved, \"the evaluation report is not what its checkpoint gives, \"",
+      "replace": "    need(True, \"the evaluation report is not what its checkpoint gives, \"",
+      "rationale": "AUD-328. the errors that the status prints are held to no run"
+    },
+    {
+      "name": "NE14_a_number_is_near_enough_to_any",
+      "path": "tools/neural.py",
+      "find": "        return [] if math.isclose(stated, fresh, **AS_EVALUATED) else [at]",
+      "replace": "        return []",
+      "rationale": "AUD-328. an evaluation's numbers are read and compared with nothing"
+    },
+    {
+      "name": "NE15_a_field_that_is_missing_is_not_missed",
+      "path": "tools/neural.py",
+      "find": "                for p in ([f\"{at}/{k}\"] if k not in stated or k not in fresh\n                          else",
+      "replace": "                for p in ([] if k not in stated or k not in fresh\n                          else",
+      "rationale": "AUD-328. a report from which a field was taken is what its run gives"
     }
   ]
 }

@@ -430,9 +430,9 @@
     {
       "name": "R61_an_unreadable_expiry_is_treated_as_live",
       "path": "agent_substrate/reconstruct.py",
-      "find": "        if not isinstance(end, int):",
-      "replace": "        if False:",
-      "rationale": "an expiry nothing can order against a sequence number is silently treated as live rather than reported"
+      "find": "                    for k in (\"granted_seq\", \"expires_after_seq\")):",
+      "replace": "                    for k in (\"granted_seq\",)):",
+      "rationale": "a lease whose expiry nothing can order against a sequence number is read as a lease, and the comparison ends the read instead of a report"
     },
     {
       "name": "R62_task_separation_of_duties_is_optional",
@@ -690,22 +690,22 @@
     {
       "name": "R98_the_replay_ignores_the_foundations_of_a_canonical_record",
       "path": "agent_substrate/reconstruct.py",
-      "find": "            ok = all(sound(dep, seen | {rid})\n                     for dep in rec.get(\"depends_on\") or ())",
-      "replace": "            ok = True",
+      "find": "                    verdict[rid] = all(\n                        verdict.get(dep, False) for dep in\n                        self.records[rid].get(\"depends_on\") or ())\n",
+      "replace": "                    verdict[rid] = True\n",
       "rationale": "the second reader calls a record canonical while the record it rests on is revoked, so the two readers agree about a verdict one of them should have refused"
     },
     {
       "name": "R99_the_replay_checks_only_the_immediate_foundations",
       "path": "agent_substrate/reconstruct.py",
-      "find": "            ok = all(sound(dep, seen | {rid})\n                     for dep in rec.get(\"depends_on\") or ())",
-      "replace": "            ok = all(self.records[dep][\"state\"] == _AUTH_PROMOTED\n                     for dep in rec.get(\"depends_on\") or ())",
+      "find": "                    verdict[rid] = all(\n                        verdict.get(dep, False) for dep in\n                        self.records[rid].get(\"depends_on\") or ())\n",
+      "replace": "                    verdict[rid] = all(\n                        self.records.get(dep, {}).get(\"state\")\n                        == _AUTH_PROMOTED for dep in\n                        self.records[rid].get(\"depends_on\") or ())\n",
       "rationale": "the grandchild is canonical in the replay and not in the projection, or the reverse; either way the differential comparison is what has to notice"
     },
     {
       "name": "R100_a_cycle_reads_as_sound_in_the_replay",
       "path": "agent_substrate/reconstruct.py",
-      "find": "        def sound(rid, seen) -> bool:\n            if rid in verdict:\n                return verdict[rid]\n            if rid in seen:\n                return False",
-      "replace": "        def sound(rid, seen) -> bool:\n            if rid in verdict:\n                return verdict[rid]\n            if rid in seen:\n                return True",
+      "find": "                        verdict.get(dep, False) for dep in",
+      "replace": "                        verdict.get(dep, True) for dep in",
       "rationale": "the fail-closed answer to an unanswerable graph becomes yes in the reader whose job is to disagree"
     },
     {
@@ -931,6 +931,41 @@
       "find": "    if runs is None or p.get(\"compensated_tool\") != runs or \\\n",
       "replace": "    if p.get(\"compensated_tool\") != runs or \\\n",
       "rationale": "AUD-322: a task that is not in the history runs None, and an undo of None is of its tool"
+    },
+    {
+      "name": "R133_a_lease_that_cannot_be_read_moves_a_task",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                    \"cannot interpret; not applied\")\n                continue\n        if reauthorize:",
+      "replace": "                    \"cannot interpret; not applied\")\n        if reauthorize:",
+      "rationale": "AUD-306. a move under a lease that the first reader refuses is applied in the second"
+    },
+    {
+      "name": "R134_a_holder_of_any_kind",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not all(isinstance(raw[k], str) for k in (\"lease_id\", \"holder\")) or \\\n            not all(",
+      "replace": "    if \\\n            not all(",
+      "rationale": "AUD-306. a lease held by a number is a lease"
+    },
+    {
+      "name": "R135_a_lease_is_read_as_it_was_written",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return {\"holder_process\": None, **raw}",
+      "replace": "    return dict(raw)",
+      "rationale": "AUD-324. a lease that both readers took is a divergence between them"
+    },
+    {
+      "name": "R136_a_verdict_names_another_result",
+      "path": "agent_substrate/tasks.py",
+      "find": "    elif req.result_digest is not None \\\n            and req.result_digest != task.result_digest:",
+      "replace": "    elif False:",
+      "rationale": "AUD-310. the record that judges a task gives it another result than its run did"
+    },
+    {
+      "name": "R137_reader_a_verdict_names_another_result",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if result_digest is not None and result_digest != gave:\n        # Restated, AUD-310",
+      "replace": "    if False:\n        # Restated, AUD-310",
+      "rationale": "AUD-310. the second reader applies it"
     }
   ]
 }

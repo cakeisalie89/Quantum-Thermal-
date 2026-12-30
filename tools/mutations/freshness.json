@@ -293,6 +293,48 @@
    "find": "    try:\n        return math.isfinite(v)\n    except OverflowError:\n        return False\n",
    "replace": "    try:\n        return math.isfinite(v)\n    except ZeroDivisionError:\n        return False\n",
    "rationale": "AUD-034: a 400-digit integer, valid JSON, raises OverflowError out of the policy check instead of refusing the duration"
+  },
+  {
+   "name": "FR42_current_until_what_nobody_writes",
+   "path": "agent_substrate/freshness.py",
+   "find": "    if \"action\" in params and owner(params[\"action\"]) is None:",
+   "replace": "    if False:",
+   "rationale": "AUD-288. an observation is current until an action that no module writes, which is for good"
+  },
+  {
+   "name": "FR43_reader_current_until_what_nobody_writes",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return isinstance(v, str) and actions.owner(v) is not None",
+   "replace": "    return isinstance(v, str)",
+   "rationale": "AUD-288, AUD-306. the second reader takes a policy that ends with nothing"
+  },
+  {
+   "name": "FR44_reader_a_policy_of_any_shape",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(b, _FRESHNESS_FORM)\n    if why:",
+   "replace": "    why = _misshapen(b, _FRESHNESS_FORM)\n    if False:",
+   "rationale": "AUD-306. the second reader takes a freshness policy that the first one refuses"
+  },
+  {
+   "name": "FR45_reader_params_of_any_shape",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(b[\"params\"], _RS_PARAMS[b[\"kind\"]])\n",
+   "replace": "    why = \"\"\n",
+   "rationale": "AUD-306. the second reader takes a policy whose parameters the first one refuses"
+  },
+  {
+   "name": "FR46_reader_an_id_of_any_form",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and v[0] in _RS_ID_FIRST and _RS_SOURCE_REST.issuperset(v))",
+   "replace": "            and True)",
+   "rationale": "AUD-306. the second reader takes ids that the first one refuses"
+  },
+  {
+   "name": "FR47_reader_an_empty_target",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return isinstance(v, str) and bool(v.strip())\n\n\ndef _f_written",
+   "replace": "    return isinstance(v, str)\n\n\ndef _f_written",
+   "rationale": "AUD-306. the second reader takes a policy that waits for an event about nothing"
   }
  ]
 }

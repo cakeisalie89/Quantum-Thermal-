@@ -9,6 +9,7 @@ its evidence.
 """
 from __future__ import annotations
 
+import ast
 import pathlib
 import re
 import sys
@@ -299,6 +300,28 @@ def _problems(**over):
     return CM.validate({"rows": [_row(**over)]})
 
 
+def test_the_package_says_what_the_matrix_does_of_its_subsystems():
+    """AUD-304. The package said of seven of its subsystems that they are not
+    on the governed path, and named this matrix as the authority for it; six
+    of the seven have had a production caller here since they were wired in,
+    and one that has none was not named. Its text is read, and it is not
+    imported: nothing outside the package does that."""
+    package = ast.parse((ROOT / "agent_substrate" / "__init__.py").read_text(
+        encoding="utf-8"))
+    said = re.search(r"have no production caller: (.*?)\. See",
+                     " ".join(ast.get_docstring(package).split()))
+    (names,) = [ast.literal_eval(n.value) for n in package.body
+                if isinstance(n, ast.Assign) and n.targets[0].id == "__all__"]
+    rows = CM.load()["rows"]
+    off = []
+    for name in names:
+        own = [r["production_caller"] for r in rows
+               if r["implementation"][0] == f"agent_substrate/{name}.py"]
+        if own and not any(own):
+            off.append(name)
+    assert off and [f"``{n}``" for n in off] == said[1].split(", ")
+
+
 def test_the_validator_refuses_a_gap_that_describes_a_built_subsystem():
     """THE staleness guard.
 
@@ -347,6 +370,16 @@ def test_the_validator_refuses_a_production_caller_that_calls_nothing():
 def test_the_validator_refuses_a_path_that_does_not_exist():
     problems = _problems(implementation=["agent_substrate/does_not_exist.py"])
     assert any("does not exist" in p for p in problems), problems
+    # AUD-327: a caller that is not there, and a suite that is not, which
+    # was taken for a sentence
+    assert any("callers path does not exist: tools/gone.py" in p
+               for p in _problems(callers=["tools/gone.py"]))
+    for field in ("property_tests", "fuzzing"):
+        for said in ("tests/test_gone.py", "tests/test_gone.py: 40 targets"):
+            assert any(f"{field} names tests/test_gone.py, which is no file"
+                       in p for p in _problems(**{field: [said]})), said
+    assert not any("no file" in p for p in _problems(
+        fuzzing="its rules are the ones fuzzed in the store's target"))
 
 
 def test_the_validator_refuses_property_test_claims_over_files_without_any():

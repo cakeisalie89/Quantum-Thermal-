@@ -40,7 +40,6 @@
   "files": 746
  },
  "critical_or_high_python_no_test_names": [
-  "agent_substrate/_index_tool.py",
   "agent_substrate/_inference_worker.py",
   "tools/isolated_runtime.py"
  ],
@@ -553,7 +552,9 @@
    "trust_boundary": "event-sourced projections",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/completion_matrix.json"
+    ],
     "tests": [
      "tests/test_actor_authentication.py",
      "tests/test_adversarial_controls.py",
@@ -738,7 +739,9 @@
     "mutation_specs": [
      "tools/mutations/governed_breadth.json"
     ],
-    "tests": []
+    "tests": [
+     "tests/test_agent_governed_breadth.py"
+    ]
    }
   },
   {
@@ -2129,6 +2132,7 @@
     "findings": [],
     "mutation_specs": [
      "tools/mutations/actor_authentication.json",
+     "tools/mutations/agent_fault_injection.json",
      "tools/mutations/authenticated_history.json",
      "tools/mutations/ed25519_encodings.json",
      "tools/mutations/governed_history.json",
@@ -2137,6 +2141,7 @@
     ],
     "tests": [
      "tests/test_actor_authentication.py",
+     "tests/test_agent_fault_injection.py",
      "tests/test_archive.py",
      "tests/test_assurance_package.py",
      "tests/test_assurance_package_history.py",
@@ -2303,6 +2308,7 @@
      "tools/mutations/actor_authentication.json",
      "tools/mutations/agent_actions.json",
      "tools/mutations/agent_agents.json",
+     "tools/mutations/agent_checkpoint.json",
      "tools/mutations/agent_delegation.json",
      "tools/mutations/agent_idempotency.json",
      "tools/mutations/agent_lease_renewal.json",
@@ -2352,6 +2358,7 @@
      "tests/test_actor_authentication.py",
      "tests/test_agent_agents.py",
      "tests/test_agent_atomicity.py",
+     "tests/test_agent_checkpoint.py",
      "tests/test_agent_crash_recovery.py",
      "tests/test_agent_delegation.py",
      "tests/test_agent_differential.py",
@@ -2857,6 +2864,7 @@
    "verification": {
     "findings": [],
     "mutation_specs": [
+     "tools/mutations/agent_second_reader.json",
      "tools/mutations/agent_tasks.json",
      "tools/mutations/task_execution_phase.json"
     ],
@@ -3207,20 +3215,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/1b9137f03a55c335ad938b69cf9e6dbf9a14e2b36a169b7d6f90a42697f2b400",
-   "risk": "MEDIUM",
-   "runtime_dependencies": [],
-   "subsystem": "evidence",
-   "trust_boundary": "derived documents and evidence",
-   "verification": {
-    "findings": [],
-    "mutation_specs": [],
-    "tests": []
-   }
-  },
-  {
-   "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/699d0cd9ae27bef3703fb3e9dded3e5a519c0e6fb59fc2b0fdcf4596064661c8",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/506360154fec66042beab2c44232a118879be95f01503a1e8b2f5c321d42db4a",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3259,7 +3254,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/c8e0ad7de1aca106e53b6b69841622100597fae8ec4774ec7a179954e81f081d",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3272,7 +3267,20 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/f65854a78ebc404b7259269e30c2350736b5748d135fcebc14efbe1f7ab04332",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/e25e1351379c04ffd0951a6dc1572a4cce79dd8bfcedbd982f1a0dc1b6f60917",
+   "risk": "MEDIUM",
+   "runtime_dependencies": [],
+   "subsystem": "evidence",
+   "trust_boundary": "derived documents and evidence",
+   "verification": {
+    "findings": [],
+    "mutation_specs": [],
+    "tests": []
+   }
+  },
+  {
+   "change": "ADDED",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3988,6 +3996,7 @@
     ],
     "tests": [
      "tests/test_claim_hygiene.py",
+     "tests/test_neural_distributed.py",
      "tests/test_neural_document.py"
     ]
    }
@@ -4978,7 +4987,9 @@
    "trust_boundary": "independent implementations",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
+    "mutation_specs": [
+     "tools/mutations/harness_integrations.json"
+    ],
     "tests": [
      "tests/test_agent_result_rules.py",
      "tests/test_assurance_package.py",
@@ -5040,6 +5051,7 @@
      "tools/mutations/surface_adsorption.json"
     ],
     "tests": [
+     "tests/test_harness_integrations.py",
      "tests/test_surface_adsorption.py"
     ]
    }
@@ -5057,6 +5069,7 @@
      "tools/mutations/rc_counterfactuals.json"
     ],
     "tests": [
+     "tests/test_harness_integrations.py",
      "tests/test_rc_counterfactuals.py"
     ]
    }
@@ -5224,6 +5237,7 @@
      "tools/mutations/scientific_interfaces.json"
     ],
     "tests": [
+     "tests/test_harness_integrations.py",
      "tests/test_neural_data.py",
      "tests/test_neural_meta.py",
      "tests/test_neural_provenance.py",
@@ -5418,6 +5432,7 @@
     ],
     "tests": [
      "tests/test_dimensions.py",
+     "tests/test_harness_integrations.py",
      "tests/test_neural_boundary.py",
      "tests/test_neural_reidentification.py",
      "tests/test_surface_adsorption.py",
@@ -5556,6 +5571,7 @@
     ],
     "tests": [
      "tests/test_external_models.py",
+     "tests/test_harness_integrations.py",
      "tests/test_hdf5_bundle.py",
      "tests/test_ranking_equivalence.py",
      "tests/test_scientific_integrations.py",
@@ -5937,6 +5953,7 @@
     "mutation_specs": [],
     "tests": [
      "tests/test_neural_distributed.py",
+     "tests/test_neural_evidence.py",
      "tests/test_neural_meta.py",
      "tests/test_neural_model.py",
      "tests/test_neural_moe.py",
@@ -5976,6 +5993,7 @@
      "tools/mutations/neural_authority.json"
     ],
     "tests": [
+     "tests/test_neural_evidence.py",
      "tests/test_neural_model.py",
      "tests/test_neural_provenance.py",
      "tests/test_neural_training.py"
@@ -6074,6 +6092,7 @@
      "tools/mutations/neural_training.json"
     ],
     "tests": [
+     "tests/test_neural_evidence.py",
      "tests/test_neural_training.py"
     ]
    }

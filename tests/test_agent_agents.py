@@ -25,7 +25,8 @@ from agent_substrate.agents import (  # noqa: E402
     ACT_ESCALATION, ACT_MESSAGE, BOOTSTRAP, AgentDirectory,
     AgentError, AgentRole,
     ConflictError, ConflictRule, EscalationError, EscalationState,
-    IdentityError, INCOMPATIBLE, MessageError, Notifier, PrincipalKind,
+    IdentityError, INCOMPATIBLE, Message, MessageError, Notifier,
+    PrincipalKind,
     RecordingNotifier, StreamNotifier,
     check_separation, identity, identity_from_record,
 )
@@ -213,6 +214,40 @@ def test_a_reply_to_a_message_that_was_never_sent_is_refused(dir_):
         dir_.send(message_id="m1", sender_instance="p1",
                   recipient_agent="verifier", task_id="t1", subject="s",
                   body_digest=BODY, in_reply_to="nope")
+
+
+@pytest.mark.parametrize("says, why", [
+    ({"body_digest": "the whole body as text"}, "carried by digest"),
+    ({"subject": "s" * 201}, "subject is 201 chars"),
+    ({"subject": ["s"]}, "subject is text"),
+    ({"in_reply_to": "m9"}, "never sent"),
+], ids=["in the open", "a long subject", "a list for a subject", "a reply"])
+def test_a_message_that_send_refuses_is_refused_on_replay(dir_, tmp_path,
+                                                          says, why):
+    """AUD-269. The second reader noted each, and the directory held it."""
+    with pytest.raises(MessageError, match=why):
+        dir_.send(**{"message_id": "m1", "sender_instance": "p1",
+                     "recipient_agent": "verifier", "task_id": "t1",
+                     "subject": "s", "body_digest": BODY, **says})
+    assert not [e for e in dir_.log.read() if e.action == ACT_MESSAGE]
+    dir_.log.append(actor="p1", action=ACT_MESSAGE, target="verifier", payload={
+        "message": {**Message("m1", "p1", "verifier", "t1", "s",
+                              BODY).to_record(), **says}})
+    with pytest.raises(MessageError, match=why):
+        AgentDirectory(EventLog(tmp_path / "log.jsonl")).load()
+    noted = rc.reconstruct_subsystems(EventLog(tmp_path / "log.jsonl"))
+    assert "m1" not in noted.messages and noted.anomalies
+
+
+def test_a_message_is_delivered_to_a_run_of_the_agent_it_is_to(dir_):
+    """AUD-270. Any instance that was named was given it."""
+    dir_.send(message_id="m1", sender_instance="p1",
+              recipient_agent="verifier", task_id="t1", subject="s",
+              body_digest=BODY)
+    ok, refused = dir_.deliverable("verifier", "x1")
+    assert ok == () and "'x1' is a run of 'executor'" in refused[0][1]
+    ok, refused = dir_.deliverable("verifier", "v1")
+    assert [m.message_id for m in ok] == ["m1"] and refused == ()
 
 
 def test_a_message_to_a_retired_recipient_is_not_delivered_to_a_successor(

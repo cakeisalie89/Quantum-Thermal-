@@ -16027,3 +16027,148 @@ Each of the mutations is killed.
 - Under a role registry nobody asks whether whoever runs or records an undo
   holds a role over the tool that undoes it.
 - A task that no job was queued for is asked nothing of the queue.
+
+### Stage 5, eighty-fourth pass: the thirty-six P3 findings that were left, and AUD-040
+
+The last part of the findings that were lost and are written again:
+thirty-six, all of them P3, under the numbers they had, and AUD-040, which was
+open. With them all sixty-eight are back. AUD-315 was one of them, and is
+AUD-338 of the seventy-ninth pass. What is said here of the code before was
+measured again at 1bd3afe.
+
+**Hosted CI.** At de22ffd, the eighty-second pass's commit, 34 of the 44 had
+ended by 12:09 UTC on 30 December and passed, and the others were still
+running. At 1bd3afe, the eighty-third pass's, 16 of the 44 had ended by then
+and passed, and the others were still running. Gate I is not met there yet.
+
+**What a reader did not ask, fixed (P3).** AUD-269, AUD-273 and AUD-278: a
+message that send() would not write, a second request under one idempotency
+key, which took the key from the first, and a proposal whose cited source had
+changed since its receipt, or that an ingress received with no way to ask.
+AUD-292: a recorded context that had left out the system policy, or called a
+megabyte one byte. AUD-288: a freshness that ends with an action nothing
+writes. AUD-306: a lease and a freshness that the first reader refuses, in the
+second. AUD-307: a record's move that names no state it starts from. AUD-310:
+a task's result renamed by the record that judged it.
+
+**What an answer did not say, fixed (P3).** AUD-287: an explanation of a
+window of the log called itself complete. AUD-289 and AUD-290: a claim was
+supported on observations whose bytes nobody had looked at, and a checker that
+failed took the claim's whole report with it. AUD-333: the causal graph said
+that a withdrawal reaches nothing where another task, which nobody had
+verified, left the same bytes, and put what had fallen before into every later
+answer. AUD-334: the auditor called the explanation of a result complete whose
+run had been withdrawn and which nobody had followed. AUD-294 and AUD-295:
+what a stale context led to was not reported as exposed, and one malformed
+record ended the graph. AUD-296: a summary of something withdrawn was current.
+AUD-297: a time that no date holds ended the PROV export.
+
+**Bounds and what lasts, fixed (P3).** AUD-301: a clock set back during a run
+lifted its time bound. AUD-302: a limit could be the kernel's word for none,
+or above the tool's contract. AUD-291: a restore cut short left a shorter
+history that verified. AUD-299: the name of a new log, and of its
+attestations, was not made durable. AUD-293 and AUD-305: a retrieval index and
+a governed one each read a file twice and compared nothing.
+
+**What the tools around the substrate asked too little of, fixed (P3).**
+AUD-318: a policy or an attestation could say what nobody reads, a PASS except
+on one host among them, and was taken without it. AUD-319: a hosted run was
+evidence when the first hundred of its jobs had succeeded. AUD-327: the hosted
+runs that a readiness row keeps were held to no commit, and a path that a
+completion row claims to no file. AUD-324: two readers that agreed on a lease
+were called a divergence. AUD-328: the neural evaluation's errors, which the
+status prints, and five more recorded documents were compared with no run. All
+of them were true: evaluated again, the checkpoint gives the report's numbers.
+
+**The rest, fixed (P3).** AUD-270: any instance was given another agent's
+messages. AUD-275 and AUD-276: a trust root that named one key twice counted
+two witnesses, and a cosignature dated ahead of its reader was fresh for good.
+AUD-281: two paths to one record were a cycle, and a chain of a thousand
+records ended the walk of the canonical set. AUD-282: a key declared
+compromised read as ACTIVE. AUD-283 and AUD-304: the checkpoint store said
+that it overwrites nothing, and the package that six of its subsystems were
+not on the path they are on. AUD-335: a test of the fuzz campaign passed only
+because the tests before it had run one.
+
+**AUD-040, fixed (P3).** A bundle that is read back from its record may carry
+a parameter that no float holds, and the independent checks raised on it: a
+verification ended with no result, where it had one to give. The bundle's own
+boundary is in the frozen dataset's closure and is not changed. One function
+in scientific/checks asks that each parameter a check computes from is a
+number, and each of the six checks says NOT_RUN, and of which parameter. So it
+does when its own arithmetic reaches no finite answer.
+
+**Before the tests.** The thirty-nine test files that this pass changes were
+run on the code of the pass before it, on 30 December from 10:37 to 10:41 UTC.
+Two of them read constants that this pass adds, and were run there again at
+10:42 with those given and no function. The one that holds AUD-304's test was
+corrected later. It was run there again at 12:08, and the same two of its
+tests fail. The others are as this pass ends with them. Of the 2,798 tests 247
+failed. Three of them ask for derived files, which that draft did not carry,
+and pass with them. Seven ask for a function that was not there. The other 237
+say what the code did. A limit of a run could be none, or above its
+contract's, and a clock set back lifted its time (62). An independent check
+raised on a parameter that is no number, or said something else of it (34). A
+lease, a freshness, a move or a result that no writer writes was taken by one
+reader or by both (32). The causal graph ended at a malformed record, or said
+too little (25). A readiness row's hosted runs were held to no commit, and a
+claimed path to no file (20). The other 64 are of twenty-two more findings.
+AUD-324 is asked in the test of AUD-306, after it, and was shown there by
+itself. The test of AUD-283 passes there as well, for its code was right and
+its sentence was not. That of AUD-335 passes there among the others and fails
+by itself, which is the finding.
+
+**Mutations.** Of the specifications, 51 were run whole here, for this pass
+changes their entries or their tests, and of 30 others the 114 entries that
+mutate a function it changes: 2,083 mutations. Each was asked with the test
+that had killed it before, by itself: that test passes with a comment added to
+the file, and fails under the mutant. The 31 that it did not kill were asked
+with the whole suites. Those showed a fault in this pass's own tests, before
+any mutation: the new one of AUD-304 imported the package, which nothing
+outside it does unless a list names it. It reads the package's text now. Each
+of the mutations is killed.
+
+**The package was built again.** A check's report names the digest of the code
+that checked, and the checks are changed (AUD-040). The numbers in the package
+are the ones it had. The standalone verifier is version 5: it takes a key that
+was declared compromised under that status, and under no other (AUD-282).
+
+**What is not established.**
+
+- Everything here was read by one reader. Nobody but the audit has read what
+  the audit wrote.
+- Without a role registry a name is only a name. Anybody may add a dependency,
+  name the policy authorities, spend a budget, or register a second agent.
+- Two agents, or two keys, may be one person's. Nothing in a log says so.
+- Parties are told apart by agent where a task gets its verdict, where a
+  scientific result is checked, verified or promoted, and where what became of
+  a research objective is recorded. For any other record names are compared.
+- A worker writes the record of its own run. One that records a run it did not
+  make, and leaves its files, is held to what the verifier's second run gives,
+  and only for a tool that gives the same bytes twice.
+- A witness's lock is on one host. Every witness here is a fixture.
+- A prompt's digest is on the log and the prompt is not, so no replay can ask
+  what AUD-284 asks. A reader given the transcripts can.
+- The containers of AUD-303's tests are process namespaces on one host. No
+  container runtime was run, and no power loss was simulated for AUD-299.
+- The ledgers still fold a record filed under another's name: it is well
+  formed, and authorized for what its payload names.
+- A registry made before the eighty-second pass grants nobody a budget or an
+  objective, and admits no inference and no research until its owner adds the
+  grants.
+- An observation of a verified record that rests on a withdrawn one is
+  current: a record's state is asked, and not what it rests on. No governed
+  path makes such a dependency.
+- Under a role registry anybody may be the first to say who a granted party
+  is, that it has left, or where a secret comes from. The party, or the true
+  source, is refused from then on. Its repair is to follow.
+- The explanation of a sound promotion names a hole in it: it asks the
+  promotion for the report that the verdict had brought. The repair is to
+  follow, too.
+- Under a role registry nobody asks whether whoever runs or records an undo
+  holds a role over the tool that undoes it. That repair is to follow, too.
+- The directory that a new piece of evidence is filed in is not written out
+  where it is listed, so that a loss of power may take the evidence with it.
+  That repair is to follow, too.
+- container-verify stays red at the sixty-ninth pass's commit and at the
+  seventy-fourth's until the owner runs it again.

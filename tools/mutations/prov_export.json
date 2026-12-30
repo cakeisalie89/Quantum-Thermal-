@@ -36,8 +36,8 @@
   {
    "name": "PX5_the_time_is_not_the_event_s",
    "path": "agent_substrate/prov_export.py",
-   "find": "            \"prov:startTime\": _time(ev.wall_time),",
-   "replace": "            \"prov:startTime\": _time(0.0),",
+   "find": "            **_time(ev.wall_time),\n",
+   "replace": "            **_time(0.0),\n",
    "rationale": "J: an activity is placed at a time the history does not record"
   },
   {
@@ -81,6 +81,20 @@
    "find": "    return f\"qt:{kind}/{quote(ident, safe='-._~')}\"",
    "replace": "    return f\"qt:{kind}/{ident}\"",
    "rationale": "J: an id holding '%', a space or non-ASCII maps to a name that reads back as another"
+  },
+  {
+   "name": "PX12_a_time_no_date_holds_ends_the_export",
+   "path": "agent_substrate/prov_export.py",
+   "find": "    except (OverflowError, ValueError, OSError):\n        return {\"qt:wallTime\": t}",
+   "replace": "    except KeyError:\n        return {\"qt:wallTime\": t}",
+   "rationale": "AUD-297. one record's wall time ends the export of the whole history"
+  },
+  {
+   "name": "PX13_what_has_no_time_is_not_said",
+   "path": "agent_substrate/prov_export.py",
+   "find": "    if undated:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-297. the document does not say which activities it gives no time for"
   }
  ]
 }

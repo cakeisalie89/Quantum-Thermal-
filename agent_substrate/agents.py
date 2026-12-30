@@ -347,6 +347,27 @@ def message_identity_conflict(first: Message, second: Message) -> str:
     return ""
 
 
+def _unsendable(msg: Message, sent: dict) -> str | None:
+    """Why the directory does not hold ``msg``, or None; ``sent`` is what it
+    holds already.
+
+    A message carries its body by digest, its subject is a line of text, and
+    a reply answers a message that was sent. send() asked this and no replay
+    did: a message in the open, appended past it, was delivered (AUD-269)."""
+    if not is_digest(msg.body_digest):
+        return ("a message body is carried by digest; a bus that stored "
+                "bodies would be a second copy of everything anyone said")
+    if not isinstance(msg.subject, str):
+        # A list was sent, and the second reader refuses it (AUD-229).
+        return f"a message's subject is text, not {type(msg.subject).__name__}"
+    if len(msg.subject) > MAX_MESSAGE_SUBJECT:
+        return (f"its subject is {len(msg.subject)} chars, above "
+                f"{MAX_MESSAGE_SUBJECT}")
+    if msg.in_reply_to is not None and msg.in_reply_to not in sent:
+        return f"it replies to {msg.in_reply_to!r}, which was never sent"
+    return None
+
+
 def message_from_record(rec: dict) -> Message:
     """Rebuild a message from a log payload, validating its shape.
 
@@ -724,6 +745,10 @@ class AgentDirectory:
                         "redelivery repeats a message; a record reusing an "
                         "id to say something else is a rewrite")
                 return True
+            refused = _unsendable(msg, self._messages)
+            if refused is not None:
+                raise MessageError(f"seq {ev.seq}: message "
+                                   f"{msg.message_id!r}: {refused}")
             if not commit:
                 return True
             self._messages[msg.message_id] = replace(msg, sent_seq=ev.seq)
@@ -1140,19 +1165,9 @@ class AgentDirectory:
     def send(self, *, message_id: str, sender_instance: str,
              recipient_agent: str, task_id: str, subject: str,
              body_digest: str, in_reply_to: str | None = None) -> Message:
-        """Send a message. Duplicates are no-ops; rewrites are refused."""
-        if not is_digest(body_digest):
-            raise MessageError(
-                "a message body is carried by digest; a bus that stored "
-                "bodies would be a second copy of everything anyone said")
-        if not isinstance(subject, str):
-            # A list was sent, and the second reader refuses it (AUD-229).
-            raise MessageError(f"a message's subject is text, not "
-                               f"{type(subject).__name__}")
-        if len(subject) > MAX_MESSAGE_SUBJECT:
-            raise MessageError(
-                f"subject is {len(subject)} chars, above "
-                f"{MAX_MESSAGE_SUBJECT}")
+        """Send a message. Duplicates are no-ops; rewrites are refused, and
+        so is one that :func:`_unsendable` names: asked of the record, before
+        it is written and again on every replay."""
         msg = Message(message_id=message_id, sender_instance=sender_instance,
                       recipient_agent=recipient_agent, task_id=task_id,
                       subject=subject, body_digest=body_digest,
@@ -1163,10 +1178,6 @@ class AgentDirectory:
 
         def decide():
             # That the sender is here is asked of the record, by apply().
-            if in_reply_to is not None and in_reply_to not in self._messages:
-                raise MessageError(
-                    f"message {message_id!r} replies to {in_reply_to!r}, "
-                    "which was never sent")
             existing = self._messages.get(message_id)
             if existing is not None:
                 # Compared across every dimension the id names, for the same
@@ -1215,6 +1226,12 @@ class AgentDirectory:
         for msg in self.inbox(agent_id):
             if ident is None:
                 refused.append((msg, "recipient instance is not registered"))
+            elif ident.agent_id != agent_id:
+                # Whoever asked was given it: that the instance is one of the
+                # agent's was the caller's word (AUD-270).
+                refused.append((msg, (
+                    f"it is to {agent_id!r}, and {instance_id!r} is a run of "
+                    f"{ident.agent_id!r}")))
             elif not ident.is_active(seq):
                 refused.append((msg, (
                     f"recipient was retired after seq {ident.retired_seq}; "

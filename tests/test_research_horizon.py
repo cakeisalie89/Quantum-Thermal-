@@ -20,6 +20,7 @@ The agent is a script; its decisions are scripted decisions.
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -55,6 +56,20 @@ def test_the_counters_are_kept_apart_and_agree(stage):
     assert n["conclusions"] == s["objective_states"].get("CONCLUDED", 0)
     assert n["restarts"] >= 1
     assert n["resets"] == n["objectives"] + n["restarts"]
+
+
+def test_the_first_recorded_stage_is_what_this_one_gives(stage):
+    """AUD-328. The recorded campaign was compared with no run. Its first
+    stage is this one: every counter it has, and what it says of the history.
+    Its later ones take an hour, and this says nothing of them."""
+    s, _ = stage
+    was = json.loads(H.RESULTS.read_text(encoding="utf-8"))["stages"][0]
+    assert was["target_decisions"] == s["target_decisions"] == 50
+    assert {k: s["counters"][k] for k in was["counters"]} == was["counters"]
+    for k in ("checkpoint", "duplicates", "log_verifies",
+              "objective_states", "recovery_failures",
+              "second_reader_anomalies"):
+        assert s[k] == was[k], k
 
 
 def test_nothing_happened_twice_and_nothing_was_lost(stage):

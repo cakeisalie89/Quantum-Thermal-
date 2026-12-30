@@ -159,6 +159,13 @@
       "find": "                            produced[rel] = root.read(\n",
       "replace": "                            produced[Path(rel).name] = root.read(\n",
       "rationale": "AUD-325: outputs are kept by file name, and one of two under one name stands for both"
+    },
+    {
+      "name": "G23_the_index_reads_a_file_twice",
+      "path": "agent_substrate/_index_tool.py",
+      "find": "            \"sha256\": hashlib.sha256(data).hexdigest(),",
+      "replace": "            \"sha256\": WS.sha256_file(target),",
+      "rationale": "AUD-305. a file is indexed with the length of one version and the digest of another"
     }
   ]
 }

@@ -197,6 +197,18 @@ def _refuses(tmp_path, why, **kw):
     ({"controls": {"REL-1": {"check": "namespace_isolation",
                              "result": "PASS"}}}, "not a DEPLOYMENT_REQUIRED"),
     ({"schema": "harness-deployment-attestation/0"}, "schema"),
+    # AUD-318: what nothing here reads. Each of these was taken as if the
+    # deployment had not said it.
+    ({"except": ["host-b"]}, "the attestation says except, which nothing"),
+    ({"controls": {"RUN-2": {"check": "namespace_isolation",
+                             "result": "PASS", "observation": {"hosts": 2},
+                             "except": ["host-b"]}}},
+     "control RUN-2 says except, which nothing here reads"),
+    ({"controls": {"RUN-2": {"check": "namespace_isolation",
+                             "result": "PASS"}}}, "nothing of what was"),
+    ({"controls": {"RUN-2": {"check": "namespace_isolation",
+                             "result": "PASS", "observation": {}}}},
+     "nothing of what was observed"),
 ])
 def test_an_attestation_wrong_in_one_way_is_refused(tmp_path, over, why):
     _refuses(tmp_path, why, attestation=_attestation(**over))
@@ -215,6 +227,8 @@ def test_an_attestation_wrong_in_one_way_is_refused(tmp_path, over, why):
     ({"not_after": "2020-01-01"}, "expired"),
     ({"label": "CI_VALIDATION_ONLY"}, "label"),
     ({"trust_config_sha256": "0" * 64}, "pins"),
+    ({"not_before": "2999-01-01"}, "policy says not_before, which nothing"),
+    ({"rows": ["RUN-3"]}, "policy says rows, which nothing here reads"),
 ])
 def test_a_policy_wrong_in_one_way_is_refused(tmp_path, over, why):
     trust = b'{"trusted_root": "fixture"}'

@@ -44,16 +44,21 @@ WHAT A WITHDRAWAL REACHES (:func:`withdrawal`)
 
 Currency travels only along DIRECT_EVIDENCE, SCIENTIFIC_VERIFICATION,
 LOGICAL_DERIVATION, HISTORICAL_DEPENDENCY and SUMMARY_DERIVATION. Bytes keep
-their currency while ANY task that produced them stands (a second governed
-origin keeps a result standing); everything else loses it when ANY premise
-does. A context or a proposal that included withdrawn content is EXPOSED,
-not stale: the model saw it, and the record of what it saw stays true.
+their currency while ANOTHER task that produced them stands VERIFIED (a
+second governed origin keeps a result standing, and one that nobody verified
+is none); everything else loses it when ANY premise does. What an earlier
+withdrawal took is not reached by a later one. A context or a proposal that
+included withdrawn content is EXPOSED, not stale: the model saw it, and the
+record of what it saw stays true. So is what came of it, step by step: the
+answer given on that context, the proposal it made, the task that asked for.
 
 WHAT THIS IS NOT
 
 Complete. Only the edges listed above are built; an action this module does
 not read contributes nothing, and :attr:`Graph.unread` counts them, so a
-reader can see how much of the history the graph covers.
+reader can see how much of the history the graph covers. It counts a record
+too that holds something in a kind its writer does not write: that reads as
+saying nothing there, and the rest of the history is read.
 """
 from __future__ import annotations
 
@@ -114,7 +119,8 @@ class Graph:
     state: dict = field(default_factory=dict)
     #: node -> facts recorded about it: who proposed, under which policy
     facts: dict = field(default_factory=dict)
-    #: actions this projection does not read, and how often they occurred
+    #: actions this projection does not read, or not whole, and how often
+    #: they occurred
     unread: dict = field(default_factory=dict)
     head_seq: int = -1
 
@@ -134,12 +140,49 @@ class Graph:
             set(self.state)
 
 
-def _dict(x) -> dict:
-    return x if isinstance(x, dict) else {}
+class _Written:
+    """One record's fields, each in the kind that its writer writes. A field
+    of another kind reads as absent, and ``odd`` says that there was one.
+
+    The verified log says that a record was appended, and not that its writer
+    was one of this package's. A list where an object belongs raised out of
+    the graph, and of every question an auditor had (AUD-295)."""
+
+    def __init__(self):
+        self.odd = False
+
+    def _of(self, kind, x, none):
+        if x is None:
+            return none
+        if isinstance(x, kind):
+            return x
+        self.odd = True
+        return none
+
+    def object(self, x) -> dict:
+        return self._of(dict, x, {})
+
+    def each(self, x, kind=str) -> list:
+        """The members of a list that are of ``kind``."""
+        kept = []
+        for v in self._of((list, tuple), x, []):
+            if isinstance(v, kind):
+                kept.append(v)
+            else:
+                self.odd = True
+        return kept
+
+    def text(self, x) -> str:
+        return self._of(str, x, "")
+
+    def bytes_of(self, evidence) -> list:
+        """``(key, node)`` of an evidence object, in the order of its keys."""
+        return [(k, _b(self.text(v)))
+                for k, v in sorted(self.object(evidence).items())]
 
 
-def _b(sha) -> str:
-    return f"bytes:{sha}" if isinstance(sha, str) and sha else ""
+def _b(sha: str) -> str:
+    return f"bytes:{sha}" if sha else ""
 
 
 def build(events) -> Graph:
@@ -148,136 +191,145 @@ def build(events) -> Graph:
     proposals: set = set()
     for ev in events:
         g.head_seq = ev.seq
-        p = ev.payload if isinstance(ev.payload, dict) else {}
-        a, s = ev.action, ev.seq
-        if a == "record.create":
-            rid = f"record:{p.get('record_id')}"
-            g.state[rid] = "PROPOSED"
-            g.facts.setdefault(rid, {})["proposer"] = ev.actor
-            for k, sha in sorted((p.get("evidence") or {}).items()):
-                g.add(_b(sha), rid, _RECORD_EVIDENCE_EDGE.get(
-                    k, Edge.DIRECT_EVIDENCE), s, k)
-            for dep in p.get("depends_on") or ():
-                g.add(f"record:{dep}", rid, Edge.HISTORICAL_DEPENDENCY, s)
-        elif a == "record.depend":
-            rid = f"record:{p.get('record_id')}"
-            for dep in p.get("depends_on") or ([p.get("depends_on_id")]
-                                               if p.get("depends_on_id")
-                                               else []):
-                g.add(f"record:{dep}", rid, Edge.HISTORICAL_DEPENDENCY, s)
-        elif a == "record.transition":
-            rid = f"record:{p.get('record_id')}"
-            dst = p.get("dst")
-            g.state[rid] = dst
-            for k, sha in sorted((p.get("evidence") or {}).items()):
-                if k == "policy_id":
-                    continue
-                g.add(_b(sha), rid, _RECORD_EVIDENCE_EDGE.get(
-                    k, Edge.DIRECT_EVIDENCE), s, k)
-            if dst == "VERIFIED":
-                g.add(f"actor:{ev.actor}", rid, Edge.SCIENTIFIC_VERIFICATION,
-                      s, "verified by")
-            if dst == "PROMOTED":
-                g.add(f"actor:{ev.actor}", rid, Edge.AUTHORIZATION, s,
-                      "promoted by")
-                if p.get("policy_id"):
-                    g.add(f"policy:{p['policy_id']}", rid, Edge.AUTHORIZATION,
-                          s, "in force")
-            if p.get("admission_policy"):
-                g.facts.setdefault(rid, {})["admission_policy"] = \
-                    p["admission_policy"]
-        elif a == "task.create":
-            g.state[f"task:{p.get('task_id')}"] = "SUBMITTED"
-        elif a == "task.transition":
-            g.state[f"task:{p.get('task_id')}"] = p.get("dst")
-        elif a == "task.evidence":
-            for sha in sorted((p.get("artifacts") or {}).values()):
-                g.add(f"task:{p.get('task_id')}", _b(sha),
-                      Edge.HISTORICAL_DEPENDENCY, s, "produced")
-        elif a == "idempotency.bind":
-            if p.get("key") in proposals:
-                g.add(f"proposal:{p['key']}", f"task:{p.get('task_id')}",
-                      Edge.REQUEST, s)
-        elif a == "policy.decision":
-            d = _dict(p.get("decision"))
-            if d.get("policy_id") and d.get("allowed"):
-                g.add(f"policy:{d['policy_id']}", f"task:{ev.target}",
-                      Edge.AUTHORIZATION, s, "decision")
-        elif a == "context.build":
-            m = p.get("manifest") or {}
-            ctx = f"context:{p.get('manifest_digest')}"
-            for item in m.get("items") or ():
-                src = item.get("source") or ""
-                node = (f"memory:{src[len('memory:'):]}"
-                        if src.startswith("memory:") else _b(src)
-                        if len(src) == 64 else "")
-                g.add(node, ctx, Edge.CONTEXT_INCLUSION, s,
-                      item.get("item_id", ""))
-            if m.get("task_id"):
-                g.add(ctx, f"task:{m['task_id']}", Edge.CONTEXT_INCLUSION, s,
-                      "shown to the task's run")
-            if m.get("policy_identity"):
-                g.facts.setdefault(ctx, {})["policy"] = m["policy_identity"]
-        elif a == "inference.reserve":
-            req = p.get("request") or {}
-            g.add(f"context:{req.get('context_manifest_digest')}",
-                  f"inference:{p.get('request_id')}", Edge.CONTEXT_INCLUSION,
-                  s, "what the model was shown")
-        elif a == "proposal.receive":
-            pid = f"proposal:{ev.target}"
-            proposals.add(ev.target)
-            env = p.get("envelope") or {}
-            g.facts.setdefault(pid, {})["agent"] = env.get("agent_id")
-            inf = _dict(env.get("inference"))
-            if inf.get("request_id"):
-                g.add(f"inference:{inf['request_id']}", pid,
-                      Edge.MODEL_OUTPUT, s)
-            for c in (env.get("citations") or ()):
-                if isinstance(c, dict):
-                    g.add(_b(c.get("source_sha256")), pid,
-                          Edge.CLAIMED_SUPPORT, s, c.get("path", ""))
-        elif a == "research.observation":
-            b = p.get("observation") or {}
-            oid = f"observation:{b.get('observation_id')}"
-            g.state[oid] = "CURRENT"
-            g.add(f"record:{b.get('record_id')}", oid, Edge.DIRECT_EVIDENCE,
-                  s)
-            g.add(_b(b.get("result_bundle")), oid, Edge.DIRECT_EVIDENCE, s)
-        elif a == "research.hypothesis":
-            b = p.get("hypothesis") or {}
-            hid = f"hypothesis:{b.get('hypothesis_id')}"
-            g.state[hid] = "OPEN"
-            g.add(f"proposal:{b.get('proposal_id')}", hid,
-                  Edge.CLAIMED_SUPPORT, s, "proposed")
-            for dep in b.get("depends_on") or ():
-                g.add(_research_node(g, dep), hid, Edge.LOGICAL_DERIVATION, s)
-        elif a == "research.objective":
-            b = p.get("objective") or {}
-            g.state[f"objective:{b.get('objective_id')}"] = "OPEN"
-        elif a == "research.status":
-            node = _research_node(g, p.get("target_id"))
-            if node:
-                g.state[node] = p.get("status")
-                for x in p.get("basis") or ():
-                    g.add(_research_node(g, x), node,
-                          Edge.LOGICAL_DERIVATION, s, "basis")
-        elif a == "memory.write":
-            e = _dict(p.get("entry")) or p
-            mid = f"memory:{e.get('memory_id')}"
-            g.state[mid] = "ACTIVE"
-            for sha in e.get("derived_from") or ():
-                g.add(_b(sha), mid, Edge.SUMMARY_DERIVATION, s)
-            for m in e.get("summarizes") or ():
-                g.add(f"memory:{m}", mid, Edge.SUMMARY_DERIVATION, s)
-        elif a == "memory.status":
-            mid = f"memory:{p.get('memory_id')}"
-            g.state[mid] = p.get("status")
-            if p.get("superseded_by"):
-                g.add(f"memory:{p['superseded_by']}", mid,
-                      Edge.SUPERSESSION, s)
-        else:
-            g.unread[a] = g.unread.get(a, 0) + 1
+        w = _Written()
+        if not _read(g, proposals, w, ev.action, ev.seq, ev,
+                     w.object(ev.payload)) or w.odd:
+            g.unread[ev.action] = g.unread.get(ev.action, 0) + 1
     return g
+
+
+def _moved(g: Graph, node: str, state: str) -> None:
+    """``node`` is in ``state`` now, where the record says which and what."""
+    if state and not node.endswith(":"):
+        g.state[node] = state
+
+
+def _read(g: Graph, proposals: set, w: _Written, a: str, s: int, ev,
+          p: dict) -> bool:
+    """Add what one record says. False when its action is not read."""
+    def of(kind: str, field: str) -> str:
+        return f"{kind}:{w.text(p.get(field))}"
+    if a == "record.create":
+        rid = of("record", "record_id")
+        _moved(g, rid, "PROPOSED")
+        g.facts.setdefault(rid, {})["proposer"] = ev.actor
+        for k, sha in w.bytes_of(p.get("evidence")):
+            g.add(sha, rid, _RECORD_EVIDENCE_EDGE.get(
+                k, Edge.DIRECT_EVIDENCE), s, k)
+        for dep in w.each(p.get("depends_on")):
+            g.add(f"record:{dep}", rid, Edge.HISTORICAL_DEPENDENCY, s)
+    elif a == "record.depend":
+        rid = of("record", "record_id")
+        for dep in w.each(p.get("depends_on")) or \
+                [w.text(p.get("depends_on_id"))]:
+            g.add(f"record:{dep}", rid, Edge.HISTORICAL_DEPENDENCY, s)
+    elif a == "record.transition":
+        rid = of("record", "record_id")
+        dst = w.text(p.get("dst"))
+        _moved(g, rid, dst)
+        for k, sha in w.bytes_of(p.get("evidence")):
+            if k == "policy_id":
+                continue
+            g.add(sha, rid, _RECORD_EVIDENCE_EDGE.get(
+                k, Edge.DIRECT_EVIDENCE), s, k)
+        if dst == "VERIFIED":
+            g.add(f"actor:{ev.actor}", rid, Edge.SCIENTIFIC_VERIFICATION,
+                  s, "verified by")
+        if dst == "PROMOTED":
+            g.add(f"actor:{ev.actor}", rid, Edge.AUTHORIZATION, s,
+                  "promoted by")
+            g.add(of("policy", "policy_id"), rid, Edge.AUTHORIZATION, s,
+                  "in force")
+        if p.get("admission_policy"):
+            g.facts.setdefault(rid, {})["admission_policy"] = \
+                p["admission_policy"]
+    elif a == "task.create":
+        _moved(g, of("task", "task_id"), "SUBMITTED")
+    elif a == "task.transition":
+        _moved(g, of("task", "task_id"), w.text(p.get("dst")))
+    elif a == "task.evidence":
+        for sha in sorted(w.each([*w.object(p.get("artifacts")).values()])):
+            g.add(of("task", "task_id"), _b(sha),
+                  Edge.HISTORICAL_DEPENDENCY, s, "produced")
+    elif a == "idempotency.bind":
+        key = w.text(p.get("key"))
+        if key in proposals:
+            g.add(f"proposal:{key}", of("task", "task_id"), Edge.REQUEST, s)
+    elif a == "policy.decision":
+        d = w.object(p.get("decision"))
+        if d.get("allowed"):
+            g.add(f"policy:{w.text(d.get('policy_id'))}",
+                  f"task:{ev.target}", Edge.AUTHORIZATION, s, "decision")
+    elif a == "context.build":
+        m = w.object(p.get("manifest"))
+        ctx = of("context", "manifest_digest")
+        for item in w.each(m.get("items"), dict):
+            src = w.text(item.get("source"))
+            node = (src if src.startswith("memory:") else _b(src)
+                    if len(src) == 64 else "")
+            g.add(node, ctx, Edge.CONTEXT_INCLUSION, s,
+                  w.text(item.get("item_id")))
+        g.add(ctx, f"task:{w.text(m.get('task_id'))}",
+              Edge.CONTEXT_INCLUSION, s, "shown to the task's run")
+        if m.get("policy_identity"):
+            g.facts.setdefault(ctx, {})["policy"] = m["policy_identity"]
+    elif a == "inference.reserve":
+        req = w.object(p.get("request"))
+        g.add(f"context:{w.text(req.get('context_manifest_digest'))}",
+              of("inference", "request_id"), Edge.CONTEXT_INCLUSION,
+              s, "what the model was shown")
+    elif a == "proposal.receive":
+        pid = f"proposal:{ev.target}"
+        proposals.add(ev.target)
+        env = w.object(p.get("envelope"))
+        g.facts.setdefault(pid, {})["agent"] = env.get("agent_id")
+        inf = w.object(env.get("inference"))
+        g.add(f"inference:{w.text(inf.get('request_id'))}", pid,
+              Edge.MODEL_OUTPUT, s)
+        for c in w.each(env.get("citations"), dict):
+            g.add(_b(w.text(c.get("source_sha256"))), pid,
+                  Edge.CLAIMED_SUPPORT, s, w.text(c.get("path")))
+    elif a == "research.observation":
+        b = w.object(p.get("observation"))
+        oid = f"observation:{w.text(b.get('observation_id'))}"
+        _moved(g, oid, "CURRENT")
+        g.add(f"record:{w.text(b.get('record_id'))}", oid,
+              Edge.DIRECT_EVIDENCE, s)
+        g.add(_b(w.text(b.get("result_bundle"))), oid, Edge.DIRECT_EVIDENCE,
+              s)
+    elif a == "research.hypothesis":
+        b = w.object(p.get("hypothesis"))
+        hid = f"hypothesis:{w.text(b.get('hypothesis_id'))}"
+        _moved(g, hid, "OPEN")
+        g.add(f"proposal:{w.text(b.get('proposal_id'))}", hid,
+              Edge.CLAIMED_SUPPORT, s, "proposed")
+        for dep in w.each(b.get("depends_on")):
+            g.add(_research_node(g, dep), hid, Edge.LOGICAL_DERIVATION, s)
+    elif a == "research.objective":
+        b = w.object(p.get("objective"))
+        _moved(g, f"objective:{w.text(b.get('objective_id'))}", "OPEN")
+    elif a == "research.status":
+        node = _research_node(g, w.text(p.get("target_id")))
+        if node:
+            _moved(g, node, w.text(p.get("status")))
+            for x in w.each(p.get("basis")):
+                g.add(_research_node(g, x), node,
+                      Edge.LOGICAL_DERIVATION, s, "basis")
+    elif a == "memory.write":
+        e = w.object(p.get("entry")) or p
+        mid = f"memory:{w.text(e.get('memory_id'))}"
+        _moved(g, mid, "ACTIVE")
+        for sha in w.each(e.get("derived_from")):
+            g.add(_b(sha), mid, Edge.SUMMARY_DERIVATION, s)
+        for m in w.each(e.get("summarizes")):
+            g.add(f"memory:{m}", mid, Edge.SUMMARY_DERIVATION, s)
+    elif a == "memory.status":
+        mid = of("memory", "memory_id")
+        _moved(g, mid, w.text(p.get("status")))
+        g.add(of("memory", "superseded_by"), mid, Edge.SUPERSESSION, s)
+    else:
+        return False
+    return True
 
 
 def _research_node(g: Graph, rid) -> str:
@@ -296,9 +348,15 @@ def withdrawal(g: Graph, roots) -> dict:
     """What withdrawing ``roots`` reaches: ``{"stale": ..., "exposed": ...}``.
 
     ``stale``: every node whose currency rests on a root, through the edges
-    in :data:`CARRIES` -- bytes only once every task that produced them is
-    withdrawn. ``exposed``: what was shown, said or asked on the strength of
-    something stale, which keeps saying what it said."""
+    in :data:`CARRIES` -- bytes with a task that left them, unless another
+    that did stands VERIFIED. ``exposed``: what was shown, said or asked on
+    the strength of something stale, and what came of that, which keeps
+    saying what it said.
+
+    A task that had only completed, or that went back to the queue, held up
+    the bytes it left, and the withdrawal of the one task that was verified
+    reached nothing; and what had fallen before was in every answer
+    (AUD-333)."""
     lost = set(roots)
     changed = True
     while changed:
@@ -308,18 +366,23 @@ def withdrawal(g: Graph, roots) -> dict:
             if not premises:
                 continue
             if node.startswith("bytes:"):
-                producers = [x for x in premises
-                             if x.kind is Edge.HISTORICAL_DEPENDENCY]
-                gone = bool(producers) and all(
-                    x.src in lost or not standing(g, x.src)
-                    for x in producers)
+                left = {x.src for x in premises
+                        if x.kind is Edge.HISTORICAL_DEPENDENCY}
+                gone = bool(left & lost) and not any(
+                    g.state.get(t) == "VERIFIED" for t in left - lost)
             else:
                 gone = any(x.src in lost for x in premises)
             if gone:
                 lost.add(node)
                 changed = True
-    exposed = {x.dst for x in g.links
-               if x.kind in EXPOSES and x.src in lost} - lost
+    exposed: set = set()
+    frontier = set(lost)
+    while frontier:
+        # One step on and further (AUD-294): the context that showed it was
+        # reported, and not the answer that a model gave on that context.
+        frontier = {x.dst for x in g.links if x.kind in EXPOSES
+                    and x.src in frontier} - lost - exposed
+        exposed |= frontier
     return {"stale": lost - set(roots), "exposed": exposed}
 
 

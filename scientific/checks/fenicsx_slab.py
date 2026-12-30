@@ -50,7 +50,7 @@ from ..result import OutputStatus, ResultBundle
 from ..verification import (
     CheckType, Establishes, Independence, Status, VerificationResult,
 )
-from . import agreement, quantity, resolution
+from . import agreement, own_answer, quantity, resolution
 
 CHECK_ID = "thermal.slab_fenicsx"
 MODEL_ID = "thermal.slab_transient"
@@ -70,6 +70,8 @@ MPI_ENV = {"UCX_TLS": "self,sm"}
 SAMPLE_FRACTIONS = (0.0, 0.25, 0.5, 0.75, 1.0)
 SAMPLE_NAMES = ("T_at_0", "T_at_quarter", "T_at_half", "T_at_three_quarter",
                 "T_at_L")
+PARAMETERS = ("L_m", "k_W_m_K", "rho_c_J_m3_K", "q_W_m3", "h_W_m2_K",
+              "T_inf_K", "T0_K", "t_end_s")
 GCI_SAFETY = 3.0
 LATERAL_MAX_K = 1e-9
 #: the FEM resolution: elements along x and Crank-Nicolson steps; the
@@ -176,9 +178,7 @@ def _slab_answer_problem(res: dict, request: dict) -> str:
 
 
 def slab_request(params: dict, nx: int, ny: int, steps: int) -> dict:
-    keys = ("L_m", "k_W_m_K", "rho_c_J_m3_K", "q_W_m3", "h_W_m2_K",
-            "T_inf_K", "T0_K", "t_end_s")
-    p = {k: float(params[k]) for k in keys}
+    p = {k: float(params[k]) for k in PARAMETERS}
     p["width_m"] = p["L_m"] / 5.0
     return {"kind": "slab", "params": p, "nx": nx, "ny": ny, "steps": steps,
             "x_samples": [f * p["L_m"] for f in SAMPLE_FRACTIONS]}
@@ -229,11 +229,13 @@ def run_check(bundle: ResultBundle, *, verifier_id: str,
                 "discretization estimate; nothing to compare",)},
             status=Status.NOT_RUN, measured=None, threshold=None)
     try:
-        fem = fem_solution(bundle.parameters, exe=exe)
+        fem, why = own_answer(lambda p: fem_solution(p, exe=exe),
+                              bundle.parameters, PARAMETERS)
     except FenicsxUnavailable as exc:
+        fem, why = None, f"FEniCSx unavailable: {exc}"
+    if why:
         return VerificationResult(
-            **{**common, "limitations": LIMITS + (
-                f"FEniCSx unavailable: {exc}",)},
+            **{**common, "limitations": LIMITS + (why,)},
             status=Status.NOT_RUN, measured=None, threshold=None)
     ratio = 0.0
     agree: list = []

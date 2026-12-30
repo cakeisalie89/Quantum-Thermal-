@@ -29,8 +29,8 @@
     {
       "name": "F4_the_witness_is_advanced_before_the_data_is_durable",
       "path": "agent_substrate/events.py",
-      "find": "            fh.flush()\n            os.fsync(fh.fileno())\n            end = fh.tell()\n        self._write_head(ChainState(ev.seq, ev.hash))",
-      "replace": "            fh.flush()\n            self._write_head(ChainState(ev.seq, ev.hash))\n            os.fsync(fh.fileno())\n            end = fh.tell()",
+      "find": "            fh.flush()\n            os.fsync(fh.fileno())\n            end = fh.tell()\n        if not start:\n            # The first record made the file. Its bytes were durable and its\n            # name was not, with everything appended under it (AUD-299).\n            sync_dir(self.path.parent)\n        self._write_head(ChainState(ev.seq, ev.hash))\n",
+      "replace": "            fh.flush()\n            self._write_head(ChainState(ev.seq, ev.hash))\n            os.fsync(fh.fileno())\n            end = fh.tell()\n        if not start:\n            # The first record made the file. Its bytes were durable and its\n            # name was not, with everything appended under it (AUD-299).\n            sync_dir(self.path.parent)\n",
       "rationale": "the witness exists to detect a log that lost its tail; written first, it names records the log never durably had, and reports TRUNCATED after every ordinary power loss"
     },
     {
@@ -95,6 +95,34 @@
       "find": "            *lines, rest = (rest + got).split(b\"\\n\")\n",
       "replace": "            *lines, rest = got.split(b\"\\n\")\n",
       "rationale": "AUD-338. What a read ends with is the start of the next mark. Without it the boundary's name is never seen whole."
+    },
+    {
+      "name": "F13_the_name_of_a_new_log_is_not_written_out",
+      "path": "agent_substrate/events.py",
+      "find": "        if not start:\n            # The first record made the file.",
+      "replace": "        if False:\n            # The first record made the file.",
+      "rationale": "AUD-299. a power loss after the first record takes the log's name, with everything appended under it"
+    },
+    {
+      "name": "F14_the_directories_it_lies_in_are_not",
+      "path": "agent_substrate/events.py",
+      "find": "        made.mkdir(exist_ok=True)\n        sync_dir(made.parent)\n",
+      "replace": "        made.mkdir(exist_ok=True)\n",
+      "rationale": "AUD-299. a directory made for a log is not written out where it is listed"
+    },
+    {
+      "name": "F15_the_name_of_new_attestations_is_not",
+      "path": "agent_substrate/principals.py",
+      "find": "        if new:\n            # and its name",
+      "replace": "        if False:\n            # and its name",
+      "rationale": "AUD-299. a record stands without the attestation that was written before it"
+    },
+    {
+      "name": "F16_a_directory_is_opened_and_not_written_out",
+      "path": "agent_substrate/events.py",
+      "find": "    try:\n        os.fsync(fd)\n    except OSError:",
+      "replace": "    try:\n        pass\n    except OSError:",
+      "rationale": "AUD-299. nothing makes the kernel write the directory"
     }
   ]
 }

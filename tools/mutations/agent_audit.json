@@ -355,29 +355,29 @@
     {
       "name": "A34_a_task_with_no_records_is_not_told_of_the_misfiled_one",
       "path": "agent_substrate/audit.py",
-      "find": "                               (f\"no records for {task_id!r}\", *misfiled),\n",
-      "replace": "                               (f\"no records for {task_id!r}\",),\n",
+      "find": "                               (f\"no records for {task_id!r}\", *misfiled,\n                                *self._window_gap()), ())",
+      "replace": "                               (f\"no records for {task_id!r}\",\n                                *self._window_gap()), ())",
       "rationale": "AUD-286, where the name has nothing else"
     },
     {
       "name": "A35_a_record_with_no_records_is_not_told_of_the_misfiled_one",
       "path": "agent_substrate/audit.py",
-      "find": "                               (f\"no authority records for {record_id!r}\",\n                                *misfiled), ())\n",
-      "replace": "                               (f\"no authority records for {record_id!r}\",), ())\n",
+      "find": "                                *misfiled, *self._window_gap()), ())",
+      "replace": "                                *self._window_gap()), ())",
       "rationale": "AUD-286, of an authority record's explanation"
     },
     {
       "name": "A36_a_task_s_explanation_is_complete_with_a_misfiled_record",
       "path": "agent_substrate/audit.py",
-      "find": "        gaps += misfiled\n        actors = ",
-      "replace": "        actors = ",
+      "find": "        gaps += misfiled + self._window_gap()\n",
+      "replace": "        gaps += self._window_gap()\n",
       "rationale": "AUD-286, of a task that has records"
     },
     {
       "name": "A37_a_record_s_explanation_is_complete_with_a_misfiled_one",
       "path": "agent_substrate/audit.py",
-      "find": "self._misread_gaps(events) + misfiled\n",
-      "replace": "self._misread_gaps(events)\n",
+      "find": "            misfiled + self._window_gap()\n",
+      "replace": "            self._window_gap()\n",
       "rationale": "AUD-286, of an authority record that has records"
     },
     {
@@ -470,6 +470,55 @@
       "find": "        self.capabilities.issue(read_cap, actor=\"scheduler\")\n\n        # What was available to this run, recorded by digest. The manifest is\n",
       "replace": "        self.capabilities.issue(read_cap, actor=\"scheduler\")\n        held = self.capabilities.in_force(self._head_seq())\n        self.capabilities.in_force = lambda _at: held\n\n        # What was available to this run, recorded by digest. The manifest is\n",
       "rationale": "AUD-323: a grant that was revoked before the work began lets the tool run"
+    },
+    {
+      "name": "A51_a_window_leaves_no_gap",
+      "path": "agent_substrate/audit.py",
+      "find": "        return (self.window_note(),) if self.window is not None else ()",
+      "replace": "        return ()",
+      "rationale": "AUD-287. an explanation of a part of the log calls itself complete"
+    },
+    {
+      "name": "A52_a_window_with_no_records_of_a_task",
+      "path": "agent_substrate/audit.py",
+      "find": "                               (f\"no records for {task_id!r}\", *misfiled,\n                                *self._window_gap()), ())",
+      "replace": "                               (f\"no records for {task_id!r}\", *misfiled), ())",
+      "rationale": "AUD-287. a task that is not in the window is said to have no records, and not that the rest was not read"
+    },
+    {
+      "name": "A53_a_task_in_a_window",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += misfiled + self._window_gap()\n",
+      "replace": "        gaps += misfiled\n",
+      "rationale": "AUD-287, of a task that has records in the window"
+    },
+    {
+      "name": "A54_a_window_with_no_records_of_a_record",
+      "path": "agent_substrate/audit.py",
+      "find": "                                *misfiled, *self._window_gap()), ())",
+      "replace": "                                *misfiled), ())",
+      "rationale": "AUD-287, of an authority record that is not in the window"
+    },
+    {
+      "name": "A55_a_record_in_a_window",
+      "path": "agent_substrate/audit.py",
+      "find": "            misfiled + self._window_gap()\n",
+      "replace": "            misfiled\n",
+      "rationale": "AUD-287, of an authority record that has records in the window"
+    },
+    {
+      "name": "A56_a_window_without_the_decision",
+      "path": "agent_substrate/audit.py",
+      "find": "                               (f\"no policy decision at seq {at_seq}\",\n                                *self._window_gap()), ())",
+      "replace": "                               (f\"no policy decision at seq {at_seq}\",), ())",
+      "rationale": "AUD-287, of a decision that is not in the window"
+    },
+    {
+      "name": "A57_a_decision_in_a_window",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._window_gap()\n",
+      "replace": "        gaps += ()\n",
+      "rationale": "AUD-287, of a decision that is in the window"
     }
   ]
 }

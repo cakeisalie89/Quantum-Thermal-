@@ -10,7 +10,8 @@ Traversal is over the reverse edges (dependents), breadth-first, with an
 explicit visited set. Cycles are tolerated rather than rejected at traversal
 time: a dependency cycle is a modelling error worth reporting, but discovering
 one midway through invalidation must not abort the invalidation and leave the
-graph half-marked. :func:`find_cycles` reports them separately.
+graph half-marked. :func:`find_cycles` finds them, and a plan names those
+among the records it reaches. A record reached twice is no cycle (AUD-281).
 
 OTHER WRITERS
 
@@ -46,7 +47,7 @@ class InvalidationPlan:
     paths: dict
     #: Records that would be affected but are already terminal or stale.
     skipped: dict
-    #: Dependency cycles observed during traversal.
+    #: Dependency cycles among the records that the traversal reached.
     cycles: tuple = ()
     #: The records resting directly on an origin that is no record itself;
     #: None where the origin is one.
@@ -103,17 +104,12 @@ def plan_invalidation(records: dict, origin: str) -> InvalidationPlan:
     affected: list = []
     paths: dict = {origin: [origin]}
     skipped: dict = {}
-    cycles: list = []
     seen = {origin}
     queue = deque([origin])
     while queue:
         cur = queue.popleft()
         for child in rev.get(cur, ()):
             if child in seen:
-                # Revisiting a node already on a path from origin means the
-                # dependency graph loops. Record it; do not stop.
-                if child in paths and cur in paths:
-                    cycles.append(tuple(paths[cur] + [child]))
                 continue
             seen.add(child)
             paths[child] = paths[cur] + [child]
@@ -128,34 +124,32 @@ def plan_invalidation(records: dict, origin: str) -> InvalidationPlan:
             queue.append(child)
     return InvalidationPlan(origin=origin, affected=tuple(affected),
                             paths=paths, skipped=skipped,
-                            cycles=tuple(dict.fromkeys(cycles)))
+                            cycles=find_cycles(
+                                {r: records[r] for r in paths}))
 
 
 def find_cycles(records: dict) -> tuple:
-    """All dependency cycles, by depth-first search with an active stack."""
+    """The dependency cycles among ``records``, by depth-first search with an
+    active stack: each a path of what rests on what, back to where it began.
+    One for each edge that closes a path, so that there is none where there
+    is no cycle and at least one where there is."""
     cycles: list = []
-    visiting: set = set()
     done: set = set()
-    stack: list = []
-
-    def walk(rid: str) -> None:
-        if rid in done:
-            return
-        if rid in visiting:
-            if rid in stack:
-                cycles.append(tuple(stack[stack.index(rid):] + [rid]))
-            return
-        visiting.add(rid)
-        stack.append(rid)
-        for dep in records[rid].depends_on:
-            if dep in records:
-                walk(dep)
-        stack.pop()
-        visiting.discard(rid)
-        done.add(rid)
-
-    for rid in sorted(records):
-        walk(rid)
+    for top in sorted(records):
+        if top in done:
+            continue
+        at = {top: 0}                         # the path walked, and where
+        left = [iter(records[top].depends_on)]     # and what is left of it
+        while left:
+            dep = next(left[-1], None)
+            if dep is None:
+                left.pop()
+                done.add(at.popitem()[0])
+            elif dep in at:
+                cycles.append(tuple(list(at)[at[dep]:] + [dep]))
+            elif dep in records and dep not in done:
+                at[dep] = len(at)
+                left.append(iter(records[dep].depends_on))
     return tuple(dict.fromkeys(cycles))
 
 

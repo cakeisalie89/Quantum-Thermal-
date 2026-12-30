@@ -12,7 +12,7 @@
    {
     "action": "record.transition",
     "actor": "model-result-reviewer",
-    "hash": "282488515ec8220227e7fbe17e7bcfcabb3653d95214e9542fcbbf6eaa48b112",
+    "hash": "25bbc7f0be1168578e0a06de9013b98b4363af673efac5cd5b0fce261ec1cd5d",
     "name": "verified",
     "outcome": "VERIFIED",
     "proof": "decision_proof_verified",
@@ -22,7 +22,7 @@
    {
     "action": "research.status",
     "actor": "research-controller",
-    "hash": "7ceb0cda0edcb9428263751fd4e3ddf2dee4534a498e49e0c68ba88610d5508f",
+    "hash": "40de23c1ac820ac4f1f6d7828ffded86f60558a54cf7a99405ea6fc0b135d81f",
     "name": "supported",
     "outcome": "SUPPORTED",
     "proof": "decision_proof_supported",
@@ -34,7 +34,7 @@
    "created_seq": 50,
    "kind": "scientific_result",
    "proposer": "ai-researcher",
-   "record_id": "result-task-8ab8501d6536"
+   "record_id": "result-task-7371770abd84"
   },
   "roots": {
    "attestations": "history/attestations.jsonl",
@@ -63,13 +63,13 @@
   "NUMERICALLY_VERIFIED": "CLAIMED: an independent method-of-lines check passed, and the closed-form series measured the discretization; the verifier re-derives the agreement"
  },
  "evidence": {
-  "decision_proof_supported": "1b9137f03a55c335ad938b69cf9e6dbf9a14e2b36a169b7d6f90a42697f2b400",
-  "decision_proof_verified": "699d0cd9ae27bef3703fb3e9dded3e5a519c0e6fb59fc2b0fdcf4596064661c8",
+  "decision_proof_supported": "c8e0ad7de1aca106e53b6b69841622100597fae8ec4774ec7a179954e81f081d",
+  "decision_proof_verified": "e25e1351379c04ffd0951a6dc1572a4cce79dd8bfcedbd982f1a0dc1b6f60917",
   "error_budget": "e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
   "result_bundle": "843cc60f9cf8ab11acae862a6c336651756b54b34d5feb256e2e44bce260fed1",
   "run_identity": "b957cd2c3ad5c27d1bb183f6497a9a806f79bc81aeeee8b9d6b6ce20fa46bcd2",
   "temperature_field": "f73b33685d13ca2dc15c2f1220d9807546eb58390b115f6a33a740623d111dac",
-  "verification_report": "f65854a78ebc404b7259269e30c2350736b5748d135fcebc14efbe1f7ab04332"
+  "verification_report": "506360154fec66042beab2c44232a118879be95f01503a1e8b2f5c321d42db4a"
  },
  "formal": {
   "reason": "no machine-checked proof of any statement here exists: the Lean toolchain was not permitted to execute where this was produced, an owner decision that is pending",
@@ -79,7 +79,7 @@
   "anchored_by": "nothing outside this package: compare the head with one obtained independently (--expect-head)",
   "events": 86,
   "head": {
-   "hash": "ed4f81cbfd4d637ab3b5b25b259c1736d620def1cc58cd3a86f6674005c5121d",
+   "hash": "784fa2fb586fe0a226af86df97cb220356159018b34128abcf4ff8349f202200",
    "seq": 85
   },
   "log": "history/log.jsonl"
@@ -284,6 +284,6 @@
  "verifier": {
   "obtain": "from the repository at a commit you trust; never from this package, which does not carry it",
   "program": "tools/verify_assurance.py",
-  "version": 4
+  "version": 5
  }
 }

@@ -71,29 +71,29 @@
   {
    "name": "CC10_an_opinion_is_established",
    "path": "agent_substrate/claim_check.py",
-   "find": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\":\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used))",
-   "replace": "    if verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\":\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used or cites))",
+   "find": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\" and not unsound:\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used))\n",
+   "replace": "    if verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\" and not unsound:\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used or cites))\n",
    "rationale": "6.3: a checker's SUPPORTED is granted the property"
   },
   {
    "name": "CC11_a_broken_citation_does_not_matter",
    "path": "agent_substrate/claim_check.py",
-   "find": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\":",
-   "replace": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED:",
+   "find": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED and \\\n            citation == \"INTACT\" and not unsound:\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used))\n",
+   "replace": "    if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED \\\n            and not unsound:\n        label = establish(label, Property.SEMANTICALLY_SUPPORTED,\n                          check=JUDGE, ref=\",\".join(used))\n",
    "rationale": "6.3: a claim with a forged citation, or none, would be established; the registry's requirement (CITED_BYTES_VERIFY first) refuses it as well"
   },
   {
    "name": "CC12_altered_bytes_are_not_rehashed",
    "path": "agent_substrate/claim_check.py",
-   "find": "        if not evidence.contains(dg):",
-   "replace": "        if not evidence.contains(dg, verify=False):",
+   "find": "    if not evidence.contains(dg):\n",
+   "replace": "    if not evidence.contains(dg, verify=False):\n",
    "rationale": "6.3: bytes changed on disk after observation end the check in an exception, and the claim gets no verdict"
   },
   {
    "name": "CC13_a_citation_to_nothing_is_intact",
    "path": "agent_substrate/claim_check.py",
-   "find": "            problems.append(f\"{oid}: no observation of {objective_id}\")\n            continue",
-   "replace": "            continue",
+   "find": "            problems.append(f\"{oid}: no observation of {objective_id}\")\n",
+   "replace": "            continue\n",
    "rationale": "6.3: a citation of an observation that does not exist passes"
   },
   {
@@ -134,8 +134,8 @@
   {
    "name": "CC19_the_bytes_are_not_compared_with_the_observation",
    "path": "agent_substrate/claim_check.py",
-   "find": "        elif not bytes_say(bundle, body[\"values\"]):\n",
-   "replace": "        elif False:\n",
+   "find": "    if not bytes_say(bundle, body[\"values\"]):\n",
+   "replace": "    if False:\n",
    "rationale": "an observation planted with values its bundle does not hold is cited INTACT by a reader whose ledger could not hold it to its bytes"
   },
   {
@@ -186,6 +186,27 @@
    "find": "    if not ledger.current(oid):\n",
    "replace": "    if False:\n",
    "rationale": "AUD-199. an observation the ledger made STALE counts as evidence once its record stands again"
+  },
+  {
+   "name": "CC27_support_rests_on_bytes_nobody_looked_at",
+   "path": "agent_substrate/claim_check.py",
+   "find": "            citation == \"INTACT\" and not unsound:",
+   "replace": "            citation == \"INTACT\":",
+   "rationale": "AUD-289. a claim is SEMANTICALLY_SUPPORTED on an observation that it did not cite and whose bytes are gone"
+  },
+  {
+   "name": "CC28_a_checker_takes_the_report_with_it",
+   "path": "agent_substrate/claim_check.py",
+   "find": "    except Exception as exc:  # noqa: BLE001 -- the checker is not ours",
+   "replace": "    except (ValueError, TypeError) as exc:",
+   "rationale": "AUD-290. a checker that times out ends the whole check"
+  },
+  {
+   "name": "CC29_what_is_wrong_with_the_uncited_is_not_said",
+   "path": "agent_substrate/claim_check.py",
+   "find": "uncited_problems=unsound",
+   "replace": "uncited_problems=()",
+   "rationale": "AUD-289. the report does not say why the claim is not established"
   }
  ]
 }

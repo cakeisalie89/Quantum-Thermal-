@@ -683,6 +683,9 @@ def _record_with_an_omission():
     ("item", "byte_len", 2.0),
     ("item", "source", 5),
     ("omission", "byte_len", None),
+    ("omission", "byte_len", True),
+    ("omission", "byte_len", -1),
+    ("omission", "byte_len", 2.0),
     ("omission", "reason", 3),
 ])
 def test_a_manifest_in_a_form_its_builder_never_writes_is_refused(
@@ -725,6 +728,50 @@ def test_a_manifest_in_its_builders_form_is_read_back():
     rec = _record_with_an_omission()
     rec["used_bytes"] = rec["budget_bytes"]
     rec["at_seq"] = -1
-    rec["items"][0]["byte_len"] = 0
+    first, second, *rest = rec["items"]
+    first["byte_len"] = 0
+    second["byte_len"] = (rec["used_bytes"]
+                          - sum(i["byte_len"] for i in rest))
     m = manifest_from_record(rec)
     assert m.used_bytes == m.budget_bytes and m.at_seq == -1
+
+
+@pytest.mark.parametrize("tier", [
+    "OWNER_INSTRUCTION", "SYSTEM_POLICY", "TASK_STATE", "TASK_EVIDENCE"])
+def test_a_recorded_context_that_left_out_what_none_may_is_refused(tier):
+    """AUD-292. build() refuses to drop these four; a recorded manifest that
+    had dropped the policy in force was read as a context all the same."""
+    rec = _record_with_an_omission()
+    rec["omissions"][0]["tier"] = tier
+    with pytest.raises(ContextError, match=f"leaves out .*{tier}"):
+        manifest_from_record(rec)
+
+
+@pytest.mark.parametrize("by", [-1, 1])
+def test_a_recorded_context_counts_the_bytes_it_shows(by):
+    """AUD-292. The bytes used are what the budget was spent on. A context of
+    a megabyte that said one byte was read as within any budget."""
+    rec = _record_with_an_omission()
+    rec["used_bytes"] += by
+    with pytest.raises(ContextError, match="its items are"):
+        manifest_from_record(rec)
+
+
+def test_a_recorded_context_past_its_budget_is_refused():
+    """The bytes it says are the bytes it shows, and more than it had."""
+    rec = _record_with_an_omission()
+    rec["budget_bytes"] = rec["used_bytes"] - 1
+    with pytest.raises(ContextError, match="byte budget"):
+        manifest_from_record(rec)
+
+
+def test_what_the_reader_of_a_context_refuses_is_not_recorded(tmp_path):
+    """AUD-292. A manifest is an object anyone can construct; the one that
+    is recorded is one that its reader takes."""
+    import dataclasses
+    log = EventLog(tmp_path / "log.jsonl")
+    m = manifest_from_record(_record_with_an_omission())
+    with pytest.raises(ContextError, match="its items are"):
+        record_context(log, dataclasses.replace(m, used_bytes=1), actor="a")
+    assert not log.path.exists() or not log.read()
+    assert record_context(log, m, actor="a").seq == 0             # control

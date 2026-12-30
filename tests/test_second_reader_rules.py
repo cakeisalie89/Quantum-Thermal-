@@ -725,6 +725,29 @@ def test_a_proof_of_a_withdrawal_names_the_run_it_was_proposed_on(tmp_path):
     assert proof["accepted"] and proof["execution"]["task_id"] == "run"
 
 
+def test_the_auditor_says_that_the_work_a_result_rests_on_was_withdrawn(
+        tmp_path):
+    """AUD-334. To withdraw a run moves its task, and the result only when
+    somebody follows it: until then the explanation of the result was
+    complete. Not so where others made the same again and were verified."""
+    w = _world(tmp_path)
+    w.decided(w.report)
+
+    def said():
+        return [g for g in AuditIndex.from_log(w.log).explain_record(
+            "sr").gaps if "rests on withdrawn work" in g]
+
+    assert said() == []
+    _withdrawn("run")(w)
+    (why,) = said()
+    assert "result_bundle" in why and "{'run': 'INVALIDATED'}" in why
+    _withdrawn("chk")(w)
+    assert "verification_report" in said()[1]
+    _run_again("again")(w)
+    w.task("checked-again", _CHECK, "checker", w.report)
+    assert said() == []
+
+
 # ------------------------------------- AUD-063: authenticated throughout
 def test_an_admission_does_not_stand_on_a_verdict_nobody_attested(tmp_path):
     w = _world(tmp_path, verdict_signed=False)
@@ -865,15 +888,19 @@ def test_a_record_moved_from_where_it_is_not_is_refused_by_both(tmp_path):
 
 def test_a_record_naming_no_starting_state_is_judged_as_the_store_does(
         tmp_path):
-    """The store asks a claimed src only when there is one."""
+    """The store asked a claimed src only when there was one, and moved a
+    record that named none. Its writer names it, and neither reader takes a
+    move without it now (AUD-307)."""
     log = EventLog(tmp_path / "log.jsonl")
     AuthorityStore(log).load().create(record_id="r1", kind="result",
                                       proposer="alice")
     _forged_move(log, "r1", ..., "UNDER_REVIEW", "bob", "VERIFIER", {})
-    assert AuthorityStore(EventLog(log.path)).load().get(
-        "r1").state is State.UNDER_REVIEW
-    assert rc.reconstruct(EventLog(log.path)).records["r1"]["state"] == \
-        "UNDER_REVIEW"
+    with pytest.raises(StoreError, match="moves it from None"):
+        AuthorityStore(EventLog(log.path)).load()
+    r = rc.reconstruct(EventLog(log.path))
+    assert r.records["r1"]["state"] == "PROPOSED"
+    (why,) = r.unauthorized
+    assert "it moves the record from None" in why
 
 
 @pytest.fixture()

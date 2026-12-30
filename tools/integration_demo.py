@@ -465,8 +465,8 @@ def lifecycle() -> dict:
 
         # 15. exactly what rested on it, and nothing else: the graph's
         # prediction, against every node whose recorded state changed (the
-        # task itself included; bytes have no state, and lose standing only
-        # with every task that captured them)
+        # task itself included; bytes have no state, and lose standing with
+        # the last VERIFIED task that captured them)
         after = AG.build(w.events())
         down = {n for n in after.state if not AG.standing(after, n)} - \
             down_before

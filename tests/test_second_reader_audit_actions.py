@@ -521,16 +521,12 @@ def _authority_view(log: EventLog, evidence: Path) -> dict:
 
 def _forgeries(log: EventLog):
     """One record of each kind that every primary reader accepts and the
-    second reader refuses."""
+    second reader refuses. Of a message there is none: the directory asks of
+    each record what the second reader asks (AUD-269)."""
     read = _last(log, "file.read")
     reexec = _last(log, "task.reexecution")
     sep = _last(log, "task.separate_verification")
-    # who sends a message is registered, on every replay (AUD-268)
-    who = _last(log, "agent.register").payload["identity"]["instance_id"]
     return [
-        ("agent.message", who, "t1",
-         {"message": _message(sender_instance=who,
-                              body_digest="the whole body")}),
         ("file.read", read.actor, read.target,
          {**read.payload, "capability_id": "cap-never"}),
         ("network.result", ACTOR, TASK,
@@ -557,7 +553,7 @@ def test_a_forged_audit_record_changes_no_authority(governed):
         kinds.append(action)
         assert _authority_view(log, governed / "ev") == before, action
     assert sorted(kinds) == sorted(
-        {"agent.message", "file.read", "network.result", "secret.access",
+        {"file.read", "network.result", "secret.access",
          "secret.provision", "task.reexecution",
          "task.separate_verification"})
     found = _findings(log)

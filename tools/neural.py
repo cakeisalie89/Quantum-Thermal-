@@ -26,8 +26,11 @@
 Nothing here allocates the flagship. ``verify`` never trains and never
 regenerates the dataset: it re-solves the budget, re-validates the flagship
 and the development member abstractly, re-derives the family table,
-re-checks every digest link, reloads the stored checkpoint, and recomputes
-the claims, the audit and the status ladder.
+re-checks every digest link, reloads the stored checkpoint and evaluates it
+again, and recomputes the claims, the audit and the status ladder. What only
+a training run gives -- its losses, and the resume experiment's two halves,
+whose checkpoints are not stored -- it holds to the digests that bind them
+and to nothing else.
 """
 from __future__ import annotations
 
@@ -35,6 +38,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -400,6 +404,31 @@ def _evidence_docs() -> list:
     return out
 
 
+#: How far apart two numbers of an evaluation may be and still be one. The
+#: same checkpoint on another processor rounds otherwise: one without AVX or
+#: FMA moves the values of the committed report by less than half of this,
+#: and none of its counts.
+AS_EVALUATED = {"rel_tol": 1e-2, "abs_tol": 1e-4}
+
+
+def not_as_run(stated, fresh, at: str = "") -> list:
+    """Where a recorded document says something that a run does not give:
+    the paths, in order. Numbers that were measured are held to
+    ``AS_EVALUATED``, and everything else -- counts, flags, words, and
+    which fields there are -- to being the same."""
+    if isinstance(stated, dict) and isinstance(fresh, dict):
+        return [p for k in sorted(set(stated) | set(fresh))
+                for p in ([f"{at}/{k}"] if k not in stated or k not in fresh
+                          else not_as_run(stated[k], fresh[k], f"{at}/{k}"))]
+    if isinstance(stated, list) and isinstance(fresh, list) \
+            and len(stated) == len(fresh):
+        return [p for i, (a, b) in enumerate(zip(stated, fresh))
+                for p in not_as_run(a, b, f"{at}/{i}")]
+    if type(stated) is float and type(fresh) is float:
+        return [] if math.isclose(stated, fresh, **AS_EVALUATED) else [at]
+    return [] if type(stated) is type(fresh) and stated == fresh else [at]
+
+
 #: What a meta validation measures of the host it ran on rather than of the
 #: configuration: left out wherever a committed report is held to a fresh one.
 META_HOST_FIELDS = ("live_arrays_before", "live_arrays_after",
@@ -763,6 +792,18 @@ def cmd_verify(args) -> int:
         np.isfinite(out["var"]))), "reloaded outputs are not finite")
     need(eva["reload"]["outputs_equal"] is True,
          "the evaluation's reload check did not hold")
+    # And what the report says of the checkpoint, which the status prints:
+    # its errors, its coverage, what it does out of distribution and against
+    # the constraints. It was bound to the checkpoint's digest, and no one
+    # asked the checkpoint (AUD-328).
+    again, _ = _pipeline.evaluation_body(dev, params, buffers, SRC.SCHEMA,
+                                         norm, samples)
+    moved = not_as_run({k: eva[k] for k in again},
+                       json.loads(json.dumps(again)))
+    need(not moved, "the evaluation report is not what its checkpoint gives, "
+         "evaluated again (" + ", ".join(moved[:5])
+         + (f" and {len(moved) - 5} more" if moved[5:] else "")
+         + "): tools/neural.py pipeline")
     claims_doc = ledger_claims()
     committed_claims = read_json(F["claims"])
     need({k: v for k, v in claims_doc.items() if k != "history_head"}

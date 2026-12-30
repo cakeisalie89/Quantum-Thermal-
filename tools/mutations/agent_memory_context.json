@@ -733,6 +733,27 @@
       "find": "    if cur[\"status\"] == \"ACTIVE\" and new != \"ACTIVE\":\n",
       "replace": "    if False:\n",
       "rationale": "AUD-262: the second reader refuses an entry the store took, once something was retracted"
+    },
+    {
+      "name": "MC30_a_recorded_context_left_out_its_policy",
+      "path": "agent_substrate/context.py",
+      "find": "        if left:\n            raise ContextError(\n                f\"context manifest leaves out",
+      "replace": "        if False:\n            raise ContextError(\n                f\"context manifest leaves out",
+      "rationale": "AUD-292. a recorded context without the policy in force is read as one"
+    },
+    {
+      "name": "MC31_a_megabyte_is_one_byte",
+      "path": "agent_substrate/context.py",
+      "find": "        if shown != rec[\"used_bytes\"]:",
+      "replace": "        if False:",
+      "rationale": "AUD-292. a recorded context says that it used less of its budget than it shows"
+    },
+    {
+      "name": "MC32_what_no_reader_takes_is_recorded",
+      "path": "agent_substrate/context.py",
+      "find": "    manifest_from_record(manifest.to_record())\n    return log.append(",
+      "replace": "    return log.append(",
+      "rationale": "AUD-292. a context that its own reader refuses is written, and ends every read of the log"
     }
   ]
 }

@@ -106,7 +106,7 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
-VERSION = 4
+VERSION = 5
 RECORD_SCHEMA = "scientific-assurance-record/2"
 REPORT_SCHEMA = "assurance-verification/2"
 #: the one problem this verifier can recheck, by name; a package about any
@@ -952,7 +952,9 @@ def read_key_registry(doc, *, allow_test_keys: bool) -> dict:
                     entry["compromised_from_seq"], "compromised_from_seq"),
                 replacement_key=None if entry["replacement_key"] is None
                 else _key_name(entry["replacement_key"], "replacement_key"))
-            status = ("REVOKED" if key["revoked_at_seq"] is not None else
+            status = ("COMPROMISED"
+                      if key["compromised_from_seq"] is not None else
+                      "REVOKED" if key["revoked_at_seq"] is not None else
                       "ROTATED" if key["valid_until_seq"] is not None else
                       "ACTIVE")
             if entry["status"] != status:

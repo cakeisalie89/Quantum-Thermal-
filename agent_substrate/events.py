@@ -669,6 +669,35 @@ class Anchor:
 _WRITER_LOCKS: dict = {}
 
 
+def sync_dir(path) -> None:
+    """Have the kernel write out what the directory ``path`` lists. A file's
+    ``fsync`` is of its bytes and not of its name: one just made can be gone
+    after the power was. A directory that cannot be opened or written out so
+    is left as it is; the bytes themselves are the caller's to sync."""
+    try:
+        fd = os.open(str(path), os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:                                        # pragma: no cover
+        return
+    try:
+        os.fsync(fd)
+    except OSError:                                        # pragma: no cover
+        pass
+    finally:
+        os.close(fd)
+
+
+def make_dirs(path) -> None:
+    """The directory ``path``, and what it lies in: each one that is made is
+    written out where it is listed."""
+    path, missing = Path(path), []
+    while not path.is_dir() and path != path.parent:
+        missing.append(path)
+        path = path.parent
+    for made in reversed(missing):
+        made.mkdir(exist_ok=True)
+        sync_dir(made.parent)
+
+
 class EventLog:
     """A durable, append-only, hash-chained log stored as JSON Lines."""
 
@@ -747,7 +776,7 @@ class EventLog:
                 "platform does not provide. Refusing rather than appending "
                 "unlocked: two unlocked writers corrupt the chain rather "
                 "than losing a record.")
-        self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+        make_dirs(self.lock_path.parent)
         fd = os.open(str(self.lock_path), os.O_CREAT | os.O_RDWR, 0o600)
         deadline = time.monotonic() + self.LOCK_TIMEOUT_S
         try:
@@ -1899,7 +1928,7 @@ class EventLog:
         if before_write is not None:
             before_write(ev)
 
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        make_dirs(self.path.parent)
         with self.path.open("ab") as fh:
             # Offsets are taken from the handle, not from a prior stat: an
             # append-mode write lands at the true end of file, which a stat
@@ -1935,6 +1964,10 @@ class EventLog:
             fh.flush()
             os.fsync(fh.fileno())
             end = fh.tell()
+        if not start:
+            # The first record made the file. Its bytes were durable and its
+            # name was not, with everything appended under it (AUD-299).
+            sync_dir(self.path.parent)
         self._write_head(ChainState(ev.seq, ev.hash))
         return ev, Anchor(ev.seq, ev.hash, start, end)
 

@@ -44,7 +44,7 @@ def _spec(**kw):
     base = dict(tool_id="probe", version="1.0", summary="a probe",
                 inputs=(Field_("n", "int"),),
                 determinism=Determinism.BYTE_IDENTICAL,
-                writable_scope=SCOPE, timeout_s=5.0)
+                writable_scope=SCOPE, timeout_s=60.0)
     base.update(kw)
     return ToolSpec(**base)
 
@@ -310,9 +310,73 @@ def test_an_unversioned_tool_cannot_be_registered():
         Registry([_spec(version="")])
 
 
-def test_a_tool_that_cannot_time_out_cannot_be_registered():
+#: What bounds no length of time: no time, less than none, time without end,
+#: what no elapsed time is ever past, what no clock's reading is added to,
+#: and what is no number.
+_NO_TIME = {"less-than-none": -1, "endless": float("inf"),
+            "no-number": float("nan"), "past-any-float": 10 ** 400,
+            "true": True, "nothing": None, "text": "60"}
+
+
+@pytest.mark.parametrize("timeout", [0, *_NO_TIME.values()],
+                         ids=["none", *_NO_TIME])
+def test_a_tool_that_cannot_time_out_cannot_be_registered(timeout):
+    """Zero was refused, and infinity and NaN were not (AUD-302)."""
     with pytest.raises(ToolError, match="cannot time out"):
-        Registry([_spec(timeout_s=0)])
+        Registry([_spec(timeout_s=timeout)])
+
+
+#: What the kernel takes for no bound, or does not take, and what is no
+#: whole number. -1 is RLIM_INFINITY.
+_NO_COUNT = {"the-kernel's-none": X.resource.RLIM_INFINITY,
+             "the-same-unsigned": 2 ** 64 - 1, "more-than-it-holds": 2 ** 63,
+             "true": True, "a-fraction": 1.5, "nothing": None, "text": "60"}
+
+
+@pytest.mark.parametrize("field, value", [
+    *(pytest.param(f, v, id=f"{f}-{n}") for f in (
+        "cpu_seconds", "address_space_bytes", "output_bytes", "open_files",
+        "additional_tasks") for n, v in _NO_COUNT.items()),
+    *(pytest.param(f, 0, id=f"{f}-none") for f in (
+        "cpu_seconds", "address_space_bytes", "output_bytes", "open_files",
+        "wall_seconds")),
+    *(pytest.param(f, v, id=f"{f}-{n}") for f in (
+        "wall_seconds", "idle_seconds") for n, v in _NO_TIME.items()),
+])
+def test_a_limit_is_a_limit(field, value):
+    """AUD-302. Each was taken, applied or never reached, and recorded as
+    what the run had been held to."""
+    with pytest.raises(ValueError, match=f"^{field} must be"):
+        Limits(**{field: value})
+
+
+def test_the_limits_there_are_can_be_given():
+    """The control: the least and the most of each, no idle bound among
+    them, and no further task."""
+    for most in (False, True):
+        given = {f: 2 ** 62 if most else least for f, least in (
+            ("cpu_seconds", 1), ("address_space_bytes", 1),
+            ("output_bytes", 1), ("open_files", 1), ("additional_tasks", 0))}
+        given |= {"wall_seconds": 1e9 if most else 0.001,
+                  "idle_seconds": 1e9 if most else 0}
+        rec = Limits(**given).to_record()
+        assert {k: rec[k] for k in given} == given
+
+
+def test_a_run_is_given_no_longer_than_its_contract_gives(env, tmp_path):
+    """AUD-302. A caller could give a tool longer than the contract that its
+    record cites. Shorter, and as long, it may."""
+    ran = _in_scope(tmp_path, "ran")
+    argv = [PY, "-c", f"open({str(ran)!r}, 'a').write('x')"]
+    with pytest.raises(ToolContractViolation, match="its contract gives it"):
+        _run(env, argv, limits=Limits(wall_seconds=60.5))
+    with pytest.raises(ToolContractViolation, match="its contract gives it"):
+        run_bounded(argv, spec=_spec(timeout_s=5.0), cwd=env["ws"],
+                    limits=Limits(wall_seconds=5.01), env={})
+    assert not ran.exists(), "nothing was started"
+    for within in (60.0, 30.0):
+        assert _run(env, argv, limits=Limits(wall_seconds=within)).succeeded
+    assert ran.read_text() == "xx"
 
 
 def test_a_contract_that_contradicts_itself_is_refused():
@@ -379,6 +443,37 @@ def test_a_run_that_exits_after_its_bound_is_not_completed(env,
     assert r.outcome is Outcome.TIMED_OUT, (r.outcome, r.duration_s)
     assert not r.succeeded
     assert "past its" in r.reason
+
+
+class _SetBack:
+    """The clocks, with the wall clock an hour back from the second time
+    that it is asked: somebody set it, or the network did, during the run."""
+
+    def __init__(self):
+        self.asked = 0
+
+    def time(self):
+        self.asked += 1
+        return time.time() - (3600.0 if self.asked > 1 else 0.0)
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
+@pytest.mark.parametrize("limits, poll, why", [
+    ({"wall_seconds": 1.0}, 0.05, "exceeded its 1.0s"),
+    ({"wall_seconds": 60.0, "idle_seconds": 1.0}, 0.05, "no output for 1s"),
+    ({"wall_seconds": 1.0}, 30.0, "past its 1s"),
+], ids=["the-wall-bound", "the-idle-bound", "asked-after-it-exited"])
+def test_a_clock_set_back_lifts_no_bound(env, monkeypatch, limits, poll, why):
+    """AUD-301. How long a run had taken was the difference of two readings
+    of the wall clock, and each of its bounds moved back with it."""
+    monkeypatch.setattr(X, "time", _SetBack())
+    monkeypatch.setattr(X, "POLL_S", poll)
+    r = _run(env, [PY, "-c", "import time; time.sleep(4)"],
+             limits=Limits(**limits))
+    assert (r.outcome, why in r.reason) == (Outcome.TIMED_OUT, True), r.reason
+    assert 1.0 <= r.duration_s < 60.0
 
 
 def test_a_run_inside_its_bound_still_completes(env):

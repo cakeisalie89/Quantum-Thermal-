@@ -422,7 +422,7 @@ def validate(doc: dict) -> list:
             problems.append(f"{rid}: unknown classification {cls!r}")
             continue
 
-        for field in ("implementation", "tests"):
+        for field in ("implementation", "callers", "tests"):
             for rel in row.get(field, []):
                 if not (ROOT / rel).exists():
                     problems.append(
@@ -596,10 +596,16 @@ def validate(doc: dict) -> list:
             names = value if isinstance(value, list) else (
                 [value] if value and value.lower() != "none" else [])
             for name in names:
-                rel = name.split(" ", 1)[0]
+                rel = name.split(" ", 1)[0].rstrip(":,;")
                 path = ROOT / rel
                 if not path.is_file():
-                    continue          # prose, not a path; nothing to check
+                    # Prose is not a path. What is written as one was taken
+                    # for prose when no such file was there (AUD-327), so a
+                    # suite that was renamed went on being claimed.
+                    if "/" in rel:
+                        problems.append(
+                            f"{rid}: {field} names {rel}, which is no file")
+                    continue
                 body = path.read_text(encoding="utf-8",
                                       errors="replace").lower()
                 if not any(m in body for m in markers):

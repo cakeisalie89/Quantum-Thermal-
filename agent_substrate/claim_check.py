@@ -57,9 +57,10 @@ WHAT THIS IS NOT
 
 An authority. Nothing in the substrate calls it to decide anything; a
 SUPPORTED claim permits nothing and promotes nothing. Its label carries
-SEMANTICALLY_SUPPORTED only when the deterministic route said SUPPORTED and
-every citation verified -- and even then it says the admitted evidence
-supports the claim, not that the world is so (CURRENT_WORLD is never
+SEMANTICALLY_SUPPORTED only when the deterministic route said SUPPORTED,
+every citation verified, and so did the bytes of every observation that the
+verdict was judged on, cited or not -- and even then it says the admitted
+evidence supports the claim, not that the world is so (CURRENT_WORLD is never
 established here).
 """
 from __future__ import annotations
@@ -222,11 +223,15 @@ def assess_with(checker, text: str, observations: list) -> tuple:
     """``(Verdict, why)`` from ``checker(text, observations)`` -- a model's
     or a heuristic's opinion, ASSESSED. An answer outside the five is
     UNVERIFIABLE, and so is a checker that fails: an opinion that was not
-    given is not a verdict."""
+    given is not a verdict.
+
+    However it fails (AUD-290): one that raised anything but a ValueError or
+    a TypeError, a timeout or a lost connection, took the report with it, and
+    with that what the citations and the admission had said."""
     try:
         answer, why = checker(text, [dict(o) for o in observations])
         return Verdict(answer), f"assessed: {str(why)[:300]}"
-    except (ValueError, TypeError) as exc:
+    except Exception as exc:  # noqa: BLE001 -- the checker is not ours
         return Verdict.UNVERIFIABLE, f"the checker gave no usable answer " \
                                      f"({type(exc).__name__})"
 
@@ -249,6 +254,9 @@ class Report:
     used: tuple
     #: admitted observations that decided the verdict and were not cited
     uncited: tuple
+    #: what is wrong with the bytes of those (AUD-289): a claim can be
+    #: supported on what it did not cite, and nobody had looked at them
+    uncited_problems: tuple
     label: Label = field(compare=False)
 
     @property
@@ -293,6 +301,24 @@ def bytes_say(bundle: dict, values) -> bool:
     return True
 
 
+def _bytes_problem(ledger, evidence, oid: str) -> str:
+    """What is wrong with the bytes that observation ``oid`` was read from,
+    or ''."""
+    body = ledger.get(oid).body
+    dg = body["result_bundle"]
+    if not evidence.contains(dg):
+        return "its result bytes are missing or no longer re-hash"
+    bundle = json_object(evidence.get(dg))
+    if bundle is None:
+        # a citation, not a crash: the claim is not established on it
+        # (AUD-055)
+        return "its result bytes are not a result bundle"
+    if not bytes_say(bundle, body["values"]):
+        return ("its result bytes say something other than the observation "
+                "recorded")
+    return ""
+
+
 def check(text: str, *, cites=(), objective_id: str, ledger, store,
           evidence, checker=None, convert=None,
           claimant: Origin = Origin.MODEL_OUTPUT,
@@ -310,20 +336,8 @@ def check(text: str, *, cites=(), objective_id: str, ledger, store,
     for oid in cites:
         if oid not in known:
             problems.append(f"{oid}: no observation of {objective_id}")
-            continue
-        body = ledger.get(oid).body
-        dg = body["result_bundle"]
-        if not evidence.contains(dg):
-            problems.append(f"{oid}: its result bytes are missing or no "
-                            "longer re-hash")
-        elif (bundle := json_object(evidence.get(dg))) is None:
-            # a citation, not a crash: the claim is not established on it
-            # (AUD-055)
-            problems.append(f"{oid}: its result bytes are not a result "
-                            "bundle")
-        elif not bytes_say(bundle, body["values"]):
-            problems.append(f"{oid}: its result bytes say something other "
-                            "than the observation recorded")
+        elif why := _bytes_problem(ledger, evidence, oid):
+            problems.append(f"{oid}: {why}")
     citation = "NONE" if not cites else "BROKEN" if problems else "INTACT"
 
     admission, admitted = admitted_evidence(objective_id, ledger=ledger,
@@ -341,19 +355,21 @@ def check(text: str, *, cites=(), objective_id: str, ledger, store,
             Verdict.UNVERIFIABLE, "the grammar does not read it, and no "
             "checker was asked", (), Basis.NONE)
     uncited = tuple(o for o in used if o not in cites)
+    unsound = tuple(f"{o}: {bad}" for o in uncited
+                    if (bad := _bytes_problem(ledger, evidence, o)))
 
     label = Label(origin=claimant, source=source)
     if citation == "INTACT":
         label = establish(label, Property.CITED_BYTES_VERIFY, check=BYTES,
                           ref=",".join(cites))
     if basis is Basis.DETERMINISTIC and verdict is Verdict.SUPPORTED and \
-            citation == "INTACT":
+            citation == "INTACT" and not unsound:
         label = establish(label, Property.SEMANTICALLY_SUPPORTED,
                           check=JUDGE, ref=",".join(used))
     return Report(text=text, structured=structured, citation=citation,
                   citation_problems=tuple(problems), admission=admission,
                   verdict=verdict, basis=basis, why=why, used=used,
-                  uncited=uncited, label=label)
+                  uncited=uncited, uncited_problems=unsound, label=label)
 
 
 def admitted_evidence(objective_id: str, *, ledger, store) -> tuple:

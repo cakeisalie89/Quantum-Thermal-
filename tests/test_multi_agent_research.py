@@ -155,3 +155,25 @@ def test_the_verdict_ci_runs_can_fail(team):
             node = node[k]
         node[path[-1]] = value
         assert M.problems(bad), path
+
+
+def test_the_recorded_results_are_held_to_a_run(monkeypatch, capsys,
+                                                tmp_path):
+    """AUD-328. CI ran the study and compared nothing with what is recorded
+    of it. ``--check`` does, a run's own seconds aside, and fails."""
+    import copy
+    import json
+    was = json.loads(M.RESULTS.read_text(encoding="utf-8"))
+    ran = copy.deepcopy(was)
+    ran["coordinated"]["seconds"] = 1e6
+    ran["matched_budget"]["one_agent"]["seconds"] = 1e6
+    assert ran != was
+    monkeypatch.setattr(M, "run", lambda: copy.deepcopy(ran))
+    assert M.main(["--check"]) == 0, capsys.readouterr().out
+    ran["matched_budget"]["two_agents"]["concluded"] += 1
+    assert M.main([]) == 0, "printed alone, it is compared with nothing"
+    capsys.readouterr()
+    assert M.main(["--check"]) == 1
+    assert "multi_agent_results.json does not say what this run gives" in \
+        capsys.readouterr().out
+    assert json.loads(M.RESULTS.read_text(encoding="utf-8")) == was

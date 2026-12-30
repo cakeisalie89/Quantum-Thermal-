@@ -1257,6 +1257,35 @@ def test_a_windowed_index_says_that_it_is_one(tmp_path):
     assert "were not read" in note
 
 
+def test_an_explanation_from_a_window_is_not_complete(gov, tmp_path):
+    """Of a task, a record and a decision, and of one the window does not
+    hold: what lies outside was not read, so nothing says that no link is
+    missing (AUD-287). A withdrawal after the window was one of those."""
+    records, ev, store, Role, State = _authority_world(tmp_path)
+    _promote(store, ev, Role, State, "r1")
+    decisions, store, _, PolicyRequest = _policy_world(tmp_path)
+    made = store.decide_and_record(
+        "p1", PolicyRequest(action="read", subject="alice", role="WORKER",
+                            resource="doc-1"), actor="alice")
+    for log, how, subject in (
+            (gov.log, "explain_task", _run(gov).task_id),
+            (records, "explain_record", "r1"),
+            (decisions, "explain_decision", made.at_seq)):
+        head = log.read()[-1].seq
+        whole = getattr(AuditIndex.from_log(log), how)(subject)
+        assert whole.complete, whole.gaps
+        for since, until in ((0, head), (0, None), (None, head)):
+            said = getattr(AuditIndex.from_log(
+                log, since_seq=since, until_seq=until), how)(subject)
+            assert said.steps == whole.steps and not said.complete
+            (gap,) = said.gaps
+            assert "were not read" in gap
+        absent = getattr(AuditIndex.from_log(log, since_seq=head + 1), how)(
+            subject)
+        assert absent.outcome == "UNKNOWN" and len(absent.gaps) == 2
+        assert "were not read" in absent.gaps[-1]
+
+
 def test_a_window_still_verifies_the_whole_chain(tmp_path):
     """A window narrows what the index HOLDS, never what is checked.
 

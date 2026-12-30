@@ -162,9 +162,11 @@ def _event(seq, action, payload) -> Event:
 
 #: What a record says where the plain value would have its reader stop at
 #: once, and the record that stands before it: a move is read past its first
-#: line only when it takes a task from where the history has it.
+#: line only when it takes a task from where the history has it, under no
+#: lease or one that can be read (AUD-306).
 PLACED = {"task.transition": (
-    {"src": "CREATED", "dst": "VALIDATED", "role": "SUBMITTER"},
+    {"src": "CREATED", "dst": "VALIDATED", "role": "SUBMITTER",
+     "lease": None},
     ("task.create", {"task_id": "x", "tool_id": "x", "submitter": "x",
                      "inputs_digest": "0" * 64, "depends_on": []}))}
 

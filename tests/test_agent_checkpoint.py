@@ -365,6 +365,27 @@ def test_latest_walks_back_past_a_corrupt_checkpoint(tmp_path):
     assert not store.audit().ok
 
 
+def test_a_checkpoint_written_again_makes_a_damaged_one_good(tmp_path):
+    """AUD-283. The store said of itself that it overwrites nothing. One that
+    is written where there is one takes its place, which is what makes a
+    damaged one good; the one before it is as it was."""
+    log = _log(tmp_path, n=3)
+    store = CheckpointStore(tmp_path / "cp")
+    older = store.write(cp_mod.create(log))
+    log.append(actor="w", action="k", target="t", payload={"i": 3})
+    cp = cp_mod.create(log)
+    path = store.write(cp)
+    was = older.read_bytes()
+
+    path.write_text("{not json")
+    assert store.latest().seq < cp.seq, "and until then the one before it"
+    assert store.write(cp) == path
+    assert store.latest() == cp and store.audit().ok
+    assert older.read_bytes() == was
+    assert sorted(p.name for p in store.root.iterdir()) == sorted(
+        (older.name, path.name))
+
+
 def test_a_checkpoint_ahead_of_the_log_is_refused(tmp_path):
     """Records the checkpoint covered have been removed."""
     log = _log(tmp_path, n=6)
@@ -2265,6 +2286,80 @@ def test_a_pick_up_under_the_key_the_create_spent_is_refused(tmp_path):
         s.transition(record_id="r1", dst=State.UNDER_REVIEW, actor="v",
                      role=Role.VERIFIER, idempotency_key="k1")
     assert s.get("r1").state is State.PROPOSED
+
+
+def _past_the_store(log, action, target, actor, **payload):
+    """One record appended to ``log`` past the store that writes there."""
+    log.append(actor=actor, action=action, target=target,
+               payload={"record_id": target, **payload})
+
+
+@pytest.mark.parametrize("action, target, actor, payload", [
+    ("record.create", "r3", "p", {
+        "kind": "k", "proposer": "p", "evidence": {}, "depends_on": [],
+        "policy_id": None}),
+    ("record.transition", "r2", "v", {
+        "src": "PROPOSED", "dst": "UNDER_REVIEW", "role": "VERIFIER",
+        "evidence": {}, "policy_id": None, "stale_reason": None}),
+    ("record.depend", "r2", "p", {"depends_on": ["r1"]}),
+], ids=["a create", "a move", "a dependency"])
+def test_a_key_completes_one_request_in_either_reader(
+        tmp_path, action, target, actor, payload):
+    """AUD-273. The store answers a spent key with the record it completed,
+    and writes nothing under it again. A second record under one, appended
+    past the store, took the key: a retry of the first request was then
+    refused as another's, or answered with it."""
+    from agent_substrate.reconstruct import reconstruct
+
+    def read(key):
+        log = EventLog(tmp_path / f"{key}.jsonl")
+        s = AuthorityStore(log).load()
+        s.create(record_id="r1", kind="k", proposer="p",
+                 idempotency_key="k1")
+        s.create(record_id="r2", kind="k", proposer="p")
+        _past_the_store(log, action, target, actor, **payload,
+                        idempotency_key=key)
+        return log, reconstruct(log)
+    log, second = read("k1")
+    with pytest.raises(StoreError, match="completed a request for 'r1'"):
+        AuthorityStore(EventLog(log.path)).load()
+    assert any("completed a request for 'r1'" in a
+               for a in second.anomalies), second.anomalies
+    assert set(second.records) == {"r1", "r2"}
+    assert second.records["r2"]["revision"] == 1
+    log, second = read("k2")                                      # control
+    again = AuthorityStore(EventLog(log.path)).load()
+    assert again.create(record_id="r1", kind="k", proposer="p",
+                        idempotency_key="k1").record_id == "r1"
+    assert not second.anomalies and not second.unauthorized
+
+
+@pytest.mark.parametrize("said", [{}, {"src": None}, {"src": "REJECTED"}],
+                         ids=["none", "null", "another"])
+def test_a_move_says_the_state_it_starts_from(tmp_path, said):
+    """AUD-307. The store writes where a record stood, and refuses a history
+    whose move disagrees with the replay. One that said nothing agreed with
+    whatever the replay had."""
+    from agent_substrate.reconstruct import reconstruct
+    move = {"dst": "UNDER_REVIEW", "role": "VERIFIER", "evidence": {},
+            "policy_id": None, "stale_reason": None}
+
+    def read(name, **src):
+        log = EventLog(tmp_path / f"{name}.jsonl")
+        AuthorityStore(log).load().create(record_id="r1", kind="k",
+                                          proposer="p")
+        _past_the_store(log, "record.transition", "r1", "v", **move, **src)
+        return log, reconstruct(log)
+    log, second = read("said", **said)
+    with pytest.raises(StoreError, match="moves it from"):
+        AuthorityStore(EventLog(log.path)).load()
+    assert second.records["r1"]["state"] == "PROPOSED"
+    assert any("does not have it" in u for u in second.unauthorized)
+    log, second = read("control", src="PROPOSED")
+    assert AuthorityStore(EventLog(log.path)).load().get("r1").state \
+        is State.UNDER_REVIEW
+    assert second.records["r1"]["state"] == "UNDER_REVIEW"
+    assert not second.unauthorized and not second.anomalies
 
 
 @pytest.mark.parametrize("field, value", [

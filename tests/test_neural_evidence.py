@@ -273,3 +273,105 @@ def test_verify_refuses_a_model_manifest_its_configuration_does_not_give(
     assert (rc, problems) == (1, [
         f"the {which} manifest does not follow from its configuration "
         f"({field}): tools/neural.py architecture"])
+
+
+# ---- AUD-328: the evaluation, made again -------------------------------------
+#
+# The status prints the evaluation's errors. The report was bound to its
+# checkpoint by a digest, and verify reloaded the checkpoint and looked only
+# whether it gave numbers. The committed report is what the checkpoint gives:
+# test_the_committed_evidence_re_derives evaluates it again.
+
+@pytest.fixture(scope="module")
+def evaluated_again():
+    """What the stored checkpoint gives on the committed samples."""
+    from scientific_ai.neural.model import checkpoint, pipeline
+    _, samples, norm = neural.load_dataset()
+    cfg = neural.family.development()
+    params, buffers, _, _ = checkpoint.load(
+        cfg, (ROOT / neural.F["checkpoint_bytes"]).read_bytes(),
+        expected_digest=_read("checkpoint")["checkpoint_digest"])
+    body, _ = pipeline.evaluation_body(cfg, params, buffers,
+                                       neural.SRC.SCHEMA, norm, samples)
+    return json.loads(json.dumps(body))
+
+
+def _with(doc, path, change):
+    """``doc`` with ``change`` made to what is at ``path``."""
+    doc = json.loads(json.dumps(doc))
+    node = doc
+    for k in path[:-1]:
+        node = node[k]
+    was = node[path[-1]]
+    node[path[-1]] = change(was)
+    assert node[path[-1]] != was
+    return doc
+
+
+@pytest.mark.parametrize("path, change", [
+    (("per_target", "test", "final_inventory", "rmse"), lambda x: x / 2),
+    (("per_target", "ood", "final_coverage", "interval_coverage", "0.9"),
+     lambda x: 0.9),
+    (("ood", "input_classes", "ood", "EXTRAPOLATION"), lambda x: x - 1),
+    (("constraints", "test", "constraints", "capture_only", "violations"),
+     lambda x: 0),
+    (("router", 0, "unused_experts"), lambda x: x + 1),
+    (("limitations",), lambda x: x[1:]),
+], ids=lambda x: "/".join(map(str, x)) if isinstance(x, tuple) else "")
+def test_what_an_evaluation_says_is_what_its_checkpoint_gives(
+        path, change, evaluated_again):
+    """Every kind of thing it says, and the control: the report as it is
+    committed, all six hundred and sixty-nine values of it."""
+    eva = _read("evaluation")
+    said = {k: eva[k] for k in evaluated_again}
+    assert set(eva) - set(said) == {
+        "schema", "model_config_digest", "checkpoint_digest",
+        "checkpoint_manifest_digest", "dataset_digest",
+        "normalization_digest", "reload"}
+    assert neural.not_as_run(said, evaluated_again) == []
+    assert neural.not_as_run(_with(said, path, change), evaluated_again) == [
+        "/" + "/".join(map(str, path))]
+
+
+def test_verify_refuses_an_evaluation_that_the_checkpoint_does_not_give(
+        monkeypatch, tmp_path, capsys):
+    """An error halved, and everything that follows from the report derived
+    again as ``rederive`` and ``status`` do: verify passed, and the status
+    printed it."""
+    from scientific_ai.neural import solver
+    path = ("per_target", "test", "final_inventory", "rmse")
+    eva = _with(_read("evaluation"), path, lambda x: x / 2)
+    _plant(monkeypatch, tmp_path, "evaluation", eva)
+    dev, solve = neural.family.development(), neural.family.solve_flagship()
+    for key, cfg, how, members in (
+            ("dev_manifest", dev, None, ()),
+            ("flagship_manifest", solver.config_from(solve), solve,
+             (dev.digest(),))):
+        _plant(monkeypatch, tmp_path, key,
+               neural._rederived_manifest(key, cfg, how, members))
+    _plant(monkeypatch, tmp_path, "family",
+           neural.family_document(neural._evidence_docs()))
+    _restate_status(monkeypatch, tmp_path)
+    rc, problems = _verify(capsys)
+    assert (rc, problems) == (1, [
+        "the evaluation report is not what its checkpoint gives, evaluated "
+        "again (/" + "/".join(path) + "): tools/neural.py pipeline"])
+
+
+def test_two_evaluations_differ_by_no_more_than_rounding():
+    """What verify calls the same: a number moved as another processor moves
+    it, and nothing else."""
+    was = {"a": [1.0, {"n": 3, "ok": True, "who": "x"}], "b": None,
+           "c": 1e-6}
+    assert neural.not_as_run(was, json.loads(json.dumps(was))) == []
+    assert neural.not_as_run(was, {**was, "a": [1.004, was["a"][1]],
+                                   "c": 2e-6}) == []
+    for change, where in (
+            ({"a": [1.02, was["a"][1]]}, ["/a/0"]),
+            ({"a": [1, was["a"][1]]}, ["/a/0"]),
+            ({"a": [1.0]}, ["/a"]),
+            ({"a": [1.0, {"n": 4, "ok": 1, "who": "y"}]},
+             ["/a/1/n", "/a/1/ok", "/a/1/who"]),
+            ({"b": 0}, ["/b"]), ({"d": 1}, ["/d"])):
+        assert neural.not_as_run(was, {**was, **change}) == where
+        assert neural.not_as_run({**was, **change}, was) == where

@@ -285,6 +285,30 @@ def test_bytes_another_task_produced_keep_their_currency():
         g, ["task:t1", "task:t2"])["stale"]
 
 
+@pytest.mark.parametrize("state", ["COMPLETED", "TIMED_OUT", "QUEUED",
+                                   "EXECUTING", "REJECTED"])
+def test_a_task_that_does_not_stand_verified_holds_no_bytes_up(state):
+    """AUD-333: one that had only completed did, and the graph said that the
+    withdrawal of the verified one reaches nothing. The store withdraws the
+    record all the same: nothing that was verified stands behind it."""
+    g = AG.build(_produced(0, "t1", B1) + _produced(3, "t2", B1, state)
+                 + _cites(6, "r1", B1))
+    assert AG.withdrawal(g, ["task:t1"])["stale"] == {"record:r1",
+                                                      f"bytes:{B1}"}
+
+
+def test_a_withdrawal_reaches_nothing_that_had_fallen_before():
+    """What one had taken was in the answer to every later question
+    (AUD-333), also of a task that has nothing to do with it."""
+    other = "3" * 64
+    g = AG.build(_produced(0, "t1", B1, "INVALIDATED") + _cites(3, "r1", B1)
+                 + _produced(6, "t2", other) + _cites(9, "r2", other))
+    assert AG.withdrawal(g, ["task:t2"])["stale"] == {"record:r2",
+                                                      f"bytes:{other}"}
+    assert AG.withdrawal(g, ["task:t9"]) == {"stale": set(),
+                                             "exposed": set()}
+
+
 def test_a_producer_already_withdrawn_does_not_hold_them_up():
     g = AG.build(_produced(0, "t1", B1) + _produced(3, "t2", B1,
                                                     "INVALIDATED")
@@ -318,7 +342,72 @@ def test_a_claim_a_request_or_a_view_exposes_and_never_stales():
         AG.Edge.CONTEXT_INCLUSION
     gone = AG.withdrawal(g, [f"bytes:{B1}"])
     assert gone["stale"] == set()
-    assert gone["exposed"] == {"proposal:p1", "context:c1"}
+    assert gone["exposed"] == {"proposal:p1", "context:c1", "task:t9"}
+
+
+def test_what_came_of_an_exposed_context_is_exposed_too():
+    """AUD-294. The context that showed it was reported, and neither the
+    answer given on that context, nor the proposal it made, nor the task
+    that the proposal asked for. None of them is stale."""
+    chain = [
+        _ev(0, "context.build", {"manifest_digest": "c1", "manifest": {
+            "items": [{"item_id": "i", "source": B1}]}}),
+        _ev(1, "inference.reserve", {"request_id": "q1", "request": {
+            "context_manifest_digest": "c1"}}),
+        _ev(2, "proposal.receive", {"envelope": {
+            "agent_id": "a", "inference": {"request_id": "q1"}}},
+            target="p1"),
+        _ev(3, "idempotency.bind", {"key": "p1", "task_id": "t9"}),
+        _ev(4, "research.hypothesis", {"hypothesis": {
+            "hypothesis_id": "h1", "proposal_id": "p1", "depends_on": []}}),
+        # asked on another context: nothing of it was shown there
+        _ev(5, "inference.reserve", {"request_id": "q2", "request": {
+            "context_manifest_digest": "c2"}}),
+    ]
+    gone = AG.withdrawal(AG.build(chain), [f"bytes:{B1}"])
+    assert gone == {"stale": set(), "exposed": {
+        "context:c1", "inference:q1", "proposal:p1", "task:t9",
+        "hypothesis:h1"}}
+
+
+@pytest.mark.parametrize("action, payload", [
+    ("record.create", {"record_id": "r2", "evidence": ["x"],
+                       "depends_on": 7}),
+    ("record.transition", {"record_id": "r1", "dst": {"a": 1},
+                           "evidence": {"k": ["x"]}}),
+    ("record.depend", {"record_id": ["r1"], "depends_on": [1, {}]}),
+    ("task.evidence", {"task_id": "t1", "artifacts": ["x"]}),
+    ("task.evidence", {"task_id": "t1", "artifacts": {"a": 1, "b": [B2]}}),
+    ("idempotency.bind", {"key": ["p1"], "task_id": "t9"}),
+    ("policy.decision", {"decision": {"policy_id": {}, "allowed": True}}),
+    ("context.build", {"manifest_digest": "c", "manifest": {
+        "items": ["x", {"source": 7}]}}),
+    ("context.build", {"manifest_digest": "c", "manifest": "x"}),
+    ("inference.reserve", {"request_id": "q", "request": [1]}),
+    ("proposal.receive", {"envelope": {"citations": 3, "inference": "q"}}),
+    ("research.observation", {"observation": "o1"}),
+    ("research.hypothesis", {"hypothesis": {"hypothesis_id": "h",
+                                            "depends_on": 4}}),
+    ("research.objective", {"objective": [1]}),
+    ("research.status", {"target_id": ["o1"], "status": "STALE",
+                         "basis": 9}),
+    ("memory.write", {"memory_id": "m", "derived_from": 5}),
+    ("memory.status", {"memory_id": "m", "status": ["STALE"],
+                       "superseded_by": {}}),
+    ("task.create", ["t1"]),
+], ids=lambda v: v if isinstance(v, str) else None)
+def test_a_record_in_a_form_no_writer_writes_ends_no_question(action,
+                                                              payload):
+    """AUD-295. It reads as saying nothing there, is counted among what the
+    graph does not cover, and the answer about the rest is what it was. A
+    log verifies whatever its records hold."""
+    good = _produced(0, "t1", B1) + _cites(3, "r1", B1)
+    g = AG.build(good + [_ev(20, action, payload, target="p1")])
+    assert g.unread == {action: 1}
+    assert not any(n.endswith(":") for n in g.nodes())
+    assert AG.withdrawal(g, ["task:t1"])["stale"] == {"record:r1",
+                                                      f"bytes:{B1}"}
+    assert AG.explain(g, "record:r1")["state"] == "VERIFIED"
 
 
 def test_a_verdict_rests_on_its_basis_and_a_conclusion_on_its_verdict():

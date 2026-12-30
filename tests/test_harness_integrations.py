@@ -35,9 +35,11 @@ from scientific import fmi_boundary as FB  # noqa: E402
 from scientific.checks import fenicsx_slab as FX  # noqa: E402
 from scientific.checks import slab_series as SS  # noqa: E402
 from scientific.checks import slab_mol as MOL  # noqa: E402
+from scientific.identity import digest  # noqa: E402
 from scientific.models.thermal_rc2 import (  # noqa: E402
     FMI_VARIABLES, ThermalRC2Model, closed_form,
 )
+from scientific.result import ResultBundle  # noqa: E402
 from scientific.verification import Status  # noqa: E402
 
 SLAB = {"L_m": 0.05, "k_W_m_K": 15.0, "rho_c_J_m3_K": 3.6e6,
@@ -284,6 +286,103 @@ def test_the_series_is_steady_at_long_times():
 
 
 # ---- the FEniCSx check without and with dolfinx --------------------------
+
+# ---- a bundle that a check cannot compute from (AUD-040) ----
+
+def _of_each_check() -> dict:
+    """Each independent check, by name: ``(module, a bundle it is for, the
+    parameters it computes from)``. The FMU's is the closed form's own, under
+    the name and with the claim that the FMU's carries."""
+    from scientific.checks import fmu_rc2, langmuir_rk4, rc2_rk4
+    from scientific.models.surface_adsorption import SurfaceAdsorptionModel
+    slab = ST.SlabTransientModel().run(SLAB)
+    rc = ThermalRC2Model().run(ThermalRC2Model().validate({}))
+    model = SurfaceAdsorptionModel()
+    gas = model.run(model.validate({
+        "pressure_Pa": 1e-4, "T_gas_K": 300.0, "mass_amu": 17.035,
+        "sticking": 0.2, "capacity_per_m2": 1e19, "window_s": 50.0}))
+    rec = rc.to_record()
+    fmu = ResultBundle.from_record({
+        **rec, "model_id": fmu_rc2.FMU_MODEL_ID,
+        "model_version": fmu_rc2.FMU_MODEL_VERSION,
+        "provenance": {**rec["provenance"], "fmi": {"claim_boundary": {
+            "authority": FB.REQUIRED_AUTHORITY,
+            "scientific_model": fmu_rc2.REF_MODEL_ID}}}})
+    return {m.__name__.rsplit(".", 1)[-1]: (m, b, names) for m, b, names in (
+        (SS, slab, SS.PARAMETERS), (MOL, slab, MOL.PARAMETERS),
+        (FX, slab, FX.PARAMETERS),
+        (rc2_rk4, rc, rc2_rk4.PARAMETERS),
+        (langmuir_rk4, gas, langmuir_rk4.PARAMETERS),
+        (fmu_rc2, fmu, tuple(rc.parameters)))}
+
+
+@pytest.fixture(scope="module")
+def each_check():
+    return _of_each_check()
+
+
+def _with_parameter(bundle, name, value):
+    """``bundle`` read back from a record that has ``value`` there and is
+    whole in every other way: its digest is of what it now says."""
+    rec = json.loads(json.dumps(bundle.to_record()))
+    rec["parameters"][name] = value
+    rec["parameter_digest"] = digest(rec["parameters"])
+    return ResultBundle.from_record(rec)
+
+
+EACH = ["slab_series", "slab_mol", "fenicsx_slab", "rc2_rk4", "langmuir_rk4",
+        "fmu_rc2"]
+
+
+@pytest.mark.parametrize("value", [10 ** 400, "0.05", None, True],
+                         ids=["too large", "text", "nothing", "a truth"])
+@pytest.mark.parametrize("name", EACH)
+def test_a_check_says_which_parameter_it_cannot_compute_from(
+        name, value, each_check, monkeypatch):
+    """A bundle read back may carry a parameter that is no number a float
+    holds: its record's digest is of what it says, and that is all that is
+    asked of it. Each check raised on it, so that a verification left no
+    result at all, or read text and truth as numbers. It says NOT_RUN, and
+    of which parameter; what it says it computes from is what it does."""
+    monkeypatch.delenv(FX.ENV_VAR, raising=False)
+    check, bundle, computed_from = each_check[name]
+    for parameter in computed_from:
+        got = check.run_check(_with_parameter(bundle, parameter, value),
+                              verifier_id="v")
+        assert got.status is Status.NOT_RUN, parameter
+        assert got.measured is None and got.agreement == ()
+        assert got.limitations[-1] == (
+            f"the bundle's {parameter} is no number that a float holds; "
+            "nothing to compute from")
+    was = check.run_check(bundle, verifier_id="v")
+    assert was.status is (Status.NOT_RUN if name == "fenicsx_slab"
+                          else Status.PASS), "the control"
+
+
+@pytest.mark.parametrize("name, parameter, value, why", [
+    ("slab_series", "h_W_m2_K", 0.0, "ZeroDivisionError"),
+    ("slab_series", "h_W_m2_K", 5e-324, "is no finite number"),
+    ("slab_mol", "t_end_s", 0.0, "no time passes"),
+    ("slab_mol", "T0_K", 0.0, "BDF did not start"),
+    ("slab_mol", "rho_c_J_m3_K", 0.0, "ZeroDivisionError"),
+    ("rc2_rk4", "C1_J_K", 0.0, "ZeroDivisionError"),
+    ("rc2_rk4", "T1_0_K", 1e308, "is no finite number"),
+    ("rc2_rk4", "t_end_s", 1e9, "too stiff for"),
+    ("langmuir_rk4", "T_gas_K", -1.0, "ValueError"),
+    ("langmuir_rk4", "capacity_per_m2", 0.0, "ZeroDivisionError"),
+    ("fmu_rc2", "C1_J_K", -1.0, "ModelError: C1_J_K: -1.0 < "),
+])
+def test_a_check_with_no_answer_of_its_own_says_so(name, parameter, value,
+                                                   why, each_check):
+    """And a number can be one that the check's own arithmetic does not
+    survive, where the producer's model would have refused it: the check has
+    nothing to hold the bundle to, which is no verdict on it."""
+    check, bundle, _ = each_check[name]
+    got = check.run_check(_with_parameter(bundle, parameter, value),
+                          verifier_id="v")
+    assert got.status is Status.NOT_RUN and got.agreement == ()
+    assert why in got.limitations[-1], got.limitations[-1]
+
 
 def test_the_fenicsx_check_is_not_run_without_a_runtime(slab_bundle,
                                                         monkeypatch):

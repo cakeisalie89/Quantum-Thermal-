@@ -40,6 +40,28 @@ def test_every_parallel_check_passes_on_eight_simulated_devices(report):
     assert len(report["devices"]) == 8
 
 
+def test_the_recorded_report_is_what_a_run_gives(report):
+    """AUD-328. The status says what docs/neural/distributed_readiness.json
+    says, and no run was held to it. Its checks, their verdicts and what each
+    was run on are this run's; how far two computations of one gradient are
+    apart is each processor's own, and as small in the one as in the
+    other."""
+    recorded = json.loads(
+        (ROOT / "docs" / "neural" / "distributed_readiness.json").read_text(
+            encoding="utf-8"))
+
+    def split(doc):
+        far, doc = [], json.loads(json.dumps(doc))
+        for c in doc["checks"]:
+            for k in [k for k, v in c.items() if type(v) is float]:
+                far.append((c["check"], k, c.pop(k)))
+        return doc, far
+    (was, then), (is_, now) = split(recorded), split(report)
+    assert was == is_
+    assert [x[:2] for x in then] == [x[:2] for x in now] and then
+    assert all(abs(a[2] - b[2]) <= 1e-3 for a, b in zip(then, now))
+
+
 def test_expert_parallel_dispatch_reproduces_the_single_device_layer(
         report):
     eq = {c["check"]: c for c in report["checks"]

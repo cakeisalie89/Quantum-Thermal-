@@ -281,7 +281,7 @@ def _proposal(i: int):
 
 
 def _ingress(p: Path) -> PR.ProposalIngress:
-    ing = PR.ProposalIngress(EventLog(p))
+    ing = PR.ProposalIngress(EventLog(p), source_digest=digest)
     ing.receive(_proposal(0))
     return ing
 

@@ -317,6 +317,7 @@ def _api(run=None, jobs=None):
            "name": "wf", "event": "push", **(run or {})}
     jobs = {"jobs": [{"name": "a", "conclusion": "success"}]} \
         if jobs is None else jobs
+    jobs = {"total_count": len(jobs["jobs"]), **jobs}
 
     def fetch(path):
         return jobs if path.endswith("per_page=100") else run
@@ -342,6 +343,35 @@ def test_a_run_that_is_not_evidence_about_the_commit_is_refused(run, jobs,
         AHE.check_run("1", SHA, _api(run, jobs))
 
 
+def _paged(jobs, total=None):
+    """The API's own way to list a run's jobs: a hundred at a time."""
+    def fetch(path):
+        if "/jobs?per_page=100" not in path:
+            return _api()(path)
+        page = int(path.partition("&page=")[2] or 1)
+        return {"total_count": len(jobs) if total is None else total,
+                "jobs": jobs[100 * (page - 1):100 * page]}
+    return fetch
+
+
+def test_every_job_of_a_run_is_asked_about():
+    """AUD-319. The first hundred were: a run whose hundred and first had
+    failed was evidence, and so was one that listed fewer than it had."""
+    ok = [{"name": f"j{i}", "conclusion": "success"} for i in range(250)]
+    assert AHE.check_run("1", SHA, _paged(ok))["jobs"] == 250
+    for at in (100, 249):
+        jobs = [dict(j) for j in ok]
+        jobs[at]["conclusion"] = "failure"
+        with pytest.raises(AHE.EvidenceRefused, match=f"j{at}"):
+            AHE.check_run("1", SHA, _paged(jobs))
+    for total in (251, 249, 400):
+        with pytest.raises(AHE.EvidenceRefused, match=f"has {total} jobs"):
+            AHE.check_run("1", SHA, _paged(ok, total))
+    with pytest.raises(AHE.EvidenceRefused, match="has None jobs"):
+        AHE.check_run("1", SHA, _api(jobs={"jobs": ok[:3],
+                                           "total_count": None}))
+
+
 def _git(root, *args):
     return subprocess.run(["git", *args], cwd=root, check=True,
                           capture_output=True, text=True).stdout.strip()
@@ -361,7 +391,8 @@ def test_evidence_is_digested_at_the_commit_not_the_working_tree(tmp_path):
 
     def fetch(path):
         if path.endswith("per_page=100"):
-            return {"jobs": [{"name": "a", "conclusion": "success"}]}
+            return {"total_count": 1,
+                    "jobs": [{"name": "a", "conclusion": "success"}]}
         return {"head_sha": head, "status": "completed",
                 "conclusion": "success", "name": "wf", "event": "push"}
     [(rid, digest)] = AHE.attach(doc, ["R1"], "HEAD", ["9"], "", fetch,
@@ -394,7 +425,8 @@ def test_a_commit_the_clone_lacks_is_refused_not_digested_as_absent(
 
     def fetch(path):
         if path.endswith("per_page=100"):
-            return {"jobs": [{"name": "a", "conclusion": "success"}]}
+            return {"total_count": 1,
+                    "jobs": [{"name": "a", "conclusion": "success"}]}
         return {"head_sha": lacked, "status": "completed",
                 "conclusion": "success", "name": "wf", "event": "push"}
     with pytest.raises(AHE.EvidenceRefused, match="not in this clone"):

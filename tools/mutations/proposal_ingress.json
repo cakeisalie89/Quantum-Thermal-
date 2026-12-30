@@ -43,8 +43,8 @@
   {
    "name": "PI6_stale_context_accepted",
    "path": "agent_substrate/proposals.py",
-   "find": "                if now != c[\"source_sha256\"]:\n",
-   "replace": "                if False:\n",
+   "find": "            if now != c[\"source_sha256\"]:\n",
+   "replace": "            if False:\n",
    "rationale": "a proposal citing a changed source is received"
   },
   {
@@ -816,6 +816,20 @@
    "find": "    if isinstance(kind, str) and kind in _PROP_REQUEST_KEYS:\n",
    "replace": "    if isinstance(kind, str):\n",
    "rationale": "an unknown kind's request is asked of a table without it"
+  },
+  {
+   "name": "PI28_nobody_can_ask_and_nobody_says_so",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if env.citations and self.source_digest is None:",
+   "replace": "        if env.citations and self.source_digest is None:\n            return\n        if False:",
+   "rationale": "AUD-278. an ingress that was given no way to ask takes a proposal's citations as they come"
+  },
+  {
+   "name": "PI29_a_citation_is_asked_about_once",
+   "path": "agent_substrate/proposals.py",
+   "find": "        self._require_current(env)\n        req = env.request\n",
+   "replace": "        req = env.request\n",
+   "rationale": "AUD-278. a source that changed between the receipt and the submission is not noticed"
   }
  ]
 }

@@ -157,7 +157,7 @@
     {
       "name": "T7_untimeoutable_tool_registered",
       "path": "agent_substrate/tools.py",
-      "find": "    if not isinstance(spec.timeout_s, (int, float)) or spec.timeout_s <= 0:",
+      "find": "    if not is_seconds(spec.timeout_s) or not spec.timeout_s:",
       "replace": "    if False:",
       "rationale": "a tool that cannot time out cannot be cancelled"
     },
@@ -192,7 +192,7 @@
     {
       "name": "X4_deadline_never_fires",
       "path": "agent_substrate/execution.py",
-      "find": "                if time.time() >= deadline:",
+      "find": "                if time.monotonic() >= deadline:",
       "replace": "                if False:",
       "rationale": "a hung tool runs forever"
     },
@@ -437,7 +437,7 @@
     {
       "name": "L_BOUND_a_late_exit_counts_as_completed",
       "path": "agent_substrate/execution.py",
-      "find": "                and exited - started > limits.wall_seconds):\n",
+      "find": "                and took > limits.wall_seconds):\n",
       "replace": "                and False):\n",
       "rationale": "D-2026-78: a process that exited past its wall bound, inside one poll interval, reported COMPLETED"
     },
@@ -552,6 +552,62 @@
       "find": "            Path(cwd), tuple(collect), before_inventory)\n",
       "replace": "            Path(cwd), tuple(collect), {})\n",
       "rationale": "AUD-300: the inventory that was made before the run is not asked"
+    },
+    {
+      "name": "X79_a_clock_set_back_lifts_the_bound",
+      "path": "agent_substrate/execution.py",
+      "find": "                if time.monotonic() >= deadline:",
+      "replace": "                if time.time() - started >= limits.wall_seconds:",
+      "rationale": "AUD-301. an hour taken off the wall clock is an hour more for the tool"
+    },
+    {
+      "name": "X80_how_long_it_took_is_the_wall_clocks",
+      "path": "agent_substrate/execution.py",
+      "find": "        took = time.monotonic() - began",
+      "replace": "        took = time.time() - started",
+      "rationale": "AUD-301. a run that outlived its bound is COMPLETED when the clock was set back meanwhile"
+    },
+    {
+      "name": "X81_the_record_says_what_the_wall_clock_did",
+      "path": "agent_substrate/execution.py",
+      "find": "        ended, duration = time.time(), time.monotonic() - began",
+      "replace": "        ended = time.time()\n        duration = ended - started",
+      "rationale": "AUD-301. a run's record gives it a negative duration"
+    },
+    {
+      "name": "X82_a_count_that_is_no_bound",
+      "path": "agent_substrate/execution.py",
+      "find": "            if type(value) is not int or not least <= value <= _MOST:",
+      "replace": "            if False:",
+      "rationale": "AUD-302. a limit of -1 is the kernel's word for none, and the record names it as the limit"
+    },
+    {
+      "name": "X83_a_time_that_is_no_bound",
+      "path": "agent_substrate/execution.py",
+      "find": "            if not is_seconds(value) or not (\n                    value or name == \"idle_seconds\"):",
+      "replace": "            if False:",
+      "rationale": "AUD-302. a wall bound of infinity, or of what is no number, is never past"
+    },
+    {
+      "name": "X84_longer_than_the_contract_gives",
+      "path": "agent_substrate/execution.py",
+      "find": "    if limits.wall_seconds > spec.timeout_s:",
+      "replace": "    if False:",
+      "rationale": "AUD-302. a tool runs longer than the contract that the record says it ran under"
+    },
+    {
+      "name": "T9_a_time_without_end",
+      "path": "agent_substrate/tools.py",
+      "find": "        return math.isfinite(value) and value >= 0",
+      "replace": "        return value >= 0",
+      "rationale": "AUD-302. a tool is registered with a time limit of infinity"
+    },
+    {
+      "name": "T10_a_truth_is_a_time",
+      "path": "agent_substrate/tools.py",
+      "find": "    if isinstance(value, bool) or not isinstance(value, (int, float)):\n        return False\n    try:",
+      "replace": "    if not isinstance(value, (int, float)):\n        return False\n    try:",
+      "rationale": "AUD-302. True is taken for a second"
     }
   ]
 }

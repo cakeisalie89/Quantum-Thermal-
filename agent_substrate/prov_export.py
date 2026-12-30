@@ -78,8 +78,18 @@ def _event(seq: int) -> str:
     return f"qt:event/{seq}"
 
 
-def _time(t: float) -> str:
-    return datetime.fromtimestamp(t, timezone.utc).isoformat()
+def _time(t: float) -> dict:
+    """The times of an activity recorded at ``t``.
+
+    A wall time is whatever number its writer gave, and a date is one of the
+    years 1 to 9999. A number outside them ended the export of the whole
+    history (AUD-297). It is carried as it was recorded, and the document
+    says which activities have no time."""
+    try:
+        at = datetime.fromtimestamp(t, timezone.utc).isoformat()
+    except (OverflowError, ValueError, OSError):
+        return {"qt:wallTime": t}
+    return {"prov:startTime": at, "prov:endTime": at}
 
 
 def export_log(log, *, origin: str = "") -> dict:
@@ -122,8 +132,7 @@ def export(events, *, origin: str = "") -> dict:
 
     for ev in events:
         doc["activity"][_event(ev.seq)] = {
-            "prov:startTime": _time(ev.wall_time),
-            "prov:endTime": _time(ev.wall_time),
+            **_time(ev.wall_time),
             "qt:action": ev.action, "qt:seq": ev.seq, "qt:hash": ev.hash,
             "qt:prevHash": ev.prev_hash}
         doc["wasAssociatedWith"][f"_:assoc/{ev.seq}"] = {
@@ -171,6 +180,12 @@ def export(events, *, origin: str = "") -> dict:
         "payloads": "only the fields the causal assurance graph reads are "
                     "represented; the rest of every payload is not",
         "unread_actions": dict(sorted(g.unread.items()))}
+    undated = [ev.seq for ev in events
+               if "qt:wallTime" in doc["activity"][_event(ev.seq)]]
+    if undated:
+        doc["qt:notRepresented"]["times"] = {
+            "why": "no date holds the wall time that was recorded; it is "
+                   "carried as qt:wallTime", "seqs": undated}
     return doc
 
 
@@ -193,10 +208,13 @@ def edges(doc: dict) -> set:
 
 
 def activities(doc: dict) -> dict:
-    """seq -> (action, actor, wall time as ISO) from a document."""
+    """seq -> (action, actor, wall time) from a document: the time as ISO,
+    or the number recorded where no date holds it."""
     actor = {r["prov:activity"]: _node(r["prov:agent"])[len("actor:"):]
              for r in (doc.get("wasAssociatedWith") or {}).values()}
-    return {a["qt:seq"]: (a["qt:action"], actor.get(qn), a["prov:startTime"])
+    return {a["qt:seq"]: (a["qt:action"], actor.get(qn),
+                          a["prov:startTime"] if "prov:startTime" in a
+                          else a["qt:wallTime"])
             for qn, a in (doc.get("activity") or {}).items()}
 
 

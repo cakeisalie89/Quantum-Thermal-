@@ -54,7 +54,8 @@ def _trust_config(tmp: Path) -> Path:
 
 def _release_policy(tmp: Path, tc: Path, **over) -> Path:
     base = json.loads(CI_POLICY.read_text())
-    p = {**base, "schema": OV.RELEASE_SCHEMA, "label": "RELEASE_TRUST_ROOT",
+    p = {**{k: base[k] for k in ("source_repository", "oidc_issuer")},
+         "schema": OV.RELEASE_SCHEMA, "label": "RELEASE_TRUST_ROOT",
          "workflow_path": RELEASE_WORKFLOW, "ref": "refs/tags/v1.0.0",
          "issued_by": "the repository owner",
          "not_after": (dt.date.today() + dt.timedelta(days=30)).isoformat(),
@@ -249,6 +250,9 @@ def test_a_trust_config_other_than_the_pinned_one_is_refused(release_rc,
     ({"issued_by": ""}, "names who issued it"),
     ({"label": "CI_VALIDATION_ONLY"}, "carries label RELEASE_TRUST_ROOT"),
     ({"not_after": "soon"}, "says when it stops being valid"),
+    ({"not_before": "2999-01-01"}, "says not_before, which nothing here"),
+    ({"versions": ["1.0.0"], "what_this_is_not": "a release trust root"},
+     "says versions, what_this_is_not, which nothing here reads"),
 ])
 def test_a_release_policy_that_cannot_authorize_is_refused(tmp_path, over,
                                                            why):
@@ -272,6 +276,10 @@ def test_a_ci_policy_must_say_it_validates_only(tmp_path):
     f = tmp_path / "p.json"
     f.write_text(json.dumps(p))
     with pytest.raises(OV.Refused, match="CI_VALIDATION_ONLY"):
+        OV.load_policy(f)
+    f.write_text(json.dumps(dict(json.loads(CI_POLICY.read_text()),
+                                 not_after="2000-01-01")))
+    with pytest.raises(OV.Refused, match="says not_after, which nothing"):
         OV.load_policy(f)
 
 

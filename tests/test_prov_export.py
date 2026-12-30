@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -81,7 +82,8 @@ def test_it_reads_back_to_the_graph_and_the_events_it_came_from(world, doc):
     assert PX.edges(doc) == {(x.src, x.dst, x.kind, x.seq, x.note)
                              for x in g.links}
     assert PX.activities(doc) == {
-        e.seq: (e.action, e.actor, PX._time(e.wall_time)) for e in events}
+        e.seq: (e.action, e.actor, datetime.fromtimestamp(
+            e.wall_time, timezone.utc).isoformat()) for e in events}
     head = events[-1]
     assert (doc["qt:history"]["head_seq"], doc["qt:history"]["head_hash"],
             doc["qt:history"]["events"]) == (head.seq, head.hash,
@@ -134,6 +136,7 @@ def test_what_is_not_represented_is_said(world, doc):
     assert gap["unread_actions"], "the Gate C history has actions the " \
                                   "graph does not read"
     assert "does not verify the history" in gap["chain"]
+    assert "times" not in gap, "every time of this history has a date"
 
 
 def test_exporting_changes_nothing_and_is_deterministic(world):
@@ -142,6 +145,26 @@ def test_exporting_changes_nothing_and_is_deterministic(world):
     b = PX.export_log(world.log, origin="gate-c")
     assert world.log.path.read_bytes() == before
     assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+@pytest.mark.parametrize("wall", [1e20, -1e12, 10**30],
+                         ids=["far-ahead", "before-year-one", "no-float"])
+def test_a_time_no_date_holds_ends_no_export(tmp_path, wall):
+    """AUD-297. The log takes any number for the time of a record, and one
+    outside the years a date has ended the export of all of them. It is
+    carried as recorded, and the document says which have no date."""
+    log = EventLog(tmp_path / "log.jsonl")
+    for i, t in enumerate((5.0, wall, 7.5)):
+        log.append(actor="writer", action="note.fixture", target=f"t{i}",
+                   payload={"i": i}, wall_time=t)
+    doc = json.loads(json.dumps(PX.export_log(log)))
+    assert PX.problems(doc) == []
+    assert PX.activities(doc) == {
+        0: ("note.fixture", "writer", "1970-01-01T00:00:05+00:00"),
+        1: ("note.fixture", "writer", wall),
+        2: ("note.fixture", "writer", "1970-01-01T00:00:07.500000+00:00")}
+    assert doc["qt:notRepresented"]["times"]["seqs"] == [1]
+    assert "prov:startTime" not in doc["activity"]["qt:event/1"]
 
 
 def test_a_history_that_does_not_verify_is_not_exported(tmp_path):

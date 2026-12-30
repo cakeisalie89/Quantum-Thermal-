@@ -50,7 +50,7 @@ import math
 import re
 from collections import ChainMap
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, MutableMapping
+from typing import Any, Callable, Iterable, MutableMapping, cast
 
 from .canonical import canonical_bytes, digest
 from .events import EventLogError, projection_fold, require_extends
@@ -606,7 +606,8 @@ class ProposalIngress:
         #: provenance claim nobody checks is the forgery's best disguise.
         self.inference_check = inference_check
         #: path -> the SHA-256 of the reviewed source now, or None. Used to
-        #: refuse a proposal citing a span whose source has changed.
+        #: refuse a proposal citing a span whose source has changed: an
+        #: ingress without one takes no proposal that cites any.
         self.source_digest = source_digest
         self._received: dict = {}
         self._folded_through = -1
@@ -665,14 +666,8 @@ class ProposalIngress:
                 raise ProposalRefused("the proposal is not what the "
                                       "recorded inference said: "
                                       + "; ".join(problems))
-        if self.source_digest is not None:
-            for c in env.citations:
-                now = self.source_digest(c["path"])
-                if now != c["source_sha256"]:
-                    raise ProposalRefused(
-                        f"cites {c['path']}:{c['line_start']}-"
-                        f"{c['line_end']} at {c['source_sha256'][:12]}, "
-                        f"which is now {str(now)[:12]}: a stale context")
+        self._require_current(env)
+
         def decide(head_seq: int) -> dict:
             # Decided under the writer lock, against the head the receipt is
             # written onto: two ingress processes receiving one proposal at
@@ -699,6 +694,25 @@ class ProposalIngress:
         if ev.seq > self._folded_through:
             self._folded_through, self._folded_hash = ev.seq, ev.hash
         return Receipt(env, ev.seq, False)
+
+    def _require_current(self, env: ProposalEnvelope) -> None:
+        """Refuse a proposal that cites a span whose source is not what it
+        was, or one that nobody here can ask about.
+
+        An ingress that was given no way to ask received it all the same, and
+        one whose source changed between its receipt and its submission was
+        submitted (AUD-278)."""
+        if env.citations and self.source_digest is None:
+            raise ProposalRefused(
+                f"it cites {len(env.citations)} span(s) of reviewed sources, "
+                "and this ingress was given no way to ask what they are now")
+        for c in env.citations:
+            now = cast(Callable, self.source_digest)(c["path"])
+            if now != c["source_sha256"]:
+                raise ProposalRefused(
+                    f"cites {c['path']}:{c['line_start']}-"
+                    f"{c['line_end']} at {c['source_sha256'][:12]}, "
+                    f"which is now {str(now)[:12]}: a stale context")
 
     def pending(self, submitted: Callable[[str], bool]) -> list:
         """Received MODEL_RUN proposals not yet submitted: what recovery
@@ -740,6 +754,7 @@ class ProposalIngress:
                 raise ProposalRefused(
                     f"{proposal_id} is not what the recorded inference "
                     "said: " + "; ".join(unmet))
+        self._require_current(env)
         req = env.request
         if req["model_id"] == FMU_MODEL:
             if fmu is None:

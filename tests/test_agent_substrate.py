@@ -973,6 +973,25 @@ def test_dependency_cycles_are_reported_not_fatal(tmp_path):
     plan_invalidation(s.all_records(), "a")      # must not hang or raise
 
 
+def test_a_record_reached_by_two_paths_is_no_cycle(tmp_path):
+    """AUD-281. Of a record that two of the origin's dependents rest on, or
+    that rests on both, the plan said that the graph loops."""
+    s = _store(tmp_path)
+    _promote(s, "a")
+    _promote(s, "b", ("a",))
+    _promote(s, "c", ("a",))
+    _promote(s, "d", ("b", "c"))
+    plan = plan_invalidation(s.all_records(), "a")
+    assert plan.affected == ("b", "c", "d") and plan.cycles == ()
+    # and one that does loop is told by the plan too, whichever two paths
+    # the walk came by: b and c are each reached from a, not one another
+    s.add_dependency(record_id="b", depends_on=("c",))
+    s.add_dependency(record_id="c", depends_on=("b",))
+    plan = plan_invalidation(s.all_records(), "a")
+    assert plan.cycles == (("b", "c", "b"),) == find_cycles(s.all_records())
+    assert plan_invalidation(s.all_records(), "d").cycles == ()
+
+
 def test_unverified_dependents_are_not_marked_stale(tmp_path):
     """Regression: Hypothesis found the plan proposing an impossible edge.
 
@@ -1071,12 +1090,14 @@ _UNREADABLE = {
     "a transition without record_id": ("record.transition", "r0", {
         "dst": "UNDER_REVIEW", "role": "VERIFIER"}, "cannot read"),
     "a transition without dst": ("record.transition", "r0", {
-        "record_id": "r0", "role": "VERIFIER"}, "cannot read"),
-    "a transition to no state": ("record.transition", "r0", {
-        "record_id": "r0", "dst": "NOT_A_STATE", "role": "VERIFIER"},
+        "record_id": "r0", "src": "PROPOSED", "role": "VERIFIER"},
         "cannot read"),
+    "a transition to no state": ("record.transition", "r0", {
+        "record_id": "r0", "src": "PROPOSED", "dst": "NOT_A_STATE",
+        "role": "VERIFIER"}, "cannot read"),
     "a transition without role": ("record.transition", "r0", {
-        "record_id": "r0", "dst": "UNDER_REVIEW"}, "cannot read"),
+        "record_id": "r0", "src": "PROPOSED", "dst": "UNDER_REVIEW"},
+        "cannot read"),
     "a dependency naming none": ("record.depend", "r0", {"record_id": "r0"},
                                  "cannot read"),
 }
@@ -1092,7 +1113,10 @@ def test_a_record_replay_cannot_read_is_refused_by_both_readers(tmp_path,
     log.append(actor="rev", action=action, target=target, payload=payload)
     with pytest.raises(StoreError, match=said):
         AuthorityStore(EventLog(log.path)).load()
-    anomalies = reconstruct(EventLog(log.path)).anomalies
+    r = reconstruct(EventLog(log.path))
+    # what no reader can place is an anomaly, and a move that no gate would
+    # make is unauthorized
+    anomalies = r.anomalies + r.unauthorized
     assert anomalies, (
         "the second reader passed in silence a record the store refuses")
     # In the reader's own words. Since AUD-047 a branch that raises on a

@@ -597,12 +597,12 @@ def build_index(root: StrPath | None = None,
     # accepted as a cache of the corpus (AUD-031). Judged where the name
     # LANDS, so a link into reviewed text still reads that text; the shape
     # checks have already held every named path inside the root.
+    base = root.resolve()
+    lands = {rel: rel if rel in allowed else
+             (root / rel).resolve().relative_to(base).as_posix()
+             for rel in rels}
     if paths is not None:
-        base = root.resolve()
-        unreviewed = sorted(
-            rel for rel in rels
-            if (root / rel).resolve().relative_to(base).as_posix()
-            not in allowed)
+        unreviewed = sorted(rel for rel in rels if lands[rel] not in allowed)
         if unreviewed:
             raise CorpusMembershipError(
                 f"{len(unreviewed)} named document(s) land on none the "
@@ -612,9 +612,16 @@ def build_index(root: StrPath | None = None,
     chunks: list[dict] = []
     digests: dict[str, str] = {}
     for rel in rels:
-        p = root / rel
-        raw = p.read_bytes()
+        raw = (root / rel).read_bytes()
         digests[rel] = hashlib.sha256(raw).hexdigest()
+        if digests[rel] != allowed[lands[rel]]:
+            # THE BYTES THAT ARE INDEXED ARE THE ONES ASKED ABOUT (AUD-293).
+            # The check above read the corpus, and this read it again and
+            # compared nothing: a document rewritten between the two was
+            # indexed, and quoted with the provenance of the reviewed one.
+            raise CorpusMembershipError(
+                f"{rel} no longer hashes to what the allowlist records; it "
+                "changed while the corpus was read")
         chunks.extend(split_chunks(raw.decode("utf-8", errors="replace"), rel))
     return ReadOnlyIndex(chunks, digests, root=root)
 

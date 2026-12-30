@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -79,7 +80,7 @@ from . import transparency as T
 from .canonical import ZERO_DIGEST, canonical_bytes, is_digest
 from .events import (
     PROFILE_UNAUTHENTICATED_LEGACY, PROFILES, Event, EventLog,
-    MalformedEvent, _parse_line,
+    MalformedEvent, _parse_line, sync_dir,
 )
 
 SCHEMA = "event-archive/1"
@@ -355,17 +356,26 @@ def restore(manifest: Any, read: Callable[[str], bytes], path: Path | str,
     """Write a verified archive back to a log at ``path``, which must not
     exist: the verified records as their canonical lines, the bytes the
     log's reader reads. The restored log is then read as any log is, from
-    its first record, with its authenticator. Returns its path."""
+    its first record, with its authenticator. Returns its path.
+
+    Whole, or not there (AUD-291). Any first part of a history that ends
+    with a line verifies as a history, and a restore that was cut short, by
+    a full disk or by its end, left one at ``path``."""
     events, _ = _verified(manifest, read, size, root, proof)
     data = b"".join(canonical_bytes(e.to_record()) + b"\n"
                     for e in events)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                 0o600)
+    path = Path(path)
+    fd, part = tempfile.mkstemp(dir=str(path.parent), prefix=".restore-")
     try:
-        view = memoryview(data)
-        while view:
-            view = view[os.write(fd, view):]
-        os.fsync(fd)
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.link(part, path)         # refused when there is something there
     finally:
-        os.close(fd)
-    return Path(path)
+        os.unlink(part)
+    sync_dir(path.parent)
+    return path

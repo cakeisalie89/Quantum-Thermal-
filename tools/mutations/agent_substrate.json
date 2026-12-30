@@ -195,8 +195,8 @@
     {
       "name": "M27_task_replay_drops_the_lease_each_transition",
       "path": "agent_substrate/reconstruct.py",
-      "find": "        if dst == _TASK_LEASED:\n            cur[\"lease\"] = dict(p[\"lease\"]) if p.get(\"lease\") else None",
-      "replace": "        if True:\n            cur[\"lease\"] = dict(p[\"lease\"]) if p.get(\"lease\") else None",
+      "find": "        if dst == _TASK_LEASED:\n            cur[\"lease\"] = lease\n",
+      "replace": "        if True:\n            cur[\"lease\"] = lease\n",
       "rationale": "the replay loses the lease at the step after LEASED and then refuses every completion, so it diverges from the live projection on every healthy run"
     },
     {
@@ -223,7 +223,7 @@
     {
       "name": "M31_store_replay_trusts_the_records_src",
       "path": "agent_substrate/store.py",
-      "find": "            if claimed is not None and claimed != cur.state.value:",
+      "find": "            if claimed != cur.state.value:",
       "replace": "            if False:",
       "rationale": "a record that says it moves from a state the history never reached is refused for want of an edge, and not for what it claims"
     },
@@ -335,29 +335,29 @@
     {
       "name": "M47_canonical_ignores_its_foundations",
       "path": "agent_substrate/store.py",
-      "find": "            ok = all(sound(dep, seen | {rid}) for dep in rec.depends_on)",
-      "replace": "            ok = True",
+      "find": "            waits[rid] = set(rec.depends_on)\n",
+      "replace": "            waits[rid] = set()\n",
       "rationale": "canonical authority is reported for a record resting on a revoked foundation, which is the state the auditor calls a provenance gap and the enforcement path used to hand back as an answer"
     },
     {
       "name": "M48_canonical_checks_only_the_immediate_foundations",
       "path": "agent_substrate/store.py",
-      "find": "            ok = all(sound(dep, seen | {rid}) for dep in rec.depends_on)",
-      "replace": "            ok = all(self._records[dep].state is State.PROMOTED\n                     for dep in rec.depends_on)",
+      "find": "            waits[rid] = set(rec.depends_on)\n",
+      "replace": "            waits[rid] = {d for d in rec.depends_on\n                          if d not in self._records or\n                          self._records[d].state is not State.PROMOTED}\n",
       "rationale": "only the direct dependencies are examined, so the grandchild stands on the same withdrawn input -- the exact shortcut invalidation.py was written against"
     },
     {
       "name": "M49_a_dependency_cycle_reads_as_sound",
       "path": "agent_substrate/store.py",
-      "find": "                return False                  # a cycle decides nothing",
-      "replace": "                return True                   # a cycle decides nothing",
+      "find": "        counted = set(sound)\n",
+      "replace": "        counted = set(waits)\n        while bad := {r for r in counted if waits[r] - counted}:\n            counted -= bad\n",
       "rationale": "a graph that cannot say whether authority is sound answers yes, which is the one answer a fail-closed system may not give"
     },
     {
       "name": "M50_a_record_that_is_not_promoted_can_still_be_canonical",
       "path": "agent_substrate/store.py",
-      "find": "            if rec is None or rec.state is not State.PROMOTED:",
-      "replace": "            if rec is None:",
+      "find": "            if rec.state is not State.PROMOTED:\n                continue\n            if (rec.kind == result_rules.KIND",
+      "replace": "            if False:\n                continue\n            if (rec.kind == result_rules.KIND",
       "rationale": "the state machine stops deciding canonicity at all, so a PROPOSED or REVOKED record is returned as canonical authority"
     },
     {
@@ -667,6 +667,41 @@
       "find": "            plan = replace(plan, paths={**todo.paths, **plan.paths},\n",
       "replace": "            plan = replace(plan, paths={**plan.paths},\n",
       "rationale": "AUD-280: why a record found on the second look went stale is not said"
+    },
+    {
+      "name": "M102_a_record_reached_twice_is_a_cycle",
+      "path": "agent_substrate/invalidation.py",
+      "find": "                left.pop()\n                done.add(at.popitem()[0])",
+      "replace": "                left.pop()\n                done.add(next(reversed(at)))",
+      "rationale": "AUD-281. two paths to one record are reported as a cycle"
+    },
+    {
+      "name": "M103_a_plan_names_no_cycle",
+      "path": "agent_substrate/invalidation.py",
+      "find": "                            cycles=find_cycles(\n                                {r: records[r] for r in paths}))",
+      "replace": "                            cycles=())",
+      "rationale": "AUD-281. a plan over a graph that loops does not say so"
+    },
+    {
+      "name": "M104_the_canonical_set_is_asked_by_calls",
+      "path": "agent_substrate/store.py",
+      "find": "        counted = set(sound)\n",
+      "replace": "        def holds(rid: str, seen: frozenset) -> bool:\n            return rid in waits and rid not in seen and all(\n                holds(dep, seen | {rid})\n                for dep in self._records[rid].depends_on)\n        counted = {rid for rid in waits if holds(rid, frozenset())}\n",
+      "rationale": "AUD-281. a chain of a thousand records ends the interpreter's stack, and nothing the store holds can be read as canonical"
+    },
+    {
+      "name": "M105_reader_the_canonical_set_is_asked_by_calls",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        for top in self.records:\n            todo = [top]\n            asked: set = set()\n            while todo:\n                rid = todo[-1]\n                if rid not in verdict and rid not in asked:\n                    asked.add(rid)\n                    if not stands(rid):\n                        verdict[rid] = False\n                    else:                     # first what it rests on\n                        todo += [dep for dep in\n                                 self.records[rid].get(\"depends_on\") or ()\n                                 if dep not in verdict and dep not in asked]\n                        continue\n                if rid not in verdict:\n                    # what has no answer yet is waiting for this one\n                    verdict[rid] = all(\n                        verdict.get(dep, False) for dep in\n                        self.records[rid].get(\"depends_on\") or ())\n                todo.pop()\n",
+      "replace": "        def sound(rid, seen) -> bool:\n            if rid not in verdict:\n                verdict[rid] = rid not in seen and stands(rid) and all(\n                    sound(dep, seen | {rid})\n                    for dep in self.records[rid].get(\"depends_on\") or ())\n            return verdict[rid]\n        for top in self.records:\n            sound(top, frozenset())\n",
+      "rationale": "AUD-281. the second reader's answer of what is canonical ends in the interpreter's stack on a long chain"
+    },
+    {
+      "name": "M106_cycles_are_found_by_calls",
+      "path": "agent_substrate/invalidation.py",
+      "find": "        at = {top: 0}                         # the path walked, and where\n        left = [iter(records[top].depends_on)]     # and what is left of it\n        while left:\n            dep = next(left[-1], None)\n            if dep is None:\n                left.pop()\n                done.add(at.popitem()[0])\n            elif dep in at:\n                cycles.append(tuple(list(at)[at[dep]:] + [dep]))\n            elif dep in records and dep not in done:\n                at[dep] = len(at)\n                left.append(iter(records[dep].depends_on))\n",
+      "replace": "        at = {}\n\n        def walk(rid) -> None:\n            if rid in at:\n                cycles.append(tuple(list(at)[at[rid]:] + [rid]))\n            elif rid in records and rid not in done:\n                at[rid] = len(at)\n                for dep in records[rid].depends_on:\n                    walk(dep)\n                done.add(at.popitem()[0])\n        walk(top)\n",
+      "rationale": "AUD-281. no invalidation reaches the end of a long chain"
     }
   ]
 }

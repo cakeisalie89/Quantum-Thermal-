@@ -73,6 +73,19 @@ CHECKS = {
                        "and bandwidth below the host's",
 }
 
+#: Every field of each document. One that says more -- a PASS, "except" on
+#: one of its hosts -- was taken without what nothing here reads (AUD-318).
+#: What a control observed is for whoever reads the attestation, and has a
+#: field of its own.
+ATTESTATION_FIELDS = frozenset({
+    "schema", "deployment_id", "environment", "source_commit",
+    "observed_at", "not_after", "controls"})
+CONTROL_FIELDS = frozenset({"check", "result", "observation"})
+POLICY_FIELDS = frozenset({
+    "schema", "label", "issued_by", "attester_identity", "oidc_issuer",
+    "deployment_ids", "max_validity_days", "trust_config_sha256",
+    "not_after"})
+
 #: The verifier a production attestation must have been checked by.
 SIGSTORE = "sigstore"
 
@@ -175,6 +188,7 @@ def load_policy(path: Path, *, attestation_dir: Path, root: Path = ROOT,
                       "not_after (YYYY-MM-DD)") from None
     if (today or _dt.date.today()) > not_after:
         raise Refused(f"the deployment policy expired on {not_after}")
+    OV.says_only(p, POLICY_FIELDS, "the deployment policy")
     return {**p, "_sha256": OV._sha(raw)}
 
 
@@ -230,6 +244,11 @@ def check_attestation(doc: dict, policy: dict, matrix: dict, *,
         if c.get("result") != "PASS":
             raise Refused(f"control {rid} did not pass: "
                           f"{c.get('result')!r}")
+        OV.says_only(c, CONTROL_FIELDS, f"control {rid}")
+        if not c.get("observation"):
+            raise Refused(f"control {rid} says PASS, and nothing of what "
+                          "was observed")
+    OV.says_only(doc, ATTESTATION_FIELDS, "the attestation")
     return frozenset(controls)
 
 

@@ -420,6 +420,15 @@ def check(req: TaskTransition, task: Task) -> TaskEdge:
                 f"{req.task_id} is completed on result "
                 f"{str(req.result_digest)[:12]}, and its run gave "
                 f"{str(task.result_digest)[:12]}")
+    elif req.result_digest is not None \
+            and req.result_digest != task.result_digest:
+        # The verdict too: the record that judged a task could give it
+        # another result than the one it was completed on (AUD-310).
+        raise TaskTransitionError(
+            f"{req.src.value} -> {req.dst.value} of {req.task_id} names "
+            f"result {str(req.result_digest)[:12]}, and its run gave "
+            f"{str(task.result_digest)[:12]}; what came of a run is the "
+            "run's to say")
     return edge
 
 
@@ -438,8 +447,7 @@ def apply_transition(task: Task, edge: TaskEdge, req: TaskTransition, *,
         # that disagrees, so the only thing `or` can add here is a NEW
         # executor named by a record that is not an execution record.
         executed_by=task.executed_by or req.executed_by,
-        result_digest=None if begins
-        else req.result_digest or task.result_digest,
+        result_digest=None if begins else task.result_digest,
         outcome=None if begins else task.outcome,
         updated_seq=seq, reason=edge.reason)
 

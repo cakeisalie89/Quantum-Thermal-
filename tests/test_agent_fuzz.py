@@ -517,6 +517,12 @@ def test_the_campaign_and_not_only_the_mutator_is_reproducible(fuzz):
 
     The mutator's determinism was already tested. The CAMPAIGN's was not,
     and it is the campaign a person re-runs from a printed seed.
+
+    The first campaign of a process also reaches the lines that run once in
+    one: what fills a cache, what is imported when it is first asked for. One
+    is run before the two that are compared, so that they are of one kind.
+    This held the first to the second, and passed only where another test of
+    the file had run one before it (AUD-335).
     """
     def measure(seed):
         # The sequence target, because a campaign over a tiny parser can
@@ -527,8 +533,10 @@ def test_the_campaign_and_not_only_the_mutator_is_reproducible(fuzz):
         return (stats["lines_reached"], stats["features_reached"],
                 stats["inputs_kept"])
 
-    assert measure(31337) == measure(31337)
-    assert measure(31337) != measure(31338), (
+    measure(31337)
+    again = measure(31337)
+    assert again == measure(31337)
+    assert again != measure(31338), (
         "two different seeds produced identical campaigns, so the seed is "
         "not what decides what runs")
 

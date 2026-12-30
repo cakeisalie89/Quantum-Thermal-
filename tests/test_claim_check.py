@@ -295,6 +295,25 @@ def test_bytes_altered_after_observation_break_the_citation(w):
     assert not r.established
 
 
+def test_support_rests_on_no_bytes_that_nobody_looked_at(w):
+    """AUD-289. A claim is judged on every admitted observation, and only
+    the ones it cites had their bytes read again. Those of another, altered
+    since, were part of what established it, and nothing said so."""
+    text = "T_at_half of slab-2 is below 320 K"
+    honest = w.check(text, cites=["o-slab-2-a"])
+    assert honest.uncited == ("o-slab-2-b",)
+    assert honest.established and honest.uncited_problems == ()
+    dg = w.ledger.get("o-slab-2-b").body["result_bundle"]
+    path = w.evidence.root / dg[:2] / dg[2:]
+    path.chmod(0o644)
+    path.write_bytes(path.read_bytes() + b" ")
+    r = w.check(text, cites=["o-slab-2-a"])
+    assert (r.verdict, r.citation) == (V.SUPPORTED, "INTACT")
+    assert not r.established
+    assert r.uncited_problems == (
+        "o-slab-2-b: its result bytes are missing or no longer re-hash",)
+
+
 def test_a_result_whose_admission_no_longer_holds_weighs_nothing(w):
     """The ledger reads a record's state; only the authority store
     re-derives whether a scientific result's admission holds here. A store
@@ -350,13 +369,24 @@ def test_the_grammar_decides_before_any_checker_is_asked(w):
                                            C.Basis.DETERMINISTIC, [])
 
 
+def _raises(exc):
+    def checker(text, observations):
+        raise exc
+    return checker
+
+
 @pytest.mark.parametrize("bad", [
-    lambda t, o: ("TRUE", "yes"), lambda t, o: None,
-    lambda t, o: (_ for _ in ()).throw(ValueError("no")),
-])
+    lambda t, o: ("TRUE", "yes"), lambda t, o: None, _raises(ValueError("no")),
+    # and whatever else ends it (AUD-290): not one of the two kinds that
+    # were caught, it took the citations' and the admission's answers too
+    _raises(TimeoutError("late")), _raises(ConnectionError("gone")),
+    _raises(KeyError("choices")), _raises(RuntimeError("no")),
+], ids=["no-such-verdict", "none", "ValueError", "TimeoutError",
+        "ConnectionError", "KeyError", "RuntimeError"])
 def test_a_checker_that_gives_no_usable_answer_gives_no_verdict(w, bad):
-    r = w.check("slab-1 is cool enough", checker=bad)
+    r = w.check("slab-1 is cool enough", cites=["o-slab-1-a"], checker=bad)
     assert (r.verdict, r.basis) == (V.UNVERIFIABLE, C.Basis.ASSESSED)
+    assert r.citation == "INTACT" and "ADMITTED" in r.admission.values()
 
 
 # ------------------------------------------------ it is not an authority

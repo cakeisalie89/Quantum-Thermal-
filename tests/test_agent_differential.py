@@ -1000,14 +1000,6 @@ _TASK_MATRIX = [
      "is held by 'worker', not 'mallory'"),
     ("executing-after-possession-ran-out", _LAPSED_LEASE_CHAIN,
      "lapsed after seq 0"),
-    ("executing-on-a-lease-with-no-expiry-this-reader-can-read",
-     [_tr("alice", "CREATED", "VALIDATED", "SUBMITTER"),
-      _tr("alice", "VALIDATED", "QUEUED", "SCHEDULER"),
-      _tr("worker", "QUEUED", "LEASED", "WORKER",
-          lease={**_LEASE, "expires_after_seq": "soon"}),
-      _tr("worker", "LEASED", "EXECUTING", "WORKER", lease_id="L1")],
-     "names no sequence it expires after"),
-
     ("completed-with-no-result-to-point-at",
      _TO_EXECUTING + [_EXECUTION,
                       _tr("worker", "EXECUTING", "COMPLETED", "WORKER",
@@ -1027,6 +1019,29 @@ _TASK_MATRIX = [
          _tr("worker", "EXECUTING", "COMPLETED", "WORKER", lease_id="L1",
              result_digest=_DG2)],
      "it cites result"),
+    # AUD-310: the record that judges a task does not say what it gave
+    ("verified-on-another-result-than-its-run-gave",
+     _TO_COMPLETED + [_tr("checker", "COMPLETED", "VERIFIED", "VERIFIER",
+                          result_digest=_DG2)],
+     "it names result"),
+    ("rejected-on-another-result-than-its-run-gave",
+     _TO_COMPLETED + [_tr("checker", "COMPLETED", "REJECTED", "VERIFIER",
+                          result_digest=_DG2)],
+     "it names result"),
+    ("failed-with-another-result-than-its-run-gave",
+     _TO_EXECUTING + [
+         _EXECUTION,
+         _tr("worker", "EXECUTING", "FAILED", "WORKER", lease_id="L1",
+             result_digest="")],
+     "it names result"),
+    ("a-result-before-any-run",
+     [_tr("alice", "CREATED", "VALIDATED", "SUBMITTER",
+          result_digest=_GAVE)],
+     "it names result"),
+    ("verified-on-the-result-its-run-gave",
+     _TO_COMPLETED + [_tr("checker", "COMPLETED", "VERIFIED", "VERIFIER",
+                          result_digest=_GAVE)],
+     None),
 
     ("invalidating-a-verified-task-is-allowed",
      _TO_COMPLETED + [_tr("checker", "COMPLETED", "VERIFIED", "VERIFIER"),
@@ -1143,9 +1158,45 @@ def test_a_lease_record_this_reader_cannot_read_is_reported(tmp_path):
     recon = reconstruct_tasks(log)
     assert any("cannot interpret" in a for a in recon.anomalies), \
         recon.anomalies
-    assert any("holds none" in u for u in recon.unauthorized), \
-        recon.unauthorized
-    assert recon.tasks["t1"]["state"] == "LEASED"
+    assert recon.tasks["t1"]["state"] == "QUEUED"
+
+
+@pytest.mark.parametrize("change", [
+    {"lease_id": 5}, {"lease_id": None}, {"holder": ["worker"]},
+    {"granted_seq": "1"}, {"granted_seq": 1.0}, {"expires_after_seq": None},
+    {"expires_after_seq": "99"}, {"expires_after_seq": 99.5}, {"until": 99},
+    "L1", ["L1"],
+], ids=str)
+def test_a_lease_the_first_reader_refuses_moves_nothing_in_the_second(
+        tmp_path, change):
+    """AUD-306. The first reader folds no history that carries one. This one
+    noted it and applied the move all the same, so that a task was out under
+    a lease which nobody could read."""
+    from agent_substrate.governed_tasks import GovernedTasks
+    lease = {"lease_id": "L1", "holder": "worker", "granted_seq": 1,
+             "expires_after_seq": 99}
+
+    def read(name, as_recorded):
+        log = _task_log(tmp_path, name, [
+            _tr("alice", "CREATED", "VALIDATED", "SUBMITTER"),
+            _tr("alice", "VALIDATED", "QUEUED", "SCHEDULER"),
+            _tr("worker", "QUEUED", "LEASED", "WORKER", lease=as_recorded)])
+        return reconstruct_tasks(log), GovernedTasks(
+            root=tmp_path, log=log,
+            evidence=EvidenceStore(tmp_path / "evidence"))
+    second, live = read("form", {**lease, **change}
+                        if isinstance(change, dict) else change)
+    with pytest.raises(_tasks.TaskError, match="lease"):
+        live.projection()
+    assert second.tasks["t1"]["state"] == "QUEUED"
+    assert second.anomalies and not second.tasks["t1"]["lease"]
+    second, live = read("control", lease)
+    assert live.projection().get("t1").state.value == "LEASED" \
+        == second.tasks["t1"]["state"] and not second.anomalies
+    # AUD-324: and they agree on it, though it leaves out what a lease may.
+    # Each had read the same lease, and the comparison called that a
+    # divergence.
+    assert compare_tasks(live.projection(), second) == ()
 
 
 def test_a_well_formed_lease_is_not_reported(tmp_path):

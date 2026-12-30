@@ -45,8 +45,8 @@ Each item says where it comes from and what happens without it.
   exist**: creating it is owner action O-8. It must be provisioned outside
   the bundle and outside the checkout, and `admit` refuses either location.
   It pins the trusted root by digest, names a tag ref and a workflow other
-  than `supply-chain.yml` or `claude.yml`, and expires. Without it, nothing
-  is admitted.
+  than `supply-chain.yml` or `claude.yml`, and expires. A field that the
+  verifier does not read is refused. Without it, nothing is admitted.
 * **Sigstore trusted root.** A ClientTrustConfig provisioned by the
   verifier's operator through TUF, rooted in the `root.json` shipped in the
   hash-pinned wheel. The hosted jobs do this with
@@ -291,7 +291,8 @@ A refusal is printed with its reason, and the rows stay unattested.
 
 Validation refuses:
 
-* a missing piece;
+* a missing piece, and a field that is none of these, in the policy too: a
+  condition that nothing reads would be one that nothing keeps;
 * a test or staging environment;
 * another deployment or another commit;
 * an expired, not-yet-valid or over-long attestation;

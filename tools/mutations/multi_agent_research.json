@@ -39,6 +39,20 @@
       "find": "    if d[\"records_of_the_resent_message\"] != 1 or \\\n",
       "replace": "    if False and \\\n",
       "rationale": "AUD-169. the verdict CI runs passes a resend recorded again"
+    },
+    {
+      "name": "MA6_the_record_is_compared_with_no_run",
+      "path": "tools/multi_agent_research.py",
+      "find": "    if args.check and as_recorded(json.loads(text)) != as_recorded(\n            json.loads(RESULTS.read_text(encoding=\"utf-8\"))):",
+      "replace": "    if False:",
+      "rationale": "AUD-328. the recorded results are whatever the file says"
+    },
+    {
+      "name": "MA7_the_seconds_are_compared",
+      "path": "tools/multi_agent_research.py",
+      "find": "        return {k: as_recorded(v) for k, v in doc.items() if k != \"seconds\"}",
+      "replace": "        return {k: as_recorded(v) for k, v in doc.items()}",
+      "rationale": "AUD-328. no run is ever the recorded one, because each has wall times of its own"
     }
   ]
 }

@@ -56,7 +56,7 @@ from ..result import OutputStatus, ResultBundle
 from ..verification import (
     CheckType, Establishes, Independence, Status, VerificationResult,
 )
-from . import agreement, quantity, resolution
+from . import agreement, own_answer, quantity, resolution
 
 CHECK_ID = "thermal.rc2_rk4"
 #: the model this check was written for -- stated, not imported, so this
@@ -66,6 +66,8 @@ MODEL_ID = "thermal.rc2_network"
 MODEL_VERSION = "1.0.0"
 IMPLEMENTATION_MODULES = ("scientific.checks.rc2_rk4",)
 OUTPUT_NAMES = ("T1", "T2")
+PARAMETERS = ("C1_J_K", "C2_J_K", "G12_W_K", "G2a_W_K", "T1_0_K", "T2_0_K",
+              "Q_W", "Tamb_K", "t_end_s")
 GCI_SAFETY = 3.0
 #: RK4 steps in the fastest time constant, at the least
 STEPS_PER_TAU = 20
@@ -155,13 +157,11 @@ def run_check(bundle: ResultBundle, *, verifier_id: str) -> VerificationResult:
         establishes=Establishes.INDEPENDENT_NUMERICAL_AGREEMENT,
         shared_components=SHARED, limitations=LIMITS)
     outs = [bundle.output(n) for n in OUTPUT_NAMES]
-    own = None
+    own, why = None, "the producer's T1 or T2 is not OK; nothing to compare"
     if all(o.status is OutputStatus.OK for o in outs):
-        own = solve(bundle.parameters)
+        own, why = own_answer(solve, bundle.parameters, PARAMETERS)
     if own is None:
-        why = ("the producer's T1 or T2 is not OK; nothing to compare"
-               if any(o.status is not OutputStatus.OK for o in outs) else
-               f"the network is too stiff for {MAX_STEPS} steps")
+        why = why or f"the network is too stiff for {MAX_STEPS} steps"
         return VerificationResult(
             **{**common, "limitations": LIMITS + (why,)},
             status=Status.NOT_RUN, measured=None, threshold=None)

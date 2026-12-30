@@ -14,8 +14,10 @@ restore.
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -110,6 +112,35 @@ def test_an_archive_verifies_from_genesis_and_restores_record_for_record(
     with pytest.raises(FileExistsError):
         A.restore(manifest, blobs.__getitem__, restored, proof=[],
                   **_checkpoint(events))
+
+
+def test_a_restore_cut_short_leaves_no_history(world, tmp_path,
+                                               monkeypatch):
+    """AUD-291. The first records of a history are a history that verifies.
+    A restore that a full disk, or its own end, cut short at the end of a
+    line left them where the log should be."""
+    log, events, manifest, blobs = world
+    restored = tmp_path / "restored.jsonl"
+    real, before = os.write, sorted(tmp_path.iterdir())
+    lines = log.path.read_bytes().splitlines(keepends=True)
+
+    def full(fd, data):
+        if bytes(data[:len(lines[0])]) != lines[0]:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return real(fd, b"".join(lines[:9]))
+
+    monkeypatch.setattr(os, "write", full)
+    with pytest.raises(OSError, match="No space left"):
+        A.restore(manifest, blobs.__getitem__, restored, proof=[],
+                  **_checkpoint(events))
+    monkeypatch.undo()
+    assert not restored.exists(), \
+        f"a history of {len(_events(EventLog(restored)))} verifies there"
+    assert sorted(tmp_path.iterdir()) == before
+    A.restore(manifest, blobs.__getitem__, restored, proof=[],
+              **_checkpoint(events))
+    assert restored.read_bytes() == log.path.read_bytes()
+    assert restored.stat().st_mode & 0o777 == 0o600
 
 
 def test_one_segment_verifies_alone_against_a_later_checkpoint(tmp_path):

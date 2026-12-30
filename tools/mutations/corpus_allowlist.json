@@ -95,6 +95,13 @@
       "find": "        if unreviewed:\n            raise CorpusMembershipError(",
       "replace": "        if False:\n            raise CorpusMembershipError(",
       "rationale": "AUD-031: a document under a dot-directory the walk skips, named by a caller or by a stored index, would be indexed and quoted back as governed text no allowlist names"
+    },
+    {
+      "name": "C14_the_indexed_bytes_are_not_asked_about",
+      "path": "agent_substrate/rag_index.py",
+      "find": "        if digests[rel] != allowed[lands[rel]]:",
+      "replace": "        if False:",
+      "rationale": "AUD-293. a document rewritten between the check and the reading is indexed as the reviewed one"
     }
   ]
 }

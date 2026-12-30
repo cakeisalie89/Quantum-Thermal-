@@ -610,6 +610,48 @@
       "find": "            \"record_id\": p.get(\"record_id\"),\n            **{f: p.get(f) for f in fields}}",
       "replace": "            **{f: p.get(f) for f in fields}}",
       "rationale": "the request a key completed no longer names its record, so its own retry is refused"
+    },
+    {
+      "name": "S27_a_spent_key_takes_another_request",
+      "path": "agent_substrate/store.py",
+      "find": "        if key in self._applied_keys:\n            # ONE REQUEST PER KEY",
+      "replace": "        if False:\n            # ONE REQUEST PER KEY",
+      "rationale": "AUD-273. a second record under one key takes the key from the first, and a retry of the first request is answered as the second's"
+    },
+    {
+      "name": "S28_reader_a_spent_key_takes_another_request",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if action in _AUTHORITY_ACTIONS and key in spent:",
+      "replace": "        if False:",
+      "rationale": "AUD-273. the second reader applies a record that the store refuses to fold"
+    },
+    {
+      "name": "S29_reader_no_key_is_spent",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            spent[key] = rid                     # by a record it applied",
+      "replace": "            pass",
+      "rationale": "AUD-273. the second reader does not remember which keys completed a request"
+    },
+    {
+      "name": "S30_a_move_from_nowhere_is_taken",
+      "path": "agent_substrate/store.py",
+      "find": "            if claimed != cur.state.value:",
+      "replace": "            if claimed is not None and claimed != cur.state.value:",
+      "rationale": "AUD-307. a move that does not say which state it starts from is folded as if it agreed"
+    },
+    {
+      "name": "S31_reader_a_move_from_nowhere_is_taken",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                if reauthorize:\n                    # The store refuses it: a transition whose starting state",
+      "replace": "                if reauthorize and src_claimed is not None:\n                    # The store refuses it: a transition whose starting state",
+      "rationale": "AUD-307. the second reader applies a move that says no starting state, which the store refuses"
+    },
+    {
+      "name": "C36_a_damaged_checkpoint_stays_damaged",
+      "path": "agent_substrate/checkpoint.py",
+      "find": "            os.replace(tmp, path)\n        except BaseException:",
+      "replace": "            if path.exists():\n                tmp.unlink()\n            else:\n                os.replace(tmp, path)\n        except BaseException:",
+      "rationale": "AUD-283. a checkpoint that was damaged on disk is never made good, for a position has one file"
     }
   ]
 }

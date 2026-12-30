@@ -8,36 +8,36 @@
   {
    "name": "AG1_a_record_s_evidence_supports_nothing",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "            for k, sha in sorted((p.get(\"evidence\") or {}).items()):\n                g.add(_b(sha), rid, _RECORD_EVIDENCE_EDGE.get(\n                    k, Edge.DIRECT_EVIDENCE), s, k)\n            for dep in",
-   "replace": "            for dep in",
+   "find": "        for k, sha in w.bytes_of(p.get(\"evidence\")):\n            g.add(sha, rid, _RECORD_EVIDENCE_EDGE.get(\n                k, Edge.DIRECT_EVIDENCE), s, k)\n        for dep in",
+   "replace": "        for dep in",
    "rationale": "6.1: a record cites bytes and the graph does not know it rests on them"
   },
   {
    "name": "AG2_an_observation_is_not_read_from_its_record",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "            g.add(f\"record:{b.get('record_id')}\", oid, Edge.DIRECT_EVIDENCE,\n                  s)",
-   "replace": "            pass",
+   "find": "        g.add(f\"record:{w.text(b.get('record_id'))}\", oid,\n              Edge.DIRECT_EVIDENCE, s)\n",
+   "replace": "        pass\n",
    "rationale": "6.1: a record withdrawn directly reaches nothing read from it"
   },
   {
    "name": "AG3_a_task_produced_nothing",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "                g.add(f\"task:{p.get('task_id')}\", _b(sha),\n                      Edge.HISTORICAL_DEPENDENCY, s, \"produced\")",
-   "replace": "                pass",
+   "find": "            g.add(of(\"task\", \"task_id\"), _b(sha),\n                  Edge.HISTORICAL_DEPENDENCY, s, \"produced\")\n",
+   "replace": "            pass\n",
    "rationale": "6.1: withdrawing a run reaches none of what its bytes supported"
   },
   {
    "name": "AG4_one_surviving_producer_does_not_hold_the_bytes",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "                gone = bool(producers) and all(",
-   "replace": "                gone = bool(producers) and any(",
+   "find": "                gone = bool(left & lost) and not any(\n                    g.state.get(t) == \"VERIFIED\" for t in left - lost)\n",
+   "replace": "                gone = bool(left & lost)\n",
    "rationale": "6.1: bytes another task still produced are reported stale"
   },
   {
    "name": "AG5_a_withdrawn_producer_still_holds_them_up",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "                    x.src in lost or not standing(g, x.src)",
-   "replace": "                    x.src in lost",
+   "find": "                gone = bool(left & lost) and not any(\n                    g.state.get(t) == \"VERIFIED\" for t in left - lost)\n",
+   "replace": "                gone = bool(left & lost) and not any(\n                    g.state.get(t) == \"VERIFIED\" or not standing(g, t)\n                    for t in left - lost)\n",
    "rationale": "6.1: a producer withdrawn earlier is counted as standing"
   },
   {
@@ -50,29 +50,29 @@
   {
    "name": "AG7_a_verdict_does_not_rest_on_its_basis",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "                    g.add(_research_node(g, x), node,\n                          Edge.LOGICAL_DERIVATION, s, \"basis\")",
-   "replace": "                    pass",
+   "find": "                g.add(_research_node(g, x), node,\n                      Edge.LOGICAL_DERIVATION, s, \"basis\")\n",
+   "replace": "                pass\n",
    "rationale": "6.1: a verdict and a conclusion are unreached by their premises' withdrawal"
   },
   {
    "name": "AG8_a_memory_rests_on_nothing",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "            for sha in e.get(\"derived_from\") or ():\n                g.add(_b(sha), mid, Edge.SUMMARY_DERIVATION, s)",
-   "replace": "            for sha in e.get(\"derived_from\") or ():\n                pass",
+   "find": "            g.add(_b(sha), mid, Edge.SUMMARY_DERIVATION, s)\n",
+   "replace": "            pass\n",
    "rationale": "6.1: notes derived from withdrawn bytes are not predicted stale"
   },
   {
    "name": "AG9_a_summary_rests_on_nothing",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "            for m in e.get(\"summarizes\") or ():\n                g.add(f\"memory:{m}\", mid, Edge.SUMMARY_DERIVATION, s)",
-   "replace": "            for m in e.get(\"summarizes\") or ():\n                pass",
+   "find": "            g.add(f\"memory:{m}\", mid, Edge.SUMMARY_DERIVATION, s)\n",
+   "replace": "            pass\n",
    "rationale": "6.1: a summary of a stale note is not predicted stale"
   },
   {
    "name": "AG10_nothing_is_exposed",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "    exposed = {x.dst for x in g.links\n               if x.kind in EXPOSES and x.src in lost} - lost",
-   "replace": "    exposed: set = set()",
+   "find": "    frontier = set(lost)\n",
+   "replace": "    frontier: set = set()\n",
    "rationale": "6.1: what a model was shown on the strength of stale content is not reported"
   },
   {
@@ -99,23 +99,72 @@
   {
    "name": "AG14_decisions_authorize_nothing",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "            if d.get(\"policy_id\") and d.get(\"allowed\"):\n                g.add(f\"policy:{d['policy_id']}\", f\"task:{ev.target}\",",
-   "replace": "            if False:\n                g.add(f\"policy:{d['policy_id']}\", f\"task:{ev.target}\",",
+   "find": "        if d.get(\"allowed\"):\n",
+   "replace": "        if False:\n",
    "rationale": "6.1: who authorized the work is not answered"
   },
   {
    "name": "AG15_a_citation_is_support",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "                    g.add(_b(c.get(\"source_sha256\")), pid,\n                          Edge.CLAIMED_SUPPORT, s, c.get(\"path\", \"\"))",
-   "replace": "                    g.add(_b(c.get(\"source_sha256\")), pid,\n                          Edge.DIRECT_EVIDENCE, s, c.get(\"path\", \"\"))",
+   "find": "            g.add(_b(w.text(c.get(\"source_sha256\"))), pid,\n                  Edge.CLAIMED_SUPPORT, s, w.text(c.get(\"path\")))\n",
+   "replace": "            g.add(_b(w.text(c.get(\"source_sha256\"))), pid,\n                  Edge.DIRECT_EVIDENCE, s, w.text(c.get(\"path\")))\n",
    "rationale": "6.1: a proposal's citation is read as evidence the proposal rests on"
   },
   {
    "name": "AG16_unread_actions_vanish",
    "path": "agent_substrate/assurance_graph.py",
-   "find": "            g.unread[a] = g.unread.get(a, 0) + 1",
-   "replace": "            pass",
+   "find": "            g.unread[ev.action] = g.unread.get(ev.action, 0) + 1\n",
+   "replace": "            pass\n",
    "rationale": "6.1: the graph hides how much of the history it does not read"
+  },
+  {
+   "name": "AG17_what_came_of_an_exposed_one_is_not_said",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "        exposed |= frontier\n",
+   "replace": "        exposed |= frontier\n        break\n",
+   "rationale": "AUD-294. the answer a model gave on a stale context is not reported, nor what was asked for on it"
+  },
+  {
+   "name": "AG18_a_field_is_read_whatever_it_is",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "        if isinstance(x, kind):\n            return x\n",
+   "replace": "        if True:\n            return x\n",
+   "rationale": "AUD-295. a list where an object belongs ends the graph, and every question an auditor has"
+  },
+  {
+   "name": "AG19_what_was_not_read_whole_is_not_said",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "                     w.object(ev.payload)) or w.odd:",
+   "replace": "                     w.object(ev.payload)):",
+   "rationale": "AUD-295. a record that was read in part is counted as read"
+  },
+  {
+   "name": "AG20_a_member_is_read_whatever_it_is",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "            if isinstance(v, kind):\n                kept.append(v)",
+   "replace": "            if True:\n                kept.append(v)",
+   "rationale": "AUD-295. a member of a list that is no text ends the graph"
+  },
+  {
+   "name": "AG21_a_state_without_a_name",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "    if state and not node.endswith(\":\"):",
+   "replace": "    if True:",
+   "rationale": "AUD-295. a record that names nothing gives nothing a state"
+  },
+  {
+   "name": "AG23_a_task_nobody_verified_holds_them_up",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "                gone = bool(left & lost) and not any(\n                    g.state.get(t) == \"VERIFIED\" for t in left - lost)\n",
+   "replace": "                gone = bool(left & lost) and not any(\n                    standing(g, t) for t in left - lost)\n",
+   "rationale": "AUD-333. a task that had only completed, or gone back to the queue, holds up what it left, and the withdrawal of the one that was verified reaches nothing"
+  },
+  {
+   "name": "AG24_what_had_fallen_before_is_reached",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "                gone = bool(left & lost) and not any(\n                    g.state.get(t) == \"VERIFIED\" for t in left - lost)\n",
+   "replace": "                gone = not any(\n                    g.state.get(t) == \"VERIFIED\" for t in left - lost)\n",
+   "rationale": "AUD-333. what one withdrawal had taken is said to be reached by every other"
   }
  ]
 }

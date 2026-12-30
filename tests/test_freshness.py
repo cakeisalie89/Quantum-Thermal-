@@ -264,6 +264,8 @@ def test_freshness_is_the_owner_s_determination(w):
     ("PERIODIC", {"seconds": 10 ** 400}, "positive"),
     ("UNTIL_EVENT", {"action": "record.create", "target": " "},
      "must name one"),
+    ("UNTIL_EVENT", {"action": "record.creat", "target": "m1"},
+     "no module here writes"),
     ("HISTORICAL", {"seconds": 60}, "takes exactly"),
 ])
 def test_a_malformed_policy_is_refused(w, kind, params, why):
@@ -574,6 +576,62 @@ def test_a_policy_appended_by_another_is_refused_by_both(w):
     with pytest.raises(R.ResearchError, match="owner"):
         w.reload()
     assert any("not its objective" in a for a in w.second_reader())
+
+
+@pytest.mark.parametrize("change", [
+    {"policy_id": 5}, {"policy_id": ""}, {"policy_id": "p q"},
+    {"policy_id": "p" * 129}, {"policy_id": "/p"}, {"model_id": ["probe-1"]},
+    {"kind": "TTL"}, {"kind": ["INTERVAL"]}, {"params": []},
+    {"params": {"seconds": 60, "grace": 5}}, {"params": {}},
+    {"params": {"seconds": 0}}, {"params": {"seconds": True}},
+    {"params": {"seconds": "60"}}, {"params": {"seconds": 10 ** 400}},
+    {"kind": "UNTIL_EVENT", "params": {"action": "record.creat",
+                                       "target": "m1"}},
+    {"kind": "UNTIL_EVENT", "params": {"action": ["record.create"],
+                                       "target": "m1"}},
+    {"kind": "UNTIL_EVENT", "params": {"action": "record.create",
+                                       "target": " "}},
+    {"kind": "UNTIL_EVENT", "params": {"action": "record.create",
+                                       "target": 5}},
+    {"rationale": "  "}, {"rationale": 7}, {"rationale": "r" * 501},
+    {"extra": 1}, "a policy", None,
+], ids=str)
+def test_a_policy_no_writer_records_is_refused_by_both(w, change):
+    """AUD-306. The second reader asked less of its form than the first: a
+    policy whose reason was a number, or whose id was none, set how long an
+    observation is current in the one and ended the other. And AUD-288: an
+    observation is current until an action is recorded, so the action is one
+    that something records."""
+    body = {"policy_id": "p/1@a", "objective_id": "o1",
+            "model_id": "probe-1", "kind": "INTERVAL",
+            "params": {"seconds": 60}, "rationale": " how fast it ages "}
+
+    def recorded(freshness):
+        w.log.append(actor="owner", action=R.ACT_FRESHNESS, target="p/1@a",
+                     payload={"freshness": freshness})
+    recorded({**body, **change} if isinstance(change, dict) else change)
+    with pytest.raises(R.ResearchError):
+        w.reload()
+    second = reconstruct_subsystems(w.log)
+    assert not second.research_freshness and len(second.anomalies) == 1
+
+
+def test_a_policy_in_its_writer_s_form_is_taken_by_both(w):
+    """Control for the table above, at the edges of the form."""
+    for n, change in enumerate([
+            {}, {"rationale": "r" * 500}, {"params": {"seconds": 1e-9}},
+            {"kind": "UNTIL_EVENT", "params": {"action": "record.create",
+                                               "target": " m1 "}}]):
+        pid = str(n) + "x" * 127
+        w.log.append(actor="owner", action=R.ACT_FRESHNESS, target=pid,
+                     payload={"freshness": {
+                         "policy_id": pid, "objective_id": "o1",
+                         "model_id": f"a/b@{n}", "kind": "INTERVAL",
+                         "params": {"seconds": 60}, "rationale": " r ",
+                         **change}})
+    assert len(w.reload()._freshness) == 4
+    second = reconstruct_subsystems(w.log)
+    assert len(second.research_freshness) == 4 and not second.anomalies
 
 
 # ------------------------------------------------------ the decision's proof

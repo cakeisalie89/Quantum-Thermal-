@@ -23,8 +23,8 @@
   {
    "name": "RM3_no_runs_or_commit_needed",
    "path": "tools/readiness.py",
-   "find": "            if not h.get(\"runs\") or not re.fullmatch(\n",
-   "replace": "            if False and re.fullmatch(\n",
+   "find": "            if not names_runs(h):\n",
+   "replace": "            if False:\n",
    "rationale": "a row is HOSTED_TESTED without the runs and commit that make it so"
   },
   {
@@ -103,6 +103,20 @@
    "find": "    return CM.implementation_digest(evidence_paths(row), reader[0],\n                                    lambda p: [])",
    "replace": "    return tree_digest(row, root)",
    "rationale": "AUD-124. the commit is read from the working tree, so a re-pinned digest matches what it was copied from"
+  },
+  {
+   "name": "RM15_a_row_keeps_runs_that_name_none",
+   "path": "tools/readiness.py",
+   "find": "            if not names_runs(r[record]):",
+   "replace": "            if False:",
+   "rationale": "AUD-327. a row says that it had hosted runs, and names none"
+  },
+  {
+   "name": "RM16_the_runs_a_row_keeps_are_of_any_code",
+   "path": "tools/readiness.py",
+   "find": "            if at is not None \\\n                    and r[record].get(\"implementation_sha256\") != at:",
+   "replace": "            if False:",
+   "rationale": "AUD-327. a row's earlier runs are said to have tested code that their commit never had"
   }
  ]
 }

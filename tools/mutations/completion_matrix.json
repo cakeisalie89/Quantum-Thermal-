@@ -193,6 +193,27 @@
       "find": "    problems = validate(doc) + lost_rows(doc) + silent_rows(doc)\n",
       "replace": "    problems = validate(doc) + lost_rows(doc)\n",
       "rationale": "a row says its files are not fuzzed, or read again by nobody, after both began"
+    },
+    {
+      "name": "C24_the_package_says_more_is_unused",
+      "path": "agent_substrate/__init__.py",
+      "find": "``secrets``, ``invalidation``",
+      "replace": "``secrets``, ``invalidation``, ``principals``",
+      "rationale": "AUD-304. the package says that a subsystem has no production caller which has one"
+    },
+    {
+      "name": "C25_a_caller_that_is_no_file",
+      "path": "tools/completion_matrix.py",
+      "find": "        for field in (\"implementation\", \"callers\", \"tests\"):",
+      "replace": "        for field in (\"implementation\", \"tests\"):",
+      "rationale": "AUD-327. a row claims a caller that does not exist"
+    },
+    {
+      "name": "C26_a_path_that_is_no_file_is_prose",
+      "path": "tools/completion_matrix.py",
+      "find": "                    if \"/\" in rel:\n                        problems.append(",
+      "replace": "                    if False:\n                        problems.append(",
+      "rationale": "AUD-327. a suite that was renamed goes on being claimed"
     }
   ]
 }

@@ -127,14 +127,14 @@
   {
    "name": "AE3_skipped_job",
    "path": "tools/attach_hosted_evidence.py",
-   "find": "           if j.get(\"conclusion\") != \"success\"]\n",
-   "replace": "           if j.get(\"conclusion\") not in (\"success\", \"skipped\")]\n",
+   "find": "    bad = [j[\"name\"] for j in jobs if j.get(\"conclusion\") != \"success\"]\n",
+   "replace": "    bad = [j[\"name\"] for j in jobs\n           if j.get(\"conclusion\") not in (\"success\", \"skipped\")]\n",
    "rationale": "a green summary over a skipped job is evidence about that job"
   },
   {
    "name": "AE4_no_jobs",
    "path": "tools/attach_hosted_evidence.py",
-   "find": "    if bad or not jobs.get(\"jobs\"):\n",
+   "find": "    if bad or not jobs:\n",
    "replace": "    if bad:\n",
    "rationale": "a run listing no jobs is evidence"
   },
@@ -158,6 +158,20 @@
    "find": "        raise EvidenceRefused(f\"{commit} is not in this clone\")",
    "replace": "        return (lambda p: None, lambda p: [])",
    "rationale": "AUD-124. a commit the clone does not hold is read as every file absent, and that digest is recorded as what the runs tested"
+  },
+  {
+   "name": "AE8_the_first_hundred_jobs_are_the_run",
+   "path": "tools/attach_hosted_evidence.py",
+   "find": "    while got.get(\"jobs\") and isinstance(total, int) and len(jobs) < total:",
+   "replace": "    while False:",
+   "rationale": "AUD-319. every run of more than a hundred jobs is refused, whatever became of them"
+  },
+  {
+   "name": "AE9_jobs_nobody_listed_are_not_missed",
+   "path": "tools/attach_hosted_evidence.py",
+   "find": "    if len(jobs) != total:",
+   "replace": "    if False:",
+   "rationale": "AUD-319. a run is evidence when the jobs that were listed had succeeded"
   }
  ]
 }

@@ -531,6 +531,59 @@ def test_a_quorum_is_reached_by_distinct_witnesses_only(tmp_path):
         w.root(quorum=4)
 
 
+def test_a_cosignature_dated_ahead_is_not_fresh_for_good(tmp_path):
+    """AUD-276. The age is counted from the newest cosignature. One dated a
+    year ahead, by a clock that is wrong or a witness that lies, was the
+    newest for a year: whatever was cosigned meanwhile, or nothing at all,
+    the report was not stale."""
+    w = World(tmp_path, witnesses=("w1", "w2"))
+    now, hour = w.clock.t, 3600
+    w.clock.t = now + 365 * 24 * hour
+    w.witness("w1")
+    root = w.root(quorum=2)
+    ahead = w.verify(root=root, max_age_s=hour, now=now)
+    assert ahead.stale and "is from None" in ahead.notes[-1]
+    # what another cosigned in its time is the newest there is
+    w.clock.t = now
+    w.witness("w2")
+    assert w.verify(root=root, max_age_s=hour, now=now + hour).ok
+    late = w.verify(root=root, max_age_s=hour, now=now + hour + 1)
+    assert late.stale and f"is from {int(now)};" in late.notes[-1]
+    # and the first counts for what it saw, whenever it says that it did
+    assert late.witnessed_through == 4 and not late.problems
+
+
+def test_a_clock_a_little_ahead_is_not_a_time_ahead(w):
+    """Two clocks never agree: a cosignature from within the bound of the
+    reader's time, on either side, was given now."""
+    w.clock.t += 3600
+    w.witness()
+    assert w.verify(max_age_s=3600, now=w.clock.t - 3600).ok
+    assert w.verify(max_age_s=3600, now=w.clock.t - 3601).stale
+
+
+@pytest.mark.parametrize("ids, quorum", [
+    (("w1", "w2"), 1), (("w1", "w2"), 2), (("w1", "w2", "w3"), 2),
+    (("w1", "w2", "w3"), 3)])
+def test_one_key_is_one_witness_under_two_names(tmp_path, ids, quorum):
+    """AUD-275. A quorum is of parties. The root that gives one key to two
+    ids counted its holder twice: ``w1`` cosigned as both, and a quorum of
+    two of three had witnessed the log."""
+    w = World(tmp_path, witnesses=("w1", "w3"))
+    twin = W.Witness("w2", key("w1"), tmp_path / "twin", clock=w.clock)
+    twin.provision(w.checkpoint_at(0))
+    assert twin.public_key == w.witnesses["w1"].public_key
+    w.witnesses["w2"] = twin
+    w.witness("w1")
+    w.witness("w2")
+    with pytest.raises(W.WitnessError, match="have one key"):
+        w.root(quorum=quorum, ids=ids)
+    # the control: the same quorum of witnesses that are not one another
+    if quorum == 2 and len(ids) == 2:
+        w.witness("w3")
+        assert w.verify(root=w.root(quorum=2, ids=("w1", "w3"))).ok
+
+
 @settings(max_examples=60, deadline=None, derandomize=True, database=None)
 @given(n=st.integers(3, 12), cut=st.integers(1, 12), tamper=st.integers(1, 12),
        witnessed=st.integers(0, 12))

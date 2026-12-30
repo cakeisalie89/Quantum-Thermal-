@@ -46,7 +46,7 @@ from ..run_identity import RunIdentity
 from ..verification import (
     CheckType, Establishes, Independence, Status, VerificationResult,
 )
-from . import agreement, quantity, resolution
+from . import agreement, own_answer, quantity, resolution
 
 CHECK_ID = "thermal.rc2_fmu"
 FMU_MODEL_ID = "fmi.thermal_rc2"
@@ -265,7 +265,14 @@ def run_check(bundle: ResultBundle, *, verifier_id: str) -> VerificationResult:
             **{**common, "limitations": LIMITS + (
                 "the FMU's outputs are not OK; nothing to compare",)},
             status=Status.NOT_RUN, measured=None, threshold=None)
-    ref = ThermalRC2Model().run(bundle.parameters)
+    closed = ThermalRC2Model()
+    ref, why = own_answer(closed.run, bundle.parameters,
+                          [p.name for p in closed.parameter_schema.parameters
+                           if p.name in bundle.parameters])
+    if why:
+        return VerificationResult(
+            **{**common, "limitations": LIMITS + (why,)},
+            status=Status.NOT_RUN, measured=None, threshold=None)
     ratio = 0.0
     agree = []
     for o in outs:

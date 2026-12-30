@@ -422,7 +422,18 @@ def _parse_lease(raw):
         return None
     if not keys <= (_LEASE_REQUIRED | _LEASE_OPTIONAL):
         return None
-    return dict(raw)
+    # Each field of its kind (AUD-306). Not a special case for bools,
+    # deliberately: production asks isinstance too, and Python's True IS 1
+    # there, so a reader that refused booleans would disagree with the gate
+    # about an input the gate accepts.
+    if not all(isinstance(raw[k], str) for k in ("lease_id", "holder")) or \
+            not all(isinstance(raw[k], int)
+                    for k in ("granted_seq", "expires_after_seq")):
+        return None
+    # What it may leave out is None, as the first reader has it. Left out
+    # here too, one lease that both had read was a divergence between them
+    # (AUD-324).
+    return {"holder_process": None, **raw}
 
 
 #: How a run ends, as its execution record says it, restated.
@@ -508,16 +519,7 @@ def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
                     f"({lease.get('lease_id')!r}); a worker reporting on work "
                     "it does not own is reporting on work someone else may "
                     "have redone")
-        end = lease.get("expires_after_seq")
-        # Not a special case for bools, deliberately: production compares
-        # ``at_seq <= expires_after_seq`` and Python's True IS 1 there, so a
-        # reader that refused booleans would disagree with the gate about an
-        # input the gate accepts. The check is for a value nothing can order
-        # against a sequence number at all -- where production raises a
-        # TypeError out of the middle of a replay and this reader says so.
-        if not isinstance(end, int):
-            return (f"lease {lease.get('lease_id')!r} names no sequence it "
-                    "expires after, so nothing can say whether it is live")
+        end = lease["expires_after_seq"]
         if at_seq > end:
             return (f"lease {lease.get('lease_id')!r} lapsed after seq "
                     f"{end}; the log is at {at_seq}. A worker back from the "
@@ -545,6 +547,10 @@ def _task_refusal(*, task_id, src, dst, actor, role, at_seq, lease, lease_id,
                 "completes no task")
     if dst == _TASK_COMPLETED and result_digest != gave:
         return (f"it cites result {str(result_digest)[:12]}, and its run "
+                f"gave {str(gave)[:12]}")
+    if result_digest is not None and result_digest != gave:
+        # Restated, AUD-310: no other move gives a task another result.
+        return (f"it names result {str(result_digest)[:12]}, and its run "
                 f"gave {str(gave)[:12]}")
     return None
 
@@ -1249,26 +1255,40 @@ class Reconstruction:
 
         A cycle resolves to not canonical. The fail-closed answer to "is
         this authority sound" when the graph cannot say is no.
+
+        Asked downwards, from each record to what it rests on, and answered
+        on the way back; the way back is a list and no call stack, which a
+        chain of a thousand records was deeper than (AUD-281).
         """
         verdict: dict = {}
 
-        def sound(rid, seen) -> bool:
-            if rid in verdict:
-                return verdict[rid]
-            if rid in seen:
-                return False
+        def stands(rid) -> bool:
             rec = self.records.get(rid)
-            if rec is None or rec["state"] != _AUTH_PROMOTED:
-                return False
-            if rec["kind"] == _SCI_KIND and rec["admission"] != _SCI_ADMITTED:
-                return False
-            ok = all(sound(dep, seen | {rid})
-                     for dep in rec.get("depends_on") or ())
-            verdict[rid] = ok
-            return ok
+            return (rec is not None and rec["state"] == _AUTH_PROMOTED
+                    and (rec["kind"] != _SCI_KIND
+                         or rec["admission"] == _SCI_ADMITTED))
 
-        return tuple(sorted(rid for rid in self.records
-                            if sound(rid, frozenset())))
+        for top in self.records:
+            todo = [top]
+            asked: set = set()
+            while todo:
+                rid = todo[-1]
+                if rid not in verdict and rid not in asked:
+                    asked.add(rid)
+                    if not stands(rid):
+                        verdict[rid] = False
+                    else:                     # first what it rests on
+                        todo += [dep for dep in
+                                 self.records[rid].get("depends_on") or ()
+                                 if dep not in verdict and dep not in asked]
+                        continue
+                if rid not in verdict:
+                    # what has no answer yet is waiting for this one
+                    verdict[rid] = all(
+                        verdict.get(dep, False) for dep in
+                        self.records[rid].get("depends_on") or ())
+                todo.pop()
+        return tuple(sorted(rid for rid in self.records if verdict[rid]))
 
     def states(self) -> dict:
         return {rid: r["state"] for rid, r in self.records.items()}
@@ -1529,6 +1549,8 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
     policies: dict = {}
     #: instance -> who the directory has it for, up to here (AUD-277)
     known: dict = {}
+    #: idempotency key -> the record it completed a request for (AUD-273)
+    spent: dict = {}
     #: the latest wall time folded: a policy's expiry is judged against it,
     #: not against a record's own wall time (D-2026-168), restated
     latest_wall: float | None = None
@@ -1645,6 +1667,13 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                 f"seq {ev.seq}: {rid!r} carries the idempotency key "
                 f"{key!r}, which is not a string; not applied")
             continue
+        if action in _AUTHORITY_ACTIONS and key in spent:
+            # Restated, AUD-273: a key completes one request.
+            out.anomalies.append(
+                f"seq {ev.seq}: a {action} record is written under the "
+                f"idempotency key {key!r}, which had completed a request for "
+                f"{spent[key]!r}; not applied")
+            continue
 
         if action == "record.create":
             if rid in recs:
@@ -1705,10 +1734,11 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                 out.anomalies.append(
                     f"seq {ev.seq}: {rid} claims src {src_claimed} but replay "
                     f"has it in {cur['state']}")
-                if reauthorize and src_claimed is not None:
+                if reauthorize:
                     # The store refuses it: a transition whose starting state
-                    # the replay does not agree with was not written through
-                    # the gate. This reader judged it from the state it had
+                    # the replay does not agree with, or that names none
+                    # (AUD-307), was not written through the gate. This
+                    # reader judged it from the state it had
                     # and applied it, so a history the store refuses read
                     # here as canonical (restated).
                     out.unauthorized.append(
@@ -1884,6 +1914,8 @@ def reconstruct(log: EventLog, *, reauthorize: bool = True,
                 f"seq {ev.seq}: unknown action {action!r}; not applied. "
                 "Nothing in this package writes it, so this reconstruction "
                 "is missing whatever it recorded.")
+        if action in _AUTHORITY_ACTIONS and key:
+            spent[key] = rid                     # by a record it applied
     return out
 
 
@@ -2235,9 +2267,12 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
         if p.get("lease"):
             lease = _parse_lease(p["lease"])
             if lease is None:
+                # The first reader folds no history that holds one; its move
+                # was applied here, under a lease nobody could read (AUD-306).
                 out.anomalies.append(
                     f"seq {ev.seq}: {tid} carries a lease record this build "
-                    "cannot interpret")
+                    "cannot interpret; not applied")
+                continue
         if reauthorize:
             # From the state THIS replay reached, never from the claim. A
             # forger who names a convenient src would otherwise have every
@@ -2314,7 +2349,7 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
             cur["outcome"] = cur["result_digest"] = None
             cur["left"], cur["captured"], cur["artifacts"] = (), [], {}
         if dst == _TASK_LEASED:
-            cur["lease"] = dict(p["lease"]) if p.get("lease") else None
+            cur["lease"] = lease
         elif dst == _TASK_QUEUED or dst in _TASK_TERMINAL:
             # Requeued or finished work holds nothing: a lease that outlives
             # the work it owned is a lease somebody else has to wait out.
@@ -2325,8 +2360,8 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
         cur["state"] = p["dst"]
         cur["revision"] += 1
         cur["updated_seq"] = ev.seq
-        if p.get("result_digest") is not None:
-            cur["result_digest"] = p["result_digest"]
+        # Nor is cur["result_digest"] (AUD-310): it is the run's, by the
+        # execution record, and the verdict's record could rename it.
         # cur["executed_by"] is NOT updated here. It was, and that single
         # line put this reader back underneath the bypass the production
         # projection had already been fixed for: the reauthorization above
@@ -3115,9 +3150,9 @@ def _sub_message(ev, p: dict, out) -> None:
                            "changed; a redelivery repeats a message and "
                            "this one says something else")
         return
-    # What send() refuses and the replay does not ask: the body is carried
-    # by digest, the subject is bounded, and a reply answers a message that
-    # was sent. Stricter than the primary's replay, which only folds.
+    # What send() refuses: the body is carried by digest, the subject is
+    # bounded, and a reply answers a message that was sent. The primary's
+    # replay asks it too since AUD-269.
     if not _is_digest(rec["body_digest"]):
         _note(out, ev, f"message {mid!r} carries its body as something "
                        "other than a digest")
@@ -5633,6 +5668,9 @@ _CTX_OMISSION_KEYS = frozenset({
     "item_id", "tier", "content_digest", "byte_len", "reason",
     "summarized_by"})
 _CTX_MAX_ITEMS = 4096
+#: What no context leaves out (AUD-292), restated.
+_CTX_MANDATORY = frozenset({
+    "OWNER_INSTRUCTION", "SYSTEM_POLICY", "TASK_STATE", "TASK_EVIDENCE"})
 
 
 def _ctx_count(n, low: int) -> bool:
@@ -5712,8 +5750,14 @@ def _ctx_manifest_held(m) -> TypeGuard[dict]:
     if not (isinstance(m["items"], list) and isinstance(m["omissions"], list)
             and len(m["items"]) + len(m["omissions"]) <= _CTX_MAX_ITEMS):
         return False
-    return _ctx_rows_held(m) and _ctx_summaries_held(m["items"],
-                                                     m["omissions"])
+    if not _ctx_rows_held(m) or not _ctx_summaries_held(m["items"],
+                                                        m["omissions"]):
+        return False
+    # Restated, AUD-292: nothing a decision needs is left out, and the bytes
+    # used are the bytes of what is shown.
+    if any(o["tier"] in _CTX_MANDATORY for o in m["omissions"]):
+        return False
+    return m["used_bytes"] == sum(i["byte_len"] for i in m["items"])
 
 
 def _citable_context(p: dict) -> str | None:
@@ -6604,12 +6648,41 @@ def _rs_current(out, rid) -> bool:
 
 # Freshness (Assurance F), restated from the policy kinds rather than
 # imported: what an observation is now, at time ``at``.
-_RS_SECONDS = {"INTERVAL", "PERIODIC"}
 _RS_USABLE = ("FRESH", "HISTORICAL")
 _RS_LAPSED = ("UNKNOWN", "SUPERSEDED")
-_RS_PARAMS = {"HISTORICAL": set(), "SOURCE_WITHDRAWAL": set(),
-              "UNTIL_EVENT": {"action", "target"}, "INTERVAL": {"seconds"},
-              "PERIODIC": {"seconds"}}
+_RS_SOURCE_REST = _RS_ID_REST | frozenset("@/")
+
+
+def _f_source(v) -> bool:
+    """An id in a freshness policy: a research id's form, with ``@`` and
+    ``/`` besides."""
+    return (isinstance(v, str) and 0 < len(v) <= 128
+            and v[0] in _RS_ID_FIRST and _RS_SOURCE_REST.issuperset(v))
+
+
+def _f_lasting(v) -> bool:
+    return _sci_number(v) and v > 0
+
+
+def _f_named(v) -> bool:
+    return isinstance(v, str) and bool(v.strip())
+
+
+def _f_written(v) -> bool:
+    """An action that something here writes (AUD-288)."""
+    return isinstance(v, str) and actions.owner(v) is not None
+
+
+_FRESHNESS_FORM = {
+    "policy_id": _f_source, "objective_id": _f_source, "model_id": _f_source,
+    "kind": _f_one_of("HISTORICAL", "SOURCE_WITHDRAWAL", "UNTIL_EVENT",
+                      "INTERVAL", "PERIODIC"),
+    "params": lambda v: isinstance(v, dict),
+    "rationale": lambda v: isinstance(v, str) and 0 < len(v.strip()) <= 500}
+_RS_PARAMS: dict = {
+    "HISTORICAL": {}, "SOURCE_WITHDRAWAL": {},
+    "UNTIL_EVENT": {"action": _f_written, "target": _f_named},
+    "INTERVAL": {"seconds": _f_lasting}, "PERIODIC": {"seconds": _f_lasting}}
 
 
 def _rs_instant(text):
@@ -6930,24 +7003,19 @@ def _sub_research(ev, p: dict, out) -> None:
 def _sub_research_freshness(ev, p: dict, out) -> None:
     """Restated: an objective's owner sets, once per source, how long its
     observations stay current -- a known kind with exactly its parameters,
-    and a reason."""
+    and a reason, each in the form its writer holds it to (AUD-306)."""
     b = p.get("freshness")
-    keys = {"policy_id", "objective_id", "model_id", "kind", "params",
-            "rationale"}
-    if not isinstance(b, dict) or set(b) != keys or \
-            b.get("kind") not in _RS_PARAMS or \
-            not isinstance(b.get("params"), dict) or \
-            set(b["params"]) != _RS_PARAMS[b["kind"]] or \
-            not str(b.get("rationale") or "").strip():
-        _note(out, ev, "research.freshness carries no well-formed policy")
+    if not isinstance(b, dict):
+        _note(out, ev, "research.freshness carries no policy")
         return
-    if b["kind"] in _RS_SECONDS:
-        sec = b["params"]["seconds"]
-        if isinstance(sec, bool) or not isinstance(sec, (int, float)) or \
-                not sec > 0 or sec == float("inf"):
-            _note(out, ev, "a freshness interval that is not a positive "
-                           "number of seconds")
-            return
+    why = _misshapen(b, _FRESHNESS_FORM)
+    if why:
+        _note(out, ev, f"a freshness policy {why}")
+        return
+    why = _misshapen(b["params"], _RS_PARAMS[b["kind"]])
+    if why:
+        _note(out, ev, f"a {b['kind']} policy whose params {why}")
+        return
     obj = out.research.get(b["objective_id"])
     if obj is None or obj["kind"] != "objective" or \
             ev.actor != obj["body"].get("owner"):

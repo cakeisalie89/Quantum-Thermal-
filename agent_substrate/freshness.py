@@ -68,6 +68,8 @@ import re
 from datetime import datetime
 from enum import Enum
 
+from .actions import owner
+
 
 class Kind(str, Enum):
     HISTORICAL = "HISTORICAL"
@@ -158,6 +160,12 @@ def check_policy(body) -> dict:
         if key in params and (not isinstance(params[key], str)
                               or not params[key].strip()):
             raise FreshnessError(f"freshness.params.{key} must name one")
+    if "action" in params and owner(params["action"]) is None:
+        # A misspelt action is never recorded, and an observation that is
+        # current until it is recorded was current for good (AUD-288).
+        raise FreshnessError(
+            f"freshness.params.action {params['action']!r} is one that no "
+            "module here writes, so nothing would ever end it")
     if not isinstance(body["rationale"], str) or \
             not 0 < len(body["rationale"].strip()) <= 500:
         raise FreshnessError("a freshness policy states why: 1..500 "

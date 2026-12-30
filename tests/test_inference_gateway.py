@@ -1461,6 +1461,25 @@ def test_a_context_in_its_builders_form_is_held_by_both_readers(tmp_path):
     assert md in reconstruct_subsystems(w.log).context_manifests
 
 
+@pytest.mark.parametrize("change", [
+    lambda r: r["omissions"].append({
+        "item_id": "policy", "tier": "SYSTEM_POLICY",
+        "content_digest": "0" * 64, "byte_len": 900,
+        "reason": "did not fit within the context budget",
+        "summarized_by": None}),
+    lambda r: r.update(used_bytes=1),
+], ids=["without its policy", "a byte for all it shows"])
+def test_a_context_that_none_is_built_as_is_held_by_neither_reader(
+        tmp_path, change):
+    """AUD-292. A model was asked under a context that said it had left out
+    the policy in force, or that all it showed was one byte of its budget."""
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    w = World(tmp_path)
+    md = _context_record(w, change)
+    assert md not in w.gateway()._contexts
+    assert md not in reconstruct_subsystems(w.log).context_manifests
+
+
 def _summarized_manifest(w):
     """A manifest with a summary shown and its source omitted: the form in
     which the summary rules have something to decide."""
@@ -1522,8 +1541,13 @@ def test_both_readers_hold_the_same_contexts(tmp_path, monkeypatch):
     rich = _summarized_manifest(w)
     (long_,) = rich["omissions"]
     second_summary = dict(rich["items"][1], item_id="sum2")
+
+    def two_claims(r):
+        r["items"].append(dict(second_summary))
+        r["used_bytes"] = r["budget_bytes"] = sum(
+            i["byte_len"] for i in r["items"])
     for crafted, label in (
-            (lambda r: r["items"].append(dict(second_summary)), "two claims"),
+            (two_claims, "two claims"),
             (lambda r: r["omissions"].append(dict(long_, item_id="long2")),
              "a summary of another item's bytes")):
         n += 1
@@ -1549,7 +1573,7 @@ def test_a_context_past_the_item_bound_is_held_by_neither_reader(tmp_path):
 
     def past(r):
         r["omissions"] = [dict(row, item_id=f"o{i}", reason="cut",
-                               summarized_by=None)
+                               tier="SCRATCH", summarized_by=None)
                           for i in range(MAX_ITEMS)]
         for o in r["omissions"]:
             o.pop("source"), o.pop("summary_of"), o.pop("summarizes_item")

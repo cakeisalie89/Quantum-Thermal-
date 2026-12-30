@@ -43,7 +43,7 @@ from ..result import OutputStatus, ResultBundle
 from ..verification import (
     CheckType, Establishes, Independence, Status, VerificationResult,
 )
-from . import agreement, quantity, resolution
+from . import agreement, own_answer, quantity, resolution
 
 CHECK_ID = "thermal.slab_series"
 #: the model this check was written for -- stated, not imported, so this
@@ -54,6 +54,8 @@ IMPLEMENTATION_MODULES = ("scientific.checks.slab_series",)
 SAMPLE_FRACTIONS = (0.0, 0.25, 0.5, 0.75, 1.0)
 SAMPLE_NAMES = ("T_at_0", "T_at_quarter", "T_at_half", "T_at_three_quarter",
                 "T_at_L")
+PARAMETERS = ("L_m", "k_W_m_K", "rho_c_J_m3_K", "q_W_m3", "h_W_m2_K",
+              "T_inf_K", "T0_K", "t_end_s")
 GCI_SAFETY = 3.0
 MAX_TERMS = 400
 _EPS = sys.float_info.epsilon
@@ -169,9 +171,14 @@ def run_check(bundle: ResultBundle, *, verifier_id: str) -> VerificationResult:
                 "the producer's sample outputs are not OK or state no "
                 "discretization estimate; nothing to compare",)},
             status=Status.NOT_RUN, measured=None, threshold=None)
-    p = bundle.parameters
-    xs = [f * p["L_m"] for f in SAMPLE_FRACTIONS]
-    ref = series_temperature(p, xs)
+    ref, why = own_answer(
+        lambda p: series_temperature(
+            p, [f * p["L_m"] for f in SAMPLE_FRACTIONS]),
+        bundle.parameters, PARAMETERS)
+    if why:
+        return VerificationResult(
+            **{**common, "limitations": LIMITS + (why,)},
+            status=Status.NOT_RUN, measured=None, threshold=None)
     ratio = 0.0
     agree = []
     for o, r in zip(outs, ref):

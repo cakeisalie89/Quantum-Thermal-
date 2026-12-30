@@ -53,6 +53,12 @@ def _context(hits=None):
     return PR.assemble_context("slab", retrieve=lambda q, k: {"hits": hits})
 
 
+def _ingress(log, **over):
+    """An ingress that can ask what a cited source is now: what
+    :func:`_context` says of its one hit."""
+    return PR.ProposalIngress(log, **{"source_digest": digest, **over})
+
+
 def _responses():
     return list(PR.RecordedFixtureAdapter(FIXTURE_TEXT).responses({}))
 
@@ -160,7 +166,7 @@ def test_a_credential_is_refused_and_never_stored(secret, tmp_path):
     rec = _record(2)
     rec["request"]["question"] = f"use {secret}"
     with pytest.raises(PR.ProposalRefused):
-        PR.ProposalIngress(log).receive(PR.seal(rec))
+        _ingress(log).receive(PR.seal(rec))
     assert secret not in (tmp_path / "log.jsonl").read_text() \
         if (tmp_path / "log.jsonl").exists() else True
 
@@ -179,7 +185,7 @@ def test_a_credential_as_a_key_is_refused_and_never_stored(secret, tmp_path):
     assert secret not in str(refused.value)
     log = EventLog(tmp_path / "log.jsonl")
     with pytest.raises(PR.ProposalRefused):
-        PR.ProposalIngress(log).receive(PR.seal(rec))
+        _ingress(log).receive(PR.seal(rec))
     path = tmp_path / "log.jsonl"
     assert not path.exists() or secret not in path.read_text()
 
@@ -294,18 +300,58 @@ def test_governed_retrieval_over_the_real_corpus():
 
 def test_a_stale_citation_is_refused(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
-    ing = PR.ProposalIngress(log, source_digest=lambda p: "f" * 64)
+    ing = _ingress(log, source_digest=lambda p: "f" * 64)
     with pytest.raises(PR.ProposalRefused, match="stale"):
         ing.receive(_record())
     assert not (tmp_path / "log.jsonl").exists() or \
         PR.received(log) == {}
 
 
+def test_a_citation_that_nobody_can_ask_about_is_refused(tmp_path):
+    """AUD-278. An ingress with no way to ask what a source is now received
+    a proposal that cites one as if it had asked."""
+    log = EventLog(tmp_path / "log.jsonl")
+    ing = PR.ProposalIngress(log)
+    with pytest.raises(PR.ProposalRefused, match="no way to ask"):
+        ing.receive(_record())
+    assert not PR.received(log)
+    nothing = PR.seal(PR.envelope(
+        _responses()[0], context=_context([]), agent_id=AGENT,
+        adapter=PR.RecordedFixtureAdapter(FIXTURE_TEXT)))
+    assert not PR.ProposalEnvelope.parse(nothing).citations
+    assert ing.receive(nothing).seq == 0                          # control
+
+
+@pytest.mark.parametrize("now, why", [
+    ({"source_digest": lambda path: "f" * 64}, "a stale context"),
+    ({"source_digest": lambda path: None}, "a stale context"),
+    ({"source_digest": None}, "no way to ask"),
+], ids=["changed", "gone", "nobody asks"])
+def test_a_source_that_changed_since_the_receipt_is_not_submitted(
+        tmp_path, now, why):
+    """AUD-278. It was asked about where the proposal is received, and what
+    came of the source until it was submitted, by a recovery days later, was
+    not."""
+    log = EventLog(tmp_path / "log.jsonl")
+    pid = _ingress(log).receive(_record()).envelope.proposal_id
+
+    class Runs:
+        asked: list = []
+
+        def propose(self, **kw):
+            self.asked.append(kw["idempotency_key"])
+    with pytest.raises(PR.ProposalRefused, match=why):
+        _ingress(log, **now).submit(pid, Runs(), out_dir="o")
+    assert Runs.asked == []
+    _ingress(log).submit(pid, Runs(), out_dir="o")                # control
+    assert Runs.asked == [pid]
+
+
 # ----------------------------------------------------------------- receipt
 
 def test_receipt_is_durable_idempotent_and_written_by_the_ingress(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
-    ing = PR.ProposalIngress(log)
+    ing = _ingress(log)
     rec = _record()
     first = ing.receive(rec)
     again = ing.receive(rec)
@@ -352,8 +398,8 @@ def test_a_running_ingress_reads_the_history_once_not_once_per_receipt(
     One ingress, many receipts: the history is read once, when the ingress
     first looks, and O(new) after that, whatever else is appended between."""
     log = EventLog(tmp_path / "log.jsonl")
-    ing = PR.ProposalIngress(log)
-    other = PR.ProposalIngress(EventLog(log.path))
+    ing = _ingress(log)
+    other = _ingress(EventLog(log.path))
 
     def rounds(start, n):
         def go():
@@ -381,7 +427,7 @@ def test_the_pass_probe_sees_an_ingress_that_reads_everything(tmp_path):
 
     def fresh_each_time():
         for i in range(5):
-            PR.ProposalIngress(log).receive(_distinct(i))
+            _ingress(log).receive(_distinct(i))
 
     assert _whole_log_passes(fresh_each_time) >= 5
 
@@ -391,8 +437,8 @@ def test_an_unreadable_history_is_refused_not_projected_empty(tmp_path):
     with a broken chain gave an empty projection -- every proposal silently
     'never received' -- instead of a refusal."""
     log = EventLog(tmp_path / "log.jsonl")
-    PR.ProposalIngress(log).receive(_record())
-    PR.ProposalIngress(log).receive(_record(1))
+    _ingress(log).receive(_record())
+    _ingress(log).receive(_record(1))
     lines = log.path.read_text().splitlines(keepends=True)
     lines[0] = lines[0].replace('"proposal.receive"', '"proposal.recieve"')
     log.path.write_text("".join(lines))
@@ -403,7 +449,7 @@ def test_an_unreadable_history_is_refused_not_projected_empty(tmp_path):
 def test_the_agent_cannot_be_its_own_ingress(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
     with pytest.raises(PR.ProposalRefused, match="cannot be the ingress"):
-        PR.ProposalIngress(log, actor=AGENT).receive(_record())
+        _ingress(log, actor=AGENT).receive(_record())
 
 
 def test_a_receipt_its_own_reader_refuses_is_not_written(tmp_path):
@@ -413,7 +459,7 @@ def test_a_receipt_its_own_reader_refuses_is_not_written(tmp_path):
     ingress refused the log."""
     log = EventLog(tmp_path / "log.jsonl")
     rec = _record()
-    ing = PR.ProposalIngress(log)
+    ing = _ingress(log)
     now = {c["path"]: c["source_sha256"]
            for c in PR.ProposalEnvelope.parse(rec).citations}
     assert now
@@ -427,7 +473,7 @@ def test_a_receipt_its_own_reader_refuses_is_not_written(tmp_path):
         ing.receive(rec)
     assert not log.path.exists() or log.path.read_bytes() == b""
     assert ing._received == {}
-    assert PR.ProposalIngress(log).receive(rec).seq == 0
+    assert _ingress(log).receive(rec).seq == 0
 
 
 def test_a_receipt_that_is_not_written_is_not_held(tmp_path):
@@ -439,7 +485,7 @@ def test_a_receipt_that_is_not_written_is_not_held(tmp_path):
         def prepare(self, _log, ev):
             raise EventLogError(f"no key for {ev.actor!r}")
 
-    ing = PR.ProposalIngress(EventLog(tmp_path / "log.jsonl"))
+    ing = _ingress(EventLog(tmp_path / "log.jsonl"))
     ing.log.signing = NoKey()
     with pytest.raises(EventLogError, match="no key for"):
         ing.receive(_record())
@@ -454,7 +500,7 @@ def test_a_projection_refuses_one_id_with_another_content(tmp_path):
     id -- refused by the parse before any comparison could matter."""
     log = EventLog(tmp_path / "log.jsonl")
     rec = _record()
-    PR.ProposalIngress(log).receive(rec)
+    _ingress(log).receive(rec)
     other = copy.deepcopy(rec)
     other["iteration"] = 0
     other["request"]["parameters"]["L_m"] = 0.06
@@ -521,7 +567,7 @@ def test_a_receipt_the_ingress_never_writes_is_refused_by_both(
     _receipt(log, rec, actor=actor, **payload)
     _refused_by_both(log, rec, why, noted)
     with pytest.raises(PR.ProposalRefused, match=why):
-        PR.ProposalIngress(log).pending(lambda pid: False)
+        _ingress(log).pending(lambda pid: False)
 
 
 def test_a_receipt_by_another_ingress_is_taken_by_both(tmp_path):
@@ -589,7 +635,7 @@ def test_a_v2_receipt_past_the_gate_is_never_submitted_unchecked(
     log = EventLog(tmp_path / "log.jsonl")
     rec = _sealed(_as_v2)
     _receipt(log, rec)
-    ing = PR.ProposalIngress(log, inference_check=check)
+    ing = _ingress(log, inference_check=check)
     assert [e.proposal_id for e in ing.pending(lambda pid: False)] == [
         rec["proposal_id"]]
     runs = _Runs()
@@ -607,7 +653,7 @@ def test_a_v2_proposal_its_check_bears_out_is_submitted(tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
     rec = _sealed(_as_v2)
     _receipt(log, rec)
-    ing = PR.ProposalIngress(log, inference_check=lambda env: [])
+    ing = _ingress(log, inference_check=lambda env: [])
     runs = _Runs()
     assert ing.submit(rec["proposal_id"], runs, out_dir="out") == \
         "submitted"
@@ -935,7 +981,7 @@ def world():
     g.gov.agents.register(identity(agent_id=AGENT, instance_id=AGENT,
                                    kind=PrincipalKind.AGENT,
                                    roles={AgentRole.PROPOSER}), by="system")
-    ing = PR.ProposalIngress(log)
+    ing = _ingress(log)
     receipt = ing.receive(_record(0))
     diag = ing.receive(_record(2))
     run = ing.submit(receipt.envelope.proposal_id, g, out_dir=f"{WS}/run")
@@ -969,12 +1015,12 @@ def test_a_resubmitted_proposal_executes_nothing_twice(world):
 
 def test_recovery_finds_a_received_but_unsubmitted_proposal(world, tmp_path):
     log = EventLog(tmp_path / "log.jsonl")
-    ing = PR.ProposalIngress(log)
+    ing = _ingress(log)
     r = ing.receive(_record(0))
     # the process died here; a new one reads the log
-    pending = PR.ProposalIngress(log).pending(lambda pid: False)
+    pending = _ingress(log).pending(lambda pid: False)
     assert [e.proposal_id for e in pending] == [r.envelope.proposal_id]
-    assert PR.ProposalIngress(log).pending(lambda pid: True) == []
+    assert _ingress(log).pending(lambda pid: True) == []
 
 
 def test_only_a_received_model_run_is_executed(world):
@@ -988,7 +1034,7 @@ def test_only_a_received_model_run_is_executed(world):
 def test_an_fmu_proposal_never_names_its_own_binary(world, tmp_path):
     g, _, _, _, _, _, _ = world
     log = EventLog(tmp_path / "log.jsonl")
-    ing = PR.ProposalIngress(log)
+    ing = _ingress(log)
     r = ing.receive(_record(1))
     with pytest.raises(PR.ProposalRefused, match="admitted"):
         ing.submit(r.envelope.proposal_id, g, out_dir=f"{WS}/f")

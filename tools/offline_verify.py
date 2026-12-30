@@ -115,6 +115,16 @@ ESTABLISHED, NOT_CHECKED, NOT_ESTABLISHED = (
 
 CI_SCHEMA = "supply-chain-ci-policy/1"
 RELEASE_SCHEMA = "harness-release-policy/1"
+_SIGNER_FIELDS = ("schema", "label", "source_repository", "workflow_path",
+                  "ref", "signer_identity", "oidc_issuer")
+#: Every field that each policy has. The three that a CI validation policy
+#: has besides are what it says of itself to whoever opens it.
+POLICY_FIELDS = {
+    CI_SCHEMA: frozenset((*_SIGNER_FIELDS, "what_this_is",
+                          "what_this_is_not", "wildcards_forbidden")),
+    RELEASE_SCHEMA: frozenset((*_SIGNER_FIELDS, "trust_config_sha256",
+                               "issued_by", "not_after")),
+}
 GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
 #: Workflows whose signatures exercise the mechanism and authorize nothing.
 CI_VALIDATION_WORKFLOWS = frozenset({".github/workflows/supply-chain.yml"})
@@ -211,6 +221,17 @@ def _json(raw: bytes, what: str) -> dict:
     return doc
 
 
+def says_only(doc: dict, fields: frozenset, what: str) -> None:
+    """Refused when ``doc`` says more than ``fields``. What decides reads
+    these and no other: a policy that also said "not_before" or
+    "versions", or an attestation whose PASS had an exception beside it,
+    was taken as if it had not said so (AUD-318)."""
+    more = sorted(set(doc) - fields)
+    if more:
+        raise Refused(f"{what} says {', '.join(more)}, which nothing here "
+                      "reads; it would be taken without it")
+
+
 def _outside(path: Path, container: Path) -> bool:
     try:
         Path(path).resolve().relative_to(Path(container).resolve())
@@ -282,6 +303,7 @@ def load_policy(path: Path, *, bundle_dir: Path | None = None,
     else:
         raise Refused(f"policy schema {schema!r} is neither {CI_SCHEMA} nor "
                       f"{RELEASE_SCHEMA}")
+    says_only(p, POLICY_FIELDS[schema], "the policy")
     return {**p, "_sha256": _sha(raw)}
 
 
@@ -977,6 +999,8 @@ def hostile(d: Path, policy_path: Path, trust_config: Path,
             def fn(x):
                 if workflow:
                     x["workflow_path"] = workflow
+                for k in set(x) - set(_SIGNER_FIELDS):
+                    del x[k]
                 x.update(schema=RELEASE_SCHEMA, label="RELEASE_TRUST_ROOT",
                          ref=ref_tail, issued_by="owner",
                          not_after=not_after,

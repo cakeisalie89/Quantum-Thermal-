@@ -86,6 +86,7 @@ and a complete result are the same observation.
 """
 from __future__ import annotations
 
+import math
 import string
 from dataclasses import dataclass, field
 from enum import Enum
@@ -391,6 +392,18 @@ class ToolSpec:
         return tuple(resolved)
 
 
+def is_seconds(value: object) -> bool:
+    """A length of time: a number, and one that ends. Infinity is not, nor is
+    what is not a number, which no elapsed time is ever past, nor an integer
+    that no clock's reading can be added to."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value) and value >= 0
+    except OverflowError:
+        return False
+
+
 def _validate_spec(spec: ToolSpec) -> None:
     if not spec.tool_id or not isinstance(spec.tool_id, str):
         raise ToolError("tool_id must be a non-empty str")
@@ -403,10 +416,10 @@ def _validate_spec(spec: ToolSpec) -> None:
         raise ToolError(f"{spec.tool_id}: determinism must be a Determinism")
     if not isinstance(spec.side_effect, SideEffect):
         raise ToolError(f"{spec.tool_id}: side_effect must be a SideEffect")
-    if not isinstance(spec.timeout_s, (int, float)) or spec.timeout_s <= 0:
+    if not is_seconds(spec.timeout_s) or not spec.timeout_s:
         raise ToolError(
-            f"{spec.tool_id}: timeout_s must be positive; a tool that cannot "
-            "time out cannot be cancelled")
+            f"{spec.tool_id}: timeout_s must be positive, and finite; a tool "
+            "that cannot time out cannot be cancelled")
     scoped = spec.side_effect is SideEffect.SCOPED_WRITES
     if scoped and not spec.writable_scope:
         raise ToolError(

@@ -95,6 +95,13 @@
       "find": "                     if Property(p) not in label.properties)\n    if missing:\n",
       "replace": "                     if Property(p) not in label.properties)\n    if False:\n",
       "rationale": "AUD-199. content is used where a property was required that it does not hold: a remembered summary stands as evidence"
+    },
+    {
+      "name": "TL14_a_summary_outlives_its_source",
+      "path": "agent_substrate/trust_labels.py",
+      "find": "    gone = next((i for i in inputs if not i.current), None)",
+      "replace": "    gone = next((i for i in inputs if False), None)",
+      "rationale": "AUD-296. what was made from something withdrawn is current, and can be used where its source is refused"
     }
   ]
 }

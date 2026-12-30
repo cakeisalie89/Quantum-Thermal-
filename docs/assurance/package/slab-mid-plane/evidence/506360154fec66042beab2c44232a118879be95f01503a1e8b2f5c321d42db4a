@@ -113,5 +113,5 @@
     "zero_state": "RESOLVED"
   },
   "verifier_id": "model-check-worker",
-  "verifier_implementation_digest": "1c0b721d1fb74ee199671b8828dfcabbbea49146fcfa8999fed47b605f58e933"
+  "verifier_implementation_digest": "d91d787cf9a8faaaef2fc9e1bf382add8f2e37d417414199c2e7720dc71b5db0"
 }

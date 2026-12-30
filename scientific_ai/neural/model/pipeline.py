@@ -239,6 +239,39 @@ def _checkpoint_manifest(cfg, tman, dman, raw: bytes, *, step: int,
     }
 
 
+def evaluation_body(cfg: ModelConfig, params, buffers, schema, norm,
+                    samples) -> tuple:
+    """``(body, test outputs)``: everything an evaluation report says of the
+    parameters it is given, its bindings and the reload check aside. ``run``
+    writes it, and ``tools/neural.py verify`` makes it again from the stored
+    checkpoint (AUD-328)."""
+    splits = datasets.split_members(samples)
+    iood = InputOOD.fit(schema, norm, [s.inputs for s in splits["train"]])
+    got = ev.evaluate(cfg, params, buffers, schema, norm, splits,
+                      input_ood=iood)
+    return {
+        "semantics": got["semantics"], "splits": got["splits"],
+        "per_target": got["per_target"],
+        "calibration": {
+            "method": "central Gaussian intervals of the predicted "
+                      "variance; coverage against nominal",
+            "nominal": list(ev.NOMINAL),
+            "aleatoric": "the variance head (heteroscedastic Gaussian)",
+            "epistemic": "NOT_ASSESSED: one trained model gives no spread "
+                         "over models"},
+        "ood": {**got["ood"], "input_model": iood.to_dict()},
+        "constraints": got["constraints"], "router": got["router"],
+        "limitations": [
+            "a development model of one closed-form law: its accuracy says "
+            "nothing about any other member of the family",
+            "the in-distribution test split interpolates; extrapolation is "
+            "the OOD split only, along one declared axis (temperature)",
+            "epistemic uncertainty is not assessed",
+            "not compared against measurement: the targets are simulation "
+            "results of a governed model"],
+    }, got["_test_outputs"]
+
+
 def run(cfg: ModelConfig, tc: train.TrainConfig, schema, samples, dman,
         norm, *, source_commit, run_prefix: str, stored_at: str,
         resume_experiment: bool = True) -> dict:
@@ -357,16 +390,12 @@ def run(cfg: ModelConfig, tc: train.TrainConfig, schema, samples, dman,
         source_commit=source_commit)
 
     # reload and evaluate
-    splits = datasets.split_members(samples)
-    iood = InputOOD.fit(schema, norm, [s.inputs for s in splits["train"]])
-    body = ev.evaluate(cfg, p_final, b0, schema, norm, splits,
-                       input_ood=iood)
+    body, outputs = evaluation_body(cfg, p_final, b0, schema, norm, samples)
     pr, br, _, _ = ckpt.load(cfg, final_raw, expected_digest=final_digest)
     _, toks_t, _ = _split_tokens(schema, norm, samples, "test")
     reloaded = ev.predict(pr, br, cfg, toks_t)
     reload = {"digest_verified": True,
-              "outputs_equal": ev.outputs_equal(body["_test_outputs"],
-                                                reloaded),
+              "outputs_equal": ev.outputs_equal(outputs, reloaded),
               "compared": "test-split mean, variance and pooled "
                           "representation, bitwise, in-memory parameters "
                           "against the reloaded checkpoint"}
@@ -377,26 +406,7 @@ def run(cfg: ModelConfig, tc: train.TrainConfig, schema, samples, dman,
         "checkpoint_manifest_digest": digest(cman),
         "dataset_digest": dman["dataset_digest"],
         "normalization_digest": digest(dman["normalization_statistics"]),
-        "semantics": body["semantics"], "splits": body["splits"],
-        "per_target": body["per_target"],
-        "calibration": {
-            "method": "central Gaussian intervals of the predicted "
-                      "variance; coverage against nominal",
-            "nominal": list(ev.NOMINAL),
-            "aleatoric": "the variance head (heteroscedastic Gaussian)",
-            "epistemic": "NOT_ASSESSED: one trained model gives no spread "
-                         "over models"},
-        "ood": {**body["ood"], "input_model": iood.to_dict()},
-        "constraints": body["constraints"], "router": body["router"],
-        "reload": reload,
-        "limitations": [
-            "a development model of one closed-form law: its accuracy says "
-            "nothing about any other member of the family",
-            "the in-distribution test split interpolates; extrapolation is "
-            "the OOD split only, along one declared axis (temperature)",
-            "epistemic uncertainty is not assessed",
-            "not compared against measurement: the targets are simulation "
-            "results of a governed model"],
+        **body, "reload": reload,
     }
     docs.update({"training": man, "checkpoint": cman,
                  "evaluation": evaluation})

@@ -91,7 +91,7 @@ from .canonical import digest_bytes
 from .capability import Action, CapabilityDenied, CapabilitySet, Request
 from .hostid import identify
 from .tools import (Registry, SideEffect, ToolContractViolation,
-                    ToolSpec)
+                    ToolSpec, is_seconds)
 
 #: How much of a failing tool's output to carry back for a human to read. A
 #: failure whose cause is only a digest is a failure nobody can diagnose
@@ -270,9 +270,20 @@ def confinement_policy(*, cwd: Path, writable_scope: tuple,
             "probe": str(probe)}
 
 
+#: The most a counted limit may be. The kernel's word for no bound is a number
+#: as well (RLIM_INFINITY, -1 here), and so is what it cannot be given: twice
+#: this. A count of the tasks there are is added to one of them.
+_MOST = 2 ** 62
+
+
 @dataclass(frozen=True)
 class Limits:
-    """Kernel-enforced bounds. Every field has a default; none is unlimited."""
+    """Kernel-enforced bounds. Every field has a default; none is unlimited.
+
+    Nor can one be given that is (AUD-302). ``cpu_seconds=-1`` is
+    RLIM_INFINITY, an ``output_bytes`` of the same is no cap, and a wall bound
+    that is infinite or not a number is never past: each was taken, and the
+    run's record named it as its limit."""
 
     wall_seconds: float = 60.0
     cpu_seconds: int = DEFAULT_MAX_CPU_SECONDS
@@ -311,6 +322,21 @@ class Limits:
             raise ValueError(
                 f"confine must be one of {CONFINEMENT_MODES}, not "
                 f"{self.confine!r}")
+        for name, least in (("cpu_seconds", 1), ("address_space_bytes", 1),
+                            ("output_bytes", 1), ("additional_tasks", 0),
+                            ("open_files", 1)):
+            value = getattr(self, name)
+            if type(value) is not int or not least <= value <= _MOST:
+                raise ValueError(
+                    f"{name} must be a whole number from {least} to {_MOST}, "
+                    f"not {value!r}: what is no bound limits nothing")
+        for name in ("wall_seconds", "idle_seconds"):
+            value = getattr(self, name)
+            if not is_seconds(value) or not (
+                    value or name == "idle_seconds"):
+                raise ValueError(
+                    f"{name} must be a finite number of seconds, not "
+                    f"{value!r}: what is no bound limits nothing")
 
     def to_record(self) -> dict:
         return {"wall_seconds": self.wall_seconds,
@@ -901,7 +927,15 @@ def run_bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits,
     appears in the scope), taken in a fixed order, and released when its
     holder exits, however it exits. The tool ends with it: one that did not
     wrote on beside the next run in the scope the lock had freed (AUD-219).
+
+    NO LONGER THAN THE CONTRACT GIVES (AUD-302). ``limits`` may be narrower
+    than ``spec`` is; a wall bound past the contract's own is refused, for
+    the record would name a tool that ran under its contract, and it did not.
     """
+    if limits.wall_seconds > spec.timeout_s:
+        raise ToolContractViolation(
+            f"{spec.tool_id}: a run of up to {limits.wall_seconds:g}s was "
+            f"asked for, and its contract gives it {spec.timeout_s:g}s")
     with scopes_held(Path(cwd), spec.writable_scope):
         return _bounded(argv, spec=spec, cwd=cwd, limits=limits, env=env,
                         cancel=cancel, collect=collect,
@@ -952,8 +986,13 @@ def scopes_held(cwd: Path, scopes):
 
 def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
              cancel, collect, ignore_writes) -> ExecutionResult:
-    """:func:`run_bounded`, with its scopes held."""
-    started = time.time()
+    """:func:`run_bounded`, with its scopes held.
+
+    How long it has taken is asked of a clock that nobody sets (AUD-301). The
+    wall clock can be set back while a tool runs, by an operator or by the
+    network's time, and the tool's bound moved with it, by as much. The wall
+    clock says when the run was, and nothing else."""
+    started, began = time.time(), time.monotonic()
     # BEFORE anything runs, and before the early-return paths below: a
     # cancelled run wrote nothing, and comparing against an inventory taken
     # after the fact would call every pre-existing file an undeclared write.
@@ -968,10 +1007,9 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
     if cancel is not None and cancel.cancelled:
         # Checked before spawning: a cancellation that cannot prevent the work
         # is not a cancellation.
-        now = time.time()
         return ExecutionResult(
-            outcome=Outcome.CANCELLED, ended_wall=now,
-            duration_s=now - started,
+            outcome=Outcome.CANCELLED, ended_wall=time.time(),
+            duration_s=time.monotonic() - began,
             reason=f"cancelled before the process started: {cancel.reason}",
             **base)
 
@@ -1017,10 +1055,9 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
             "no namespaces to confine within: " + isolation["detail"])
         if limits.confine == "high_assurance":
             shutil.rmtree(out_dir, ignore_errors=True)
-            now = time.time()
             return ExecutionResult(
-                outcome=Outcome.FAILED, ended_wall=now,
-                duration_s=now - started,
+                outcome=Outcome.FAILED, ended_wall=time.time(),
+                duration_s=time.monotonic() - began,
                 reason=("confinement is required (high_assurance) and "
                         "cannot be put in force: "
                         f"{filesystem['detail']}. The tool did not run."),
@@ -1061,8 +1098,8 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
             base["pgid"] = child.pgid
             base["child_process"] = child.to_record()
 
-            deadline = started + limits.wall_seconds
-            last_progress = started
+            deadline = began + limits.wall_seconds
+            last_progress = began
             last_size = 0
             while True:
                 try:
@@ -1076,7 +1113,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                     # and silently looks identical to one that has deadlocked,
                     # and the wall bound is what covers the first case.
                     size = _output_size(out_path, err_path)
-                    now = time.time()
+                    now = time.monotonic()
                     if size != last_size:
                         last_size, last_progress = size, now
                     elif now - last_progress >= limits.idle_seconds:
@@ -1102,7 +1139,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                     outcome = Outcome.CANCELLED
                     reason = f"cancelled while running: {cancel.reason}"
                     break
-                if time.time() >= deadline:
+                if time.monotonic() >= deadline:
                     # Terminate the GROUP, then insist. A tool that ignores
                     # SIGTERM does not thereby get to run forever.
                     _kill_group(proc, signal.SIGTERM)
@@ -1118,7 +1155,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                         "not a success either: nothing observed it finish.")
                     break
 
-        exited = time.time()
+        took = time.monotonic() - began
         rc = proc.returncode
         if rc is not None and rc < 0:
             signal_number = -rc
@@ -1169,9 +1206,9 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
         # COMPLETED is reclassified; a failure keeps its own reason.
         if (outcome not in (Outcome.TIMED_OUT, Outcome.CANCELLED)
                 and signal_number is None and exit_status == 0
-                and exited - started > limits.wall_seconds):
+                and took > limits.wall_seconds):
             outcome = Outcome.TIMED_OUT
-            reason = (f"exited after {exited - started:.3f}s, past its "
+            reason = (f"exited after {took:.3f}s, past its "
                       f"{limits.wall_seconds:g}s wall-clock bound. The bound "
                       "is the contract; a run that outlived it is not a "
                       "completed run, and not a success either.")
@@ -1225,7 +1262,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
                     f"output(s) -- {detail}. A zero exit describes the "
                     "process; the contract describes what the process was "
                     "for, and this run did not satisfy it.")
-        ended = time.time()
+        ended, duration = time.time(), time.monotonic() - began
 
         def _excerpt(raw: bytes) -> str:
             text = raw.decode("utf-8", errors="replace")
@@ -1242,7 +1279,7 @@ def _bounded(argv, *, spec: ToolSpec, cwd: Path, limits: Limits, env,
             stdout_digest=digest_bytes(out), stderr_digest=digest_bytes(err),
             stdout_bytes=out_size, stderr_bytes=err_size,
             stdout_truncated=out_cut, stderr_truncated=err_cut,
-            ended_wall=ended, duration_s=ended - started,
+            ended_wall=ended, duration_s=duration,
             output_digests=out_digests, output_paths=out_paths,
             missing_outputs=missing, undeclared_writes=undeclared,
             reason=reason, **base)

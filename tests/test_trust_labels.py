@@ -178,6 +178,23 @@ def test_a_retracted_label_gains_nothing_and_is_refused_for_use():
         T.retract(held, by="")
 
 
+@pytest.mark.parametrize("withdraw", [T.retract, T.supersede])
+def test_what_is_made_from_something_withdrawn_is_not_current(withdraw):
+    """AUD-296, at one remove and at two, and beside an input that stands."""
+    model = T.Origin.MODEL_OUTPUT
+    stands = T.Label(origin=T.Origin.EVIDENCE, source="a", digest=DIG)
+    gone = withdraw(T.Label(origin=T.Origin.EVIDENCE, source="b"),
+                    by="seq 7")
+    for how in T.Transform:
+        once = T.derive(how, stands, gone, by=model, source="m")
+        twice = T.derive(how, once, by=model, source="n")
+        for label in (once, twice):
+            assert not label.current
+            with pytest.raises(T.TrustError, match="not current.*seq 7"):
+                T.require(label)
+        assert T.derive(how, stands, by=model, source="m").current
+
+
 def test_require_names_what_is_missing():
     with pytest.raises(T.TrustError, match="SCIENTIFICALLY_VERIFIED"):
         T.require(_bare(T.Origin.MODEL_OUTPUT), P.SCIENTIFICALLY_VERIFIED)

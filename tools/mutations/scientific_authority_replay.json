@@ -122,8 +122,8 @@
     {
       "name": "RX4_the_second_reader_ignores_admission_for_canon",
       "path": "agent_substrate/reconstruct.py",
-      "find": "            if rec[\"kind\"] == _SCI_KIND and rec[\"admission\"] != _SCI_ADMITTED:\n                return False\n",
-      "replace": "            pass\n",
+      "find": "            return (rec is not None and rec[\"state\"] == _AUTH_PROMOTED\n                    and (rec[\"kind\"] != _SCI_KIND\n                         or rec[\"admission\"] == _SCI_ADMITTED))\n",
+      "replace": "            return rec is not None and rec[\"state\"] == _AUTH_PROMOTED\n",
       "rationale": "the second reader calls an unverifiable promotion canonical"
     },
     {

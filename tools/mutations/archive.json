@@ -106,8 +106,8 @@
   {
    "name": "AR15_restore_overwrites",
    "path": "agent_substrate/archive.py",
-   "find": "    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,",
-   "replace": "    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW,",
+   "find": "        os.link(part, path)         # refused when there is something there\n",
+   "replace": "        path.unlink(missing_ok=True)\n        os.link(part, path)\n",
    "rationale": "a restore writes over a log that already exists"
   },
   {
@@ -200,6 +200,20 @@
    "find": "    if not isinstance(profile, str) or profile not in PROFILES:\n        return f\"unknown security profile {profile!r}\"\n",
    "replace": "    if profile not in PROFILES:\n        return f\"unknown security profile {profile!r}\"\n",
    "rationale": "an archive whose first record declares a list for its profile raises TypeError out of both verifiers and the restore, through the log's rule they ask (AUD-048)"
+  },
+  {
+   "name": "AR29_a_restore_cut_short_leaves_a_history",
+   "path": "agent_substrate/archive.py",
+   "find": "    fd, part = tempfile.mkstemp(dir=str(path.parent), prefix=\".restore-\")\n    try:\n        try:\n            view = memoryview(data)\n            while view:\n                view = view[os.write(fd, view):]\n            os.fsync(fd)\n        finally:\n            os.close(fd)\n        os.link(part, path)         # refused when there is something there\n",
+   "replace": "    fd, part = tempfile.mkstemp(dir=str(path.parent), prefix=\".restore-\")\n    os.link(part, path)\n    try:\n        try:\n            view = memoryview(data)\n            while view:\n                view = view[os.write(fd, view):]\n            os.fsync(fd)\n        finally:\n            os.close(fd)\n",
+   "rationale": "AUD-291. a restore that a full disk cut short leaves a shorter history under the log's name, and it verifies"
+  },
+  {
+   "name": "AR30_a_restore_cut_short_leaves_its_part",
+   "path": "agent_substrate/archive.py",
+   "find": "    finally:\n        os.unlink(part)\n",
+   "replace": "    finally:\n        pass\n",
+   "rationale": "AUD-291. every restore leaves a second file beside the log"
   }
  ]
 }

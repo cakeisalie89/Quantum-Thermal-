@@ -422,6 +422,10 @@ class TrustRoot:
     honest a majority quorum witnesses no split view. How many faulty
     witnesses it survives is :attr:`tolerates`. TLC checks the claim, and
     refutes the smaller quorum, in ``docs/formal/WitnessQuorum.tla``.
+
+    AND IT IS OF PARTIES, which is to say of keys (AUD-275). Two ids that
+    hold one key are one witness, whoever holds it: named twice, it was a
+    quorum of two by itself. What names one is refused.
     """
 
     origin: str
@@ -433,6 +437,10 @@ class TrustRoot:
                 or not 1 <= self.quorum <= len(self.witnesses):
             raise WitnessError(f"quorum {self.quorum!r} of "
                                f"{len(self.witnesses)} witness(es)")
+        if len(set(self.witnesses.values())) < len(self.witnesses):
+            raise WitnessError(
+                "two of the witnesses have one key: whoever holds it would "
+                "count as two")
         if 2 * self.quorum <= len(self.witnesses):
             raise WitnessError(
                 f"a quorum of {self.quorum} of {len(self.witnesses)} "
@@ -477,7 +485,10 @@ def verify_witnessed(events, cosignatures, root: TrustRoot, *,
     verify -- is a note: anybody can hand a verifier junk, and junk is not
     evidence of anything. ``max_lag`` (records) and ``max_age_s`` (seconds
     since the newest counted cosignature, against ``now``) bound how far the
-    witnessing may lag before the report is STALE."""
+    witnessing may lag before the report is STALE. A cosignature dated
+    further ahead of ``now`` than ``max_age_s`` says nothing of its age: it
+    was read as the newest until its date had come, however long that took
+    (AUD-276)."""
     provider = provider or ReferenceEd25519()
     head = events[-1].seq if events else -1
     out = WitnessReport(head_seq=head)
@@ -533,8 +544,9 @@ def verify_witnessed(events, cosignatures, root: TrustRoot, *,
                          f"{out.witnessed_through} are unwitnessed; the "
                          f"bound is {max_lag}")
     if max_age_s is not None:
-        newest = max((t for _, t in best.values()), default=None)
         at = time.time() if now is None else now
+        newest = max((t for _, t in best.values() if t - at <= max_age_s),
+                     default=None)
         if newest is None or at - newest > max_age_s:
             out.stale = True
             out.notes.append(f"STALE: the newest counted cosignature is "

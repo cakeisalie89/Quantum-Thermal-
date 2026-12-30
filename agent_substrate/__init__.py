@@ -50,11 +50,10 @@ acceptance decision by itself.
 
 It DOES have a production caller: ``governed_tasks`` runs a real governed
 workflow through the whole chain, and the Snakemake rule ``governed_tasks``
-fails the build unless that run reaches VERIFIED with no provenance gaps. The
-subsystems above it in this list -- policy, scheduler, secrets, netauth,
-memory, context, agents -- are implemented and tested but are NOT yet on that
-path;
-``docs/completion_matrix.json`` is the authority for which is which. See
+fails the build unless that run reaches VERIFIED with no provenance gaps.
+``docs/completion_matrix.json`` is the authority for which subsystem is on a
+production path. Of those in this list, these are implemented and tested and
+have no production caller: ``secrets``, ``invalidation``. See
 ``AGENT_SUBSTRATE.md``.
 """
 from __future__ import annotations

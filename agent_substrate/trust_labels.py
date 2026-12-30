@@ -126,14 +126,20 @@ def derive(transform: Transform, *inputs: Label, by: Origin, source: str,
     inputs. Its origin is the least answerable of the inputs' and of
     whoever transformed them -- a model's summary of an owner's instruction
     is the model's, not the owner's -- and it carries the inputs, so what it
-    rests on is never lost."""
+    rests on is never lost. It is no more current than they are: a summary of
+    something withdrawn was, and could be used where its source was refused
+    (AUD-296)."""
     if not inputs:
         raise TrustError(f"{Transform(transform).value} of nothing")
     origin = min([Origin(by), *(i.origin for i in inputs)],
                  key=_ANSWERABILITY.index)
+    gone = next((i for i in inputs if not i.current), None)
     return Label(origin=origin, source=source, digest=digest,
                  derived_from=tuple(inputs),
-                 transforms=(Transform(transform),))
+                 transforms=(Transform(transform),),
+                 retracted_by="" if gone is None else
+                 f"what became of {gone.source}: "
+                 f"{gone.retracted_by or gone.superseded_by}")
 
 
 #: Least answerable first: the order derive() takes the minimum in.

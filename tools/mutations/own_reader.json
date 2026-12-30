@@ -52,8 +52,8 @@
   {
    "name": "OR7_a_message_takes_a_subject_that_is_no_text",
    "path": "agent_substrate/agents.py",
-   "find": "        if not isinstance(subject, str):\n            # A list was sent",
-   "replace": "        if False:\n            # A list was sent",
+   "find": "    if not isinstance(msg.subject, str):\n        # A list was sent",
+   "replace": "    if False:\n        # A list was sent",
    "rationale": "AUD-229. a list is sent as a message's subject, and the second reader refuses the record"
   },
   {

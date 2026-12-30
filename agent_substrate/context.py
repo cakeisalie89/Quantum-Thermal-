@@ -490,7 +490,10 @@ def record_context(log, manifest: ContextManifest, *, actor: str):
     put every document the agent ever read into the authority log, under the
     log's retention rather than the corpus's -- and would make the log the
     place a leaked prompt lives forever.
+
+    What the reader of a recorded manifest refuses is not recorded.
     """
+    manifest_from_record(manifest.to_record())
     return log.append(actor=actor, action=ACT_CONTEXT_BUILD,
                       target=manifest.task_id,
                       payload={"manifest": manifest.to_record(),
@@ -589,6 +592,22 @@ def manifest_from_record(rec: dict) -> ContextManifest:
                      summarized_by=o.get("summarized_by"))
             for o in rec["omissions"])
         _check_manifest_provenance(items, omissions, version=version)
+        # WHAT build() NEVER DOES (AUD-292). It refuses to leave out the
+        # owner's instruction, the policy in force, the task's state or its
+        # own evidence, and it counts the bytes it shows. A recorded
+        # manifest that said otherwise was read as a context: one without
+        # its policy, one whose megabyte was a single byte of its budget.
+        left = [o for o in omissions if o.tier in MANDATORY]
+        if left:
+            raise ContextError(
+                f"context manifest leaves out {left[0].item_id!r}, which is "
+                f"{left[0].tier.value}: a decision made without it is a "
+                "different decision, and no context is built that way")
+        shown = sum(i.byte_len for i in items)
+        if shown != rec["used_bytes"]:
+            raise ContextError(
+                f"context manifest uses {rec['used_bytes']} bytes, and its "
+                f"items are {shown}")
         return ContextManifest(
             task_id=rec["task_id"], purpose=rec["purpose"], items=items,
             omissions=omissions, budget_bytes=rec["budget_bytes"],

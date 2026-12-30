@@ -52,7 +52,7 @@ from ..result import OutputStatus, ResultBundle
 from ..verification import (
     CheckType, Establishes, Independence, Status, VerificationResult,
 )
-from . import agreement, quantity
+from . import agreement, own_answer, quantity
 
 CHECK_ID = "surface_adsorption.rk4_pressure_form"
 #: The model this check was written for -- stated, not imported, so that the
@@ -61,6 +61,8 @@ CHECK_ID = "surface_adsorption.rk4_pressure_form"
 MODEL_ID = "surface.langmuir_capture"
 MODEL_VERSION = "1.0.0"
 IMPLEMENTATION_MODULES = ("scientific.checks.langmuir_rk4",)
+PARAMETERS = ("pressure_Pa", "T_gas_K", "mass_amu", "sticking",
+              "capacity_per_m2", "initial_coverage", "window_s", "n_windows")
 REL_MAX = 1e-8
 #: what RK4 at k h <= 0.01 errs on this linear equation, relative to C:
 #: the estimate the criterion's derivation states, and the error this check
@@ -116,6 +118,16 @@ def captured(N0: float, flux: float, sticking: float, capacity: float,
     return C
 
 
+def solve(p: dict) -> tuple:
+    """The check's own answer, apart from its judgment: the flux, the initial
+    inventory, and what was captured on top of it."""
+    cap = p["capacity_per_m2"]
+    N0 = p["initial_coverage"] * cap
+    flux = pressure_form_flux(p["pressure_Pa"], p["T_gas_K"], p["mass_amu"])
+    return flux, N0, captured(N0, flux, p["sticking"], cap,
+                              p["window_s"] * p["n_windows"])
+
+
 def _rel(a: float, b: float) -> float:
     if a == b:
         return 0.0
@@ -152,13 +164,12 @@ def run_check(bundle: ResultBundle, *, verifier_id: str) -> VerificationResult:
                 "the producer's outputs are not OK; nothing to compare",)},
             status=Status.NOT_RUN, measured=None, threshold=None)
 
-    prm = bundle.parameters
-    cap = prm["capacity_per_m2"]
-    N0 = prm["initial_coverage"] * cap
-    flux = pressure_form_flux(prm["pressure_Pa"], prm["T_gas_K"],
-                              prm["mass_amu"])
-    C = captured(N0, flux, prm["sticking"], cap,
-                 prm["window_s"] * prm["n_windows"])
+    own, why = own_answer(solve, bundle.parameters, PARAMETERS)
+    if why:
+        return VerificationResult(
+            **{**common, "limitations": LIMITS + (why,)},
+            status=Status.NOT_RUN, measured=None, threshold=None)
+    flux, N0, C = own
     C_producer = quantity(inv_out).value - N0
     floor = (quantity(inv_out).resolution or 0.0) / REL_MAX
     rel = max(_rel(flux, quantity(flux_out).value),

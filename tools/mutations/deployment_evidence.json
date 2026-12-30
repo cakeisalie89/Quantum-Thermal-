@@ -186,6 +186,34 @@
    "find": "    if t.tzinfo is not None:\n",
    "replace": "    if False:\n",
    "rationale": "AUD-127. An offset before the Z is replaced by UTC, so an expired attestation reads as valid and a future one as observed"
+  },
+  {
+   "name": "DE27_a_policy_may_say_what_nobody_reads",
+   "path": "tools/deployment_evidence.py",
+   "find": "    OV.says_only(p, POLICY_FIELDS, \"the deployment policy\")\n",
+   "replace": "    pass\n",
+   "rationale": "AUD-318, of a deployment policy"
+  },
+  {
+   "name": "DE28_a_pass_except_on_one_host",
+   "path": "tools/deployment_evidence.py",
+   "find": "        OV.says_only(c, CONTROL_FIELDS, f\"control {rid}\")\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-318. a control that passed \"except\" somewhere is a control that passed"
+  },
+  {
+   "name": "DE29_an_attestation_may_say_what_nobody_reads",
+   "path": "tools/deployment_evidence.py",
+   "find": "    OV.says_only(doc, ATTESTATION_FIELDS, \"the attestation\")\n",
+   "replace": "    pass\n",
+   "rationale": "AUD-318, of the attestation itself"
+  },
+  {
+   "name": "DE30_a_pass_that_observed_nothing",
+   "path": "tools/deployment_evidence.py",
+   "find": "        if not c.get(\"observation\"):",
+   "replace": "        if False:",
+   "rationale": "AUD-318. a PASS that says nothing of what was observed is evidence"
   }
  ]
 }

@@ -567,6 +567,29 @@ def test_production_needs_the_pin_as_well_as_the_document(
     assert pr.production_registry().get(carol.key_id) is not None
 
 
+@pytest.mark.parametrize("life", [
+    {}, {"revoked_at_seq": 9, "revocation_reason": "stolen"},
+    {"valid_until_seq": 7}, {"valid_from_seq": 4}],
+    ids=["and nothing else", "revoked since", "rotated", "not yet begun"])
+def test_a_key_declared_compromised_says_so(life):
+    """AUD-282. The status is what a person reads of a registry. A key that
+    refused everything from seq 5 on, declared compromised, read ACTIVE
+    there; revoked since, REVOKED, which leaves standing what it had signed
+    before."""
+    k = pr.RegisteredKey(ALICE.key_id, "alice", ALICE.public,
+                         compromised_from_seq=5, **life)
+    assert k.refusal_at(5)[0] == pr.KEY_COMPROMISED
+    assert k.status == "COMPROMISED"
+    registry = pr.KeyRegistry([k], allow_test_keys=True)
+    doc = registry.to_document()
+    assert doc["keys"][0]["status"] == "COMPROMISED"
+    again = pr.KeyRegistry.from_document(doc, allow_test_keys=True)
+    assert again.get(ALICE.key_id) == k
+    doc["keys"][0]["status"] = "ACTIVE"
+    with pytest.raises(pr.AuthenticationError, match="contradicts its lif"):
+        pr.KeyRegistry.from_document(doc, allow_test_keys=True)
+
+
 def test_a_v1_document_still_reads_as_forever_valid():
     doc = {"schema": pr.REGISTRY_SCHEMA, "keys": [
         {"key_id": ALICE.key_id, "principal": "alice", "scheme": "ed25519",

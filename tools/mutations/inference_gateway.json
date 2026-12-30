@@ -832,6 +832,20 @@
       "find": "            out.append(f\"the prompt does not verify: {exc}\")\n",
       "replace": "            pass\n",
       "rationale": "AUD-284: a proposal is taken whose prompt is gone, on the word of its record"
+    },
+    {
+      "name": "RI33_reader_a_context_left_out_its_policy",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if any(o[\"tier\"] in _CTX_MANDATORY for o in m[\"omissions\"]):",
+      "replace": "    if False:",
+      "rationale": "AUD-292. the second reader takes a context that left out what none may"
+    },
+    {
+      "name": "RI34_reader_a_megabyte_is_one_byte",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return m[\"used_bytes\"] == sum(i[\"byte_len\"] for i in m[\"items\"])",
+      "replace": "    return True",
+      "rationale": "AUD-292. the second reader takes a context's word for the bytes it used"
     }
   ]
 }

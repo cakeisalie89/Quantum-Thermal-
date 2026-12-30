@@ -25,6 +25,7 @@ the real workspace's guards.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -173,6 +174,32 @@ def test_re_execution_of_the_index_tool_is_a_real_comparison(gov):
     assert events[-1].payload["determinism"] == \
         Determinism.BYTE_IDENTICAL.value
     assert "reproduced byte-for-byte" in run.reason, run.reason
+
+
+def test_what_the_index_says_of_a_file_is_one_reading_of_it(gov,
+                                                            monkeypatch):
+    """AUD-305. Its length was of one reading and its digest of another, and
+    a file rewritten in between was recorded as what no file ever was."""
+    from agent_substrate import _index_tool
+    rel = _seed(gov)[0]
+    at, real = ROOT / rel, Path.read_bytes
+    data = real(at)
+
+    def then_rewritten(self):
+        read = real(self)
+        if self == at:
+            self.write_bytes(read + b"and more")
+        return read
+
+    monkeypatch.setattr(Path, "read_bytes", then_rewritten)
+    assert _index_tool.main(["_index_tool.py", json.dumps(
+        {"files": [rel], "out_dir": gov.out_rel, "name": "one.json"})]) == 0
+    monkeypatch.undo()
+    assert real(at) != data, "the control: it was rewritten"
+    (entry,) = json.loads(
+        (ROOT / gov.out_rel / "one.json").read_text())["files"]
+    assert entry == {"path": rel, "bytes": len(data),
+                     "sha256": hashlib.sha256(data).hexdigest()}
 
 
 def test_a_missing_input_file_fails_the_run_rather_than_indexing_nothing(gov):

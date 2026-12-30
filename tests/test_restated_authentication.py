@@ -158,7 +158,7 @@ def _damage(kind: str, log, att, keys):
         doc = keys.to_document()
         for k in doc["keys"]:
             if k["principal"] == "bob":
-                k.update(compromised_from_seq=0)
+                k.update(compromised_from_seq=0, status="COMPROMISED")
         return doc
     elif kind == "DANGLING":
         att.add({"seq": 9, "event_hash": hashlib.sha256(b"x").hexdigest(),
@@ -238,6 +238,10 @@ def _break(doc, how):
         keys[0]["note"] = "x"
     elif how == "a status its lifecycle contradicts":
         keys[0]["status"] = "REVOKED"
+    elif how == "a compromise its status does not tell":
+        keys[0]["compromised_from_seq"] = 3
+    elif how == "a compromise that nothing says":
+        keys[0]["status"] = "COMPROMISED"
     elif how == "an expiry before it begins":
         keys[0].update(valid_from_seq=5, valid_until_seq=2,
                        status="ROTATED")
@@ -255,6 +259,7 @@ def _break(doc, how):
 @pytest.mark.parametrize("how", [
     "a chosen key id", "a key registered twice", "uppercase hex",
     "a field more", "a status its lifecycle contradicts",
+    "a compromise its status does not tell", "a compromise that nothing says",
     "an expiry before it begins", "a revocation with no reason",
     "a replacement of another principal", "another schema",
     "a seq that is not one"])

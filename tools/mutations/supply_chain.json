@@ -461,6 +461,20 @@
    "find": "    if not isinstance(dirty, bool):\n",
    "replace": "    if False:\n",
    "rationale": "AUD-316. an index that says neither yes nor no is established, and authorizes a release"
+  },
+  {
+   "name": "SC66_what_nobody_reads_is_not_said",
+   "path": "tools/offline_verify.py",
+   "find": "    more = sorted(set(doc) - fields)",
+   "replace": "    more: list = []",
+   "rationale": "AUD-318. a policy that says \"not_before\" is taken as if it had not"
+  },
+  {
+   "name": "SC67_a_policy_may_say_what_nobody_reads",
+   "path": "tools/offline_verify.py",
+   "find": "    says_only(p, POLICY_FIELDS[schema], \"the policy\")\n",
+   "replace": "    pass\n",
+   "rationale": "AUD-318, of a signer policy"
   }
  ]
 }

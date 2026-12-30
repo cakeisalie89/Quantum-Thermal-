@@ -50,6 +50,23 @@ def _gh(path: str) -> dict:
     return json.loads(out.stdout)
 
 
+def _jobs(run_id: str, fetch) -> list:
+    """Every job of a run. The API lists a hundred at a time and says how
+    many there are. The first page alone was read, so a job on the next one
+    was not asked about, whatever became of it (AUD-319)."""
+    path = f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"
+    got, page = fetch(path), 1
+    jobs, total = list(got.get("jobs") or []), got.get("total_count")
+    while got.get("jobs") and isinstance(total, int) and len(jobs) < total:
+        page += 1
+        got = fetch(f"{path}&page={page}")
+        jobs += got.get("jobs") or []
+    if len(jobs) != total:
+        raise EvidenceRefused(f"run {run_id} has {total} jobs, and "
+                              f"{len(jobs)} are listed")
+    return jobs
+
+
 def check_run(run_id: str, commit: str, fetch=_gh) -> dict:
     run = fetch(f"repos/{REPO}/actions/runs/{run_id}")
     if run.get("head_sha") != commit:
@@ -59,14 +76,13 @@ def check_run(run_id: str, commit: str, fetch=_gh) -> dict:
         raise EvidenceRefused(f"run {run_id} is {run.get('status')}/"
                               f"{run.get('conclusion')}, not completed/"
                               "success")
-    jobs = fetch(f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100")
-    bad = [j["name"] for j in jobs.get("jobs", [])
-           if j.get("conclusion") != "success"]
-    if bad or not jobs.get("jobs"):
+    jobs = _jobs(run_id, fetch)
+    bad = [j["name"] for j in jobs if j.get("conclusion") != "success"]
+    if bad or not jobs:
         raise EvidenceRefused(f"run {run_id}: jobs not successful: "
                               f"{bad or 'none listed'}")
     return {"id": str(run_id), "workflow": run.get("name"),
-            "event": run.get("event"), "jobs": len(jobs["jobs"])}
+            "event": run.get("event"), "jobs": len(jobs)}
 
 
 def _at_commit(commit: str, root: Path = ROOT):

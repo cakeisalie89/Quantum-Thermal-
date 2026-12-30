@@ -604,6 +604,16 @@ class AuthorityStore:
             raise StoreError(
                 f"seq {ev.seq}: a {ev.action} record carries the "
                 f"idempotency key {key!r}; a key is a string")
+        if key in self._applied_keys:
+            # ONE REQUEST PER KEY (AUD-273). The writers answer a spent key
+            # with the record it completed, and write nothing under it again.
+            # A second record under one, appended past them, took the key
+            # from the first: a retry of the first request was answered as
+            # another's.
+            raise StoreError(
+                f"seq {ev.seq}: a {ev.action} record is written under the "
+                f"idempotency key {key!r}, which had completed a request for "
+                f"{self._applied_keys[key]!r}")
         if key:
             self._applied_keys[key] = p.get("record_id", ev.target)
             self._key_requests[key] = _request(ev.action, ev.actor, p)
@@ -732,8 +742,10 @@ class AuthorityStore:
             # resolution here would turn an archival policy into a
             # retroactive authority failure. The state machine is still
             # enforced in full.
+            # The writer always says which: one that names none was written
+            # past it too, and was taken as if it agreed (AUD-307).
             claimed = p.get("src")
-            if claimed is not None and claimed != cur.state.value:
+            if claimed != cur.state.value:
                 raise StoreError(
                     f"seq {ev.seq}: {rid!r} is {cur.state.value}, but the "
                     f"record moves it from {claimed}. A transition whose "
@@ -1439,33 +1451,42 @@ class AuthorityStore:
         error, and the fail-closed answer to "is this authority sound" when
         the graph cannot say is no.
 
+        A record is counted once everything it rests on has been: from the
+        foundations up, and one step for each edge. It was asked of each
+        record by calling this of what it rests on, and a chain of a thousand
+        records ended the interpreter's stack: nothing that such a store held
+        could be read as canonical, and no invalidation reached its end
+        (AUD-281).
+
         This does not change any record's ``state``: a withdrawal still
         leaves its dependents PROMOTED until a cascade runs, and the audit
         gap for that is still the right report. What changes is that reading
         the canonical set no longer hands back authority resting on an input
         nobody believes any more.
         """
-        verdict: dict = {}
-
-        def sound(rid: str, seen: frozenset) -> bool:
-            if rid in verdict:
-                return verdict[rid]
-            if rid in seen:
-                return False                  # a cycle decides nothing
-            rec = self._records.get(rid)
-            if rec is None or rec.state is not State.PROMOTED:
-                return False
+        waits: dict = {}        # record -> what it rests on and is not
+        carries: dict = {}      # counted yet; and what rests on a record
+        for rid, rec in self._records.items():
+            if rec.state is not State.PROMOTED:
+                continue
             if (rec.kind == result_rules.KIND
                     and rec.admission != result_rules.ADMITTED):
                 # PROMOTED on evidence this reader cannot re-derive is a
                 # position in the log, not authority it can stand behind.
-                return False
-            ok = all(sound(dep, seen | {rid}) for dep in rec.depends_on)
-            verdict[rid] = ok
-            return ok
-
-        return {k: v for k, v in self._records.items()
-                if sound(k, frozenset())}
+                continue
+            waits[rid] = set(rec.depends_on)
+            for dep in waits[rid]:
+                carries.setdefault(dep, []).append(rid)
+        sound = [rid for rid, on in waits.items() if not on]
+        for rid in sound:                     # it grows while it is walked
+            for above in carries.get(rid, ()):
+                waits[above].discard(rid)
+                if not waits[above]:
+                    sound.append(above)
+        # What still waits rests on a record that is not canonical, or on
+        # itself: a cycle decides nothing.
+        counted = set(sound)
+        return {k: v for k, v in self._records.items() if k in counted}
 
     # ---- writes -------------------------------------------------------
     def create(self, *, record_id: str, kind: str, proposer: str,

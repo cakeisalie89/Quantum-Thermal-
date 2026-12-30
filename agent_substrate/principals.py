@@ -66,7 +66,7 @@ from . import ed25519, signature
 from .canonical import canonical_bytes
 from .events import (
     ACT_SECURITY_PROFILE, GOVERNED_REQUIREMENT, PROFILE_AUTHENTICATED_REQUIRED,
-    PROFILE_GOVERNED,
+    PROFILE_GOVERNED, make_dirs, sync_dir,
 )
 
 SCHEME = "ed25519"
@@ -155,6 +155,11 @@ class RegisteredKey:
 
     @property
     def status(self) -> str:
+        """What the registry's document calls it: the first of these that it
+        is, in the order :meth:`refusal_at` asks. A key declared compromised
+        was called ACTIVE, or by whatever else had become of it (AUD-282)."""
+        if self.compromised_from_seq is not None:
+            return "COMPROMISED"
         if self.revoked_at_seq is not None:
             return "REVOKED"
         if self.valid_until_seq is not None:
@@ -531,11 +536,16 @@ class Attestations:
         self.path = Path(path)
 
     def _append(self, record: dict) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        make_dirs(self.path.parent)
         with self.path.open("ab") as fh:
+            new = not fh.tell()
             fh.write(canonical_bytes(record) + b"\n")
             fh.flush()
             os.fsync(fh.fileno())
+        if new:
+            # and its name (AUD-299): the record that this attests is written
+            # next, and stands without it if the name is lost
+            sync_dir(self.path.parent)
 
     def add(self, attestation: dict) -> None:
         """Append an attestation of an event ALREADY in the log. The signed

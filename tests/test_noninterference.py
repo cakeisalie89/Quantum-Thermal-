@@ -180,7 +180,8 @@ def test_retrieved_text_never_reaches_a_proposal(tmp_path):
                           context=ctx, agent_id=RL.AGENT,
                           adapter=PR.RecordedFixtureAdapter(""))
         log = EventLog(tmp_path / f"{len(list(tmp_path.iterdir()))}.jsonl")
-        return PR.ProposalIngress(log).receive(rec).envelope
+        return PR.ProposalIngress(log, source_digest=_sha).receive(
+            rec).envelope
 
     assert received(forged).record == received(real).record
     assert INJECTION not in json.dumps(received(forged).record)

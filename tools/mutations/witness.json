@@ -396,6 +396,27 @@
    "find": "        with self._one_at_a_time():\n            if self._path(genesis.origin).exists():\n",
    "replace": "        if True:\n            if self._path(genesis.origin).exists():\n",
    "rationale": "AUD-274: two owners' acts at once both find that nothing is held yet, and the second resets what the first began"
+  },
+  {
+   "name": "WT57_one_key_is_two_witnesses",
+   "path": "agent_substrate/witness.py",
+   "find": "        if len(set(self.witnesses.values())) < len(self.witnesses):",
+   "replace": "        if False:",
+   "rationale": "AUD-275. whoever holds one key that the root names twice is a quorum of two"
+  },
+  {
+   "name": "WT58_a_date_ahead_is_fresh_until_it_comes",
+   "path": "agent_substrate/witness.py",
+   "find": "        newest = max((t for _, t in best.values() if t - at <= max_age_s),\n                     default=None)",
+   "replace": "        newest = max((t for _, t in best.values()),\n                     default=None)",
+   "rationale": "AUD-276. a cosignature dated a year ahead is the newest for a year, however long the witnesses have been silent"
+  },
+  {
+   "name": "WT59_a_clock_a_little_ahead_says_nothing",
+   "path": "agent_substrate/witness.py",
+   "find": "        newest = max((t for _, t in best.values() if t - at <= max_age_s),",
+   "replace": "        newest = max((t for _, t in best.values() if t <= at),",
+   "rationale": "AUD-276. a witness whose clock is a second ahead of the reader's makes the report STALE"
   }
  ]
 }

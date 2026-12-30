@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+from types import SimpleNamespace
 
 import pytest
 from hypothesis import HealthCheck, assume, given, settings
@@ -33,8 +34,12 @@ from agent_substrate.canonical import (  # noqa: E402
     CanonicalizationError, digest, is_digest,
 )
 from agent_substrate.events import EventLog  # noqa: E402
-from agent_substrate.invalidation import apply_invalidation  # noqa: E402
-from agent_substrate.reconstruct import compare, reconstruct  # noqa: E402
+from agent_substrate.invalidation import (  # noqa: E402
+    apply_invalidation, find_cycles, plan_invalidation,
+)
+from agent_substrate.reconstruct import (  # noqa: E402
+    Reconstruction, compare, reconstruct,
+)
 from agent_substrate.store import AuthorityStore  # noqa: E402
 
 DIG = "b" * 64
@@ -360,3 +365,83 @@ TestAuthorityMachine.settings = settings(
     suppress_health_check=[HealthCheck.too_slow,
                            HealthCheck.filter_too_much],
 )
+
+
+# ---------------------------------------------------------------------------
+# what rests on what, whatever its shape (AUD-281)
+# ---------------------------------------------------------------------------
+
+def _graph(edges: dict, bad=()) -> tuple:
+    """``edges`` as a store holds them and as the second reader does:
+    promoted records, but for the ``bad`` ones, which are STALE."""
+    state = {r: State.STALE if r in bad else State.PROMOTED for r in edges}
+    mine = {r: SimpleNamespace(depends_on=tuple(on), state=state[r],
+                               kind="k", admission=None)
+            for r, on in edges.items()}
+    theirs = Reconstruction(records={
+        r: {"depends_on": list(on), "state": state[r].value, "kind": "k",
+            "admission": None} for r, on in edges.items()})
+    return mine, theirs
+
+
+def _canonical(edges: dict, bad=()) -> set:
+    """What both readers call canonical, by the store's own function."""
+    mine, theirs = _graph(edges, bad)
+    got = AuthorityStore.canonical(SimpleNamespace(_records=mine))
+    assert list(got) == [r for r in edges if r in got], "in their order"
+    assert set(theirs.canonical_ids()) == set(got)
+    return set(got)
+
+
+def test_no_walk_of_the_records_is_as_deep_as_they_are():
+    """AUD-281. Each of three walks called itself for what a record rests
+    on, and a chain of a thousand records was deeper than the interpreter
+    goes: the store could not say what was canonical, nor the second reader,
+    and no plan looked for a cycle."""
+    n = 5000
+    chain = {f"r{i:04d}": [f"r{i - 1:04d}"] if i else [] for i in range(n)}
+    first, last = "r0000", f"r{n - 1:04d}"
+    assert len(_canonical(chain)) == n
+    assert _canonical(chain, bad=("r2500",)) == {
+        f"r{i:04d}" for i in range(2500)}
+    # the same where what a record rests on comes after it
+    assert len(_canonical(dict(reversed(list(chain.items()))))) == n
+    mine, _ = _graph(chain)
+    assert find_cycles(mine) == ()
+    plan = plan_invalidation(mine, first)
+    assert len(plan.affected) == n - 1 and plan.cycles == ()
+    loop = {**chain, first: [last]}
+    assert _canonical(loop) == set()
+    (cycle,) = find_cycles(_graph(loop)[0])
+    assert len(cycle) == n + 1 and cycle[0] == cycle[-1]
+
+
+@settings(max_examples=300, deadline=None, derandomize=True, database=None)
+@given(st.dictionaries(st.sampled_from("abcdef"), st.lists(
+    st.sampled_from("abcdefg"), max_size=3, unique=True), min_size=1),
+    st.sets(st.sampled_from("abcdef"), max_size=2))
+def test_what_is_canonical_and_what_loops_in_any_small_graph(edges, bad):
+    """Against the definitions, spelled out: a record is canonical when it
+    stands, and everything reached from it does, and none of that is on a
+    cycle; and there is a cycle told where one is, and nowhere else. ``g`` is
+    a record that nobody holds."""
+    def reached(r) -> set:
+        got: set = set()
+        todo = list(edges.get(r, ()))
+        while todo:
+            x = todo.pop()
+            if x not in got:
+                got.add(x)
+                todo += edges.get(x, ())
+        return got
+    loops = {r for r in edges if r in reached(r)}
+    assert _canonical(edges, bad) == {
+        r for r in edges if all(x in edges and x not in bad
+                                and x not in loops
+                                for x in {r, *reached(r)})}
+    found = find_cycles(_graph(edges, bad)[0])
+    assert bool(found) == bool(loops)
+    for path in found:
+        assert path[0] == path[-1] and len(set(path)) == len(path) - 1
+        assert all(b in edges[a] for a, b in zip(path, path[1:]))
+    assert {r for path in found for r in path} <= loops

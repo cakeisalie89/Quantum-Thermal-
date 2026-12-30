@@ -54,6 +54,7 @@ from agent_substrate.checkpoint import CheckpointError, CheckpointStore  # noqa:
 from agent_substrate.events import ChainBroken, EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
+from agent_substrate.principals import Attestations  # noqa: E402
 from agent_substrate.scheduler import JobState, Scheduler  # noqa: E402
 from agent_substrate.store import AuthorityStore  # noqa: E402
 
@@ -584,6 +585,48 @@ def test_an_fsync_that_fails_does_not_leave_the_witness_claiming_the_record(
     report = EventLog(log_path).verify()
     assert report.ok, report.problems[:3]
     assert any("witness is behind" in n for n in report.notes), report.notes
+
+
+@pytest.fixture
+def synced(monkeypatch):
+    """What was written out for good, by name and in order."""
+    real, seen = os.fsync, []
+
+    def fsync(fd):
+        seen.append(Path(os.readlink(f"/proc/self/fd/{fd}")))
+        return real(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    return seen
+
+
+def test_the_name_of_a_new_log_lasts_as_its_records_do(tmp_path, synced):
+    """AUD-299. A file's fsync is of its bytes. The entry that its directory
+    has for it is another write, and so is the one for a directory that was
+    made for it: without them the power can take the log with every record
+    that was durable. The witness names the log only once both are out."""
+    at = tmp_path / "of" / "its-own" / "log.jsonl"
+    log = EventLog(at)
+    log.append(actor="w", action="probe", target="t", payload={"i": 0})
+    assert [p for p in synced if p.is_dir()] == [
+        tmp_path, tmp_path / "of", at.parent]
+    record, name = synced.index(at), synced.index(at.parent)
+    assert record < name < len(synced) - 1, "the witness is written last"
+    del synced[:]
+    log.append(actor="w", action="probe", target="t", payload={"i": 1})
+    assert at in synced and not [p for p in synced if p.is_dir()]
+
+
+def test_the_name_of_new_attestations_lasts_before_their_record(tmp_path,
+                                                                synced):
+    """The attestation is made durable first, so that no record stands
+    without one; the first of them makes the file (AUD-299)."""
+    at = tmp_path / "of-its-own" / "log.attestations.jsonl"
+    att = Attestations(at)
+    att.add({"seq": 0, "event": "a"})
+    assert synced == [tmp_path, at, at.parent]
+    att.add({"seq": 1, "event": "b"})
+    assert synced[3:] == [at]
 
 
 def test_a_full_disk_during_a_blob_write_stores_no_blob(tmp_path,

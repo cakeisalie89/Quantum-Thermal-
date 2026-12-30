@@ -178,9 +178,10 @@ jobs:
         # refused by the mechanism that holds it, a resent assignment
         # recorded once in the log (AUD-169), nothing dispatched or executed
         # for the cancelled agent, and the second reader in agreement. The
+        # recorded results are this run's but for its seconds (AUD-328). The
         # agents are scripts sharing one fixture model; nothing here says how
         # a team of models behaves.
-        run: uv run python tools/multi_agent_research.py
+        run: uv run python tools/multi_agent_research.py --check
       - name: the slab's error budget re-derives as recorded, each contribution's basis said
         # Part VI, item 20: the discretization measured against the closed-form
         # series, the parameters propagated linearly and by a seeded Monte

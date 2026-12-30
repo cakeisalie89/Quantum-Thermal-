@@ -132,6 +132,13 @@
       "find": "                 for h in sorted(aborted & committed)]\n",
       "replace": "                 for h in sorted(aborted & committed) if False]\n",
       "rationale": "an abort naming a committed event goes unreported by the restated reading"
+    },
+    {
+      "name": "SG19_reader_a_compromised_key_reads_as_something_else",
+      "path": "tools/verify_assurance.py",
+      "find": "            status = (\"COMPROMISED\"\n                      if key[\"compromised_from_seq\"] is not None else\n                      \"REVOKED\" if",
+      "replace": "            status = (\"REVOKED\" if",
+      "rationale": "AUD-282. the standalone verifier names a compromised key by what else became of it"
     }
   ]
 }

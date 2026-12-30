@@ -35,6 +35,7 @@ provenance and not validity.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from typing import Any
@@ -77,10 +78,13 @@ def main(argv: list) -> int:
         if not target.is_file():
             print(f"no such file to index: {rel}", file=sys.stderr)
             return 4
+        # Both of one reading (AUD-305): the digest was of a second, and a
+        # file rewritten between them was indexed as a length and a digest
+        # that no file ever had together.
         data = target.read_bytes()
         entries.append({
             "path": WS.relpath_in_repo(target),
-            "sha256": WS.sha256_file(target),
+            "sha256": hashlib.sha256(data).hexdigest(),
             "bytes": len(data),
         })
 

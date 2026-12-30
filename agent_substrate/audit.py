@@ -40,7 +40,8 @@ invisible to it and visible here --
     in ``store.py`` watches dependents; :mod:`agent_substrate.invalidation`
     cascades only when a caller runs it, so a cascade that was never run leaves
     canonical authority resting on withdrawn foundations and no single
-    transition is wrong.
+    transition is wrong. Nor does anything there watch the runs: a scientific
+    result whose run was withdrawn stands until somebody follows it.
 
 WHICH TASK, OR RECORD, A RECORD IS ABOUT
 
@@ -70,6 +71,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Sequence
 
 from .authority import (CANONICAL, INITIAL, State, find_edge,
@@ -198,6 +200,9 @@ _TASK_ACTIONS = frozenset({
     "task.compensation.authorize", "capability.issue", "idempotency.bind",
     "agent.claim", "network.request"})
 
+#: Who captures what a run left (governed_tasks.CAPTURER).
+_CAPTURER = "system"
+
 #: State names that carry canonical authority, as they appear in the log.
 _CANONICAL_NAMES = frozenset(s.value for s in CANONICAL)
 
@@ -231,7 +236,8 @@ _READ_AS: dict = {
     "executed_by": str, "policy_id": str, "policy_digest": str,
     "capability_id": str, "tool_id": str, "parent_id": str,
     "depends_on": list,
-    "evidence": dict, "artifacts": dict, "decision": dict, "request": dict,
+    "evidence": dict, "artifacts": dict, "output_digests": dict,
+    "decision": dict, "request": dict,
     "document": dict, "capability": dict, "duration_s": float}
 #: The records inside a record whose fields are read as well.
 _WITHIN = frozenset({"decision", "document", "capability"})
@@ -404,6 +410,13 @@ class AuditIndex:
         return (f"NOTE: this index covers seq {lo}..{end} only; events "
                 "outside that window were not read")
 
+    def _window_gap(self) -> tuple:
+        """The note, as a gap of an explanation (AUD-287). What lies outside
+        the window was not read, so nothing says that no link is missing: a
+        withdrawal after it, or an execution before it, was simply not seen,
+        and the explanation called itself complete."""
+        return (self.window_note(),) if self.window is not None else ()
+
     # ---- time and position ranges --------------------------------------
     def between_seq(self, lo: int, hi: int) -> tuple:
         """Every event in a POSITION range, inclusive. The exact query.
@@ -510,8 +523,8 @@ class AuditIndex:
         misfiled = self._misfiled_gaps(task_id, records=False)
         if not events:
             return Explanation(task_id, "UNKNOWN", (),
-                               (f"no records for {task_id!r}", *misfiled),
-                               ())
+                               (f"no records for {task_id!r}", *misfiled,
+                                *self._window_gap()), ())
 
         steps = []
         outcome = "UNKNOWN"
@@ -589,7 +602,7 @@ class AuditIndex:
         gaps += self._grant_gaps(task_id, steps)
         gaps += self._misread_gaps(ev for ev in events
                                    if ev.action not in _RECORD_ACTIONS)
-        gaps += misfiled
+        gaps += misfiled + self._window_gap()
         actors = tuple(sorted({s.actor for s in steps}))
         return Explanation(task_id, outcome, tuple(steps), gaps, actors)
 
@@ -863,6 +876,41 @@ class AuditIndex:
             {self._says(ev).get("record_id") or ev.target
              for ev in self.events if ev.action in _RECORD_ACTIONS}))
 
+    @cached_property
+    def _origins(self) -> tuple:
+        """``(left, state)``: for each digest, the tasks whose run left it
+        and whose runner captured it while they executed, as an admission
+        asks; and for each task the state that it is in at the end."""
+        state: dict = {}
+        ran: dict = {}
+        left: dict = {}
+        for ev in self.events:
+            p = self._says(ev)
+            of = p.get("task_id")
+            if of is None:
+                continue
+            if ev.action == "task.transition":
+                state[of] = p.get("dst")
+                if state[of] == "EXECUTING":    # an attempt begins with none
+                    ran.pop(of, None)
+                    for made in left.values():
+                        made.discard(of)
+            elif ev.action == "task.execution":
+                ran[of] = p.get("output_digests") or {}
+            elif ev.action == "task.evidence" and ev.actor == _CAPTURER \
+                    and state.get(of) == "EXECUTING":
+                own = [v for v in ran.get(of, {}).values()
+                       if isinstance(v, str)]
+                for sha in (p.get("artifacts") or {}).values():
+                    if isinstance(sha, str) and sha in own:
+                        left.setdefault(sha, set()).add(of)
+        return left, state
+
+    def _made_by(self, sha: str) -> dict:
+        """The tasks that left ``sha``, and the state each is in."""
+        left, state = self._origins
+        return {of: state[of] for of in sorted(left.get(sha, ()))}
+
     def _record_walks(self) -> dict:
         """record_id -> (proposer, final state name, declared dependencies).
 
@@ -906,7 +954,7 @@ class AuditIndex:
         if not events:
             return Explanation(record_id, "UNKNOWN", (),
                                (f"no authority records for {record_id!r}",
-                                *misfiled), ())
+                                *misfiled, *self._window_gap()), ())
 
         steps = []
         outcome = "UNKNOWN"
@@ -974,7 +1022,8 @@ class AuditIndex:
 
         gaps = tuple(forged) + self._record_gaps(
             record_id, outcome, steps, created=created, proposer=proposer,
-            depends_on=depends_on) + self._misread_gaps(events) + misfiled
+            depends_on=depends_on) + self._misread_gaps(events) + \
+            misfiled + self._window_gap()
         actors = tuple(sorted({s.actor for s in steps}))
         return Explanation(record_id, outcome, tuple(steps), gaps, actors)
 
@@ -1057,6 +1106,21 @@ class AuditIndex:
                     f"seq {s.seq}: {src} -> {dst} brings evidence {others}, "
                     f"by {s.actor!r}; what {record_id} cites is its "
                     "proposer's, and this moved it on something else (I6)")
+
+        # What it was read from, and checked in. To withdraw a run moves its
+        # task, and the result only once somebody follows it: until then the
+        # explanation of the result was complete (AUD-334).
+        if kind == "scientific_result" and outcome in (
+                State.VERIFIED.value, State.PROMOTED.value):
+            for key in ("result_bundle", "verification_report"):
+                made = self._made_by(str(cites.get(key)))
+                if "VERIFIED" not in made.values():
+                    gaps.append(
+                        f"{record_id} is still {outcome} while no task that "
+                        f"left its {key} stands VERIFIED ({made}); a result "
+                        "follows a withdrawal only when a caller runs that, "
+                        "so it rests on withdrawn work and no single "
+                        "transition is wrong")
 
         # The cross-record hole. Nothing in store.py watches dependents.
         if outcome in _CANONICAL_NAMES and depends_on:
@@ -1156,7 +1220,8 @@ class AuditIndex:
                   None)
         if ev is None:
             return Explanation(f"decision@{at_seq}", "UNKNOWN", (),
-                               (f"no policy decision at seq {at_seq}",), ())
+                               (f"no policy decision at seq {at_seq}",
+                                *self._window_gap()), ())
         d = self._says(ev).get("decision") or {}
         made = (ev.payload or {}).get("decision")
         steps = [s for s in self.decisions() if s.seq == at_seq]
@@ -1220,6 +1285,7 @@ class AuditIndex:
                 f"policy {d.get('policy_id')!r} was withdrawn by "
                 f"{withdrawn.actor!r} at seq {withdrawn.seq}, before this "
                 "decision: a withdrawn policy decides nothing (D-2026-148)")
+        gaps += self._window_gap()
         return Explanation(
             f"decision@{at_seq}",
             "ALLOW" if d.get("allowed") else "DENY",

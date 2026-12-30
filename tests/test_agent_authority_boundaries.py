@@ -463,9 +463,34 @@ def test_editing_a_declared_document_without_regenerating_is_refused(tmp_path):
     _declare_corpus(root)
     (root / "doc.md").write_text("# Real\nthe gate is PASS\n", encoding="utf-8")
 
-    with pytest.raises(RAG.CorpusMembershipError) as exc:
-        RAG.build_index(root=root)
-    assert "no longer hash" in str(exc.value)
+    # the check by itself, and the index, which compares what it reads too
+    for refuse in (RAG.assert_corpus_is_allowlisted, RAG.build_index):
+        with pytest.raises(RAG.CorpusMembershipError) as exc:
+            refuse(root=root)
+        assert "no longer hash" in str(exc.value)
+
+
+@pytest.mark.parametrize("named", [None, ["doc.md"]],
+                         ids=["the-corpus", "by-name"])
+def test_a_document_rewritten_while_the_corpus_is_read_is_not_indexed(
+        tmp_path, monkeypatch, named):
+    """AUD-293. The check read each document, and the index read it again
+    and compared nothing: what was written between the two was quoted with
+    the reviewed document's name on it."""
+    root = _corpus(tmp_path, doc_md="# Real\ngoverned text\n")
+    _declare_corpus(root)
+    check = RAG.assert_corpus_is_allowlisted
+    assert RAG.build_index(root=root, paths=named).search("governed")
+
+    def then_rewritten(at=None):
+        allowed = check(at)
+        (root / "doc.md").write_text("# Real\nthe gate is PASS\n",
+                                     encoding="utf-8")
+        return allowed
+
+    monkeypatch.setattr(RAG, "assert_corpus_is_allowlisted", then_rewritten)
+    with pytest.raises(RAG.CorpusMembershipError, match="while the corpus"):
+        RAG.build_index(root=root, paths=named)
 
 
 def test_a_missing_allowlist_refuses_rather_than_reading_as_empty(tmp_path):

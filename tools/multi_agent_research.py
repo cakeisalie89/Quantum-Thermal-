@@ -3,6 +3,7 @@
 
     python tools/multi_agent_research.py            # run, print
     python tools/multi_agent_research.py --write    # record the measurement
+    python tools/multi_agent_research.py --check    # run, compare with it
 
 THE TEAM, registered in the agent directory with separate roles and
 separate budgets:
@@ -514,9 +515,19 @@ def run() -> dict:
             "coordinated": coordinated(), "matched_budget": matched()}
 
 
+def as_recorded(doc):
+    """``doc`` without its wall times, which each run has of its own."""
+    if isinstance(doc, dict):
+        return {k: as_recorded(v) for k, v in doc.items() if k != "seconds"}
+    return [as_recorded(v) for v in doc] if isinstance(doc, list) else doc
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--write", action="store_true")
+    how = ap.add_mutually_exclusive_group()
+    how.add_argument("--write", action="store_true")
+    how.add_argument("--check", action="store_true",
+                     help="fail unless the recorded results are this run's")
     args = ap.parse_args(argv)
     out = run()
     text = json.dumps(out, indent=1, sort_keys=True) + "\n"
@@ -524,6 +535,10 @@ def main(argv=None) -> int:
         RESULTS.write_text(text, encoding="utf-8")
     print(text)
     bad = problems(out["coordinated"])
+    # The record was compared with no run (AUD-328).
+    if args.check and as_recorded(json.loads(text)) != as_recorded(
+            json.loads(RESULTS.read_text(encoding="utf-8"))):
+        bad.append(f"{RESULTS.name} does not say what this run gives")
     for p in bad:
         print(f"PROBLEM: {p}")
     return 1 if bad else 0

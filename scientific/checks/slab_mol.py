@@ -41,7 +41,7 @@ from ..result import OutputStatus, ResultBundle
 from ..verification import (
     CheckType, Establishes, Independence, Status, VerificationResult,
 )
-from . import agreement, quantity, resolution
+from . import NoAnswer, agreement, own_answer, quantity, resolution
 
 CHECK_ID = "thermal.slab_method_of_lines"
 #: the model this check was written for -- stated, not imported, so this
@@ -52,6 +52,8 @@ IMPLEMENTATION_MODULES = ("scientific.checks.slab_mol",)
 SAMPLE_FRACTIONS = (0.0, 0.25, 0.5, 0.75, 1.0)
 SAMPLE_NAMES = ("T_at_0", "T_at_quarter", "T_at_half", "T_at_three_quarter",
                 "T_at_L")
+PARAMETERS = ("L_m", "k_W_m_K", "rho_c_J_m3_K", "q_W_m3", "h_W_m2_K",
+              "T_inf_K", "T0_K", "t_end_s")
 GCI_SAFETY = 3.0
 NODES = 160          # intervals; a multiple of 4, so samples are nodes
 RTOL = 1e-10
@@ -76,6 +78,8 @@ def mol_temperature(p: dict, intervals: int) -> list:
 
     if intervals % 4:
         raise ValueError("the node count must put every sample on a node")
+    if p["t_end_s"] <= 0.0:
+        raise NoAnswer("no time passes")
     L, k, rc = p["L_m"], p["k_W_m_K"], p["rho_c_J_m3_K"]
     q, h, Tinf = p["q_W_m3"], p["h_W_m2_K"], p["T_inf_K"]
     n = intervals
@@ -94,12 +98,15 @@ def mol_temperature(p: dict, intervals: int) -> list:
     def rhs(_t, T):
         return A @ T + b
 
-    sol = solve_ivp(rhs, (0.0, p["t_end_s"]),
-                    np.full(n + 1, float(p["T0_K"])), method="BDF",
-                    jac=A, rtol=RTOL, atol=RTOL * abs(p["T0_K"]),
-                    t_eval=[p["t_end_s"]])
+    try:
+        sol = solve_ivp(rhs, (0.0, p["t_end_s"]),
+                        np.full(n + 1, float(p["T0_K"])), method="BDF",
+                        jac=A, rtol=RTOL, atol=RTOL * abs(p["T0_K"]),
+                        t_eval=[p["t_end_s"]])
+    except RuntimeError as exc:           # its own steps are singular
+        raise NoAnswer(f"BDF did not start: {exc}") from exc
     if not sol.success:
-        raise RuntimeError(f"BDF did not reach t_end: {sol.message}")
+        raise NoAnswer(f"BDF did not reach t_end: {sol.message}")
     T = sol.y[:, -1]
     return [float(T[round(f * n)]) for f in SAMPLE_FRACTIONS]
 
@@ -132,9 +139,14 @@ def run_check(bundle: ResultBundle, *, verifier_id: str) -> VerificationResult:
                 "the producer's sample outputs are not OK or state no "
                 "discretization estimate; nothing to compare",)},
             status=Status.NOT_RUN, measured=None, threshold=None)
-    p = bundle.parameters
-    coarse = mol_temperature(p, NODES)
-    fine = mol_temperature(p, 2 * NODES)
+    own, why = own_answer(
+        lambda p: (mol_temperature(p, NODES), mol_temperature(p, 2 * NODES)),
+        bundle.parameters, PARAMETERS)
+    if why:
+        return VerificationResult(
+            **{**common, "limitations": LIMITS + (why,)},
+            status=Status.NOT_RUN, measured=None, threshold=None)
+    coarse, fine = own
     ratio = 0.0
     agree = []
     for o, tc, tf in zip(outs, coarse, fine):

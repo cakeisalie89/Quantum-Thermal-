@@ -20,7 +20,9 @@ refuses the row once the working tree no longer matches that digest:
 evidence about an older implementation is not evidence about this one. It
 refuses, too, a digest that is not the commit's, wherever the clone holds
 the commit: the working tree's digest, written beside an old commit, would
-re-pin evidence that predates the code (AUD-124).
+re-pin evidence that predates the code (AUD-124). What a row keeps of the
+runs before the ones it stands on is held to its commit the same way
+(AUD-327).
 
 A DEPLOYMENT_REQUIRED row counts toward the verdict only when the
 deployment itself attests that its check passed there, in a signed
@@ -48,6 +50,9 @@ MATRIX = ROOT / "docs" / "security" / "readiness_matrix.json"
 LEDGER = ROOT / "docs" / "DEFECT_LEDGER.md"
 STATUSES = ("IMPLEMENTED", "HOSTED_TESTED", "DEPLOYMENT_REQUIRED",
             "EXTERNALLY_BLOCKED", "UNVERIFIED")
+#: Where a row keeps earlier hosted runs once its code has changed. Its note
+#: sends a reader there for what ran.
+KEPT = ("hosted_before", "last_hosted", "hosted_earlier")
 
 
 def load(path: Path = MATRIX) -> dict:
@@ -71,11 +76,20 @@ def tree_digest(row: dict, root: Path = ROOT) -> str:
                                     lambda p: [])
 
 
-def commit_digest(row: dict, root: Path = ROOT):
-    """The row's evidence paths as the commit its hosted runs tested held
-    them, digested as ``attach`` digests them; None where the row names no
-    full commit, or the clone does not hold it (AUD-124)."""
-    commit = str((row.get("hosted") or {}).get("commit", ""))
+def names_runs(hosted) -> bool:
+    """Whether a record of hosted runs names them, at a full commit."""
+    runs = hosted.get("runs") if isinstance(hosted, dict) else None
+    return (isinstance(runs, list) and bool(runs)
+            and all(isinstance(r, str) and r.isdigit() for r in runs)
+            and bool(re.fullmatch(r"[0-9a-f]{40}",
+                                  str(hosted.get("commit", "")))))
+
+
+def commit_digest(row: dict, root: Path = ROOT, record: str = "hosted"):
+    """The row's evidence paths as the commit that the runs of ``record``
+    tested held them, digested as ``attach`` digests them; None where it
+    names no full commit, or the clone does not hold it (AUD-124)."""
+    commit = str((row.get(record) or {}).get("commit", ""))
     reader = (CM.commit_reader(commit, root)
               if re.fullmatch(r"[0-9a-f]{40}", commit) else None)
     if reader is None:
@@ -110,8 +124,7 @@ def problems(doc: dict, root: Path = ROOT) -> list:
         note = r.get("note", "")
         if st == "HOSTED_TESTED":
             h = r.get("hosted") or {}
-            if not h.get("runs") or not re.fullmatch(
-                    r"[0-9a-f]{40}", str(h.get("commit", ""))):
+            if not names_runs(h):
                 out.append(f"{rid}: HOSTED_TESTED names no hosted runs at a "
                            "commit")
             impl = r.get("implementation") or []
@@ -139,6 +152,22 @@ def problems(doc: dict, root: Path = ROOT) -> list:
                     "a digest from anywhere else -- the working tree's, "
                     "re-pinning evidence that predates them -- is not what "
                     "the runs covered")
+        # What the row keeps of earlier runs was held to nothing (AUD-327):
+        # it could name no run, or give a digest that its commit never had.
+        for record in KEPT:
+            if record not in r:
+                continue
+            if not names_runs(r[record]):
+                out.append(f"{rid}: {record} names no hosted runs at a "
+                           "commit")
+                continue
+            at = commit_digest(r, root, record)
+            if at is not None \
+                    and r[record].get("implementation_sha256") != at:
+                out.append(f"{rid}: {record} records a digest that is not "
+                           "that of the row's implementation, tests and "
+                           "specifications at "
+                           f"{r[record]['commit'][:7]}, the commit it names")
         if st in ("IMPLEMENTED", "HOSTED_TESTED") and not r.get("tests"):
             out.append(f"{rid}: {st} cites no test")
         if st == "EXTERNALLY_BLOCKED" and "owner action" not in note \

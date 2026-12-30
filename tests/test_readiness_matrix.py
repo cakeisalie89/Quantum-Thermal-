@@ -158,7 +158,8 @@ def repo(tmp_path):
 def _fetch(commit, *, conclusion="success"):
     def fetch(path):
         if path.endswith("/jobs?per_page=100"):
-            return {"jobs": [{"name": "j", "conclusion": "success"}]}
+            return {"total_count": 1,
+                    "jobs": [{"name": "j", "conclusion": "success"}]}
         return {"head_sha": commit, "status": "completed",
                 "conclusion": conclusion, "name": "w", "event": "push"}
     return fetch
@@ -170,6 +171,32 @@ def test_control_a_row_attached_at_the_commit_it_was_tested_at_holds(repo):
               root=root)
     assert doc["rows"][0]["status"] == "HOSTED_TESTED"
     assert RD.problems(doc, root) == []
+
+
+@pytest.mark.parametrize("record", RD.KEPT)
+@pytest.mark.parametrize("over, why", [
+    ({}, None),
+    ({"runs": []}, "names no hosted runs at a commit"),
+    ({"runs": ["the green one"]}, "names no hosted runs at a commit"),
+    ({"commit": "abc1234"}, "names no hosted runs at a commit"),
+    ({"commit": None}, "names no hosted runs at a commit"),
+    ({"implementation_sha256": "0" * 64}, "records a digest that is not"),
+    ({"implementation_sha256": None}, "records a digest that is not"),
+])
+def test_the_runs_that_a_row_keeps_are_held_to_their_commit(repo, record,
+                                                            over, why):
+    """AUD-327. The row's note sends a reader to them for what ran, and
+    ``check`` did not look: it held the runs a row stands on, and there may
+    be none of those."""
+    root, commit, doc = repo
+    RD.attach(doc, ["X-1"], commit, ["7"], "w", fetch=_fetch(commit),
+              root=root)
+    (root / "impl.py").write_text("RULE = 2\n")
+    row = doc["rows"][0]
+    row["status"], row[record] = "IMPLEMENTED", {**row.pop("hosted"), **over}
+    said = RD.problems(doc, root)
+    assert said == [] if why is None else (
+        len(said) == 1 and said[0].startswith(f"X-1: {record} {why}")), said
 
 
 def test_a_change_to_the_implementation_after_the_run_is_refused(repo):
@@ -246,7 +273,7 @@ def test_every_shipped_hosted_digest_is_its_commits():
     records the digest its commit holds, read with the writer's own reader.
     It read the HOSTED_TESTED rows alone, and there may be none."""
     held = [(r, h) for r in RD.load()["rows"]
-            for h in (r.get("hosted"), r.get("hosted_before")) if h]
+            for h in map(r.get, ("hosted", *RD.KEPT)) if h]
     assert held, "the control would be vacuous"
     lacked = sorted({h["commit"][:12] for _, h in held
                      if subprocess.run(

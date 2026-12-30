@@ -305,6 +305,41 @@
    "find": "        if not PACKAGE_URL.fullmatch(url):\n",
    "replace": "        if not url.startswith(CHANNEL):\n",
    "rationale": "AUD-160: a lock line that starts with the channel and leaves it by a dot-segment is admitted"
+  },
+  {
+   "name": "OA1_a_parameter_of_any_kind_is_computed_from",
+   "path": "scientific/checks/__init__.py",
+   "find": "    if bad:\n        return None, (",
+   "replace": "    if False:\n        return None, (",
+   "rationale": "AUD-040. a check raises on a bundle whose parameter is no number, and leaves no result"
+  },
+  {
+   "name": "OA2_a_truth_is_a_number",
+   "path": "scientific/checks/__init__.py",
+   "find": "            return isinstance(v, (int, float)) and not isinstance(v, bool) \\\n                and math.isfinite(v)",
+   "replace": "            return isinstance(v, (int, float)) \\\n                and math.isfinite(v)",
+   "rationale": "AUD-040. True is computed from as the number one"
+  },
+  {
+   "name": "OA3_an_integer_past_the_last_float",
+   "path": "scientific/checks/__init__.py",
+   "find": "        except OverflowError:             # an integer past the last float",
+   "replace": "        except KeyError:                  # an integer past the last float",
+   "rationale": "AUD-040. an integer that no float holds ends the check"
+  },
+  {
+   "name": "OA4_arithmetic_that_raises_ends_the_check",
+   "path": "scientific/checks/__init__.py",
+   "find": "    except (ArithmeticError, ValueError, NoAnswer) as exc:",
+   "replace": "    except KeyError as exc:",
+   "rationale": "AUD-040. a parameter that the check's own arithmetic does not survive leaves no result"
+  },
+  {
+   "name": "OA5_an_answer_that_is_no_number_is_compared",
+   "path": "scientific/checks/__init__.py",
+   "find": "        elif isinstance(v, float) and not math.isfinite(v):",
+   "replace": "        elif False:",
+   "rationale": "AUD-040. a check compares a bundle with an infinity of its own, and calls that a FAIL"
   }
  ]
 }
