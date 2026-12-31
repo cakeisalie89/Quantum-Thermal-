@@ -12,7 +12,7 @@
    {
     "action": "record.transition",
     "actor": "model-result-reviewer",
-    "hash": "1f4eb8365d3ff5b3c13bad9ce7af7d557787c530c1a06aea137cbd3a10528685",
+    "hash": "952cb2511fa86b817990443def30270e11e2804058df1a0f96219022fe9c5c5b",
     "name": "verified",
     "outcome": "VERIFIED",
     "proof": "decision_proof_verified",
@@ -22,7 +22,7 @@
    {
     "action": "research.status",
     "actor": "research-controller",
-    "hash": "7f7ea5df465ce4ea0959443a7c97f2a9426a5cbca81cc0a0c2ba4c966fccbb4f",
+    "hash": "8701b7ac243f5953a7d8dfceaf418e70edef44bb47d641305a670d11e97daa10",
     "name": "supported",
     "outcome": "SUPPORTED",
     "proof": "decision_proof_supported",
@@ -34,7 +34,7 @@
    "created_seq": 50,
    "kind": "scientific_result",
    "proposer": "ai-researcher",
-   "record_id": "result-task-b821d96af778"
+   "record_id": "result-task-512c25ea9ac9"
   },
   "roots": {
    "attestations": "history/attestations.jsonl",
@@ -63,13 +63,13 @@
   "NUMERICALLY_VERIFIED": "CLAIMED: an independent method-of-lines check passed, and the closed-form series measured the discretization; the verifier re-derives the agreement"
  },
  "evidence": {
-  "decision_proof_supported": "aee5d3f727fc263d246e55370d4b87036e35c7ba77b13df8e83234cf109468f9",
-  "decision_proof_verified": "13fde40b08ecdb4792131a533dfbceb15263e85e70fad168f2b0d94ab3e1f32f",
-  "error_budget": "e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
-  "result_bundle": "e18c13a2b2b4c770c6bcd565397e8495e1a2244775a007dc7c94557edce4937a",
-  "run_identity": "4843d08a7009adcf58850b83ac98082c2d89813e023c6c59bdf017b14f2e8a72",
+  "decision_proof_supported": "b5fca12fff9e156a4f9aa5e688523334eea6b447e883f547504d6516f39ae3d2",
+  "decision_proof_verified": "8c320940b53fbe36e76c579b8cd54ffc9ba58ca0034b8302e4ab40cd4fcf5fd4",
+  "error_budget": "58c0e73908058c9c7f12a7eecc8f8ed1e0201e064362a6911e7abb6706f375f6",
+  "result_bundle": "260f07f4d3cf53985d02485f6d95f4a7fe0d15d2831c5a74d135dd8e1becc6b8",
+  "run_identity": "739cc44e312f62012d90b9712e3a09ccd8794e2158ced77e0e0eca6801894870",
   "temperature_field": "f73b33685d13ca2dc15c2f1220d9807546eb58390b115f6a33a740623d111dac",
-  "verification_report": "e9e50c4fe9303f9e7b0625173749ab3d53320d71ed7858edb655585c03661943"
+  "verification_report": "f674267c69009f6665c6a890d4432bb85e78f8e555c087c76e295d012cad7779"
  },
  "formal": {
   "reason": "no machine-checked proof of any statement here exists: the Lean toolchain was not permitted to execute where this was produced, an owner decision that is pending",
@@ -79,7 +79,7 @@
   "anchored_by": "nothing outside this package: compare the head with one obtained independently (--expect-head)",
   "events": 86,
   "head": {
-   "hash": "7a148ad9280422056ba86271ddcd66a5c79d12e8a5b753d121e32caf9bb0d418",
+   "hash": "8deae60143ad8b264ea9bebb6068a5c697261e5813e184d92a37a90381d5ae23",
    "seq": 85
   },
   "log": "history/log.jsonl"
@@ -175,7 +175,7 @@
   "problem": "slab-1d-insulated-convective/1"
  },
  "model": {
-  "implementation_digest": "7a890c3eb8489beb67a54a2a27a718c3da1d81e44bcea8a882d1db63bf23f1b6",
+  "implementation_digest": "305ad0d4b53a931ee3f271ead4f5b4cc205840b23e42d2a076fe0896f86c7fb2",
   "method": "cell-centred finite volume, Crank-Nicolson",
   "model_id": "thermal.slab_transient",
   "model_version": "1.0.0"
@@ -256,8 +256,8 @@
  ],
  "results": {
   "T_at_half": {
-   "resolution": 0.00011157768841485449,
-   "resolution_basis": "Richardson, second order: |T(n=80, m=240) - T(n=40, m=120)| / 3",
+   "resolution": 0.00014599731271766262,
+   "resolution_basis": "Richardson: the largest |T(n=80, m=240) - T(n=40, m=120)| over the profile, of the initial difference and of the heating each by itself, second order once the layer at the face is resolved; what still alternates from step to step; and what rounding can come to",
    "unit": "K",
    "value": 331.01829807256496
   }
@@ -284,6 +284,6 @@
  "verifier": {
   "obtain": "from the repository at a commit you trust; never from this package, which does not carry it",
   "program": "tools/verify_assurance.py",
-  "version": 6
+  "version": 7
  }
 }

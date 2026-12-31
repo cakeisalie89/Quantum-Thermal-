@@ -172,6 +172,13 @@
    "find": "        with self._one_at_a_time():\n            if self._tree_path(genesis.origin).exists():\n",
    "replace": "        if True:\n            if self._tree_path(genesis.origin).exists():\n",
    "rationale": "AUD-274: two owners' acts at once both find that no tree is held yet"
+  },
+  {
+   "name": "TW25_a_tree_held_for_another_name_is_this_one_s",
+   "path": "agent_substrate/witness.py",
+   "find": "        cp = TreeCheckpoint.from_record(rec)\n        if cp.origin != origin:\n",
+   "replace": "        cp = TreeCheckpoint.from_record(rec)\n        if not cp.origin:\n",
+   "rationale": "two logs whose names share a file are one log to their witness"
   }
  ]
 }

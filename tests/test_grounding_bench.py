@@ -20,6 +20,7 @@ from __future__ import annotations
 import ast
 import dataclasses
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -425,3 +426,18 @@ def test_the_benchmark_calls_nothing_outside_this_process():
                 top = name.split(".")[0]
                 assert top in allowed or top == "agent_substrate" or (
                     top == "__future__"), f"{path.name} imports {name}"
+
+
+def test_one_seed_has_no_interval():
+    """AUD-414. It was given one of width zero, itself: the smallest error
+    that a run can state, by the run that knows the least of it. The interval
+    of two seeds is the lower and the higher of them."""
+    rng = random.Random(0)
+    assert R._bootstrap([], rng) == R._bootstrap([0.3], rng) == [None, None]
+    assert R._bootstrap([0.3, 0.1], rng) == [0.1, 0.3]
+    out = R.run(seeds=1, steps=30, questions_per_seed=10,
+                err=A.ErrorModel(), fault_rate=0.1)
+    said = [x["ci95"] for part in ("aggregate", "contrasts")
+            for c in out[part].values() for x in c.values() if "ci95" in x]
+    assert said == [[None, None]] * (
+        2 * (len(R.CONDITIONS) + len(R.CONTRASTS)))

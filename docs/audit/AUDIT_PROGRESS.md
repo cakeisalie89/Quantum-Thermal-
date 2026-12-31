@@ -16854,3 +16854,184 @@ The standalone verifier is version 6, as before.
   files of its module were run. Twelve were not missed. Two of those said
   nothing, for what stands beside them had answered already, and are gone. Ten
   have a test now, and a mutation.
+
+### Stage 5, eighty-eighth pass: what a stated error is worth, what is said of nothing, and rules that no test held (AUD-395 to AUD-416)
+
+Twenty-two that are new. Six came of asking the models and their checks how
+near to the solution they are, over the parameters that they admit, the slab's
+beside a sum of the exact solution in 80 bits. Eight came of asking the small
+modules of the scientific kernel what each of them says when there is nothing
+to say it of. Four came of asking, of every condition of the substrate that no
+mutation touches, what would miss it. One came of altering the header of a
+model's checkpoint, one of reading the defect ledger to its end, and two of
+asking which other places state an error, when all this was done. What is said
+here of the code before was measured at 7115fd2.
+
+**Hosted CI.** All 44 check runs ended and passed at 7115fd2, the
+eighty-seventh pass's commit, by 05:13 UTC on 31 December. So Gate I is met
+there, and no job was run again.
+
+**AUD-395, fixed (P1).** The slab model has a check that sums the exact
+solution as a series. Its coefficients were taken by a quadrature that does
+not resolve the later terms, and the sum ended after 400 of them, whatever the
+time. For a simulated time below about a thousandth of what heat needs to
+cross the slab, that is no solution. The check called itself exact to
+rounding, refused each of 109 correct runs drawn there, and left the wrong
+value in its report, with a bound of a few 1e-12 K beside it. In the tests'
+own cases it is off by up to 1,265 K. The coefficients are in closed form now,
+the sum is as long as the time asks for, and the error is a bound that is
+added up with the terms. Where that takes more than 20,000 of them, the check
+did not run, and says so.
+
+**AUD-396, fixed (P1).** The model quotes each temperature with an estimate of
+its own error, and its checks, a ranking and an uncertainty budget judge by
+that. Of 1,815 runs drawn over the admitted parameters, 549 were off by more
+than three times what they state, and by up to 700 times. The estimate took
+each point by itself, where two runs can agree by accident; it said nothing of
+what the time stepping does not damp; and it held no grid to the layer at the
+face. It is taken over the whole profile now, of each of the two causes by
+itself, and a grid that does not resolve the layer is refused with the number
+of cells that would. On 19,184 grids the error is at most 1.38 times what is
+stated. The checks refuse such a run, so nothing wrong was admitted: of 350
+drawn runs none that a check had passed was further off than what a claim is
+held to.
+
+**AUD-398 and AUD-399, fixed (P1).** The other two checks had the same fault
+in their own answers. The method of lines left out what its integrator errs,
+and was further off than it says in 42 of 140 runs. The finite elements took
+one grid for every problem, and with a one-dimensional solve in the place of
+FEniCSx they were further off than three times what they say in 443 of 2,919.
+Both choose their grids by the time and the film now, and both have no answer
+where that would take too much. FEniCSx itself runs on hosted CI only: here
+its acceptance campaign was run with that solve in its place.
+
+**AUD-397, fixed (P2).** A correct run could say of itself that it loses heat,
+because what it lost was held to the heat exchanged, and in a slab at its
+ambient that is next to nothing. 490 of 919 such runs said so. It is held to
+what rounding can come to, and the assurance package's verifier, which imports
+nothing of the model, works out the same for itself.
+
+**AUD-400, AUD-401 and AUD-403, fixed (P2).** Three statements could be made
+of nothing, or against their own numbers. Two results were called equivalent
+where the contract compares no output of theirs. A budget in which no error is
+established gave its value plus or minus 0. A verification report was taken
+that says PASS and measured more than it allows. Each is refused, or says that
+nothing is established.
+
+**AUD-402, AUD-404 and AUD-405, fixed (P3).** A correlation of nought over
+nought was given as 0; a selection of more than there is called itself full; a
+unit took digits of other scripts; and a run's identity could hold parts that
+nobody had looked at.
+
+**AUD-406 to AUD-408, for the owner (P3).** Three more are in modules that the
+development dataset is generated from: the identity of a run calls a library
+resolved whose files nobody recorded; a correct run of the adsorption model
+can say that it captured more than arrived; and a result's own class takes an
+invariant that contradicts its numbers. The changes are written down in the
+register, and are not applied, for they re-identify the dataset, as AUD-035
+does.
+
+**AUD-409 and AUD-410, fixed (P2).** 4,956 conditions of the substrate were
+touched by no mutation. 3,843 of them were replaced by a constant, each by
+itself, and up to six of the tests that reach it were run, and more of them
+where those did not miss it. The other 1,113 have one answer in every test, so
+that none could miss them. These were read, and so was what nothing missed.
+Most of it says the same in other words. Some of it decides who may do what,
+and has a test now, of both readers where both have the rule. In writing
+those, one difference between the readers came out: the second read a registry
+of roles that the deployment's own reader refuses, with a field more, a
+revocation without a reason, or a grant that ends before it begins. Of 166
+registries, each with one thing changed, both read the same ones now.
+
+**AUD-415 and AUD-416, fixed (P2).** Two rules proved to say less than they
+should while a test was being written for them. An objective names how many
+model calls may be made for it. That was asked before a step's request, and a
+request may make two attempts: an objective that allows one call made two, and
+one that allows three made four. A request is given no more attempts now than
+the ceiling has left. A call that was granted and that a crash kept back was
+counted as well, and is not any more: the only call that an objective allows
+could be lost that way. And the gateway compares a prompt with the context
+that its call names before it sends anything (AUD-284). It did not ask what
+stood under the name of the answer's form, nor whether an item had anything
+beside its text. A sentence in either place went to the model, and the record
+said that the context was all that it saw. Of 68 prompts, each with one thing
+changed, 7 were taken for the context's own, and none is now.
+
+**AUD-411 and AUD-412, fixed (P3).** A checkpoint's header that is nested too
+deep, or holds a number too long, ended its reader in Python's own error. And
+two statements of the defect ledger were contradicted by its own entries. That
+file, of 12,642 lines, was the one that the audit had not read whole. It has
+now.
+
+**AUD-413 and AUD-414, fixed (P3).** The evaluation of a learned model ranked
+equal values as a sort had left them. A representation that has collapsed to
+one point separated the test split from the other perfectly, at 1.0, where it
+separates nothing. And a run of one seed stated an interval of no width. The
+recorded evaluation, made again, is what it was. Over 30 seeds, as in the two
+recorded experiments, a 95% interval holds the mean 93 times in 100: both
+documents say so now, and none of their verdicts is near enough to change.
+
+**Before the tests.** The 52 test files that this pass changes were run, as it
+ends with them, on the tree of the pass before it, on 31 December until 07:42
+UTC. Of the 5,782 tests 201 failed. 76 of them ask for a name that is new, 69
+of the slab model's checks and seven of the package's verifier. The 69 were
+run once more with the old functions under the new names, and 59 of them fail
+on what comes out: the model is off by up to 1,917 times what it states, the
+method of lines by up to 545 times, and the series by up to 1,265 K beside a
+bound of 2e-11 K. The other ten ask what was right before. By finding, the 201
+are of the series 35, of the model's estimate 15, of the method of lines 12,
+of the finite elements 10, of rounding 16, of the verification report 28, of
+the registry 25, of a run's identity 21, of the evaluation of a learned model
+8, of the comparison 6, of an objective's calls 4, of what a prompt shows 4,
+of the checkpoint's header 4, of the ranking 3, of a step of what is no
+objective 3, of units 2, of one seed 2, and one each of the budget of nothing
+and of the ledger. The last is a forgery in the package's tests, which states
+the opposite of the budget's verdict; that verdict has turned, for the
+estimate covers the error that was measured now.
+
+In thirty-six of the files nothing fails: they ask rules that the code already
+had (AUD-410).
+
+**Mutations.** 279 are new, 14 changed what they say, and one gave way to a
+better one. All 5,497 that there were at 04:02 UTC on 31 December were asked
+first, each with the test that had killed it before, by itself: that test
+passes with a comment added to the file, and fails under the mutant. That
+killed all but 33. AUD-413 to AUD-416 came after it, with 58 of the new ones.
+So the 13 specifications that they change were asked once more, whole, with
+the entries of others that change a function which they change, and with the
+33: 845 in all. It showed that a test of the second reader's words failed for
+a sentence that this pass had changed. The sentence is as it was, a step of
+what is no objective has one of its own, and the 169 that touch it were asked
+again. The 42 that no single test answers for were asked with the whole
+suites, eleven of them in the tests' own order. Each of the 5,554 is killed.
+Of the 293 that are new or changed, 273 were killed under the second
+interpreter as well; the tests of the other 20 need JAX, which is not
+installed for it here.
+
+**The package was built again.** Its numbers are the new model's. The
+standalone verifier is version 7: it works out for itself what the model's
+roundings can come to (AUD-397), and says of a package that was made for
+another version that it was.
+
+**What is not established.**
+
+- Everything here was read by one reader. Nobody but the audit has read what
+  the audit wrote.
+- That the slab model and its checks are as near to the solution as they say
+  was asked of drawn parameters, and is no proof. The model's estimate is an
+  estimate: its error is up to 1.38 of it, where a check allows three.
+- What the method of lines' integrator errs is a hundred times its tolerance
+  by measurement, and by nothing else.
+- The same was asked of the adsorption model and its check over 400 drawn
+  runs, and of the thermal network over 100, its check of 64 of them. They
+  keep to what they state, but for AUD-407. Of the exported unit's check it
+  was asked with the unit's integrator written again here, for its runtime is
+  on hosted CI only: 2 of 14,875 outputs were further off than it allows, by
+  up to 3.2 times, each at a step of one and a half of the fastest time
+  constant. Such a run is refused.
+- The conditions of the scientific modules and of the tools that no mutation
+  touches, 5,187, were listed and not asked.
+- That an objective keeps to its model calls is the controller's doing. The
+  log has both numbers, and no reader compares them.
+- None of this compares a model with a measurement. The slab is a textbook
+  problem.

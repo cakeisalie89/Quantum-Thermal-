@@ -528,6 +528,19 @@ def test_a_second_reader_that_disagrees_is_reported(tmp_path, monkeypatch):
     assert t.answers["consistently_reconstructed"].value == NO
     assert "does not hold it" in t.answers["consistently_reconstructed"].why
 
+    for key, other in (("author", "mallory"), ("status", "RETRACTED")):
+        def saying(log_, key=key, other=other, **roots):
+            out = real(log_, **roots)
+            assert out.memory["m1"][key] in ("alice", "ACTIVE")
+            out.memory["m1"][key] = other
+            return out
+
+        monkeypatch.setattr(MT, "reconstruct_subsystems", saying)
+        got = assess(log, "m1", evidence=ev).answers[
+            "consistently_reconstructed"]
+        assert got.value == NO and "the readers disagree" in got.why \
+            and other in got.why
+
     def flagging(log_, **roots):
         out = real(log_, **roots)
         out.anomalies.append("seq 0: memory 'm1' disputed")

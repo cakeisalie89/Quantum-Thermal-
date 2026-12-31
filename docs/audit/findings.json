@@ -14381,6 +14381,710 @@
    "mutations": [
     "tools/mutations/agent_execution.json: X100"
    ]
+  },
+  {
+   "id": "AUD-395",
+   "title": "The slab model's independent check by a series was wrong for short simulated times, said that it was exact, and refused correct results",
+   "severity": "P1",
+   "subsystem": "the scientific checks",
+   "files": [
+    {
+     "path": "scientific/checks/slab_series.py",
+     "lines": "series, terms_for, run_check"
+    }
+   ],
+   "behavior": "The check sums the exact solution of the slab's equations and holds the model's five temperatures to it, with what the model says of its own error and what the check says of its own.",
+   "invariant": "A check's answer is as near to the solution as it says, and where it has none it says that.",
+   "mechanism": "The coefficients of the series were integrals, taken by a quadrature of 64 points, which does not resolve the cosines from about the fortieth term on. The sum ended after 400 terms, whatever the time. For a simulated time below about a thousandth of the slab's diffusion time, L squared over the diffusivity, many more terms than that are alive. The error was stated as 64 roundings of the result.",
+   "reproduction": "tests/test_harness_integrations.py::test_the_series_is_the_solution_of_a_deep_body_at_short_times and ::test_the_series_check_passes_a_correct_run_at_a_short_time, failing at 7115fd2",
+   "observed": "At 7115fd2 it refused each of 109 correct runs drawn with such times, and 6 of 25 up to ten times longer. The slab at 400 K in an ambient of 300 K was off by up to 119 K, with 5.8e-12 K stated, and with strong heating by 1,265 K: it said 1,515.5 K where the slab is at 250.0 K. The report keeps the wrong value beside that bound, as what the model was compared with.",
+   "expected": "It passes a correct run at any time that it can sum, states a bound that holds, and has no answer elsewhere.",
+   "correction": "The coefficients are taken in closed form. As many terms are summed as leave less than a rounding of either sum, and the error is a bound that is added up with them. Where that takes more than 20,000 terms the check did not run, and says so. Against a sum in 80 bits, 11,415 temperatures are off by at most 0.19 of what is stated.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_the_series_is_the_solution_of_a_deep_body_at_short_times",
+    "tests/test_harness_integrations.py::test_the_series_check_passes_a_correct_run_at_a_short_time",
+    "tests/test_harness_integrations.py::test_the_series_bounds_its_own_error",
+    "tests/test_harness_integrations.py::test_the_series_check_allows_a_producer_the_series_own_error",
+    "tests/test_harness_integrations.py::test_the_series_check_states_the_series_as_its_agreement",
+    "tests/test_harness_integrations.py::test_no_check_answers_for_a_time_it_cannot_resolve"
+   ],
+   "residual_risk": "Below about 1e-8 of the diffusion time the check has no answer. A report made before this keeps what it said.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/harness_integrations.json: SS3 to SS5, SS7 to SS9, HI_AG1 and HI_AG2"
+   ]
+  },
+  {
+   "id": "AUD-396",
+   "title": "The slab model stated an error for its temperatures that it could miss by a factor of hundreds",
+   "severity": "P1",
+   "subsystem": "the scientific models",
+   "files": [
+    {
+     "path": "scientific/models/slab_transient.py",
+     "lines": "_run_twice, _estimate, SlabTransientModel.validate, run_with_artifacts"
+    }
+   ],
+   "behavior": "Each temperature is quoted with an estimate of its error, from the same run at half the resolution. The checks, a ranking and the budget of an uncertainty judge by it.",
+   "invariant": "A result is as near to the solution of its equations as it says.",
+   "mechanism": "At each point by itself a third of the difference of the two runs was taken. That says little in three cases. The layer at the convective face can be thinner than a cell. Modes that the time stepping does not damp and only turns over are alike in both runs. And the difference changes sign somewhere, for one mix of an initial difference with a source at any point.",
+   "reproduction": "tests/test_harness_integrations.py::test_a_run_is_as_near_to_the_solution_as_it_says and ::test_a_grid_that_does_not_resolve_the_layer_is_refused, failing at 7115fd2",
+   "observed": "At 7115fd2 549 of 1,815 runs drawn over the admitted parameters were off by more than three times what they state, which is what the checks allow, and by up to 700 times. In the tests' own cases it is up to 1,917 times. The checks refused such a run, so nothing wrong was admitted: of 350 drawn runs none that a check had passed was further off than what a claim is held to.",
+   "expected": "The error is within what is stated, or the run is refused before it begins.",
+   "correction": "The estimate is the largest over the whole profile, of the initial difference and of the heating each by itself, for the problem is linear in both. What still alternates from step to step is added. A grid that does not resolve the layer at the face, where that matters, is refused, and the refusal says how many cells it takes. On 19,184 grids drawn the same way the error is at most 1.38 times what is stated, whatever the mix.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_a_run_is_as_near_to_the_solution_as_it_says",
+    "tests/test_harness_integrations.py::test_a_grid_that_does_not_resolve_the_layer_is_refused"
+   ],
+   "residual_risk": "It is an estimate and no bound: up to 1.38 of it, where a check allows three. A run with both causes takes four solves where it took two. What this refuses now was run before, and would have been refused by its checks.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_slab_grid.json: SG3 to SG9"
+   ]
+  },
+  {
+   "id": "AUD-397",
+   "title": "A correct run of the slab model could say of itself that it loses heat, or is colder than anything around it",
+   "severity": "P2",
+   "subsystem": "the scientific models and the assurance package's verifier",
+   "files": [
+    {
+     "path": "scientific/models/slab_transient.py",
+     "lines": "_rounding, run_with_artifacts"
+    },
+    {
+     "path": "tools/verify_assurance.py",
+     "lines": "_rounded, _balance"
+    }
+   ],
+   "behavior": "A run states whether three things hold that any solution of its equations has: every temperature is finite, the heat that entered is what left and what stayed, and nothing is colder than the coldest thing that it began with.",
+   "invariant": "What a run says does not hold of it does not hold.",
+   "mechanism": "The residual of the heat was held to 1e-9 of the heat exchanged. Where next to none is exchanged, in a slab at its ambient, the roundings of the temperatures themselves are more than that. The coldest temperature was held to 64 roundings, however many steps had been taken.",
+   "reproduction": "tests/test_harness_integrations.py::test_a_correct_run_keeps_its_own_invariants, failing at 7115fd2",
+   "observed": "At 7115fd2 490 of 919 correct runs drawn with little heat said that they do not conserve it. A governed run whose invariant does not hold is refused.",
+   "expected": "None of them does.",
+   "correction": "Both are held to what rounding can come to in the run, which grows with its steps and with what diffuses between its cells. A temperature forgets it as the slab forgets where it began, and the heat balance does not. The package's verifier, which imports none of this, works the same out for itself.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_a_correct_run_keeps_its_own_invariants",
+    "tests/test_harness_integrations.py::test_what_is_more_than_rounding_still_breaks_an_invariant",
+    "tests/test_assurance_package.py::test_the_verifier_and_the_model_say_the_same_of_rounding",
+    "tests/test_assurance_package.py::test_an_invariant_that_is_measured_is_also_held_to_its_bound"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_slab_grid.json: SG10 to SG16",
+    "tools/mutations/verify_assurance.json: VA218 and VA299 to VA301"
+   ]
+  },
+  {
+   "id": "AUD-398",
+   "title": "The slab model's check by the method of lines left out the error of its own integrator and of a thin layer, and refused correct results",
+   "severity": "P1",
+   "subsystem": "the scientific checks",
+   "files": [
+    {
+     "path": "scientific/checks/slab_mol.py",
+     "lines": "intervals_for, solve, run_check"
+    }
+   ],
+   "behavior": "The check solves the same equations on another grid by another integrator, states its own error, and allows the model three times the sum of both.",
+   "invariant": "A check's answer is as near to the solution as it says.",
+   "mechanism": "It took 160 and 320 intervals whatever the time, a third of the difference at each point by itself, and nothing for the integrator, which holds each step to its tolerance and not the march.",
+   "reproduction": "tests/test_harness_integrations.py::test_the_mol_check_is_as_near_as_it_says and ::test_the_mol_grid_puts_two_intervals_into_the_layer, failing at 7115fd2",
+   "observed": "At 7115fd2 it was further off than it stated in 42 of 140 drawn runs. For times of a millionth of the diffusion time and less it refused 23 of 26 correct ones.",
+   "expected": "It is within what it states, or it did not run.",
+   "correction": "The grid follows the time, so that heat crosses two of the coarser solve's intervals, up to 5,120 of them, and beyond that the check did not run. The estimate is the largest of the five points, of each cause by itself, with a hundred times what one step of the integrator may err: the worst of 140 marches was off by 54.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_the_mol_check_is_as_near_as_it_says",
+    "tests/test_harness_integrations.py::test_the_mol_grid_puts_two_intervals_into_the_layer",
+    "tests/test_harness_integrations.py::test_the_mol_check_agrees_with_the_exact_series",
+    "tests/test_harness_integrations.py::test_the_mol_check_states_its_own_answer_as_its_agreement",
+    "tests/test_harness_integrations.py::test_the_mol_check_fails_a_near_miss"
+   ],
+   "residual_risk": "What the integrator errs is measured, and not derived.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_slab_mol.json: ML2, ML3 and MOL9 to MOL14"
+   ]
+  },
+  {
+   "id": "AUD-399",
+   "title": "The slab model's check by finite elements used one grid for every problem, and said nothing of what that grid does not resolve",
+   "severity": "P1",
+   "subsystem": "the scientific checks",
+   "files": [
+    {
+     "path": "scientific/checks/fenicsx_slab.py",
+     "lines": "grid_for, fem_solution, run_check"
+    }
+   ],
+   "behavior": "The check solves the slab in FEniCSx, repeats it at half the resolution, and states a third of the difference as its error.",
+   "invariant": "A check's answer is as near to the solution as it says.",
+   "mechanism": "It took 80 elements and 240 steps for every problem. In a short time heat crosses less than one of those, and with a strong film or a long time the time stepping turns stiff modes over without damping them, in both solves alike.",
+   "reproduction": "tests/test_harness_integrations.py::test_the_fem_grid_follows_the_time_and_the_film and ::test_the_fem_estimate_is_of_each_cause_by_itself, failing at 7115fd2",
+   "observed": "Measured with a one-dimensional solve in the place of FEniCSx, to which the check's own mesh reduces: at 7115fd2 it was further off than three times what it states in 443 of 2,919 drawn problems, by up to 9,544 times.",
+   "expected": "It is within what it states, or it did not run.",
+   "correction": "The grid follows what the time and the film ask of it: two of the coarser solve's elements in what heat crosses, and steps enough to wear the stiffest mode down to a ten-millionth. A problem that asks for more than 640 elements or 20,000 steps did not run. The estimate is taken of each cause by itself. Of the same problems 298 have no answer now, and none of the others is over; the worst is 0.67 of what the check allows.",
+   "regression_tests": [
+    "tests/test_harness_integrations.py::test_the_fem_grid_follows_the_time_and_the_film",
+    "tests/test_harness_integrations.py::test_the_fem_estimate_is_of_each_cause_by_itself",
+    "tests/test_harness_integrations.py::test_a_fem_grid_past_its_limits_is_no_answer",
+    "tests/test_harness_integrations.py::test_the_fenicsx_check_states_the_answer_it_compared"
+   ],
+   "residual_risk": "FEniCSx itself runs on hosted CI only. Here the acceptance campaign was run with the one-dimensional solve in its place, and meets its eight criteria and rejects its three wrong inputs.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/harness_integrations.json: HI_FX1 to HI_FX7"
+   ]
+  },
+  {
+   "id": "AUD-400",
+   "title": "Two results were called equivalent of which nothing had been compared",
+   "severity": "P2",
+   "subsystem": "the scientific kernel",
+   "files": [
+    {
+     "path": "scientific/equivalence.py",
+     "lines": "compare, check_contracts"
+    }
+   ],
+   "behavior": "Two results of one model are compared by a contract, which says of each output how it is compared, or that it is left out.",
+   "invariant": "Equivalent is said of what was compared.",
+   "mechanism": "An output that the contract names and neither result has was passed over, and so was a contract that leaves out every output. The verdict was made of what remained, the invariants or nothing. And a contract that a caller hands over was not held to the rules for the one in the file.",
+   "reproduction": "tests/test_ranking_equivalence.py::test_an_output_neither_side_has_is_not_established and ::test_a_pair_of_which_nothing_was_compared_is_not_equivalent, failing at 7115fd2",
+   "observed": "At 7115fd2 both are EQUIVALENT_AT_DECLARED_RESOLUTION, and a pair without an invariant is said to have a stable decision.",
+   "expected": "Neither is established.",
+   "correction": "Each output that the contract names is asked about. Equivalent takes a compared output and an evaluated invariant, and a decision is stable only where something was decided. A contract that is handed over is held to the same rules as the file.",
+   "regression_tests": [
+    "tests/test_ranking_equivalence.py::test_an_output_neither_side_has_is_not_established",
+    "tests/test_ranking_equivalence.py::test_a_pair_of_which_nothing_was_compared_is_not_equivalent",
+    "tests/test_ranking_equivalence.py::test_a_contract_handed_over_is_held_to_the_rules_of_the_file",
+    "tests/test_ranking_equivalence.py::test_no_invariants_means_not_established",
+    "tests/test_ranking_equivalence.py::test_a_model_without_a_contract_is_refused"
+   ],
+   "residual_risk": "The repository's contracts leave no model without a compared output, so no recorded verdict changes.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/ranking_equivalence.json: EQ5, EQ6 and EQ11 to EQ14"
+   ]
+  },
+  {
+   "id": "AUD-401",
+   "title": "An uncertainty budget in which nothing is established stated an error of zero",
+   "severity": "P2",
+   "subsystem": "the scientific kernel",
+   "files": [
+    {
+     "path": "scientific/uncertainty.py",
+     "lines": "Budget.total, Budget.to_record, Budget.__post_init__"
+    }
+   ],
+   "behavior": "A budget lists what is known of a result's error, adds up the parts that are established, and names the parts that are not.",
+   "invariant": "No error that is known is not an error of zero.",
+   "mechanism": "The total of no parts is a sum of nothing, which is 0, and was printed as plus or minus 0. A value that is no number could be given a budget too.",
+   "reproduction": "tests/test_slab_uq.py::test_a_budget_of_nothing_states_no_error, failing at 7115fd2",
+   "observed": "At 7115fd2 a budget with nothing in it, or with parts that are all only listed, says its value plus or minus 0.",
+   "expected": "It says that no error is established.",
+   "correction": "The half width is then none, and the statement says so in words. A budget of a value that is not finite is refused.",
+   "regression_tests": [
+    "tests/test_slab_uq.py::test_a_budget_of_nothing_states_no_error"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/slab_uq.json: SU9 to SU11"
+   ]
+  },
+  {
+   "id": "AUD-402",
+   "title": "A comparison of two rankings that order nothing gave a correlation of zero, and a selection of more than there is called itself full",
+   "severity": "P3",
+   "subsystem": "the scientific kernel",
+   "files": [
+    {
+     "path": "scientific/ranking.py",
+     "lines": "compare, select_top"
+    }
+   ],
+   "behavior": "Two rankings are compared by a rank correlation, and the best k of a ranking are selected without splitting a tie.",
+   "invariant": "A number is given where there is one.",
+   "mechanism": "Where one ranking ties everything, the correlation is nought over nought, and was given as 0.0, which says that the two are unrelated. Where fewer than k are ranked, no slot was said to be open.",
+   "reproduction": "tests/test_ranking_equivalence.py::test_a_ranking_that_orders_nothing_has_no_correlation and ::test_a_selection_of_more_than_there_is_leaves_slots_open, failing at 7115fd2",
+   "observed": "At 7115fd2 the first is 0.0, and the second has 0 open slots.",
+   "expected": "The first is none, and the second says how many are open.",
+   "correction": "As expected above.",
+   "regression_tests": [
+    "tests/test_ranking_equivalence.py::test_a_ranking_that_orders_nothing_has_no_correlation",
+    "tests/test_ranking_equivalence.py::test_a_selection_of_more_than_there_is_leaves_slots_open",
+    "tests/test_ranking_equivalence.py::test_selection_never_splits_a_tier"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/ranking_equivalence.json: RK9 and RK10"
+   ]
+  },
+  {
+   "id": "AUD-403",
+   "title": "A verification report could say PASS of a measurement over its own threshold",
+   "severity": "P2",
+   "subsystem": "the scientific kernel",
+   "files": [
+    {
+     "path": "scientific/verification.py",
+     "lines": "VerificationResult.__post_init__, from_record, _words"
+    }
+   ],
+   "behavior": "A check's report states what it measured, the most that it may be, and PASS or not.",
+   "invariant": "A report does not contradict itself, and is read whole or refused.",
+   "mechanism": "PASS was asked for a measurement and a threshold, and the two were not compared. Limits given as one text were read as a list of its letters. A record of another shape ended in whatever error Python has for it, which no reader of reports expects.",
+   "reproduction": "tests/test_scientific_interfaces.py::test_a_pass_measured_no_more_than_its_threshold, ::test_a_list_of_statements_is_not_one_string and ::test_a_verification_record_of_other_shapes_is_refused, failing at 7115fd2",
+   "observed": "At 7115fd2 a report that measured 9 K where 1 K is allowed is taken as a PASS, and the limit \"none\" becomes the four limits n, o, n and e.",
+   "expected": "Each is refused as no verification report.",
+   "correction": "The class compares the two, takes lists of statements only, and refuses every other shape in its own error.",
+   "regression_tests": [
+    "tests/test_scientific_interfaces.py::test_a_pass_measured_no_more_than_its_threshold",
+    "tests/test_scientific_interfaces.py::test_a_list_of_statements_is_not_one_string",
+    "tests/test_scientific_interfaces.py::test_a_verification_record_of_other_shapes_is_refused"
+   ],
+   "residual_risk": "Whoever admits a result asked for the two numbers already, so none was admitted on such a report.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/scientific_interfaces.json: VR7 and VR10 to VR14"
+   ]
+  },
+  {
+   "id": "AUD-404",
+   "title": "The reader of units took digits of other scripts, and promised a power that cannot be written",
+   "severity": "P3",
+   "subsystem": "the scientific kernel",
+   "files": [
+    {
+     "path": "scientific/dimensions.py",
+     "lines": "parse"
+    }
+   ],
+   "behavior": "A unit is a product of factors, each with a power, and one denominator.",
+   "invariant": "What the text promises can be written, and what is written means one thing.",
+   "mechanism": "The pattern for a power took any digit that Unicode knows. It also took a fraction, which can never reach it, for the stroke is read as the denominator's before.",
+   "reproduction": "tests/test_dimensions.py::test_what_is_not_defined_is_refused, failing at 7115fd2",
+   "observed": "At 7115fd2 a metre to the power of an Arabic-Indic two is a square metre.",
+   "expected": "It is no unit.",
+   "correction": "A power is a whole number in ASCII digits, and the text says so.",
+   "regression_tests": [
+    "tests/test_dimensions.py::test_what_is_not_defined_is_refused"
+   ],
+   "residual_risk": "None known.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/dimensions.json: DM8 and DM15"
+   ]
+  },
+  {
+   "id": "AUD-405",
+   "title": "A run was given an identity with parts in it that nobody had looked at, and a profile could bind files that nobody had read",
+   "severity": "P3",
+   "subsystem": "the reproduction policy",
+   "files": [
+    {
+     "path": "scientific/reproduction.py",
+     "lines": "backend_identity, build_profile, validate_profile, decide"
+    }
+   ],
+   "behavior": "Whether two builds are the same computation is decided from what each run recorded of its interpreter, its libraries and its processor, and from a profile that binds files by their digests.",
+   "invariant": "What is not known is said to be unknown.",
+   "mechanism": "A part that the record does not have went into the identity as none, so two records that lack the same part agreed in it. A profile was read whose lists hold a file without a digest, or no file at all. And a comparison that says byte-identical, with files that differ, was given a verdict.",
+   "reproduction": "tests/test_reproduction_verdict.py::test_a_part_the_record_lacks_is_no_identity, ::test_a_profile_binds_bytes_it_has_read and ::test_a_comparison_that_contradicts_itself_is_no_verdict, failing at 7115fd2",
+   "observed": "At 7115fd2 each of these is taken.",
+   "expected": "The first is unresolved, and names the part. The others are refused.",
+   "correction": "As expected above.",
+   "regression_tests": [
+    "tests/test_reproduction_verdict.py::test_a_part_the_record_lacks_is_no_identity",
+    "tests/test_reproduction_verdict.py::test_a_comparison_that_contradicts_itself_is_no_verdict",
+    "tests/test_reproduction_verdict.py::test_a_profile_binds_bytes_it_has_read",
+    "tests/test_reproduction_verdict.py::test_a_profile_is_never_built_over_an_unread_lock"
+   ],
+   "residual_risk": "The record of a run is made by scientific/run_identity.py, which AUD-406 is about. No record in the repository lacks a part.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/reproduction_policy.json: RP19 to RP23"
+   ]
+  },
+  {
+   "id": "AUD-406",
+   "title": "The identity of a run calls a library resolved whose files nobody recorded",
+   "severity": "P3",
+   "subsystem": "the scientific kernel, in the NF-1T generator's closure",
+   "files": [
+    {
+     "path": "scientific/run_identity.py",
+     "lines": "native_record"
+    }
+   ],
+   "behavior": "A run records which compiled code it used, by the digest that each library's installer recorded of its files and by the digest of the files as they are.",
+   "invariant": "What is not known is said to be unknown.",
+   "mechanism": "A distribution without a list of its files is taken as one with an empty list, and a compiled file that the list gives no digest for is passed over. Either way the record is RESOLVED, with no file, or one fewer, behind it.",
+   "reproduction": "A distribution whose metadata has no RECORD, or whose RECORD gives an extension module no digest: native_record says RESOLVED with native_files 0",
+   "observed": "Two builds that differ in such a file have one identity. scientific.run_identity.may_reuse, which would reuse one's result for the other, is called by no code outside the tests; the demonstration's report and the package's verifier print the status.",
+   "expected": "It is UNRESOLVED, and the file is named.",
+   "correction": "Not applied here. The file is in the closure of the development dataset's generator, and applying it needs what AUD-035 needs: regenerate the dataset from the new closure, show its digest unmoved, retrain and reproduce the checkpoint, and write a new NF-1T record. That is the owner's decision. The change: native_record says UNRESOLVED where the distribution has no list of files or a compiled file has no digest, and names it.",
+   "regression_tests": [],
+   "residual_risk": "Installers that follow the standard record a digest for each file, and every library of this project's lock has them.",
+   "verification": "REPRODUCED",
+   "resolution": "OWNER",
+   "mutations": []
+  },
+  {
+   "id": "AUD-407",
+   "title": "A correct run of the adsorption model can say that more was captured than arrived",
+   "severity": "P3",
+   "subsystem": "the scientific models, in the NF-1T generator's closure",
+   "files": [
+    {
+     "path": "scientific/models/surface_adsorption.py",
+     "lines": "SurfaceAdsorptionModel: within_incidence"
+    }
+   ],
+   "behavior": "A run states whether four things hold that any solution of its law has, among them that no more was captured than sticks of what arrived.",
+   "invariant": "What a run says does not hold of it does not hold.",
+   "mechanism": "The excess is held to 1e-12 of what arrived. What is captured is a difference of two inventories, and rounds with the capacity, which can be a thousand times and more what arrived.",
+   "reproduction": "400 runs drawn over the admitted parameters, with the captured amount beside the law's own",
+   "observed": "Three of them say that it does not hold, one with an excess of 8.7e-8, where the capture is right to rounding. A governed run that says so is refused.",
+   "expected": "It holds, or the excess is more than rounding.",
+   "correction": "Not applied here. The file is in the closure of the development dataset's generator, and applying it needs what AUD-035 needs: regenerate the dataset from the new closure, show its digest unmoved, retrain and reproduce the checkpoint, and write a new NF-1T record. That is the owner's decision. The change: the allowance is 1e-12 of what arrived or a few roundings of the capacity, whichever is more.",
+   "regression_tests": [],
+   "residual_risk": "It fails closed: a correct run is refused, and nothing wrong is admitted.",
+   "verification": "REPRODUCED",
+   "resolution": "OWNER",
+   "mutations": []
+  },
+  {
+   "id": "AUD-408",
+   "title": "A result's own class takes an invariant that contradicts its numbers, and its reader drops what it does not know",
+   "severity": "P3",
+   "subsystem": "the scientific kernel, in the NF-1T generator's closure",
+   "files": [
+    {
+     "path": "scientific/result.py",
+     "lines": "InvariantResult, ResultBundle.from_record, _check_inline"
+    }
+   ],
+   "behavior": "A result bundle states its outputs, its invariants with what was measured and what is allowed, and its artefacts by digest. Large data belongs into an artefact.",
+   "invariant": "A record does not contradict itself, and is read whole or refused.",
+   "mechanism": "An invariant that holds is not asked whether what it measured is within what it allows, nor whether the two have one unit. The reader builds from the fields that it knows and passes over the others, reads 0, an empty text and an empty object as none, and ends in Python's own errors on other shapes. The limit on inline data counts rows and not what is in one.",
+   "reproduction": "InvariantResult with holds true, 2 measured and 1 allowed; ResultBundle.from_record of a record with a field more; a table of 200 rows of 30 numbers inline",
+   "observed": "Each is taken. A bundle in evidence is held to its digest and to the admission rules, which compare the numbers themselves.",
+   "expected": "Each is refused.",
+   "correction": "Not applied here. The file is in the closure of the development dataset's generator, and applying it needs what AUD-035 needs: regenerate the dataset from the new closure, show its digest unmoved, retrain and reproduce the checkpoint, and write a new NF-1T record. That is the owner's decision. The change: InvariantResult compares the two numbers and their units, from_record refuses a field that it does not know and any other shape in its own error, and _check_inline counts the numbers.",
+   "regression_tests": [],
+   "residual_risk": "Nothing in the repository writes such a bundle.",
+   "verification": "REPRODUCED",
+   "resolution": "OWNER",
+   "mutations": []
+  },
+  {
+   "id": "AUD-409",
+   "title": "The second reader read a role registry that the deployment's own reader refuses",
+   "severity": "P2",
+   "subsystem": "the second reader",
+   "files": [
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "_roles_read, _role_grant_reads"
+    }
+   ],
+   "behavior": "Who may do what is said by a registry of roles, which the owner keeps beside the history. The deployment reads it, and so does the second reader, each by code of its own.",
+   "invariant": "Both readers read the same registry, or neither does.",
+   "mechanism": "The second reader asked for the fields that it uses. It did not ask whether there are others, whether a grant ends before it begins, whether a revocation has a reason, how long a name or a scope is, or what the registry says of the keys that it goes with. That was then not asked about at all.",
+   "reproduction": "tests/test_role_authority.py::test_a_registry_one_reader_refuses_no_reader_reads, failing at 7115fd2",
+   "observed": "Of 166 registries, each with one thing changed, the deployment's reader refuses about 38 that the second read at 7115fd2. One that names a role by a list ended it in Python's own error.",
+   "expected": "Of the 166 the two read the same ones.",
+   "correction": "The second reader holds the document, and each grant in it, to exactly the fields, types and lengths that its owner's reader does, by a table of its own.",
+   "regression_tests": [
+    "tests/test_role_authority.py::test_a_registry_one_reader_refuses_no_reader_reads",
+    "tests/test_role_authority.py::test_a_registry_at_the_bounds_is_read_by_every_reader"
+   ],
+   "residual_risk": "The deployment refuses such a registry before it begins, so no history of a run rests on one. It could be given to an auditor.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/role_authority.json: RF80 to RF88 and RF90"
+   ]
+  },
+  {
+   "id": "AUD-410",
+   "title": "Rules that decide who may do what were in the code, and no test would have missed them",
+   "severity": "P2",
+   "subsystem": "the tests of the substrate",
+   "files": [
+    {
+     "path": "agent_substrate/store.py",
+     "lines": "AuthorityStore._judge_of"
+    },
+    {
+     "path": "agent_substrate/principals.py",
+     "lines": "Attestation, KeyRegistry.from_document"
+    },
+    {
+     "path": "agent_substrate/roles.py",
+     "lines": "RoleView"
+    },
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "InferenceGateway"
+    },
+    {
+     "path": "agent_substrate/reconstruct.py",
+     "lines": "reconstruct, reconstruct_tasks, reconstruct_subsystems, compare"
+    }
+   ],
+   "behavior": "Each rule of the substrate is held by a test that fails when the rule is gone.",
+   "invariant": "A rule that is lost is missed.",
+   "mechanism": "The mutations of the repository are written by whoever writes the rule. 4,956 conditions of the substrate's modules were touched by none.",
+   "reproduction": "3,843 of them were replaced by a constant, each by itself, and up to six of the tests that reach it were run. What those did not miss was asked of more of them, or of whole test files. The other 1,113 had one answer in every test, so that no test could miss them. They were read",
+   "observed": "1,041 of the 3,843 changes were noticed by none of the first six tests. Most of these, and of the 1,113, say the same in other words, fill in a default, or stand before a rule that says it again. The rest had nothing that would miss them. Among them: that whoever ran a model gives no verdict on its result, asked by the store itself; that a delegation ends in its own time; that a second reader's replay takes no authenticator that asks only some; what a registry of keys may say; what a gateway writes of a budget and of a run's answer; and what a hypothesis, an observation, a step and a conclusion may be of, in both readers of the research ledger.",
+   "expected": "Each has a test, and a mutation.",
+   "correction": "68 tests are new and 17 ask for more, most of them of both readers, and 194 mutations put the gaps back. One rule was changed for it: of a step of what is no objective the second reader said that it could not be read. What else was wrong is AUD-409, AUD-415 and AUD-416.",
+   "regression_tests": [
+    "tests/test_governed_model.py::test_who_ran_the_model_gives_no_verdict_through_the_store",
+    "tests/test_second_reader_rules.py::test_a_second_verdict_is_a_verdict_as_the_first_was",
+    "tests/test_role_authority.py::test_a_delegation_ends_in_its_own_time",
+    "tests/test_signed_append_lifecycle.py::test_a_registry_header_is_read_whole_or_refused",
+    "tests/test_inference_second_reader.py::test_a_result_its_gateway_would_not_write",
+    "tests/test_research_ledger.py::test_a_record_is_for_what_its_kind_is_for",
+    "tests/test_second_reader_rules.py::test_the_auditor_takes_nobody_s_word_for_what_a_task_left",
+    "tests/test_inference_gateway.py::test_the_worker_reads_a_secret_from_a_file_of_its_root",
+    "tests/test_agent_recovery.py::test_a_host_that_cannot_say_where_it_is_concludes_nothing",
+    "tests/test_transparency.py::test_a_proof_verifies_for_no_tree_of_another_shape"
+   ],
+   "residual_risk": "What was left was judged by one reader. The 5,187 conditions of the scientific modules and of the tools that no mutation touches were listed and not asked.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/governed_model.json: GM10 to GM13",
+    "tools/mutations/second_reader_rules.json: SR108 to SR112",
+    "tools/mutations/research.json: RL29, RL30 and RR59 to RR73",
+    "tools/mutations/role_authority.json: RF77 to RF79, RF89 and RF91 to RF97",
+    "tools/mutations/signed_append_lifecycle.json: KR7 to KR15",
+    "tools/mutations/inference_gateway.json: IG60 to IG75, IG79 to IG89 and RI38 to RI57",
+    "tools/mutations/agent_audit.json: A90 to A93",
+    "tools/mutations/agent_recovery.json: V33 and V34",
+    "tools/mutations/transparency.json: TR28",
+    "tools/mutations/agent_delegation.json: D28 to D39",
+    "tools/mutations/agent_execution.json: X105 to X115"
+   ]
+  },
+  {
+   "id": "AUD-411",
+   "title": "A malformed header ended the reader of a model's checkpoint in Python's own error",
+   "severity": "P3",
+   "subsystem": "the learned model's files",
+   "files": [
+    {
+     "path": "scientific_ai/neural/model/checkpoint.py",
+     "lines": "decode"
+    }
+   ],
+   "behavior": "A checkpoint is a header in JSON and the numbers after it. Its reader refuses what is none, in an error that whoever loads one handles.",
+   "invariant": "A file that is no checkpoint is refused as one.",
+   "mechanism": "Two ways in which a text is no JSON raise something else than the error that the reader caught: it is nested deeper than the parser goes, or has a number with more digits than Python reads. And a type of number given as a list or an object cannot be looked up in a table.",
+   "reproduction": "tests/test_neural_provenance.py::test_a_header_of_another_shape_is_refused_and_not_crashed_on, failing at 7115fd2",
+   "observed": "At 7115fd2 5 of about 50 altered headers ended in RecursionError, ValueError or TypeError.",
+   "expected": "Each is refused as no checkpoint.",
+   "correction": "The reader takes whatever the parser raises for no JSON, and asks whether the type is a text first.",
+   "regression_tests": [
+    "tests/test_neural_provenance.py::test_a_header_of_another_shape_is_refused_and_not_crashed_on"
+   ],
+   "residual_risk": "A checkpoint is loaded by its digest, so whoever loads one that somebody altered has refused it before.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_authority.json: NU40 to NU45"
+   ]
+  },
+  {
+   "id": "AUD-412",
+   "title": "Two statements of the defect ledger were contradicted by its own entries",
+   "severity": "P3",
+   "subsystem": "the records",
+   "files": [
+    {
+     "path": "docs/DEFECT_LEDGER.md",
+     "lines": "the second reopening, finding by finding; the first complete hosted run"
+    },
+    {
+     "path": "tests/test_claim_hygiene.py",
+     "lines": "what the ledger says of its own entries"
+    }
+   ],
+   "behavior": "The defect ledger says of an entry where it stands and whether it is open.",
+   "invariant": "A list of what is open says what is open.",
+   "mechanism": "A row of a table sent the reader below for D-2026-45, which stands above the table. And the closing words of the first complete hosted run call D-2026-51 open; they were true of that run, and the entry itself, above them, was closed since.",
+   "reproduction": "tests/test_claim_hygiene.py::test_the_ledger_says_of_its_own_entries_what_they_say, failing at 7115fd2 for both",
+   "observed": "At 7115fd2 both stood so. Found reading the file whole, all 12,642 lines.",
+   "expected": "Each says what the entry says.",
+   "correction": "The two statements are corrected. A test holds every statement of the two kinds to the entry that it is about.",
+   "regression_tests": [
+    "tests/test_claim_hygiene.py::test_the_ledger_says_of_its_own_entries_what_they_say"
+   ],
+   "residual_risk": "Statements in other words are read by a person. The file cites 74 names that the tree no longer holds; the history has each of them, but for one that a record itself calls a name that never was.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": []
+  },
+  {
+   "id": "AUD-413",
+   "title": "The evaluation of a learned model ranked equal values as a sort had left them",
+   "severity": "P3",
+   "subsystem": "learned-model evidence",
+   "files": [
+    {
+     "path": "scientific_ai/neural/model/evaluate.py",
+     "lines": "_ranks, _spearman, _auroc"
+    }
+   ],
+   "behavior": "The evaluation report says how well a distance on the model's own representation separates the test split from the extrapolation split, as an AUROC, and whether the deviation that the model predicts goes with its error, as a correlation of ranks.",
+   "invariant": "A number is given where there is one.",
+   "mechanism": "Both were made of the order in which a sort leaves the values. Equal values stay in the order in which they came, which is the test split first.",
+   "reproduction": "tests/test_neural_evidence.py::test_a_pair_at_one_distance_is_half_separated and test_what_is_the_same_everywhere_goes_with_nothing, eight cases failing at 7115fd2",
+   "observed": "At 7115fd2 a representation that had collapsed to one point separated the two splits perfectly, at 1.0. Over 400 drawn sets with equal values in them the AUROC was off by up to 0.45. A deviation that is the same for every prediction had a correlation with the errors, of 1.0 where these came in order.",
+   "expected": "Of a pair that is equal, half is in order. What is the same everywhere goes with nothing.",
+   "correction": "Equal values share the mean of their places, and there is no correlation where one side puts nothing in an order. The recorded evaluation is what it was, made again.",
+   "regression_tests": [
+    "tests/test_neural_evidence.py::test_a_pair_at_one_distance_is_half_separated",
+    "tests/test_neural_evidence.py::test_what_is_the_same_everywhere_goes_with_nothing"
+   ],
+   "residual_risk": "Nothing is accepted by these numbers: the report has no authority over the model, and says so.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/neural_evidence.json: NE16 to NE21"
+   ]
+  },
+  {
+   "id": "AUD-414",
+   "title": "A run of one seed stated an interval of no width, and the intervals of two seeds were called wide",
+   "severity": "P3",
+   "subsystem": "the grounding benchmark and the preregistered experiment (Gate D)",
+   "files": [
+    {
+     "path": "tools/grounding_bench/run.py",
+     "lines": "_bootstrap"
+    },
+    {
+     "path": "tools/grounding_experiment.py",
+     "lines": "_bootstrap"
+    },
+    {
+     "path": "docs/research/GROUNDING_BENCHMARK.md",
+     "lines": "the hypotheses; the long horizons"
+    },
+    {
+     "path": "docs/research/GATE_D_PROTOCOL.md",
+     "lines": "the hypotheses"
+    }
+   ],
+   "behavior": "Both tools state each mean over seeds with a 95% interval, made by drawing from the seeds again.",
+   "invariant": "An interval says how far off the number beside it can be.",
+   "mechanism": "One seed drawn again is itself. Of two seeds the interval is the lower and the higher, which the benchmark's document called wide because the seeds are few.",
+   "reproduction": "tests/test_grounding_bench.py::test_one_seed_has_no_interval and tests/test_grounding_experiment.py::test_one_seed_has_no_interval, failing at 7115fd2",
+   "observed": "At 7115fd2 each contrast of a run of one seed had an interval of no width, on one side of zero unless the seed gave zero itself. Of 20,000 drawn pairs, 50 to 67 in 100 had the mean between them, by what was drawn. Over 10 seeds such an interval holds the mean 90 or 91 times in 100, and over 30, as in both recorded runs, 93.",
+   "expected": "One seed has no interval, and what the intervals of few seeds are worth is said beside them.",
+   "correction": "A run of one seed states none. Both documents say what was measured. Made 6% wider, which is what 30 seeds lack, no interval of the recorded runs changes its verdict.",
+   "regression_tests": [
+    "tests/test_grounding_bench.py::test_one_seed_has_no_interval",
+    "tests/test_grounding_experiment.py::test_one_seed_has_no_interval"
+   ],
+   "residual_risk": "The files of recorded results are left as they were run, with intervals of two seeds in them. No test holds the sentences of the documents.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/grounding_bench.json: GB18",
+    "tools/mutations/grounding_experiment.json: GD13"
+   ]
+  },
+  {
+   "id": "AUD-415",
+   "title": "An objective made more model calls than its owner allows, and lost those that a crash had kept back",
+   "severity": "P2",
+   "subsystem": "the research controller",
+   "files": [
+    {
+     "path": "agent_substrate/research_loop.py",
+     "lines": "ResearchController.step"
+    },
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "InferenceGateway.attempts_under"
+    },
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "the row of research_loop.py"
+    }
+   ],
+   "behavior": "An objective names how many model calls may be made for it. A step past that ends the objective as EXHAUSTED.",
+   "invariant": "What an owner allows is not passed, and what was never sent is not spent.",
+   "mechanism": "The ceiling was asked before a step's request. A request may make as many attempts as the controller is set to, two unless it is told otherwise, and each is a call: the gateway sends it, charges it and counts it. It also counted an attempt that was granted, and that the end of its process kept back.",
+   "reproduction": "tests/test_research_loop.py::test_an_objective_makes_as_many_model_calls_as_it_allows, failing at 7115fd2 for one, three and five calls, and test_a_call_that_a_crash_kept_back_is_not_spent",
+   "observed": "At 7115fd2, with a provider that fails, an objective that allows one call made two, one that allows three made four, and five six. The budget that the calls are charged to held all the same. An objective that allows one call, whose controller ended between the grant of it and the sending, was EXHAUSTED without a question asked.",
+   "expected": "An objective makes as many calls as it allows, and no more.",
+   "correction": "A step's request is given no more attempts than the ceiling has left. An attempt that was settled without having been sent is not counted, and one that may be sent yet is.",
+   "regression_tests": [
+    "tests/test_research_loop.py::test_an_objective_makes_as_many_model_calls_as_it_allows",
+    "tests/test_research_loop.py::test_a_call_that_a_crash_kept_back_is_not_spent",
+    "tests/test_research_loop.py::test_control_an_objective_ends_on_the_last_call_that_it_allows"
+   ],
+   "residual_risk": "The controller holds the ceiling. The log has the calls and the limit, and neither reader compares the two, so another controller could pass it unnoticed, within its budget.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/research.json: RL28, RL31 and RL32"
+   ]
+  },
+  {
+   "id": "AUD-416",
+   "title": "Text could go to a model beside the context that its record says it saw",
+   "severity": "P2",
+   "subsystem": "the inference gateway",
+   "files": [
+    {
+     "path": "agent_substrate/inference.py",
+     "lines": "prompt_problems"
+    },
+    {
+     "path": "AGENT_SUBSTRATE.md",
+     "lines": "the row of inference.py"
+    }
+   ],
+   "behavior": "A model call names the recorded context that its prompt was rendered from. The gateway compares the two before it sends anything (AUD-284), and asks the same of the call behind a proposal.",
+   "invariant": "What a model is sent is what the context that its call names shows.",
+   "mechanism": "The comparison demanded the key that names the form of the answer, and did not ask what stood under it. Of each item it asked for the name, the tier and the text, and not whether there was anything beside them.",
+   "reproduction": "tests/test_inference_gateway.py::test_no_other_prompt_shows_what_the_manifest_records, failing at 7115fd2",
+   "observed": "At 7115fd2 7 of 68 prompts, each the context's own with one thing changed, were taken for it. A sentence in either place was sent, one with the form of a credential in it, and a proposal made of the answer passed the check of what it was made from. A prompt with NaN in it, which JSON does not have, was not sent and ended in an error where it is refused now.",
+   "expected": "No prompt but the context's own is sent.",
+   "correction": "The form of the answer is compared, and an item is a name, a tier and a text and nothing else.",
+   "regression_tests": [
+    "tests/test_inference_gateway.py::test_no_other_prompt_shows_what_the_manifest_records",
+    "tests/test_inference_gateway.py::test_a_prompt_that_its_context_does_not_show_is_not_sent"
+   ],
+   "residual_risk": "As of AUD-284: the log has the prompt's digest and not the prompt, so no replay can ask this. The system's own controller renders its prompts from the context, and sent nothing beside it.",
+   "verification": "REPRODUCED",
+   "resolution": "FIXED",
+   "mutations": [
+    "tools/mutations/inference_gateway.json: IG77, IG78 and IG90"
+   ]
   }
  ]
 }

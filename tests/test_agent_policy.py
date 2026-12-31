@@ -39,6 +39,14 @@ def _doc(version=1, rules=None, policy_id="p"):
                     rules=rules or (_rule(),))
 
 
+def test_a_policy_holds_as_many_rules_as_its_bound_and_no_more():
+    from agent_substrate.policy import MAX_RULES
+    rules = tuple(_rule(f"r{i}") for i in range(MAX_RULES + 1))
+    assert len(_doc(rules=rules[1:]).rules) == MAX_RULES
+    with pytest.raises(PolicyError, match="rule bound"):
+        _doc(rules=rules)
+
+
 def _req(action="act", subject="alice", role="WORKER", resource="res"):
     return PolicyRequest(action=action, subject=subject, role=role,
                          resource=resource)

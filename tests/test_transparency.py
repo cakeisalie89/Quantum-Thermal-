@@ -93,14 +93,34 @@ def test_a_root_does_not_fix_its_size_so_a_checkpoint_binds_both():
     """RFC 9162 takes the size as an input to verification: a root alone
     does not commit to it. Leaf 0's proof in a tree of three verifies as
     leaf 0 of a tree of four against the same root, because the two paths
-    have one shape, and over the sizes to 64 this holds for 1,824 proofs of
-    each kind. A checkpoint therefore states the size beside the root, and
-    a cosignature covers both. A fork never verifies, at any size."""
+    have one shape, and over the sizes to 64 a larger size verifies so for
+    1,824 proofs of each kind, and a smaller one for as many. A checkpoint
+    therefore states the size beside the root, and a cosignature covers
+    both. A fork never verifies, at any size."""
     r3 = T.root(D[:3])
     assert T.verify_inclusion(0, 4, T.leaf_hash(D[0]), T.inclusion_proof(
         0, D[:3]), r3)
     assert T.verify_consistency(1, 3, T.root(D[:1]), T.root(D[:4]),
                                 T.consistency_proof(1, D[:4]))
+
+
+def test_a_proof_verifies_for_no_tree_of_another_shape():
+    """AUD-410. The sizes that a consistency proof verifies for besides its
+    own are those whose path has the same shape, which the docstring above
+    counts. Where the proof ends before the tree does, both roots come out
+    right, and a tree of two would have the root of a tree of one."""
+    assert not T.verify_consistency(1, 2, T.root(D[:1]), T.root(D[:1]), [])
+    larger = smaller = 0
+    for n in range(1, 65):
+        rn = T.root(D[:n])
+        for m in range(1, n):
+            rm, p = T.root(D[:m]), T.consistency_proof(m, D[:n])
+            at = [size for size in range(1, 65)
+                  if T.verify_consistency(m, size, rm, rn, p)]
+            assert n in at
+            larger += at[-1] > n
+            smaller += at[0] < n
+    assert (larger, smaller) == (1824, 1824)
 
 
 def test_proofs_are_logarithmic():

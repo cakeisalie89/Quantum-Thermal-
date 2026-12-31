@@ -175,7 +175,8 @@ def select_top(items, k: int, *, descending: bool = True) -> Selection:
             selected.extend(t.keys)
             continue
         return Selection(k, tuple(selected), t.keys, room, AMBIGUOUS)
-    return Selection(k, tuple(selected), (), 0, RESOLVED)
+    # fewer than k there may be: the slots nothing is left for stay open
+    return Selection(k, tuple(selected), (), k - len(selected), RESOLVED)
 
 
 def _rank_of(tier_list) -> dict:
@@ -190,7 +191,7 @@ class RankComparison:
     discordant: tuple
     resolved_by_a_only: tuple
     resolved_by_b_only: tuple
-    kendall_tau_b: float
+    kendall_tau_b: float | None
     pairs: int
 
     def to_record(self) -> dict:
@@ -213,7 +214,9 @@ def compare(method_a: str, tiers_a, method_b: str, tiers_b
     METHODS_DISAGREE, reported and never resolved here -- which method is
     right is a scientific question for a person. A pair one method orders
     and the other leaves in one tier is not a disagreement; it is recorded.
-    Kendall's tau-b is computed over tier ranks, ties as ties.
+    Kendall's tau-b is computed over tier ranks, ties as ties; where one
+    ranking orders no pair at all it is undefined, and None: 0.0 would say
+    that the two were compared and are unrelated.
     """
     ra, rb = _rank_of(tiers_a), _rank_of(tiers_b)
     if set(ra) != set(rb):
@@ -248,7 +251,7 @@ def compare(method_a: str, tiers_a, method_b: str, tiers_b
                 ties_b += 1
     n0 = len(keys) * (len(keys) - 1) // 2
     denom = math.sqrt((n0 - ties_a) * (n0 - ties_b))
-    tau = (conc - dis) / denom if denom else 0.0
+    tau = (conc - dis) / denom if denom else None
     if disc:
         status = DISAGREE
     elif [t.keys for t in tiers_a] == [t.keys for t in tiers_b]:

@@ -1350,6 +1350,16 @@ def test_the_service_and_the_grant_must_BOTH_permit(tmp_path):
         "registering a service must not widen a grant")
 
 
+def test_a_service_declares_as_many_operations_as_its_bound_and_no_more():
+    from agent_substrate.netauth import MAX_SERVICE_OPERATIONS
+    ops = tuple(ServiceOperation("GET", f"/v{i}")
+                for i in range(MAX_SERVICE_OPERATIONS + 1))
+    assert len(_service(operations=ops[1:]).operations) == \
+        MAX_SERVICE_OPERATIONS
+    with pytest.raises(NetworkError, match="over the 128 bound"):
+        _service(operations=ops)
+
+
 def test_a_service_with_no_operations_is_refused():
     """An empty contract permits nothing and is almost always a
     serialization failure rather than an intent."""

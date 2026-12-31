@@ -266,6 +266,18 @@ def test_a_client_claiming_authority_is_refused(resp):
             PR.envelope(r, context=_context(), agent_id=AGENT, adapter=ad)
 
 
+@pytest.mark.parametrize("rationale", ["r" * 20_001, None, ["r"]],
+                         ids=["a text too long", "none", "a list"])
+def test_a_rationale_is_a_text_of_a_bounded_length(rationale):
+    resp = {"kind": "MODEL_RUN", "provider": None, "model": None,
+            "rationale": rationale, "request": {
+                "model_id": "m", "model_version": "1", "parameters": {}}}
+    ad = PR.ExternalClientAdapter(lambda c: resp)
+    with pytest.raises(PR.ProposalRefused, match="at most 20000 characters"):
+        for r in ad.responses(_context()):
+            PR.envelope(r, context=_context(), agent_id=AGENT, adapter=ad)
+
+
 def test_the_trusted_core_names_no_provider_and_imports_no_client():
     src = (ROOT / "agent_substrate" / "proposals.py").read_text().lower()
     for name in ("anthropic", "openai", "gemini", "import requests",
@@ -862,7 +874,49 @@ _UNREADABLE = [
     ("conclude-summary", [_kind("CONCLUDE", summary="")], "1..2000",
      "a summary of no"),
     ("abstain", [_kind("ABSTAIN", reason="")], "1..2000", "a reason of no"),
-] + [(f"credential-{i}", [_set("request", "parameters", "note",
+] + [(f"a-number-{i}", [change], why, noted)
+     for i, (change, why, noted) in enumerate((
+         # a number stands where a text or a list does
+         (_set("agent_id", value=7), "agent_id", "no name"),
+         (_set("context", "digest", value=7), "context.digest", "digest"),
+         (_cites(dict(_CITE, line_start="1")), "line range", "line range"),
+         (_cites(dict(_CITE, source_sha256=7)), "source_sha256",
+          "its source by no digest"),
+         (_set("rationale_sha256", value=7), "rationale_sha256",
+          "a rationale carried by no digest"),
+         (_set("parent_proposal_id", value=7), "parent_proposal_id",
+          "a parent that is no proposal id"),
+         (_set("iteration", value="1"), "iteration", "an iteration outside"),
+         (_set("created_by", "adapter_version", value=7), "adapter_version",
+          "an adapter version that is no name"),
+         (_set("created_by", "input_digest", value=7), "input_digest",
+          "an input named by no digest"),
+         (_set("request", "model_id", value=7), "not a name",
+          "a model run naming no model"),
+         (_kind("SIMULATION_PLAN", steps=7), "1..32",
+          "a plan of no 1 to 32 runs"),
+         (_kind("RETRY", retry_of=7), "retry_of", "a retry of no proposal"),
+         (_kind("DIAGNOSTIC", question=7), "1..2000",
+          "a question or subject"),
+         (_kind("CODE_PATCH", patch_sha256=7), "patch_sha256",
+          "a patch not carried by its digest"),
+         (_kind("CODE_PATCH", files=[7]), "relative paths",
+          "a patch naming its files"),
+         (_kind("CODE_PATCH", summary=7), "at most 2000",
+          "a patch summary"),
+         (_kind("HYPOTHESIS", hypothesis_id=7), "hypothesis_id",
+          "a hypothesis named by no name"),
+         (_kind("HYPOTHESIS", statement=7), "statement",
+          "a statement of no"),
+         (_kind("HYPOTHESIS", depends_on=7), "depends_on",
+          "depending on no 32 names"),
+         (_kind("HYPOTHESIS", depends_on=[7]), "depends_on",
+          "depending on no 32 names"),
+         (_kind("CONCLUDE", hypothesis_id=7), "hypothesis_id",
+          "a conclusion naming no hypothesis"),
+         (_kind("CONCLUDE", summary=7), "1..2000", "a summary of no"),
+         (_kind("ABSTAIN", reason=7), "1..2000", "a reason of no"),
+     ))] + [(f"credential-{i}", [_set("request", "parameters", "note",
                                  value=f"use {s}")],
       "credential", "a string carries") for i, s in enumerate(_SECRETS)] \
   + [(f"credential-key-{i}", [_set("request", "parameters", s, value=1.0)],

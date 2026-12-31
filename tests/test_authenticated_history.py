@@ -48,7 +48,9 @@ from agent_substrate.inference import InferenceGateway  # noqa: E402
 from agent_substrate.proposals import received  # noqa: E402
 from agent_substrate.prov_export import export_log  # noqa: E402
 from agent_substrate.research import ResearchLedger  # noqa: E402
-from agent_substrate.reconstruct import reconstruct, reconstruct_tasks  # noqa: E402
+from agent_substrate.reconstruct import (  # noqa: E402
+    reconstruct, reconstruct_subsystems, reconstruct_tasks,
+)
 from agent_substrate.roles import RoleDelegations, RoleRegistry  # noqa: E402
 from agent_substrate.scheduler import Scheduler  # noqa: E402
 from agent_substrate.secrets import SecretStore  # noqa: E402
@@ -122,6 +124,35 @@ def test_a_provider_that_signs_what_the_rfc_does_not_is_refused():
     with pytest.raises(signature.ProviderError,
                        match="signature differs from RFC 8032"):
         signature.require_vetted(_WrongSigner())
+
+
+@dataclass(frozen=True)
+class _WrongKey(_StandIn):
+    """Derives another public key from the secret."""
+
+    def public_key(self, secret):
+        return bytes(32)
+
+
+@dataclass(frozen=True)
+class _NearlyTrue(_StandIn):
+    """Answers 1 where the answer is yes."""
+
+    def verify(self, public, message, signature_):
+        return int(super().verify(public, message, signature_))
+
+
+@pytest.mark.parametrize("provider, says", [
+    (_WrongKey(), "public key differs from RFC 8032"),
+    (_NearlyTrue(), "the RFC's own signature does not verify"),
+    (_StandIn(assurance="SOUND"), "states no known assurance"),
+    (object(), "states no known assurance"),
+    (_StandIn(scheme="rsa"), "is not an ed25519 provider"),
+], ids=["another key", "no plain yes", "another word", "no word",
+        "another scheme"])
+def test_a_provider_that_is_not_what_it_says_is_refused(provider, says):
+    with pytest.raises(signature.ProviderError, match=says):
+        signature.require_vetted(provider)
 
 
 def test_a_provider_that_behaves_like_ed25519_and_says_vetted_is_accepted():
@@ -309,6 +340,36 @@ def test_a_declaration_written_anywhere_else_is_refused_on_read(tmp_path):
     assert not report.ok and events == []
     assert any("declares its security profile once" in p
                for p in report.problems), report.problems
+
+
+def test_a_declaration_after_an_anchor_is_refused_too(tmp_path):
+    """A projection that catches up reads the tail, and not the beginning."""
+    path = tmp_path / "log.jsonl"
+    log = EventLog(path)
+    log.append(actor="p", action="record.create", target="r",
+               payload={"record_id": "r", "kind": "k", "proposer": "p"})
+    anchor = log.anchor_at(0)
+    _forge(path, actor="p", action=ACT_SECURITY_PROFILE, target="history",
+           payload={"profile": PROFILE_UNAUTHENTICATED_LEGACY})
+    with pytest.raises(ev_mod.ChainBroken, match="profile once, as its first"):
+        EventLog(path).advance(anchor)
+
+
+def test_a_tail_is_not_read_under_a_first_record_that_does_not_check(
+        tmp_path):
+    """The first record says which profile the tail is read under."""
+    path = tmp_path / "log.jsonl"
+    log = EventLog(path)
+    for rid in ("r1", "r2", "r3"):
+        log.append(actor="p", action="record.create", target=rid,
+                   payload={"record_id": rid, "kind": "k", "proposer": "p"})
+    anchor = log.anchor_at(1)
+    assert len(EventLog(path).advance(anchor)[0]) == 1
+    first, rest = path.read_bytes().split(b"\n", 1)
+    path.write_bytes(first.replace(b'"actor":"p"', b'"actor":"q"')
+                     + b"\n" + rest)
+    with pytest.raises(ev_mod.ChainBroken, match="genesis record does not"):
+        EventLog(path).advance(anchor)
 
 
 def test_an_unknown_declared_profile_reads_as_nothing(tmp_path):
@@ -684,6 +745,12 @@ def test_the_independent_reader_refuses_a_scoped_authenticator_itself(
     assert out.records == {}, sorted(out.records)
     assert any("every actor" in u for u in out.unauthorized), (
         out.unauthorized)
+    # and its readers of tasks and of the other ledgers, each by itself
+    for read, field in ((reconstruct_tasks, "unauthorized"),
+                        (reconstruct_subsystems, "anomalies")):
+        (said,) = getattr(read(EventLog(tmp_path / "log.jsonl"),
+                               authenticator=_scoped(att, "alice")), field)
+        assert "asks only ['alice']" in said, said
     # the control: asking every actor, the second reader folds alice's
     # records and refuses mallory's by name
     out = reconstruct(EventLog(tmp_path / "log.jsonl"),

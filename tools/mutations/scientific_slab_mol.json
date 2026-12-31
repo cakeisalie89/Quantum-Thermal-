@@ -15,15 +15,15 @@
   {
    "name": "ML2_coarse_answer",
    "path": "scientific/checks/slab_mol.py",
-   "find": "        ratio = max(ratio, abs(q.value - tf) / tol)\n",
-   "replace": "        ratio = max(ratio, abs(q.value - tc) / tol)\n",
+   "find": "    return fine, [c - f for c, f in zip(coarse, fine)]\n",
+   "replace": "    return coarse, [c - f for c, f in zip(coarse, fine)]\n",
    "rationale": "the coarse answer with the fine answer's error estimate: the defect this check was written with and its own test caught"
   },
   {
    "name": "ML3_own_error_dropped",
    "path": "scientific/checks/slab_mol.py",
-   "find": "        r_check = abs(tc - tf) / 3.0       # the error of tf, not of tc\n",
-   "replace": "        r_check = abs(tc - tf) * 100.0\n",
+   "find": "    space = sum(max(map(abs, cause)) for cause in causes) / 3.0\n",
+   "replace": "    space = sum(max(map(abs, cause)) for cause in causes) * 100.0\n",
    "rationale": "an inflated own-error estimate widens the tolerance until a wrong solver passes"
   },
   {
@@ -55,11 +55,46 @@
    "rationale": "AUD-025: the check credits itself less error in its agreement than its criterion does"
   },
   {
-   "name": "MOL9_the_agreement_states_the_coarse_solution",
+   "name": "MOL9_the_agreement_states_another_solution",
    "path": "scientific/checks/slab_mol.py",
    "find": "            o, tf, GCI_SAFETY * r_check + 64 * _EPS * abs(tf),\n",
-   "replace": "            o, tc, GCI_SAFETY * r_check + 64 * _EPS * abs(tf),\n",
-   "rationale": "AUD-025: the agreement states the coarse solve, whose error r_check does not bound"
+   "replace": "            o, tf + r_check, GCI_SAFETY * r_check + 64 * _EPS * abs(tf),\n",
+   "rationale": "AUD-025: the check states a value beside its own answer, off by the error it credits itself"
+  },
+  {
+   "name": "MOL10_the_integrator_makes_no_error",
+   "path": "scientific/checks/slab_mol.py",
+   "find": "    return fine, space + BDF_ERROR * step, n\n",
+   "replace": "    return fine, space + 0.0 * step, n\n",
+   "rationale": "AUD-398: what the integrator's tolerance allows is left out of the stated error"
+  },
+  {
+   "name": "MOL11_both_causes_are_taken_together",
+   "path": "scientific/checks/slab_mol.py",
+   "find": "    if p[\"q_W_m3\"] and p[\"T0_K\"] != p[\"T_inf_K\"]:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-398: for some mix of the two causes the solves agree at every point by accident"
+  },
+  {
+   "name": "MOL12_the_grid_does_not_follow_the_time",
+   "path": "scientific/checks/slab_mol.py",
+   "find": "    n = max(NODES, 4 * math.ceil(LAYER / part / 4.0))\n",
+   "replace": "    n = NODES\n",
+   "rationale": "AUD-398: 160 intervals where the layer at the face is narrower than one of them"
+  },
+  {
+   "name": "MOL13_no_time_is_too_short_for_the_grid",
+   "path": "scientific/checks/slab_mol.py",
+   "find": "    if n > MAX_NODES:\n",
+   "replace": "    if n > 100 * MAX_NODES:\n",
+   "rationale": "AUD-398: a time that takes more intervals than the check has a use for is not refused"
+  },
+  {
+   "name": "MOL14_the_estimate_is_of_the_first_point",
+   "path": "scientific/checks/slab_mol.py",
+   "find": "    space = sum(max(map(abs, cause)) for cause in causes) / 3.0\n",
+   "replace": "    space = sum(abs(cause[0]) for cause in causes) / 3.0\n",
+   "rationale": "AUD-398: the estimate is of the insulated side, which the layer at the face has not reached"
   }
  ]
 }

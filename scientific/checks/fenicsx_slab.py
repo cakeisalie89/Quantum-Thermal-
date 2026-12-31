@@ -13,12 +13,26 @@ environment (``tools/fenicsx_env.py``) through
 imports nothing from this repository, so the producer's code cannot reach it
 even by accident.
 
-THE CRITERION. Both sides state a second-order discretization estimate --
-the producer per output, the FEM solve by repeating itself at half
-resolution (|T_h - T_2h| / 3, Richardson). Each becomes a Grid Convergence
-Index with Roache's two-level factor of safety 3, and the two solutions must
-agree within the sum: |T_FV - T_FEM| <= GCI_FV + GCI_FEM + 64 eps |T|. A
-disagreement outside that is more than both methods' own errors can explain.
+ITS OWN RESOLUTION. The solve is repeated at half resolution, and its error
+is stated as the largest |T_h - T_2h| / 3 of the five samples (Richardson),
+of the initial difference by itself and of the source by itself, added: at
+one point, and for one mix of the two, the solves can agree by accident,
+where their difference changes sign, and the problem is linear in both.
+That estimate holds on a grid that resolves what the time and the film
+ask of it, so ``grid_for`` chooses the grid by them: elements enough that
+heat diffuses across LAYER of the coarser solve's, and steps enough that
+Crank-Nicolson, which turns a stiff mode over at every step instead of
+damping it, has worn the stiffest one down to exp(-16) of itself. The
+eigenvalues of these elements are at most 12 nx^2 + 3.5 nx Bi, in units of
+alpha / L^2; the film's share is the node on the face. A problem that asks
+for more than MAX_NX or MAX_STEPS is NOT_RUN, never a pass. (Until AUD-399
+the grid was 80 elements and 240 steps for every problem.)
+
+THE CRITERION. Both sides state a discretization estimate. Each becomes a
+Grid Convergence Index with Roache's two-level factor of safety 3, and the
+two solutions must agree within the sum: |T_FV - T_FEM| <= GCI_FV + GCI_FEM
++ 64 eps |T|. A disagreement outside that is more than both methods' own
+errors can explain.
 The FEM solution must also be laterally uniform (the 2D problem reduces to
 the 1D slab only if it is), within 1e-9 K; a solve that is not has not
 solved this problem and the check FAILS on it.
@@ -50,7 +64,7 @@ from ..result import OutputStatus, ResultBundle
 from ..verification import (
     CheckType, Establishes, Independence, Status, VerificationResult,
 )
-from . import agreement, own_answer, quantity, resolution
+from . import NoAnswer, agreement, own_answer, quantity, resolution
 
 CHECK_ID = "thermal.slab_fenicsx"
 MODEL_ID = "thermal.slab_transient"
@@ -74,9 +88,14 @@ PARAMETERS = ("L_m", "k_W_m_K", "rho_c_J_m3_K", "q_W_m3", "h_W_m2_K",
               "T_inf_K", "T0_K", "t_end_s")
 GCI_SAFETY = 3.0
 LATERAL_MAX_K = 1e-9
-#: the FEM resolution: elements along x and Crank-Nicolson steps; the
-#: half-resolution solve that gives the estimate uses half of each
+#: the FEM resolution, at the least: elements along x and across, and
+#: Crank-Nicolson steps; the half-resolution solve that gives the estimate
+#: uses half of the first and the last
 NX, NY, STEPS = 80, 4, 240
+#: and at the most
+MAX_NX, MAX_STEPS = 640, 20_000
+#: elements of the coarser solve in sqrt(alpha t_end), at the least
+LAYER = 2.0
 TIMEOUT_S = 1800
 _EPS = sys.float_info.epsilon
 
@@ -184,16 +203,44 @@ def slab_request(params: dict, nx: int, ny: int, steps: int) -> dict:
             "x_samples": [f * p["L_m"] for f in SAMPLE_FRACTIONS]}
 
 
+def grid_for(params: dict) -> tuple:
+    """``(nx, steps)`` of the finer solve: an nx that is a multiple of 8,
+    so that every sample is a node of both, and an even number of steps."""
+    fo = params["k_W_m_K"] * params["t_end_s"] \
+        / (params["rho_c_J_m3_K"] * params["L_m"] ** 2)
+    bi = params["h_W_m2_K"] * params["L_m"] / params["k_W_m_K"]
+    nx = max(NX, 8 * math.ceil(LAYER / math.sqrt(fo) / 4.0))
+    stiffest = 12.0 * nx * nx + 3.5 * nx * bi
+    steps = max(STEPS, 2 * math.ceil(math.sqrt(fo * stiffest)))
+    if nx > MAX_NX or steps > MAX_STEPS:
+        raise NoAnswer(f"at Fo = {fo:.3g} and Bi = {bi:.3g} this takes {nx} "
+                       f"elements and {steps} steps, more than {MAX_NX} and "
+                       f"{MAX_STEPS}")
+    return nx, steps
+
+
 def fem_solution(params: dict, *, exe: str | None = None) -> dict:
-    """The FEM samples, their estimate, and both runs' records."""
-    fine = run_runner(slab_request(params, NX, NY, STEPS), exe=exe)
-    coarse = run_runner(slab_request(params, NX // 2, NY, STEPS // 2),
-                        exe=exe)
-    est = [abs(a - b) / 3.0 for a, b in zip(fine["T"], coarse["T"])]
-    return {"T": fine["T"], "estimate": est,
+    """The FEM samples, their estimate, and the records of the runs that
+    these rest on, the finer and the coarser of the whole first."""
+    nx, steps = grid_for(params)
+
+    def twice(p: dict) -> tuple:
+        fine = run_runner(slab_request(p, nx, NY, steps), exe=exe)
+        coarse = run_runner(slab_request(p, nx // 2, NY, steps // 2),
+                            exe=exe)
+        return fine, coarse, [a - b for a, b in zip(fine["T"], coarse["T"],
+                                                    strict=True)]
+    fine, coarse, apart = twice(params)
+    runs, causes = [fine, coarse], [apart]
+    if params["q_W_m3"] and params["T0_K"] != params["T_inf_K"]:
+        *more, alone = twice({**params, "q_W_m3": 0.0})
+        runs += more
+        causes = [alone, [d - a for d, a in zip(apart, alone)]]
+    est = sum(max(map(abs, cause)) for cause in causes) / 3.0
+    return {"T": fine["T"], "estimate": [est] * len(fine["T"]),
             "lateral_max_abs_K": max(fine["lateral_max_abs_K"],
                                      coarse["lateral_max_abs_K"]),
-            "fine": fine, "coarse": coarse}
+            "fine": fine, "coarse": coarse, "runs": runs}
 
 
 def run_check(bundle: ResultBundle, *, verifier_id: str,
@@ -250,10 +297,11 @@ def run_check(bundle: ResultBundle, *, verifier_id: str,
             o, t_fem, GCI_SAFETY * e_fem + 64 * _EPS * abs(t_fem),
             resolution_class=RC.DISCRETIZATION_ESTIMATE,
             basis="P1 finite elements at two resolutions: three times the "
-                  "Richardson estimate |T_h - T_2h| / 3, plus rounding"))
+                  "largest Richardson estimates |T_h - T_2h| / 3 of the "
+                  "initial difference and of the heating, plus rounding"))
     if fem["lateral_max_abs_K"] > LATERAL_MAX_K:
         ratio = max(ratio, math.inf)
-    evidence = (digest(fem["fine"]), digest(fem["coarse"]))
+    evidence = tuple(digest(run) for run in fem["runs"])
     status = Status.PASS if ratio <= 1.0 else Status.FAIL
     prov = fem["fine"]["provenance"]
     return VerificationResult(

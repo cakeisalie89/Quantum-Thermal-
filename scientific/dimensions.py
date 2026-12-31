@@ -112,7 +112,7 @@ PREFIXES = {"G": Fraction(10**9), "M": Fraction(10**6), "k": Fraction(1000),
 _PREFIXABLE = frozenset({"m", "g", "s", "A", "K", "mol", "N", "J", "W", "Pa",
                          "Hz"})
 
-_FACTOR = re.compile(r"([A-Za-z]+|1)(?:\^([+-]?\d+(?:/\d+)?))?")
+_FACTOR = re.compile(r"([A-Za-z]+|1)(?:\^([+-]?[0-9]+))?")
 
 
 def _symbol(sym: str) -> Unit:
@@ -135,7 +135,7 @@ def _term(text: str) -> Unit:
             raise DimensionError(f"{f!r} is not a unit factor")
         u = _symbol(m[1])
         if m[2] is not None:
-            u = u ** Fraction(m[2])
+            u = u ** int(m[2])
         if len(factors) == 1 and m[2] is None:
             return u                     # a lone symbol keeps its offset
         out = out * u
@@ -145,8 +145,9 @@ def _term(text: str) -> Unit:
 def parse(unit: str) -> Unit:
     """The unit ``unit`` names: ``term`` or ``term/denominator``, where a
     term is factors separated by spaces or ``*``, each a symbol with an
-    optional (possibly fractional) power, and a denominator is one factor
-    or a parenthesized term."""
+    optional integer power, and a denominator is one factor or a
+    parenthesized term. A fractional power is not written: its ``/`` would
+    be the denominator's."""
     if not isinstance(unit, str) or not unit.strip():
         raise DimensionError("a unit must be a non-empty string ('1' for "
                              "dimensionless)")

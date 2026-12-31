@@ -97,6 +97,201 @@ def test_a_granted_reservation_on_a_withdrawn_budget(tmp_path):
     _both_refuse(w, "BUDGET_WITHDRAWN", "a withdrawn budget")
 
 
+@pytest.mark.parametrize("asked, limits, first, second", [
+    ({"budget_id": "b9"}, {}, "BUDGET_UNKNOWN", "no such budget"),
+    ({"caller": "mallory"}, {}, "CALLER_NOT_ALLOWED", "does not name"),
+    ({"model": "other"}, {}, "MODEL_NOT_ALLOWED", "does not cover"),
+    ({}, {"max_input_bytes": 10}, "prompt bytes", "prompt_bytes over"),
+    ({"max_output_tokens": 1001}, {}, "output tokens", "output_tokens over"),
+    ({"max_output_bytes": 10_001}, {}, "output bytes", "output_bytes over"),
+    ({"timeout_s": 31}, {}, "timeout seconds", "timeout_s over"),
+    ({"max_attempts": 4}, {}, "attempts", "max_attempts over"),
+    ({}, {"max_calls": 1}, "calls: 1 held", "over the budget's totals"),
+    ({}, {"max_input_tokens": 800}, "input tokens: ", "budget's totals"),
+    ({}, {"max_output_tokens": 149}, "output tokens: ", "budget's totals"),
+    ({}, {"max_calls_per_window": 1}, "RATE_LIMITED", "rate window"),
+], ids=lambda x: str(x) if isinstance(x, dict) else None)
+def test_a_granted_reservation_the_budget_refuses(tmp_path, asked, limits,
+                                                  first, second):
+    """One call is made under the budget, and a second is granted by a record
+    that no gateway would write. Each limit is held by both readers."""
+    w = G.World(tmp_path, **limits)
+    if "max_input_bytes" not in limits:
+        w.infer(w.request("a"))
+    assert _anomalies(w) == []
+    req = w.request("b", **asked)
+    G._append_raw(w, I.ACT_RESERVE, req.request_id, G._granted(w, req))
+    _both_refuse(w, first, second)
+
+
+@pytest.mark.parametrize("asked, limits", [
+    ({"max_output_tokens": 1000, "max_output_bytes": 10_000, "timeout_s": 30},
+     {}),
+    ({}, {"max_calls": 2}), ({}, {"max_output_tokens": 150}),
+    ({}, {"max_calls_per_window": 2}),
+], ids=str)
+def test_a_granted_reservation_at_the_budget_s_edge(tmp_path, asked, limits):
+    """CONTROL: exactly what the budget allows."""
+    w = G.World(tmp_path, **limits)
+    w.infer(w.request("a"))
+    req = w.request("b", **asked)
+    G._append_raw(w, I.ACT_RESERVE, req.request_id, G._granted(w, req))
+    assert w.gateway().budget_usage("b1")["calls"] == 2
+    assert _anomalies(w) == []
+
+
+@pytest.mark.parametrize("asked, attempt, first, second", [
+    ({"key": "once", "max_attempts": 1}, 2, "ATTEMPTS_EXHAUSTED",
+     "more attempts than the request allows"),
+    ({"key": "done"}, 2, "already has an answer", "after it was answered"),
+    ({"key": "done", "max_output_tokens": 99}, 1, "one key, one question",
+     "a second question for one key"),
+], ids=["past its attempts", "after its answer", "another's key"])
+def test_a_reservation_out_of_its_turn(tmp_path, asked, attempt, first,
+                                       second):
+    replies = [I.ProviderReply("ERROR"), G.ok()]
+    w = G.World(tmp_path, lambda req, prompt, n: replies.pop(0))
+    assert not w.infer(w.request("once", max_attempts=1)).ok
+    assert w.infer(w.request("done")).ok
+    req = w.request(**asked)
+    G._append_raw(w, I.ACT_RESERVE, req.request_id,
+                  G._granted(w, req, attempt=attempt))
+    _both_refuse(w, first, second)
+
+
+@pytest.mark.parametrize("change, first, second", [
+    ({"request_id": "infer-" + "0" * 64}, "not its request's digest",
+     "filed under another id"),
+    ({"attempt": True}, "attempt True where the next is 1",
+     "inference attempt True where 1 is next"),
+    ({"attempt": 2}, "attempt 2 where the next is 1",
+     "inference attempt 2 where 1 is next"),
+    ({"granted": False, "refusal": "TIRED"}, "refusal 'TIRED' is not one of",
+     "refusal 'TIRED' is not one"),
+    ({"granted": False, "refusal": None}, "refusal None is not one of",
+     "refusal None is not one"),
+    ({"lease_until": 0}, "lease_until is not", "an inference lease that is"),
+], ids=str)
+def test_a_reservation_its_gateway_would_not_write(tmp_path, change, first,
+                                                   second):
+    w = G.World(tmp_path)
+    p = {**G._granted(w, w.request()), **change}
+    G._append_raw(w, I.ACT_RESERVE, p["request_id"], p)
+    _both_refuse(w, first, second)
+
+
+def test_a_budget_under_a_digest_that_is_not_its_own(tmp_path):
+    w = G.World(tmp_path)
+    G._append_raw(w, I.ACT_BUDGET, "b2", {
+        "budget": G.budget(budget_id="b2").body(),
+        "budget_digest": G.budget().digest()}, actor="owner")
+    _both_refuse(w, "budget digest mismatch", "digest is not its own")
+
+
+def test_a_budget_is_issued_once_or_with_the_same_terms(tmp_path):
+    w = G.World(tmp_path)
+    for calls, clean in ((20, True), (21, False)):
+        b = G.budget(max_calls=calls)
+        G._append_raw(w, I.ACT_BUDGET, "b1", {
+            "budget": b.body(), "budget_digest": b.digest()}, actor="owner")
+        if clean:
+            assert w.gateway().budget_usage("b1")["calls"] == 0
+            assert _anomalies(w) == []
+    _both_refuse(w, "different terms", "with other terms")
+
+
+def _in_flight(w):
+    """A dispatched attempt, and the result its gateway would write."""
+    req = w.request()
+    att = w.gw._reserve(req, w.prompt)
+    w.gw._dispatch(att)
+    return req, att, {
+        "request_id": req.request_id, "attempt": 1, "outcome": I.OK,
+        "dispatched": True, "usage": G.USAGE,
+        "cost_micro": I.cost_micro(G.budget().prices, G.MODEL, 100, 50),
+        "overrun": False, "response_sha256": "0" * 64, "response_bytes": 1,
+        "claimed": None, "error": "", "latency_ms": 1,
+        "settled_by": "gateway"}
+
+
+def test_a_result_as_its_gateway_writes_it_is_read_by_both(tmp_path):
+    w = G.World(tmp_path)
+    req, _, said = _in_flight(w)
+    G._append_raw(w, I.ACT_RESULT, req.request_id, said)
+    assert w.gateway().budget_usage("b1")["input_tokens"] == 100
+    assert _anomalies(w) == []
+
+
+@pytest.mark.parametrize("change, first, second", [
+    ({"outcome": "FINE"}, "outcome 'FINE'", "inference outcome 'FINE'"),
+    ({"outcome": I.NOT_SENT, "usage": None, "response_sha256": None,
+      "cost_micro": 0}, "NOT_SENT for an attempt", "contradicts"),
+    ({"dispatched": False}, "says dispatched=False", "contradicts"),
+    ({"dispatched": 1}, "says dispatched=1", "contradicts"),
+    ({"usage": None}, "OK without usage", "without usage"),
+    ({"usage": [100, 50]}, "OK without usage", "without usage"),
+    ({"usage": {"input_tokens": 100}}, "OK without usage", "without usage"),
+    ({"usage": {**G.USAGE, "more": 1}}, "OK without usage", "without usage"),
+    ({"usage": {**G.USAGE, "output_tokens": True}}, "OK without usage",
+     "without usage"),
+    ({"usage": {**G.USAGE, "output_tokens": "50"}}, "OK without usage",
+     "without usage"),
+    ({"usage": {**G.USAGE, "output_tokens": -1}}, "OK without usage",
+     "without usage"),
+    ({"response_sha256": None}, "OK without usage", "a response digest"),
+    ({"cost_micro": 0}, "the rule gives", "where the rule gives"),
+    ({"overrun": True}, "the rule gives", "where the rule gives"),
+    ({"overrun": 0}, "the rule gives", "where the rule gives"),
+    ({"usage": {**G.USAGE, "output_tokens": 101}, "cost_micro": 302},
+     "the rule gives", "where the rule gives"),
+    ({"usage": {"input_tokens": 800, "output_tokens": 0},
+      "cost_micro": 800}, "the rule gives", "where the rule gives"),
+], ids=lambda x: ", ".join(f"{k}={v}" for k, v in x.items())[:60]
+   if isinstance(x, dict) else None)
+def test_a_result_its_gateway_would_not_write(tmp_path, change, first,
+                                              second):
+    w = G.World(tmp_path)
+    req, att, said = _in_flight(w)
+    if first == "OK without usage":        # settled at what it was held at
+        change = {"cost_micro": att.reserved_cost, **change}
+    G._append_raw(w, I.ACT_RESULT, req.request_id, {**said, **change})
+    _both_refuse(w, first, second)
+
+
+@pytest.mark.parametrize("when, first, second", [
+    ("again", "dispatched twice", "dispatched twice"),
+    ("after its result", "after its result", "after its result"),
+    ("late", "dispatched too late", "outside its lease"),
+    ("never reserved", "no granted reservation", "no reservation granted"),
+    ("of attempt True", "attempt True is not a", "no reservation granted"),
+])
+def test_a_dispatch_out_of_its_turn(tmp_path, when, first, second):
+    w = G.World(tmp_path)
+    if when in ("again", "after its result"):
+        req, _, said = _in_flight(w)
+        if when == "after its result":
+            G._append_raw(w, I.ACT_RESULT, req.request_id, said)
+    else:
+        req = w.request()
+        if when != "never reserved":
+            w.gw._reserve(req, w.prompt)
+        if when == "late":
+            w.clock.t += I.LEASE_GRACE_S + 1
+    G._append_raw(w, I.ACT_DISPATCH, req.request_id, {
+        "request_id": req.request_id,
+        "attempt": True if when == "of attempt True" else 1,
+        "reserve_seq": 3})
+    _both_refuse(w, first, second)
+
+
+def test_a_granted_reservation_under_a_withdrawn_policy(tmp_path):
+    w = G.World(tmp_path)
+    w.policies.withdraw(G.POLICY, actor="owner", reason="done")
+    req = w.request()
+    G._append_raw(w, I.ACT_RESERVE, req.request_id, G._granted(w, req))
+    _both_refuse(w, "CONTEXT_STALE", "policy no longer in force")
+
+
 def test_a_granted_reservation_for_a_stale_context(tmp_path):
     w = G.World(tmp_path)
     w.policies.publish(G._policy(2), actor="owner")

@@ -60,6 +60,27 @@
    "find": "        if c.supersedes is not None and not any(\n                x.name == c.supersedes and x.basis == ESTIMATED",
    "replace": "        if False and not any(\n                x.name == c.supersedes and x.basis == ESTIMATED",
    "rationale": "a measurement replaces an assumed or another measured contribution in the total"
+  },
+  {
+   "name": "SU9_nothing_established_is_an_error_of_zero",
+   "path": "scientific/uncertainty.py",
+   "find": "        return {\"half_width\": (sum(c.half_width for c in used) if used\n                               else None),\n",
+   "replace": "        return {\"half_width\": sum(c.half_width for c in used),\n",
+   "rationale": "AUD-401: a budget with nothing in it states the value to plus or minus zero"
+  },
+  {
+   "name": "SU10_an_empty_budget_left_nothing_out",
+   "path": "scientific/uncertainty.py",
+   "find": "                       \"no contribution is listed\" if half is None else\n",
+   "replace": "                       \"nothing left out\" if half is None else\n",
+   "rationale": "AUD-401: the budget that lists nothing says that nothing was left out"
+  },
+  {
+   "name": "SU11_the_error_of_no_value",
+   "path": "scientific/uncertainty.py",
+   "find": "        if not math.isfinite(self.value):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-401: an error is stated of a value that is no number"
   }
  ]
 }

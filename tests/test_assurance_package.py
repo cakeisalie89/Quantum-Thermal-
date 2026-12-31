@@ -940,7 +940,7 @@ def _statement(s):
 
 def _coverage(s):
     _budget(s)["estimate_covers_measured"]["verdict"] = \
-        "ESTIMATE_COVERS_MEASURED"
+        "ESTIMATE_DOES_NOT_COVER"
 
 
 def _numbered_gap(s):
@@ -1113,18 +1113,19 @@ def test_an_invariant_that_is_measured_is_also_held_to_its_bound(below,
     stays there. One cell of it is a little below: nearer to the solution
     than the model's own error, stated as it is measured, and called held."""
     p = {"q_W_m3": 0.0, "L_m": 0.1, "t_end_s": 1.0, "rho_c_J_m3_K": 1e6,
+         "k_W_m_K": 1.0, "h_W_m2_K": 1.0,
          "T0_K": 300.0, "T_inf_K": 300.0, "n_cells": 4, "n_steps": 4}
     ts = (300.0,) * 3 + (300.0 - below,)
     lost = p["rho_c_J_m3_K"] * p["L_m"] / 4 * sum(t - 300.0 for t in ts)
-    bound = 4 * 8 * V._EPS * max(abs(lost), 1e-300)
+    rounding, heat = V._rounded(p, 300.0)
+    bound = heat + 4 * 8 * V._EPS * abs(lost)
     outs = {name: {"value": value, "unit": unit, "resolution":
                    V.BALANCE if unit == "1" else bound}
             for (name, unit), value in zip(V.ENERGIES.items(),
                                            (0.0, -lost, lost, 0.0))}
     told = [("finite", 0.0, "1", 0.0), ("energy_balance", 0.0, "1",
                                         V.BALANCE),
-            ("minimum_principle", 300.0 - ts[-1], "K",
-             64 * V._EPS * 300.0)]
+            ("minimum_principle", 300.0 - ts[-1], "K", rounding)]
     said = {}
     V._balance({"bundle": {"parameters": p, "invariants": [
         {"invariant_id": name, "holds": True,
@@ -1133,6 +1134,21 @@ def test_an_invariant_that_is_measured_is_also_held_to_its_bound(below,
         for name, was, unit, most in told]}},
         lambda check, ok, detail: said.update({check: ok}), outs, ts)
     assert list(said.values()) == [True, True, holds]
+
+
+@pytest.mark.parametrize("change", [
+    {}, {"t_end_s": 1e5}, {"t_end_s": 1e5, "h_W_m2_K": 0.5},
+    {"n_cells": 400, "n_steps": 1200}, {"T0_K": 1e4}])
+def test_the_verifier_and_the_model_say_the_same_of_rounding(change):
+    """AUD-397. The verifier imports nothing of the model, so it has its own
+    words for what the model's roundings can come to; they are the same."""
+    from scientific.models import slab_transient as ST
+    p = {**ST.SlabTransientModel().validate({
+        "L_m": 0.05, "k_W_m_K": 15.0, "rho_c_J_m3_K": 3.6e6, "q_W_m3": 2e5,
+        "h_W_m2_K": 50.0, "T_inf_K": 300.0, "T0_K": 300.0,
+        "t_end_s": 600.0}), **change}
+    assert V._rounded(p, 350.0) == pytest.approx(ST._rounding(p, 350.0),
+                                                 rel=1e-12)
 
 
 def test_inputs_outside_the_equations_are_refused(tmp_path):

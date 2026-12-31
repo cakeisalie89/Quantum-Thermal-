@@ -79,6 +79,13 @@
       "find": "        cur[\"lease_renewals\"] = 0",
       "replace": "        pass",
       "rationale": "the two readers disagree after any requeue, which is a divergence rather than a defence"
+    },
+    {
+      "name": "L12_the_second_reader_renews_a_lease_nobody_holds",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if cur[\"state\"] != \"DISPATCHED\":\n        _note(out, ev, f\"job {jid!r} is {cur['state']!r}; only a DISPATCHED \"\n",
+      "replace": "    if False:\n        _note(out, ev, f\"job {jid!r} is {cur['state']!r}; only a DISPATCHED \"\n",
+      "rationale": "what is said of a renewal of a job nobody runs is that somebody else holds the lease"
     }
   ]
 }

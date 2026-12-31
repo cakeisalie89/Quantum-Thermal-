@@ -48,7 +48,9 @@ table reads it.
 
 BOUNDED. An objective names its own step and model-call ceilings, and the
 gateway's budget bounds what any call costs. A step past either ceiling
-closes the objective as EXHAUSTED rather than asking again.
+closes the objective as EXHAUSTED rather than asking again. An attempt is a
+call, unless it was never sent, and a step's request may make no more of
+them than the ceiling has left (AUD-415).
 
 RESUMABLE. A controller holds nothing it cannot read back. A step's model
 request (idempotency key ``<objective>/step-<n>``) is the durable statement
@@ -220,9 +222,9 @@ class ResearchController:
                             "controller of that agent ends it, and "
                             f"{self.agent_id!r} takes a later step")
         lim = obj.body["limits"]
-        if req is None and (
-                n > lim["max_steps"] or self.gateway.attempts_under(
-                    f"{objective_id}/") >= lim["max_inference_calls"]):
+        left = lim["max_inference_calls"] - self.gateway.attempts_under(
+            f"{objective_id}/")
+        if req is None and (n > lim["max_steps"] or left < 1):
             self.ledger.set_status(objective_id, "EXHAUSTED",
                                    reason=f"step {n} is past the objective's"
                                           " step or model-call ceiling")
@@ -237,10 +239,14 @@ class ResearchController:
             prompt = I.render_prompt(ctx)
             if not self.gateway.context_recorded(ctx.manifest.digest()):
                 record_context(self.log, ctx.manifest, actor=self.ledger.actor)
+            # Every attempt is a call. Asked before a request alone, the
+            # ceiling was passed by the request's second attempt, and an
+            # objective that allows one call made two (AUD-415).
             req = I.InferenceRequest.for_prompt(
                 prompt, context=ctx, budget_id=self.budget_id,
                 caller=self.agent_id, model=self.model, idempotency_key=key,
-                **self.limits)
+                **{**self.limits, "max_attempts": min(
+                    left, self.limits["max_attempts"])})
         else:
             prompt = self.gateway.transcripts.get(req.prompt_sha256)
         self.fault("before_infer")

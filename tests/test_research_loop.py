@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -257,6 +258,70 @@ def test_the_loop_is_bounded_by_the_objective_s_ceilings():
         report = w.controller().run("slab-q")
         assert report.status == "EXHAUSTED"
         assert len(report.steps) == 1
+    finally:
+        w.clean()
+
+
+@pytest.mark.parametrize("ceiling, steps", [(1, 1), (2, 1), (3, 2), (5, 3)])
+def test_an_objective_makes_as_many_model_calls_as_it_allows(ceiling, steps):
+    """AUD-415. A step's request may make two attempts, and each is a call.
+    The ceiling was asked before a request alone: an objective that allows
+    one call made two, and one that allows three made four. And a call that
+    failed is a step of its own, which no test asked for (AUD-410)."""
+    w = World(f"calls-{ceiling}", lambda req, prompt, n: I.ProviderReply(
+        "ERROR", error="the provider is down"), max_calls=ceiling)
+    try:
+        report = w.controller().run("slab-q")
+        assert w.calls == ceiling
+        assert [(s.action, s.outcome) for s in report.steps] == steps * [
+            ("INFER", "PROVIDER_ERROR")]
+        assert report.status == "EXHAUSTED"
+        assert [s["outcome"] for s in R.ResearchLedger(w.log).load().steps(
+            "slab-q").values()] == steps * ["PROVIDER_ERROR"]
+    finally:
+        w.clean()
+
+
+def test_control_an_objective_ends_on_the_last_call_that_it_allows():
+    w = World("calls-enough", L.scripted_agent(
+        hypothesis=hypothesis(), run=SLAB["request"]), max_calls=3)
+    try:
+        assert w.controller().run("slab-q").status == "CONCLUDED"
+        assert w.calls == 3
+    finally:
+        w.clean()
+
+
+def test_a_call_that_a_crash_kept_back_is_not_spent():
+    """AUD-415. A controller that dies between the grant of a call and the
+    sending of it has made none. Counted as one, it was the only call that
+    this objective allows, and the objective ended without a question."""
+    w = World("calls-kept-back", _always("ABSTAIN", {"reason": "no more"}),
+              max_steps=2, max_calls=1)
+    now = [time.time()]
+
+    def controller():
+        c = w.controller()
+        c.gateway.clock = lambda: now[0]
+        return c
+
+    def dies(*a, **kw):
+        raise KeyboardInterrupt
+    try:
+        first = controller()
+        first.gateway._dispatch = dies
+        with pytest.raises(KeyboardInterrupt):
+            first.run("slab-q")
+        then = controller()
+        assert then.gateway.attempts_under("slab-q/") == 1  # it may go yet
+        now[0] += 3600
+        assert [o.outcome for o in then.gateway.recover()] == [I.NOT_SENT]
+        assert then.gateway.attempts_under("slab-q/") == 0
+        report = controller().run("slab-q")
+        assert [(s.action, s.outcome) for s in report.steps] == [
+            ("INFER", "REFUSED"), ("ABSTAIN", "ABSTAINED")]
+        assert w.calls == 1
+        assert controller().gateway.attempts_under("slab-q/") == 1
     finally:
         w.clean()
 

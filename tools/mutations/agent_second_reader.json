@@ -966,6 +966,20 @@
       "find": "    if result_digest is not None and result_digest != gave:\n        # Restated, AUD-310",
       "replace": "    if False:\n        # Restated, AUD-310",
       "rationale": "AUD-310. the second reader applies it"
+    },
+    {
+      "name": "R138_a_task_only_the_second_reader_holds_goes_unsaid",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            diffs.append(Divergence(tid, \"<presence>\", \"ABSENT\", \"present\"))\n            continue\n",
+      "replace": "            continue\n",
+      "rationale": "the projection lost a task that the history holds, and the comparison finds the two readers of one mind"
+    },
+    {
+      "name": "R139_a_task_only_the_projection_holds_goes_unsaid",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            diffs.append(Divergence(tid, \"<presence>\", \"present\", \"ABSENT\"))\n            continue\n",
+      "replace": "            continue\n",
+      "rationale": "the projection holds a task that the history does not, and the comparison finds the two readers of one mind"
     }
   ]
 }

@@ -192,6 +192,34 @@ def test_a_malformed_container_is_refused(break_):
         C.decode(bad)
 
 
+_ENTRY = {"dtype": "F32", "shape": [2], "data_offsets": [0, 8]}
+
+
+def test_the_entry_the_table_below_alters_is_read():
+    tensors, meta_ = C.decode(_rebuild({"a": _ENTRY}, b"\0" * 8))
+    assert tensors["a"].shape == (2,) and meta_ == {}
+
+
+@pytest.mark.parametrize("header", [
+    [], "a", None, {"__metadata__": []}, {"__metadata__": {"k": 1}},
+    b"[" * 100_000, b'{"a": ' + b"1" * 5000 + b"}", b"\xff", b"",
+    *({"a": e} for e in (
+        [], None, {"dtype": "F32"}, {**_ENTRY, "more": 1})),
+    *({"a": {**_ENTRY, k: v}} for k, vs in {
+        "dtype": (None, 7, ["F32"], {}, "f32"),
+        "shape": (2, None, "2", {"2": 1}, [2.0], [True, 2], [-1, -2], ["2"]),
+        "data_offsets": (None, 8, [8], [0, 8, 8], [False, 8], [0.0, 8],
+                         ["0", 8], [8, 0], [-8, 0], {"0": 0, "8": 8}),
+    }.items() for v in vs),
+], ids=lambda h: str(h)[:60])
+def test_a_header_of_another_shape_is_refused_and_not_crashed_on(header):
+    """A checkpoint is input: whatever its header holds, the answer is this
+    reader's own."""
+    raw = header if isinstance(header, bytes) else json.dumps(header).encode()
+    with pytest.raises(C.CheckpointError):
+        C.decode(struct.pack("<Q", len(raw)) + raw + b"\0" * 8)
+
+
 @pytest.fixture(scope="module")
 def dev_state():
     cfg = family.development()
@@ -380,6 +408,51 @@ def test_a_broken_link_is_refused_and_nothing_is_written(ledger, arch_docs,
     with pytest.raises(LedgerError):
         led.register(bad, actor="p", depends_on=deps)
     assert len(store.all_records()) == before
+
+
+@pytest.mark.parametrize("what, term", [
+    ("meta", "config_digest"),
+    *(("training", t) for t in (
+        "dataset_digest", "feature_schema_digest", "target_schema_digest",
+        "normalization_digest", "model_configuration_digest")),
+    *(("checkpoint", t) for t in (
+        "training_manifest_digest", "training_run_id", "model_config_digest",
+        "dataset_digest")),
+    *(("evaluation", t) for t in (
+        "checkpoint_manifest_digest", "checkpoint_digest", "dataset_digest")),
+])
+def test_every_term_of_a_link_is_asked(ledger, arch_docs, what, term):
+    """One term of one document names something else, and all the others what
+    they should: it is of another run, data set or configuration."""
+    _, _, store, led = ledger
+    man, rep = arch_docs
+    d = linked() | {"meta": rep}
+    ds, arch = led.register(d["dataset"], actor="p"), led.register(
+        man, actor="p")
+    tr = led.register(d["training"], actor="p", depends_on=(ds, arch))
+    ck = led.register(d["checkpoint"], actor="p", depends_on=(tr,))
+    deps = {"meta": (arch,), "training": (ds, arch), "checkpoint": (tr,),
+            "evaluation": (ck, ds)}[what]
+    before = len(store.all_records())
+    with pytest.raises(LedgerError, match="^learned_[a-z_]+: "):
+        led.register({**d[what], term: "9" * 64}, actor="p", depends_on=deps)
+    assert len(store.all_records()) == before
+
+
+def test_a_link_is_asked_of_every_document_it_names(ledger, arch_docs):
+    """Two data sets are named and the run is of one of them."""
+    _, _, store, led = ledger
+    d = linked()
+    arch = led.register(arch_docs[0], actor="p")
+    mine = led.register(d["dataset"], actor="p")
+    other = led.register(d["dataset"] | {"dataset_digest": "8" * 64},
+                         actor="p")
+    before = len(store.all_records())
+    for sets in ((mine, other), (other, mine)):
+        with pytest.raises(LedgerError, match="another dataset"):
+            led.register(d["training"], actor="p", depends_on=(*sets, arch))
+    assert len(store.all_records()) == before
+    led.register(d["training"], actor="p", depends_on=(mine, arch))
 
 
 @pytest.mark.parametrize("without", [

@@ -30,6 +30,7 @@ from agent_substrate.canonical import (  # noqa: E402
 )
 from agent_substrate.events import (  # noqa: E402
     _HASHED_FIELDS, ChainBroken, ChainState, EventLog, MalformedEvent,
+    require_extends,
 )
 from agent_substrate.invalidation import (  # noqa: E402
     apply_invalidation, find_cycles, plan_invalidation,
@@ -651,6 +652,16 @@ def test_I5_promotion_requires_an_explicit_policy_identity():
                                 proposer="alice", policy_id=None))
 
 
+@pytest.mark.parametrize("named", ["", None, 7, ["p1"]], ids=repr)
+def test_I5_a_policy_is_named_by_a_text(named):
+    with pytest.raises(TransitionError, match="I5: policy_id must be a non"):
+        check(TransitionRequest("r", State.VERIFIED, State.PROMOTED, "carol",
+                                Role.PROMOTER,
+                                {"verification_report": DIG,
+                                 "policy_id": named},
+                                proposer="alice", policy_id="p1"))
+
+
 def test_I6_evidence_must_be_a_content_digest():
     with pytest.raises(TransitionError, match="I6"):
         check(TransitionRequest("r", State.UNDER_REVIEW, State.VERIFIED, "bob",
@@ -1197,6 +1208,27 @@ def _rewrite_tail(log, **changes):
     log.head_path.write_text(
         json.dumps({"seq": rec["seq"], "head_hash": rec["hash"]}), "utf-8")
     return rec
+
+
+@pytest.mark.parametrize("held", [
+    [], {}, {"seq": 2}, {"seq": "2", "head_hash": "a" * 64},
+    {"seq": 2, "head_hash": "A" * 64}, {"seq": 2, "head_hash": None},
+], ids=repr)
+def test_a_head_witness_of_another_shape_is_refused(tmp_path, held):
+    log = _log_with(tmp_path, n=3)
+    log.head_path.write_text(json.dumps(held), "utf-8")
+    with pytest.raises(MalformedEvent, match="structurally invalid"):
+        log.head()
+    assert not log.verify().ok
+
+
+def test_a_projection_takes_no_record_past_the_next(tmp_path):
+    """The records between were never folded, and nothing it says holds."""
+    log = _log_with(tmp_path, n=4)
+    events = list(log.read())
+    require_extends(events[2:], 1, events[1].hash)
+    with pytest.raises(ChainBroken, match="ones between were never folded"):
+        require_extends(events[3:], 1, events[1].hash)
 
 
 def test_a_broken_link_is_caught_when_sequence_and_hashes_are_intact(tmp_path):

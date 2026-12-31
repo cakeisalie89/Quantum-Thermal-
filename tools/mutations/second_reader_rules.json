@@ -753,6 +753,41 @@
    "find": "                if \"VERIFIED\" not in made.values():",
    "replace": "                if set(made.values()) != {\"VERIFIED\"}:",
    "rationale": "AUD-334. a result that stands on another run of the same bytes is said to rest on withdrawn work"
+  },
+  {
+   "name": "SR108_a_record_only_the_second_reader_holds_goes_unsaid",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            diffs.append(Divergence(rid, \"<presence>\", \"ABSENT\", \"present\"))\n            continue\n",
+   "replace": "            continue\n",
+   "rationale": "the store lost a record that the history holds, and the comparison finds the two readers of one mind"
+  },
+  {
+   "name": "SR109_a_record_only_the_store_holds_goes_unsaid",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            diffs.append(Divergence(rid, \"<presence>\", \"present\", \"ABSENT\"))\n            continue\n",
+   "replace": "            continue\n",
+   "rationale": "the store holds a record that the history does not, and the comparison finds the two readers of one mind"
+  },
+  {
+   "name": "SR110_the_second_reader_takes_a_second_verdict_for_a_promotion",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    verified_by=None if p.get(\"dst\") == \"VERIFIED\"\n                    else cur[\"verified_by\"])\n",
+   "replace": "                    verified_by=cur[\"verified_by\"])\n",
+   "rationale": "whoever ran the model verifies its result once another had, and it had gone stale since"
+  },
+  {
+   "name": "SR111_the_auditor_takes_anybody_s_capture",
+   "path": "agent_substrate/audit.py",
+   "find": "            elif ev.action == \"task.evidence\" and ev.actor == _CAPTURER \\\n                    and state.get(of) == \"EXECUTING\":",
+   "replace": "            elif ev.action == \"task.evidence\" \\\n                    and state.get(of) == \"EXECUTING\":",
+   "rationale": "AUD-410. the bytes of a withdrawn run are another's because somebody says so"
+  },
+  {
+   "name": "SR112_the_auditor_takes_a_capture_made_later",
+   "path": "agent_substrate/audit.py",
+   "find": "            elif ev.action == \"task.evidence\" and ev.actor == _CAPTURER \\\n                    and state.get(of) == \"EXECUTING\":",
+   "replace": "            elif ev.action == \"task.evidence\" and ev.actor == _CAPTURER:",
+   "rationale": "AUD-410. the bytes of a withdrawn run are put under another task when it has ended"
   }
  ]
 }

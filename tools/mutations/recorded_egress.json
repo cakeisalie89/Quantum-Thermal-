@@ -319,6 +319,13 @@
    "find": "    key = (sid, task)           # joined, two pairs could read alike (AUD-353)\n",
    "replace": "    key = f\"{sid}/{task}\"\n",
    "rationale": "AUD-353. two services whose names and tasks join alike share one budget to the independent reader, and a faultless history is reported"
+  },
+  {
+   "name": "RE46_the_second_reader_takes_another_address_than_the_one_pinned",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                 and (not g[\"addresses\"] or addr in g[\"addresses\"]))\n",
+   "replace": "                 )\n",
+   "rationale": "a grant that names one machine is used to reach any other of its class, and nothing is noted"
   }
  ]
 }

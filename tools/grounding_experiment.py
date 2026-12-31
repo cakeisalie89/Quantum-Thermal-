@@ -503,6 +503,10 @@ def metrics(rows: list) -> dict:
 
 
 def _bootstrap(values: list, rng: random.Random, n: int = 2000) -> list:
+    """The middle 95% of the means of resamples. One seed says nothing of
+    how seeds differ, and has no interval (AUD-414)."""
+    if len(values) < 2:
+        return [None, None]
     means = sorted(statistics.fmean(rng.choices(values, k=len(values)))
                    for _ in range(n))
     return [round(means[int(0.025 * n)], 4),

@@ -394,6 +394,57 @@ def test_an_unresolved_part_is_no_identity(change):
     assert R.unresolved_parts(_env(**change))
 
 
+@pytest.mark.parametrize("part, named", [
+    ("python", "python"), ("distributions", "distributions"),
+    ("cpu__core", "cpu_vendor"), ("runtime__blas", "blas"),
+    ("runtime__interpreter", "interpreter"),
+    ("runtime__system_libraries", "system_libraries")])
+def test_a_part_the_record_lacks_is_no_identity(part, named):
+    """AUD-405. A record that says it is resolved and has no such part gave
+    an identity with a None in it, and two of those are one backend."""
+    rec = _env(**{part: None})
+    assert R.backend_identity(rec) is None
+    assert R.unresolved_parts(rec) == [f"the record has no {named}"]
+    with pytest.raises(ValueError, match="UNRESOLVED"):
+        _profile(rec)
+    assert R.backend_identity(_env()) is not None
+
+
+@pytest.mark.parametrize("policy", R.POLICIES)
+def test_a_comparison_that_contradicts_itself_is_no_verdict(policy):
+    """AUD-405. Byte-identical, and two files differ: it was CONSISTENT."""
+    with pytest.raises(ValueError, match="contradicts itself"):
+        R.decide(policy, byte_identical=True, files_compared=2,
+                 drift=["a.json", "b.csv"], record=_env(),
+                 profile=_profile(), profile_problems=[], inapplicable=[])
+
+
+@pytest.mark.parametrize("part, inner, digest_of", [
+    ("corpus", "files", "corpus"), ("generator", "closure", "generator"),
+    ("environment", "lock", "environment")])
+@pytest.mark.parametrize("held", [None, "", "x" * 64, 7])
+def test_a_profile_binds_bytes_it_has_read(part, inner, digest_of, held):
+    """AUD-405. A file that could not be read is None, which "no profile
+    matches": a profile that holds None was valid, and applied to a tree in
+    which the same file is missing."""
+    doc = _profile()
+    name = sorted(doc[part][inner])[0]
+    doc[part][inner][name] = held
+    doc[digest_of]["digest"] = R.manifest_digest(doc[part][inner])
+    assert R.validate_profile(doc) == [
+        f"the {part} binds no bytes of ['{name}']"]
+
+
+def test_a_profile_is_never_built_over_an_unread_lock():
+    for lock in ({}, {"uv.lock": None}):
+        with pytest.raises(ValueError, match="lock binds nothing"):
+            R.build_profile(
+                declared=DECLARED, exempt=EXEMPT, corpus=CORPUS,
+                closure=CLOSURE, lock=lock, entry="gen.py", argv=[],
+                record=_env(), observed={"compared": 2,
+                                         "byte_identical": 2})
+
+
 def test_the_verdict_line_names_every_status():
     line = R.verdict_line(_decide(R.POLICY_CI, identical=False,
                                   record=_other_backend()))

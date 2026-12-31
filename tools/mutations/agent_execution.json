@@ -748,6 +748,83 @@
       "find": "            resolved.append((out.name, PurePosixPath(rel).as_posix(),\n                             out.required))\n",
       "replace": "            resolved.append((out.name, rel,\n                             out.required))\n",
       "rationale": "AUD-373: a run given its directory with a slash at the end has done its work and FAILED, its output said to be gone"
+    },
+    {
+      "name": "X105_a_value_the_contract_does_not_list",
+      "path": "agent_substrate/tools.py",
+      "find": "        if f.choices and v not in f.choices:\n",
+      "replace": "        if f.choices and type(v) is not type(f.choices[0]):\n",
+      "rationale": "a tool is run with a mode that its contract does not have"
+    },
+    {
+      "name": "X106_an_unknown_type_takes_anything",
+      "path": "agent_substrate/tools.py",
+      "find": "        expected = _TYPES.get(f.type_)\n",
+      "replace": "        expected = _TYPES.get(f.type_, object)\n",
+      "rationale": "a field whose type is a slip of the pen is never asked about"
+    },
+    {
+      "name": "X107_an_output_is_placed_by_a_list",
+      "path": "agent_substrate/tools.py",
+      "find": "        if not isinstance(inputs, Mapping):\n            raise ToolContractViolation(\n                f\"{self.tool_id}: outputs",
+      "replace": "        if inputs is None:\n            raise ToolContractViolation(\n                f\"{self.tool_id}: outputs",
+      "rationale": "a refusal that says what is wrong is a crash that does not"
+    },
+    {
+      "name": "X108_an_output_is_placed_by_a_number",
+      "path": "agent_substrate/tools.py",
+      "find": "                if not isinstance(value, str):\n                    raise ToolContractViolation(\n                        f\"{self.tool_id}: output",
+      "replace": "                if value is None:\n                    raise ToolContractViolation(\n                        f\"{self.tool_id}: output",
+      "rationale": "an output lands in a directory that nobody named"
+    },
+    {
+      "name": "X109_a_determinism_in_words",
+      "path": "agent_substrate/tools.py",
+      "find": "    if not isinstance(spec.determinism, Determinism):\n",
+      "replace": "    if spec.determinism is None:\n",
+      "rationale": "a tool that claims byte-identical is not held to it, for a word is no member"
+    },
+    {
+      "name": "X110_a_side_effect_in_words",
+      "path": "agent_substrate/tools.py",
+      "find": "    if not isinstance(spec.side_effect, SideEffect):\n",
+      "replace": "    if spec.side_effect is None:\n",
+      "rationale": "a tool that says it writes is not asked where, for a word is no member"
+    },
+    {
+      "name": "X111_a_field_named_twice",
+      "path": "agent_substrate/tools.py",
+      "find": "    if len(names) != len(set(names)):\n",
+      "replace": "    if len(names) < len(set(names)):\n",
+      "rationale": "an input and an output of one name are one entry of a record"
+    },
+    {
+      "name": "X112_a_compensation_s_mark_that_is_no_bool",
+      "path": "agent_substrate/tools.py",
+      "find": "    if not isinstance(spec.is_compensation, bool):\n",
+      "replace": "    if spec.is_compensation is None:\n",
+      "rationale": "what the substrate asks is it True is told no by a tool that said yes"
+    },
+    {
+      "name": "X113_a_place_that_pads_what_it_is_given",
+      "path": "agent_substrate/tools.py",
+      "find": "        if format_spec or conversion:\n",
+      "replace": "        if conversion:\n",
+      "rationale": "an output is looked for where the tool did not put it"
+    },
+    {
+      "name": "X114_one_id_is_two_tools",
+      "path": "agent_substrate/tools.py",
+      "find": "        if spec.tool_id in self._specs:\n",
+      "replace": "        if spec in self._specs.values():\n",
+      "rationale": "the tool that was reviewed is replaced by one of its name"
+    },
+    {
+      "name": "X115_an_output_of_no_name",
+      "path": "agent_substrate/tools.py",
+      "find": "        if not out.name or not isinstance(out.name, str):\n",
+      "replace": "        if out.name is None:\n",
+      "rationale": "an artifact is cited under a name that says nothing"
     }
   ]
 }

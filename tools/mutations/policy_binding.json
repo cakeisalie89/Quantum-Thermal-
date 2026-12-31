@@ -209,6 +209,13 @@
    "find": "    if ev.actor != owner[\"by\"]:\n        # Restated, AUD-015: a policy's later versions are its owner's.\n",
    "replace": "    if False:\n        # Restated, AUD-015: a policy's later versions are its owner's.\n",
    "rationale": "AUD-015, restated. The subsystem replay folds a later version published by someone other than the policy's owner"
+  },
+  {
+   "name": "PB30_the_second_reader_lets_a_policy_come_back",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if owner[\"withdrawn_seq\"] is not None:\n        _note(out, ev, f\"policy {pid!r} is republished",
+   "replace": "    if owner[\"withdrawn_seq\"] is not None and not doc[\"rules\"]:\n        _note(out, ev, f\"policy {pid!r} is republished",
+   "rationale": "a policy its owner took back is in force again to one reader"
   }
  ]
 }

@@ -265,6 +265,104 @@
    "find": "                except KeyError as exc:\n                    # this ledger's refusal, and not Python's (AUD-377)\n                    raise LedgerError(\n",
    "replace": "                except KeyError as exc:\n                    raise\n                    raise LedgerError(\n",
    "rationale": "AUD-377: a document without the field that its link reads ends in KeyError, past whoever handles the ledger's refusal"
+  },
+  {
+   "name": "NU40_a_header_nested_past_the_parser_crashes_the_reader",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "    except (ValueError, RecursionError) as exc:\n",
+   "replace": "    except json.JSONDecodeError as exc:\n",
+   "rationale": "a file that is no checkpoint ends the program and is not refused"
+  },
+  {
+   "name": "NU41_a_dtype_that_is_a_list_crashes_the_reader",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "        if not isinstance(ent[\"dtype\"], str) or ent[\"dtype\"] not in DTYPES:\n",
+   "replace": "        if ent[\"dtype\"] not in DTYPES:\n",
+   "rationale": "a file that is no checkpoint ends the program and is not refused"
+  },
+  {
+   "name": "NU42_a_shape_with_a_yes_in_it",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "                isinstance(s, int) and not isinstance(s, bool) and s >= 0\n",
+   "replace": "                isinstance(s, int) and s >= 0\n",
+   "rationale": "True is a length of 1, and the header says something else than it was read as"
+  },
+  {
+   "name": "NU43_a_shape_below_nothing",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "                isinstance(s, int) and not isinstance(s, bool) and s >= 0\n",
+   "replace": "                isinstance(s, int) and not isinstance(s, bool)\n",
+   "rationale": "two lengths below nothing make a size, and the array is asked for a shape there is not"
+  },
+  {
+   "name": "NU44_an_offset_that_is_a_no",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "                isinstance(o, int) and not isinstance(o, bool)\n",
+   "replace": "                isinstance(o, int)\n",
+   "rationale": "False is a place in the file, and the header says something else than it was read as"
+  },
+  {
+   "name": "NU45_an_entry_with_a_field_more",
+   "path": "scientific_ai/neural/model/checkpoint.py",
+   "find": "        if not isinstance(ent, dict) or set(ent) != {\"dtype\", \"shape\",\n                                                     \"data_offsets\"}:\n",
+   "replace": "        if not isinstance(ent, dict) or not {\"dtype\", \"shape\",\n                                             \"data_offsets\"} <= set(ent):\n",
+   "rationale": "what a later form of the file would say is passed over without a word"
+  },
+  {
+   "name": "NU46_a_run_over_features_of_another_schema",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "         and d[\"feature_schema_digest\"] == u[\"feature_schema_digest\"]\n         and d[\"target_schema_digest\"] == u[\"target_schema_digest\"]\n",
+   "replace": "         and d[\"target_schema_digest\"] == u[\"target_schema_digest\"]\n",
+   "rationale": "the run read its numbers as other quantities than the data set says they are"
+  },
+  {
+   "name": "NU47_a_run_towards_targets_of_another_schema",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "         and d[\"target_schema_digest\"] == u[\"target_schema_digest\"]\n         and d[\"normalization_digest\"] == digest(\n             u[\"normalization_statistics\"])\n",
+   "replace": "         and d[\"normalization_digest\"] == digest(\n             u[\"normalization_statistics\"])\n",
+   "rationale": "the run learned another quantity than the data set holds, and is on record as made from it"
+  },
+  {
+   "name": "NU48_a_run_scaled_by_other_statistics",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "         and d[\"target_schema_digest\"] == u[\"target_schema_digest\"]\n         and d[\"normalization_digest\"] == digest(\n             u[\"normalization_statistics\"])\n",
+   "replace": "         and d[\"target_schema_digest\"] == u[\"target_schema_digest\"]\n",
+   "rationale": "the run was normalised by numbers that are not the data set's, and its answers are read back with the wrong ones"
+  },
+  {
+   "name": "NU49_a_checkpoint_of_a_run_told_otherwise",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "         lambda d, u: None if d[\"training_manifest_digest\"] == digest(u)\n         and d[\"training_run_id\"] == u[\"run_id\"]\n",
+   "replace": "         lambda d, u: None if d[\"training_run_id\"] == u[\"run_id\"]\n",
+   "rationale": "the checkpoint names the run and another account of it"
+  },
+  {
+   "name": "NU50_a_checkpoint_of_another_configuration",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "         and d[\"model_config_digest\"] == u[\"model_configuration_digest\"]\n         and d[\"dataset_digest\"] == u[\"dataset_digest\"]\n",
+   "replace": "         and d[\"dataset_digest\"] == u[\"dataset_digest\"]\n",
+   "rationale": "the weights are of a model the run did not train"
+  },
+  {
+   "name": "NU51_a_checkpoint_from_another_data_set",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "         and d[\"model_config_digest\"] == u[\"model_configuration_digest\"]\n         and d[\"dataset_digest\"] == u[\"dataset_digest\"]\n",
+   "replace": "         and d[\"model_config_digest\"] == u[\"model_configuration_digest\"]\n",
+   "rationale": "the weights are said to be learned from data the run never saw"
+  },
+  {
+   "name": "NU52_an_evaluation_of_a_checkpoint_told_otherwise",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "         lambda d, u: None if d[\"checkpoint_manifest_digest\"] == digest(u)\n         and d[\"checkpoint_digest\"] == u[\"checkpoint_digest\"]\n",
+   "replace": "         lambda d, u: None if d[\"checkpoint_digest\"] == u[\"checkpoint_digest\"]\n",
+   "rationale": "the evaluation names the weights and another account of them"
+  },
+  {
+   "name": "NU53_one_data_set_of_those_named_is_asked",
+   "path": "agent_substrate/learned_lifecycle.py",
+   "find": "            for up in ups[up_kind]:\n",
+   "replace": "            for up in ups[up_kind][:1]:\n",
+   "rationale": "a run that names two data sets is held to the first, and is on record as made from both"
   }
  ]
 }

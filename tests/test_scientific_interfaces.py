@@ -399,6 +399,42 @@ def test_a_verdict_needs_a_measurement():
     _vr(measured=None, status=Status.NOT_RUN, threshold=None)       # control
 
 
+def test_a_pass_measured_no_more_than_its_threshold():
+    """AUD-403. A report could say PASS and, two fields on, that it had
+    measured nine where it allows one."""
+    with pytest.raises(VerificationError, match="PASS that measured 9.0"):
+        _vr(measured=Quantity(9.0, "1"), threshold=Quantity(1.0, "1"))
+    for status, measured in ((Status.PASS, 1.0), (Status.FAIL, 9.0),
+                             (Status.INCONCLUSIVE, 9.0)):
+        assert _vr(status=status, measured=Quantity(measured, "1"),
+                   threshold=Quantity(1.0, "1")).status is status
+    assert _vr(measured=Quantity(9.0, "1"), threshold=None).passed
+
+
+@pytest.mark.parametrize("field", ["shared_components", "limitations",
+                                   "evidence"])
+@pytest.mark.parametrize("given", ["none", None, ("",), (" ",), (3,), 0])
+def test_a_list_of_statements_is_not_one_string(field, given):
+    """AUD-403. "none" was four limitations, one of each letter, and so a
+    check that shares the producer's material models had stated one."""
+    with pytest.raises(VerificationError, match=f"{field} lists statements"):
+        _vr(**{field: given})
+    assert getattr(_vr(limitations=["one"]), "limitations") == ("one",)
+
+
+@pytest.mark.parametrize("edit", [
+    {"threshold": 0}, {"threshold": {}}, {"measured": False},
+    {"limitations": "none"}, {"observations": 3}, {"observations": [3]},
+    {"check_type": "GUESS"}, {"verifier_id": 3}, {"measured": {"value": 1}},
+    {"agreement": [["T_a", 3]]}])
+def test_a_verification_record_of_other_shapes_is_refused(edit):
+    """AUD-403. A threshold of 0 or {} was read as none stated, and other
+    shapes ended in the errors of whatever they were handed to first."""
+    rec = {**_vr().to_record(), **edit}
+    with pytest.raises(VerificationError):
+        VerificationResult.from_record(rec)
+
+
 def test_independent_agreement_needs_independence():
     with pytest.raises(VerificationError, match="not independent"):
         _vr(check_type=CheckType.CONVERGENCE,

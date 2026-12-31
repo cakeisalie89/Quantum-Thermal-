@@ -30,6 +30,7 @@ import json
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,9 @@ from agent_substrate.governed_tasks import (  # noqa: E402
     ACT_REEXECUTION, GovernedTasks, governed_registry, tool_argv,
 )
 from agent_substrate.tasks import TaskState  # noqa: E402
-from agent_substrate.tools import Determinism, ToolNotRegistered  # noqa: E402
+from agent_substrate.tools import (  # noqa: E402
+    Determinism, Registry, ToolNotRegistered,
+)
 from scientific import workspace as WS_GUARD  # noqa: E402
 
 WS = "verification/stage10/_pytest_breadth"
@@ -401,6 +404,31 @@ def test_a_tool_is_not_run_again_over_what_it_wrote(
         verifier="verifier", task_id="task-0123456789ab")
     assert not ok and "does not put each of them in out_dir" in why
     assert not ran
+
+
+@pytest.mark.parametrize("ends, says", [
+    ("SEMANTIC", "compare bytes nobody promised"), ("no place", "no out_dir"),
+    ("failed", "did not complete")])
+def test_a_rerun_answers_for_what_it_could_compare(gov, monkeypatch, ends,
+                                                   says):
+    """Of a tool that promises no bytes nothing is asked, and that is not a
+    disagreement. A run with nowhere to go, or that does not end well, is no
+    agreement either."""
+    inputs = {"out_dir": gov.out_rel, "name": "index.json",
+              "files": _seed(gov)}
+    if ends == "SEMANTIC":
+        spec = gov.registry.get("stage10.digest_index")
+        monkeypatch.setattr(gov, "registry", Registry([replace(
+            spec, determinism=Determinism.SEMANTIC)]))
+    elif ends == "no place":
+        del inputs["out_dir"]
+    else:
+        inputs["files"] = [f"{gov.out_rel}/nothing-here.json"]
+    ok, why = gov._reexecute_and_compare(
+        tool_id="stage10.digest_index", inputs=inputs,
+        declared={f"{gov.out_rel}/index.json": "0" * 64},
+        verifier="verifier", task_id="task-0123456789ab")
+    assert ok is (ends == "SEMANTIC") and says in why, why
 
 
 def test_a_comparison_that_covers_nothing_is_not_agreement(gov):

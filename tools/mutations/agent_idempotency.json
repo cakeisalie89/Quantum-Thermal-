@@ -251,6 +251,20 @@
       "find": "        why = _not_its_job(found, task)\n",
       "replace": "        why = None\n",
       "rationale": "AUD-320. a job that somebody else had queued under a new task's id is taken for it"
+    },
+    {
+      "name": "I36_a_binding_only_the_second_reader_holds_goes_unsaid",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            out.append(Divergence(label, \"binding\", None, b[\"task_id\"]))\n            continue\n",
+      "replace": "            continue\n",
+      "rationale": "the ledger does not know a request that has run, and the comparison finds the two readers of one mind"
+    },
+    {
+      "name": "I37_a_binding_only_the_ledger_holds_goes_unsaid",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            out.append(Divergence(label, \"binding\", a.task_id, None))\n            continue\n",
+      "replace": "            continue\n",
+      "rationale": "the ledger answers for a request the history does not bind, and the comparison finds the two readers of one mind"
     }
   ]
 }

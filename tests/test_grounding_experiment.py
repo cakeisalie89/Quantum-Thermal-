@@ -27,6 +27,7 @@ from __future__ import annotations
 import gc
 import hashlib
 import json
+import random
 import re
 import sys
 import tempfile
@@ -256,3 +257,13 @@ def test_the_check_ci_runs_can_fail(rows, monkeypatch, tmp_path):
     assert not G.results_recorded() and G.check() == 0
     monkeypatch.setattr(G, "CONFIRMATORY", {**G.CONFIRMATORY, "poison": 0.0})
     assert G.check() == 1
+
+
+def test_one_seed_has_no_interval(rows):
+    """AUD-414. Each contrast of a run of one seed had one of width zero, so
+    whatever that seed gave was held to be of one sign."""
+    assert G._bootstrap([0.3, 0.1], random.Random(0)) == [0.1, 0.3]
+    said = G.analyse(rows, [SEED])["contrasts"]
+    assert {k: (c["seeds"], c["ci95"]) for k, c in said.items()} == {
+        k: (1, [None, None]) for k in said}
+    assert len(said) == len(G.CONTRASTS)

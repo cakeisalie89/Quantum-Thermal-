@@ -297,6 +297,21 @@ def test_a_task_that_does_not_stand_verified_holds_no_bytes_up(state):
                                                       f"bytes:{B1}"}
 
 
+def test_who_promoted_a_record_and_under_what_is_who_authorized_it():
+    """AUD-410. And what rests on a task is told to the end of it, not to
+    the bytes that it left."""
+    g = AG.build(_produced(0, "t1", B1) + _cites(3, "r1", B1) + [
+        _ev(5, "record.transition", {"record_id": "r1", "dst": "PROMOTED",
+                                     "policy_id": "p", "evidence": {}},
+            actor="owner")])
+    got = AG.explain(g, "record:r1")
+    assert got["state"] == "PROMOTED"
+    assert got["authorized_by"] == ["actor:owner (promoted by)",
+                                    "policy:p (in force)"]
+    assert {f"bytes:{B1}", "record:r1"} <= set(
+        AG.explain(g, "task:t1")["dependents"])
+
+
 def test_a_withdrawal_reaches_nothing_that_had_fallen_before():
     """What one had taken was in the answer to every later question
     (AUD-333), also of a task that has nothing to do with it."""

@@ -249,6 +249,69 @@
       "find": "        if self.compromised_from_seq is not None:\n            return \"COMPROMISED\"\n",
       "replace": "        if False:\n            return \"COMPROMISED\"\n",
       "rationale": "AUD-282. a key that its owner declared compromised is listed as ACTIVE"
+    },
+    {
+      "name": "KR7_an_attestation_before_the_log_begins",
+      "path": "agent_substrate/principals.py",
+      "find": "            and not isinstance(att[\"seq\"], bool) and att[\"seq\"] >= 0\n",
+      "replace": "            and not isinstance(att[\"seq\"], bool)\n",
+      "rationale": "a line no signer wrote is read as one that attests"
+    },
+    {
+      "name": "KR8_an_attestation_by_no_key",
+      "path": "agent_substrate/principals.py",
+      "find": "            and 0 < len(att[\"key_id\"]) <= _MAX_NAME\n",
+      "replace": "            and len(att[\"key_id\"]) <= _MAX_NAME\n",
+      "rationale": "a line that names no key is read as one that does"
+    },
+    {
+      "name": "KR9_an_attestation_by_a_key_of_any_length",
+      "path": "agent_substrate/principals.py",
+      "find": "            and 0 < len(att[\"key_id\"]) <= _MAX_NAME\n",
+      "replace": "            and 0 < len(att[\"key_id\"])\n",
+      "rationale": "the bound on a name is a registry's and not the file's"
+    },
+    {
+      "name": "KR10_an_abort_at_a_place_in_words",
+      "path": "agent_substrate/principals.py",
+      "find": "            and isinstance(rec[\"seq\"], int)\n            and not isinstance(rec[\"seq\"], bool) and rec[\"seq\"] >= 0)\n",
+      "replace": "            and rec[\"seq\"] is not None)\n",
+      "rationale": "an abort that says no position takes an attestation back"
+    },
+    {
+      "name": "KR11_a_registry_version_in_words",
+      "path": "agent_substrate/principals.py",
+      "find": "        if v2 and (not isinstance(doc.get(\"registry_version\"), int)\n",
+      "replace": "        if v2 and (doc.get(\"registry_version\") is None\n",
+      "rationale": "a document of another form is read as this one"
+    },
+    {
+      "name": "KR12_a_registry_header_with_a_field_more",
+      "path": "agent_substrate/principals.py",
+      "find": "                   or set(doc) != {\"schema\", \"registry_version\", \"keys\"}):\n",
+      "replace": "                   or not {\"schema\", \"registry_version\", \"keys\"} <= set(doc)):\n",
+      "rationale": "what the document says besides is passed over without a word"
+    },
+    {
+      "name": "KR13_a_registry_of_any_number_of_keys",
+      "path": "agent_substrate/principals.py",
+      "find": "        if not isinstance(entries, list) or len(entries) > MAX_KEYS:\n",
+      "replace": "        if not isinstance(entries, list):\n",
+      "rationale": "the bound on what a deployment reads is gone"
+    },
+    {
+      "name": "KR14_a_key_of_nobody_s",
+      "path": "agent_substrate/principals.py",
+      "find": "            if not isinstance(k.principal, str) or not k.principal:\n",
+      "replace": "            if k.principal is None:\n",
+      "rationale": "a key that speaks for nobody signs"
+    },
+    {
+      "name": "KR15_a_key_of_another_scheme",
+      "path": "agent_substrate/principals.py",
+      "find": "    if entry[\"scheme\"] != SCHEME:\n",
+      "replace": "    if not isinstance(entry[\"scheme\"], str):\n",
+      "rationale": "a key of a scheme nobody verifies here is taken for an Ed25519 key"
     }
   ]
 }

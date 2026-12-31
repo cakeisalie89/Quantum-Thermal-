@@ -174,6 +174,13 @@
       "find": "                    isinstance(p, str) and p for p in asked):\n",
       "replace": "                    isinstance(p, str) for p in asked):\n",
       "rationale": "AUD-352. a scope names a principal by no name, and is taken for one that asks somebody"
+    },
+    {
+      "name": "SG25_no_attestation_file_is_no_matter",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "        if not callable(document) or att is None:\n",
+      "replace": "        if not callable(document):\n",
+      "rationale": "the separate process is told of keys and not of what they signed"
     }
   ]
 }

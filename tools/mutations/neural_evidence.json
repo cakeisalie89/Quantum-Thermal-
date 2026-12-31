@@ -109,6 +109,48 @@
       "find": "                for p in ([f\"{at}/{k}\"] if k not in stated or k not in fresh\n                          else",
       "replace": "                for p in ([] if k not in stated or k not in fresh\n                          else",
       "rationale": "AUD-328. a report from which a field was taken is what its run gives"
+    },
+    {
+      "name": "NE16_equal_values_all_take_the_last_place",
+      "path": "scientific_ai/neural/model/evaluate.py",
+      "find": "    return (np.cumsum(n) - (n + 1) / 2)[which]",
+      "replace": "    return (np.cumsum(n) - 1.0)[which]",
+      "rationale": "AUD-413. a representation that has collapsed to one point is said to separate the splits"
+    },
+    {
+      "name": "NE17_a_deviation_that_is_one_for_all_is_correlated",
+      "path": "scientific_ai/neural/model/evaluate.py",
+      "find": "    if np.ptp(ra) == 0 or np.ptp(rb) == 0:",
+      "replace": "    if np.ptp(rb) == 0:",
+      "rationale": "AUD-413. a model that states one deviation for every prediction is given a correlation"
+    },
+    {
+      "name": "NE18_an_error_that_is_one_for_all_is_correlated",
+      "path": "scientific_ai/neural/model/evaluate.py",
+      "find": "    if np.ptp(ra) == 0 or np.ptp(rb) == 0:",
+      "replace": "    if np.ptp(ra) == 0:",
+      "rationale": "AUD-413. an error that is the same everywhere is given a correlation"
+    },
+    {
+      "name": "NE19_two_predictions_show_a_correlation",
+      "path": "scientific_ai/neural/model/evaluate.py",
+      "find": "    if len(a) < 3:",
+      "replace": "    if len(a) < 2:",
+      "rationale": "AUD-413. any two different values are correlated perfectly, whatever they are"
+    },
+    {
+      "name": "NE20_a_split_with_nothing_in_it_is_separated",
+      "path": "scientific_ai/neural/model/evaluate.py",
+      "find": "    if not len(neg) or not len(pos):",
+      "replace": "    if not len(pos):",
+      "rationale": "AUD-413. a separation from a split that has no member is stated as a number"
+    },
+    {
+      "name": "NE21_a_split_is_separated_from_nothing",
+      "path": "scientific_ai/neural/model/evaluate.py",
+      "find": "    if not len(neg) or not len(pos):",
+      "replace": "    if not len(neg):",
+      "rationale": "AUD-413. a separation of a split that has no member is stated as a number"
     }
   ]
 }

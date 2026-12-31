@@ -137,6 +137,20 @@
       "find": "    if s >= Q:\n        return False\n",
       "replace": "    if False:\n        return False\n",
       "rationale": "s + Q verifies as s: the same signature in a second encoding"
+    },
+    {
+      "name": "AA20_what_a_required_signer_signed_and_is_gone_is_not_missed",
+      "path": "agent_substrate/principals.py",
+      "find": "        if require is None or any(a.get(\"key_id\") and registry.get(\n                a[\"key_id\"]) and registry.get(a[\"key_id\"]).principal\n                in require for a in by_hash[h]):\n",
+      "replace": "        if require is None:\n",
+      "rationale": "a history rewritten behind the one signer asked after reads as whole, though what she signed is in no event of it"
+    },
+    {
+      "name": "AA21_a_signer_nobody_asked_after_answers_for_the_history",
+      "path": "agent_substrate/principals.py",
+      "find": "        if require is None or any(a.get(\"key_id\") and registry.get(\n                a[\"key_id\"]) and registry.get(a[\"key_id\"]).principal\n                in require for a in by_hash[h]):\n",
+      "replace": "        if by_hash[h]:\n",
+      "rationale": "what another signed and never wrote makes a finding against the one signer who was asked after"
     }
   ]
 }

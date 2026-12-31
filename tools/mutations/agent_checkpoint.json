@@ -862,6 +862,55 @@
       "find": "    theirs.pop(\"projection\")\n",
       "replace": "    theirs.pop(\"projection\")\n    theirs[\"snapshot_version\"] = _SNAPSHOT_OF[0]\n",
       "rationale": "a snapshot whose version is 6.0 is refused by the store, and the second reader has nothing to say of it"
+    },
+    {
+      "name": "CA31_a_snapshot_s_position_in_words",
+      "path": "agent_substrate/store.py",
+      "find": "                or not isinstance(through, int) or isinstance(through, bool)):\n",
+      "replace": "                or through is None):\n",
+      "rationale": "a state restored at a place that is no place"
+    },
+    {
+      "name": "CA32_a_snapshot_s_key_that_is_no_name",
+      "path": "agent_substrate/store.py",
+      "find": "        if not all(isinstance(k, str) and isinstance(v, str)\n                   for k, v in keys.items()):\n",
+      "replace": "        if not all(isinstance(v, str) for v in keys.values()):\n",
+      "rationale": "a key no request can carry is held as one that was used"
+    },
+    {
+      "name": "CA33_a_snapshot_s_binding_at_a_place_in_words",
+      "path": "agent_substrate/store.py",
+      "find": "            if not isinstance(binding, dict) or not isinstance(\n                    binding.get(\"seq\"), int):\n",
+      "replace": "            if not isinstance(binding, dict):\n",
+      "rationale": "whose policies promote is said from a position that is none"
+    },
+    {
+      "name": "CA34_a_snapshot_s_policy_that_published_nothing",
+      "path": "agent_substrate/store.py",
+      "find": "                isinstance(v, dict) and isinstance(v.get(\"published\"), list)\n",
+      "replace": "                isinstance(v, dict) and v.get(\"published\") is not None\n",
+      "rationale": "a policy without its versions is restored as one"
+    },
+    {
+      "name": "CA35_a_snapshot_judged_by_a_yes",
+      "path": "agent_substrate/store.py",
+      "find": "        if latest is not None and (isinstance(latest, bool) or\n                                   not isinstance(latest, (int, float))):\n",
+      "replace": "        if latest is not None and (\n                                   not isinstance(latest, (int, float))):\n",
+      "rationale": "the time that expiry is judged by is one second into 1970"
+    },
+    {
+      "name": "CA36_a_tail_that_does_not_verify_is_folded",
+      "path": "agent_substrate/store.py",
+      "find": "        if not report_ok:\n",
+      "replace": "        if report is None:\n",
+      "rationale": "a restored state is carried on by records that somebody changed"
+    },
+    {
+      "name": "CA37_a_checkpoint_altered_in_memory_is_held_to_nothing",
+      "path": "agent_substrate/checkpoint.py",
+      "find": "    if cp.hash and cp.recompute_hash() != cp.hash:\n",
+      "replace": "    if False:\n",
+      "rationale": "the state a checkpoint pins can be changed by whoever holds the object, and it still describes the log"
     }
   ]
 }

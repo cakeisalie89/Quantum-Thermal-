@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -212,6 +213,15 @@ def test_an_authenticator_that_cannot_be_handed_over_is_refused(g):
     v = g.separately(authenticator=lambda events, complete=True: None)
     assert not v.ok and v.exit_status is None
     assert "cannot be handed" in v.reason
+
+
+def test_an_authenticator_naming_no_attestation_file_is_refused(g):
+    """It names its registry and not what was signed: the child would read
+    the history as one nobody signed."""
+    g.walk()
+    v = g.separately(authenticator=SimpleNamespace(registry=g.keys))
+    assert not v.ok and v.exit_status is None
+    assert "no attestation file" in v.reason
 
 
 def test_a_governed_task_run_is_confirmed_by_the_other_process(tmp_path):

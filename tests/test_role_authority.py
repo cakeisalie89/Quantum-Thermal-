@@ -390,6 +390,88 @@ def test_a_delegation_may_not_outlast_its_parent(tmp_path):
                     principal="walt", scope=["kind:note"], valid_until_seq=10)
 
 
+@pytest.mark.parametrize("held, scope, says", [
+    (["kind:note"], ["kind:*"], "wider"),
+    (["kind:*"], ["kind:note", "policy:*"], "wider"),
+    (["kind:*"], ["kind:b", "kind:a"], "sorted and unique"),
+    (["kind:*"], ["kind:a", "kind:a"], "sorted and unique"),
+], ids=["every kind, of one", "another namespace", "out of order", "twice"])
+def test_a_forged_scope_is_refused_by_both_readers(held, scope, says,
+                                                   tmp_path):
+    """A name's grant is not its kind's, and one scope has one form."""
+    reg = _reg(_g("g-uma", "uma", R.VERIFIER, held, may_delegate=True))
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="uma", action=R.ACT_DELEGATE, target="d1",
+               payload={"delegation_id": "d1", "parent": "g-uma",
+                        "role": R.VERIFIER, "principal": "walt",
+                        "scope": scope, "valid_until_seq": None})
+    with pytest.raises(R.RoleError, match=says):
+        R.RoleDelegations(EventLog(log.path), reg).load()
+    said = reconstruct(log, roles=reg).unauthorized
+    assert len(said) == 1 and said[0].startswith("seq 0:"), said
+
+
+_ENDS = {"valid_until_seq": 10, "may_delegate": True}
+
+
+@pytest.mark.parametrize("grant, body, says, noted", [
+    ({}, {}, "may not be delegated", "may not be delegated"),
+    ({"may_delegate": True, "valid_from_seq": 1}, {}, "holds from seq 1",
+     "does not hold here"),
+    ({"may_delegate": True, "revoked_at_seq": 0,
+      "revocation_reason": "left"}, {}, "was revoked at seq 0",
+     "does not hold here"),
+    (_ENDS, {}, "would outlast", "outlasts grant"),
+    (_ENDS, {"valid_until_seq": 11}, "would outlast", "outlasts grant"),
+    (_ENDS, {"valid_until_seq": True}, "valid_until_seq is a seq",
+     "is a seq or null"),
+    (_ENDS, {"valid_until_seq": 9, "role": R.PROMOTER}, "names 'PROMOTER'",
+     "another role"),
+], ids=["not delegable", "not yet valid", "revoked", "no end", "later end",
+        "an end that is no seq", "another role"])
+def test_a_forged_delegation_is_held_to_its_parent_by_both_readers(
+        grant, body, says, noted, tmp_path):
+    """Written around the ledger, by the holder of the grant it names."""
+    reg = _reg(_g("g-uma", "uma", R.VERIFIER, ["kind:note"], **grant))
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="uma", action=R.ACT_DELEGATE, target="d1",
+               payload={"delegation_id": "d1", "parent": "g-uma",
+                        "role": R.VERIFIER, "principal": "walt",
+                        "scope": ["kind:note"], "valid_until_seq": None,
+                        **body})
+    with pytest.raises(R.RoleError, match=says):
+        R.RoleDelegations(EventLog(log.path), reg).load()
+    for said in (reconstruct(log, roles=reg).unauthorized,
+                 reconstruct_tasks(log, roles=reg).unauthorized,
+                 reconstruct_subsystems(log, roles=reg).anomalies):
+        assert len(said) == 1 and noted in said[0], said
+
+
+def test_a_delegation_ends_in_its_own_time(tmp_path):
+    """Its parent has no end, and it has one: it holds at its last seq, and
+    at the next both readers call it EXPIRED."""
+    log = EventLog(tmp_path / "log.jsonl")
+    for rid in ("r1", "r2"):
+        _create(log, rid)
+    R.RoleDelegations(log, _reg()).load().delegate(
+        actor="vic", delegation_id="d1", parent="g-vic", principal="walt",
+        scope=["kind:note"], valid_until_seq=3)
+    _move(log, "r1", "PROPOSED", "UNDER_REVIEW", "walt", "VERIFIER")
+    store = AuthorityStore(EventLog(log.path), roles=_reg()).load()
+    assert store.get("r1").state is State.UNDER_REVIEW
+    with pytest.raises(TransitionError) as exc:
+        store.transition(record_id="r2", dst=State.UNDER_REVIEW,
+                         actor="walt", role=Role.VERIFIER)
+    assert _kind_of(str(exc.value)) == R.EXPIRED
+    _move(log, "r2", "PROPOSED", "UNDER_REVIEW", "walt", "VERIFIER")
+    with pytest.raises(StoreError) as exc:
+        AuthorityStore(EventLog(log.path), roles=_reg()).load()
+    assert _kind_of(str(exc.value)) == R.EXPIRED
+    rec = reconstruct(log, roles=_reg())
+    assert [_kind_of(x) for x in rec.unauthorized] == [R.EXPIRED]
+    assert rec.records["r2"]["state"] == "PROPOSED"
+
+
 def test_a_forged_delegation_is_refused_on_replay_by_both_readers(tmp_path):
     """Mallory appends a delegation of vic's grant to herself: no reader
     takes it, and the verification she makes on it is not applied."""
@@ -570,6 +652,32 @@ def test_a_revoked_delegation_authorizes_nothing_after_it(tmp_path):
     again = AuthorityStore(EventLog(log.path), roles=_reg()).load()
     assert again.get("r1").state is State.UNDER_REVIEW
     assert reconstruct(log, roles=_reg()).unauthorized == []
+
+
+@pytest.mark.parametrize("act, said", [("after its end", R.REVOKED),
+                                       ("another role", R.NOT_GRANTED)])
+def test_a_role_lent_is_held_to_its_loan_by_both_readers(tmp_path, act, said):
+    """Written past the store by the one it was lent to: once it was taken
+    back, and in a role that was not lent."""
+    log = EventLog(tmp_path / "log.jsonl")
+    ledger = R.RoleDelegations(log, _reg()).load()
+    ledger.delegate(actor="vic", delegation_id="d1", parent="g-vic",
+                    principal="walt", scope=["kind:note"])
+    _create(log, "r1")
+    _move(log, "r1", "PROPOSED", "UNDER_REVIEW", "walt", "VERIFIER")
+    _create(log, "r2")
+    AuthorityStore(EventLog(log.path), roles=_reg()).load()      # control
+    assert reconstruct(log, roles=_reg()).unauthorized == []
+    if act == "another role":
+        _create(log, "r3", actor="walt")
+    else:
+        ledger.revoke(actor="vic", delegation_id="d1", reason="rotation")
+        _move(log, "r2", "PROPOSED", "UNDER_REVIEW", "walt", "VERIFIER")
+    with pytest.raises(StoreError) as exc:
+        AuthorityStore(EventLog(log.path), roles=_reg()).load()
+    assert _kind_of(str(exc.value)) == said
+    assert [_kind_of(u) for u in reconstruct(log, roles=_reg())
+            .unauthorized] == [said]
 
 
 def test_a_delegation_lapses_with_its_parent(tmp_path):
@@ -1341,6 +1449,86 @@ def test_a_grant_field_of_another_type_is_refused(change, match):
     entry = {**BASE[0].to_entry(), **change}
     with pytest.raises(R.RoleError, match=match):
         R.RoleRegistry.from_document(_registry_doc(grants=[entry]))
+
+
+_ENTRY = BASE[0].to_entry()
+_ODD_GRANTS = [
+    ["g-alice"], None, "g-alice",
+    {k: v for k, v in _ENTRY.items() if k != "revocation_reason"},
+    {**_ENTRY, "admin": True},
+    *({**_ENTRY, k: v} for k, vs in {
+        "grant_id": ("", None, 7, "g" * 257),
+        "principal": ("", None, ["alice"], "p" * 257),
+        "role": ("", "ROOT", None, ["PROPOSER"]),
+        "scope": ([], None, "kind:*", ["note"], ["kind:"], [":note"], [7],
+                  ["realm:note"], ["kind:" + "n" * 252],
+                  [f"kind:k{i:03d}" for i in range(257)]),
+        "valid_from_seq": (None, True, -1, 1.0, "1"),
+        "valid_until_seq": (True, -1, 1.0, "9"),
+        "revoked_at_seq": (3, True, -1, "3"),
+        "revocation_reason": ("left", "", 7),
+        "may_delegate": (None, 1, "yes")}.items() for v in vs),
+    {**_ENTRY, "revoked_at_seq": 3, "revocation_reason": ""},
+    {**_ENTRY, "revoked_at_seq": 3, "revocation_reason": "r" * 257},
+    {**_ENTRY, "valid_from_seq": 5, "valid_until_seq": 4},
+    {**_ENTRY, "role": R.POLICY_OWNER, "scope": ["policy:p1"],
+     "may_delegate": True},
+]
+_ODD_REGISTRIES = [
+    None, [], "roles", _registry_doc(schema="harness/role-registry/v2"),
+    {k: v for k, v in _registry_doc().items() if k != "key_registry"},
+    _registry_doc(note="more"),
+    *(_registry_doc(registry_version=v) for v in ("1", True, None, 1.0)),
+    *(_registry_doc(key_registry=v) for v in ("", 5, True, [], "k" * 257)),
+    *(_registry_doc(grants=v) for v in (None, 5, {}, [_ENTRY, _ENTRY])),
+    _registry_doc(grants=[{**_ENTRY, "grant_id": f"g{i}"}
+                          for i in range(R.MAX_GRANTS + 1)]),
+    *(_registry_doc(grants=[g]) for g in _ODD_GRANTS),
+]
+
+
+@pytest.mark.parametrize("at", range(len(_ODD_REGISTRIES)))
+def test_a_registry_one_reader_refuses_no_reader_reads(at, tmp_path):
+    """The second readers take the registry's document from whoever calls
+    them, so each holds it to what the deployment's reader holds it to, and
+    folds nothing under one that is refused."""
+    doc = _ODD_REGISTRIES[at]
+    with pytest.raises(R.RoleError):
+        R.RoleRegistry.from_document(doc)
+    if doc is None:
+        return                      # to the second readers, no registry given
+    log = EventLog(tmp_path / "log.jsonl")
+    _create(log)
+    for read, said in ((reconstruct, "unauthorized"),
+                       (reconstruct_tasks, "unauthorized"),
+                       (reconstruct_subsystems, "anomalies")):
+        got = getattr(read(log, roles=doc), said)
+        assert len(got) == 1 and "the role registry" in got[0], (read, got)
+    assert reconstruct(log, roles=doc).records == {}
+
+
+@pytest.mark.parametrize("change", [
+    {}, {"grant_id": "g" * 256, "principal": "alice"},
+    {"scope": ["*"]}, {"scope": [f"kind:k{i:03d}" for i in range(255)]
+                       + ["kind:note"]},
+    {"valid_from_seq": 0, "valid_until_seq": 0},
+    {"revoked_at_seq": 1, "revocation_reason": "r" * 256},
+    {"may_delegate": True},
+], ids=str)
+def test_a_registry_at_the_bounds_is_read_by_every_reader(change, tmp_path):
+    """CONTROL: the same grant at the edge of each rule stands behind the
+    record of its holder, for both readers."""
+    doc = _registry_doc(grants=[{**_ENTRY, **change}], key_registry="k" * 256)
+    log = EventLog(tmp_path / "log.jsonl")
+    _create(log)
+    reg = R.RoleRegistry.from_document(doc)
+    assert AuthorityStore(EventLog(log.path), roles=reg).load().get(
+        "r1").state is State.PROPOSED
+    for roles in (doc, reg):
+        rec = reconstruct(log, roles=roles)
+        assert rec.unauthorized == [] and list(rec.records) == ["r1"]
+        assert reconstruct_tasks(log, roles=roles).unauthorized == []
+        assert reconstruct_subsystems(log, roles=roles).anomalies == []
 
 
 @pytest.mark.parametrize("header, match", [

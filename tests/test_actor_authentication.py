@@ -170,6 +170,24 @@ def test_actor_substitution_is_refused(tmp_path):
     assert report.refused == {1, 2}
 
 
+def test_an_attestation_of_no_event_is_its_signer_s(tmp_path):
+    """Asked of alice alone, what bob signed that is in no event is nobody's
+    to answer for; what alice signed is. A history rewritten behind her is
+    found by it."""
+    log, att = _history(tmp_path)
+    for who, found in ((BOB, False), (ALICE, True)):
+        gone = pr.Attestations(tmp_path / f"{who.principal}.jsonl")
+        gone.path.write_bytes(att.path.read_bytes())
+        gone.add({"seq": 1, "event_hash": "ab" * 32, "key_id": who.key_id,
+                  "sig": ed25519.sign(who.secret, pr.DOMAIN
+                                      + b"ab" * 32).hex()})
+        report = pr.authenticate(_events(log), gone, REGISTRY,
+                                 require={ALICE.principal})
+        assert (pr.DANGLING in _kinds(report)) is found, report.findings
+        assert pr.DANGLING in _kinds(pr.authenticate(_events(log), gone,
+                                                     REGISTRY))
+
+
 def test_a_tampered_signature_is_refused(tmp_path):
     log, att = _history(tmp_path)
     lines = att.path.read_text().splitlines()

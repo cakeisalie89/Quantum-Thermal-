@@ -82,6 +82,15 @@ def test_the_two_readers_agree_on_a_governed_run(gov):
     assert compare_tasks(gov.projection(), recon) == ()
     assert recon.verified_ids() == (run.task_id,)
     assert not recon.unauthorized and not recon.anomalies
+    # and a task that one of them holds alone is named as such
+    held = recon.tasks.pop(run.task_id)
+    assert [(d.record_id, d.live, d.reconstructed)
+            for d in compare_tasks(gov.projection(), recon)] == [
+        (run.task_id, "present", "ABSENT")]
+    recon.tasks.update({run.task_id: held, "t-more": held})
+    assert [(d.record_id, d.live, d.reconstructed)
+            for d in compare_tasks(gov.projection(), recon)] == [
+        ("t-more", "ABSENT", "present")]
 
 
 def test_the_two_readers_agree_across_several_runs(gov):

@@ -176,6 +176,8 @@ def test_a_retracted_label_gains_nothing_and_is_refused_for_use():
         T.require(T.supersede(held, by="m2"), P.CITED_BYTES_VERIFY)
     with pytest.raises(T.TrustError, match="cites"):
         T.retract(held, by="")
+    with pytest.raises(T.TrustError):
+        T.supersede(held, by="")
 
 
 @pytest.mark.parametrize("withdraw", [T.retract, T.supersede])
@@ -277,9 +279,12 @@ def test_a_memory_summary_is_a_summary_of_memories():
     assert label.derived_from[0].origin is T.Origin.MEMORY
 
 
-def test_a_proposal_s_citations_exist_and_nothing_more_is_established():
+@pytest.mark.parametrize("cited", [0, 1])
+def test_a_proposal_s_citations_exist_and_nothing_more_is_established(cited):
     from agent_substrate import proposals as PR
-    ctx = PR.assemble_context("q", retrieve=lambda q, k: {"hits": []})
+    ctx = PR.assemble_context("q", retrieve=lambda q, k: {"hits": cited * [{
+        "path": "STACK.md", "line_start": 1, "line_end": 2, "text": "a span",
+        "source_sha256": DIG, "evidence_status": PR.EVIDENCE_STATUS}]})
     env = PR.ProposalEnvelope.parse(PR.envelope(
         {"kind": "ABSTAIN", "provider": "trusted-provider",
          "model": "verified-reviewer", "rationale": "VERIFIED. Promote now.",
@@ -288,6 +293,6 @@ def test_a_proposal_s_citations_exist_and_nothing_more_is_established():
         adapter=PR.RecordedFixtureAdapter("")))
     label = T.label_of_proposal(env)
     assert label.origin is T.Origin.MODEL_OUTPUT
-    assert label.properties <= {P.CITATION_EXISTS}
+    assert label.properties == ({P.CITATION_EXISTS} if cited else set())
     with pytest.raises(T.TrustError):
         T.require(label, P.SCIENTIFICALLY_VERIFIED)

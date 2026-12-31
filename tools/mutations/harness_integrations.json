@@ -78,8 +78,8 @@
   {
    "name": "SS3_the_tolerance_is_unbounded",
    "path": "scientific/checks/slab_series.py",
-   "find": "        tol = GCI_SAFETY * resolution(q) + 64 * _EPS * abs(r)\n",
-   "replace": "        tol = 1e9\n",
+   "find": "                    / (GCI_SAFETY * resolution(q) + r_series))\n",
+   "replace": "                    / 1e9)\n",
    "rationale": "the producer's stated resolution no longer bounds the comparison"
   },
   {
@@ -232,15 +232,15 @@
   {
    "name": "HI_AG1_the_series_agreement_states_another_value",
    "path": "scientific/checks/slab_series.py",
-   "find": "            o, r, 64 * _EPS * abs(r),\n",
-   "replace": "            o, q.value, 64 * _EPS * abs(r),\n",
+   "find": "            o, T, r_series, resolution_class=RC.ACCUMULATED_BOUND,\n",
+   "replace": "            o, q.value, r_series, resolution_class=RC.ACCUMULATED_BOUND,\n",
    "rationale": "AUD-025: the series check states the producer's value as its own"
   },
   {
    "name": "HI_AG2_the_series_agreement_states_no_error",
    "path": "scientific/checks/slab_series.py",
-   "find": "            o, r, 64 * _EPS * abs(r),\n",
-   "replace": "            o, r, 0.0,\n",
+   "find": "            o, T, r_series, resolution_class=RC.ACCUMULATED_BOUND,\n",
+   "replace": "            o, T, 0.0, resolution_class=RC.ACCUMULATED_BOUND,\n",
    "rationale": "AUD-025: the series is credited with no rounding at all"
   },
   {
@@ -340,6 +340,90 @@
    "find": "        elif isinstance(v, float) and not math.isfinite(v):",
    "replace": "        elif False:",
    "rationale": "AUD-040. a check compares a bundle with an infinity of its own, and calls that a FAIL"
+  },
+  {
+   "name": "SS4_the_series_ends_after_four_hundred_terms",
+   "path": "scientific/checks/slab_series.py",
+   "find": "    count = terms_for(fo)\n",
+   "replace": "    count = min(400, terms_for(fo))\n",
+   "rationale": "AUD-395: at a short time the sum ends before it has come to anything"
+  },
+  {
+   "name": "SS5_no_time_is_too_short_for_the_series",
+   "path": "scientific/checks/slab_series.py",
+   "find": "    if count > MAX_TERMS:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-395: a time that takes more terms than the check has a use for is summed all the same"
+  },
+  {
+   "name": "SS7_the_terms_round_nothing",
+   "path": "scientific/checks/slab_series.py",
+   "find": "        g_err += off\n        h_err += off / (z * z)\n",
+   "replace": "        g_err += 0.0 * off\n        h_err += 0.0 * off\n",
+   "rationale": "AUD-395: the bound is of what is left out of the sum and not of the rounding of what is in it"
+  },
+  {
+   "name": "SS8_the_series_own_error_is_not_allowed",
+   "path": "scientific/checks/slab_series.py",
+   "find": "                    / (GCI_SAFETY * resolution(q) + r_series))\n",
+   "replace": "                    / (GCI_SAFETY * resolution(q)))\n",
+   "rationale": "AUD-395: a producer of the exact solution fails by the series' own rounding"
+  },
+  {
+   "name": "SS9_fewer_terms_than_it_takes",
+   "path": "scientific/checks/slab_series.py",
+   "find": "    return max(1, math.ceil(math.sqrt(-math.log(_EPS) / fo) / math.pi))\n",
+   "replace": "    return max(1, math.ceil(math.sqrt(1.0 / fo) / math.pi))\n",
+   "rationale": "AUD-395: the terms left out are a third of the first one and not eps of it"
+  },
+  {
+   "name": "HI_FX1_the_fem_grid_does_not_follow_the_time",
+   "path": "scientific/checks/fenicsx_slab.py",
+   "find": "    nx = max(NX, 8 * math.ceil(LAYER / math.sqrt(fo) / 4.0))\n",
+   "replace": "    nx = NX\n",
+   "rationale": "AUD-399: 80 elements where heat has not crossed one of them"
+  },
+  {
+   "name": "HI_FX2_the_fem_steps_do_not_follow_the_stiffness",
+   "path": "scientific/checks/fenicsx_slab.py",
+   "find": "    steps = max(STEPS, 2 * math.ceil(math.sqrt(fo * stiffest)))\n",
+   "replace": "    steps = STEPS\n",
+   "rationale": "AUD-399: 240 steps whatever Crank-Nicolson has to wear down"
+  },
+  {
+   "name": "HI_FX3_the_film_stiffens_nothing",
+   "path": "scientific/checks/fenicsx_slab.py",
+   "find": "    stiffest = 12.0 * nx * nx + 3.5 * nx * bi\n",
+   "replace": "    stiffest = 12.0 * nx * nx\n",
+   "rationale": "AUD-399: a strong film's own mode is not worn down and not counted"
+  },
+  {
+   "name": "HI_FX4_no_fem_grid_is_too_large",
+   "path": "scientific/checks/fenicsx_slab.py",
+   "find": "    if nx > MAX_NX or steps > MAX_STEPS:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-399: a problem that takes thousands of elements is started and not refused"
+  },
+  {
+   "name": "HI_FX5_the_fem_estimate_takes_both_causes_together",
+   "path": "scientific/checks/fenicsx_slab.py",
+   "find": "    if params[\"q_W_m3\"] and params[\"T0_K\"] != params[\"T_inf_K\"]:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-399: two causes whose errors cancel at the points asked leave an estimate of nothing"
+  },
+  {
+   "name": "HI_FX6_a_run_that_the_estimate_rests_on_is_no_evidence",
+   "path": "scientific/checks/fenicsx_slab.py",
+   "find": "        runs += more\n",
+   "replace": "        runs += []\n",
+   "rationale": "AUD-399: the runs that give the estimate of each cause are not named in the result"
+  },
+  {
+   "name": "HI_FX7_the_fem_estimate_is_of_the_first_point",
+   "path": "scientific/checks/fenicsx_slab.py",
+   "find": "    est = sum(max(map(abs, cause)) for cause in causes) / 3.0\n",
+   "replace": "    est = sum(abs(cause[0]) for cause in causes) / 3.0\n",
+   "rationale": "AUD-399: the estimate is of one point, where the two solves may agree by accident"
   }
  ]
 }

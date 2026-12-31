@@ -96,6 +96,119 @@ def test_the_slab_estimate_is_honest_against_the_exact_series(slab_bundle):
         assert abs(q.value - ref) <= 3.0 * q.resolution
 
 
+def _held_to_the_series(params: dict) -> tuple:
+    """``(bundle, the largest error of its five temperatures over the error
+    it states for them)``, against the series, whose own bound is taken off."""
+    bundle = ST.SlabTransientModel().run(params)
+    exact = SS.series(params, [f * params["L_m"] for f in ST.SAMPLE_FRACTIONS])
+    got = [bundle.output(n).quantity for n in ST.SAMPLE_NAMES]
+    assert len({q.resolution for q in got}) == 1, "one error for all five"
+    return bundle, max(max(0.0, abs(q.value - v) - bound) / q.resolution
+                       for q, (v, bound) in zip(got, exact))
+
+
+@pytest.mark.parametrize("change, was", [
+    # what Crank-Nicolson does not damp, and both runs have alike
+    ({"h_W_m2_K": 3e4, "T0_K": 400.0, "q_W_m3": 0.0, "n_steps": 40}, 49.4),
+    # ... and the two runs agree at one point by accident besides
+    ({"h_W_m2_K": 1e4, "T0_K": 400.0, "q_W_m3": 0.0, "t_end_s": 6000.0,
+      "n_cells": 16, "n_steps": 48}, 1920.0),
+    # they agree at every point, for this mix of a difference and a source
+    ({"h_W_m2_K": 1e4, "T0_K": 400.0, "q_W_m3": 2e7, "t_end_s": 0.6,
+      "n_cells": 80, "n_steps": 240}, 3.82),
+    # ... and in the whole profile, where the source warms the slab to the
+    # temperature around it before heat has crossed a tenth of a cell
+    ({"h_W_m2_K": 500.0, "T0_K": 250.0, "q_W_m3": 9e9, "t_end_s": 0.02,
+      "n_cells": 8, "n_steps": 80}, 96.1),
+    # at one point: elsewhere they do not
+    ({"h_W_m2_K": 5.0, "q_W_m3": 2e7, "t_end_s": 0.06, "n_cells": 80,
+      "n_steps": 1000}, 1.30),
+    # ... and at all five, which the rest of the profile does not
+    ({"h_W_m2_K": 1e4, "T0_K": 400.0, "q_W_m3": 0.0, "t_end_s": 0.5,
+      "n_cells": 80, "n_steps": 240}, 24.8),
+    # less than a cell has been crossed: the face is of the first order
+    ({"h_W_m2_K": 3e3, "T0_K": 400.0, "q_W_m3": 0.0, "t_end_s": 0.006,
+      "n_cells": 80, "n_steps": 240}, 1.91),
+    ({"h_W_m2_K": 3e5, "n_cells": 80, "n_steps": 240}, 1.0),
+    ({}, 1.0),
+], ids=["not damped", "one point by accident", "every point by accident",
+        "the whole profile by accident", "one point only", "the five only",
+        "first order", "a strong film", "the control"])
+def test_a_run_is_as_near_to_the_solution_as_it_says(change, was):
+    """AUD-396. ``was`` is the error over what each sample stated of itself
+    before, |T_h - T_2h| / 3 at that point: a check that allows three times
+    that failed a correct result, and a result is quoted with it. All five
+    state one error now, and keep to it with room to spare."""
+    bundle, ratio = _held_to_the_series({**SLAB, **change})
+    assert ratio <= 1.2, (ratio, was)
+    assert SS.run_check(bundle, verifier_id="t").status is Status.PASS
+    assert MOL.run_check(bundle, verifier_id="t").status is Status.PASS
+
+
+@pytest.mark.parametrize("h, t_end, n, enough", [
+    (3e5, 0.06, 80, 200), (3e4, 0.06, 8, 200), (3e3, 0.06, 8, 40),
+    (3e4, 6.0, 8, 24)])
+def test_a_grid_that_does_not_resolve_the_layer_is_refused(h, t_end, n,
+                                                           enough):
+    """AUD-396. Before heat has crossed two cells, and where the film takes
+    more than a quarter of a cell's conductance, two grids agree on a face
+    temperature that is wrong: by 3 to 14 times what these runs stated of
+    themselves before. The refusal says how many cells it takes, and with
+    those the estimate holds; with 8 fewer it is refused still."""
+    params = {**SLAB, "h_W_m2_K": h, "T0_K": 400.0, "t_end_s": t_end,
+              "n_steps": 240}
+    with pytest.raises(ValueError, match=f"it takes n_cells = {enough}$"):
+        ST.SlabTransientModel().run({**params, "n_cells": n})
+    if enough > n + 8:
+        with pytest.raises(ValueError, match="does not resolve the layer"):
+            ST.SlabTransientModel().run({**params, "n_cells": enough - 8})
+    _, ratio = _held_to_the_series({**params, "n_cells": enough})
+    assert ratio <= 1.2
+
+
+@pytest.mark.parametrize("change", [
+    {"q_W_m3": 0.0}, {"q_W_m3": 0.0, "n_cells": 400, "n_steps": 1200},
+    {"q_W_m3": 1.0}, {"q_W_m3": 0.0, "T0_K": 300.01}, {"t_end_s": 0.06},
+    {"q_W_m3": 0.0, "t_end_s": 6e5, "h_W_m2_K": 500.0},
+    {"q_W_m3": 0.0, "t_end_s": 0.01, "n_cells": 8, "n_steps": 5000},
+], ids=["nothing happens", "nor on a fine grid", "hardly heated",
+        "hardly warmer", "a short time", "a long one", "many steps"])
+def test_a_correct_run_keeps_its_own_invariants(change):
+    """AUD-397. The heat balance was held to 1e-9 of the heat exchanged and
+    the smallest temperature to 64 eps, however small the one and whatever
+    the grid rounds: 490 of 919 runs drawn over the admitted parameters said
+    of themselves that they do not conserve heat. And on a fine grid what
+    rounding adds up to was not in the stated error."""
+    bundle, ratio = _held_to_the_series({**SLAB, **change})
+    assert [i.invariant_id for i in bundle.invariants if not i.holds] == []
+    assert ratio <= 1.0
+    if change.get("q_W_m3") == 0.0 and "T0_K" not in change:
+        for name in ("energy_out", "stored_energy_change"):
+            heat = bundle.output(name).quantity
+            assert abs(heat.value) <= heat.resolution, "it is nothing"
+    for check in (SS, MOL):
+        assert check.run_check(bundle, verifier_id="t").status is Status.PASS
+
+
+@pytest.mark.parametrize("what", ["heat", "a temperature"])
+def test_what_is_more_than_rounding_still_breaks_an_invariant(what,
+                                                              monkeypatch):
+    """CONTROL for the test above, in the same slab, which nothing drives:
+    a millionth of a kelvin too cold everywhere, or as much heat lost."""
+    solve = ST._solve
+
+    def wrong(p, n, m):
+        x, T, (gained, lost, held), before = solve(p, n, m)
+        if what == "heat":
+            lost += 1e-6 * p["rho_c_J_m3_K"] * p["L_m"]
+        return x, T if what == "heat" else T - 1e-6, (gained, lost, held), \
+            before
+    monkeypatch.setattr(ST, "_solve", wrong)
+    bundle = ST.SlabTransientModel().run({**SLAB, "q_W_m3": 0.0})
+    assert [i.invariant_id for i in bundle.invariants if not i.holds] == [
+        "energy_balance" if what == "heat" else "minimum_principle"]
+
+
 def test_an_odd_resolution_is_refused():
     with pytest.raises(ValueError, match="even"):
         ST.SlabTransientModel().run({**SLAB, "n_cells": 41})
@@ -152,33 +265,67 @@ def test_the_mol_check_agrees_with_the_exact_series():
     """The check's own answer, against the closed form, inside its own
     stated estimate: a check that is wrong in the same direction as the
     producer would pass it, so the check is checked too."""
-    xs = [f * SLAB["L_m"] for f in MOL.SAMPLE_FRACTIONS]
-    exact = SS.series_temperature(SLAB, xs)
-    coarse = MOL.mol_temperature(SLAB, MOL.NODES)
-    fine = MOL.mol_temperature(SLAB, 2 * MOL.NODES)
-    for e, c, f in zip(exact, coarse, fine):
-        # the check answers with the fine solution and states |c - f| / 3
-        # as its error; the exact series must sit inside that, with the
-        # same factor of safety the criterion uses
-        assert abs(f - e) <= MOL.GCI_SAFETY * abs(c - f) / 3.0
+    assert _of_the_mol_check(SLAB) <= 1.0
+
+
+def _of_the_mol_check(params: dict) -> float:
+    """The largest error of the check's five temperatures over the error it
+    states for them, against the series, whose own bound is taken off."""
+    fine, stated, _ = MOL.solve(params)
+    exact = SS.series(params, [f * params["L_m"]
+                               for f in MOL.SAMPLE_FRACTIONS])
+    return max(max(0.0, abs(f - e) - bound)
+               for f, (e, bound) in zip(fine, exact)) / stated
+
+
+@pytest.mark.parametrize("change, was", [
+    # its integrator's own error, which it left out
+    ({"h_W_m2_K": 3e3, "t_end_s": 6000.0}, 3.66),
+    ({"q_W_m3": 1.0}, 644.0),
+    # 160 intervals where the layer is narrower than one of them
+    ({"h_W_m2_K": 3e5, "T0_K": 400.0, "t_end_s": 6e-4}, 2.51),
+    # the two solves agree at every point, for this mix of the two causes
+    ({"h_W_m2_K": 3e4, "T0_K": 400.0, "q_W_m3": 3.8e8, "t_end_s": 0.3},
+     9.69),
+], ids=["the integrator's error", "all of it", "the layer",
+        "every point by accident"])
+def test_the_mol_check_is_as_near_as_it_says(change, was):
+    """AUD-398. What the check says of its own answer is part of what it
+    allows a producer, and is published as the resolution of what it agrees
+    on. ``was`` is the error over what it stated before: |T_N - T_2N| / 3 at
+    each point, on 160 intervals whatever the time."""
+    assert _of_the_mol_check({**SLAB, **change}) <= 1.1, was
 
 
 def test_the_mol_check_states_its_own_answer_as_its_agreement(slab_bundle):
     """AUD-025: what the MOL check states it agrees on is its fine solution
     at each sample, with the error its criterion credits it -- three times
-    |coarse - fine| / 3, plus rounding -- which the test above holds
-    against the exact series."""
+    the largest |coarse - fine| / 3 with a hundred of its integrator's
+    tolerances, plus rounding -- which the tests above hold against the
+    exact series."""
     r = MOL.run_check(slab_bundle, verifier_id="test")
     coarse = MOL.mol_temperature(SLAB, MOL.NODES)
     fine = MOL.mol_temperature(SLAB, 2 * MOL.NODES)
+    own = max(abs(c - f) for c, f in zip(coarse, fine)) / 3.0 \
+        + 100.0 * 1e-10 * (300.0 + max(fine))
     got = dict(r.agreement)
     assert set(got) == set(MOL.SAMPLE_NAMES)
     eps = sys.float_info.epsilon
-    for name, c, f in zip(MOL.SAMPLE_NAMES, coarse, fine):
+    for name, f in zip(MOL.SAMPLE_NAMES, fine):
         q = got[name]
         assert q.value == f and q.unit == "K"
-        assert q.resolution == MOL.GCI_SAFETY * (abs(c - f) / 3.0) \
-            + 64 * eps * abs(f)
+        assert q.resolution == pytest.approx(
+            MOL.GCI_SAFETY * own + 64 * eps * f, rel=1e-12)
+
+
+@pytest.mark.parametrize("t_end, intervals", [
+    (600.0, 160), (0.12, 160), (0.06, 200), (6e-4, 2000), (9.2e-5, 5108)])
+def test_the_mol_grid_puts_two_intervals_into_the_layer(t_end, intervals):
+    """AUD-398: of the coarser solve, and never fewer than 160."""
+    p = {**SLAB, "t_end_s": t_end}
+    assert MOL.intervals_for(p) == intervals
+    crossed = math.sqrt(15.0 / 3.6e6 * t_end) / 0.05 * intervals
+    assert crossed >= 2.0 and (intervals == 160 or crossed < 2.01)
 
 
 def _with_samples(bundle, values, resolution):
@@ -220,10 +367,8 @@ def test_the_mol_check_fails_a_near_miss(slab_bundle):
     estimate is the small one it states."""
     xs = [f * SLAB["L_m"] for f in MOL.SAMPLE_FRACTIONS]
     exact = SS.series_temperature(SLAB, xs)
-    coarse = MOL.mol_temperature(SLAB, MOL.NODES)
-    fine = MOL.mol_temperature(SLAB, 2 * MOL.NODES)
-    tol = max(MOL.GCI_SAFETY * abs(c - f) / 3.0
-              for c, f in zip(coarse, fine))
+    _, own, _ = MOL.solve(SLAB)
+    tol = MOL.GCI_SAFETY * own
     near = _with_samples(slab_bundle, [e + 5.0 * tol for e in exact], 1e-12)
     assert MOL.run_check(near, verifier_id="test").status is Status.FAIL
 
@@ -258,15 +403,158 @@ def test_the_series_check_rejects_a_wrong_solver(fk, fh):
 
 def test_the_series_check_states_the_series_as_its_agreement(slab_bundle):
     """AUD-025: the series check's agreement is the series at each sample,
-    stated to the rounding its criterion credits it with."""
+    stated to the bound its criterion credits it with."""
     r = SS.run_check(slab_bundle, verifier_id="test")
     xs = [f * SLAB["L_m"] for f in SS.SAMPLE_FRACTIONS]
-    ref = SS.series_temperature(SLAB, xs)
     got = dict(r.agreement)
     assert set(got) == set(SS.SAMPLE_NAMES)
-    for name, v in zip(SS.SAMPLE_NAMES, ref):
+    for name, (v, bound) in zip(SS.SAMPLE_NAMES, SS.series(SLAB, xs)):
         assert (got[name].value, got[name].unit) == (v, "K")
-        assert got[name].resolution == 64 * sys.float_info.epsilon * abs(v)
+        assert got[name].resolution == bound > 0.0
+
+
+@pytest.mark.parametrize("t_end", [0.6, 0.06, 0.006, 6e-4, 6e-5])
+@pytest.mark.parametrize("T0", [300.0, 400.0])
+def test_the_series_check_passes_a_correct_run_at_a_short_time(t_end, T0):
+    """AUD-395. The coefficients were integrated by a 64-point rule, which
+    the higher terms outrun: from Fo of about 1e-3 down the check's series
+    was wrong, by more the shorter the time, and it failed correct results
+    while it stated its own error as 64 eps |T|."""
+    params = {**SLAB, "T0_K": T0, "t_end_s": t_end, "n_cells": 80}
+    bundle, ratio = _held_to_the_series(params)
+    assert ratio <= 1.2
+    got = SS.run_check(bundle, verifier_id="test")
+    assert got.status is Status.PASS, got.measured
+
+
+@pytest.mark.parametrize("t_end", [3.0, 0.06, 6e-4, 6e-6])
+@pytest.mark.parametrize("h, T0, q", [
+    (3e4, 400.0, 0.0), (3e4, 300.0, 2e7), (50.0, 400.0, 2e5),
+    (3e6, 250.0, 2e7)])
+def test_the_series_is_the_solution_of_a_deep_body_at_short_times(
+        h, T0, q, t_end):
+    """AUD-395, against a formula that has no series in it. Until what
+    happens at the face reaches it, the insulated side warms by q t / (rho c)
+    alone; and the face is as a deep body's is, where
+
+        T(L) = T_inf + (T0 - T_inf) w + (q k / h^2) (w - 1 + 2 b / sqrt pi),
+        w = exp(b^2) erfc(b),   b = h sqrt(alpha t) / k."""
+    k, rc = SLAB["k_W_m_K"], SLAB["rho_c_J_m3_K"]
+    p = {**SLAB, "h_W_m2_K": h, "T0_K": T0, "q_W_m3": q, "t_end_s": t_end}
+    (cold, r_cold), (face, r_face) = SS.series(p, [0.0, SLAB["L_m"]])
+    assert abs(cold - (T0 + q * t_end / rc)) <= r_cold + 1e-13 * cold
+    b = h * math.sqrt(k / rc * t_end) / k
+    w = math.exp(b * b) * math.erfc(b) if b < 5.0 else 1.0 / (
+        b * math.sqrt(math.pi)) * (1 - 0.5 / b**2 + 0.75 / b**4
+                                   - 1.875 / b**6 + 6.5625 / b**8)
+    deep = 300.0 + (T0 - 300.0) * w + q * k / h**2 * (
+        w - 1.0 + 2.0 * b / math.sqrt(math.pi))
+    near = 1e-12 if b < 5.0 else 1e-5 / b**2
+    assert abs(face - deep) <= r_face + near * (
+        300.0 + abs(T0 - 300.0) + q * k / h**2 * (1.0 + b))
+
+
+def _to_forty_digits(p: dict, f: float):
+    """T at ``f`` L in decimal arithmetic of sixty digits: the check's roots
+    made exact by Newton's rule, the same sums, terms enough for forty."""
+    from decimal import Decimal, localcontext
+
+    def cos_sin(z):
+        z %= turn
+        c, s, term, n = Decimal(1), Decimal(0), Decimal(1), 0
+        while abs(term) > Decimal(10) ** -58 or n < z:
+            n += 1
+            term = term * z / n
+            if n % 2:
+                s += term if n % 4 == 1 else -term
+            else:
+                c += term if n % 4 == 0 else -term
+        return c, s
+
+    def arctan(n):                             # of 1 / n
+        total = term = Decimal(1) / n
+        k = 1
+        while abs(term) > Decimal(10) ** -62:
+            term = -term / (n * n)
+            k += 2
+            total += term / k
+        return total
+    with localcontext() as ctx:
+        ctx.prec = 60
+        turn = 8 * (4 * arctan(5) - arctan(239))
+        L, k, rc, q, h, Tinf, T0, t = (
+            Decimal(p[n]) for n in ("L_m", "k_W_m_K", "rho_c_J_m3_K",
+                                    "q_W_m3", "h_W_m2_K", "T_inf_K", "T0_K",
+                                    "t_end_s"))
+        bi, fo, heat = h * L / k, k * t / (rc * L * L), q * L * L / k
+        T = Tinf + q * L / h + heat * (1 - Decimal(f) ** 2) / 2
+        for n in range(1, math.ceil(9.7 / math.sqrt(fo) / math.pi) + 2):
+            z = Decimal(SS._root(n, float(bi)))
+            for _ in range(3):
+                c, s = cos_sin(z)
+                z -= (z * s - bi * c) / (s + z * c + bi * s)
+            c, s = cos_sin(z)
+            a = 2 * s / (z + s * c) * (-z * z * fo).exp() \
+                * cos_sin(z * Decimal(f))[0]
+            T += a * (T0 - Tinf - heat / (z * z))
+        return T
+
+
+@pytest.mark.parametrize("change", [
+    {}, {"h_W_m2_K": 5e-4}, {"h_W_m2_K": 5e-6, "T0_K": 1000.0},
+    {"T0_K": 400.0, "h_W_m2_K": 3e5, "t_end_s": 6.0},
+    {"T0_K": 1e5, "T_inf_K": 1e-3, "h_W_m2_K": 1e8},
+    {"T0_K": 1e5, "T_inf_K": 1e-3, "h_W_m2_K": 1e8, "t_end_s": 6e-4},
+], ids=["the point", "a film that hardly cools", "nor at all",
+        "a short time", "the ends of the range", "three thousand terms"])
+def test_the_series_bounds_its_own_error(change):
+    """AUD-395. Held to the same sum in sixty digits: the bound is over the
+    error everywhere, and within a thousand times of it somewhere, so that
+    it is a bound and says something. Where the film hardly cools, the
+    steady part is tens of thousands of times the temperature, and what 64
+    eps |T| said was less than the error."""
+    p = {**SLAB, **change}
+    got = SS.series(p, [f * SLAB["L_m"] for f in SS.SAMPLE_FRACTIONS])
+    from decimal import Decimal
+    off = [float(abs(Decimal(v) - _to_forty_digits(p, f)))
+           for f, (v, _) in zip(SS.SAMPLE_FRACTIONS, got)]
+    for error, (v, bound) in zip(off, got):
+        assert error <= bound, (error, bound)
+    assert max(off) >= 1e-3 * max(bound for _, bound in got)
+    if change.get("h_W_m2_K", 1.0) < 1.0:
+        assert max(off) > 64 * sys.float_info.epsilon * got[0][0]
+
+
+def test_the_series_check_allows_a_producer_the_series_own_error(
+        slab_bundle):
+    """AUD-395. Where the film hardly cools, the series is off by more than
+    a producer of the exact solution says of itself, and by less than it
+    says of itself: that producer passes, and one that is off by three times
+    the sum of both does not."""
+    p = {**SLAB, "h_W_m2_K": 5e-6, "T0_K": 1000.0}
+    exact = [float(_to_forty_digits(p, f)) for f in SS.SAMPLE_FRACTIONS]
+    bound = SS.series(p, [0.0])[0][1]
+    for off, status in ((0.0, Status.PASS), (3.0 * bound, Status.FAIL)):
+        got = SS.run_check(_with_samples(
+            ST.SlabTransientModel().run(p), [v + off for v in exact], 1e-12),
+            verifier_id="test")
+        assert got.status is status, got.measured
+    assert 1e-9 < bound < 1e-4
+
+
+def test_no_check_answers_for_a_time_it_cannot_resolve(monkeypatch):
+    """AUD-395, AUD-398, AUD-399. A time so short that a check would need
+    more terms, intervals or elements than it has a use for: it said
+    something all the same. It says NOT_RUN, and why; the FEM check before
+    it starts a solve."""
+    monkeypatch.setattr(FX, "run_runner", lambda *a, **k: pytest.fail("ran"))
+    bundle = ST.SlabTransientModel().run({**SLAB, "t_end_s": 5e-6})
+    for check, why in ((SS, "the series needs 20935 terms, more than 20000"),
+                       (MOL, "that takes 21912 intervals, more than 5120"),
+                       (FX, "this takes 43824 elements and 240 steps")):
+        got = check.run_check(bundle, verifier_id="v")
+        assert got.status is Status.NOT_RUN and got.agreement == ()
+        assert why in got.limitations[-1], got.limitations[-1]
 
 
 def test_the_series_check_refuses_another_model():
@@ -463,7 +751,8 @@ def test_the_fenicsx_check_states_the_answer_it_compared(slab_bundle,
     answer at each sample, with three times the Richardson estimate
     |T_h - T_2h| / 3 plus rounding -- the check's side of its criterion.
     The stand-in answers the coarse solve (half the cells) 3e-5 K warmer
-    at each successive point."""
+    at each successive point; the estimate is of where the two differ most,
+    and it is every sample's (AUD-399)."""
     vals = _producer_values(slab_bundle)
     fine = [v + 1e-4 for v in vals]
     coarse = [t + 3e-5 * (i + 1) for i, t in enumerate(fine)]
@@ -473,10 +762,71 @@ def test_the_fenicsx_check_states_the_answer_it_compared(slab_bundle,
     r = FX.run_check(slab_bundle, verifier_id="test", exe=sys.executable)
     got = dict(r.agreement)
     assert set(got) == set(FX.SAMPLE_NAMES)
-    for name, t, c in zip(FX.SAMPLE_NAMES, fine, coarse):
+    for name, t in zip(FX.SAMPLE_NAMES, fine):
         assert (got[name].value, got[name].unit) == (t, "K")
-        assert got[name].resolution == FX.GCI_SAFETY * (abs(t - c) / 3.0) \
-            + 64 * sys.float_info.epsilon * abs(t)
+        assert got[name].resolution == pytest.approx(
+            FX.GCI_SAFETY * (fine[-1] - coarse[-1]) / -3.0
+            + 64 * sys.float_info.epsilon * t, rel=1e-9)
+    assert len(r.evidence) == 2
+
+
+def test_the_fem_estimate_is_of_each_cause_by_itself(monkeypatch):
+    """AUD-399. Where a slab starts at another temperature than its ambient
+    and is heated too, the two solves can agree by accident at the points
+    that are asked, though each cause by itself has an error. Here the
+    initial difference makes the coarse solve 2e-3 K colder and the heating
+    makes it 2e-3 K warmer: their sum said that there is no error at all."""
+    asked = []
+
+    def answer(r):
+        p, nx = r["params"], r["nx"]
+        asked.append((p["q_W_m3"], nx, r["steps"]))
+        off = 0.0 if nx == 80 else 2e-3 * bool(p["q_W_m3"]) - 2e-3
+        return {"T": [350.0 + off] * 5, "lateral_max_abs_K": 0.0}
+    _answering(monkeypatch, answer)
+    got = FX.fem_solution({**SLAB, "T0_K": 400.0}, exe=sys.executable)
+    assert asked == [(2e5, 80, 556), (2e5, 40, 278), (0.0, 80, 556),
+                     (0.0, 40, 278)]
+    assert got["estimate"] == pytest.approx([4e-3 / 3.0] * 5)
+    assert len(got["runs"]) == 4
+    asked.clear()
+    got = FX.fem_solution({**SLAB, "q_W_m3": 0.0, "T0_K": 400.0},
+                          exe=sys.executable)
+    assert len(asked) == len(got["runs"]) == 2
+    assert got["estimate"] == pytest.approx([2e-3 / 3.0] * 5)
+
+
+@pytest.mark.parametrize("change, grid", [
+    ({}, (80, 556)),
+    ({"h_W_m2_K": 0.05, "t_end_s": 60.0}, (80, 240)),
+    ({"h_W_m2_K": 5e5}, (80, 1476)),
+    ({"t_end_s": 0.6}, (128, 240)),
+    ({"t_end_s": 0.03}, (568, 240)),
+    ({"t_end_s": 7e5}, (80, 18938)),
+])
+def test_the_fem_grid_follows_the_time_and_the_film(change, grid):
+    """AUD-399. It was 80 elements and 240 steps for every problem: less than
+    one element for what heat crosses in a short time, and too few steps to
+    wear down what Crank-Nicolson only turns over, so that its estimate said
+    nothing of its error. Two of the coarser solve's elements in the first,
+    exp(-16) in the second; every sample a node of both, both step counts
+    whole."""
+    p = {**SLAB, **change}
+    nx, steps = FX.grid_for(p)
+    assert (nx, steps) == grid
+    assert nx % 8 == 0 and steps % 2 == 0
+    fo = 15.0 * p["t_end_s"] / (3.6e6 * 0.05 ** 2)
+    assert nx / 2 * math.sqrt(fo) >= 2.0
+    stiffest = 12.0 * nx ** 2 + 3.5 * nx * p["h_W_m2_K"] * 0.05 / 15.0
+    assert 4.0 * steps ** 2 / (fo * stiffest) >= 15.9
+
+
+@pytest.mark.parametrize("change, takes", [
+    ({"t_end_s": 0.02}, "takes 696 elements and 240 steps"),
+    ({"t_end_s": 1e6}, "takes 80 elements and 22636 steps")])
+def test_a_fem_grid_past_its_limits_is_no_answer(change, takes):
+    with pytest.raises(FX.NoAnswer, match=takes):
+        FX.grid_for({**SLAB, **change})
 
 
 def test_an_answer_with_no_samples_is_refused_not_passed(slab_bundle,

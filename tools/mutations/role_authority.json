@@ -907,6 +907,153 @@
    "find": "            if not refused(ev, \"SECRET_ISSUER\",\n                           [f\"secret:{p.get('secret_id')}\"]):\n                _sub_secret_provision(ev, p, out)\n",
    "replace": "            if not refused(ev, \"SECRET_ISSUER\", []):\n                _sub_secret_provision(ev, p, out)\n",
    "rationale": "AUD-346, restated: the second reader takes a secret's source from whoever recorded it"
+  },
+  {
+   "name": "RF77_a_name_s_grant_is_its_kind_s",
+   "path": "agent_substrate/roles.py",
+   "find": "            if ANY not in parent and c not in parent:\n",
+   "replace": "            if ANY not in parent and not any(p.startswith(c[:-1])\n                                             for p in parent):\n",
+   "rationale": "whoever may verify one kind of record passes on every kind there is"
+  },
+  {
+   "name": "RF78_a_delegation_s_own_end_is_not_asked",
+   "path": "agent_substrate/roles.py",
+   "find": "            return (EXPIRED,\n                    f\"delegation {self.delegation_id!r} held until seq \"\n                    f\"{self.valid_until_seq}\")\n",
+   "replace": "            pass\n",
+   "rationale": "a delegation given for a while holds for as long as its parent does"
+  },
+  {
+   "name": "RF79_a_scope_out_of_order_is_read",
+   "path": "agent_substrate/roles.py",
+   "find": "        if list(scope) != p[\"scope\"]:\n",
+   "replace": "        if set(scope) != set(p[\"scope\"]):\n",
+   "rationale": "one scope has many records, and what a record says is no longer its one form"
+  },
+  {
+   "name": "RF80_the_second_reader_takes_a_grant_with_a_field_more",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(g, dict) or set(g) != _ROLE_GRANT_FIELDS:\n",
+   "replace": "    if not isinstance(g, dict) or not _ROLE_GRANT_FIELDS <= set(g):\n",
+   "rationale": "a restriction the deployment's reader would refuse to pass over is passed over"
+  },
+  {
+   "name": "RF81_the_second_reader_takes_names_of_any_length",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return (_role_name(g[\"grant_id\"]) and _role_name(g[\"principal\"])\n",
+   "replace": "    return (isinstance(g[\"grant_id\"], str) and g[\"grant_id\"] != \"\"\n            and isinstance(g[\"principal\"], str) and g[\"principal\"] != \"\"\n",
+   "rationale": "a grant that no deployment's reader reads stands behind an act for the second"
+  },
+  {
+   "name": "RF82_the_second_reader_takes_a_scope_of_any_length",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and 0 < len(g[\"scope\"]) <= _ROLE_MAX_SCOPE\n",
+   "replace": "            and len(g[\"scope\"]) > 0\n",
+   "rationale": "the bound on what one grant names is held by one reader"
+  },
+  {
+   "name": "RF83_the_second_reader_takes_a_grant_ending_before_it_begins",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and (end is None or _role_seq(end) and end >= start)\n",
+   "replace": "            and (end is None or _role_seq(end))\n",
+   "rationale": "a grant that holds nowhere is taken as one that was given"
+  },
+  {
+   "name": "RF84_the_second_reader_takes_a_revocation_without_a_reason",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and (cut is None) == (why is None)\n",
+   "replace": "            and (why is None or cut is not None)\n",
+   "rationale": "a registry the deployment refuses decides who held a role"
+  },
+  {
+   "name": "RF85_the_second_reader_takes_any_text_as_a_reason",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and (why is None or _role_name(why))\n",
+   "replace": "            and (why is None or isinstance(why, str))\n",
+   "rationale": "an empty reason is a reason to the second reader, and none to the first"
+  },
+  {
+   "name": "RF86_the_second_reader_takes_a_key_registry_that_is_no_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or isinstance(doc[\"registry_version\"], bool)\n            or not (doc[\"key_registry\"] is None\n                    or _role_name(doc[\"key_registry\"]))\n",
+   "replace": "            or isinstance(doc[\"registry_version\"], bool)\n",
+   "rationale": "a binding that names nothing binds nothing, and who holds a key is not asked"
+  },
+  {
+   "name": "RF87_the_second_reader_takes_a_header_with_a_field_more",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if (not isinstance(doc, dict) or set(doc) != _ROLE_HEADER\n",
+   "replace": "    if (not isinstance(doc, dict) or not _ROLE_HEADER <= set(doc)\n",
+   "rationale": "what a later version of the document would say is passed over without a word"
+  },
+  {
+   "name": "RF88_the_second_reader_takes_any_number_of_grants",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or not isinstance(doc[\"grants\"], list)\n            or len(doc[\"grants\"]) > _ROLE_MAX_GRANTS):\n",
+   "replace": "            or not isinstance(doc[\"grants\"], list)):\n",
+   "rationale": "the bound on a registry is held by one reader"
+  },
+  {
+   "name": "RF89_the_second_reader_lets_the_root_s_roles_be_passed_on",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if g[\"may_delegate\"] and g[\"role\"] not in _ROLE_DELEGABLE:\n",
+   "replace": "        if g[\"may_delegate\"] and g[\"role\"] not in _ROLE_NAMES:\n",
+   "rationale": "a registry under which a policy owner may name others is read"
+  },
+  {
+   "name": "RF90_the_second_reader_takes_a_grant_named_twice",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if g[\"grant_id\"] in grants:\n",
+   "replace": "        if g[\"grant_id\"] in grants and g != grants[g[\"grant_id\"]]:\n",
+   "rationale": "the deployment refuses the document whether or not the two are alike"
+  },
+  {
+   "name": "RF91_the_second_reader_lets_any_grant_be_passed_on",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not parent[\"may_delegate\"]:\n",
+   "replace": "    if parent[\"may_delegate\"] is None:\n",
+   "rationale": "whoever holds a role hands it to whom they like, and the second reader agrees"
+  },
+  {
+   "name": "RF92_the_second_reader_delegates_what_does_not_hold",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    lapse = _role_lapse(parent, seq)\n    if lapse is not None:\n",
+   "replace": "    lapse = None\n    if lapse is not None:\n",
+   "rationale": "a grant that was revoked, or that has not begun, is a source of new ones"
+  },
+  {
+   "name": "RF93_the_second_reader_lets_a_delegation_have_no_end",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            until is None or until > parent[\"valid_until_seq\"]):\n",
+   "replace": "            until is not None and until > parent[\"valid_until_seq\"]):\n",
+   "rationale": "a delegation of a grant that ends says that it does not"
+  },
+  {
+   "name": "RF94_the_second_reader_lets_a_delegation_end_later",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            until is None or until > parent[\"valid_until_seq\"]):\n",
+   "replace": "            until is None):\n",
+   "rationale": "a delegation says that it holds after its parent has ended"
+  },
+  {
+   "name": "RF95_a_delegation_s_own_end_is_nothing_to_the_second_reader",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if d[\"valid_until_seq\"] is not None and seq > d[\"valid_until_seq\"]:\n",
+   "replace": "    if d[\"valid_until_seq\"] is not None and seq < d[\"seq\"]:\n",
+   "rationale": "what was given for a while is held for as long as its parent"
+  },
+  {
+   "name": "RF96_the_second_reader_takes_an_act_after_the_loan_was_ended",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if d[\"revoked_at_seq\"] is not None and seq >= d[\"revoked_at_seq\"]:\n        return (\"REVOKED\", f\"delegation {d['delegation_id']!r} was revoked \"\n",
+   "replace": "    if False:\n        return (\"REVOKED\", f\"delegation {d['delegation_id']!r} was revoked \"\n",
+   "rationale": "a role taken back goes on being held for the reader that is there to see it"
+  },
+  {
+   "name": "RF97_the_second_reader_takes_one_role_lent_for_every_other",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "             if d[\"principal\"] == principal and d[\"role\"] == role\n             and d[\"seq\"] < seq]\n",
+   "replace": "             if d[\"principal\"] == principal\n             and d[\"seq\"] < seq]\n",
+   "rationale": "whoever was lent the verifier's role proposes and promotes under it"
   }
  ]
 }

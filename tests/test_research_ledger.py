@@ -1146,6 +1146,129 @@ def test_control_an_observation_that_says_what_its_bundle_does(w):
     assert _second(w, evidence=w.evidence) == []
 
 
+def _hypothesis_for(named):
+    return lambda w: _hypothesis_past_the_ledger(
+        w, w.proposal("prop-x", hypothesis_id="hx"), hypothesis_id="hx",
+        objective_id=named)
+
+
+def _observation_for(named):
+    return lambda w: _append_observation(w, objective_id=named, **_says())
+
+
+def _step_of(named):
+    return lambda w: w.log.append(
+        actor=R.CONTROLLER_ID, action=R.ACT_STEP, target=named,
+        payload={"step": {"objective_id": named, "step": 1,
+                          "proposal_id": None, "act": "INFER",
+                          "outcome": "OK", "detail": ""}})
+
+
+def _freshness_for(named):
+    return lambda w: w.log.append(
+        actor="owner", action=R.ACT_FRESHNESS, target="fp",
+        payload={"freshness": {
+            "policy_id": "fp", "objective_id": named, "kind": "HISTORICAL",
+            "model_id": "thermal.slab_transient", "params": {},
+            "rationale": "it is asked about as it was"}})
+
+
+def _said_of(rid, status, *basis):
+    return lambda w: w.log.append(
+        actor=R.CONTROLLER_ID, action=R.ACT_STATUS, target=rid,
+        payload={"target_id": rid, "status": status, "reason": "forged",
+                 "basis": list(basis)})
+
+
+def _seen(w, *hypotheses):
+    """rec-1 verified and observed as obs-1, and what follows from it for
+    each of ``hypotheses``."""
+    for n, hid in enumerate(hypotheses):
+        w.hypothesis(hid, f"prop-{n}")
+    w.verified(parameters=POINT, report=FOUND)
+    w.observe()
+    for hid in hypotheses:
+        assert w.led.evaluate_hypothesis(hid) == "SUPPORTED"
+
+
+_FOR = {
+    "a hypothesis for nothing": (
+        lambda w: None, _hypothesis_for("nowhere"),
+        "'nowhere', which is not an open objective", "that is not open"),
+    "a hypothesis for a hypothesis": (
+        lambda w: w.hypothesis(), _hypothesis_for("h1"),
+        "'h1', which is not an open objective", "that is not open"),
+    "a hypothesis for a question that has ended": (
+        lambda w: w.led.set_status("o1", "EXHAUSTED", reason="no step left"),
+        _hypothesis_for("o1"),
+        "'o1', which is not an open objective", "that is not open"),
+    "an observation for a hypothesis": (
+        lambda w: (w.hypothesis(), w.verified(parameters=POINT,
+                                              report=FOUND)),
+        _observation_for("h1"), "'h1', which is no objective",
+        "'h1', which is no objective"),
+    "a step of nothing": (
+        lambda w: None, _step_of("nowhere"), "a step of no objective",
+        "of no objective"),
+    "a step of a hypothesis": (
+        lambda w: w.hypothesis(), _step_of("h1"), "a step of no objective",
+        "of no objective"),
+    "a step of an observation": (
+        lambda w: _seen(w), _step_of("obs-1"), "a step of no objective",
+        "of no objective"),
+    "how long a hypothesis is good": (
+        lambda w: w.hypothesis(), _freshness_for("h1"),
+        "'h1', which is no objective", "'h1', which is not its objective"),
+    "a verdict on nothing": (
+        lambda w: w.hypothesis(), _said_of("h1", "INCONCLUSIVE"),
+        "not all current observations", "do not give"),
+    "a verdict on what nobody recorded": (
+        lambda w: w.hypothesis(), _said_of("h1", "SUPPORTED", "nowhere"),
+        "not all current observations", "do not give"),
+    "a verdict on an observation and something else": (
+        lambda w: (w.hypothesis(), w.hypothesis("h2", "prop-2"), _seen(w)),
+        _said_of("h1", "SUPPORTED", "obs-1", "h2"),
+        "not all current observations", "do not give"),
+    "a verdict on another hypothesis": (
+        lambda w: _seen(w, "h1", "h2"), _said_of("h1", "SUPPORTED", "h2"),
+        "not all current observations", "do not give"),
+    "an end on nothing": (
+        lambda w: _seen(w, "h1"), _said_of("o1", "CONCLUDED"),
+        "one current, decided hypothesis", "no decided hypothesis"),
+    "an end on an observation": (
+        lambda w: _seen(w, "h1"), _said_of("o1", "CONCLUDED", "obs-1"),
+        "one current, decided hypothesis", "no decided hypothesis"),
+    "an end on two": (
+        lambda w: _seen(w, "h1", "h2"),
+        _said_of("o1", "CONCLUDED", "h1", "h2"),
+        "one current, decided hypothesis", "no decided hypothesis"),
+    "an end on another question's": (
+        lambda w: (_seen(w, "h1"), w.led.register(
+            objective_id="o2", statement="another", owner="owner",
+            max_steps=2, max_inference_calls=2)),
+        _said_of("o2", "CONCLUDED", "h1"),
+        "one current, decided hypothesis", "no decided hypothesis"),
+}
+
+
+@pytest.mark.parametrize("before, forge, first, second", list(_FOR.values()),
+                         ids=list(_FOR))
+def test_a_record_is_for_what_its_kind_is_for(w, before, forge, first,
+                                              second):
+    """AUD-410. Both readers refused each of these, and no test asked it of
+    either: a hypothesis is for an open objective, a step, an observation and
+    a policy for an objective, a verdict stands on observations, and an end
+    on one decided hypothesis of the objective that ends."""
+    before(w)
+    w.reload()
+    assert _second(w, evidence=w.evidence) == []
+    forge(w)
+    with pytest.raises(R.ResearchError, match=first):
+        w.reload()
+    (said,) = _second(w, evidence=w.evidence)
+    assert second in said
+
+
 @pytest.mark.parametrize("over, what", [
     (_says(value=1000000.0), "values"), (_says(unit="degC"), "values"),
     (_says(resolution=0.5), "values"), ({"values": {}}, "values"),

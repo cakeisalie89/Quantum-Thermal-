@@ -1010,6 +1010,15 @@ _ROLE_REVOKE_FIELDS = frozenset({"delegation_id", "reason"})
 #: scope holds at most 256 entries.
 _ROLE_MAX_NAME = 256
 _ROLE_MAX_SCOPE = 256
+#: And exactly what its document and each grant in it name, and how many
+#: grants it holds (AUD-409).
+_ROLE_MAX_GRANTS = 4096
+_ROLE_HEADER = frozenset({"schema", "registry_version", "key_registry",
+                          "grants"})
+_ROLE_GRANT_FIELDS = frozenset({
+    "grant_id", "principal", "role", "scope", "valid_from_seq",
+    "valid_until_seq", "revoked_at_seq", "revocation_reason",
+    "may_delegate"})
 
 
 def _role_name(value) -> bool:
@@ -1029,26 +1038,48 @@ def _role_entry_ok(value) -> bool:
     return bool(sep) and ns in _ROLE_NAMESPACES and bool(rest)
 
 
+def _role_grant_reads(g) -> bool:
+    """Whether the deployment's reader reads this entry of a registry: it
+    names exactly a grant's fields, each of its type, ends no earlier than
+    it begins, and says where it was revoked and why, or neither."""
+    if not isinstance(g, dict) or set(g) != _ROLE_GRANT_FIELDS:
+        return False
+    start, end, cut, why = (g["valid_from_seq"], g["valid_until_seq"],
+                            g["revoked_at_seq"], g["revocation_reason"])
+    return (_role_name(g["grant_id"]) and _role_name(g["principal"])
+            and isinstance(g["role"], str) and g["role"] in _ROLE_NAMES
+            and isinstance(g["scope"], list)
+            and 0 < len(g["scope"]) <= _ROLE_MAX_SCOPE
+            and all(_role_entry_ok(x) for x in g["scope"])
+            and _role_seq(start)
+            and (end is None or _role_seq(end) and end >= start)
+            and (cut is None or _role_seq(cut))
+            and (why is None or _role_name(why))
+            and (cut is None) == (why is None)
+            and isinstance(g["may_delegate"], bool))
+
+
 def _roles_read(doc) -> tuple:
     """``(grants by id, problem)``, from a role registry document. A
-    registry object is read through its document, never its methods."""
+    registry object is read through its document, never its methods.
+
+    One the deployment's own reader refuses is refused here (AUD-409): a
+    field it does not know, a revocation without a reason or a key registry
+    named by a number was read, and the last was then not asked about."""
     if hasattr(doc, "to_document"):
         doc = doc.to_document()
-    if (not isinstance(doc, dict) or doc.get("schema") != _ROLE_SCHEMA
-            or not isinstance(doc.get("grants"), list)):
+    if (not isinstance(doc, dict) or set(doc) != _ROLE_HEADER
+            or doc["schema"] != _ROLE_SCHEMA
+            or not isinstance(doc["registry_version"], int)
+            or isinstance(doc["registry_version"], bool)
+            or not (doc["key_registry"] is None
+                    or _role_name(doc["key_registry"]))
+            or not isinstance(doc["grants"], list)
+            or len(doc["grants"]) > _ROLE_MAX_GRANTS):
         return {}, f"the role registry given is not a {_ROLE_SCHEMA} document"
     grants: dict = {}
     for g in doc["grants"]:
-        ok = (isinstance(g, dict) and isinstance(g.get("grant_id"), str)
-              and g["grant_id"] and isinstance(g.get("principal"), str)
-              and g["principal"] and g.get("role") in _ROLE_NAMES
-              and isinstance(g.get("scope"), list) and g["scope"]
-              and all(_role_entry_ok(x) for x in g["scope"])
-              and _role_seq(g.get("valid_from_seq"))
-              and all(g.get(k) is None or _role_seq(g.get(k))
-                      for k in ("valid_until_seq", "revoked_at_seq"))
-              and isinstance(g.get("may_delegate"), bool))
-        if not ok:
+        if not _role_grant_reads(g):
             return {}, ("the role registry holds a grant this reader cannot "
                         f"read: {str(g)[:80]}")
         if g["grant_id"] in grants:
@@ -7438,8 +7469,12 @@ def _sub_research(ev, p: dict, out, evidence=None) -> None:
             _note(out, ev, f"a research step {why}")
             return
         obj = out.research.get(b.get("objective_id"))
+        if obj is None or obj["kind"] != "objective":
+            _note(out, ev, f"research step {b.get('step')!r} of no "
+                           "objective")
+            return
         have = out.research_steps.get(b.get("objective_id"), 0)
-        if obj is None or b.get("step") != have + 1 or \
+        if b.get("step") != have + 1 or \
                 b.get("step") > obj["body"]["limits"].get("max_steps", 0):
             _note(out, ev, f"research step {b.get('step')!r} out of order "
                            "or past its objective's limit")

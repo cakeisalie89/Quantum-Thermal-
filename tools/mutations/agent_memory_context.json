@@ -789,6 +789,20 @@
       "find": "            cur[\"status\"] = \"STALE\"\n            out.memory_live -= cur[\"bytes\"]\n\n\ndef _sub_memory_invalidate",
       "replace": "            cur[\"status\"] = \"STALE\"\n\n\ndef _sub_memory_invalidate",
       "rationale": "AUD-382: the second reader refuses an entry for the room that a withdrawn one takes no longer"
+    },
+    {
+      "name": "MC38_the_second_reader_takes_an_invalidated_source_on_any_move",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if src and (new != \"STALE\" or not isinstance(src, str)):\n",
+      "replace": "    if False:\n",
+      "rationale": "an author's withdrawal of one note invalidates a source, and every note that rests on it with it"
+    },
+    {
+      "name": "MC39_a_context_of_any_length",
+      "path": "agent_substrate/context.py",
+      "find": "        if len(self._pending) >= MAX_ITEMS:\n",
+      "replace": "        if False:\n",
+      "rationale": "a context is built whose own manifest its reader refuses"
     }
   ]
 }

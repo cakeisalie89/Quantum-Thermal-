@@ -106,7 +106,7 @@ import sys
 from pathlib import Path
 from typing import Any, Iterable
 
-VERSION = 6
+VERSION = 7
 RECORD_SCHEMA = "scientific-assurance-record/2"
 REPORT_SCHEMA = "assurance-verification/2"
 #: the one problem this verifier can recheck, by name; a package about any
@@ -2987,6 +2987,20 @@ def _budget_told(ctx, budget: dict) -> tuple:
     return stated, told
 
 
+def _rounded(p: dict, hottest: float) -> tuple:
+    """What the model's roundings can come to in a temperature, and in its
+    heat balance. Each step rounds the temperatures, and in its operator it
+    rounds them alpha dt / dx^2 times over: the balance adds all of that up,
+    a temperature forgets it as fast as the slab's slowest mode dies."""
+    held = p["rho_c_J_m3_K"] * p["L_m"]
+    fo = p["k_W_m_K"] * p["t_end_s"] / (held * p["L_m"])
+    lasts = min(fo, 0.5 + p["k_W_m_K"] / (p["h_W_m2_K"] * p["L_m"]))
+    each, over = (_EPS * hottest * (64.0 + 4.0 * p["n_steps"]
+                                    + p["n_cells"] ** 2 * span)
+                  for span in (lasts, fo))
+    return each, held * over
+
+
 def _balance(ctx, check, outs: dict, ts: tuple) -> None:
     """The energies the model reports and the invariants it says it held,
     from its inputs and its final profile."""
@@ -2995,7 +3009,10 @@ def _balance(ctx, check, outs: dict, ts: tuple) -> None:
     given = p["q_W_m3"] * p["L_m"] * p["t_end_s"]
     holds = p["rho_c_J_m3_K"] * p["L_m"] / len(ts) * math.fsum(
         t - p["T0_K"] for t in ts)
-    scale = max(abs(ein), abs(gained), 1e-300)
+    hottest = max(abs(t) for t in ts)
+    rounding, heat = _rounded(p, hottest)
+    exchanged = max(abs(ein), abs(gained))
+    scale = max(exchanged, heat / BALANCE)
     off = (ein - eout - gained) / scale
     check("the model's heat balance is of the heat its source gives and the "
           "heat its final profile holds, and closes",
@@ -3008,16 +3025,15 @@ def _balance(ctx, check, outs: dict, ts: tuple) -> None:
     check("each of its terms is in its unit, to the rounding of its sums",
           all(outs[k].get("unit") == unit and _near(
               outs[k].get("resolution"), BALANCE if unit == "1" else
-              bound * max(scale, abs(outs[k]["value"])))
+              heat + bound * max(exchanged, abs(outs[k]["value"])))
               for k, unit in ENERGIES.items()),
           str([(k, outs[k].get("resolution"), outs[k].get("unit"))
                for k in ENERGIES]))
-    hottest = max(abs(t) for t in ts)
     told = [("finite", True, 0.0, "1", 0.0, "1"),
             ("energy_balance", True, abs(resid), "1", BALANCE, "1"),
             ("minimum_principle", True,
              max(0.0, min(p["T0_K"], p["T_inf_K"]) - min(ts)), "K",
-             64 * _EPS * hottest, "K")]
+             rounding, "K")]
     stated = [[x.get("invariant_id"), x.get("holds"),
                *((x.get(k) or {}).get(v) for k in ("measured", "threshold")
                  for v in ("value", "unit"))]

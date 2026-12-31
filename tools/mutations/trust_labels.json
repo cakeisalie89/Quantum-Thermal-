@@ -102,6 +102,20 @@
       "find": "    gone = next((i for i in inputs if not i.current), None)",
       "replace": "    gone = next((i for i in inputs if False), None)",
       "rationale": "AUD-296. what was made from something withdrawn is current, and can be used where its source is refused"
+    },
+    {
+      "name": "TL15_a_proposal_that_cites_nothing_has_citations",
+      "path": "agent_substrate/trust_labels.py",
+      "find": "    if envelope.citations:",
+      "replace": "    if envelope.citations is not None:",
+      "rationale": "AUD-410. a proposal with no citation is said to have ones that exist"
+    },
+    {
+      "name": "TL16_a_label_is_superseded_by_nothing",
+      "path": "agent_substrate/trust_labels.py",
+      "find": "    if not by:\n        raise TrustError(\"a supersession names what supersedes\")",
+      "replace": "    if by is None:\n        raise TrustError(\"a supersession names what supersedes\")",
+      "rationale": "AUD-410. a label falls and nothing says in favour of what"
     }
   ]
 }

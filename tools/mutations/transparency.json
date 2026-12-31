@@ -186,6 +186,13 @@
    "find": "    except ProofError:\n        return False\n    return verify_consistency(end, size, end_root, size_root, proof)",
    "replace": "    except ProofError:\n        raise\n    return verify_consistency(end, size, end_root, size_root, proof)",
    "rationale": "a frontier that is not one raises instead of failing to verify"
+  },
+  {
+   "name": "TR28_a_proof_ends_before_the_tree_does",
+   "path": "agent_substrate/transparency.py",
+   "find": "    return fr == first_root and sr == second_root and sn == 0",
+   "replace": "    return fr == first_root and sr == second_root",
+   "rationale": "AUD-410. a tree of two leaves has the root of a tree of one"
   }
  ]
 }

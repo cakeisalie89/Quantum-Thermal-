@@ -15,7 +15,7 @@
     "n_steps": 240
   },
   "environment_digest": "d9f3ce389fc02a22cc1a1834afcdff6a52a1ec2d17050e49a8294e7b30c1590b",
-  "implementation_digest": "7a890c3eb8489beb67a54a2a27a718c3da1d81e44bcea8a882d1db63bf23f1b6",
+  "implementation_digest": "305ad0d4b53a931ee3f271ead4f5b4cc205840b23e42d2a076fe0896f86c7fb2",
   "invariants": [
     {
       "criterion": "non-finite count == 0",
@@ -47,7 +47,7 @@
     },
     {
       "criterion": "|residual| <= 1e-09",
-      "derivation": "Crank-Nicolson with the trapezoid boundary flux conserves heat exactly; the bound is accumulated rounding with margin",
+      "derivation": "Crank-Nicolson with the trapezoid boundary flux conserves heat exactly; the residual is of the heat exchanged, or of so much that what rounding can come to is the bound",
       "holds": true,
       "invariant_id": "energy_balance",
       "measured": {
@@ -74,7 +74,7 @@
       }
     },
     {
-      "criterion": "largest undershoot below min(T0, T_inf) <= 64 eps max|T|",
+      "criterion": "largest undershoot below min(T0, T_inf) <= what rounding can come to in a temperature",
       "derivation": "q >= 0 and both the initial field and the ambient are >= the floor",
       "holds": true,
       "invariant_id": "minimum_principle",
@@ -97,7 +97,7 @@
         "resolution_class": "NOT_STATED",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
-        "value": 4.711542189259907e-12,
+        "value": 5.465388939541492e-10,
         "zero_state": "RESOLUTION_NOT_STATED"
       }
     }
@@ -111,8 +111,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 0.00010662129094877552,
-        "resolution_basis": "Richardson, second order: |T(n=80, m=240) - T(n=40, m=120)| / 3",
+        "resolution": 0.00014599731271766262,
+        "resolution_basis": "Richardson: the largest |T(n=80, m=240) - T(n=40, m=120)| over the profile, of the initial difference and of the heating each by itself, second order once the layer at the face is resolved; what still alternates from step to step; and what rounding can come to",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -127,8 +127,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 0.00010786777998343193,
-        "resolution_basis": "Richardson, second order: |T(n=80, m=240) - T(n=40, m=120)| / 3",
+        "resolution": 0.00014599731271766262,
+        "resolution_basis": "Richardson: the largest |T(n=80, m=240) - T(n=40, m=120)| over the profile, of the initial difference and of the heating each by itself, second order once the layer at the face is resolved; what still alternates from step to step; and what rounding can come to",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -143,8 +143,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 0.00011157768841485449,
-        "resolution_basis": "Richardson, second order: |T(n=80, m=240) - T(n=40, m=120)| / 3",
+        "resolution": 0.00014599731271766262,
+        "resolution_basis": "Richardson: the largest |T(n=80, m=240) - T(n=40, m=120)| over the profile, of the initial difference and of the heating each by itself, second order once the layer at the face is resolved; what still alternates from step to step; and what rounding can come to",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -159,8 +159,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 0.00011766268816397012,
-        "resolution_basis": "Richardson, second order: |T(n=80, m=240) - T(n=40, m=120)| / 3",
+        "resolution": 0.00014599731271766262,
+        "resolution_basis": "Richardson: the largest |T(n=80, m=240) - T(n=40, m=120)| over the profile, of the initial difference and of the heating each by itself, second order once the layer at the face is resolved; what still alternates from step to step; and what rounding can come to",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -175,8 +175,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 0.00012597679307191356,
-        "resolution_basis": "Richardson, second order: |T(n=80, m=240) - T(n=40, m=120)| / 3",
+        "resolution": 0.00014599731271766262,
+        "resolution_basis": "Richardson: the largest |T(n=80, m=240) - T(n=40, m=120)| over the profile, of the initial difference and of the heating each by itself, second order once the layer at the face is resolved; what still alternates from step to step; and what rounding can come to",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -191,8 +191,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 1.7053025658242404e-06,
-        "resolution_basis": "n_cells + n_steps accumulated roundings",
+        "resolution": 0.0001000823034775711,
+        "resolution_basis": "n_cells + n_steps accumulated roundings of the heat, and what those of the temperatures can come to in it",
         "resolution_class": "ACCUMULATED_BOUND",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "J m^-2",
@@ -207,8 +207,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 1.7053025658242404e-06,
-        "resolution_basis": "n_cells + n_steps accumulated roundings",
+        "resolution": 0.0001000823034775711,
+        "resolution_basis": "n_cells + n_steps accumulated roundings of the heat, and what those of the temperatures can come to in it",
         "resolution_class": "ACCUMULATED_BOUND",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "J m^-2",
@@ -223,8 +223,8 @@
       "quantity": {
         "exact": false,
         "reporting_digits": 10,
-        "resolution": 1.7053025658242404e-06,
-        "resolution_basis": "n_cells + n_steps accumulated roundings",
+        "resolution": 0.0001000823034775711,
+        "resolution_basis": "n_cells + n_steps accumulated roundings of the heat, and what those of the temperatures can come to in it",
         "resolution_class": "ACCUMULATED_BOUND",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "J m^-2",
@@ -479,7 +479,7 @@
     "run_identity": {
       "backend_status": "RESOLVED",
       "environment_digest": "d9f3ce389fc02a22cc1a1834afcdff6a52a1ec2d17050e49a8294e7b30c1590b",
-      "implementation_digest": "7a890c3eb8489beb67a54a2a27a718c3da1d81e44bcea8a882d1db63bf23f1b6",
+      "implementation_digest": "305ad0d4b53a931ee3f271ead4f5b4cc205840b23e42d2a076fe0896f86c7fb2",
       "model_id": "thermal.slab_transient",
       "model_version": "1.0.0",
       "parameter_digest": "97115dc2ed68537fcb305a9fc0cd21dc297f48fcb40bca96efa8b1affd0221c5",

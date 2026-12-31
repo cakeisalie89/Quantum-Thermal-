@@ -161,6 +161,21 @@ def test_index_is_deterministic_and_hits_carry_provenance():
         assert h["evidence_status"] == "RETRIEVED_TEXT_NOT_EVIDENCE"
 
 
+def test_a_search_under_a_path_finds_what_is_there_and_nothing_else():
+    """AUD-410. A search that is given a path gives what the whole search
+    would, less what stands elsewhere."""
+    index = RAG.build_index()
+    asked = "independent check authority store"
+    whole = index.search(asked, k=RAG.MAX_K)
+    first = whole[0]["path"]
+    assert any(h["path"] != first for h in whole)
+    under = index.search(asked, k=RAG.MAX_K, path_prefix=first)
+    assert under and {h["path"] for h in under} == {first}
+    told = [(h["citation"], h["score"]) for h in whole if h["path"] == first]
+    assert [(h["citation"], h["score"]) for h in under][:len(told)] == told
+    assert RAG.retrieve(asked, k=3, path_prefix="no/such/place")["hits"] == []
+
+
 def test_hits_are_verbatim_spans_of_the_cited_lines():
     index = RAG.build_index()
     hits = index.search("event log hash chain", k=3)

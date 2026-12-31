@@ -48,6 +48,15 @@ def _full(b):
     return b
 
 
+def test_a_context_holds_as_many_items_as_its_bound_and_no_more(monkeypatch):
+    from agent_substrate import context
+    monkeypatch.setattr(context, "MAX_ITEMS", 4)
+    b = _full(_builder())
+    with pytest.raises(ContextError, match="would exceed 4 items"):
+        b.add(item_id="one-more", tier=Tier.TASK_STATE, text="and this")
+    assert len(b.build(budget_bytes=4096).manifest.items) == 4
+
+
 # ---- the manifest answers the question ----------------------------------
 def test_the_manifest_says_what_was_available_and_what_was_shown():
     ctx = _full(_builder()).add(

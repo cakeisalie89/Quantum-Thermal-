@@ -375,3 +375,38 @@ def test_two_evaluations_differ_by_no_more_than_rounding():
             ({"b": 0}, ["/b"]), ({"d": 1}, ["/d"])):
         assert neural.not_as_run(was, {**was, **change}) == where
         assert neural.not_as_run({**was, **change}, was) == where
+
+
+# ---- AUD-413: ranks of equal values ------------------------------------------
+#
+# Two of the evaluation's numbers are of ranks, and equal values were ranked
+# as the sort had left them. A representation that had collapsed to one point
+# separated test from OOD perfectly, at 1.0, and a model that stated one
+# deviation for every prediction was given a correlation with its errors.
+
+@pytest.mark.parametrize("neg, pos, auroc", [
+    ([1.0] * 5, [1.0] * 5, 1 / 2), ([1.0] * 3, [1.0], 1 / 2),
+    ([1.0, 2.0], [2.0, 3.0], 7 / 8), ([2.0, 3.0], [1.0, 2.0], 1 / 8),
+    ([1.0, 1.0, 2.0], [2.0], 5 / 6), ([1.0, 2.0], [3.0, 4.0], 1.0),
+    ([3.0, 4.0], [1.0, 2.0], 0.0), ([], [1.0], None), ([1.0], [], None)])
+def test_a_pair_at_one_distance_is_half_separated(neg, pos, auroc):
+    """The AUROC is the share of the pairs that are in order, and an equal
+    pair is half of one."""
+    from scientific_ai.neural.model import evaluate
+    got = evaluate._auroc(neg, pos)
+    assert got is None if auroc is None else got == pytest.approx(auroc)
+
+
+@pytest.mark.parametrize("a, b, rho", [
+    ([1.0] * 4, [1.0, 2.0, 3.0, 4.0], None),
+    ([1.0, 2.0, 3.0, 4.0], [5.0] * 4, None),
+    ([1.0, 1.0, 2.0, 2.0], [1.0, 2.0, 3.0, 4.0], 2 / 5 ** 0.5),
+    ([1.0, 2.0, 3.0], [1.0, 4.0, 9.0], 1.0),
+    ([1.0, 2.0, 3.0], [9.0, 4.0, 1.0], -1.0),
+    ([1.0, 2.0], [1.0, 2.0], None)])
+def test_what_is_the_same_everywhere_goes_with_nothing(a, b, rho):
+    """Spearman's correlation, equal values sharing the mean of their places,
+    and none where one side puts nothing in an order."""
+    from scientific_ai.neural.model import evaluate
+    got = evaluate._spearman(a, b)
+    assert got is None if rho is None else got == pytest.approx(rho)

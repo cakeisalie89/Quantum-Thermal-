@@ -309,6 +309,53 @@ def test_the_contract_is_the_whole_interface(env, inputs, match):
         env["spec"].validate_inputs(inputs)
 
 
+def test_a_field_takes_what_its_contract_lists_and_names_a_type_it_knows():
+    spec = _spec(inputs=(Field_("how", "str", choices=("fast", "slow")),))
+    spec.validate_inputs({"how": "slow"})
+    with pytest.raises(ToolContractViolation, match="'later', not one of"):
+        spec.validate_inputs({"how": "later"})
+    with pytest.raises(ToolContractViolation, match="unknown type 'number'"):
+        _spec(inputs=(Field_("n", "number"),)).validate_inputs({"n": 1})
+
+
+@pytest.mark.parametrize("inputs, says", [
+    (["dir"], "cannot be resolved against list"),
+    ({}, "needs input 'dir' to know where"),
+    ({"dir": 7}, "needs input 'dir' as a str, got int"),
+], ids=repr)
+def test_an_output_is_placed_by_inputs_that_say_where(inputs, says):
+    spec = _spec(inputs=(Field_("dir", "str"),),
+                 output_files=(OutputFile("a", "{dir}/x"),))
+    with pytest.raises(ToolContractViolation, match=says):
+        spec.resolve_outputs(inputs)
+
+
+@pytest.mark.parametrize("over, says", [
+    (dict(tool_id=""), "tool_id must be"),
+    (dict(tool_id=7), "tool_id must be"),
+    (dict(determinism="BYTE_IDENTICAL"), "must be a Determinism"),
+    (dict(side_effect="SCOPED_WRITES"), "must be a SideEffect"),
+    (dict(outputs=(Field_("n", "int"),)), "duplicate field names"),
+    (dict(compensation=None), "compensation must be a str"),
+    (dict(compensating_tool=None), "compensating_tool must be a str"),
+    (dict(is_compensation=1), "is_compensation must be a bool"),
+    (dict(output_files=("x",)), "OutputFile entries"),
+    (dict(output_files=(OutputFile("", "x"),)), "a non-empty name"),
+    (dict(output_files=(OutputFile(7, "x"),)), "a non-empty name"),
+    (dict(output_files=(OutputFile("a", 7),)), "a non-empty str"),
+    (dict(inputs=(Field_("dir", "str"),),
+          output_files=(OutputFile("a", "{dir:>9}/x"),)), "a format spec"),
+], ids=lambda x: None if isinstance(x, str) else ", ".join(x))
+def test_a_contract_of_another_shape_is_refused_at_registration(over, says):
+    with pytest.raises(ToolError, match=says):
+        Registry([_spec(**over)])
+
+
+def test_one_id_is_one_tool():
+    with pytest.raises(ToolError, match="duplicate tool_id 'probe'"):
+        Registry([_spec(), _spec(version="2.0")])
+
+
 def test_an_unversioned_tool_cannot_be_registered():
     """A citation that does not say WHICH tool ran is not a citation."""
     with pytest.raises(ToolError, match="version"):

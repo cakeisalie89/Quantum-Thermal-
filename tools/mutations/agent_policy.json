@@ -243,6 +243,13 @@
       "find": "            if odd:\n                _note(out, ev, f\"a decision under {pid!r} says in {odd} what \"\n",
       "replace": "            if False:\n                _note(out, ev, f\"a decision under {pid!r} says in {odd} what \"\n",
       "rationale": "AUD-261: the second reader finds nothing in a decision whose reason nobody's rule gives"
+    },
+    {
+      "name": "P36_a_policy_of_any_length",
+      "path": "agent_substrate/policy.py",
+      "find": "    if len(rules) > MAX_RULES:\n",
+      "replace": "    if False:\n",
+      "rationale": "a document is published that the second reader, which holds it to the bound, does not read"
     }
   ]
 }

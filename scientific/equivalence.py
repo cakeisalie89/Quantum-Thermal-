@@ -27,6 +27,9 @@ THE RULES, AND WHERE EVERY NUMBER COMES FROM
   invariant that holds on one side only is NOT_EQUIVALENT.
 * A pair with no invariant evaluated at all is NOT_ESTABLISHED however
   close its numbers: nothing shows either computation behaved.
+* An output the contract classifies and neither side has is
+  NOT_ESTABLISHED, and so is a pair whose every output is EXCLUDED: two
+  results of which nothing was compared are not the same result.
 * Decision stability -- the same invariants holding on both -- is reported
   apart and never contributes to the equivalence status: that two results
   lead to the same decision does not make them the same result.
@@ -91,13 +94,19 @@ def _no_numbers(obj, where: str) -> None:
 
 
 def load_contracts(path: Path = CONTRACTS) -> dict:
-    doc = json.loads(Path(path).read_text(encoding="utf-8"))
-    if doc.get("schema") != SCHEMA:
-        raise EquivalenceRefused(f"schema {doc.get('schema')!r} is not "
-                                 f"{SCHEMA}")
+    return check_contracts(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def check_contracts(doc) -> dict:
+    """``doc``, if it is a set of contracts: read from the file or handed
+    over, every output has a rule this module knows and none a number."""
+    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
+        raise EquivalenceRefused(
+            f"schema {doc.get('schema') if isinstance(doc, dict) else doc!r}"
+            f" is not {SCHEMA}")
     _no_numbers(doc.get("models"), "models")
     for mid, c in (doc.get("models") or {}).items():
-        outs = c.get("outputs")
+        outs = c.get("outputs") if isinstance(c, dict) else None
         if not isinstance(outs, dict) or not outs:
             raise EquivalenceRefused(f"{mid}: classify every output")
         for name, rule in outs.items():
@@ -191,7 +200,8 @@ def compare(a: ResultBundle, b: ResultBundle, contracts: dict | None = None
     if a.parameter_digest != b.parameter_digest:
         raise EquivalenceRefused("different parameters are not a "
                                  "reproduction question")
-    doc = contracts if contracts is not None else load_contracts()
+    doc = (check_contracts(contracts) if contracts is not None
+           else load_contracts())
     contract = (doc.get("models") or {}).get(a.model_id)
     report: dict[str, Any] = {
         "schema": "equivalence-report/1", "model_id": a.model_id,
@@ -215,9 +225,9 @@ def compare(a: ResultBundle, b: ResultBundle, contracts: dict | None = None
     names_b = {o.name for o in b.outputs}
     rules = contract["outputs"]
     verdicts = []
-    for name in sorted(names_a | names_b):
+    for name in sorted(names_a | names_b | set(rules)):
         rule = (rules.get(name) or {}).get("rule")
-        if name not in names_a or name not in names_b:
+        if (name in names_a) != (name in names_b):
             verdicts.append(QuantityVerdict(name, rule or "UNCLASSIFIED",
                                             NOT_EQUIVALENT,
                                             "present on one side only"))
@@ -229,6 +239,10 @@ def compare(a: ResultBundle, b: ResultBundle, contracts: dict | None = None
         elif rule == EXCLUDED:
             verdicts.append(QuantityVerdict(name, rule, EXCLUDED,
                                             rules[name]["reason"]))
+        elif name not in names_a:
+            verdicts.append(QuantityVerdict(name, rule, NOT_ESTABLISHED,
+                                            "the contract classifies it and "
+                                            "neither bundle has it"))
         else:
             verdicts.append(_quantity(name, rule, a.output(name),
                                       b.output(name)))
@@ -245,12 +259,12 @@ def compare(a: ResultBundle, b: ResultBundle, contracts: dict | None = None
         inv.append({"invariant": iid, "holds": [ha, hb],
                     "status": EQUIVALENT if ha and hb
                     else NOT_EQUIVALENT})
-    decision = (DECISION_STABLE if all(
+    decision = (NOT_ESTABLISHED if not inv else DECISION_STABLE if all(
         "holds" in x and x["holds"][0] == x["holds"][1] for x in inv)
         else DECISION_CHANGED)
-    status = _combine([v.status for v in verdicts if v.status != EXCLUDED]
-                      + [x["status"] for x in inv])
-    if not ids and status == EQUIVALENT:
+    compared = [v.status for v in verdicts if v.status != EXCLUDED]
+    status = _combine(compared + [x["status"] for x in inv])
+    if status == EQUIVALENT and not (compared and inv):
         status = NOT_ESTABLISHED
     report.update(status=status,
                   quantities=[v.to_record() for v in verdicts],

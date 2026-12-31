@@ -214,6 +214,20 @@
    "find": "        if x.src.startswith(\"bytes:\") and not is_digest(name):\n",
    "replace": "        if x.src.startswith(\"bytes:\"):\n",
    "rationale": "AUD-383: whoever names an entry by a digest has what derives from those bytes hang on their entry"
+  },
+  {
+   "name": "AG32_who_promoted_a_record_is_who_verified_it",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "            g.add(f\"actor:{ev.actor}\", rid, Edge.AUTHORIZATION, s,\n                  \"promoted by\")",
+   "replace": "            g.add(f\"actor:{ev.actor}\", rid, Edge.SCIENTIFIC_VERIFICATION, s,\n                  \"promoted by\")",
+   "rationale": "AUD-410. a promotion is told as a verification, and nobody as having authorized it"
+  },
+  {
+   "name": "AG33_what_rests_on_a_node_ends_at_the_next",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "            if x.dst not in seen:\n                seen.add(x.dst)\n                frontier.append(x.dst)",
+   "replace": "            if x.dst in seen:\n                seen.add(x.dst)\n                frontier.append(x.dst)",
+   "rationale": "AUD-410. a result that rests on a task through its bytes is not told among its dependents"
   }
  ]
 }

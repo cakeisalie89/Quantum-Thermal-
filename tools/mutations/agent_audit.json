@@ -862,6 +862,34 @@
       "find": "                apart = _unlike(held, read.get(s.actor, {}))\n",
       "replace": "                apart = _unlike(held, {a: d for r in read.values() for a, d in r.items()})\n",
       "rationale": "AUD-380: what the worker read of its own work stands for the verifier's reading"
+    },
+    {
+      "name": "A90_any_record_is_explained_as_a_decision",
+      "path": "agent_substrate/audit.py",
+      "find": "                   if e.seq == at_seq and e.action == ACT_POLICY_DECISION),",
+      "replace": "                   if e.seq == at_seq),",
+      "rationale": "AUD-410. a policy's publication is explained as a decision that denied"
+    },
+    {
+      "name": "A91_another_policy_s_withdrawal_is_this_one_s",
+      "path": "agent_substrate/audit.py",
+      "find": "             and self._says(e).get(\"policy_id\") == d.get(\"policy_id\")\n             and e.seq < at_seq), None)",
+      "replace": "             and e.seq < at_seq), None)",
+      "rationale": "AUD-410. a sound decision is told to have been made under a withdrawn policy"
+    },
+    {
+      "name": "A92_a_later_withdrawal_reaches_back",
+      "path": "agent_substrate/audit.py",
+      "find": "             and self._says(e).get(\"policy_id\") == d.get(\"policy_id\")\n             and e.seq < at_seq), None)",
+      "replace": "             and self._says(e).get(\"policy_id\") == d.get(\"policy_id\")), None)",
+      "rationale": "AUD-410. a decision is told to have come after a withdrawal that came after it"
+    },
+    {
+      "name": "A93_a_question_about_an_action_finds_nothing",
+      "path": "agent_substrate/audit.py",
+      "find": "            if action is not None and req.get(\"action\") != action:",
+      "replace": "            if action is not None:",
+      "rationale": "AUD-410. an auditor who asks for the decisions on one action is told that there were none"
     }
   ]
 }

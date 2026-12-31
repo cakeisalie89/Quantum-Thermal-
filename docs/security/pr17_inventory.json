@@ -39,9 +39,7 @@
   "deleted_from_default_branch": 384,
   "files": 749
  },
- "critical_or_high_python_no_test_names": [
-  "agent_substrate/_inference_worker.py"
- ],
+ "critical_or_high_python_no_test_names": [],
  "default_branch_commit": "096fb90fff089a62e4b20513de729a3e45a69f35",
  "files": [
   {
@@ -482,7 +480,8 @@
      "tests/test_inference_gateway.py",
      "tests/test_proposal_ingress.py",
      "tests/test_refused_fold.py",
-     "tests/test_stack_registry.py"
+     "tests/test_stack_registry.py",
+     "tests/test_trust_labels.py"
     ]
    }
   },
@@ -758,7 +757,9 @@
     "mutation_specs": [
      "tools/mutations/inference_gateway.json"
     ],
-    "tests": []
+    "tests": [
+     "tests/test_inference_gateway.py"
+    ]
    }
   },
   {
@@ -1864,6 +1865,7 @@
      "tools/mutations/history_time.json",
      "tools/mutations/inference_gateway.json",
      "tools/mutations/json_nesting.json",
+     "tools/mutations/research.json",
      "tools/mutations/second_reader_forms.json",
      "tools/mutations/simulation.json",
      "tools/mutations/unknown_actions.json"
@@ -1873,6 +1875,7 @@
      "tests/test_agent_writers.py",
      "tests/test_authenticated_history.py",
      "tests/test_composed_campaigns.py",
+     "tests/test_every_action.py",
      "tests/test_formal_conformance.py",
      "tests/test_gate_b_acceptance.py",
      "tests/test_governed_history.py",
@@ -2843,6 +2846,7 @@
      "tools/mutations/composed_campaigns.json",
      "tools/mutations/decided_appends.json",
      "tools/mutations/formal.json",
+     "tools/mutations/governed_model.json",
      "tools/mutations/history_time.json",
      "tools/mutations/hostile_campaign.json",
      "tools/mutations/json_nesting.json",
@@ -3294,7 +3298,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/13fde40b08ecdb4792131a533dfbceb15263e85e70fad168f2b0d94ab3e1f32f",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/260f07f4d3cf53985d02485f6d95f4a7fe0d15d2831c5a74d135dd8e1becc6b8",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3307,7 +3311,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/4843d08a7009adcf58850b83ac98082c2d89813e023c6c59bdf017b14f2e8a72",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/58c0e73908058c9c7f12a7eecc8f8ed1e0201e064362a6911e7abb6706f375f6",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3320,7 +3324,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/aee5d3f727fc263d246e55370d4b87036e35c7ba77b13df8e83234cf109468f9",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/739cc44e312f62012d90b9712e3a09ccd8794e2158ced77e0e0eca6801894870",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3333,7 +3337,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/e18c13a2b2b4c770c6bcd565397e8495e1a2244775a007dc7c94557edce4937a",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/8c320940b53fbe36e76c579b8cd54ffc9ba58ca0034b8302e4ab40cd4fcf5fd4",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3346,7 +3350,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/e3e5ff16b842264d58f9f5d39d2a67a7cd55d2aa670868385612b60acfa7943a",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/b5fca12fff9e156a4f9aa5e688523334eea6b447e883f547504d6516f39ae3d2",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -3359,7 +3363,7 @@
   },
   {
    "change": "ADDED",
-   "path": "docs/assurance/package/slab-mid-plane/evidence/e9e50c4fe9303f9e7b0625173749ab3d53320d71ed7858edb655585c03661943",
+   "path": "docs/assurance/package/slab-mid-plane/evidence/f674267c69009f6665c6a890d4432bb85e78f8e555c087c76e295d012cad7779",
    "risk": "MEDIUM",
    "runtime_dependencies": [],
    "subsystem": "evidence",
@@ -5453,6 +5457,7 @@
     "tests": [
      "tests/test_agent_result_rules.py",
      "tests/test_agent_substrate_isolation.py",
+     "tests/test_assurance_package.py",
      "tests/test_dimensions.py",
      "tests/test_external_models.py",
      "tests/test_governed_model_reuse.py",
@@ -5489,6 +5494,7 @@
     ],
     "tests": [
      "tests/test_agent_result_rules.py",
+     "tests/test_assurance_package.py",
      "tests/test_dimensions.py",
      "tests/test_governed_model_reuse.py",
      "tests/test_harness_integrations.py",
@@ -6093,8 +6099,12 @@
    "trust_boundary": "learned-model substrate",
    "verification": {
     "findings": [],
-    "mutation_specs": [],
-    "tests": []
+    "mutation_specs": [
+     "tools/mutations/neural_evidence.json"
+    ],
+    "tests": [
+     "tests/test_neural_evidence.py"
+    ]
    }
   },
   {

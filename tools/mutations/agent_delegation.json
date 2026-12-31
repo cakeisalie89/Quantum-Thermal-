@@ -242,6 +242,90 @@
       "find": "            ev = self.log.append_decided(decide, judge=self._judge)\n",
       "replace": "            ev = self.log.append_decided(decide)\n",
       "rationale": "AUD-229: a root record that names no issuer is written, and every load of the log refuses it from then on"
+    },
+    {
+      "name": "D28_a_grant_older_than_its_source",
+      "path": "agent_substrate/capability.py",
+      "find": "        if self.issued_seq < parent.issued_seq:\n",
+      "replace": "        if self.issued_seq < 0:\n",
+      "rationale": "a grant derives from authority that did not exist yet"
+    },
+    {
+      "name": "D29_the_second_reader_lets_a_child_do_something_else",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if child.get(\"action\") != parent.get(\"action\"):\n",
+      "replace": "    if child.get(\"action\") is None:\n",
+      "rationale": "a grant to read is the source of one to write"
+    },
+    {
+      "name": "D30_the_second_reader_lets_a_child_be_for_another_task",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if child.get(\"task_id\") != parent.get(\"task_id\"):\n",
+      "replace": "    if child.get(\"task_id\") is None:\n",
+      "rationale": "what was given for one task is passed on for another"
+    },
+    {
+      "name": "D31_the_second_reader_lets_a_child_run_another_tool",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if (child.get(\"tool_id\") or \"\") != (parent.get(\"tool_id\") or \"\"):\n",
+      "replace": "    if bool(child.get(\"tool_id\")) != bool(parent.get(\"tool_id\")):\n",
+      "rationale": "a grant for one tool is the source of one for another"
+    },
+    {
+      "name": "D32_the_second_reader_lets_a_child_have_no_end",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if cexp == -1 or (isinstance(cexp, int) and isinstance(pexp, int)\n                          and cexp > pexp):\n",
+      "replace": "        if (isinstance(cexp, int) and isinstance(pexp, int)\n                          and cexp > pexp):\n",
+      "rationale": "what was given for a while is passed on for ever"
+    },
+    {
+      "name": "D33_the_second_reader_lets_a_child_outlive_its_parent",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if cexp == -1 or (isinstance(cexp, int) and isinstance(pexp, int)\n                          and cexp > pexp):\n",
+      "replace": "        if cexp == -1:\n",
+      "rationale": "a grant says that it holds after its source has ended"
+    },
+    {
+      "name": "D34_the_second_reader_lets_a_child_predate_its_parent",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if isinstance(ciss, int) and isinstance(piss, int) and ciss < piss:\n",
+      "replace": "    if isinstance(ciss, int) and isinstance(piss, int) and ciss < 0:\n",
+      "rationale": "a grant derives from authority that did not exist yet"
+    },
+    {
+      "name": "D35_the_second_reader_lets_anyone_pass_on_a_grant",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if ev.actor != parent.get(\"subject\"):\n",
+      "replace": "        if not ev.actor:\n",
+      "rationale": "whoever knows the id of a grant is its holder"
+    },
+    {
+      "name": "D36_a_path_that_climbs_is_under_the_scope_it_starts_in",
+      "path": "agent_substrate/capability.py",
+      "find": "        if target.is_absolute() or any(p in (\"..\", \".\") for p in target.parts):\n            return False\n        for allowed in self.scope:\n",
+      "replace": "        for allowed in self.scope:\n",
+      "rationale": "a grant over src covers src/../etc/passwd, for the path's text begins with the scope"
+    },
+    {
+      "name": "D37_the_second_reader_takes_a_path_that_climbs",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if \"..\" in target:\n        return False\n    for allowed in scope or ():\n        if not isinstance(allowed, str):\n",
+      "replace": "    for allowed in scope or ():\n        if not isinstance(allowed, str):\n",
+      "rationale": "a read outside the scope is within it for the reader that is there to see it"
+    },
+    {
+      "name": "D38_the_second_reader_takes_a_second_root",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if out.root_issuer is not None and out.root_issuer != issuer:\n",
+      "replace": "    if False:\n",
+      "rationale": "whoever writes the last root record is the root for the reader that is there to see it"
+    },
+    {
+      "name": "D39_the_second_reader_takes_a_root_named_by_another",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if issuer != ev.actor:\n        _note(out, ev, f\"{ev.actor!r} anoints",
+      "replace": "    if False:\n        _note(out, ev, f\"{ev.actor!r} anoints",
+      "rationale": "whoever writes first names whose word every grant of the history rests on"
     }
   ]
 }

@@ -830,6 +830,41 @@
    "find": "        self._require_current(env)\n        req = env.request\n",
    "replace": "        req = env.request\n",
    "rationale": "AUD-278. a source that changed between the receipt and the submission is not noticed"
+  },
+  {
+   "name": "PI30_a_rationale_of_any_length",
+   "path": "agent_substrate/proposals.py",
+   "find": "    if not isinstance(rationale, str) or len(rationale) > 20_000:\n",
+   "replace": "    if not isinstance(rationale, str):\n",
+   "rationale": "a proposal carries as much text as whoever proposed it liked"
+  },
+  {
+   "name": "PI31_a_rationale_that_is_a_list",
+   "path": "agent_substrate/proposals.py",
+   "find": "    if not isinstance(rationale, str) or len(rationale) > 20_000:\n",
+   "replace": "    if rationale is None or len(rationale) > 20_000:\n",
+   "rationale": "what is digested and screened as a text is none"
+  },
+  {
+   "name": "PI32_a_statement_that_is_a_number_crashes_the_ingress",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if not isinstance(req[\"statement\"], str) or \\\n                not 0 < len(req[\"statement\"]) <= 2000:\n",
+   "replace": "        if not 0 < len(req[\"statement\"]) <= 2000:\n",
+   "rationale": "a proposal that is refused for its words ends the ingress when it has none"
+  },
+  {
+   "name": "PI33_what_a_hypothesis_depends_on_is_a_number",
+   "path": "agent_substrate/proposals.py",
+   "find": "        if not isinstance(deps, list) or len(deps) > 32 or not all(\n",
+   "replace": "        if len(deps) > 32 or not all(\n",
+   "rationale": "a proposal that names no list ends the ingress and is not refused"
+  },
+  {
+   "name": "PI34_the_second_reader_takes_a_number_for_a_file",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                isinstance(f, str) and f and not f.startswith(\"/\")\n                and \"..\" not in f.split(\"/\") for f in files):\n            return \"a patch naming its files by no relative path\"\n",
+   "replace": "                f and not f.startswith(\"/\")\n                and \"..\" not in f.split(\"/\") for f in files):\n            return \"a patch naming its files by no relative path\"\n",
+   "rationale": "a record that only the ingress was to refuse ends this reader's rule in Python's own error"
   }
  ]
 }

@@ -19,7 +19,9 @@ code, and its limitations. Three rules make "verified" mean something:
   numerically converged is not experimentally validated.
 * **A verdict needs a measurement.** PASS or FAIL without a measured
   Quantity and a criterion is refused: a check that measured nothing did not
-  pass, it did not run (NOT_RUN) or could not decide (INCONCLUSIVE).
+  pass, it did not run (NOT_RUN) or could not decide (INCONCLUSIVE). A
+  threshold is the most the measurement may be, and a PASS that measured
+  more than its own threshold is refused.
 
 A VerificationResult is evidence. It is not an authority decision; the
 authority layer decides, citing it by digest.
@@ -106,6 +108,17 @@ def _agreement(result: "VerificationResult") -> tuple:
     return tuple(sorted(out, key=lambda e: e[0]))
 
 
+def _words(result: "VerificationResult", name: str) -> tuple:
+    """The entries of a field that lists statements. A string is one
+    statement and not a list: taken as one, "none" is four of a letter."""
+    given = getattr(result, name)
+    if not isinstance(given, (tuple, list)) or not all(
+            isinstance(x, str) and x.strip() for x in given):
+        raise VerificationError(f"{result.check_id}: {name} lists "
+                                f"statements, not {given!r}")
+    return tuple(given)
+
+
 @dataclass(frozen=True)
 class VerificationResult:
     check_id: str
@@ -142,6 +155,8 @@ class VerificationResult:
                         ("independence", Independence),
                         ("establishes", Establishes)):
             object.__setattr__(self, f, enum(getattr(self, f)))
+        for f in ("evidence", "shared_components", "limitations"):
+            object.__setattr__(self, f, _words(self, f))
         try:
             for f in ("subject_digest", "verifier_implementation_digest",
                       "producer_implementation_digest"):
@@ -171,6 +186,12 @@ class VerificationResult:
                 raise VerificationError(
                     f"{self.check_id}: threshold in {self.threshold.unit}, "
                     f"measurement in {self.measured.unit}")
+            if self.status is Status.PASS and self.threshold is not None \
+                    and not self.measured.value <= self.threshold.value:
+                raise VerificationError(
+                    f"{self.check_id}: a PASS that measured "
+                    f"{self.measured.value!r} and allows "
+                    f"{self.threshold.value!r}")
 
         independent = self.independence is not Independence.NONE
         if self.check_type is CheckType.INDEPENDENT_IMPLEMENTATION \
@@ -263,14 +284,19 @@ class VerificationResult:
                 isinstance(a, list) and len(a) == 2 for a in agreement):
             raise VerificationError("agreement must be [[output, quantity], "
                                     "...]")
-        return cls(**{**rec,
-                      "measured": Quantity.from_record(m) if m else None,
-                      "threshold": Quantity.from_record(t) if t else None,
-                      "evidence": tuple(rec["evidence"]),
-                      "shared_components": tuple(rec["shared_components"]),
-                      "limitations": tuple(rec["limitations"]),
-                      "observations": tuple(tuple(o)
-                                            for o in rec["observations"]),
-                      "agreement": tuple(
-                          (name, Quantity.from_record(q))
-                          for name, q in agreement)})
+        try:
+            return cls(**{**rec,
+                          "measured": (None if m is None else
+                                       Quantity.from_record(m)),
+                          "threshold": (None if t is None else
+                                        Quantity.from_record(t)),
+                          "observations": tuple(
+                              tuple(o) for o in rec["observations"]),
+                          "agreement": tuple(
+                              (name, Quantity.from_record(q))
+                              for name, q in agreement)})
+        except VerificationError:
+            raise
+        except (TypeError, ValueError, AttributeError, KeyError) as exc:
+            raise VerificationError("a verification record of another shape:"
+                                    f" {type(exc).__name__}: {exc}") from exc

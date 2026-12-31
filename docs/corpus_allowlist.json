@@ -2,11 +2,11 @@
   "schema_version": 1,
   "label": "corpus membership for read-only retrieval",
   "note": "A document is retrievable because it appears here, not because it exists. Regenerate with tools/corpus_allowlist.py --write in the same commit that adds or edits the document, so the change is reviewed rather than absorbed. Content-addressed, not signed: this repository has no key authority, so the list attests what the corpus IS and cannot attest who approved it.",
-  "entries_digest": "2debcb83b3bbfedadba58d22585334ddc6a9854a6b4094c4556f65b1ef1c6925",
+  "entries_digest": "be328b2a108076a258e156735e33322317062b2888be954020b8b28a8dcd116b",
   "entries": [
     {
       "path": "AGENT_SUBSTRATE.md",
-      "sha256": "fc35b57b9ec9e63b92351137c1911d0d4d9ae2ebca9b71d0e9a69229f5eb1fb2"
+      "sha256": "91affa374c781d6386552b89c30eda6d2a2c9aebccf1c63bf0f28f0c02c22417"
     },
     {
       "path": "ARCHITECTURE.md",
@@ -82,7 +82,7 @@
     },
     {
       "path": "docs/DEFECT_LEDGER.md",
-      "sha256": "7be78f431078d16afb2d64e3dff6f048943b7798ecd52fbe8ac25d2f4b08cf5d"
+      "sha256": "91cbfcb29fef2b00b225d28d58520d0ea23267963892e0d9104c320acfc33ac2"
     },
     {
       "path": "docs/EVIDENCE_TERMS.md",
@@ -98,11 +98,11 @@
     },
     {
       "path": "docs/audit/AUDIT_PROGRESS.md",
-      "sha256": "1bdbc2fa56d97f97f90d1c565183304934cfc8b3191e3742fb39b60c4131b43b"
+      "sha256": "127ba2ba61b51b8a9d8589ec6b14cfd8185ef51766965a63dc6ca6075f0a44bb"
     },
     {
       "path": "docs/audit/AUDIT_REPORT.md",
-      "sha256": "ad20d842a0e7069d9875b0ee6d2d878c3da451e175d2345c8de37bda172bc14a"
+      "sha256": "40d4ec83f6955061fb4e27e75261df15b961c1e5d2f39e9056f6c1868e63af3e"
     },
     {
       "path": "docs/formal/README.md",
@@ -118,11 +118,11 @@
     },
     {
       "path": "docs/research/GATE_D_PROTOCOL.md",
-      "sha256": "a231462a20fecf2c9c72be5246ebe1075a7e412bcac6f6966f374acf3b9b995d"
+      "sha256": "c5454e173b91fa20152d5c02c1a4f3a8114024939ee6b0d0f3e4e30f4154c01d"
     },
     {
       "path": "docs/research/GROUNDING_BENCHMARK.md",
-      "sha256": "cc3d87770f8291c1d4a95df87d1537c8c56dc73a8875c2569e3ad6ee0e45b05a"
+      "sha256": "0000cc341d7c8f3556aa6c35339466b1d2cb2d57f89151d4957a2d6b3cd7d871"
     },
     {
       "path": "docs/research/GROUNDING_REVIEW.md",

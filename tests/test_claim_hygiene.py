@@ -254,6 +254,39 @@ def test_every_row_of_the_ledgers_state_table_names_its_state():
         assert _rows_without_a_state(ledger.replace(row, bad)) == ["P0-R15"]
 
 
+def _statements_the_ledger_contradicts(ledger: str) -> list:
+    """Entries it sends the reader to on the wrong side of the statement, and
+    entries it says are open that their own text or row has closed."""
+    text = re.sub(r"\s+", " ", ledger)
+    at = {m[1]: m.start() for m in re.finditer(r"## (D-\d{4}-\d+)\b", text)}
+    ends = sorted(at.values()) + [len(text)]
+    closed = {name for name, start in at.items()
+              if "**WHAT CLOSED IT" in text[start:min(
+                  e for e in ends if e > start)]}
+    closed |= set(re.findall(
+        r"\| (D-\d{4}-\d+) \|[^|]*\| `CURRENTLY_CLOSED` \|", text))
+    wrong = [m[1] for m in re.finditer(
+        r"see (?:the )?(D-\d{4}-\d+)(?: tombstone| entry)? (above|below)",
+        text) if (at[m[1]] < m.start()) is not (m[2] == "above")]
+    return wrong + [m[1] for m in re.finditer(
+        r"(D-\d{4}-\d+)(?: also)? (?:remains|is still) OPEN", text)
+        if m[1] in closed]
+
+
+def test_the_ledger_says_of_its_own_entries_what_they_say():
+    """AUD-412. A row sent the reader below for an entry that stands above,
+    and one entry's closing words called another open that its own text had
+    closed. Read whole; what is held here is that kind of statement."""
+    ledger = (ROOT / "docs" / "DEFECT_LEDGER.md").read_text(encoding="utf-8")
+    assert _statements_the_ledger_contradicts(ledger) == []
+    for now, was in (
+            ("the D-2026-45 tombstone above", "the D-2026-45 tombstone below"),
+            ("D-2026-51 was\nstill open", "D-2026-51 also\nremains OPEN")):
+        assert ledger.count(now) == 1
+        assert _statements_the_ledger_contradicts(
+            ledger.replace(now, was)) == [now[now.index("D-"):][:9]]
+
+
 # ---- the status builder derives, it does not assert ------------------------
 
 def test_the_status_derives_plan_only_axes_from_what_ran():

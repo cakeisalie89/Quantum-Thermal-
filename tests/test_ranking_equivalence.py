@@ -129,6 +129,29 @@ def test_a_pair_one_method_leaves_tied_is_not_a_disagreement():
     assert c.resolved_by_a_only == (("p", "q"),)
 
 
+def test_a_ranking_that_orders_nothing_has_no_correlation():
+    """AUD-402. Kendall's tau-b of it is nought over nought, and was given
+    as 0.0, which says that the two were compared and are unrelated."""
+    tied = RK.tiers([_r("p", 3.0, 9.0), _r("q", 2.0, 9.0)])
+    ordered = RK.tiers([_r("p", 3.0, 0.1), _r("q", 2.0, 0.1)])
+    for a, b in ((tied, tied), (tied, ordered), (ordered, tied)):
+        c = RK.compare("a", a, "b", b)
+        assert c.kendall_tau_b is None
+        assert c.to_record()["kendall_tau_b_over_tiers"] is None
+    assert RK.compare("a", ordered, "b", ordered).kendall_tau_b == 1.0
+
+
+def test_a_selection_of_more_than_there_is_leaves_slots_open():
+    """AUD-402. The five highest of three values are all three, and two
+    slots are left; the record said that none were."""
+    items = [_r(f"k{i}", float(i), 0.1) for i in range(3)]
+    s = RK.select_top(items, 5)
+    assert (s.selected, s.candidates) == (("k2", "k1", "k0"), ())
+    assert s.slots_left == 2
+    assert s.to_record()["slots_left_among_candidates"] == 2
+    assert RK.select_top(items, 3).slots_left == 0
+
+
 def test_comparing_different_key_sets_or_one_key_is_refused():
     """The first pair differs by a key only the second ranking has: walking
     the first one's keys would compare the rest and never mention it."""
@@ -182,9 +205,11 @@ def test_selection_never_splits_a_tier(vals, k):
         inside = set(t.keys) & set(s.selected)
         assert not inside or inside == set(t.keys)
     assert len(s.selected) <= k
+    assert len(s.selected) + s.slots_left == k
     if s.status == RK.AMBIGUOUS:
         assert 0 < s.slots_left < len(s.candidates)
-        assert len(s.selected) + s.slots_left == k
+    else:
+        assert not s.candidates and len(s.selected) == min(k, len(items))
 
 # -------------------------------------------------------------- equivalence
 
@@ -306,7 +331,59 @@ def test_an_output_on_one_side_only_is_not_equivalent(bundle):
 def test_no_invariants_means_not_established(bundle):
     a = _rebuild(bundle, invariants=[])
     b = _rebuild(bundle, invariants=[], env="e" * 64)
-    assert EQ.compare(a, b)["status"] == EQ.NOT_ESTABLISHED
+    r = EQ.compare(a, b)
+    assert r["status"] == EQ.NOT_ESTABLISHED
+    assert r["decision"] == EQ.NOT_ESTABLISHED, "nothing was decided"
+
+
+def test_an_output_neither_side_has_is_not_established(bundle):
+    """AUD-400. The contract classifies T1; two results without it were
+    called equivalent, and the report did not name it."""
+    outs = [o for o in bundle.to_record()["outputs"] if o["name"] != "T1"]
+    a = _rebuild(bundle, outputs=outs)
+    b = _rebuild(bundle, outputs=outs, env="e" * 64)
+    r = EQ.compare(a, b)
+    assert r["status"] == EQ.NOT_ESTABLISHED
+    assert [(v["status"], v["detail"]) for v in r["quantities"]
+            if v["name"] == "T1"] == [
+        (EQ.NOT_ESTABLISHED, "the contract classifies it and neither bundle "
+                             "has it")]
+    assert {v["status"] for v in r["quantities"] if v["name"] != "T1"} == {
+        EQ.EQUIVALENT}
+
+
+def test_a_pair_of_which_nothing_was_compared_is_not_equivalent(bundle):
+    """AUD-400. With every output excluded, what is left are invariants
+    that hold on both sides, of any two results whatever they say."""
+    doc = EQ.load_contracts()
+    rules = doc["models"]["thermal.rc2_network"]["outputs"]
+    for name in rules:
+        rules[name] = {"rule": EQ.EXCLUDED, "reason": "for this test"}
+    other = _rebuild(bundle, outputs=_shift(bundle, "T1", 50.0))
+    r = EQ.compare(bundle, other, doc)
+    assert r["status"] == EQ.NOT_ESTABLISHED
+    assert {v["status"] for v in r["quantities"]} == {EQ.EXCLUDED}
+    rules["T1"] = {"rule": EQ.AT_RESOLUTION}
+    assert EQ.compare(bundle, other, doc)["status"] == EQ.NOT_EQUIVALENT
+
+
+@pytest.mark.parametrize("change, why", [
+    ({"rule": "CLOSE_ENOUGH"}, "is not one of"),
+    ({"rule": EQ.AT_RESOLUTION, "tolerance": 50.0}, "no numbers"),
+    ({"rule": EQ.EXCLUDED}, "says why"),
+])
+def test_a_contract_handed_over_is_held_to_the_rules_of_the_file(
+        bundle, change, why):
+    """AUD-400. Only a contract read from the file was asked: a rule nobody
+    defined compared at the declared resolution, and an exclusion without a
+    reason ended in a KeyError."""
+    doc = EQ.load_contracts()
+    doc["models"]["thermal.rc2_network"]["outputs"]["T1"] = change
+    with pytest.raises(EQ.EquivalenceRefused, match=why):
+        EQ.compare(bundle, _rebuild(bundle, env="e" * 64), doc)
+    for other in ([], {"models": {}}, {**doc, "models": {"m": 1}}):
+        with pytest.raises(EQ.EquivalenceRefused):
+            EQ.check_contracts(other)
 
 
 def test_different_models_or_parameters_are_refused(bundle):
@@ -322,7 +399,7 @@ def test_different_models_or_parameters_are_refused(bundle):
 def test_a_model_without_a_contract_is_refused(bundle):
     other = _rebuild(bundle, env="e" * 64)
     with pytest.raises(EQ.EquivalenceRefused, match="no equivalence"):
-        EQ.compare(bundle, other, {"models": {}})
+        EQ.compare(bundle, other, {"schema": EQ.SCHEMA, "models": {}})
 
 
 @pytest.mark.parametrize("mutate, why", [

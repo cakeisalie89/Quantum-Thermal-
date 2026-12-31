@@ -923,6 +923,356 @@
       "find": "    if not isinstance(p.get(\"granted\"), bool):\n",
       "replace": "    if False:\n",
       "rationale": "AUD-374: the second reader counts a reservation that a decision's chain, which asks for true, does not"
+    },
+    {
+      "name": "IG60_a_budget_under_any_digest",
+      "path": "agent_substrate/inference.py",
+      "find": "        if p.get(\"budget_digest\") != b.digest():\n",
+      "replace": "        if not p.get(\"budget_digest\"):\n",
+      "rationale": "what a record says its budget is, and what the budget is, are two things"
+    },
+    {
+      "name": "IG61_a_reservation_under_any_request_s_id",
+      "path": "agent_substrate/inference.py",
+      "find": "        if rid != req.request_id or ev.target != rid:\n",
+      "replace": "        if ev.target != rid:\n",
+      "rationale": "a call is accounted for under an id that says nothing of what was asked"
+    },
+    {
+      "name": "IG62_an_attempt_that_is_a_yes",
+      "path": "agent_substrate/inference.py",
+      "find": "        if isinstance(n, bool) or n != nxt:\n",
+      "replace": "        if n != nxt:\n",
+      "rationale": "a count that is True is written into the history as a number"
+    },
+    {
+      "name": "IG63_an_attempt_of_any_number",
+      "path": "agent_substrate/inference.py",
+      "find": "        if isinstance(n, bool) or n != nxt:\n",
+      "replace": "        if isinstance(n, bool) or n is None:\n",
+      "rationale": "attempts are counted by whoever writes them"
+    },
+    {
+      "name": "IG64_a_refusal_for_any_reason",
+      "path": "agent_substrate/inference.py",
+      "find": "            if p.get(\"refusal\") not in REFUSALS:\n",
+      "replace": "            if p.get(\"refusal\") == \"\":\n",
+      "rationale": "a refusal nobody gives is read as the gateway's"
+    },
+    {
+      "name": "IG65_a_question_is_asked_again_after_its_answer",
+      "path": "agent_substrate/inference.py",
+      "find": "        if open_ is not None or done is not None:\n",
+      "replace": "        if open_ is not None:\n",
+      "rationale": "an answer that did not please is asked for until one does"
+    },
+    {
+      "name": "IG66_a_lease_until_whenever",
+      "path": "agent_substrate/inference.py",
+      "find": "        if p.get(\"lease_until\") != lease:\n",
+      "replace": "        if p.get(\"lease_until\") is None:\n",
+      "rationale": "a recovery settles an attempt when the record says that it may"
+    },
+    {
+      "name": "IG67_an_outcome_of_any_name",
+      "path": "agent_substrate/inference.py",
+      "find": "        if outcome not in OUTCOMES:\n",
+      "replace": "        if not outcome:\n",
+      "rationale": "an attempt ends in a way that nothing here knows"
+    },
+    {
+      "name": "IG68_one_is_a_dispatch",
+      "path": "agent_substrate/inference.py",
+      "find": "        if p.get(\"dispatched\") is not dispatched:\n",
+      "replace": "        if p.get(\"dispatched\") != dispatched:\n",
+      "rationale": "1 and 1.0 are each a yes, and a digest over them another record"
+    },
+    {
+      "name": "IG69_what_was_sent_costs_nothing",
+      "path": "agent_substrate/inference.py",
+      "find": "        if outcome in NEVER_DISPATCHED and dispatched:\n",
+      "replace": "        if outcome in NEVER_DISPATCHED and att.result is not None:\n",
+      "rationale": "a call that was made is settled as one that never was"
+    },
+    {
+      "name": "IG70_an_answer_that_used_nothing_known",
+      "path": "agent_substrate/inference.py",
+      "find": "            if usage is None or not is_digest(p.get(\"response_sha256\")):\n",
+      "replace": "            if not is_digest(p.get(\"response_sha256\")):\n",
+      "rationale": "an answer whose use nobody can read is held as answered"
+    },
+    {
+      "name": "IG71_an_overrun_that_is_a_nought",
+      "path": "agent_substrate/inference.py",
+      "find": "        if p.get(\"cost_micro\") != cost or p.get(\"overrun\") is not over:\n",
+      "replace": "        if p.get(\"cost_micro\") != cost or p.get(\"overrun\") != over:\n",
+      "rationale": "0 is a no where the record's form has False"
+    },
+    {
+      "name": "IG72_an_overrun_nobody_mentions",
+      "path": "agent_substrate/inference.py",
+      "find": "        if p.get(\"cost_micro\") != cost or p.get(\"overrun\") is not over:\n",
+      "replace": "        if p.get(\"cost_micro\") != cost:\n",
+      "rationale": "a call that used more than it was given says that it did not"
+    },
+    {
+      "name": "IG73_usage_with_a_field_more",
+      "path": "agent_substrate/inference.py",
+      "find": "    if not isinstance(usage, dict) or set(usage) != _USAGE_KEYS:\n",
+      "replace": "    if not isinstance(usage, dict) or not _USAGE_KEYS <= set(usage):\n",
+      "rationale": "what a provider says besides is dropped without a word"
+    },
+    {
+      "name": "IG74_usage_that_is_a_yes",
+      "path": "agent_substrate/inference.py",
+      "find": "        if isinstance(v, bool) or not isinstance(v, int) or v < 0:\n            return None\n    return {k: usage",
+      "replace": "        if not isinstance(v, int) or v < 0:\n            return None\n    return {k: usage",
+      "rationale": "True tokens were written, and one was paid for"
+    },
+    {
+      "name": "IG75_usage_below_nothing",
+      "path": "agent_substrate/inference.py",
+      "find": "        if isinstance(v, bool) or not isinstance(v, int) or v < 0:\n            return None\n    return {k: usage",
+      "replace": "        if isinstance(v, bool) or not isinstance(v, int):\n            return None\n    return {k: usage",
+      "rationale": "a call that gives tokens back to its budget is an answer"
+    },
+    {
+      "name": "RI38_the_second_reader_lets_any_caller_spend",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if req.get(\"caller\") not in (body.get(\"callers\") or ()):\n",
+      "replace": "    if not req.get(\"caller\"):\n",
+      "rationale": "whom a budget was given to is asked by one reader"
+    },
+    {
+      "name": "RI39_the_second_reader_lets_any_model_be_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if req.get(\"model\") not in (body.get(\"models\") or ()):\n",
+      "replace": "    if not req.get(\"model\"):\n",
+      "rationale": "what a budget was given for is asked by one reader"
+    },
+    {
+      "name": "RI40_the_second_reader_bounds_no_request",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not _inf_int(req.get(k)) or req[k] > per.get(cap, -1):\n",
+      "replace": "        if not _inf_int(req.get(k)):\n",
+      "rationale": "one call may be of any size to the second reader"
+    },
+    {
+      "name": "RI41_the_second_reader_counts_no_attempts",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if attempt > req[\"max_attempts\"]:\n",
+      "replace": "    if attempt > 1000:\n",
+      "rationale": "a call that may be made once is made again"
+    },
+    {
+      "name": "RI42_the_second_reader_has_no_rate_window",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if sum(1 for t in b[\"times\"] if t > wall - window) >= \\\n",
+      "replace": "    if sum(1 for t in b[\"times\"] if t > wall) >= \\\n",
+      "rationale": "calls come as fast as they are written"
+    },
+    {
+      "name": "RI43_the_second_reader_lets_an_answer_be_asked_again",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if any(a[\"result\"] is None or a[\"result\"].get(\"outcome\") == \"OK\"\n           for a in mine):\n",
+      "replace": "    if any(a[\"result\"] is None for a in mine):\n",
+      "rationale": "an answer that did not please is asked for until one does"
+    },
+    {
+      "name": "RI44_the_second_reader_lets_one_key_ask_twice",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if out.inference_keys.get(key, rid) != rid:\n",
+      "replace": "    if out.inference_keys.get(rid, rid) != rid:\n",
+      "rationale": "one key is two questions, and either is its answer"
+    },
+    {
+      "name": "RI45_the_second_reader_takes_a_withdrawn_policy_s_context",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not versions or owner.get(\"withdrawn_seq\") is not None:\n",
+      "replace": "    if not versions:\n",
+      "rationale": "a context made under what its owner took back is asked about"
+    },
+    {
+      "name": "RI46_the_second_reader_lets_a_call_be_sent_twice",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if att[\"dispatch_seq\"] is not None or att[\"result\"] is not None:\n",
+      "replace": "    if att[\"result\"] is not None and att[\"dispatch_seq\"] is None:\n",
+      "rationale": "one reservation pays for as many calls as were made"
+    },
+    {
+      "name": "RI47_the_second_reader_settles_what_was_sent_at_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                                           and not sent) or \\\n            (outcome == \"NOT_SENT\" and sent):\n",
+      "replace": "                                           and not sent):\n",
+      "rationale": "a call that was made is settled as one that never was"
+    },
+    {
+      "name": "RI48_one_is_a_dispatch_to_the_second_reader",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"dispatched\") is not sent or (outcome in _INF_SENT\n",
+      "replace": "    if p.get(\"dispatched\") != sent or (outcome in _INF_SENT\n",
+      "rationale": "1 is a yes to one reader and to the other none"
+    },
+    {
+      "name": "RI49_the_second_reader_takes_usage_with_a_field_more",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                  and set(usage) == {\"input_tokens\", \"output_tokens\"}\n",
+      "replace": "                  and {\"input_tokens\", \"output_tokens\"} <= set(usage)\n",
+      "rationale": "an answer the gateway's reader refuses is held by the second"
+    },
+    {
+      "name": "RI50_the_second_reader_takes_usage_below_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                  and all(_inf_int(v) and v >= 0 for v in usage.values()))\n",
+      "replace": "                  and all(_inf_int(v) for v in usage.values()))\n",
+      "rationale": "a call that gives tokens back to its budget is an answer"
+    },
+    {
+      "name": "RI51_the_second_reader_takes_usage_that_is_a_yes",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                  and all(_inf_int(v) and v >= 0 for v in usage.values()))\n",
+      "replace": "                  and all(isinstance(v, int) and v >= 0\n                          for v in usage.values()))\n",
+      "rationale": "True tokens were written, and one was paid for"
+    },
+    {
+      "name": "RI52_the_second_reader_misses_an_overrun_of_what_went_in",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        over = cost > att[\"cost\"] or tin > att[\"in\"] or tout > att[\"out\"]\n",
+      "replace": "        over = cost > att[\"cost\"] or tout > att[\"out\"]\n",
+      "rationale": "more went in than was reserved, and the record says otherwise"
+    },
+    {
+      "name": "RI53_the_second_reader_misses_an_overrun_of_what_came_out",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        over = cost > att[\"cost\"] or tin > att[\"in\"] or tout > att[\"out\"]\n",
+      "replace": "        over = cost > att[\"cost\"] or tin > att[\"in\"]\n",
+      "rationale": "more came out than was reserved, and the record says otherwise"
+    },
+    {
+      "name": "RI54_the_second_reader_takes_a_budget_s_other_terms",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if prior[\"digest\"] != whole:\n            _note(out, ev, f\"inference budget {bid!r} re-issued",
+      "replace": "        if not prior[\"digest\"]:\n            _note(out, ev, f\"inference budget {bid!r} re-issued",
+      "rationale": "terms that changed without a word are read as the same"
+    },
+    {
+      "name": "RI55_the_second_reader_takes_a_budget_under_any_digest",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"budget_digest\") != whole:\n",
+      "replace": "    if not p.get(\"budget_digest\"):\n",
+      "rationale": "what a record says its budget is, and what the budget is, are two things"
+    },
+    {
+      "name": "RI56_the_second_reader_takes_an_attempt_of_any_number",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not _inf_int(n) or n != nxt:\n        _note(out, ev, f\"inference attempt",
+      "replace": "    if not _inf_int(n):\n        _note(out, ev, f\"inference attempt",
+      "rationale": "attempts are counted by whoever writes them"
+    },
+    {
+      "name": "RI57_the_second_reader_takes_a_lease_until_whenever",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"lease_until\") != lease:\n",
+      "replace": "    if p.get(\"lease_until\") is None:\n",
+      "rationale": "a recovery settles an attempt when the record says that it may"
+    },
+    {
+      "name": "IG77_a_prompt_s_response_schema_says_anything",
+      "path": "agent_substrate/inference.py",
+      "find": "    if doc[\"response_schema\"] != RESPONSE_SCHEMA:",
+      "replace": "    if not doc[\"response_schema\"]:",
+      "rationale": "AUD-416. text goes to the model beside the context that the record says it saw"
+    },
+    {
+      "name": "IG78_an_item_says_more_than_its_text",
+      "path": "agent_substrate/inference.py",
+      "find": "        if not isinstance(shown, dict) or set(shown) != {",
+      "replace": "        if not isinstance(shown, dict) or not set(shown) >= {",
+      "rationale": "AUD-416. text under another key of an item goes to the model and is on no record"
+    },
+    {
+      "name": "IG79_a_prompt_says_more_than_its_items",
+      "path": "agent_substrate/inference.py",
+      "find": "    if not isinstance(doc, dict) or set(doc) != {",
+      "replace": "    if not isinstance(doc, dict) or not set(doc) >= {",
+      "rationale": "AUD-410. text under another key of the prompt goes to the model and is on no record"
+    },
+    {
+      "name": "IG80_a_prompt_is_written_in_any_form",
+      "path": "agent_substrate/inference.py",
+      "find": "    if canonical != prompt:",
+      "replace": "    if canonical is None:",
+      "rationale": "AUD-410. what is said between the parts of a prompt is on no record"
+    },
+    {
+      "name": "IG81_a_prompt_names_any_schema",
+      "path": "agent_substrate/inference.py",
+      "find": "    if doc[\"schema\"] != PROMPT_SCHEMA:",
+      "replace": "    if not doc[\"schema\"]:",
+      "rationale": "AUD-410. text in the place of the prompt's schema goes to the model"
+    },
+    {
+      "name": "IG82_an_item_is_shown_in_another_tier",
+      "path": "agent_substrate/inference.py",
+      "find": "        if shown.get(\"item_id\") != rec.item_id or \\\n                shown.get(\"tier\") != rec.tier.value:",
+      "replace": "        if shown.get(\"item_id\") != rec.item_id:",
+      "rationale": "AUD-410. retrieved text is shown to the model as the owner's instruction"
+    },
+    {
+      "name": "IG83_a_proposal_gives_a_reason_of_its_own",
+      "path": "agent_substrate/inference.py",
+      "find": "        if digest(resp[\"rationale\"]) != rec[\"rationale_sha256\"]:",
+      "replace": "        if not rec[\"rationale_sha256\"]:",
+      "rationale": "AUD-410. a proposal's rationale is taken for the response's"
+    },
+    {
+      "name": "IG84_a_proposal_claims_another_provider",
+      "path": "agent_substrate/inference.py",
+      "find": "        if src[\"provider\"] != resp[\"provider\"] or \\\n                src[\"model\"] != resp[\"model\"]:",
+      "replace": "        if src[\"model\"] != resp[\"model\"]:",
+      "rationale": "AUD-410. a proposal claims a provider that its response did not"
+    },
+    {
+      "name": "IG85_a_response_that_is_lost_binds_a_proposal",
+      "path": "agent_substrate/inference.py",
+      "find": "            return out + [f\"the response does not verify: {exc}\"]",
+      "replace": "            return out",
+      "rationale": "AUD-410. a proposal is taken for an answer that nobody can read"
+    },
+    {
+      "name": "IG86_a_worker_writes_as_much_as_it_likes",
+      "path": "agent_substrate/inference.py",
+      "find": "        if len(out) > cap:",
+      "replace": "        if len(out) > cap + 1:",
+      "rationale": "AUD-410. a reply that was cut at the bound is read as a whole one"
+    },
+    {
+      "name": "IG87_a_secret_s_name_leads_out_of_its_root",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "    if not secret_id or \"/\" in secret_id or secret_id in (\".\", \"..\"):",
+      "replace": "    if not secret_id or secret_id in (\".\", \"..\"):",
+      "rationale": "AUD-410. the worker reads a credential from any place on the host"
+    },
+    {
+      "name": "IG88_a_secret_is_read_from_a_pipe",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "        if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_SECRET_BYTES:",
+      "replace": "        if st.st_size > MAX_SECRET_BYTES:",
+      "rationale": "AUD-410. whoever writes to a pipe under the root says what the credential is"
+    },
+    {
+      "name": "IG89_a_secret_is_of_any_length",
+      "path": "agent_substrate/_inference_worker.py",
+      "find": "        if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_SECRET_BYTES:",
+      "replace": "        if not stat.S_ISREG(st.st_mode):",
+      "rationale": "AUD-410. the first bytes of a long file are sent out as the credential"
+    },
+    {
+      "name": "IG90_a_value_that_json_does_not_have_is_an_error",
+      "path": "agent_substrate/inference.py",
+      "find": "    except ValueError:                 # NaN has none, and is no error here",
+      "replace": "    except KeyError:                   # NaN has none, and is no error here",
+      "rationale": "AUD-416. a prompt that holds NaN ends the call in an error of another kind, and not in a refusal"
     }
   ]
 }

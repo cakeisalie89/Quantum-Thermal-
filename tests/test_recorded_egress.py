@@ -513,6 +513,29 @@ def _as_if_allowed(rng, a, honest):
     return p
 
 
+@pytest.mark.parametrize("addr, taken", [
+    ("93.184.216.34", True), ("93.184.216.35", False), (None, False)])
+def test_a_grant_pinned_to_an_address_is_used_at_no_other(tmp_path, addr,
+                                                          taken):
+    """A public address, of the class the grant permits, and not the one it
+    names: recorded as allowed, in a record whole in every other way."""
+    a = _world(tmp_path, _grant(addresses=("93.184.216.34",)))
+    p = _record(a, _req(resolved="93.184.216.34"))
+    assert p["allowed"] is True and _second(a).anomalies == []
+    _both(p, "resolved_address", addr)
+    p["decision"].update(authorized_address=addr, address_mode=(
+        "UNPINNED_ACCEPTED" if addr is None else "PINNED"))
+    a.log.append(actor=ACTOR, action=ACT_NET_REQUEST, target=TASK, payload=p)
+    noted = _second(a).anomalies
+    if taken:
+        _primary(a)
+        assert noted == []
+        return
+    with pytest.raises(NetworkError):
+        _primary(a)
+    assert len(noted) == 1 and "(address)" in noted[0], noted
+
+
 def test_both_readers_take_and_refuse_the_same_records(tmp_path):
     """Records whole but for what they ask, written as if allowed: the
     authority's replay refuses exactly the ones the second reader notes, and

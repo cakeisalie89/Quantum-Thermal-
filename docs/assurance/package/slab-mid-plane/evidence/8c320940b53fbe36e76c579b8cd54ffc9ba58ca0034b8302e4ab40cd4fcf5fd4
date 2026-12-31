@@ -3,12 +3,12 @@
  "decision": {
   "action": "record.transition",
   "actor": "model-result-reviewer",
-  "hash": "1f4eb8365d3ff5b3c13bad9ce7af7d557787c530c1a06aea137cbd3a10528685",
+  "hash": "952cb2511fa86b817990443def30270e11e2804058df1a0f96219022fe9c5c5b",
   "kind": "record",
   "outcome": "VERIFIED",
   "role": "VERIFIER",
   "seq": 75,
-  "subject": "result-task-b821d96af778"
+  "subject": "result-task-512c25ea9ac9"
  },
  "evidence_held": {
   "result_bundle": true,
@@ -17,9 +17,9 @@
  },
  "execution": {
   "capabilities": [
-   "cap-8643e39b",
-   "cap-read-1a86797b",
-   "cap-reverify-62b535c5"
+   "cap-cd66c005",
+   "cap-read-759c3646",
+   "cap-reverify-f07de4f0"
   ],
   "captured_seq": 40,
   "executor": "stage10-worker",
@@ -45,11 +45,11 @@
    "proposal_id": "prop-88b52beddb0cb27ab510b9684955bca24646756823ef6019e0c971cf8d4a751d",
    "received_seq": 25
   },
-  "task_id": "task-b821d96af778",
+  "task_id": "task-512c25ea9ac9",
   "task_verifier": "stage10-verifier"
  },
  "head": {
-  "hash": "ed7c9c29189b21f6e1e2b6553242b2a4c8665b853aa3b87614682c6bef51e9d8",
+  "hash": "f4751feba0ccd16b0572c8b771dca8bfd273724eab02a5ac56fe37aef4806c82",
   "seq": 74
  },
  "record": {
@@ -57,14 +57,14 @@
   "created_seq": 50,
   "depends_on": {},
   "evidence": {
-   "result_bundle": "e18c13a2b2b4c770c6bcd565397e8495e1a2244775a007dc7c94557edce4937a",
-   "run_identity": "4843d08a7009adcf58850b83ac98082c2d89813e023c6c59bdf017b14f2e8a72",
-   "verification_report": "e9e50c4fe9303f9e7b0625173749ab3d53320d71ed7858edb655585c03661943"
+   "result_bundle": "260f07f4d3cf53985d02485f6d95f4a7fe0d15d2831c5a74d135dd8e1becc6b8",
+   "run_identity": "739cc44e312f62012d90b9712e3a09ccd8794e2158ced77e0e0eca6801894870",
+   "verification_report": "f674267c69009f6665c6a890d4432bb85e78f8e555c087c76e295d012cad7779"
   },
   "kind": "scientific_result",
   "policy_id": "stage10.governed",
   "proposer": "ai-researcher",
-  "record_id": "result-task-b821d96af778"
+  "record_id": "result-task-512c25ea9ac9"
  },
  "schema": "decision-proof/1",
  "separation_of_duties": {

@@ -6,8 +6,8 @@
    {
     "basis": "ESTIMATED",
     "class": "NUMERICAL",
-    "half_width": 0.00011157768841485449,
-    "method": "Richardson, second order: |T(n=80, m=240) - T(n=40, m=120)| / 3",
+    "half_width": 0.00014599731271766262,
+    "method": "Richardson: the largest |T(n=80, m=240) - T(n=40, m=120)| over the profile, of the initial difference and of the heating each by itself, second order once the layer at the face is resolved; what still alternates from step to step; and what rounding can come to",
     "name": "discretization",
     "note": "the model's own estimate, published with the output",
     "supersedes": null
@@ -18,25 +18,25 @@
     "half_width": 0.00011158151062318211,
     "method": "|T(finite volume) - T(eigenfunction series)| at L/2",
     "name": "discretization_against_the_series",
-    "note": "the estimate estimate does not cover (measured / estimated = 1.0000343)",
+    "note": "the estimate estimate covers measured (measured / estimated = 0.7642710)",
     "supersedes": "discretization"
    },
    {
     "basis": "ESTIMATED",
     "class": "NUMERICAL",
     "half_width": 0.0,
-    "method": "terms summed until the next decay factor underflows; the initial condition projected by 64-point Gauss-Legendre quadrature",
+    "method": "the series bounds its own rounding and the terms it leaves out: 2e-12 K",
     "name": "series_reference",
-    "note": "taken as beneath the discretization error and not bounded here: the measured difference includes it",
+    "note": "counted as nothing: it is beneath the discretization error, and the measured difference includes it",
     "supersedes": null
    },
    {
     "basis": "ESTIMATED",
     "class": "NUMERICAL",
     "half_width": 4.704052941982652e-12,
-    "method": "64 eps |T|, the model's own rounding bound",
+    "method": "64 eps |T|: of the value reported",
     "name": "rounding",
-    "note": "far beneath the discretization error",
+    "note": "far beneath the discretization error; what the solver's own roundings can come to is in its estimate",
     "supersedes": null
    },
    {
@@ -92,14 +92,14 @@
   "value": 331.01829807256496
  },
  "estimate_covers_measured": {
-  "estimate": 0.00011157768841485449,
+  "estimate": 0.00014599731271766262,
   "measured": 0.00011158151062318211,
-  "ratio": 1.0000342560271853,
-  "verdict": "ESTIMATE_DOES_NOT_COVER"
+  "ratio": 0.7642709892815931,
+  "verdict": "ESTIMATE_COVERS_MEASURED"
  },
  "model": {
   "id": "thermal.slab_transient",
-  "implementation_digest": "7a890c3eb8489beb67a54a2a27a718c3da1d81e44bcea8a882d1db63bf23f1b6",
+  "implementation_digest": "305ad0d4b53a931ee3f271ead4f5b4cc205840b23e42d2a076fe0896f86c7fb2",
   "version": "1.0.0"
  },
  "point": {

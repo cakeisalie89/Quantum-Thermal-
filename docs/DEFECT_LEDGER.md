@@ -3885,7 +3885,7 @@ container.
 | P1 / D-2026-42 | the hardware gate's HUMAN authority was a self-declaration | `CURRENTLY_CLOSED` | a reviewer must resolve to a roster entry of kind HUMAN whose registration chain reaches the out-of-band bootstrap; the roster ships empty, so nothing is admitted and the reports say so; the preservation check asks the validator instead of grepping for it; mutations 11 → 21; the pytest step AND the hardware-governance assertion are green at `5c7002f` |
 | D-2026-43 | a guard that was correct, documented and untested, and 38 lines the interpreter never reached | `CURRENTLY_CLOSED` | X4 killed by a regression that reproduces the unreplayable log, hosted at `22b5f69`; the anti-vacuity partner keeps the lapsed-lease requeue working; the dead copy removed with a substrate-wide AST scan behind it; the harness no longer reports an inference as a finding |
 | D-2026-44 | "must cite a run id" was satisfied by a sentence saying there was no run | `CURRENTLY_CLOSED` | the evidence axis is derived by recomputing each row's implementation digest, not stored; 14 rows' prose no longer names a run while denying one; the summary printed 0/39 covered beside 37/39 complete; `completion_matrix.json` is killed whole, hosted at `22b5f69` |
-| D-2026-45 | an invariant was enforced by a statement `python -O` deletes | `CURRENTLY_CLOSED` | four sites converted from `assert` to intentional refusals in code since retired; see the D-2026-45 tombstone below. `enforcement_asserts.json`, which holds the tree to it, is killed whole, hosted at `22b5f69` |
+| D-2026-45 | an invariant was enforced by a statement `python -O` deletes | `CURRENTLY_CLOSED` | four sites converted from `assert` to intentional refusals in code since retired; see the D-2026-45 tombstone above. `enforcement_asserts.json`, which holds the tree to it, is killed whole, hosted at `22b5f69` |
 
 **WHY SO MANY ROWS SAID `CURRENTLY_OPEN_FINDING` WHILE THE WORK WAS DONE.** They
 said it because the rule is *the gate has been re-run at the current head*, and
@@ -4325,8 +4325,9 @@ this job so far has mistimed it, twice badly enough to read nothing.
 check.py`'s byte gate refuses on a runner whose CPU dispatch differs from
 the committed outputs' (R59, D-2026-48). Step 8 alongside it reports 0
 decision changes over 24 differing files. Nothing here makes the package
-byte-reproducible across hosts and nothing here claims to. D-2026-51 also
-remains OPEN: no log in this run carries the traceback that would close it.
+byte-reproducible across hosts and nothing here claims to. D-2026-51 was
+still open at this run, for no log of it carries the traceback that would close
+it. A later one does: its own entry, above, has it.
 
 ---
 

@@ -902,6 +902,40 @@ def test_a_finished_job_is_refused_with_the_reason_an_operator_needs(sched):
                          actor="scheduler")
 
 
+@pytest.mark.parametrize("over, says", [
+    (dict(max_attempts=0), "max_attempts must be"),
+    (dict(max_attempts=True), "max_attempts must be"),
+    (dict(max_attempts="3"), "max_attempts must be"),
+    (dict(work_digest="zz"), "work_digest must be"),
+    (dict(depends_on=tuple(f"d{i}" for i in range(65))), "65 dependencies"),
+    (dict(requires_evidence=("zz",)), "requires_evidence entry"),
+    (dict(resources={"": 1}), "resource name"),
+    (dict(resources={"slots": -1}), "a non-negative int"),
+    (dict(resources={"slots": True}), "a non-negative int"),
+    (dict(resources={"slots": "1"}), "a non-negative int"),
+    (dict(resources={"slots": 3}), "wait forever"),
+], ids=lambda x: None if isinstance(x, str) else str(x)[:32])
+def test_a_job_of_another_shape_is_refused_as_it_is_asked_for(sched, over,
+                                                              says):
+    """In the queue's own words, and not in its reader's, which would tell
+    the submitter of a record the log does not have."""
+    before = sched.log.path.read_bytes()
+    with pytest.raises(SchedulerError, match="^(?!seq )(?s:.*)" + says):
+        _enqueue(sched, **over)
+    assert sched.log.path.read_bytes() == before
+
+
+def test_a_job_larger_than_this_executor_is_never_ready_here(sched):
+    """Queued where there was room for it, and read by an executor that has
+    less: it would wait forever, and the answer says so."""
+    _enqueue(sched, "j1", resources={"slots": 2})
+    small = Scheduler(sched.log, policy=sched.policy,
+                      policy_id=sched.policy_id, capacity={"slots": 1}).load()
+    said = small.readiness(small.get("j1"), at_seq=small.at_seq())
+    assert not said.ready and said.fatal
+    assert "exceeds this executor's capacity" in said.reason
+
+
 # --- a dependency that can never succeed ------------------------------------
 
 def test_enqueueing_onto_a_cancelled_dependency_is_refused(sched):
@@ -1448,6 +1482,11 @@ def test_a_permitted_raise_replays(sched):
 # them: it constructs the Job itself, at the initial state, with no lease and
 # no attempts.
 
+def _anomalies(sched) -> list:
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    return reconstruct_subsystems(EventLog(sched.log.path)).anomalies
+
+
 def _forged_enqueue(sched, **over):
     rec = {"job_id": "forged", "work_digest": WORK, "submitter": "mallory",
            "priority": 0}
@@ -1826,6 +1865,32 @@ def test_a_renewal_of_a_job_that_is_not_dispatched_is_refused(sched):
     with pytest.raises(JobTransitionError) as exc:
         sched.load()
     assert "only a DISPATCHED job" in str(exc.value)
+    (noted,) = _anomalies(sched)
+    assert "only a DISPATCHED job" in noted
+
+
+@pytest.mark.parametrize("ended, says", [
+    ("CANCELLED", "leaves terminal state 'CANCELLED'"),
+    ("SUCCEEDED", "which is not a move this machine has")])
+def test_a_forged_move_of_an_ended_job_is_refused_by_both_readers(
+        sched, ended, says):
+    """Nothing leaves a cancelled job. One that succeeded can be invalidated
+    and nothing else."""
+    _enqueue(sched)
+    if ended == "CANCELLED":
+        sched.cancel(job_id="j1", actor="scheduler", reason="unwanted")
+    else:
+        _ready_and_dispatch(sched, "j1", worker="w1")
+        sched.report(job_id="j1", worker="w1")
+    assert _anomalies(sched) == []                              # control
+    sched.log.append(actor="scheduler", action=ACT_JOB_TRANSITION,
+                     target="j1", payload={
+                         "job_id": "j1", "src": ended, "dst": "READY",
+                         "reason": "once more"})
+    with pytest.raises(JobTransitionError, match="is terminal"):
+        sched.load()
+    (noted,) = _anomalies(sched)
+    assert says in noted
 
 
 def test_a_requeued_job_starts_its_renewal_budget_again(sched):

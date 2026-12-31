@@ -118,6 +118,23 @@ def test_a_record_from_another_machine_is_unknown_not_gone(monkeypatch):
                                     machine_id="")) is UNKNOWN
 
 
+def test_a_host_that_cannot_say_where_it_is_concludes_nothing(monkeypatch):
+    """AUD-410. A host that cannot read which boot this is would find every
+    process of another one, on this machine: gone. And one that cannot tell
+    whose process numbers it sees would look the number up in its own."""
+    me = replace(identify(), machine_id=MACHINE)
+    monkeypatch.setattr("agent_substrate.hostid.machine_id", lambda: MACHINE)
+    assert liveness(me) is ALIVE
+    with monkeypatch.context() as m:
+        m.setattr("agent_substrate.hostid.boot_id", lambda: "")
+        assert liveness(me) is UNKNOWN
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    ended = replace(identify(p.pid), pid_namespace="")
+    p.wait()
+    monkeypatch.setattr("agent_substrate.hostid.pid_namespace", lambda: "")
+    assert liveness(ended) is UNKNOWN
+
+
 def test_a_record_that_cannot_prove_identity_is_unknown_not_gone():
     """THE load-bearing third answer.
 

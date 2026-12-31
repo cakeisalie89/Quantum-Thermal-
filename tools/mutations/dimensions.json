@@ -57,7 +57,7 @@
   {
    "name": "DM8_a_power_is_ignored",
    "path": "scientific/dimensions.py",
-   "find": "            u = u ** Fraction(m[2])",
+   "find": "            u = u ** int(m[2])",
    "replace": "            pass",
    "rationale": "H: m^-2 reads as m, an areal density as a length"
   },
@@ -102,6 +102,13 @@
    "find": "        except ValueError as exc:\n            out.append(f\"{model.model_id}: '{title}' cannot be checked: \"\n",
    "replace": "        except KeyError as exc:\n            out.append(f\"{model.model_id}: '{title}' cannot be checked: \"\n",
    "rationale": "AUD-154: a unit that does not parse, or an affine one, raises out of problems and nothing is reported"
+  },
+  {
+   "name": "DM15_a_digit_of_any_script_is_a_power",
+   "path": "scientific/dimensions.py",
+   "find": "_FACTOR = re.compile(r\"([A-Za-z]+|1)(?:\\^([+-]?[0-9]+))?\")\n",
+   "replace": "_FACTOR = re.compile(r\"([A-Za-z]+|1)(?:\\^([+-]?\\d+))?\")\n",
+   "rationale": "AUD-404: a unit is written in digits no other reader of it takes"
   }
  ]
 }

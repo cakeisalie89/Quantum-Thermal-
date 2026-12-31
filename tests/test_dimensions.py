@@ -70,7 +70,8 @@ def test_every_unit_a_model_declares_parses():
 
 
 @pytest.mark.parametrize("bad", ["furlongs", "kkg", "W/m K", "m^x", "",
-                                 "W//m", "degC^2", "degC m"])
+                                 "W//m", "degC^2", "degC m", "m^1/2",
+                                 "m^\u0662", "m^\uff12"])
 def test_what_is_not_defined_is_refused(bad):
     with pytest.raises(D.DimensionError):
         D.parse(bad)

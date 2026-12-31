@@ -981,8 +981,8 @@
   {
    "name": "VA218_heat_to_any_rounding",
    "path": "tools/verify_assurance.py",
-   "find": "              bound * max(scale, abs(outs[k][\"value\"])))\n",
-   "replace": "              bound * max(scale, abs(outs[k][\"value\"]))) or True\n",
+   "find": "              heat + bound * max(exchanged, abs(outs[k][\"value\"])))\n",
+   "replace": "              heat + bound * max(exchanged, abs(outs[k][\"value\"]))) or True\n",
    "rationale": "AUD-314. the heat is given to more digits than its sums keep"
   },
   {
@@ -1187,6 +1187,27 @@
    "find": "    print(_one_line(f\"assurance package: {text}\"), file=sys.stderr)\n",
    "replace": "    print(f\"assurance package: {text}\", file=sys.stderr)\n",
    "rationale": "AUD-349: a package whose file is so named says VERIFIED beside the refusal"
+  },
+  {
+   "name": "VA299_the_verifier_s_rounding_forgets_the_grid",
+   "path": "tools/verify_assurance.py",
+   "find": "                                    + p[\"n_cells\"] ** 2 * span)\n",
+   "replace": "                                    + 0.0 * span)\n",
+   "rationale": "AUD-397: the verifier holds the model to roundings that a fine grid exceeds"
+  },
+  {
+   "name": "VA300_a_temperature_forgets_no_rounding",
+   "path": "tools/verify_assurance.py",
+   "find": "                  for span in (lasts, fo))\n",
+   "replace": "                  for span in (fo, fo))\n",
+   "rationale": "AUD-397: the verifier lets a temperature be off by all the roundings of a long run"
+  },
+  {
+   "name": "VA301_the_heat_balance_forgets_its_rounding",
+   "path": "tools/verify_assurance.py",
+   "find": "    return each, held * over\n",
+   "replace": "    return each, held * each\n",
+   "rationale": "AUD-397: the verifier holds the heat balance of a long run to what one temperature remembers"
   }
  ]
 }

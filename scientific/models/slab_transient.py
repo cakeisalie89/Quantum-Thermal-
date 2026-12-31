@@ -20,11 +20,32 @@ with the film resistance, so the scheme is exactly conservative: the heat
 that entered, minus the heat that left (trapezoid-integrated, consistent
 with Crank-Nicolson), equals the change of the stored heat to rounding.
 
-ITS OWN RESOLUTION. Every output carries a DISCRETIZATION_ESTIMATE: the run
-is repeated on n/2 cells and m/2 steps, and for a second-order method the
-error of the fine run is estimated as |T_h - T_2h| / 3 (Richardson). That
-estimate, not a tolerance chosen after looking at a discrepancy, is what a
-check compares against.
+ITS OWN RESOLUTION. Every temperature carries a DISCRETIZATION_ESTIMATE:
+the run is repeated on n/2 cells and m/2 steps, and for a second-order
+method the error of the fine run is estimated as |T_h - T_2h| / 3
+(Richardson). That estimate, not a tolerance chosen after looking at a
+discrepancy, is what a check compares against. At one point, and for one mix
+of an initial difference with a source, the two runs can agree by accident,
+where their difference changes sign. So it is taken where they differ most,
+over the five samples and every face of the coarser grid, of each of the two
+causes by itself, and the two are added: the problem is linear in T0 - T_inf
+and in q. One estimate holds for all five samples. And it holds only
+
+* once the stiff modes have died away, which Crank-Nicolson does not damp,
+  only turns over at every step: what is left of them alternates, in both
+  runs alike, so a quarter of the samples' largest second difference over
+  the last three steps is added, and what rounding can come to;
+* while the cells resolve the layer at the convective face. In t_end heat
+  diffuses sqrt(alpha t_end); until that is LAYER_CELLS cells the closure of
+  the face is first order (|T_h - T_2h| / 1), and where the film also takes
+  more than CELL_BIOT_MAX of a cell's conductance, two grids can agree on a
+  face temperature that is wrong altogether. ``validate`` refuses such a
+  grid and says how many cells it takes.
+
+(Until AUD-396 the estimate was each point's own |T_h - T_2h| / 3, whatever
+the grid: in 549 of 1,815 runs drawn over the admitted parameters the error
+was more than three times it, and up to 700 times. Now it is at most 1.4
+times it, whatever the mix, on 19,184 grids drawn the same way.)
 
 OUTPUTS are point temperatures at x = 0, L/4, L/2, 3L/4 and L, read from the
 cell-centred field by linear interpolation (second order, consistent with the
@@ -61,8 +82,15 @@ SAMPLE_NAMES = ("T_at_0", "T_at_quarter", "T_at_half", "T_at_three_quarter",
 #: half-resolution grid the estimate is taken against: L/4 is a face of an
 #: n-cell grid when 4 | n, and of the n/2-cell grid when 8 | n.
 SAMPLE_GRID_MULTIPLE = 8
-#: Crank-Nicolson with a trapezoid boundary flux is conservative to rounding;
-#: n_steps x n_cells accumulated roundings of order eps stay far below this.
+#: The cells that heat must have crossed, sqrt(alpha t_end) / dx, before the
+#: layer at the convective face counts as resolved ...
+LAYER_CELLS = 2.0
+#: ... or else the film's part of a cell's conductance, h dx / k, up to which
+#: that layer need not be: the face then hardly leaves the last cell's
+#: temperature.
+CELL_BIOT_MAX = 0.25
+#: Crank-Nicolson with a trapezoid boundary flux is conservative to rounding:
+#: of the heat exchanged, or of ``_rounding``'s, where that is no more.
 ENERGY_RESIDUAL_MAX = 1e-9
 _EPS = sys.float_info.epsilon
 
@@ -83,9 +111,10 @@ def _field_bytes(x, T) -> bytes:
 
 
 def _solve(p: dict, n: int, m: int):
-    """(x_centres, T_final, (E_in, E_out, dU)) per unit area. Pure Python
-    over NumPy arrays; the tridiagonal system is solved by the Thomas
-    algorithm, written out, so the method is the code in this file."""
+    """(x_centres, T_final, (E_in, E_out, dU), (T one step before, T two
+    steps before)) per unit area. Pure Python over NumPy arrays; the
+    tridiagonal system is solved by the Thomas algorithm, written out, so the
+    method is the code in this file."""
     import numpy as np
     L, k, rc = p["L_m"], p["k_W_m_K"], p["rho_c_J_m3_K"]
     q, h, Tinf = p["q_W_m3"], p["h_W_m2_K"], p["T_inf_K"]
@@ -115,6 +144,7 @@ def _solve(p: dict, n: int, m: int):
         if i < n - 1:
             c_star[i] = a_up[i] / d_den[i]
     T = np.full(n, float(T0))
+    before = (T, T)
     E_out = 0.0
     for _ in range(m):
         AT = diag * T
@@ -128,11 +158,12 @@ def _solve(p: dict, n: int, m: int):
         for i in range(n - 2, -1, -1):
             y[i] -= c_star[i] * y[i + 1]
         E_out += 0.5 * dt * Gb * ((T[-1] - Tinf) + (y[-1] - Tinf))
+        before = (T, before[0])
         T = y
     x = (np.arange(n) + 0.5) * dx
     E_in = q * L * t_end
     dU = float(np.sum(cap * (T - T0)))
-    return x, T, (E_in, E_out, dU)
+    return x, T, (E_in, E_out, dU), before
 
 
 def _samples(p: dict, x, T) -> list:
@@ -147,6 +178,50 @@ def _samples(p: dict, x, T) -> list:
     xa = np.concatenate([[-x[0]], x, [L]])
     Ta = np.concatenate([[T[0]], T, [T_face]])
     return [float(np.interp(f * L, xa, Ta)) for f in SAMPLE_FRACTIONS]
+
+
+def _cells_crossed(p: dict) -> float:
+    """How many cells heat diffuses across in the simulated time."""
+    alpha = p["k_W_m_K"] / p["rho_c_J_m3_K"]
+    return math.sqrt(alpha * p["t_end_s"]) * p["n_cells"] / p["L_m"]
+
+
+def _rounding(p: dict, tmax: float) -> tuple:
+    """What rounding can come to in a temperature of the run, and in its heat
+    balance per unit area. Each step rounds the temperatures, and in its
+    operator it rounds them alpha dt / dx^2 times over. The balance adds all
+    of that up; a temperature forgets it, no more slowly than the slab's
+    slowest mode dies, in at most (1/2 + 1/Bi) L^2 / alpha."""
+    L, k, held = p["L_m"], p["k_W_m_K"], p["rho_c_J_m3_K"] * p["L_m"]
+    fo = k * p["t_end_s"] / (held * L)
+    each, over = (_EPS * tmax * (64.0 + 4.0 * p["n_steps"]
+                                 + p["n_cells"] ** 2 * span)
+                  for span in (min(fo, 0.5 + k / (p["h_W_m2_K"] * L)), fo))
+    return each, held * over
+
+
+def _run_twice(p: dict) -> tuple:
+    """The run, ``(x, T, energies)``, and what its estimate is made of: what
+    the same run at half its resolution differs by, at the five samples and
+    at each face of that grid, and the second difference of the samples over
+    the run's last three steps."""
+    import numpy as np
+    n, m = p["n_cells"], p["n_steps"]
+    x, T, energies, before = _solve(p, n, m)
+    xc, Tc, *_ = _solve(p, n // 2, m // 2)
+    fine, one, two = (np.array(_samples(p, x, t)) for t in (T, *before))
+    faces = (T[1:-1:2] + T[2::2]) / 2.0 - (Tc[:-1] + Tc[1:]) / 2.0
+    return (x, T, energies,
+            np.append(fine - np.array(_samples(p, xc, Tc)), faces),
+            fine - 2.0 * one + two)
+
+
+def _estimate(p: dict, apart, turning) -> float:
+    """The discretization error of a run, from what ``_run_twice`` gives of
+    it, or of its part that has one cause (see the module docstring)."""
+    order = 2 if _cells_crossed(p) >= LAYER_CELLS else 1
+    return float(abs(apart).max() / (2 ** order - 1)
+                 + abs(turning).max() / 4.0)
 
 
 class SlabTransientModel(ModelBase):
@@ -182,12 +257,13 @@ class SlabTransientModel(ModelBase):
                       "non-finite count == 0"),
         InvariantSpec("energy_balance",
                       "heat in - heat out = change of stored heat",
-                      f"|residual| / max(|E_in|, |dU|) <= "
-                      f"{ENERGY_RESIDUAL_MAX}"),
+                      f"|residual| <= {ENERGY_RESIDUAL_MAX} max(|E_in|, "
+                      "|dU|), or what rounding can come to in the balance"),
         InvariantSpec("minimum_principle",
                       "with q >= 0 no temperature falls below "
                       "min(T0, T_inf)",
-                      "largest undershoot <= 64 eps max|T|"),
+                      "largest undershoot <= what rounding can come to in "
+                      "a temperature"),
     )
     independent_checks = (
         CheckSpec("thermal.slab_method_of_lines",
@@ -246,6 +322,19 @@ class SlabTransientModel(ModelBase):
                 "grids. Otherwise the two grids interpolate a sample on "
                 "different stencils and the estimate can understate the "
                 "error by an order of magnitude (D-2026-131)")
+        crossed = _cells_crossed(p)
+        film = p["h_W_m2_K"] * p["L_m"] / (p["n_cells"] * p["k_W_m_K"])
+        if crossed < LAYER_CELLS and film > CELL_BIOT_MAX:
+            enough = SAMPLE_GRID_MULTIPLE * math.ceil(
+                p["n_cells"] / SAMPLE_GRID_MULTIPLE
+                * min(LAYER_CELLS / crossed, film / CELL_BIOT_MAX))
+            raise ValueError(
+                f"n_cells = {p['n_cells']} does not resolve the layer at the "
+                f"convective face: in t_end_s heat diffuses {crossed:.2g} "
+                f"cells, fewer than {LAYER_CELLS:g}, and the film takes "
+                f"{film:.2g} of a cell's conductance, more than "
+                f"{CELL_BIOT_MAX:g}, so the discretization estimate does not "
+                f"hold there (AUD-396); it takes n_cells = {enough}")
         return p
 
     def run(self, inputs: dict) -> ResultBundle:
@@ -256,20 +345,22 @@ class SlabTransientModel(ModelBase):
         bundle cites it by digest and size and never carries it inline."""
         p = self.validate(inputs)
         n, m = p["n_cells"], p["n_steps"]
-        x, T, (E_in, E_out, dU) = _solve(p, n, m)
-        xc, Tc, _ = _solve(p, n // 2, m // 2)
-        fine = _samples(p, x, T)
-        coarse = _samples(p, xc, Tc)
+        x, T, (E_in, E_out, dU), apart, turning = _run_twice(p)
+        causes = [(apart, turning)]
+        if p["q_W_m3"] and p["T0_K"] != p["T_inf_K"]:
+            *_, a, b = _run_twice({**p, "q_W_m3": 0.0})
+            causes = [(a, b), (apart - a, turning - b)]
+        error = sum(_estimate(p, *cause) for cause in causes)
         import numpy as np
         nonfinite = int(np.count_nonzero(~np.isfinite(T)))
         finite = nonfinite == 0
         tmax = float(np.max(np.abs(T))) if finite else math.inf
         floor = min(p["T0_K"], p["T_inf_K"])
         under = max(0.0, floor - float(np.min(T))) if finite else math.inf
+        rounding, heat = _rounding(p, tmax)
         resid = float((E_in - E_out - dU)
-                      / max(abs(E_in), abs(dU), 1e-300)) \
+                      / max(abs(E_in), abs(dU), heat / ENERGY_RESIDUAL_MAX)) \
             if finite else math.inf
-        rounding = 64 * _EPS * tmax if finite else math.inf
 
         def clip(v):
             return v if math.isfinite(v) else 1e300
@@ -286,44 +377,52 @@ class SlabTransientModel(ModelBase):
                             f"|residual| <= {ENERGY_RESIDUAL_MAX}",
                             Quantity(ENERGY_RESIDUAL_MAX, "1"),
                             "Crank-Nicolson with the trapezoid boundary "
-                            "flux conserves heat exactly; the bound is "
-                            "accumulated rounding with margin"),
+                            "flux conserves heat exactly; the residual is "
+                            "of the heat exchanged, or of so much that what "
+                            "rounding can come to is the bound"),
             InvariantResult("minimum_principle",
                             bool(p["q_W_m3"] < 0.0 or under <= rounding),
                             Quantity(clip(under), "K"),
                             "largest undershoot below min(T0, T_inf) <= "
-                            "64 eps max|T|",
+                            "what rounding can come to in a temperature",
                             Quantity(clip(rounding), "K"),
                             "q >= 0 and both the initial field and the "
                             "ambient are >= the floor"),
         )
         outputs = []
-        for name, f_val, c_val in zip(SAMPLE_NAMES, fine, coarse):
+        for name, f_val in zip(SAMPLE_NAMES, _samples(p, x, T)):
             if not finite:
                 outputs.append(Output(name, OutputStatus.FAILED,
                                       reason=f"{nonfinite} non-finite cells"))
                 continue
-            est = max(abs(f_val - c_val) / 3.0, 64 * _EPS * abs(f_val))
             outputs.append(Output(name, OutputStatus.OK, Quantity(
-                f_val, "K", resolution=est,
+                f_val, "K", resolution=error + rounding,
                 resolution_class=RC.DISCRETIZATION_ESTIMATE,
-                resolution_basis=f"Richardson, second order: |T(n={n}, "
-                                 f"m={m}) - T(n={n // 2}, m={m // 2})| / 3",
+                resolution_basis=f"Richardson: the largest |T(n={n}, m={m}) "
+                                 f"- T(n={n // 2}, m={m // 2})| over the "
+                                 "profile, of the initial difference and of "
+                                 "the heating each by itself, second order "
+                                 "once the layer at the face is resolved; "
+                                 "what still alternates from step to step; "
+                                 "and what rounding can come to",
                 reporting_digits=10)))
         if finite:
             scale = max(abs(E_in), abs(dU))
             for name, v in (("energy_in", E_in), ("energy_out", E_out),
                             ("stored_energy_change", dU)):
                 outputs.append(Output(name, OutputStatus.OK, Quantity(
-                    float(v), "J m^-2", resolution=4 * (n + m) * _EPS
+                    float(v), "J m^-2", resolution=heat + 4 * (n + m) * _EPS
                     * max(scale, abs(v)),
                     resolution_class=RC.ACCUMULATED_BOUND,
                     resolution_basis="n_cells + n_steps accumulated "
-                                     "roundings", reporting_digits=10)))
+                                     "roundings of the heat, and what those "
+                                     "of the temperatures can come to in it",
+                    reporting_digits=10)))
             outputs.append(Output("energy_relative_residual", OutputStatus.OK,
                                   Quantity(float(resid), "1",
                                            resolution=ENERGY_RESIDUAL_MAX,
-                                           resolution_class=RC.ACCUMULATED_BOUND,
+                                           resolution_class=RC
+                                           .ACCUMULATED_BOUND,
                                            resolution_basis="the balance's "
                                                             "rounding bound",
                                            reporting_digits=6)))

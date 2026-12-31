@@ -100,6 +100,13 @@
       "find": "        if path.stem in IO_LAYER:\n            continue",
       "replace": "        if True:\n            continue",
       "rationale": "the guard that forces reads through GovernedReader passes by examining nothing, which is the vacuous-success shape this repository already carries once"
+    },
+    {
+      "name": "V15_a_contract_of_any_length",
+      "path": "agent_substrate/netauth.py",
+      "find": "    if len(ops) > MAX_SERVICE_OPERATIONS:\n",
+      "replace": "    if False:\n",
+      "rationale": "a contract is registered that the second reader, which holds it to the bound, does not read"
     }
   ]
 }

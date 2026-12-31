@@ -19,7 +19,8 @@ carries its ``basis``:
   and measurement where nothing was measured.
 
 NOT_ESTABLISHED is listed and is never summed. A total says which
-contributions it excludes.
+contributions it excludes, and where nothing is established there is no
+total: no error stated is not an error of zero.
 
 PROPAGATION, TWICE. Parameter uncertainty is propagated two ways that share
 no step. The first is linearly, through central-difference sensitivity
@@ -206,6 +207,11 @@ class Budget:
     value: float
     contributions: list = field(default_factory=list)
 
+    def __post_init__(self):
+        if not math.isfinite(self.value):
+            raise BudgetRefused(f"{self.output}: {self.value!r} is no value "
+                                "to state an error of")
+
     def add(self, c: Contribution) -> None:
         if any(x.name == c.name for x in self.contributions):
             raise BudgetRefused(f"{c.name} is in the budget already")
@@ -230,7 +236,8 @@ class Budget:
                 if c.basis != NOT_ESTABLISHED and c.name not in replaced]
         excluded = [c.name for c in self.contributions
                     if c.basis == NOT_ESTABLISHED]
-        return {"half_width": sum(c.half_width for c in used),
+        return {"half_width": (sum(c.half_width for c in used) if used
+                               else None),
                 "combination": "linear sum of every established "
                                "contribution not replaced by a measurement",
                 "includes": [c.name for c in used],
@@ -239,19 +246,22 @@ class Budget:
 
     def to_record(self) -> dict:
         t = self.total()
+        half = t["half_width"]
+        stated = (f"{self.unit}, and no error of it is established"
+                  if half is None else
+                  f"+/- {half:.3g} {self.unit}: the parametric part at 95% "
+                  "under the declared input distributions, the numerical "
+                  "part as measured or estimated, each said which")
         return {"schema": SCHEMA, "model": self.model, "output": self.output,
                 "unit": self.unit, "value": self.value,
                 "contributions": [c.to_record() for c in self.contributions],
                 "total": t,
                 "statement": (
-                    f"{self.output} = {self.value:.6g} +/- "
-                    f"{t['half_width']:.3g} {self.unit}: the parametric "
-                    "part at 95% under the declared input distributions, "
-                    "the numerical part as measured or estimated, each said "
-                    "which; "
+                    f"{self.output} = {self.value:.6g} {stated}; "
                     + ("not established: " + ", ".join(
                         t["excludes_not_established"])
                        if t["excludes_not_established"] else
+                       "no contribution is listed" if half is None else
                        "nothing left out")),
                 "authority": "NON_AUTHORITATIVE"}
 

@@ -86,15 +86,15 @@
   {
    "name": "EQ5_invariants_ignored",
    "path": "scientific/equivalence.py",
-   "find": "                      + [x[\"status\"] for x in inv])\n",
-   "replace": "                      + [])\n",
+   "find": "    status = _combine(compared + [x[\"status\"] for x in inv])\n",
+   "replace": "    status = _combine(compared)\n",
    "rationale": "an invariant failing on one side does not affect the status"
   },
   {
    "name": "EQ6_no_invariants_equivalent",
    "path": "scientific/equivalence.py",
-   "find": "    if not ids and status == EQUIVALENT:\n",
-   "replace": "    if False:\n",
+   "find": "    if status == EQUIVALENT and not (compared and inv):\n",
+   "replace": "    if status == EQUIVALENT and not compared:\n",
    "rationale": "two results with no invariant evaluated are called equivalent"
   },
   {
@@ -145,6 +145,48 @@
    "find": "        if o.quantity is None:\n",
    "replace": "        if False:\n",
    "rationale": "an output that says FAILED is asked for its value, and nothing names the output or why it failed"
+  },
+  {
+   "name": "EQ11_a_pair_of_which_nothing_was_compared_is_equivalent",
+   "path": "scientific/equivalence.py",
+   "find": "    if status == EQUIVALENT and not (compared and inv):\n",
+   "replace": "    if status == EQUIVALENT and not inv:\n",
+   "rationale": "AUD-400: every output is excluded, the invariants hold, and any two results are the same one"
+  },
+  {
+   "name": "EQ12_what_neither_side_has_is_not_named",
+   "path": "scientific/equivalence.py",
+   "find": "    for name in sorted(names_a | names_b | set(rules)):\n",
+   "replace": "    for name in sorted(names_a | names_b):\n",
+   "rationale": "AUD-400: an output the contract classifies is in neither bundle and the report says nothing of it"
+  },
+  {
+   "name": "EQ13_a_contract_handed_over_is_not_asked",
+   "path": "scientific/equivalence.py",
+   "find": "    doc = (check_contracts(contracts) if contracts is not None\n",
+   "replace": "    doc = (contracts if contracts is not None\n",
+   "rationale": "AUD-400: a rule nobody defined is compared at the declared resolution"
+  },
+  {
+   "name": "EQ14_no_invariant_evaluated_is_a_stable_decision",
+   "path": "scientific/equivalence.py",
+   "find": "    decision = (NOT_ESTABLISHED if not inv else DECISION_STABLE if all(\n",
+   "replace": "    decision = (DECISION_STABLE if all(\n",
+   "rationale": "AUD-400: a pair that evaluated no invariant decided nothing, and is called stable"
+  },
+  {
+   "name": "RK9_nought_over_nought_is_no_correlation",
+   "path": "scientific/ranking.py",
+   "find": "    tau = (conc - dis) / denom if denom else None\n",
+   "replace": "    tau = (conc - dis) / denom if denom else 0.0\n",
+   "rationale": "AUD-402: a ranking that orders no pair is reported as unrelated to the other"
+  },
+  {
+   "name": "RK10_no_slot_is_left_open",
+   "path": "scientific/ranking.py",
+   "find": "    return Selection(k, tuple(selected), (), k - len(selected), RESOLVED)\n",
+   "replace": "    return Selection(k, tuple(selected), (), 0, RESOLVED)\n",
+   "rationale": "AUD-402: the five highest of three values leave no slot open"
   }
  ]
 }

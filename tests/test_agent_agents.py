@@ -145,6 +145,22 @@ def test_separation_is_checked_in_both_directions(dir_):
                                 already=already).allowed
 
 
+@pytest.mark.parametrize("taken", list(AgentRole))
+@pytest.mark.parametrize("taking", list(AgentRole))
+def test_one_agent_takes_two_roles_that_are_not_kept_apart(dir_, taken,
+                                                           taking):
+    """Whoever proposes may also execute, and whoever verifies may review:
+    only the pairs named in INCOMPATIBLE are kept apart, either way round."""
+    for iid, role in (("before", taken), ("now", taking)):
+        dir_.register(identity(
+            agent_id="one", instance_id=iid, roles={role},
+            kind=PrincipalKind.AGENT), by="system")
+    said = check_separation(dir_, instance_id="now", taking=taking,
+                            already={taken: "before"})
+    apart = {taken, taking} in [set(pair) for pair in INCOMPATIBLE]
+    assert said.allowed is not apart, said
+
+
 def test_an_unregistered_prior_holder_fails_closed(dir_):
     """Cannot be shown to be a different party, so it is treated as the
     same."""
@@ -1290,6 +1306,25 @@ def test_an_unrelated_agent_cannot_retire_another_agent(tmp_path):
     d = AgentDirectory(log).load()
     with pytest.raises(IdentityError, match="may not retire"):
         d.retire("bot", by="signer", reason="not mine to say")
+
+
+@pytest.mark.parametrize("by, may", [
+    ("signer", False), ("person", True), ("bot", True), ("system", True)])
+def test_who_may_retire_an_agent_is_said_alike_by_both_readers(tmp_path, by,
+                                                               may):
+    """Written past the directory: by another agent, by a person, by the
+    agent itself and by whoever admitted it."""
+    log, _ = _escalation_world(tmp_path)
+    log.append(actor=by, action=ACT_AGENT_RETIRE, target="bot",
+               payload={"instance_id": "bot", "reason": "gone"})
+    noted = rc.reconstruct_subsystems(log).anomalies
+    if may:
+        AgentDirectory(log).load()
+        assert noted == []
+        return
+    with pytest.raises(IdentityError, match="may not retire"):
+        AgentDirectory(log).load()
+    assert len(noted) == 1 and "retired by whoever admitted it" in noted[0]
 
 
 def test_the_registrar_may_retire_what_it_admitted(tmp_path):

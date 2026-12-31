@@ -456,20 +456,30 @@ def prompt_problems(prompt: bytes, manifest) -> list:
             "schema", "manifest_digest", "response_schema", "items"}:
         return ["the prompt is not an inference prompt"]
     out = []
-    if canonical_bytes(doc) != prompt:
+    try:
+        canonical = canonical_bytes(doc)
+    except ValueError:                 # NaN has none, and is no error here
+        canonical = None
+    if canonical != prompt:
         out.append("the prompt is not in canonical form")
     if doc["schema"] != PROMPT_SCHEMA:
         out.append(f"prompt schema {doc['schema']!r}")
     if doc["manifest_digest"] != manifest.digest():
         out.append("the prompt names another manifest")
+    # What the manifest does not record is not shown either. Text that stood
+    # here, or under another key of an item, went to the model beside the
+    # context that the record says it saw (AUD-416).
+    if doc["response_schema"] != RESPONSE_SCHEMA:
+        out.append(f"response schema {doc['response_schema']!r:.80}")
     items = doc["items"] if isinstance(doc["items"], list) else []
     if len(items) != len(manifest.items):
         out.append(f"the prompt shows {len(items)} items and the manifest "
                    f"records {len(manifest.items)}")
     for shown, rec in zip(items, manifest.items):
-        if not isinstance(shown, dict) or not isinstance(shown.get("text"),
-                                                         str):
-            out.append("a prompt item without text")
+        if not isinstance(shown, dict) or set(shown) != {
+                "item_id", "tier", "text"} or \
+                not isinstance(shown["text"], str):
+            out.append("a prompt item that is not an id, a tier and a text")
             continue
         if shown.get("item_id") != rec.item_id or \
                 shown.get("tier") != rec.tier.value:
@@ -1192,11 +1202,14 @@ class InferenceGateway(DecidedWriter):
         return None
 
     def attempts_under(self, prefix: str) -> int:
-        """Granted attempts of every request whose idempotency key starts
-        with ``prefix``: what an objective has spent in model calls."""
+        """Attempts that were sent, or may be yet, of every request whose
+        idempotency key starts with ``prefix``: what an objective has spent
+        in model calls. One that was granted, and settled without having
+        been sent, is no call (AUD-415)."""
         self._fold_new()
-        return sum(1 for (_a, req) in self._attempts.values()
-                   if req.idempotency_key.startswith(prefix))
+        return sum(1 for (a, req) in self._attempts.values()
+                   if req.idempotency_key.startswith(prefix)
+                   and (a.dispatch_seq is not None or a.result is None))
 
     def outcome(self, request_id: str) -> Outcome | None:
         """The OK answer to a request, if it has one."""

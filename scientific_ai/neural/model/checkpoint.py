@@ -119,8 +119,13 @@ def decode(raw: bytes) -> tuple:
     try:
         header = json.loads(raw[8:8 + n].decode("utf-8"),
                             object_pairs_hook=no_dupes)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise CheckpointError(f"header is not JSON: {exc}") from exc
+    except CheckpointError:
+        raise
+    except (ValueError, RecursionError) as exc:
+        # nested deeper than the parser goes, and an integer of more digits
+        # than Python reads, are neither of them a JSONDecodeError
+        raise CheckpointError("header is not JSON: "
+                              f"{type(exc).__name__}: {exc}") from exc
     if not isinstance(header, dict):
         raise CheckpointError("header is not an object")
     meta = header.pop("__metadata__", {})
@@ -135,7 +140,7 @@ def decode(raw: bytes) -> tuple:
         if not isinstance(ent, dict) or set(ent) != {"dtype", "shape",
                                                      "data_offsets"}:
             raise CheckpointError(f"{name}: malformed entry")
-        if ent["dtype"] not in DTYPES:
+        if not isinstance(ent["dtype"], str) or ent["dtype"] not in DTYPES:
             raise CheckpointError(f"{name}: dtype {ent['dtype']!r}")
         shape, offs = ent["shape"], ent["data_offsets"]
         if not isinstance(shape, list) or not all(

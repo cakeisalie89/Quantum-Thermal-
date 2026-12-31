@@ -7,8 +7,8 @@ The checks:
 - every contribution says what it rests on, and what nothing establishes is
   named and never summed;
 - the model's discretization estimate is held to a measurement against the
-  closed-form series, and the record keeps the verdict, here that the
-  estimate falls short by a few parts in 1e5;
+  closed-form series, and the record keeps the verdict, here that it covers
+  the error (AUD-396; the estimate of before fell short by 3 parts in 1e5);
 - two propagations that share no step are compared at the Monte Carlo
   standard error.
 
@@ -91,11 +91,15 @@ def test_the_measurement_replaces_the_estimate_and_holds_it_to_account(
                         abs(derived["budget"]["value"] - reference),
                         rel_tol=1e-9)
     # The record says what was found, not what was hoped. Richardson's
-    # estimate is an estimate: here it falls short of the measured error by
-    # a few parts in 1e5, and the verdict says so.
+    # estimate is an estimate: it is of the whole profile, where the two runs
+    # differ most, and at the mid-plane the error is three quarters of it.
     assert cov["verdict"] == U.estimate_bounds(cov["estimate"],
                                                cov["measured"])["verdict"]
-    assert abs(cov["ratio"] - 1.0) < 1e-3
+    assert cov["verdict"] == "ESTIMATE_COVERS_MEASURED"
+    assert 0.75 < cov["ratio"] < 0.78
+    own = next(c for c in derived["budget"]["contributions"]
+               if c["name"] == "series_reference")
+    assert own["half_width"] == 0.0 and "leaves out: 2e-12 K" in own["method"]
 
 
 def test_a_reference_that_disagrees_leaves_the_estimate_uncovered(derived):
@@ -149,6 +153,8 @@ def test_a_contribution_that_does_not_say_what_it_is_is_refused(kwargs,
 
 def test_a_measurement_replaces_only_an_estimate_in_the_budget():
     b = U.Budget(model="m", output="y", unit="K", value=1.0)
+    with pytest.raises(U.BudgetRefused, match="no value"):
+        U.Budget(model="m", output="y", unit="K", value=float("nan"))
     b.add(U.Contribution("p", "PARAMETRIC", U.ASSUMED, 0.5, "declared"))
     with pytest.raises(U.BudgetRefused, match="no estimate"):
         b.add(U.Contribution("d", "NUMERICAL", U.MEASURED, 0.1, "ref",
@@ -168,3 +174,22 @@ def test_the_check_refuses_a_tampered_record(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(Q, "ROOT", tmp_path)
     assert Q.main(["--check"]) == 1
     assert ".budget.total.half_width" in capsys.readouterr().out
+
+
+def test_a_budget_of_nothing_states_no_error():
+    """AUD-401. With nothing in it, or nothing established, the budget said
+    "y = 300 +/- 0 K", and of the empty one that nothing was left out."""
+    b = U.Budget(model="m", output="y", unit="K", value=300.0)
+    assert b.total()["half_width"] is None
+    assert b.to_record()["statement"] == (
+        "y = 300 K, and no error of it is established; no contribution is "
+        "listed")
+    b.add(U.Contribution("model form", "MODEL_FORM", U.NOT_ESTABLISHED, None,
+                         "no observations"))
+    assert b.total()["half_width"] is None
+    assert b.to_record()["statement"] == (
+        "y = 300 K, and no error of it is established; not established: "
+        "model form")
+    b.add(U.Contribution("rounding", "NUMERICAL", U.ESTIMATED, 0.0, "none"))
+    assert b.total()["half_width"] == 0.0, "a zero somebody states is one"
+    assert "+/- 0 K" in b.to_record()["statement"]

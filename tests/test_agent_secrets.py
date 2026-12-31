@@ -641,6 +641,17 @@ def test_a_secret_is_not_paired_with_another_holders_egress(term):
         check_egress_composition(g, other)
 
 
+def test_a_secret_is_not_paired_with_a_destination_that_names_no_host():
+    from agent_substrate.netauth import NetworkDecision
+    g = _grant(purposes=(ANY_PURPOSE,))
+    mine = _net_decision("api.example.com")
+    for target in ({}, {"host": ""}, {"host": None}):
+        nowhere = NetworkDecision(True, "ok", request={**mine.request,
+                                                       "target": target})
+        with pytest.raises(SecretDenied, match="names no host"):
+            check_egress_composition(g, nowhere)
+
+
 def test_egress_purpose_normalises_the_host():
     assert egress_purpose("API.Example.COM.") == "egress:api.example.com"
     with pytest.raises(SecretError):

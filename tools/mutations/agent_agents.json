@@ -565,6 +565,20 @@
       "find": "            elif ident.agent_id != agent_id:",
       "replace": "            elif False:",
       "rationale": "AUD-270. any instance is given the messages of an agent it is no run of"
+    },
+    {
+      "name": "A82_the_second_reader_lets_any_agent_retire_another",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if cur.get(\"registered_by\") != by and not live_human:\n",
+      "replace": "        if False:\n",
+      "rationale": "an agent that neither admitted another nor is a person sends it away, and nothing is noted"
+    },
+    {
+      "name": "A83_a_role_is_kept_apart_from_every_other",
+      "path": "agent_substrate/agents.py",
+      "find": "            if taking is not second:\n                continue\n",
+      "replace": "            if False:\n                continue\n",
+      "rationale": "whoever proposed is told that it may not execute, for the pair that it is asked about is any pair"
     }
   ]
 }

@@ -36,9 +36,11 @@ for p in (str(ROOT), str(ROOT / "tests"), str(ROOT / "tools")):
 
 import identity_inventory as II  # noqa: E402
 import test_agent_compensation as C  # noqa: E402
+import test_inference_gateway as G  # noqa: E402
 import test_research_ledger as RL  # noqa: E402
 import test_role_authority as RA  # noqa: E402
 from agent_substrate import actions, reconstruct as rc  # noqa: E402
+from agent_substrate import inference as I  # noqa: E402
 from agent_substrate import roles as R  # noqa: E402
 from agent_substrate.agents import (  # noqa: E402
     BOOTSTRAP, AgentDirectory, AgentRole, PrincipalKind, identity,
@@ -190,10 +192,26 @@ def _questions(log):
         rationale="what it read then stays what it read")
 
 
+def _spending(log):
+    """Reservations granted and refused, a call that failed, one answered,
+    one whose gateway died, and the budget withdrawn."""
+    w = G.World(log.path.parent, lambda req, prompt, n: (
+        I.ProviderReply("ERROR") if n == 1 else G.ok()),
+        max_calls_per_window=2)
+    w.infer(w.request("a"))
+    with pytest.raises(I.InferenceRefused, match="RATE_LIMITED"):
+        w.infer(w.request("b"))
+    w.clock.t += 120
+    w.gw._dispatch(w.gw._reserve(w.request("c"), w.prompt))
+    w.clock.t += 120
+    w.gateway().recover()
+    w.gw.withdraw_budget("b1", actor="owner", reason="the work is done")
+
+
 SMALL = {"directory": _directory, "grants": _grants, "egress": _egress,
          "secrets": _secrets, "queue": _queue, "records": _records,
          "notes": _notes, "delegations": _delegations,
-         "questions": _questions}
+         "questions": _questions, "spending": _spending}
 
 
 def _undone(path):
@@ -328,6 +346,10 @@ ACTING = {
     "capability": lambda p: CapabilityLedger(EventLog(p)).load(),
     "governed_tasks": _tasks,
     "idempotency": lambda p: IdempotencyLedger(EventLog(p)).load(),
+    "inference": lambda p: I.InferenceGateway(
+        EventLog(p), transcripts=EvidenceStore(p.parent / "transcripts"),
+        policies=PolicyStore(EventLog(p)).load(),
+        provider=I.FixtureProvider(G.PROVIDER, None)).load(),
     "memory": lambda p: MemoryStore(EventLog(p)).load(),
     "netauth": lambda p: NetworkAuthority(EventLog(p)).load(),
     "policy": lambda p: PolicyStore(EventLog(p)).load(),
@@ -407,10 +429,11 @@ def _changed(payload, who):
 
 
 #: The histories asked, and whose records in each: the undone run's are the
-#: task projection's, the rest of its actions being in the small ones, and
-#: the research ledger's change nobody's authority.
+#: task projection's, the rest of its actions being in the small ones, as
+#: are the inference gateway's of its own, and the research ledger's change
+#: nobody's authority.
 ASKED = {**{n: None for n in SMALL if n != "questions"},
-         "undone": "governed_tasks"}
+         "undone": "governed_tasks", "spending": "inference"}
 
 
 def _sealed(payload: dict) -> dict:
@@ -419,10 +442,20 @@ def _sealed(payload: dict) -> dict:
     new = dict(payload)
     for body, seal in (("document", "policy_digest"),
                        ("service", "service_digest"),
+                       ("budget", "budget_digest"),
+                       ("request", "request_id"),
                        ("grant", "grant_digest")):
         if seal in new and isinstance(new.get(body), dict):
             new[seal] = digest(new[body])
     return new
+
+
+def _kind(e: dict) -> tuple:
+    """What a record of its action it is: those that take something back,
+    and of what an answer was asked, granted or not and how it ended."""
+    p = e["payload"]
+    return (e["action"], "revoke" in p, "withdraw" in p, p.get("granted"),
+            p.get("outcome") if e["action"] == I.ACT_RESULT else None)
 
 
 @pytest.fixture(scope="module")
@@ -442,7 +475,7 @@ def compared(histories, tmp_path_factory):
         for i, e in enumerate(events):
             if (e["action"], "") not in TOLERATED and \
                     ASKED.get(name) in (None, actions.owner(e["action"])):
-                first.setdefault((e["action"], "revoke" in e["payload"]), i)
+                first.setdefault(_kind(e), i)
         out = done[name] = []
 
         def ask(action, field, before, actor, payload, e):
@@ -464,8 +497,8 @@ def compared(histories, tmp_path_factory):
                 raised = f"{type(exc).__name__}: {exc}"
             return action, field, raised, _second(at, seq, roles)
 
-        for (action, _), i in first.items():
-            e = events[i]
+        for i in first.values():
+            e, action = events[i], events[i]["action"]
             who = next((x["actor"] for x in events
                         if x["actor"] != e["actor"]), "zzz-somebody")
             honest = ask(action, "", lines[:i + 1], None, None, e)

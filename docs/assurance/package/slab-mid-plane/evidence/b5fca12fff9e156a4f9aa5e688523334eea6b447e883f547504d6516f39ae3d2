@@ -5,32 +5,32 @@
    "bundle_held": true,
    "freshness": "HISTORICAL",
    "observation_id": "obs-slab-q-2",
-   "record_id": "result-task-b821d96af778",
+   "record_id": "result-task-512c25ea9ac9",
    "record_state": "VERIFIED",
-   "result_bundle": "e18c13a2b2b4c770c6bcd565397e8495e1a2244775a007dc7c94557edce4937a",
+   "result_bundle": "260f07f4d3cf53985d02485f6d95f4a7fe0d15d2831c5a74d135dd8e1becc6b8",
    "values": {
     "T_at_0": {
-     "resolution": 0.00011546868443510641,
+     "resolution": 0.00014599731271766262,
      "unit": "K",
      "value": 331.5453069983014
     },
     "T_at_L": {
-     "resolution": 0.00014791820406819472,
+     "resolution": 0.00016686456654364226,
      "unit": "K",
      "value": 329.29416109740384
     },
     "T_at_half": {
-     "resolution": 0.00012375327291662207,
+     "resolution": 0.0001500391357630871,
      "unit": "K",
      "value": 331.01829807256496
     },
     "T_at_quarter": {
-     "resolution": 0.00011755035813246071,
+     "resolution": 0.00014599731271766262,
      "unit": "K",
      "value": 331.41580187355214
     },
     "T_at_three_quarter": {
-     "resolution": 0.0001339490075100406,
+     "resolution": 0.00015714081565161708,
      "unit": "K",
      "value": 330.3259184704682
     }
@@ -40,14 +40,14 @@
  "decision": {
   "action": "research.status",
   "actor": "research-controller",
-  "hash": "7f7ea5df465ce4ea0959443a7c97f2a9426a5cbca81cc0a0c2ba4c966fccbb4f",
+  "hash": "8701b7ac243f5953a7d8dfceaf418e70edef44bb47d641305a670d11e97daa10",
   "kind": "research",
   "outcome": "SUPPORTED",
   "seq": 77,
   "subject": "h1"
  },
  "head": {
-  "hash": "0fc63222a432bc78819186bdb711b45f08dab5449f5fe33f7302c81d6864088f",
+  "hash": "b46238591baab1cf6f0e70f044d4cea3bacca1e3e8611d0b8673dd05fe5d187f",
   "seq": 76
  },
  "hypothesis": {

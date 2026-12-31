@@ -226,8 +226,8 @@
     {
       "name": "VR7_reading_a_record_drops_the_agreement",
       "path": "scientific/verification.py",
-      "find": "                      \"agreement\": tuple(\n                          (name, Quantity.from_record(q))\n                          for name, q in agreement)})\n",
-      "replace": "                      \"agreement\": ()})\n",
+      "find": "                              (name, Quantity.from_record(q))\n                              for name, q in agreement)})\n",
+      "replace": "                              (name, Quantity.from_record(q))\n                              for name, q in [])})\n",
       "rationale": "AUD-025: a report read back loses its agreement"
     },
     {
@@ -243,6 +243,41 @@
       "find": "        if not isinstance(agreement, list) or not all(\n                isinstance(a, list) and len(a) == 2 for a in agreement):\n",
       "replace": "        if False:\n",
       "rationale": "AUD-025: an agreement that is no list of pairs is read as some agreement, or fails as something other than a VerificationError"
+    },
+    {
+      "name": "VR10_a_pass_over_its_threshold",
+      "path": "scientific/verification.py",
+      "find": "            if self.status is Status.PASS and self.threshold is not None \\\n                    and not self.measured.value <= self.threshold.value:\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-403: a report passes that measured nine where it allows one"
+    },
+    {
+      "name": "VR11_a_string_is_a_list_of_its_letters",
+      "path": "scientific/verification.py",
+      "find": "    if not isinstance(given, (tuple, list)) or not all(\n",
+      "replace": "    if not all(\n",
+      "rationale": "AUD-403: the word none is four stated limitations"
+    },
+    {
+      "name": "VR12_an_empty_statement_is_one",
+      "path": "scientific/verification.py",
+      "find": "            isinstance(x, str) and x.strip() for x in given):\n",
+      "replace": "            isinstance(x, str) for x in given):\n",
+      "rationale": "AUD-403: a limitation of no words is stated"
+    },
+    {
+      "name": "VR13_a_threshold_of_nothing_is_none_stated",
+      "path": "scientific/verification.py",
+      "find": "                          \"threshold\": (None if t is None else\n",
+      "replace": "                          \"threshold\": (None if not t else\n",
+      "rationale": "AUD-403: a threshold of 0 or {} in a record is read as none, and nothing is held to it"
+    },
+    {
+      "name": "VR14_another_shape_raises_what_it_meets_first",
+      "path": "scientific/verification.py",
+      "find": "        except (TypeError, ValueError, AttributeError, KeyError) as exc:\n",
+      "replace": "        except KeyError as exc:\n",
+      "rationale": "AUD-403: a record of another shape is not refused as one"
     }
   ]
 }

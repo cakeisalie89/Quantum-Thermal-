@@ -242,6 +242,20 @@
       "find": "        size = len(entry[\"text\"].encode(\"utf-8\"))\n    except",
       "replace": "        size = len(entry[\"text\"].encode(\"utf-8\", \"surrogatepass\"))\n    except",
       "rationale": "AUD-350: the second reader holds an entry that the store refuses"
+    },
+    {
+      "name": "MT35_the_readers_need_not_agree_on_the_author",
+      "path": "agent_substrate/memory_trust.py",
+      "find": "        elif (second.get(\"author\"), second.get(\"status\")) != (\n                primary.author, status):",
+      "replace": "        elif second.get(\"status\") != status:",
+      "rationale": "AUD-410. an entry that each reader gives another author is consistently reconstructed"
+    },
+    {
+      "name": "MT36_the_readers_need_not_agree_on_the_status",
+      "path": "agent_substrate/memory_trust.py",
+      "find": "        elif (second.get(\"author\"), second.get(\"status\")) != (\n                primary.author, status):",
+      "replace": "        elif second.get(\"author\") != primary.author:",
+      "rationale": "AUD-410. an entry that one reader holds retracted is consistently reconstructed"
     }
   ]
 }

@@ -39,6 +39,55 @@
    "find": "        if not (_sci_number(v.get(\"value\")) and _sci_number(r)) or r < 0:\n",
    "replace": "        if not (_sci_number(v.get(\"value\")) and _sci_number(r)):\n",
    "rationale": "the second reader agrees with a verdict an earlier build computed on an interval turned inside out, and reports nothing"
+  },
+  {
+   "name": "NB6_the_second_reader_supports_a_claim_met_at_its_edge",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if hi < t else \"REFUTED\" if lo >= t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if hi <= t else \"REFUTED\" if lo >= t\n",
+   "rationale": "a value that may be the bound itself is said to lie below it, and the ledger's verdict is called forged"
+  },
+  {
+   "name": "NB7_the_second_reader_refutes_a_claim_an_end_still_meets",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if hi <= t else \"REFUTED\" if lo > t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if hi <= t else \"REFUTED\" if lo >= t\n",
+   "rationale": "a value that may be the bound itself is said to lie above it, and the ledger's verdict is called forged"
+  },
+  {
+   "name": "NB8_the_second_reader_leaves_a_refuted_claim_open",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if lo > t else \"REFUTED\" if hi <= t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if lo > t else \"REFUTED\" if hi < t\n",
+   "rationale": "nothing of the interval lies above the bound and the claim that it does is left undecided"
+  },
+  {
+   "name": "NB9_the_second_reader_leaves_a_supported_claim_open",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if lo >= t else \"REFUTED\" if hi < t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if lo > t else \"REFUTED\" if hi < t\n",
+   "rationale": "the whole interval meets the claim and it is left undecided"
+  },
+  {
+   "name": "NB10_the_second_reader_counts_another_model_s_result",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if o.get(\"model_id\") != pred.get(\"model_id\"):\n            continue\n        v = ",
+   "replace": "        v = ",
+   "rationale": "a prediction about one model is decided on what another gave"
+  },
+  {
+   "name": "NB11_the_second_reader_compares_across_units",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if v.get(\"unit\") != pred.get(\"unit\"):\n            return \"INCONCLUSIVE\"\n        found.append(v)\n",
+   "replace": "        found.append(v)\n",
+   "rationale": "300 mK are held against 303 K and the prediction is supported"
+  },
+  {
+   "name": "NB12_the_second_reader_takes_the_first_of_two_that_disagree",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return seen.pop() if len(seen) == 1 else \"INCONCLUSIVE\"\n",
+   "replace": "    return min(seen)\n",
+   "rationale": "of two observations that say the opposite one is believed"
   }
  ]
 }

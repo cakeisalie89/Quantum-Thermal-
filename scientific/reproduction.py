@@ -47,7 +47,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from .identity import digest
+from .identity import digest, is_digest
 
 SCHEMA = "byte-reproduction-witness/1"
 
@@ -119,6 +119,12 @@ def backend_identity(record: dict | None) -> dict | None:
         return None
     if cpu.get("source") != "cpuinfo" or runtime.get("numpy") is None:
         return None
+    identity = _parts(record, runtime, cpu)
+    # a part the record does not have is a part nobody looked at
+    return None if any(v is None for v in identity.values()) else identity
+
+
+def _parts(record: dict, runtime: dict, cpu: dict) -> dict:
     core = cpu.get("core") or {}
     return {
         "python": record.get("python"),
@@ -156,6 +162,10 @@ def unresolved_parts(record: dict | None) -> list:
             parts.append(f"native {d}: {n.get('status')}")
     if (record.get("cpu") or {}).get("source") != "cpuinfo":
         parts.append("the CPU's features could not be read")
+    if not parts and record.get("backend_status") == RESOLVED and \
+            isinstance(runtime, dict):
+        parts = [f"the record has no {k}" for k, v in _parts(
+            record, runtime, record.get("cpu") or {}).items() if v is None]
     return parts or [f"backend_status {record.get('backend_status')!r}"]
 
 
@@ -195,6 +205,8 @@ def build_profile(*, declared, exempt, corpus: dict, closure: dict,
     if not closure or any(v is None for v in closure.values()):
         raise ValueError("an empty or unreadable generator closure binds "
                          "nothing")
+    if not lock or any(v is None for v in lock.values()):
+        raise ValueError("an empty or unreadable lock binds nothing")
     return {
         "schema": SCHEMA, "what_this_is": WHAT_THIS_IS,
         "does_not_mean": DOES_NOT_MEAN,
@@ -266,6 +278,12 @@ def validate_profile(doc) -> list:
         if manifest_digest(env["lock"]) != env["digest"]:
             problems.append("the environment digest does not match its "
                             "lock")
+        for what, held in (("corpus", files), ("generator", closure),
+                           ("environment", env["lock"])):
+            unread = sorted(n for n, v in held.items() if not is_digest(v))
+            if unread or not held:
+                problems.append(f"the {what} binds no bytes of "
+                                f"{unread or 'any file'}")
         witnesses = doc.get("witnesses")
         if not isinstance(witnesses, list) or not witnesses:
             problems.append("no witness")
@@ -340,6 +358,9 @@ def decide(policy: str, *, byte_identical: bool, files_compared: int,
     if policy not in POLICIES:
         raise ValueError(f"unknown policy {policy!r}")
     drift = sorted(drift)
+    if byte_identical and drift:
+        raise ValueError(f"byte-identical, and {drift[:8]} differ: the "
+                         "comparison contradicts itself")
     v = {"policy": policy, "files_byte_compared": files_compared,
          "files_differing": len(drift), "drift": drift, "reasons": [],
          "CROSS_ENV_STATUS": NOT_CHECKED,

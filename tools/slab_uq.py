@@ -18,9 +18,11 @@ established (scientific.uncertainty):
   series (scientific.checks.slab_series), which shares no code with the
   solver. It replaces the estimate in the total, and the estimate is held
   to it;
-- the series reference's own error, ESTIMATED: from its terms and its
-  quadrature, said to be beneath the discretization and not bounded here;
-- rounding, ESTIMATED: the model's own bound, 64 eps max|T|;
+- the series reference's own error, ESTIMATED: the bound the series states
+  on it is beneath the discretization, whose measurement includes it, so it
+  is counted as nothing;
+- rounding, ESTIMATED: 64 eps |T|, that of the value; what the solver's
+  roundings can come to is in its estimate, and so in what is measured;
 - parameters, ASSUMED: declared normal spreads on every physical input,
   propagated linearly and by Monte Carlo and compared;
 - model form and measurement, NOT_ESTABLISHED: no temperature of any real
@@ -43,7 +45,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scientific import uncertainty as U  # noqa: E402
-from scientific.checks.slab_series import series_temperature  # noqa: E402
+from scientific.checks.slab_series import series  # noqa: E402
 from scientific.models import slab_transient as ST  # noqa: E402
 
 RESULTS = ROOT / "docs" / "assurance" / "slab_uq.json"
@@ -67,7 +69,7 @@ def _half(p: dict) -> float:
     """T_at_half from the model's own solver at the run's resolution: what
     the model publishes, without the half-resolution run and the run
     identity a parameter sweep need not repeat."""
-    x, T, _ = ST._solve(p, p["n_cells"], p["n_steps"])
+    x, T, *_ = ST._solve(p, p["n_cells"], p["n_steps"])
     return ST._samples(p, x, T)[ST.SAMPLE_NAMES.index(OUTPUT)]
 
 
@@ -84,7 +86,7 @@ def derive(*, samples: int = SAMPLES, seed: int = SEED) -> dict:
     if out is None or out.resolution is None:
         raise SystemExit(f"{OUTPUT} has no value with a resolution at the "
                          "documented point; there is nothing to budget")
-    reference = series_temperature(POINT, [0.5 * POINT["L_m"]])[0]
+    reference, own = series(POINT, [0.5 * POINT["L_m"]])[0]
     measured = abs(out.value - reference)
     inputs = {k: U.Distribution(v, "declared: an illustrative one-sigma "
                                    "spread, not measured")
@@ -109,15 +111,16 @@ def derive(*, samples: int = SAMPLES, seed: int = SEED) -> dict:
         supersedes="discretization"))
     b.add(U.Contribution(
         "series_reference", "NUMERICAL", U.ESTIMATED, 0.0,
-        "terms summed until the next decay factor underflows; the initial "
-        "condition projected by 64-point Gauss-Legendre quadrature",
-        "taken as beneath the discretization error and not bounded here: "
-        "the measured difference includes it"))
+        "the series bounds its own rounding and the terms it leaves out: "
+        f"{own:.0e} K",
+        "counted as nothing: it is beneath the discretization error, and the "
+        "measured difference includes it"))
     b.add(U.Contribution(
         "rounding", "NUMERICAL", U.ESTIMATED,
         64 * sys.float_info.epsilon * abs(out.value),
-        "64 eps |T|, the model's own rounding bound",
-        "far beneath the discretization error"))
+        "64 eps |T|: of the value reported",
+        "far beneath the discretization error; what the solver's own "
+        "roundings can come to is in its estimate"))
     b.add(U.Contribution(
         "parameters", "PARAMETRIC", U.ASSUMED,
         0.5 * (mc["p97_5"] - mc["p2_5"]),

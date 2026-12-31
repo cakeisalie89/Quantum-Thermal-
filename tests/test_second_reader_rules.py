@@ -458,6 +458,35 @@ def test_the_first_that_the_directory_is_told_counts(tmp_path, before, after,
     assert why in gap
 
 
+@pytest.mark.parametrize("by", ["reviewer", "runner"])
+def test_a_second_verdict_is_a_verdict_as_the_first_was(tmp_path, by):
+    """A result gone stale is checked again and verified again. Whoever ran
+    the model gives this verdict no more than the first, though another gave
+    that one."""
+    w = _here(tmp_path)
+    w.decided(w.report)
+    base = {"record_id": "sr", "policy_id": None, "stale_reason": None,
+            "edge_reason": "x", "idempotency_key": None}
+    w.put(CAPTURER, "record.transition", "sr", {
+        **base, "src": "VERIFIED", "dst": "STALE", "role": "SYSTEM",
+        "evidence": {"invalidated_by": DIG}, "stale_reason": "it moved"})
+    w.put("reviewer", "record.transition", "sr", {
+        **base, "src": "STALE", "dst": "UNDER_REVIEW", "role": "VERIFIER",
+        "evidence": {}})
+    w.task("again", _CHECK, "checker", w.fake)
+    w.put(by, "record.transition", "sr", {
+        **base, "src": "UNDER_REVIEW", "dst": "VERIFIED", "role": "VERIFIER",
+        "evidence": {"verification_report": w.fake},
+        "admission_policy": "scientific_result.admission/1"})
+    r = w.second()
+    if by == "reviewer":
+        assert _admission(r) == ("VERIFIED", "ADMITTED"), r.unauthorized
+        return
+    assert _admission(r)[0] == "UNDER_REVIEW"
+    (why,) = r.unauthorized
+    assert "it is decided by 'runner', whose own work it is" in why
+
+
 @pytest.mark.parametrize("told, by, why", [
     (_all(), "promoter", None),
     (_all(promoter=("one", "VERIFIER")), "promoter", "run of agent 'one'"),
@@ -750,6 +779,31 @@ def test_the_auditor_says_that_the_work_a_result_rests_on_was_withdrawn(
     _run_again("again")(w)
     w.task("checked-again", _CHECK, "checker", w.report)
     assert said() == []
+
+
+@pytest.mark.parametrize("when, actor", [
+    ("while_executing", "mallory"),       # another principal, while it runs
+    ("while_completed", CAPTURER),        # the runner's name, after the run
+])
+def test_the_auditor_takes_nobody_s_word_for_what_a_task_left(
+        tmp_path, when, actor):
+    """AUD-410. The run a result was read from is withdrawn. A task that
+    stands VERIFIED says that it left the same bytes, and the runner did not
+    capture them from it while it ran: the result rests on it no more than on
+    anything else."""
+    w = _world(tmp_path)
+    w.decided(w.report)
+
+    def beside(w, tid):
+        w.put(actor, "task.evidence", tid,
+              {"task_id": tid, "artifacts": {f"{tid}/out": w.bundle}})
+    other = w.ev.put({**_BUNDLE, "warnings": ["another"]})
+    w.task("beside", _MODEL, "mallory", other, left=(other, w.bundle),
+           **{when: beside})
+    _withdrawn("run")(w)
+    gaps = AuditIndex.from_log(w.log).explain_record("sr").gaps
+    assert ["{'run': 'INVALIDATED'}" in g for g in gaps
+            if "rests on withdrawn work" in g] == [True]
 
 
 # ------------------------------------- AUD-063: authenticated throughout
@@ -1311,6 +1365,21 @@ def test_compare_diffs_every_field_both_readers_hold(tmp_path, field,
     r.records["r1"][field] = value
     assert [(d.record_id, d.field_name) for d in rc.compare(s, r)] == [
         ("r1", field)]
+
+
+def test_compare_names_a_record_one_reader_holds_alone(tmp_path):
+    log = EventLog(tmp_path / "log.jsonl")
+    _walked(log)
+    store, recon = AuthorityStore(log).load(), rc.reconstruct(log)
+    assert rc.compare(store, recon) == ()                       # control
+    ((rid, held),) = recon.records.items()
+    recon.records.clear()
+    assert [(d.record_id, d.live, d.reconstructed)
+            for d in rc.compare(store, recon)] == [(rid, "present", "ABSENT")]
+    recon.records.update({rid: held, "r-more": held})
+    assert [(d.record_id, d.live, d.reconstructed)
+            for d in rc.compare(store, recon)] == [
+        ("r-more", "ABSENT", "present")]
 
 
 def _cleared(tmp_path):

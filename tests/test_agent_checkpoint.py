@@ -7,6 +7,7 @@ log been tampered with".
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -391,6 +392,19 @@ def test_a_checkpoint_written_again_makes_a_damaged_one_good(tmp_path):
         (older.name, path.name))
 
 
+@pytest.mark.parametrize("field, value", [
+    ("seq", 4), ("record_offset", 1), ("head_hash", "ab" * 32),
+    ("state_digest", "ab" * 32), ("full_verification", False)])
+def test_a_checkpoint_altered_after_it_was_made_is_refused(tmp_path, field,
+                                                           value):
+    """Whoever holds the object, and not the file, holds it to its hash."""
+    log = _log(tmp_path, n=6)
+    cp = cp_mod.create(log)
+    cp_mod.check_against(log, cp)
+    with pytest.raises(CheckpointCorrupt, match="it was altered"):
+        cp_mod.check_against(log, dataclasses.replace(cp, **{field: value}))
+
+
 def test_a_checkpoint_ahead_of_the_log_is_refused(tmp_path):
     """Records the checkpoint covered have been removed."""
     log = _log(tmp_path, n=6)
@@ -640,11 +654,41 @@ def test_the_valid_base_snapshot_is_accepted(tmp_path):
     _snap(parties={"v": ["one", ["VERIFIER"], 1, "2"]}),
     # ...or that does not say whether it left
     _snap(parties={"v": ["one", ["VERIFIER"], 1]}),
+    # a position in words
+    _snap(loaded_through="0"),
+    # a key that is no name
+    _snap(applied_keys={7: "r1"},
+          applied_requests={7: {"action": "record.create"}}),
+    # whose policies promote: a binding, its position, and who
+    _snap(policy_binding=[]),
+    _snap(policy_binding={"seq": "1", "publishers": ["owner"]}),
+    _snap(policy_binding={"seq": 1, "publishers": []}),
+    # which policies are in force: each with what was published of it
+    _snap(policies=[]),
+    _snap(policies={"p": []}),
+    _snap(policies={"p": {"published": {}}}),
+    # the last time judged by, which is a time
+    _snap(latest_wall="1"),
+    _snap(latest_wall=True),
 ])
 def test_a_malformed_snapshot_is_refused_rather_than_guessed_at(tmp_path, bad):
     s = AuthorityStore(EventLog(tmp_path / "l.jsonl"))
     with pytest.raises(StoreError):
         s._restore(bad)
+
+
+def test_a_checkpoint_restores_nothing_onto_a_tail_that_does_not_verify(
+        tmp_path):
+    """One byte of a record the checkpoint does not cover."""
+    log, blobs, s, _ = _promoted_store(tmp_path)
+    cps = CheckpointStore(tmp_path / "cp")
+    s.checkpoint(cps)
+    s.create(record_id="r2", kind="claim", proposer="p")
+    data = log.path.read_bytes()
+    at = data.rindex(b'"record_id":"r2"')
+    log.path.write_bytes(data[:at] + data[at:].replace(b'"r2"', b'"r3"', 1))
+    with pytest.raises(ChainBroken, match="was altered"):
+        AuthorityStore.load_from(log, cps, blobs=blobs, evidence=blobs)
 
 
 def test_a_snapshot_key_that_disagrees_with_its_record_is_refused(tmp_path):

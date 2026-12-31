@@ -98,6 +98,46 @@ def test_the_second_reader_decides_nothing_on_a_resolution_below_zero(op, t):
     assert _rs_verdict(_pred(op, t), [_obs(0.5)]) == "REFUTED"
 
 
+#: What is said of 300.0 +- 0.5 K held against each threshold in turn.
+_THRESHOLDS = (299.0, 299.5, 300.0, 300.5, 301.0)
+
+
+@pytest.mark.parametrize("op, said", [
+    ("<", "RRIIS"), ("<=", "RIISS"), (">", "SIIRR"), (">=", "SSIIR")])
+def test_both_readers_decide_alike_at_the_interval_s_ends(op, said):
+    """Supported where the whole interval meets the claim, refuted where none
+    of it does, and undecided between."""
+    word = {"S": "SUPPORTED", "R": "REFUTED", "I": "INCONCLUSIVE"}
+    for t, s in zip(_THRESHOLDS, said, strict=True):
+        pred, seen = _pred(op, t), [_obs(0.5)]
+        assert (R.evaluate(pred, seen)[0], _rs_verdict(pred, seen)) \
+            == (word[s],) * 2, (op, t)
+
+
+@pytest.mark.parametrize("seen, said", [
+    ([], "INCONCLUSIVE"),
+    ([_obs(0.5) | {"model_id": "another.model"}], "INCONCLUSIVE"),
+    ([_obs(0.5, 400.0) | {"model_id": "another.model"}, _obs(0.5)],
+     "SUPPORTED"),
+    ([_obs(0.5) | {"values": {"another": {"value": 1.0, "unit": "K",
+                                          "resolution": 0.5}}}],
+     "INCONCLUSIVE"),
+    ([_obs(0.5) | {"values": {Q: {"value": 300.0, "unit": "mK",
+                                  "resolution": 0.5}}}], "INCONCLUSIVE"),
+    ([_obs(0.5), _obs(0.5, 305.0)], "INCONCLUSIVE"),
+    ([_obs(0.5), _obs(0.0, 299.0)], "SUPPORTED"),
+    ([_obs(None)], "INCONCLUSIVE"), ([_obs(0.5, None)], "INCONCLUSIVE"),
+    ([_obs(True)], "INCONCLUSIVE"), ([_obs(0.5, "300")], "INCONCLUSIVE"),
+    ([_obs(float("nan"))], "INCONCLUSIVE"),
+], ids=["nothing", "another model", "another model beside it",
+        "another quantity", "another unit", "two that disagree",
+        "two that agree", "no resolution", "no value", "a yes", "a text",
+        "no number"])
+def test_both_readers_count_the_same_observations(seen, said):
+    pred = _pred("<", 303.0)
+    assert (R.evaluate(pred, seen)[0], _rs_verdict(pred, seen)) == (said,) * 2
+
+
 @pytest.mark.parametrize("op, t", WRONG_WAY + [("=", 300.0)])
 def test_the_claim_check_judges_nothing_on_a_resolution_below_zero(op, t):
     claim = C.Structured(quantity=Q, model_id=MODEL, op=op, value=t,

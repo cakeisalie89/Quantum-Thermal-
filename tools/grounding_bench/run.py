@@ -138,8 +138,10 @@ def run_seed(seed: int, steps: int, n_questions: int, err: ErrorModel,
 
 
 def _bootstrap(values: list, rng: random.Random, n: int = 2000) -> list:
+    """The middle 95% of the means of resamples. One seed says nothing of
+    how seeds differ, and has no interval (AUD-414)."""
     if len(values) < 2:
-        return [values[0], values[0]] if values else [None, None]
+        return [None, None]
     means = sorted(statistics.fmean(rng.choices(values, k=len(values)))
                    for _ in range(n))
     return [means[int(0.025 * n)], means[int(0.975 * n) - 1]]

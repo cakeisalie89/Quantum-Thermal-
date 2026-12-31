@@ -194,6 +194,48 @@
       "find": "            if required and nonempty:\n",
       "replace": "            if required and events:\n",
       "rationale": "a writer holding an anchor extends a REQUIRED history without ever authenticating its head"
+    },
+    {
+      "name": "AH24_a_provider_deriving_another_key_is_vetted",
+      "path": "agent_substrate/signature.py",
+      "find": "        if ask(f\"vector {n} public key\", provider.public_key, sk) != pk:\n",
+      "replace": "        if ask(f\"vector {n} public key\", provider.public_key, sk) is None:\n",
+      "rationale": "a provider whose public keys are not the standard's stands behind production"
+    },
+    {
+      "name": "AH25_a_provider_that_answers_nearly_yes_is_vetted",
+      "path": "agent_substrate/signature.py",
+      "find": "        if verified is not True:\n",
+      "replace": "        if not verified:\n",
+      "rationale": "whoever asks its answer is True is told that no signature verifies"
+    },
+    {
+      "name": "AH26_a_provider_of_another_scheme_is_vetted",
+      "path": "agent_substrate/signature.py",
+      "find": "    if getattr(provider, \"scheme\", None) != SCHEME:\n",
+      "replace": "    if getattr(provider, \"scheme\", None) is None:\n",
+      "rationale": "what a provider says it is is not asked"
+    },
+    {
+      "name": "AH27_a_later_declaration_is_missed_in_a_tail",
+      "path": "agent_substrate/events.py",
+      "find": "                if ev.action == ACT_SECURITY_PROFILE:\n                    problems.append(\n",
+      "replace": "                if ev.action == ACT_SECURITY_PROFILE and ev.seq == 0:\n                    problems.append(\n",
+      "rationale": "a reader that is caught up reads on under a profile the history changed"
+    },
+    {
+      "name": "AH28_a_first_record_altered_is_read_for_its_profile",
+      "path": "agent_substrate/events.py",
+      "find": "                or ev.recompute_hash() != ev.hash):\n            problems.append(\"genesis record does not check\")\n",
+      "replace": "                or not ev.hash):\n            problems.append(\"genesis record does not check\")\n",
+      "rationale": "the profile a tail is read under is whatever the file says now"
+    },
+    {
+      "name": "AH29_the_other_second_readers_take_a_scoped_authenticator",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if declared in _AUTHENTICATED and scope is not None:\n        findings.append(\n            f\"the history is {declared}, where every actor authenticates, \"\n            f\"and the authenticator given asks only \"\n            f\"{sorted(str(p) for p in scope)}: none of its events is folded\")\n        return [], set()\n    auth = authenticator(events)\n",
+      "replace": "    if False:\n        return [], set()\n    auth = authenticator(events)\n",
+      "rationale": "the readers of tasks and of the ledgers fold what nobody signed, for the one who was asked about signed the rest"
     }
   ]
 }

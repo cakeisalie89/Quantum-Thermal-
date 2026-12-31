@@ -67,6 +67,34 @@
       "find": "        self._apart(worker, \"check\", run.worker, run.submitter)\n",
       "replace": "        self._apart(worker, \"check\")\n",
       "rationale": "AUD-277. another run of the agent that made the work runs its independent check, and nobody hears of it before the verdict"
+    },
+    {
+      "name": "GM10_the_bundle_held_is_not_asked_about",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if digest(bundle) != run.bundle_digest:\n",
+      "replace": "        if not run.bundle_digest:\n",
+      "rationale": "the report is of one bundle and the proposal names another"
+    },
+    {
+      "name": "GM11_a_record_of_another_bundle_is_returned_for_this_one",
+      "path": "agent_substrate/governed_model.py",
+      "find": "            if prior.evidence.get(\"result_bundle\") != sha:\n",
+      "replace": "            if False:\n",
+      "rationale": "the caller is told that what it has just computed is the result on record, and it is not"
+    },
+    {
+      "name": "GM12_a_result_that_says_not_which_run_it_is",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if not isinstance(identity, dict):\n            raise ModelRunRefused(\"the bundle records no run identity\")\n",
+      "replace": "        if False:\n            raise ModelRunRefused(\"the bundle records no run identity\")\n",
+      "rationale": "a result nobody can ask for again by its identity is proposed as one that can be reused"
+    },
+    {
+      "name": "GM13_the_store_takes_a_verdict_for_what_stands_on_one",
+      "path": "agent_substrate/store.py",
+      "find": "        if dst is State.VERIFIED:\n            return None\n        return str((rec.admission_basis or {}).get(\"actor\", \"\"))\n",
+      "replace": "        return str((rec.admission_basis or {}).get(\"actor\", \"\"))\n",
+      "rationale": "whoever ran the model verifies its result, for the store asks of the one who decides what it asks of a promoter"
     }
   ]
 }

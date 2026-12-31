@@ -239,7 +239,11 @@ Questions per fault, pooled over all seeds: 314, 285, 330, 300, 290 and 316.
 
 ### The hypotheses
 
-Every interval is a paired, per-seed 95% bootstrap interval.
+Every interval is a paired, per-seed 95% bootstrap interval. A bootstrap over
+few seeds holds a little less than it says: over 30 seeds such an interval
+held the mean of a drawn rate 93 times in 100, and over the 10 seeds of a
+sensitivity run 91 times. Made 6% wider, which is what 30 seeds lack, no
+interval below changes its verdict.
 
 | | Prediction | Observed | Verdict |
 |---|---|---|---|
@@ -276,7 +280,10 @@ All eight hold. What that does and does not establish is in
   and C ≈ A. C_fail_abstain refuses 0.967 of the answerable questions.
   This is an availability cost of failing closed, and nothing here
   measures a way around it.
-- **Long horizons** (opt-in, 2 seeds each, so the intervals are wide):
+- **Long horizons** (opt-in, 2 seeds each). What the results file records as
+  the interval of such a run is the lower and the higher of its two seeds.
+  Two seeds had the mean of a drawn quantity between them 50 to 67 times in
+  100, not 95:
 
   | Steps | A | E | F | A's over-refusal | Wall time |
   |---|---|---|---|---|---|

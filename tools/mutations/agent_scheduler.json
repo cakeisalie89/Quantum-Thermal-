@@ -573,6 +573,20 @@
       "find": "            self._cancels(dep, actor, at_seq=self.at_seq(),\n                          at_time=time.time()).raise_if_denied()\n",
       "replace": "            pass\n",
       "rationale": "AUD-260: the first job is cancelled before the policy refuses one that rests on it"
+    },
+    {
+      "name": "S82_work_no_executor_here_could_run_is_queued",
+      "path": "agent_substrate/scheduler.py",
+      "find": "        over = _exceeds(resources, self.capacity)\n        if over:\n",
+      "replace": "        over = _exceeds(resources, self.capacity)\n        if over and not resources:\n",
+      "rationale": "a job is queued that will wait for ever, and nobody is told"
+    },
+    {
+      "name": "S83_the_writer_takes_a_budget_that_is_a_yes",
+      "path": "agent_substrate/scheduler.py",
+      "find": "        if (not isinstance(max_attempts, int)\n                or isinstance(max_attempts, bool) or max_attempts < 1):\n            raise SchedulerError(\"max_attempts must be an int >= 1\")\n",
+      "replace": "        if not isinstance(max_attempts, int) or max_attempts < 1:\n            raise SchedulerError(\"max_attempts must be an int >= 1\")\n",
+      "rationale": "the submitter is told of a record at a position the log does not have"
     }
   ]
 }

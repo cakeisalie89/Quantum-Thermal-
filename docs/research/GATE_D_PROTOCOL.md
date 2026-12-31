@@ -205,7 +205,9 @@ host, measured once.
 ### The hypotheses
 
 Each interval is the paired 95% bootstrap interval of the per-seed
-difference, over 30 seeds.
+difference, over 30 seeds. Such an interval holds the mean 93 times in 100
+rather than 95 (measured on drawn rates); made 6% wider, which is what it
+lacks, none below changes its verdict.
 
 | | contrast | mean | 95% interval | registered criterion | verdict |
 |---|---|---|---|---|---|

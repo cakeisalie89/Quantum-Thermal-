@@ -336,7 +336,12 @@ def test_replay_is_deterministic(tmp_path):
     {"seq": 1, "event_hash": "a" * 64, "key_id": "k", "sig": "0" * 10_000},
     {"seq": True, "event_hash": "a" * 64, "key_id": "k", "sig": "00"},
     {"abort": ["x"], "seq": 1},
-])
+    {"seq": -1, "event_hash": "a" * 64, "key_id": "k", "sig": "0" * 128},
+    {"seq": 1, "event_hash": "a" * 64, "key_id": "", "sig": "0" * 128},
+    {"seq": 1, "event_hash": "a" * 64, "key_id": "k" * 257, "sig": "0" * 128},
+    {"abort": "a" * 64, "seq": "1"}, {"abort": "a" * 64, "seq": True},
+    {"abort": "a" * 64, "seq": -1}, ["a" * 64], "a" * 64,
+], ids=repr)
 def test_an_ill_typed_line_is_malformed_not_a_crash(tmp_path, line):
     log, att = _started(tmp_path)
     att._append(line)
@@ -602,13 +607,35 @@ def test_a_v1_document_still_reads_as_forever_valid():
 @pytest.mark.parametrize("entry_change", [
     {"key_id": 7}, {"principal": ""}, {"public": "zz" * 32},
     {"public": "00" * 31}, {"valid_from_seq": -1}, {"valid_from_seq": True},
-    {"status": "REVOKED"}, {"extra": 1},
-])
+    {"status": "REVOKED"}, {"extra": 1}, {"scheme": "rsa"},
+    {"principal": "p" * 257}, {"valid_from_seq": "0"},
+], ids=repr)
 def test_an_ill_typed_registry_entry_is_refused_not_crashed(entry_change):
     doc = _registry().to_document()
     doc["keys"][0] = dict(doc["keys"][0], **entry_change)
     with pytest.raises(pr.AuthenticationError):
         pr.KeyRegistry.from_document(doc, allow_test_keys=True)
+
+
+@pytest.mark.parametrize("change, says", [
+    ({"registry_version": "1"}, "header"), ({"registry_version": None},
+                                            "header"),
+    ({"registry_version": True}, "header"), ({"more": 1}, "header"),
+    ({"keys": {}}, "'keys' must be a list"),
+    ({"keys": [{}] * (pr.MAX_KEYS + 1)}, "'keys' must be a list"),
+], ids=["a version in words", "no version", "a version that is a yes",
+        "a field more", "no list of keys", "a key too many"])
+def test_a_registry_header_is_read_whole_or_refused(change, says):
+    doc = {**_registry().to_document(), **change}
+    with pytest.raises(pr.AuthenticationError, match=says):
+        pr.KeyRegistry.from_document(doc, allow_test_keys=True)
+
+
+@pytest.mark.parametrize("nobody", ["", None, 7])
+def test_a_key_registered_for_nobody_is_refused(nobody):
+    """Built in code, as a registry read from a document is."""
+    with pytest.raises(pr.AuthenticationError, match="name its principal"):
+        _registry(replace(ALICE.registered(), principal=nobody))
 
 
 def test_a_registry_in_the_log_is_not_a_registry(tmp_path):

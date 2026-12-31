@@ -702,6 +702,41 @@
       "find": "        at = {top: 0}                         # the path walked, and where\n        left = [iter(records[top].depends_on)]     # and what is left of it\n        while left:\n            dep = next(left[-1], None)\n            if dep is None:\n                left.pop()\n                done.add(at.popitem()[0])\n            elif dep in at:\n                cycles.append(tuple(list(at)[at[dep]:] + [dep]))\n            elif dep in records and dep not in done:\n                at[dep] = len(at)\n                left.append(iter(records[dep].depends_on))\n",
       "replace": "        at = {}\n\n        def walk(rid) -> None:\n            if rid in at:\n                cycles.append(tuple(list(at)[at[rid]:] + [rid]))\n            elif rid in records and rid not in done:\n                at[rid] = len(at)\n                for dep in records[rid].depends_on:\n                    walk(dep)\n                done.add(at.popitem()[0])\n        walk(top)\n",
       "rationale": "AUD-281. no invalidation reaches the end of a long chain"
+    },
+    {
+      "name": "M107_a_head_witness_of_any_words",
+      "path": "agent_substrate/events.py",
+      "find": "        if (not isinstance(rec, dict)\n                or not is_digest(rec.get(\"head_hash\", \"\"))\n                or not isinstance(rec.get(\"seq\"), int)):\n            raise MalformedEvent(\"head witness is structurally invalid\")\n",
+      "replace": "        if (not isinstance(rec, dict)\n                or not isinstance(rec.get(\"seq\"), int)):\n            raise MalformedEvent(\"head witness is structurally invalid\")\n",
+      "rationale": "a witness that names no hash is read as one that does"
+    },
+    {
+      "name": "M108_a_head_witness_at_a_place_in_words",
+      "path": "agent_substrate/events.py",
+      "find": "                or not is_digest(rec.get(\"head_hash\", \"\"))\n                or not isinstance(rec.get(\"seq\"), int)):\n            raise MalformedEvent(\"head witness is structurally invalid\")\n",
+      "replace": "                or not is_digest(rec.get(\"head_hash\", \"\"))):\n            raise MalformedEvent(\"head witness is structurally invalid\")\n",
+      "rationale": "a witness that names no position is read as one that does"
+    },
+    {
+      "name": "M109_a_projection_skips_what_it_was_not_given",
+      "path": "agent_substrate/events.py",
+      "find": "    if through < start - 1:\n",
+      "replace": "    if through < 0 and start > 0:\n",
+      "rationale": "a state is built on records whose predecessors were never folded"
+    },
+    {
+      "name": "M110_a_promotion_under_a_policy_of_no_name",
+      "path": "agent_substrate/authority.py",
+      "find": "            if not isinstance(val, str) or not val:\n                raise TransitionError(\"I5: policy_id must be a non-empty id\")\n",
+      "replace": "            if not isinstance(val, str):\n                raise TransitionError(\"I5: policy_id must be a non-empty id\")\n",
+      "rationale": "the empty text is taken for the name of the policy a promotion stands on"
+    },
+    {
+      "name": "M111_a_promotion_under_a_policy_that_is_a_number",
+      "path": "agent_substrate/authority.py",
+      "find": "            if not isinstance(val, str) or not val:\n                raise TransitionError(\"I5: policy_id must be a non-empty id\")\n",
+      "replace": "            if not val:\n                raise TransitionError(\"I5: policy_id must be a non-empty id\")\n",
+      "rationale": "a number or a list is taken for the name of the policy a promotion stands on"
     }
   ]
 }

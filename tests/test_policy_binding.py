@@ -31,7 +31,7 @@ from agent_substrate.events import EventLog
 from agent_substrate.policy import (Effect, PolicyError, PolicyNotInForce,
                                     PolicyStore, UnknownPolicy, document,
                                     rule)
-from agent_substrate.reconstruct import reconstruct
+from agent_substrate.reconstruct import reconstruct, reconstruct_subsystems
 from agent_substrate.store import AuthorityStore, StoreError
 
 DIG = "d" * 64
@@ -160,6 +160,10 @@ def test_a_forged_republication_after_withdrawal_does_not_load(tmp_path):
                payload={"document": doc.body(), "policy_digest": doc.digest()})
     with pytest.raises(PolicyError, match="not republished"):
         PolicyStore(log).load()
+    sub = reconstruct_subsystems(log)
+    (said,) = sub.anomalies
+    assert "republished after its withdrawal" in said, said
+    assert [v["version"] for v in sub.policies["promote"]] == [1]
 
 
 def test_an_expired_policy_is_not_in_force(tmp_path):

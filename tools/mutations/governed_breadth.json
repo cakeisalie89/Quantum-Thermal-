@@ -180,6 +180,20 @@
       "find": "            remove_tree(scratch)\n",
       "replace": "            pass\n",
       "rationale": "what the second run wrote stays in the scope, among what the first one is judged by"
+    },
+    {
+      "name": "G26_a_tool_that_promises_no_bytes_is_run_again",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if spec.determinism is not Determinism.BYTE_IDENTICAL:\n",
+      "replace": "        if spec.determinism is Determinism.NONDETERMINISTIC:\n",
+      "rationale": "a tool that never promised the same bytes is rejected for giving others"
+    },
+    {
+      "name": "G27_a_run_with_nowhere_to_go_is_made",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if not isinstance(out_dir, str) or not out_dir:\n            return False, (\"the task declares no out_dir",
+      "replace": "        if out_dir == \"\":\n            return False, (\"the task declares no out_dir",
+      "rationale": "a second run writes into a directory named after nothing"
     }
   ]
 }

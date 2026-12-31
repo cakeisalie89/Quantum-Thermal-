@@ -16,12 +16,13 @@ WHAT IS REPORTED (per target, per split -- never one global score)
   calibrated only as far as these numbers show, and nothing else here
   calls it calibrated;
 * confidence versus error: the Spearman correlation between predicted
-  standard deviation and absolute error;
+  standard deviation and absolute error (none where either is the same
+  everywhere);
 * the standardised residual's mean, deviation and quantiles;
 * OOD: the same metrics on the extrapolation split, the ratio of OOD to
   in-distribution RMSE per target, the input-OOD classes of each split, and
   how well a Mahalanobis distance on the model's pooled representation
-  separates test from OOD (AUROC);
+  separates test from OOD (AUROC; a pair at one distance counts a half);
 * constraint violations on test and OOD predictions (``constraints``);
 * router health on the test split: expert usage, the largest load share,
   unused experts, entropy, dropped choices -- flagged, not averaged away;
@@ -66,13 +67,22 @@ def predict(params, buffers, cfg, tokens: dict, *, top_k=None) -> dict:
                        for st in out["router"]]}
 
 
+def _ranks(x) -> np.ndarray:
+    """Each value's place in the order, from 0. Equal values share the mean
+    of theirs: the order that a sort leaves them in is not the data's, and a
+    representation that had collapsed to one point separated test from OOD
+    perfectly by it (AUD-413)."""
+    _, which, n = np.unique(x, return_inverse=True, return_counts=True)
+    return (np.cumsum(n) - (n + 1) / 2)[which]
+
+
 def _spearman(a, b) -> float | None:
     if len(a) < 3:
         return None
-    ra = np.argsort(np.argsort(a))
-    rb = np.argsort(np.argsort(b))
-    c = np.corrcoef(ra, rb)[0, 1]
-    return None if not np.isfinite(c) else float(c)
+    ra, rb = _ranks(a), _ranks(b)
+    if np.ptp(ra) == 0 or np.ptp(rb) == 0:
+        return None
+    return float(np.corrcoef(ra, rb)[0, 1])
 
 
 def target_metrics(schema: FeatureSchema, norm: Normalization, y_z, mean_z,
@@ -119,8 +129,7 @@ def target_metrics(schema: FeatureSchema, norm: Normalization, y_z, mean_z,
 def _auroc(neg, pos) -> float | None:
     if not len(neg) or not len(pos):
         return None
-    scores = np.concatenate([neg, pos])
-    ranks = np.argsort(np.argsort(scores)) + 1
+    ranks = _ranks(np.concatenate([neg, pos])) + 1
     rp = ranks[len(neg):].sum()
     return float((rp - len(pos) * (len(pos) + 1) / 2)
                  / (len(pos) * len(neg)))

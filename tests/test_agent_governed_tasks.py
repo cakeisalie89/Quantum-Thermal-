@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate.agents import (  # noqa: E402
+    AgentRole, PrincipalKind, identity,
+)
 from agent_substrate.canonical import digest_bytes  # noqa: E402
 from agent_substrate.events import ChainBroken, EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
@@ -231,6 +234,18 @@ def test_the_same_actor_cannot_execute_and_verify(gov):
     """
     with pytest.raises(ValueError, match="verifies its own work"):
         _run(gov, worker=WORKER_ID, verifier=WORKER_ID)
+    assert _task_events(gov) == []
+
+
+def test_another_run_of_the_worker_s_agent_cannot_verify(gov):
+    """Registered under its own id, and with the role: it is still the party
+    that did the work, and an agent that restarts is not somebody else."""
+    gov.agents.register(
+        identity(agent_id=WORKER_ID, instance_id="worker-again",
+                 kind=PrincipalKind.AGENT, roles={AgentRole.VERIFIER}),
+        by="worker-again")
+    with pytest.raises(ValueError, match="refusing to run: 'worker-again'"):
+        _run(gov, verifier="worker-again")
     assert _task_events(gov) == []
 
 

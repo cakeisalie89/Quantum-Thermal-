@@ -18,6 +18,104 @@
    "find": "SAMPLE_GRID_MULTIPLE = 8\n",
    "replace": "SAMPLE_GRID_MULTIPLE = 4\n",
    "rationale": "faces of the run's grid only, not of the half-resolution grid: n_cells = 12, 20, 44, 84, 100 are accepted and fail"
+  },
+  {
+   "name": "SG3_the_face_is_always_of_the_second_order",
+   "path": "scientific/models/slab_transient.py",
+   "find": "    order = 2 if _cells_crossed(p) >= LAYER_CELLS else 1\n",
+   "replace": "    order = 2\n",
+   "rationale": "AUD-396: before heat has crossed two cells the estimate is a third of what it has to be"
+  },
+  {
+   "name": "SG4_what_is_not_damped_is_not_counted",
+   "path": "scientific/models/slab_transient.py",
+   "find": "                 + abs(turning).max() / 4.0)\n",
+   "replace": "                 + 0.0 * abs(turning).max())\n",
+   "rationale": "AUD-396: what Crank-Nicolson only turns over at every step is in both runs alike and in no estimate"
+  },
+  {
+   "name": "SG5_both_causes_are_taken_together",
+   "path": "scientific/models/slab_transient.py",
+   "find": "        if p[\"q_W_m3\"] and p[\"T0_K\"] != p[\"T_inf_K\"]:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-396: for some mix of the two causes the runs agree everywhere by accident"
+  },
+  {
+   "name": "SG6_the_estimate_is_of_the_five_samples_only",
+   "path": "scientific/models/slab_transient.py",
+   "find": "            np.append(fine - np.array(_samples(p, xc, Tc)), faces),\n",
+   "replace": "            np.append(fine - np.array(_samples(p, xc, Tc)), 0.0 * faces),\n",
+   "rationale": "AUD-396: at the face the two runs agree by accident, and the other samples know nothing of it yet"
+  },
+  {
+   "name": "SG7_an_unresolved_layer_is_run",
+   "path": "scientific/models/slab_transient.py",
+   "find": "        if crossed < LAYER_CELLS and film > CELL_BIOT_MAX:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-396: a grid on which two resolutions agree on a wrong face temperature is accepted"
+  },
+  {
+   "name": "SG8_one_cell_resolves_the_layer",
+   "path": "scientific/models/slab_transient.py",
+   "find": "LAYER_CELLS = 2.0\n",
+   "replace": "LAYER_CELLS = 1.0\n",
+   "rationale": "AUD-396: the layer counts as resolved once heat has crossed one cell"
+  },
+  {
+   "name": "SG9_half_a_cell_s_conductance_is_little",
+   "path": "scientific/models/slab_transient.py",
+   "find": "CELL_BIOT_MAX = 0.25\n",
+   "replace": "CELL_BIOT_MAX = 0.5\n",
+   "rationale": "AUD-396: a film that takes half of a cell's conductance needs no resolved layer"
+  },
+  {
+   "name": "SG10_the_estimate_leaves_rounding_out",
+   "path": "scientific/models/slab_transient.py",
+   "find": "                f_val, \"K\", resolution=error + rounding,\n",
+   "replace": "                f_val, \"K\", resolution=max(error, 64 * _EPS * abs(f_val)),\n",
+   "rationale": "AUD-397: on a fine grid what rounding adds up to is more than the stated error"
+  },
+  {
+   "name": "SG11_the_grid_rounds_nothing",
+   "path": "scientific/models/slab_transient.py",
+   "find": "                                 + p[\"n_cells\"] ** 2 * span)\n",
+   "replace": "                                 + 0.0 * span)\n",
+   "rationale": "AUD-397: the roundings of the operator, alpha dt / dx^2 times those of a temperature, are left out"
+  },
+  {
+   "name": "SG12_the_balance_forgets_its_rounding",
+   "path": "scientific/models/slab_transient.py",
+   "find": "    return each, held * over\n",
+   "replace": "    return each, held * each\n",
+   "rationale": "AUD-397: over a long time the balance adds up more rounding than a temperature remembers"
+  },
+  {
+   "name": "SG13_the_steps_round_nothing",
+   "path": "scientific/models/slab_transient.py",
+   "find": "    each, over = (_EPS * tmax * (64.0 + 4.0 * p[\"n_steps\"]\n",
+   "replace": "    each, over = (_EPS * tmax * (64.0 + 0.0 * p[\"n_steps\"]\n",
+   "rationale": "AUD-397: in a short time with many steps their roundings are all there is, and are left out"
+  },
+  {
+   "name": "SG14_a_little_heat_lost_is_no_loss",
+   "path": "scientific/models/slab_transient.py",
+   "find": "                            bool(abs(resid) <= ENERGY_RESIDUAL_MAX),\n",
+   "replace": "                            bool(abs(resid) <= 1.0),\n",
+   "rationale": "AUD-397: as much heat as a millionth of a kelvin holds is lost and the balance still holds"
+  },
+  {
+   "name": "SG15_a_little_too_cold_is_not_too_cold",
+   "path": "scientific/models/slab_transient.py",
+   "find": "                            bool(p[\"q_W_m3\"] < 0.0 or under <= rounding),\n",
+   "replace": "                            bool(p[\"q_W_m3\"] < 0.0 or under <= 1.0),\n",
+   "rationale": "AUD-397: a slab colder than anything that cools it still keeps its minimum principle"
+  },
+  {
+   "name": "SG16_the_energies_leave_the_temperatures_rounding_out",
+   "path": "scientific/models/slab_transient.py",
+   "find": "                    float(v), \"J m^-2\", resolution=heat + 4 * (n + m) * _EPS\n",
+   "replace": "                    float(v), \"J m^-2\", resolution=4 * (n + m) * _EPS\n",
+   "rationale": "AUD-397: a heat of nothing but rounding is stated to a billionth of itself"
   }
  ]
 }

@@ -258,6 +258,20 @@
       "find": "            or not sys.platform.startswith(\"linux\"):\n        return UNKNOWN\n",
       "replace": "            or False:\n        return UNKNOWN\n",
       "rationale": "AUD-337. what another platform answers to a command of Linux's is taken for whether a worker lives"
+    },
+    {
+      "name": "V33_a_host_that_cannot_name_its_boot_finds_all_gone",
+      "path": "agent_substrate/hostid.py",
+      "find": "    if not here or not recorded.host_boot_id:",
+      "replace": "    if not recorded.host_boot_id:",
+      "rationale": "AUD-410. a worker that is alive is recovered by a host that cannot read its own boot id"
+    },
+    {
+      "name": "V34_two_unknown_namespaces_are_one",
+      "path": "agent_substrate/hostid.py",
+      "find": "    if not namespace or recorded.pid_namespace != namespace:",
+      "replace": "    if recorded.pid_namespace != namespace:",
+      "rationale": "AUD-410. a process number is looked up in a namespace that may not be the one it is of"
     }
   ]
 }

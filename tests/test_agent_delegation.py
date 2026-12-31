@@ -29,13 +29,16 @@ if ROOT not in sys.path:
 from agent_substrate.canonical import CanonicalizationError  # noqa: E402
 from agent_substrate.capability import (  # noqa: E402
     ACT_ISSUE, ACT_REVOKE, ACT_ROOT, MAX_DELEGATION_DEPTH, Action,
-    BadDelegation, CapabilityError, CapabilityExpired, CapabilityLedger,
-    CapabilityRevoked, CapabilityUnknown, NotTheIssuer, Request, issue,
+    BadDelegation, CapabilityDenied, CapabilityError, CapabilityExpired,
+    CapabilityLedger, CapabilityRevoked, CapabilitySet, CapabilityUnknown,
+    NotTheIssuer, Request, issue,
 )
 from agent_substrate.events import (  # noqa: E402
     EventLog, MalformedEvent,
 )
-from agent_substrate.reconstruct import reconstruct_subsystems  # noqa: E402
+from agent_substrate.reconstruct import (  # noqa: E402
+    _sub_attenuates, _sub_covers, reconstruct_subsystems,
+)
 
 SCOPE = ("verification/stage10",)
 
@@ -55,6 +58,21 @@ def _cap(cap_id="c1", subject="agent-1", scope=SCOPE, **kw):
 # --------------------------------------------------------------------------
 # The root issuer
 # --------------------------------------------------------------------------
+
+def test_a_second_root_is_refused_by_both_readers(tmp_path):
+    """Written past the ledger: a log with two roots has none."""
+    log, ledger = _ledger(tmp_path)
+    ledger.issue(_cap(), actor="root")
+    assert reconstruct_subsystems(log).root_issuer == "root"
+    log.append(actor="mallory", action="capability.root", target="mallory",
+               payload={"issuer": "mallory"})
+    with pytest.raises(CapabilityError, match="root"):
+        CapabilityLedger(EventLog(log.path)).load()
+    found = reconstruct_subsystems(log)
+    assert found.root_issuer == "root"
+    assert len(found.anomalies) == 1 and "two roots" in found.anomalies[0], \
+        found.anomalies
+
 
 def test_the_first_mint_establishes_a_root_and_records_it(tmp_path):
     """A root that is not in the log is a root nobody can check."""
@@ -203,6 +221,10 @@ def test_anointing_a_third_party_is_refused(tmp_path):
     with pytest.raises(NotTheIssuer) as exc:
         CapabilityLedger(log).load()
     assert "mallory" in str(exc.value)
+    found = reconstruct_subsystems(log)
+    assert found.root_issuer is None
+    assert len(found.anomalies) == 1 and \
+        "'alice' anoints 'mallory' as root issuer" in found.anomalies[0]
 
 
 def test_two_roots_are_refused(tmp_path):
@@ -289,6 +311,110 @@ def test_a_delegation_that_never_expires_under_a_parent_that_does(tmp_path):
     with pytest.raises(BadDelegation):
         led.delegate(_cap(cap_id="c2", subject="helper"),
                      parent_id="c1", actor="agent-1")
+
+
+@pytest.mark.parametrize("parent, child, says, noted", [
+    ({}, {"action": Action.WRITE_PATHS}, "attenuates authority",
+     "delegation grants 'WRITE_PATHS'"),
+    ({}, {"task_id": "t2"}, "is for task 't2'", "is for task 't2'"),
+    ({"action": Action.EXECUTE_TOOL, "tool_id": "read_file"},
+     {"action": Action.EXECUTE_TOOL, "tool_id": "write_file"},
+     "names tool 'write_file'", "names tool 'write_file'"),
+    ({"expires_after_seq": 40}, {}, "outlives its parent",
+     "cannot outlive its source"),
+    ({"expires_after_seq": 40}, {"expires_after_seq": 41},
+     "outlives its parent", "cannot outlive its source"),
+    ({}, {"scope": ("docs", "src/a")}, r"covers ..docs..",
+     "covers ['docs'], outside its parent's scope"),
+], ids=["another action", "another task", "another tool", "no end",
+        "later end", "another place"])
+def test_a_forged_child_wider_than_its_parent_is_refused_by_both_readers(
+        tmp_path, parent, child, says, noted):
+    """Written around the ledger, by the holder of the grant it names: a
+    grant wider than its parent in any one way is read by neither."""
+    log, led = _ledger(tmp_path)
+    led.issue(_cap(scope=("src",), **parent), actor="control-plane")
+    made = _cap(cap_id="c2", subject="attacker", parent_id="c1",
+                issued_seq=log.verify().head_seq + 1,
+                **{"scope": ("src",), **child})
+    log.append(actor="agent-1", action=ACT_ISSUE, target=made.task_id,
+               payload=made.body())
+    with pytest.raises(BadDelegation, match=says):
+        CapabilityLedger(EventLog(log.path)).load()
+    sub = reconstruct_subsystems(log)
+    assert list(sub.capabilities) == ["c1"], sub.anomalies
+    assert len(sub.anomalies) == 1 and noted in sub.anomalies[0], (
+        sub.anomalies)
+
+
+@pytest.mark.parametrize("parent, child", [
+    ({}, {}), ({}, {"scope": ("src/a", "src/b/c")}),
+    ({}, {"expires_after_seq": 9}),
+    ({"action": Action.EXECUTE_TOOL, "tool_id": "read_file",
+      "expires_after_seq": 40},
+     {"action": Action.EXECUTE_TOOL, "tool_id": "read_file",
+      "expires_after_seq": 40}),
+], ids=["the same", "narrower", "ending", "the same end"])
+def test_a_child_no_wider_than_its_parent_is_read_by_both_readers(
+        tmp_path, parent, child):
+    """CONTROL."""
+    log, led = _ledger(tmp_path)
+    led.issue(_cap(scope=("src",), **parent), actor="control-plane")
+    made = _cap(cap_id="c2", subject="helper", parent_id="c1",
+                issued_seq=log.verify().head_seq + 1,
+                **{"scope": ("src",), **child})
+    log.append(actor="agent-1", action=ACT_ISSUE, target="t1",
+               payload={"task_id": "t1", **made.body()})
+    CapabilityLedger(EventLog(log.path)).load()
+    sub = reconstruct_subsystems(log)
+    assert sorted(sub.capabilities) == ["c1", "c2"] and not sub.anomalies
+
+
+@pytest.mark.parametrize("path, covered", [
+    ("src/a", True), ("src", True), ("src/a/./b", True),
+    ("srcs/a", False), ("src/../etc/passwd", False),
+    ("src/a/../../etc", False), ("src/a/..", False), ("../src/a", False),
+    ("/src/a", False), ("", False),
+])
+def test_what_a_scope_covers_is_said_alike_by_both_readers(path, covered):
+    """A path that climbs is covered by nothing, wherever it would end."""
+    cap = _cap(scope=("src",))
+    assert cap.covers_path(path) is covered
+    assert _sub_covers(["src"], path) is covered
+    held = CapabilitySet(issued={"c1": cap}, at_seq=1)
+    ask = Request(actor="agent-1", action=Action.READ_PATHS, task_id="t1",
+                  paths=(path,))
+    if covered:
+        assert held.check("c1", ask) is cap
+    else:
+        with pytest.raises(CapabilityDenied, match="does not cover"):
+            held.check("c1", ask)
+
+
+def test_a_grant_is_delegated_by_its_holder_for_both_readers(tmp_path):
+    log, led = _ledger(tmp_path)
+    led.issue(_cap(), actor="control-plane")
+    made = _cap(cap_id="c2", subject="attacker", parent_id="c1",
+                issued_seq=log.verify().head_seq + 1)
+    log.append(actor="attacker", action=ACT_ISSUE, target="t1",
+               payload={"task_id": "t1", **made.body()})
+    with pytest.raises(NotTheIssuer, match="'attacker' delegated"):
+        CapabilityLedger(EventLog(log.path)).load()
+    sub = reconstruct_subsystems(log)
+    assert list(sub.capabilities) == ["c1"], sub.capabilities
+    assert len(sub.anomalies) == 1 and (
+        "delegating a grant you do not hold" in sub.anomalies[0])
+
+
+def test_a_grant_does_not_derive_from_one_that_did_not_exist_yet():
+    """The log gives a grant its position, and the rule is of any two."""
+    parent, child = _cap(issued_seq=5), _cap(cap_id="c2", issued_seq=5)
+    assert child.attenuation_of(parent) == ""
+    early = _cap(cap_id="c2", issued_seq=4)
+    assert "did not exist yet" in early.attenuation_of(parent)
+    assert _sub_attenuates(child.body(), parent.body()) == ""
+    assert "before its parent" in _sub_attenuates(early.body(),
+                                                  parent.body())
 
 
 def test_a_delegation_cannot_change_the_action(tmp_path):

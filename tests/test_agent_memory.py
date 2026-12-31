@@ -853,6 +853,10 @@ def test_a_move_carrying_what_another_move_carries_is_refused(mem, payload,
                    payload=rec)
     with pytest.raises(MemoryError_, match=why):
         MemoryStore(mem.log, evidence=mem.evidence).load()
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    found = reconstruct_subsystems(mem.log)
+    assert len(found.anomalies) == 1, found.anomalies
+    assert found.memory["m1"]["status"] == "ACTIVE"
 
 
 @pytest.mark.parametrize("over", [{"status": "RETRACTED"},

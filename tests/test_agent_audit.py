@@ -1253,6 +1253,7 @@ def test_decision_filters_are_exact_and_conjunctive(tmp_path):
     assert len(idx.decisions(subject="alic")) == 0
     # Conjunctive: both must hold.
     assert len(idx.decisions(subject="alice", action="delete")) == 0
+    assert len(idx.decisions(action="read")) == 2
     assert len(idx.decisions(policy_id="p1", allowed=False)) == 1
     assert len(idx.decisions(resource="doc-1")) == 2
     assert len(idx.decisions(resource="doc-2")) == 0
@@ -1483,8 +1484,28 @@ def test_a_part_of_a_history_is_not_given_to_the_second_reader(tmp_path):
 
 def test_an_absent_decision_is_reported_not_invented(tmp_path):
     log, store, doc, PolicyRequest = _policy_world(tmp_path)
-    exp = AuditIndex.from_log(log).explain_decision(9999)
-    assert exp.outcome == "UNKNOWN" and not exp.complete and exp.steps == ()
+    for seq in (9999, 0):               # nowhere, and at the publication
+        exp = AuditIndex.from_log(log).explain_decision(seq)
+        assert exp.outcome == "UNKNOWN" and not exp.complete
+        assert exp.steps == ()
+        assert exp.gaps == (f"no policy decision at seq {seq}",)
+
+
+def test_a_withdrawal_says_nothing_of_a_decision_it_does_not_reach(tmp_path):
+    """AUD-410. A policy withdrawn afterwards had decided, and another
+    policy's withdrawal is not this one's."""
+    from dataclasses import replace
+    log, store, doc, PolicyRequest = _policy_world(tmp_path)
+    store.publish(replace(doc, policy_id="p2"), actor="owner")
+    store.withdraw("p2", actor="owner", reason="never used")
+    store.decide_and_record(
+        "p1", PolicyRequest(action="read", subject="alice", role="WORKER",
+                            resource="doc-1"), actor="alice")
+    store.withdraw("p1", actor="owner", reason="replaced")
+    idx = AuditIndex.from_log(log)
+    (made,) = idx.decisions()
+    exp = idx.explain_decision(made.seq)
+    assert exp.outcome == "ALLOW" and exp.complete, exp.gaps
 
 
 def test_policy_versions_are_read_from_the_log_not_the_projection(tmp_path):

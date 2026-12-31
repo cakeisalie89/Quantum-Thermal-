@@ -130,6 +130,41 @@
       "find": "        \"native\": {d: {k: n.get(k) for k in (\"status\", \"native_files\",\n                                             \"native_sha256\",\n                                             \"installed_sha256\")}\n",
       "replace": "        \"native\": {d: {k: n.get(k) for k in (\"status\", \"native_files\")}\n",
       "rationale": "the installed native bytes leave the identity: a rebuilt or patched NumPy with the same version and file count is the same backend"
+    },
+    {
+      "name": "RP19_a_part_nobody_looked_at_is_in_the_identity",
+      "path": "scientific/reproduction.py",
+      "find": "    return None if any(v is None for v in identity.values()) else identity\n",
+      "replace": "    return identity\n",
+      "rationale": "AUD-405: two records without a part are one backend, whatever it was"
+    },
+    {
+      "name": "RP20_byte_identical_whatever_differs",
+      "path": "scientific/reproduction.py",
+      "find": "    if byte_identical and drift:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-405: files differ and the regeneration is called byte-identical"
+    },
+    {
+      "name": "RP21_a_file_nobody_read_binds_its_bytes",
+      "path": "scientific/reproduction.py",
+      "find": "            if unread or not held:\n",
+      "replace": "            if not held:\n",
+      "rationale": "AUD-405: a profile that holds None for a file is valid and applies where the file is missing"
+    },
+    {
+      "name": "RP22_a_profile_over_an_unread_lock",
+      "path": "scientific/reproduction.py",
+      "find": "    if not lock or any(v is None for v in lock.values()):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-405: the profile claims a locked environment whose lock nobody could read"
+    },
+    {
+      "name": "RP23_the_missing_part_is_not_named",
+      "path": "scientific/reproduction.py",
+      "find": "    if not parts and record.get(\"backend_status\") == RESOLVED and \\\n",
+      "replace": "    if parts and record.get(\"backend_status\") == RESOLVED and \\\n",
+      "rationale": "AUD-405: the refusal gives as its reason that the backend is resolved"
     }
   ]
 }

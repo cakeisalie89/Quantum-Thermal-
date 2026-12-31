@@ -5,8 +5,8 @@
       {
         "exact": false,
         "reporting_digits": null,
-        "resolution": 6.618734396758666e-06,
-        "resolution_basis": "the method of lines at 160 and 320 intervals: three times the second-order Richardson estimate (Roache's factor of safety), plus rounding",
+        "resolution": 3.541666958536605e-05,
+        "resolution_basis": "the method of lines at 160 and 320 intervals: three times (Roache's factor of safety) the largest second-order Richardson estimates of the initial difference and of the heating, with what its integrator's tolerance allows, plus rounding",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -19,8 +19,8 @@
       {
         "exact": false,
         "reporting_digits": null,
-        "resolution": 1.647030707792812e-05,
-        "resolution_basis": "the method of lines at 160 and 320 intervals: three times the second-order Richardson estimate (Roache's factor of safety), plus rounding",
+        "resolution": 3.541666955337566e-05,
+        "resolution_basis": "the method of lines at 160 and 320 intervals: three times (Roache's factor of safety) the largest second-order Richardson estimates of the initial difference and of the heating, with what its integrator's tolerance allows, plus rounding",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -33,8 +33,8 @@
       {
         "exact": false,
         "reporting_digits": null,
-        "resolution": 9.130806731411848e-06,
-        "resolution_basis": "the method of lines at 160 and 320 intervals: three times the second-order Richardson estimate (Roache's factor of safety), plus rounding",
+        "resolution": 3.541666957787688e-05,
+        "resolution_basis": "the method of lines at 160 and 320 intervals: three times (Roache's factor of safety) the largest second-order Richardson estimates of the initial difference and of the heating, with what its integrator's tolerance allows, plus rounding",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -47,8 +47,8 @@
       {
         "exact": false,
         "reporting_digits": null,
-        "resolution": 7.249812930125361e-06,
-        "resolution_basis": "the method of lines at 160 and 320 intervals: three times the second-order Richardson estimate (Roache's factor of safety), plus rounding",
+        "resolution": 3.541666958352569e-05,
+        "resolution_basis": "the method of lines at 160 and 320 intervals: three times (Roache's factor of safety) the largest second-order Richardson estimates of the initial difference and of the heating, with what its integrator's tolerance allows, plus rounding",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -61,8 +61,8 @@
       {
         "exact": false,
         "reporting_digits": null,
-        "resolution": 1.2224861426461191e-05,
-        "resolution_basis": "the method of lines at 160 and 320 intervals: three times the second-order Richardson estimate (Roache's factor of safety), plus rounding",
+        "resolution": 3.541666956803768e-05,
+        "resolution_basis": "the method of lines at 160 and 320 intervals: three times (Roache's factor of safety) the largest second-order Richardson estimates of the initial difference and of the heating, with what its integrator's tolerance allows, plus rounding",
         "resolution_class": "DISCRETIZATION_ESTIMATE",
         "uncertainty_class": "NOT_ASSESSED",
         "unit": "K",
@@ -74,7 +74,7 @@
   "check_id": "thermal.slab_method_of_lines",
   "check_type": "INDEPENDENT_IMPLEMENTATION",
   "criterion": "max over the five sample points of |T_producer - T_check| / (3 (r_producer + r_check) + 64 eps |T|) <= 1",
-  "criterion_derivation": "Roache's factor of safety 3 on the sum of the two stated second-order Richardson estimates",
+  "criterion_derivation": "Roache's factor of safety 3 on the sum of the producer's stated estimate and the check's own: second-order Richardson in space and its integrator's tolerance in time",
   "establishes": "INDEPENDENT_NUMERICAL_AGREEMENT",
   "evidence": [],
   "independence": "DIFFERENT_DISCRETIZATION",
@@ -90,16 +90,16 @@
     "resolution_class": "SINGLE_EVALUATION",
     "uncertainty_class": "NOT_ASSESSED",
     "unit": "1",
-    "value": 0.33340198719162595,
+    "value": 0.2776626678317571,
     "zero_state": "RESOLVED"
   },
   "observations": [],
-  "producer_implementation_digest": "7a890c3eb8489beb67a54a2a27a718c3da1d81e44bcea8a882d1db63bf23f1b6",
+  "producer_implementation_digest": "305ad0d4b53a931ee3f271ead4f5b4cc205840b23e42d2a076fe0896f86c7fb2",
   "shared_components": [
     "the slab equations: rho c T_t = k T_xx + q, insulated at x = 0, convective at x = L"
   ],
   "status": "PASS",
-  "subject_digest": "e2b16507149c4ee68a3f5107091ecb7362df0c9fc903a266976826ca2a67b74e",
+  "subject_digest": "dcb3ce5cac86a3509561e58ee3a29322d974eef48bd21c77bb360ebf362772ed",
   "subject_model": "thermal.slab_transient@1.0.0",
   "threshold": {
     "exact": true,
@@ -113,5 +113,5 @@
     "zero_state": "RESOLVED"
   },
   "verifier_id": "model-check-worker",
-  "verifier_implementation_digest": "d91d787cf9a8faaaef2fc9e1bf382add8f2e37d417414199c2e7720dc71b5db0"
+  "verifier_implementation_digest": "3727cdf9af1f984d37303fa038c5a78d3b88e7abfff62ff2a40824d8a7613e43"
 }

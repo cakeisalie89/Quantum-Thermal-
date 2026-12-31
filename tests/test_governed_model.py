@@ -107,6 +107,33 @@ def test_the_proposer_cannot_verify_through_the_store(world):
     assert g.authority.get(run.record_id).state is State.UNDER_REVIEW
 
 
+def test_who_ran_the_model_gives_no_verdict_through_the_store(world):
+    """AUD-331, asked of the store and not of decide(), which asks first: the
+    run's own worker, and another run of its agent that may verify."""
+    g, _, chk, _, _ = world
+    rid, twin = _fork(world, "by-its-runner").record_id, "ran-it-and-judges"
+    agents = g.gov.agents
+    agents.register(identity(
+        agent_id=agents.get(WORKER_ID).agent_id, instance_id=twin,
+        kind=PrincipalKind.AGENT, roles={AgentRole.VERIFIER}), by=BOOTSTRAP)
+    g.authority.transition(record_id=rid, dst=State.UNDER_REVIEW,
+                           actor=REVIEWER_ID, role=Role.VERIFIER)
+
+    def verify(actor):
+        g.authority.transition(
+            record_id=rid, dst=State.VERIFIED, actor=actor,
+            role=Role.VERIFIER,
+            evidence={"verification_report": chk.report_sha256})
+
+    for who, why in ((WORKER_ID, "whose own work it is"),
+                     (twin, "another run of agent")):
+        with pytest.raises(TransitionError, match=why):
+            verify(who)
+        assert g.authority.get(rid).state is State.UNDER_REVIEW
+    verify(REVIEWER_ID)                                         # control
+    assert g.authority.get(rid).state is State.VERIFIED
+
+
 def test_the_check_is_not_run_by_the_producer(world):
     g, run, _, _, _ = world
     with pytest.raises(ModelRunRefused, match="proposed or ran"):
@@ -245,6 +272,17 @@ def test_a_bundle_whose_invariant_failed_is_rejected(world):
     assert any("invariants not holding" in p for p in reason["problems"])
 
 
+def test_a_bundle_that_is_not_the_one_proposed_is_rejected(world):
+    """The report is of the bundle held, and the proposal named another."""
+    g, _, chk, _, _ = world
+    rec = g.decide(dataclasses.replace(_fork(world, "another"),
+                                       bundle_digest="0" * 64), chk)
+    assert rec.state is State.REJECTED
+    reason = json.loads(g.evidence.get(rec.evidence["rejection_reason"]))
+    assert "the bundle in evidence is not the one proposed" in \
+        reason["problems"]
+
+
 def test_a_direct_store_transition_cannot_bypass_the_content_rule(world):
     """The residual the last tranche recorded: a reviewer writing VERIFIED
     to the store directly, citing a report that exists and says FAIL. The
@@ -288,6 +326,43 @@ def test_a_failed_run_is_never_proposed(world, monkeypatch):
     with pytest.raises(ModelRunRefused, match="governed run was"):
         g.propose(**MODEL, parameters=INVALID, reuse=False,
                   out_dir=f"{WS}/shared/badrun-noreuse")
+    assert set(g.authority.all_records()) == before
+
+
+def test_a_run_that_left_something_else_is_never_proposed(world, monkeypatch):
+    """The run is VERIFIED, and what it left is nothing, or says not which
+    run it was, or is not what the record of its task stands on."""
+    g, run, _, _, _ = world
+    before = set(g.authority.all_records())
+    bundle = json.loads(g.evidence.get(run.bundle_sha256))
+    out = f"{WS}/shared/left"
+
+    def leaving(doc=None, **kw):
+        left = {} if doc is None else {f"{out}/bundle.json": g.evidence.put(
+            json.dumps(doc, sort_keys=True).encode())}
+        monkeypatch.setattr(g.gov, "run", lambda **_: dataclasses.replace(
+            run.governed, artifacts=left, **kw))
+
+    def propose():
+        return g.propose(**MODEL, parameters=PARAMS, out_dir=out, reuse=False)
+
+    leaving()
+    with pytest.raises(ModelRunRefused, match="no captured bundle at"):
+        propose()
+    with pytest.raises(ModelRunRefused, match="no captured identity"):
+        g.identity(**MODEL, parameters=PARAMS, out_dir=out)
+    with pytest.raises(ModelRunRefused, match="no captured verification at"):
+        g.check(run, check_id=CHECK, out_dir=out)
+    leaving({**bundle, "provenance": {}}, task_id="task-with-no-record")
+    with pytest.raises(ModelRunRefused, match="records no run identity"):
+        propose()
+    leaving({**bundle, "seed": 7})
+    with pytest.raises(ModelRunRefused, match="exists for another bundle"):
+        propose()
+    assert set(g.authority.all_records()) == before
+    monkeypatch.setattr(g.gov, "run", lambda **_: dataclasses.replace(
+        run.governed, artifacts={f"{out}/bundle.json": run.bundle_sha256}))
+    assert propose().record_id == run.record_id     # control: the same again
     assert set(g.authority.all_records()) == before
 
 

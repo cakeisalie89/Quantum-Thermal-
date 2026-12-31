@@ -965,6 +965,21 @@ def test_compare_bindings_diffs_the_job(ledger, log):
         ("alice/t1/k", "job_id")]
 
 
+def test_compare_bindings_names_what_one_reader_holds_alone(ledger, log):
+    ledger.bind(owner="alice", tool_id="t1", key="k", request_digest=RD_A,
+                task_id="task-A", job_id="job-A")
+    recon = _second(log)
+    held = recon.bindings.pop(("alice", "t1", "k"))
+    assert [(d.record_id, d.field_name, d.live, d.reconstructed)
+            for d in compare_bindings(ledger, recon)] == [
+        ("alice/t1/k", "binding", "task-A", None)]
+    recon.bindings.update({("alice", "t1", "k"): held,
+                           ("bob", "t1", "k"): held | {"task_id": "task-B"}})
+    assert [(d.record_id, d.field_name, d.live, d.reconstructed)
+            for d in compare_bindings(ledger, recon)] == [
+        ("bob/t1/k", "binding", None, "task-B")]
+
+
 def test_a_binding_naming_no_job_is_held_with_the_empty_one_by_both(
         ledger, log):
     """Control: a binding appended past the gate with no job, at its own

@@ -153,6 +153,20 @@
       "find": "        parts = tuple(rel.split(\"/\"))\n",
       "replace": "        parts = PurePosixPath(rel).parts\n",
       "rationale": "AUD-223: './doc.md' and 'docs//x.md' are indexed, and quoted, under names the allowlist does not list"
+    },
+    {
+      "name": "GTA22_another_run_of_the_same_agent_verifies_its_work",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if not separation.allowed:\n            raise ValueError(f\"refusing to run: {separation.reason}\")\n",
+      "replace": "        if False:\n            raise ValueError(f\"refusing to run: {separation.reason}\")\n",
+      "rationale": "a worker that restarts under a second name with the verifier's role finds its own work good"
+    },
+    {
+      "name": "R14_a_search_under_a_path_is_a_search_everywhere",
+      "path": "agent_substrate/rag_index.py",
+      "find": "            if path_prefix and not chunk[\"path\"].startswith(path_prefix):",
+      "replace": "            if path_prefix is None and not chunk[\"path\"]:",
+      "rationale": "AUD-410. a reader who asks one document is given spans of the others as its own"
     }
   ]
 }

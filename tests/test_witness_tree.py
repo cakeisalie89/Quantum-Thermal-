@@ -176,6 +176,21 @@ def test_provisioning_is_at_the_first_records_tree_only(tmp_path):
         fresh.provision_tree(w.tree_at(1))
 
 
+def test_a_tree_held_for_one_name_is_not_anothers(tmp_path):
+    """Two names that differ only in what a file name cannot hold share the
+    witness's file, and neither is taken for the other."""
+    w = World(tmp_path)
+    ev, wit = w.events(), w.witnesses["w1"]
+    first = [W.TreeCheckpoint(W.origin_of(name, ev), 1,
+                              T.root(T.entries_of(ev[:1])).hex())
+             for name in ("lab:log", "lab_log")]
+    assert wit._tree_path(first[0].origin) == wit._tree_path(first[1].origin)
+    wit.provision_tree(first[0])
+    assert wit._load_tree(first[0].origin) == first[0]
+    with pytest.raises(W.WitnessError, match="names another origin"):
+        wit._load_tree(first[1].origin)
+
+
 def test_a_log_cut_below_a_cosigned_tree_is_truncated(tmp_path):
     w = World(tmp_path, n=8)
     w.witness()
