@@ -1,0 +1,621 @@
+{
+  "title": "T-2 closure: every authority decision against the history it is appended onto",
+  "note": "D-2026-156. Each mutation removes one part of the closure: a refused fold remembered and never resumed past; a decision taken inside the writer lock, against the head, by the capability, egress and secret writers, the execution record, the compensation authorization and the governed read; one answer consuming one undo on replay; and the second reader's restatement of each. Five move a decision out of the lock (TC5, TC23, TC27, TC33) or off the head (TC26), and are killed by tests/test_decided_under_lock.py, which holds a decision open while another writer competes. TC72 to TC74 (AUD-391) are of how an undo ended. TC75 to TC78 (AUD-392) are of the notes that a run is shown. TC79 (AUD-393) picks them by name.",
+  "suites": [
+    "tests/test_refused_fold.py",
+    "tests/test_t2_closure.py",
+    "tests/test_t2_governed.py",
+    "tests/test_decided_under_lock.py"
+  ],
+  "mutations": [
+    {
+      "name": "TC1_a_refused_fold_is_resumed",
+      "path": "agent_substrate/events.py",
+      "find": "        check_projection(self)\n        try:\n            return fold(self, *args, **kwargs)\n",
+      "replace": "        try:\n            return fold(self, *args, **kwargs)\n",
+      "rationale": "a catch-up after a refused one starts past the refused record and decides against a projection that skipped it"
+    },
+    {
+      "name": "TC2_a_refused_fold_is_forgotten",
+      "path": "agent_substrate/events.py",
+      "find": "            self._fold_refused = exc\n            raise\n    return run\n\n\ndef check_projection",
+      "replace": "            raise\n    return run\n\n\ndef check_projection",
+      "rationale": "the refusal is not remembered, so the next call resumes from the anchor that already moved past it"
+    },
+    {
+      "name": "TC3_a_refused_load_is_forgotten",
+      "path": "agent_substrate/events.py",
+      "find": "        self._fold_refused = None\n        try:\n            return load(self, *args, **kwargs)\n        except BaseException as exc:\n            self._fold_refused = exc\n            raise\n",
+      "replace": "        self._fold_refused = None\n        return load(self, *args, **kwargs)\n",
+      "rationale": "a load that raised leaves an emptied projection and its old anchor, and the next catch-up folds new records onto nothing"
+    },
+    {
+      "name": "TC4_a_successful_load_does_not_clear_a_refusal",
+      "path": "agent_substrate/events.py",
+      "find": "        self._fold_refused = None\n        try:\n            return load(",
+      "replace": "        try:\n            return load(",
+      "rationale": "a refusal outlives the full rebuild that answered it: a projection is refused forever by a fault that has gone"
+    },
+    {
+      "name": "TC5_the_mixin_decides_outside_the_lock",
+      "path": "agent_substrate/events.py",
+      "find": "        ev = self.log.append_decided(under_lock, judge=self._judge)\n",
+      "replace": "        ev = self.log.append(**under_lock(self.log.verify().head_seq))\n",
+      "rationale": "the capability, egress and secret writers re-read and decide, then append without the lock: another writer lands in the gap"
+    },
+    {
+      "name": "TC6_the_mixin_decides_without_reading",
+      "path": "agent_substrate/events.py",
+      "find": "            self._fold_new()\n            return decide(head_seq)\n",
+      "replace": "            return decide(head_seq)\n",
+      "rationale": "a writer decides against the projection it loaded, not the history it appends onto"
+    },
+    {
+      "name": "TC7_in_force_answers_after_a_refusal",
+      "path": "agent_substrate/capability.py",
+      "find": "        check_projection(self)\n        if at_seq is not None and at_seq > self._folded_through:\n",
+      "replace": "        if at_seq is not None and at_seq > self._folded_through:\n",
+      "rationale": "a ledger that refused a later record still names a set for a position it already read"
+    },
+    {
+      "name": "TC8_in_force_answers_from_a_stale_ledger",
+      "path": "agent_substrate/capability.py",
+      "find": "        if at_seq is not None and at_seq > self._folded_through:\n            self._fold_new()\n",
+      "replace": "        if False:\n            self._fold_new()\n",
+      "rationale": "a grant revoked by another process is in force for a ledger that loaded before the revocation"
+    },
+    {
+      "name": "TC9_agents_resume_past_a_refusal",
+      "path": "agent_substrate/agents.py",
+      "find": "    @projection_fold\n    def _fold_new(self) -> None:",
+      "replace": "    def _fold_new(self) -> None:",
+      "rationale": "the agent directory decides against a projection that skipped a record it refused"
+    },
+    {
+      "name": "TC10_memory_resumes_past_a_refusal",
+      "path": "agent_substrate/memory.py",
+      "find": "    @projection_fold\n    def _fold_new(self) -> None:",
+      "replace": "    def _fold_new(self) -> None:",
+      "rationale": "the memory store writes onto a history its own replay refuses (measured at b9b2187)"
+    },
+    {
+      "name": "TC11_policy_resumes_past_a_refusal",
+      "path": "agent_substrate/policy.py",
+      "find": "    @projection_fold\n    def _fold_new(self) -> None:",
+      "replace": "    def _fold_new(self) -> None:",
+      "rationale": "the policy store records a decision against a projection that skipped a forged one"
+    },
+    {
+      "name": "TC12_scheduler_resumes_past_a_refusal",
+      "path": "agent_substrate/scheduler.py",
+      "find": "    @projection_fold\n    def _fold_new(self) -> None:",
+      "replace": "    def _fold_new(self) -> None:",
+      "rationale": "the scheduler enqueues onto a history its replay refuses"
+    },
+    {
+      "name": "TC13_agents_load_leaves_a_projection_to_resume",
+      "path": "agent_substrate/agents.py",
+      "find": "    @projection_load\n    def load(self) -> \"AgentDirectory\":",
+      "replace": "    def load(self) -> \"AgentDirectory\":",
+      "rationale": "a refused load empties the directory and keeps its anchor; the next write decides against nothing"
+    },
+    {
+      "name": "TC14_capability_load_leaves_a_projection_to_resume",
+      "path": "agent_substrate/capability.py",
+      "find": "    @projection_load\n    def load(self) -> \"CapabilityLedger\":",
+      "replace": "    def load(self) -> \"CapabilityLedger\":",
+      "rationale": "a refused load empties the ledger and keeps its anchor"
+    },
+    {
+      "name": "TC15_a_grant_is_revoked_twice",
+      "path": "agent_substrate/capability.py",
+      "find": "            if capability_id in self._revoked:\n                raise CapabilityRevoked(",
+      "replace": "            if False:\n                raise CapabilityRevoked(",
+      "rationale": "a revocation from a stale view is written again; the second record says a person withdrew a grant nobody held"
+    },
+    {
+      "name": "TC16_a_capability_id_issued_elsewhere_is_reissued",
+      "path": "agent_substrate/capability.py",
+      "find": "            if cap.capability_id in self._issued:\n                raise CapabilityError(",
+      "replace": "            if False:\n                raise CapabilityError(",
+      "rationale": "two grants under one id: every later load refuses the history (measured at b9b2187)"
+    },
+    {
+      "name": "TC17_a_service_is_registered_twice_with_other_terms",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if existing is not None and existing.digest() != svc.digest():\n                raise NetworkError(\n                    f\"service {svc.service_id!r} is already registered with \"",
+      "replace": "            if False:\n                raise NetworkError(\n                    f\"service {svc.service_id!r} is already registered with \"",
+      "rationale": "in an authority that keeps no log, where nobody else is asked, a contract in force is replaced by another under its id"
+    },
+    {
+      "name": "TC18_an_egress_grant_id_is_reused",
+      "path": "agent_substrate/netauth.py",
+      "find": "        def unused() -> None:\n            if g.grant_id in self._grants:",
+      "replace": "        def unused() -> None:\n            if False:",
+      "rationale": "two egress grants under one id (measured at b9b2187)"
+    },
+    {
+      "name": "TC19_an_egress_grant_is_revoked_twice",
+      "path": "agent_substrate/netauth.py",
+      "find": "            if grant_id in self._revoked:\n                raise NetworkError(",
+      "replace": "            if False:\n                raise NetworkError(",
+      "rationale": "a revocation from a stale view is written again"
+    },
+    {
+      "name": "TC20_an_egress_request_is_recorded_as_first_decided",
+      "path": "agent_substrate/netauth.py",
+      "find": "                final = fresh\n",
+      "replace": "                final = decision\n",
+      "rationale": "a request allowed against a stale view is recorded allowed after the grant was revoked or the budget spent"
+    },
+    {
+      "name": "TC21_a_secret_is_provisioned_from_two_sources",
+      "path": "agent_substrate/secrets.py",
+      "find": "                if first is not None and first != desc:\n                    raise SecretError(",
+      "replace": "                if False:\n                    raise SecretError(",
+      "rationale": "one secret id is provisioned from two sources: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
+    },
+    {
+      "name": "TC22_a_secret_grant_is_revoked_twice",
+      "path": "agent_substrate/secrets.py",
+      "find": "            if grant_id in self._revoked:\n                raise SecretRevoked(",
+      "replace": "            if False:\n                raise SecretRevoked(",
+      "rationale": "a revocation from a stale view is written again"
+    },
+    {
+      "name": "TC23_the_execution_record_is_decided_outside_the_lock",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        self.log.append_decided(decide_execution,\n                                judge=self._refuse_unreplayable)\n",
+      "replace": "        self.log.append(**decide_execution(self._head_seq()))\n",
+      "rationale": "a recovery that lands between the decision and the write leaves an execution record for a task that is not running"
+    },
+    {
+      "name": "TC24_the_execution_record_ignores_the_lease",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                if cur is None or held != lease.lease_id:",
+      "replace": "                if cur is None:",
+      "rationale": "a task let again to the same worker identity is credited with the first attempt's result"
+    },
+    {
+      "name": "TC25_the_execution_record_ignores_the_lifecycle",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                check_execution(cur, worker, at_seq=head_seq + 1)\n",
+      "replace": "                pass\n",
+      "rationale": "a task finished under the same lease is given an executor after its outcome"
+    },
+    {
+      "name": "TC26_the_execution_record_is_decided_against_a_stale_view",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            cur = self._projection_at_head().tasks.get(task_id)\n",
+      "replace": "            cur = (self._after_move[0] if self._after_move else self.projection()).tasks.get(task_id)\n",
+      "rationale": "the decision reads the projection from before the tool ran, not the head it is written onto"
+    },
+    {
+      "name": "TC27_the_compensation_is_authorized_outside_the_lock",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        authorization = self.log.append_decided(prepare)\n",
+      "replace": "        authorization = self.log.append(**prepare(self._head_seq()))\n",
+      "rationale": "two supervisors holding one answer each authorize and run the undo"
+    },
+    {
+      "name": "TC28_an_answer_is_not_consumed",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            prior = self.projection().compensations.get(escalation_id)\n            if prior is not None:",
+      "replace": "            prior = self.projection().compensations.get(escalation_id)\n            if False:",
+      "rationale": "one COMPENSATE answer runs the external undo once per call (measured at b9b2187)"
+    },
+    {
+      "name": "TC29_the_answer_is_read_from_the_loaded_view",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            self.agents._fold_new()\n            esc = self.agents.escalation(escalation_id)\n",
+      "replace": "            esc = self.agents.escalation(escalation_id)\n",
+      "rationale": "an answer given after this supervisor loaded is refused as unanswered"
+    },
+    {
+      "name": "TC30_replay_accepts_a_second_authorization",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                prior = comps.get(eid)\n                if prior is not None:",
+      "replace": "                prior = comps.get(eid)\n                if False:",
+      "rationale": "a forged second authorization of one answer replays as a second undo nobody decided"
+    },
+    {
+      "name": "TC31_replay_accepts_an_outcome_with_no_authorization",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    if granted is None or \\\n                            granted[\"authorized_seq\"] != \\\n                            p.get(\"authorization_seq\") or \\\n                            granted[\"task_id\"] != p.get(\"task_id\"):",
+      "replace": "                    if granted is None:\n                        granted = {\"task_id\": p.get(\"task_id\"), \"authorized_seq\": None, \"ran_seq\": None}\n                    if False:",
+      "rationale": "an undo recorded against no authorization replays as one a person decided"
+    },
+    {
+      "name": "TC41_replay_accepts_an_authorization_of_an_answer_to_leave_it",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        or esc.state is not EscalationState.ANSWERED\n                        or esc.answer != \"COMPENSATE\"):",
+      "replace": "                        or esc.state is not EscalationState.ANSWERED):",
+      "rationale": "a forged authorization citing a person's ACCEPT_AS_DONE replays as an undo that person decided"
+    },
+    {
+      "name": "TC32_replay_accepts_a_second_outcome",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    if granted[\"ran_seq\"] is not None:\n                        raise TaskTransitionError(",
+      "replace": "                    if False:\n                        raise TaskTransitionError(",
+      "rationale": "two outcomes recorded for one authorized undo"
+    },
+    {
+      "name": "TC33_an_allowed_read_is_decided_outside_the_lock",
+      "path": "agent_substrate/readpath.py",
+      "find": "        self.log.append_decided(decide)\n        if refused:",
+      "replace": "        self.log.append(**decide(self.log.verify().head_seq))\n        if refused:",
+      "rationale": "a revocation landing between the decision and the write leaves an allowed read under a revoked grant"
+    },
+    {
+      "name": "TC34_an_allowed_read_is_not_decided_again",
+      "path": "agent_substrate/readpath.py",
+      "find": "            try:\n                # at the position this record is written: the head is the\n                # last record folded, and the read lands after it. Asked at\n                # the head, a grant expiring there allowed a read recorded\n                # past its end (AUD-109).\n                self._check(req, capability_id, self._grants(head_seq + 1))\n            except ReadDenied as exc:\n                refused.append(",
+      "replace": "            try:\n                pass\n            except ReadDenied as exc:\n                refused.append(",
+      "rationale": "a read is recorded allowed under a grant revoked while it ran (measured at b9b2187)"
+    },
+    {
+      "name": "TC35_the_verifier_reads_with_a_snapshot",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                            capabilities=self.capabilities) as reader:",
+      "replace": "                            capabilities=self.capabilities.in_force(self._head_seq())) as reader:",
+      "rationale": "the verifier's reads are decided against a set taken before they began"
+    },
+    {
+      "name": "TC36_second_reader_misses_allowed_egress_under_a_revoked_grant",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if why:\n        _note(out, ev, f\"egress grant {gid!r} {why}, and a request under it ",
+      "replace": "    if False:\n        _note(out, ev, f\"egress grant {gid!r} {why}, and a request under it ",
+      "rationale": "the independent reader does not see an allowed request under a grant revoked before it"
+    },
+    {
+      "name": "TC37_second_reader_misses_two_provisioning_sources",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if first is not None and first != p.get(\"provider\"):",
+      "replace": "    if False:",
+      "rationale": "the independent reader does not see one secret provisioned from two sources"
+    },
+    {
+      "name": "TC38_second_reader_misses_a_second_authorization",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    prior = out.compensation_authorizations.get(eid)\n    if prior is not None:",
+      "replace": "    prior = out.compensation_authorizations.get(eid)\n    if False:",
+      "rationale": "the independent reader does not see one answer authorizing two undos"
+    },
+    {
+      "name": "TC39_second_reader_misses_an_unauthorized_outcome",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if granted is None or granted[\"authorized_seq\"] != \\\n            p.get(\"authorization_seq\") or granted[\"task_id\"] != tid:",
+      "replace": "    if False:",
+      "rationale": "the independent reader does not see an undo recorded against no authorization"
+    },
+    {
+      "name": "TC40_second_reader_accepts_an_answer_to_leave_it",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if esc is None or esc.get(\"state\") != \"ANSWERED\" or \\\n            esc.get(\"answer\") != \"COMPENSATE\" or \\",
+      "replace": "    if esc is None or esc.get(\"state\") != \"ANSWERED\" or \\\n            False or \\",
+      "rationale": "the independent reader accepts an authorization citing an answer that was not COMPENSATE"
+    },
+    {
+      "name": "MQ6_a_run_is_shown_memory_as_last_read",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        notes = sorted(self.memory.catch_up().current(),\n",
+      "replace": "        notes = sorted(self.memory.current(),\n",
+      "rationale": "AUD-092: a note retracted by another process is put in front of a run as current memory, and the run's context record names it"
+    },
+    {
+      "name": "TC42_an_undo_of_another_tool_than_the_task_s_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                if p.get(\"compensated_tool\") != tasks[tid].tool_id \\\n                        or not isinstance(",
+      "replace": "                if not isinstance(",
+      "rationale": "AUD-322: a person's answer about one tool authorizes the undoing of another"
+    },
+    {
+      "name": "TC43_an_undo_by_a_tool_of_no_name_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        or not p[\"compensating_tool\"] \\\n                        or not is_digest(",
+      "replace": "                        or not is_digest(",
+      "rationale": "AUD-322, of an empty name"
+    },
+    {
+      "name": "TC44_an_undo_by_something_that_is_no_name_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        or not isinstance(p.get(\"compensating_tool\"), str) \\\n                        or not p[\"compensating_tool\"] \\\n",
+      "replace": "                        or not p.get(\"compensating_tool\") \\\n",
+      "rationale": "AUD-322, of a name that is no text"
+    },
+    {
+      "name": "TC45_an_undo_with_no_contract_is_authorized",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        or not p[\"compensating_tool\"] \\\n                        or not is_digest(p.get(\"contract_digest\")):\n",
+      "replace": "                        or not p[\"compensating_tool\"]:\n",
+      "rationale": "AUD-322: which version of the undoing tool was meant is not said"
+    },
+    {
+      "name": "TC46_an_undo_is_recorded_as_of_other_tools",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    apart = [k for k in _UNDO if p.get(k) != granted[k]]\n",
+      "replace": "                    apart: list = []\n",
+      "rationale": "AUD-322: the record of the undo names tools that nobody authorized"
+    },
+    {
+      "name": "TC47_an_undo_is_recorded_by_somebody_else",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    if ev.actor != granted[\"by\"]:\n                        apart.append(\"actor\")\n",
+      "replace": "                    if False:\n                        apart.append(\"actor\")\n",
+      "rationale": "AUD-322: anybody says how the undo ended"
+    },
+    {
+      "name": "TC48_an_undo_ends_as_no_run_does",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    if p.get(\"outcome\") not in [o.value for o in Outcome]:\n                        apart.append(\"outcome\")\n",
+      "replace": "                    if False:\n                        apart.append(\"outcome\")\n",
+      "rationale": "AUD-322: an undo is recorded with an outcome that no run of a tool has"
+    },
+    {
+      "name": "TC49_an_undo_is_recorded_under_another_contract",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "_UNDO = (\"compensated_tool\", \"compensating_tool\", \"contract_digest\")\n",
+      "replace": "_UNDO = (\"compensated_tool\", \"compensating_tool\")\n",
+      "rationale": "AUD-322, of the undoing tool's contract"
+    },
+    {
+      "name": "TC50_the_second_reader_takes_an_undo_of_other_tools",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        other = [k for k in _UNDO if p.get(k) != granted[k]]\n",
+      "replace": "        other: list = []\n",
+      "rationale": "AUD-322, restated: the second reader takes an undo whose tools are not the ones that were permitted"
+    },
+    {
+      "name": "TC51_the_second_reader_takes_an_undo_from_anybody",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if ev.actor != granted[\"by\"]:\n            other.append(\"actor\")\n",
+      "replace": "        if False:\n            other.append(\"actor\")\n",
+      "rationale": "AUD-322, restated: who wrote it"
+    },
+    {
+      "name": "TC52_the_second_reader_takes_an_undo_that_ended_as_no_run",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not isinstance(p.get(\"outcome\"), str) or \\\n                p[\"outcome\"] not in _RUN_ENDS:\n            other.append(\"outcome\")\n",
+      "replace": "        if False:\n            other.append(\"outcome\")\n",
+      "rationale": "AUD-322, restated: how it ended"
+    },
+    {
+      "name": "TC53_the_second_reader_authorizes_an_undo_of_another_tool",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if runs is None or p.get(\"compensated_tool\") != runs or \\\n            not _f_name(",
+      "replace": "    if not _f_name(",
+      "rationale": "AUD-322, restated: whose tool is undone"
+    },
+    {
+      "name": "TC54_the_second_reader_authorizes_an_undo_by_no_named_tool",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            not _f_name(p.get(\"compensating_tool\")) or \\\n            not _is_digest(p.get(\"contract_digest\")):\n",
+      "replace": "            not _is_digest(p.get(\"contract_digest\")):\n",
+      "rationale": "AUD-322, restated: with what"
+    },
+    {
+      "name": "TC55_the_second_reader_authorizes_an_undo_with_no_contract",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            not _f_name(p.get(\"compensating_tool\")) or \\\n            not _is_digest(p.get(\"contract_digest\")):\n",
+      "replace": "            not _f_name(p.get(\"compensating_tool\")):\n",
+      "rationale": "AUD-322, restated: by which contract"
+    },
+    {
+      "name": "TC56_a_task_is_taken_under_any_lease",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    why = _not_handed(task, lease, jobs, queued)\n                    if why is not None:\n",
+      "replace": "                    why = _not_handed(task, lease, jobs, queued)\n                    if False:\n",
+      "rationale": "AUD-326: a worker takes a task for as long as it likes, and a late report is in time"
+    },
+    {
+      "name": "TC57_work_that_was_not_handed_out_is_taken",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if mine in out:\n        return None\n",
+      "replace": "    if mine in out or not out:\n        return None\n",
+      "rationale": "AUD-326: a task is taken before the queue lets its work go, ahead of what it waits for"
+    },
+    {
+      "name": "TC58_somebody_else_s_job_hands_the_task_out",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "           if job[:3] == (task.task_id, task.submitter, task.inputs_digest)]\n",
+      "replace": "           if (job[0], job[2]) == (task.task_id, task.inputs_digest)]\n",
+      "rationale": "AUD-326: a worker queues a job of its own for the task and is handed the work"
+    },
+    {
+      "name": "TC59_a_job_of_other_work_hands_the_task_out",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "           if job[:3] == (task.task_id, task.submitter, task.inputs_digest)]\n",
+      "replace": "           if job[:2] == (task.task_id, task.submitter)]\n",
+      "rationale": "AUD-326: another job of the submitter's stands for this one"
+    },
+    {
+      "name": "TC60_work_that_went_back_to_the_queue_is_still_out",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                   \"dst\") == JobState.DISPATCHED.value else None\n",
+      "replace": "                   \"dst\") == JobState.DISPATCHED.value else was.out\n",
+      "rationale": "AUD-326: a task is taken under a lease that was given back"
+    },
+    {
+      "name": "TC61_a_lease_ends_where_it_first_did",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        out = was.out and (*was.out[:2], ev.seq + p[\"lease_seqs\"]) \\\n            if type(p.get(\"lease_seqs\")) is int else was.out\n",
+      "replace": "        out = was.out\n",
+      "rationale": "AUD-326: the holder of a lease that the queue extended cannot take the task under it"
+    },
+    {
+      "name": "TC62_a_second_job_under_an_id_takes_the_work_back",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if isinstance(jid, str) and isinstance(tid, str) and jid not in jobs:\n",
+      "replace": "        if isinstance(jid, str) and isinstance(tid, str):\n",
+      "rationale": "AUD-326: a record that the queue refuses unmakes the hand-out"
+    },
+    {
+      "name": "TC63_what_the_queue_says_is_not_kept",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        _hand_out(ev, p, jobs, queued)\n",
+      "replace": "                        pass\n",
+      "rationale": "AUD-326: with no job known for a task, no lease of it is asked about"
+    },
+    {
+      "name": "TC64_the_writer_forgets_whose_the_work_is",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        queued: dict = dict(start.queued) if start is not None else {}\n",
+      "replace": "        queued: dict = {}\n",
+      "rationale": "AUD-326: the replay refuses what the write path has just let through"
+    },
+    {
+      "name": "TC65_the_second_reader_takes_a_task_under_any_lease",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            why = _not_let(cur, lease, let_for.get(tid, ())) \\\n                if p.get(\"dst\") == _TASK_LEASED else None\n",
+      "replace": "            why = None\n",
+      "rationale": "AUD-326, restated: the second reader takes a task under a lease that does not let it go out"
+    },
+    {
+      "name": "TC66_the_second_reader_takes_work_that_was_not_let_out",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not out or (mine is not None and mine in out):\n        return None\n",
+      "replace": "    if not [o for o in out if o is not None] or mine in out:\n        return None\n",
+      "rationale": "AUD-326, restated: nothing was handed out"
+    },
+    {
+      "name": "TC67_the_second_reader_takes_somebody_else_s_job",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    out = [job[3] for job in jobs if job[:3] == of]\n",
+      "replace": "    out = [job[3] for job in jobs if [job[0], job[2]] == [of[0], of[2]]]\n",
+      "rationale": "AUD-326, restated: who queued it"
+    },
+    {
+      "name": "TC68_the_second_reader_takes_a_job_of_other_work",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    out = [job[3] for job in jobs if job[:3] == of]\n",
+      "replace": "    out = [job[3] for job in jobs if job[:2] == of[:2]]\n",
+      "rationale": "AUD-326, restated: on what work"
+    },
+    {
+      "name": "TC69_the_second_reader_keeps_a_lease_that_was_given_back",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                   if p.get(\"dst\") == \"DISPATCHED\" else None)\n",
+      "replace": "                   if p.get(\"dst\") == \"DISPATCHED\" else held[3])\n",
+      "rationale": "AUD-326, restated: work that went back"
+    },
+    {
+      "name": "TC70_the_second_reader_ends_a_lease_where_it_first_did",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        held[3][2] = ev.seq + p[\"lease_seqs\"]\n",
+      "replace": "        pass\n",
+      "rationale": "AUD-326, restated: a renewal"
+    },
+    {
+      "name": "TC71_the_second_reader_lets_a_second_job_take_the_work_back",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if isinstance(job, dict) and jid not in let and \\\n",
+      "replace": "        if isinstance(job, dict) and \\\n",
+      "rationale": "AUD-326, restated: the first job under an id"
+    },
+    {
+      "name": "TC72_an_undo_that_failed_is_recorded_as_done",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                            (type(status) is not int or status != 0):\n                        # one that failed, told as done (AUD-391)",
+      "replace": "                            type(status) is not int:\n                        # one that failed, told as done (AUD-391)",
+      "rationale": "AUD-391: an undo whose process exited 1 is on record as completed, and the history loads"
+    },
+    {
+      "name": "TC73_the_second_reader_takes_one_that_failed_as_done",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                (type(status) is not int or status != 0):\n            other.append(\"exit_status\")",
+      "replace": "                (type(status) is not int):\n            other.append(\"exit_status\")",
+      "rationale": "AUD-391: an undo whose process exited 1 is on record as completed, and the second reader has nothing to say"
+    },
+    {
+      "name": "TC74_an_undo_that_did_not_exit_is_done",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                            (type(status) is not int or status != 0):\n                        # one that failed, told as done (AUD-391)",
+      "replace": "                            (status or 0) != 0:\n                        # one that failed, told as done (AUD-391)",
+      "rationale": "AUD-391: an undo that never exited, or whose status is the word no, is on record as completed"
+    },
+    {
+      "name": "TC75_a_run_is_shown_the_notes_of_one_withdrawn",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                      if not self.memory.rests_on(e, lost)][-3:]:\n",
+      "replace": "                      if e][-3:]:\n",
+      "rationale": "AUD-392: the notes of a run whose verdict was withdrawn are put in front of the next one as current"
+    },
+    {
+      "name": "TC76_only_a_note_on_the_bytes_themselves_goes",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                      if not self.memory.rests_on(e, lost)][-3:]:\n",
+      "replace": "                      if not lost & set(e.derived_from)][-3:]:\n",
+      "rationale": "AUD-392: a summary of a withdrawn run's note is put in front of the next run as current"
+    },
+    {
+      "name": "TC77_what_a_standing_run_left_too_is_lost",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        return by(TaskState.INVALIDATED) - by(TaskState.VERIFIED)\n",
+      "replace": "        return by(TaskState.INVALIDATED)\n",
+      "rationale": "AUD-392: a note on bytes that a run standing VERIFIED left is kept from every later run"
+    },
+    {
+      "name": "TC78_the_last_three_are_taken_before_they_are_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        for entry in [e for e in notes\n                      if not self.memory.rests_on(e, lost)][-3:]:\n",
+      "replace": "        for entry in [e for e in notes[-3:]\n                      if not self.memory.rests_on(e, lost)]:\n",
+      "rationale": "AUD-392: three notes that are kept back take the place of the three that stand"
+    },
+    {
+      "name": "TC79_a_run_is_shown_the_notes_whose_names_sort_last",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                       key=lambda e: e.created_seq)\n",
+      "replace": "                       key=lambda e: e.memory_id)\n",
+      "rationale": "AUD-393: whoever names a note to sort last has it put in front of every later run"
+    },
+    {
+      "name": "TC80_what_anybody_says_a_run_left_is_taken",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \\\n",
+      "replace": "                elif ev.action == ACT_EVIDENCE and \\\n",
+      "rationale": "what a run left is what the last record naming its task says, whoever wrote it"
+    },
+    {
+      "name": "TC81_a_capture_once_the_work_was_done_is_taken",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        tasks[ev.target].state is TaskState.EXECUTING:\n",
+      "replace": "                        tasks[ev.target].state:\n",
+      "rationale": "a record made after the work was done takes the place of what the run left"
+    },
+    {
+      "name": "TC82_a_capture_of_no_task_ends_the_replay",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        ev.target in tasks and \\\n",
+      "replace": "                        True and \\\n",
+      "rationale": "one record that names a task nobody knows ends every replay of the tasks in KeyError"
+    },
+    {
+      "name": "TC83_what_is_no_digest_is_what_a_run_left",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        if is_digest(sha)} if isinstance(arts, dict) else {}\n",
+      "replace": "                        if sha} if isinstance(arts, dict) else {}\n",
+      "rationale": "a value that is no digest is kept as one of the files that a run left"
+    },
+    {
+      "name": "TC84_a_capture_that_holds_none_ends_the_replay",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        if is_digest(sha)} if isinstance(arts, dict) else {}\n",
+      "replace": "                        if is_digest(sha)}\n",
+      "rationale": "one record that holds no mapping ends every replay of the tasks in AttributeError"
+    },
+    {
+      "name": "TC85_what_the_tasks_before_left_is_forgotten",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        left: dict = dict(start.left) if start is not None else {}\n",
+      "replace": "        left: dict = {}\n",
+      "rationale": "the runner's next move forgets what every task before had left"
+    },
+    {
+      "name": "TC86_whatever_the_runner_wrote_is_a_capture",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \\\n",
+      "replace": "                elif ev.actor == CAPTURER and \\\n",
+      "rationale": "AUD-392: after another record of the runner's a run is said to have left nothing, and the notes on what it left are shown once its verdict is withdrawn"
+    }
+  ]
+}

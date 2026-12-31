@@ -1,0 +1,895 @@
+{
+  "title": "Audit queries and provenance-gap detection",
+  "note": "The interesting mutations are A2, A3 and A7: they do not break a chain, they make an INCOMPLETE chain read as complete. A hole in provenance is indistinguishable from a fabrication nobody noticed, so an auditor that cannot see holes is worse than none -- it produces confident reassurance.  A13 and A20 are the pair that matters most: A13 hides canonical authority resting on a withdrawn input, and A20 is the real defect that made that state unfixable -- the cascade cited a digest it never stored, so it could not run at all in the only configuration where citations are checked. AUD-371: A71 to A84 take away, one at a time, what _verdict_gaps asks of the checks that a VERIFIED verdict stands on. AUD-380: A85 to A89 are of the reads that a VERIFIED verdict stands on.",
+  "suites": [
+    "tests/test_agent_audit.py",
+    "tests/test_agent_hostile_campaign.py",
+    "tests/test_agent_substrate.py",
+    "tests/test_agent_substrate_isolation.py",
+    "tests/test_agent_readers_never_raise.py"
+  ],
+  "mutations": [
+    {
+      "name": "A1_audit_accepts_a_tampered_log",
+      "path": "agent_substrate/audit.py",
+      "find": "        report, events = log.read_verified()\n        report.raise_if_bad()\n        if since_seq",
+      "replace": "        report, events = log.read_verified()\n        if since_seq",
+      "rationale": "an audit produces a confident answer about a document that may have been rewritten -- worse than refusing"
+    },
+    {
+      "name": "A2_missing_records_not_reported",
+      "path": "agent_substrate/audit.py",
+      "find": "            if required not in seen:",
+      "replace": "            if False:",
+      "rationale": "a VERIFIED task with no evidence record reads as fully supported"
+    },
+    {
+      "name": "A3_self_verification_not_flagged",
+      "path": "agent_substrate/audit.py",
+      "find": "            if executed_by is not None and executed_by == verified_by:",
+      "replace": "            if False:",
+      "rationale": "a log written outside the gate showing an executor verifying itself passes the audit"
+    },
+    {
+      "name": "A4_redaction_removed",
+      "path": "agent_substrate/audit.py",
+      "find": "            out[k] = REDACTED if _looks_secret(k) else redact(v)",
+      "replace": "            out[k] = redact(v)",
+      "rationale": "credential-shaped fields leave the module intact and land in reports"
+    },
+    {
+      "name": "A5_separators_not_flattened",
+      "path": "agent_substrate/audit.py",
+      "find": "    flattened = re.sub(r\"[_\\-.:/]+\", \" \", str(key))",
+      "replace": "    flattened = str(key)",
+      "rationale": "bearer_token and api-key slip the net, because _ is a word character"
+    },
+    {
+      "name": "A6_artifact_traced_by_any_string",
+      "path": "agent_substrate/audit.py",
+      "find": "        if not is_digest(digest):",
+      "replace": "        if False:",
+      "rationale": "artifacts are traced by name rather than by content"
+    },
+    {
+      "name": "A7_completeness_always_true",
+      "path": "agent_substrate/audit.py",
+      "find": "        return not self.gaps",
+      "replace": "        return True",
+      "rationale": "every chain reports as complete, including the ones with holes"
+    },
+    {
+      "name": "A8_record_discontinuity_ignored",
+      "path": "agent_substrate/audit.py",
+      "find": "            src, dst = s.detail.get(\"src\"), s.detail.get(\"dst\")\n            if expected is not None and src != expected:",
+      "replace": "            src, dst = s.detail.get(\"src\"), s.detail.get(\"dst\")\n            if False:",
+      "rationale": "a history written around AuthorityStore -- transitions that do not join up -- reads as a whole chain"
+    },
+    {
+      "name": "A9_impossible_edge_accepted",
+      "path": "agent_substrate/audit.py",
+      "find": "            if edge is None:",
+      "replace": "            if edge is None:\n                continue\n            if edge is None:",
+      "rationale": "PROPOSED -> PROMOTED, an edge check() has never had, is reported as legitimate"
+    },
+    {
+      "name": "A10_self_promotion_in_a_log_not_flagged",
+      "path": "agent_substrate/audit.py",
+      "find": "            if edge.requires_distinct_actor and proposer is not None \\\n                    and s.actor == proposer:",
+      "replace": "            if False:",
+      "rationale": "a forged log in which one actor proposed and promoted its own record audits clean"
+    },
+    {
+      "name": "A11_promotion_without_a_policy_accepted",
+      "path": "agent_substrate/audit.py",
+      "find": "            if dst == State.PROMOTED.value and not (",
+      "replace": "            if False and (",
+      "rationale": "a record becomes canonical with no policy naming the rules, and nothing reports it"
+    },
+    {
+      "name": "A12_missing_transition_evidence_ignored",
+      "path": "agent_substrate/audit.py",
+      "find": "            missing = sorted(edge.requires_evidence - set(cites))\n",
+      "replace": "            missing = []\n",
+      "rationale": "a VERIFIED transition citing no verification report reads as supported"
+    },
+    {
+      "name": "A13_withdrawn_dependency_not_reported",
+      "path": "agent_substrate/audit.py",
+      "find": "                elif w[\"state\"] not in _CANONICAL_NAMES:",
+      "replace": "                elif False:",
+      "rationale": "THE cross-record hole: canonical authority resting on a REVOKED input audits clean, and no single transition is wrong"
+    },
+    {
+      "name": "A14_unrecorded_dependency_not_reported",
+      "path": "agent_substrate/audit.py",
+      "find": "                if w is None:",
+      "replace": "                if w is None:\n                    continue\n                if w is None:",
+      "rationale": "a PROMOTED record depending on something the history never created reads as complete"
+    },
+    {
+      "name": "A15_creation_record_not_required",
+      "path": "agent_substrate/audit.py",
+      "find": "        if not created:",
+      "replace": "        if False:",
+      "rationale": "transitions with no creation record -- no proposer, no initial evidence -- read as a whole chain"
+    },
+    {
+      "name": "A16_decision_subject_filter_is_a_prefix",
+      "path": "agent_substrate/audit.py",
+      "find": "            if subject is not None and req.get(\"subject\") != subject:",
+      "replace": "            if subject is not None and not str(req.get(\"subject\", \"\")).startswith(subject):",
+      "rationale": "an auditor asking about 'alice' is answered about 'alicia'; a confident answer about the wrong principal"
+    },
+    {
+      "name": "A17_denials_can_be_asked_for_allows",
+      "path": "agent_substrate/audit.py",
+      "find": "        filters.pop(\"allowed\", None)\n        return self.decisions(allowed=False, **filters)",
+      "replace": "        return self.decisions(**filters)",
+      "rationale": "denials() silently returns permissions when a caller passes allowed=True"
+    },
+    {
+      "name": "A18_unpublished_policy_digest_accepted",
+      "path": "agent_substrate/audit.py",
+      "find": "        elif not match:",
+      "replace": "        elif not match:\n            pass\n        elif not match:",
+      "rationale": "a decision citing a policy digest nobody published -- the tampering signature -- joins clean"
+    },
+    {
+      "name": "A19_decision_under_no_policy_accepted",
+      "path": "agent_substrate/audit.py",
+      "find": "        if not published:",
+      "replace": "        if not published:\n            pass\n        elif not published:",
+      "rationale": "a decision under a policy this log never published reports as fully explained"
+    },
+    {
+      "name": "A20_invalidation_cites_unstored_bytes",
+      "path": "agent_substrate/invalidation.py",
+      "find": "    return evidence.put(canonical_bytes(body), media_type=\"application/json\")",
+      "replace": "    return digest(body)",
+      "rationale": "THE REGRESSION. The cascade cites a digest it never stores, so against an evidence-backed store -- the governed configuration -- invalidation cannot run at all and a record whose foundation was withdrawn can never be marked STALE"
+    },
+    {
+      "name": "A21_task_chain_discontinuity_ignored",
+      "path": "agent_substrate/audit.py",
+      "find": "        for seq, src, dst in transitions:\n            if expected is not None and src != expected:",
+      "replace": "        for seq, src, dst in transitions:\n            if False:",
+      "rationale": "the audit reports the FORGED outcome with no complaint while the enforcement path refuses the same records -- an auditor telling a reader the attack worked"
+    },
+    {
+      "name": "A22_the_audit_prefers_the_completions_executor_claim",
+      "path": "agent_substrate/audit.py",
+      "find": "                        if executed_by is None:\n                            executed_by = s.actor",
+      "replace": "                        executed_by = s.detail.get(\"executed_by\") or s.actor",
+      "rationale": "the self-verification check asks the forger's own field whether the forgery happened, and is told no"
+    },
+    {
+      "name": "A23_a_renamed_executor_is_not_reported",
+      "path": "agent_substrate/audit.py",
+      "find": "                        if claimed and claimed != executed_by:",
+      "replace": "                        if False:",
+      "rationale": "a completion attributing the work to someone who did not do it passes without comment"
+    },
+    {
+      "name": "A24_the_proposer_is_read_from_the_payload",
+      "path": "agent_substrate/audit.py",
+      "find": "                proposer = ev.actor\n",
+      "replace": "                proposer = p.get(\"proposer\")\n",
+      "rationale": "a create naming someone else as proposer chooses whom separation of duties is judged against, and its writer's self-verification explains as complete (AUD-033)"
+    },
+    {
+      "name": "A25_a_create_naming_another_proposer_passes",
+      "path": "agent_substrate/audit.py",
+      "find": "                if claimed != ev.actor:\n",
+      "replace": "                if False:\n",
+      "rationale": "a create the store refuses for naming a proposer other than its writer is explained without a gap (AUD-033)"
+    },
+    {
+      "name": "A26_a_create_past_proposed_passes",
+      "path": "agent_substrate/audit.py",
+      "find": "                if outcome != INITIAL.value:\n",
+      "replace": "                if False:\n",
+      "rationale": "a record created straight into VERIFIED is explained as VERIFIED and complete, though the store refuses it (AUD-033)"
+    },
+    {
+      "name": "A27_a_second_create_passes",
+      "path": "agent_substrate/audit.py",
+      "find": "                if created:\n                    forged.append(\n",
+      "replace": "                if False:\n                    forged.append(\n",
+      "rationale": "a second create, which would replace the first's proposer, state and evidence, is explained without a gap (AUD-033)"
+    },
+    {
+      "name": "Q1_a_window_skips_verification",
+      "path": "agent_substrate/audit.py",
+      "find": "        report.raise_if_bad()\n        if since_seq is None and until_seq is None:\n            whole = cls(events)\n",
+      "replace": "        if since_seq is None and until_seq is None:\n            report.raise_if_bad()\n            whole = cls(events)\n",
+      "rationale": "a window becomes a way to audit a rewritten history cheaply, which is the opposite of what narrowing the index is for"
+    },
+    {
+      "name": "Q2_a_windowed_index_does_not_say_it_is_one",
+      "path": "agent_substrate/audit.py",
+      "find": "        idx.window = (lo, hi)",
+      "replace": "        pass",
+      "rationale": "an audit quietly answers about a slice and the reader cannot tell, which is worse than refusing"
+    },
+    {
+      "name": "Q3_an_empty_window_is_accepted",
+      "path": "agent_substrate/audit.py",
+      "find": "        if hi is not None and hi < lo:",
+      "replace": "        if False:",
+      "rationale": "a backwards window answers every question with 'nothing happened'"
+    },
+    {
+      "name": "Q4_a_position_range_is_off_by_one_at_the_end",
+      "path": "agent_substrate/audit.py",
+      "find": "            for ev in self.events if lo <= ev.seq <= hi)",
+      "replace": "            for ev in self.events if lo <= ev.seq < hi)",
+      "rationale": "the last event of a range is silently outside it, so an incident's final action is the one the auditor never sees"
+    },
+    {
+      "name": "Q5_a_backwards_range_is_accepted",
+      "path": "agent_substrate/audit.py",
+      "find": "        if hi < lo:\n            raise ValueError(f\"seq range [{lo}, {hi}] ends before it starts\")",
+      "replace": "        if False:\n            raise ValueError(f\"seq range [{lo}, {hi}] ends before it starts\")",
+      "rationale": "an empty answer that reads as 'nothing happened there'"
+    },
+    {
+      "name": "Q6_metrics_are_not_derived_from_the_events",
+      "path": "agent_substrate/audit.py",
+      "find": "            by_action[ev.action] = by_action.get(ev.action, 0) + 1",
+      "replace": "            by_action[ev.action] = 1",
+      "rationale": "a metric and an explanation start telling different stories about the same bytes"
+    },
+    {
+      "name": "Q7_the_sink_does_not_redact",
+      "path": "agent_substrate/audit.py",
+      "find": "                \"payload\": redact(ev.payload),\n",
+      "replace": "                \"payload\": ev.payload,\n",
+      "rationale": "a credential reaches a collector, which is the cost of being wrong about 'a secret should not be there to redact'"
+    },
+    {
+      "name": "Q16_a_redactor_is_given_the_payload_alone",
+      "path": "agent_substrate/audit.py",
+      "find": "                record = redactor(record)\n",
+      "replace": "                record[\"payload\"] = redactor(record[\"payload\"])\n",
+      "rationale": "AUD-248. a target or an actor that holds a credential reaches the collector with it"
+    },
+    {
+      "name": "Q8_the_sink_accepts_something_that_cannot_be_written_to",
+      "path": "agent_substrate/audit.py",
+      "find": "        if not callable(write):",
+      "replace": "        if False:",
+      "rationale": "emission fails as an AttributeError three frames from the caller"
+    },
+    {
+      "name": "Q9_the_sink_drops_events",
+      "path": "agent_substrate/audit.py",
+      "find": "            count += 1\n        flush = getattr(sink, \"flush\", None)",
+      "replace": "            break\n        flush = getattr(sink, \"flush\", None)",
+      "rationale": "a partial copy in a collector is worse than none, because it looks complete"
+    },
+    {
+      "name": "Q10_cross_task_tool_queries_match_everything",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev.action not in _RUNS or self._tool_run(ev) != tool_id:\n                continue\n",
+      "replace": "            if ev.action not in _RUNS:\n                continue\n",
+      "rationale": "'which tasks used this tool' answers with every run of any tool, which is a confident answer about the wrong thing"
+    },
+    {
+      "name": "Q11_a_value_of_another_kind_is_read",
+      "path": "agent_substrate/audit.py",
+      "find": "        if not _is(value, kind):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-231: one id that is a list ends the sweep over every task, and what it had not reached goes unsaid"
+    },
+    {
+      "name": "Q12_what_was_left_out_is_not_said",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev.seq in self.misread)\n",
+      "replace": "            if False)\n",
+      "rationale": "AUD-231: the auditor answers over what it could read, and calls the history complete"
+    },
+    {
+      "name": "Q13_a_duration_no_float_holds_is_printed",
+      "path": "agent_substrate/audit.py",
+      "find": "                and not isinstance(value, bool) and abs(value) < 1e300)\n",
+      "replace": "                and not isinstance(value, bool))\n",
+      "rationale": "AUD-231: a run whose length is an integer of 400 digits ends the sweep"
+    },
+    {
+      "name": "Q14_a_record_in_a_record_is_read_as_it_comes",
+      "path": "agent_substrate/audit.py",
+      "find": "        elif name in _WITHIN:\n",
+      "replace": "        elif False:\n",
+      "rationale": "AUD-231: a decision whose request is a list ends every query over decisions"
+    },
+    {
+      "name": "Q15_a_task_named_by_a_list_is_not_audited",
+      "path": "agent_substrate/audit.py",
+      "find": "                tid = ev.target\n",
+      "replace": "                tid = None\n",
+      "rationale": "AUD-231: a task whose one record names it by a list is in no answer"
+    },
+    {
+      "name": "A28_a_record_is_read_for_what_it_is_filed_under",
+      "path": "agent_substrate/audit.py",
+      "find": "        return (key and self._says(ev).get(key)) or ev.target\n",
+      "replace": "        return ev.target\n",
+      "rationale": "AUD-286: the move that INVALIDATED a task is missing from its explanation, which calls itself complete, and is a step of another task's"
+    },
+    {
+      "name": "A29_a_record_filed_under_another_name_is_no_gap",
+      "path": "agent_substrate/audit.py",
+      "find": "            if subject != ev.target:\n                self._misfiled.append(ev)\n",
+      "replace": "            if False:\n                self._misfiled.append(ev)\n",
+      "rationale": "AUD-286: nobody is told that a record's target and its payload name two tasks"
+    },
+    {
+      "name": "A30_the_name_a_record_is_filed_under_is_told_nothing",
+      "path": "agent_substrate/audit.py",
+      "find": "            if subject in (ev.target, self._about(ev))\n",
+      "replace": "            if subject == self._about(ev)\n",
+      "rationale": "AUD-286: the explanation of the task that the record is filed under does not say so"
+    },
+    {
+      "name": "A31_a_task_s_misfiled_record_is_a_gap_of_a_record",
+      "path": "agent_substrate/audit.py",
+      "find": "            if subject in (ev.target, self._about(ev))\n            and (ev.action in _RECORD_ACTIONS) is records)\n",
+      "replace": "            if subject in (ev.target, self._about(ev)))\n",
+      "rationale": "AUD-286: a record's explanation tells of what was filed for a task of its name"
+    },
+    {
+      "name": "A32_a_kind_that_is_written_for_a_task_is_left_out",
+      "path": "agent_substrate/audit.py",
+      "find": "    \"agent.claim\", \"network.request\"})\n",
+      "replace": "    \"agent.claim\"})\n",
+      "rationale": "AUD-286, of one kind"
+    },
+    {
+      "name": "A33_a_name_that_only_a_misfiled_record_has_is_not_listed",
+      "path": "agent_substrate/audit.py",
+      "find": "        return tuple(sorted({*self._by_subject,\n                             *(ev.target for ev in self._misfiled)}))\n",
+      "replace": "        return tuple(sorted(self._by_subject))\n",
+      "rationale": "AUD-286: the sweep over every subject passes one by"
+    },
+    {
+      "name": "A34_a_task_with_no_records_is_not_told_of_the_misfiled_one",
+      "path": "agent_substrate/audit.py",
+      "find": "                               (f\"no records for {task_id!r}\", *misfiled,\n                                *self._window_gap()), ())",
+      "replace": "                               (f\"no records for {task_id!r}\",\n                                *self._window_gap()), ())",
+      "rationale": "AUD-286, where the name has nothing else"
+    },
+    {
+      "name": "A35_a_record_with_no_records_is_not_told_of_the_misfiled_one",
+      "path": "agent_substrate/audit.py",
+      "find": "                                *misfiled, *self._window_gap()), ())",
+      "replace": "                                *self._window_gap()), ())",
+      "rationale": "AUD-286, of an authority record's explanation"
+    },
+    {
+      "name": "A36_a_task_s_explanation_is_complete_with_a_misfiled_record",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += misfiled + self._window_gap()\n",
+      "replace": "        gaps += self._window_gap()\n",
+      "rationale": "AUD-286, of a task that has records"
+    },
+    {
+      "name": "A37_a_record_s_explanation_is_complete_with_a_misfiled_one",
+      "path": "agent_substrate/audit.py",
+      "find": "            misfiled + self._window_gap()\n",
+      "replace": "            self._window_gap()\n",
+      "rationale": "AUD-286, of an authority record that has records"
+    },
+    {
+      "name": "A38_a_run_s_grant_is_not_asked_for",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._grant_gaps(task_id, steps)\n",
+      "replace": "        pass\n",
+      "rationale": "AUD-323: any grant that names the task is the grant that it ran under, and the one its verifier reads under names every task"
+    },
+    {
+      "name": "A39_a_grant_of_somebody_else_s_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"subject\"] == s.actor\n",
+      "replace": "                        and g.detail[\"subject\"]\n",
+      "rationale": "AUD-323, of the subject"
+    },
+    {
+      "name": "A40_a_grant_to_read_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"action\"] == \"EXECUTE_TOOL\"\n                        and g.detail[\"tool_id\"] == s.detail.get(\"tool_id\")\n",
+      "replace": "                        and g.detail[\"action\"]\n                        and g.detail[\"tool_id\"] == s.detail.get(\"tool_id\")\n",
+      "rationale": "AUD-323, of the action"
+    },
+    {
+      "name": "A41_a_grant_for_another_tool_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"tool_id\"] == s.detail.get(\"tool_id\")\n",
+      "replace": "                        and g.detail[\"tool_id\"]\n",
+      "rationale": "AUD-323: a grant that lets the party run another tool is taken for one that let this one run"
+    },
+    {
+      "name": "A42_a_grant_that_had_ended_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if type(end) is not int or 0 <= end < at:\n",
+      "replace": "            if type(end) is not int:\n",
+      "rationale": "AUD-323: a grant that had ended before the run began is taken for one that let it run"
+    },
+    {
+      "name": "A43_a_grant_whose_end_nobody_can_read_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if type(end) is not int or 0 <= end < at:\n",
+      "replace": "            if type(end) is int and 0 <= end < at:\n",
+      "rationale": "AUD-323, of an end that is no position"
+    },
+    {
+      "name": "A44_a_revoked_grant_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev is None or ev.seq >= at or \\\n                    self._revoked.get(capability_id, at) < at:\n",
+      "replace": "            if ev is None or ev.seq >= at:\n",
+      "rationale": "AUD-323, of its revocation"
+    },
+    {
+      "name": "A45_a_grant_recorded_afterwards_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev is None or ev.seq >= at or \\\n                    self._revoked.get(capability_id, at) < at:\n",
+      "replace": "            if ev is None or \\\n                    self._revoked.get(capability_id, at) < at:\n",
+      "rationale": "AUD-323, of when it was recorded"
+    },
+    {
+      "name": "A46_what_a_grant_was_delegated_from_is_not_asked",
+      "path": "agent_substrate/audit.py",
+      "find": "            if not p.get(\"parent_id\"):\n                return True\n",
+      "replace": "            if True:\n                return True\n",
+      "rationale": "AUD-323: a grant delegated from one that was revoked still let its holder run"
+    },
+    {
+      "name": "A47_a_grant_delegated_from_itself_let_them_run",
+      "path": "agent_substrate/audit.py",
+      "find": "        return False                       # delegated from itself\n",
+      "replace": "        return True\n",
+      "rationale": "AUD-323, of a chain with no beginning"
+    },
+    {
+      "name": "A48_a_grant_is_asked_about_where_the_run_is_recorded",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and self._stood(g.detail[\"capability_id\"], began)\n",
+      "replace": "                        and self._stood(g.detail[\"capability_id\"], s.seq)\n",
+      "rationale": "AUD-323: a grant that was issued while the tool ran explains why it was let start, and one that was revoked meanwhile does not"
+    },
+    {
+      "name": "A49_a_run_that_was_denied_needs_a_grant",
+      "path": "agent_substrate/audit.py",
+      "find": "                    s.detail.get(\"outcome\") != \"DENIED\" and not any(\n",
+      "replace": "                    not any(\n",
+      "rationale": "the refusal that the gate recorded reads as a run that nobody let happen"
+    },
+    {
+      "name": "A50_what_is_in_force_is_read_before_the_work_begins",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        self.capabilities.issue(read_cap, actor=\"scheduler\")\n\n        # What was available to this run, recorded by digest. The manifest is\n",
+      "replace": "        self.capabilities.issue(read_cap, actor=\"scheduler\")\n        held = self.capabilities.in_force(self._head_seq())\n        self.capabilities.in_force = lambda _at: held\n\n        # What was available to this run, recorded by digest. The manifest is\n",
+      "rationale": "AUD-323: a grant that was revoked before the work began lets the tool run"
+    },
+    {
+      "name": "A51_a_window_leaves_no_gap",
+      "path": "agent_substrate/audit.py",
+      "find": "        return (self.window_note(),) if self.window is not None else ()",
+      "replace": "        return ()",
+      "rationale": "AUD-287. an explanation of a part of the log calls itself complete"
+    },
+    {
+      "name": "A52_a_window_with_no_records_of_a_task",
+      "path": "agent_substrate/audit.py",
+      "find": "                               (f\"no records for {task_id!r}\", *misfiled,\n                                *self._window_gap()), ())",
+      "replace": "                               (f\"no records for {task_id!r}\", *misfiled), ())",
+      "rationale": "AUD-287. a task that is not in the window is said to have no records, and not that the rest was not read"
+    },
+    {
+      "name": "A53_a_task_in_a_window",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += misfiled + self._window_gap()\n",
+      "replace": "        gaps += misfiled\n",
+      "rationale": "AUD-287, of a task that has records in the window"
+    },
+    {
+      "name": "A54_a_window_with_no_records_of_a_record",
+      "path": "agent_substrate/audit.py",
+      "find": "                                *misfiled, *self._window_gap()), ())",
+      "replace": "                                *misfiled), ())",
+      "rationale": "AUD-287, of an authority record that is not in the window"
+    },
+    {
+      "name": "A55_a_record_in_a_window",
+      "path": "agent_substrate/audit.py",
+      "find": "            misfiled + self._window_gap()\n",
+      "replace": "            misfiled\n",
+      "rationale": "AUD-287, of an authority record that has records in the window"
+    },
+    {
+      "name": "A56_a_window_without_the_decision",
+      "path": "agent_substrate/audit.py",
+      "find": "                               (f\"no policy decision at seq {at_seq}\",\n                                *self._window_gap()), ())",
+      "replace": "                               (f\"no policy decision at seq {at_seq}\",), ())",
+      "rationale": "AUD-287, of a decision that is not in the window"
+    },
+    {
+      "name": "A57_a_decision_in_a_window",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._window_gap()\n",
+      "replace": "        gaps += ()\n",
+      "rationale": "AUD-287, of a decision that is in the window"
+    },
+    {
+      "name": "A58_a_record_that_names_no_task_is_no_hole",
+      "path": "agent_substrate/audit.py",
+      "find": "                left.append(f\"its {named} names nothing\")\n",
+      "replace": "                pass\n",
+      "rationale": "AUD-367: a task none of whose records names it is explained as complete, and no ledger folds one of them"
+    },
+    {
+      "name": "A59_an_empty_name_names_something",
+      "path": "agent_substrate/audit.py",
+      "find": "                    ev.payload.get(named) in (None, \"\") and \\\n",
+      "replace": "                    ev.payload.get(named) is None and \\\n",
+      "rationale": "AUD-367: a record of the task called nothing is a step of whatever it was filed under"
+    },
+    {
+      "name": "A60_a_name_that_is_not_there_is_no_hole",
+      "path": "agent_substrate/audit.py",
+      "find": "                    ev.payload.get(named) in (None, \"\") and \\\n",
+      "replace": "                    ev.payload.get(named) == \"\" and \\\n",
+      "rationale": "AUD-367: a record that says nothing of its task is taken for one of the task it was filed under"
+    },
+    {
+      "name": "A61_a_claim_about_no_task_is_a_hole",
+      "path": "agent_substrate/audit.py",
+      "find": " and \\\n                    ev.payload.get(named) != ev.target:\n",
+      "replace": ":\n",
+      "rationale": "a genuine claim about no task, which its writer files under that, reads as a record in a form nobody writes"
+    },
+    {
+      "name": "A62_the_sweep_leaves_out_a_task_that_no_record_names",
+      "path": "agent_substrate/audit.py",
+      "find": "            if not tid and (ev.action in _TASK_ACTIONS or (\n",
+      "replace": "            if not tid and (False or (\n",
+      "rationale": "AUD-367: a task whose records all leave out its name is in no answer of the sweep"
+    },
+    {
+      "name": "A63_the_second_reader_is_not_asked_about_a_decision",
+      "path": "agent_substrate/audit.py",
+      "find": "        second = None if gaps else self._second\n",
+      "replace": "        second = None\n",
+      "rationale": "AUD-366: an ALLOW that no rule of the document gives is explained as complete"
+    },
+    {
+      "name": "A64_the_document_s_own_record_is_not_asked_about",
+      "path": "agent_substrate/audit.py",
+      "find": "            where = {at_seq, *(seq for seq, _, _ in match)}\n",
+      "replace": "            where = {at_seq}\n",
+      "rationale": "AUD-366: why the publication that a decision cites is none is not said"
+    },
+    {
+      "name": "A65_a_decision_that_was_not_come_to_is_no_hole",
+      "path": "agent_substrate/audit.py",
+      "find": "            if not found and at_seq not in second.decisions:\n",
+      "replace": "            if False:\n",
+      "rationale": "AUD-366: the second reader stopped before it, found nothing in it, and it is explained as complete"
+    },
+    {
+      "name": "A66_one_cause_is_told_twice",
+      "path": "agent_substrate/audit.py",
+      "find": "        second = None if gaps else self._second\n",
+      "replace": "        second = self._second\n",
+      "rationale": "a decision under a policy that nobody published reads as one with two holes"
+    },
+    {
+      "name": "A67_a_window_is_given_to_the_second_reader",
+      "path": "agent_substrate/audit.py",
+      "find": "        if self.window is not None:\n            return None\n        whole = VerifyReport(",
+      "replace": "        whole = VerifyReport(",
+      "rationale": "a version whose predecessor the window left out is said to have been published out of order"
+    },
+    {
+      "name": "A70_a_name_no_field_is_read_as_raises",
+      "path": "agent_substrate/audit.py",
+      "find": "    \"compensating_tool\": str, \"subject\": str, \"action\": str,\n",
+      "replace": "    \"compensating_tool\": str, \"action\": str,\n",
+      "rationale": "a grant whose subject is a list raises out of the query for what grants were used for"
+    },
+    {
+      "name": "Q17_a_grant_to_read_let_a_tool_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                if p.get(\"action\") == \"EXECUTE_TOOL\":\n",
+      "replace": "                if True:\n",
+      "rationale": "AUD-368: a run is said to have been under a grant to read paths"
+    },
+    {
+      "name": "Q18_a_run_is_under_the_first_grant_for_it",
+      "path": "agent_substrate/audit.py",
+      "find": "                    held[p.get(\"subject\"), p.get(\"tool_id\"), of] = \\\n                        p.get(\"capability_id\")\n",
+      "replace": "                    held.setdefault((p.get(\"subject\"), p.get(\"tool_id\"), of),\n                                    p.get(\"capability_id\"))\n",
+      "rationale": "AUD-368: the run of a second attempt is told of the grant that the first had"
+    },
+    {
+      "name": "Q19_a_run_that_was_denied_is_a_use",
+      "path": "agent_substrate/audit.py",
+      "find": "            elif ev.action in _RUNS and p.get(\"outcome\") != \"DENIED\":\n",
+      "replace": "            elif ev.action in _RUNS:\n",
+      "rationale": "a grant that let nothing happen is said to have been used"
+    },
+    {
+      "name": "Q20_a_read_that_was_refused_is_a_use",
+      "path": "agent_substrate/audit.py",
+      "find": "            elif ev.action == \"file.read\" and p.get(\"allowed\") is True:\n",
+      "replace": "            elif ev.action == \"file.read\":\n",
+      "rationale": "a grant that let nothing be read is said to have been used"
+    },
+    {
+      "name": "Q21_whatever_cites_a_grant_is_a_use_of_it",
+      "path": "agent_substrate/audit.py",
+      "find": "            elif ev.action == \"file.read\" and p.get(\"allowed\") is True:\n",
+      "replace": "            elif p.get(\"allowed\", True) is True:\n",
+      "rationale": "AUD-368: to revoke a grant is to use it"
+    },
+    {
+      "name": "Q22_a_read_of_no_task_is_a_use_for_nothing",
+      "path": "agent_substrate/audit.py",
+      "find": "                out.setdefault(of or ev.target, []).append(ev.seq)\n",
+      "replace": "                out.setdefault(of or \"\", []).append(ev.seq)\n",
+      "rationale": "what a grant was used for has no name where its record gives one"
+    },
+    {
+      "name": "Q23_an_undo_is_a_run_of_the_tool_it_undoes",
+      "path": "agent_substrate/audit.py",
+      "find": "        return self._says(ev).get(\"compensating_tool\" if ev.action\n                                  == \"task.compensation\" else \"tool_id\")\n",
+      "replace": "        return self._says(ev).get(\"compensated_tool\" if ev.action\n                                  == \"task.compensation\" else \"tool_id\")\n",
+      "rationale": "AUD-368: the tool that was undone is said to have been run again, and the one that undid it not at all"
+    },
+    {
+      "name": "Q24_an_undo_is_no_run",
+      "path": "agent_substrate/audit.py",
+      "find": "_RUNS = frozenset({\"task.execution\", \"task.reexecution\", \"task.compensation\"})\n",
+      "replace": "_RUNS = frozenset({\"task.execution\", \"task.reexecution\"})\n",
+      "rationale": "AUD-368: a tool that reached another system to undo something was never run"
+    },
+    {
+      "name": "Q25_a_verifier_s_run_is_no_run",
+      "path": "agent_substrate/audit.py",
+      "find": "_RUNS = frozenset({\"task.execution\", \"task.reexecution\", \"task.compensation\"})\n",
+      "replace": "_RUNS = frozenset({\"task.execution\", \"task.compensation\"})\n",
+      "rationale": "AUD-368: a tool that its verifier ran again was run once"
+    },
+    {
+      "name": "Q26_whatever_names_a_tool_is_an_execution_of_it",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev.action not in _RUNS or self._tool_run(ev) != tool_id:\n",
+      "replace": "            if self._tool_run(ev) != tool_id:\n",
+      "rationale": "AUD-368: a grant for the tool and a task made for it are executions of it"
+    },
+    {
+      "name": "Q27_how_a_run_ended_is_not_said",
+      "path": "agent_substrate/audit.py",
+      "find": "                + (f\" -> {p['outcome']}\" if p.get(\"outcome\") else \"\"),\n",
+      "replace": "                + \"\",\n",
+      "rationale": "a run that was DENIED reads as one that ran"
+    },
+    {
+      "name": "Q28_what_a_record_is_filed_under_is_a_task",
+      "path": "agent_substrate/audit.py",
+      "find": "            tid = self._task_of(ev)\n",
+      "replace": "            tid = self._task_of(ev) or ev.target\n",
+      "rationale": "AUD-368: a policy and the history itself are tasks that somebody touched"
+    },
+    {
+      "name": "Q29_a_task_is_named_on_top_alone",
+      "path": "agent_substrate/audit.py",
+      "find": "        for _ in range(3):\n",
+      "replace": "        for _ in range(1):\n",
+      "rationale": "whoever read a task's files did nothing for it"
+    },
+    {
+      "name": "Q30_a_decision_s_request_is_not_looked_into",
+      "path": "agent_substrate/audit.py",
+      "find": "        for _ in range(3):\n",
+      "replace": "        for _ in range(2):\n",
+      "rationale": "whoever decided for a task did nothing for it"
+    },
+    {
+      "name": "Q31_a_name_of_another_kind_is_a_task",
+      "path": "agent_substrate/audit.py",
+      "find": "                if isinstance(of, str) and of:\n                    return of\n",
+      "replace": "                if of:\n                    return of\n",
+      "rationale": "a job whose task is a list raises out of the query"
+    },
+    {
+      "name": "Q32_an_empty_name_is_a_task",
+      "path": "agent_substrate/audit.py",
+      "find": "                if isinstance(of, str) and of:\n                    return of\n",
+      "replace": "                if isinstance(of, str):\n                    return of\n",
+      "rationale": "a job for no task is for the one called nothing"
+    },
+    {
+      "name": "Q33_a_task_s_record_that_names_none_is_of_none",
+      "path": "agent_substrate/audit.py",
+      "find": "        if ev.action in _TASK_ACTIONS:\n            return self._about(ev)\n        said = [self._says(ev)]\n",
+      "replace": "        said = [self._says(ev)]\n",
+      "rationale": "the query and the explanation differ on whose record it is"
+    },
+    {
+      "name": "Q34_an_egress_decision_is_a_policy_denial",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev.action == ACT_POLICY_DECISION and isinstance(d, dict) \\\n",
+      "replace": "            if isinstance(d, dict) \\\n",
+      "rationale": "AUD-368: a request that an egress grant refused is counted against the policy"
+    },
+    {
+      "name": "Q35_a_refused_read_is_not_counted",
+      "path": "agent_substrate/audit.py",
+      "find": "            if p.get(\"ok\") is False or p.get(\"allowed\") is False:\n",
+      "replace": "            if p.get(\"ok\") is False:\n",
+      "rationale": "AUD-368: every read of a history was refused, and the count of refusals is 0"
+    },
+    {
+      "name": "A71_a_verdict_is_not_asked_what_it_stands_on",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._verdict_gaps(task_id, steps)\n",
+      "replace": "        gaps += ()\n",
+      "rationale": "AUD-371: a task VERIFIED by a party whose own check had refused it is explained as complete"
+    },
+    {
+      "name": "A72_a_check_made_before_the_work_counts",
+      "path": "agent_substrate/audit.py",
+      "find": "                checks, read = {}, {}\n",
+      "replace": "                read = {}\n",
+      "rationale": "AUD-371: a check that came before there was a result explains the verdict on it"
+    },
+    {
+      "name": "A73_a_check_by_anybody_counts",
+      "path": "agent_substrate/audit.py",
+      "find": "                own = checks.get((s.actor, \"task.separate_verification\"))\n",
+      "replace": "                own = next((c for k, c in checks.items() if k[1] == \"task.separate_verification\"), None)\n",
+      "rationale": "AUD-371: the check of a party that gave no verdict explains another's"
+    },
+    {
+      "name": "A74_a_check_that_refused_counts",
+      "path": "agent_substrate/audit.py",
+      "find": "                if own is None or own.detail.get(\"ok\") is not True:\n",
+      "replace": "                if own is None:\n",
+      "rationale": "AUD-371: a verdict against what its own maker's check had found is explained as complete"
+    },
+    {
+      "name": "A75_a_check_that_says_neither_counts",
+      "path": "agent_substrate/audit.py",
+      "find": "                if own is None or own.detail.get(\"ok\") is not True:\n",
+      "replace": "                if own is None or not own.detail.get(\"ok\"):\n",
+      "rationale": "AUD-371: a check whose verdict is no yes and no no is taken for a yes"
+    },
+    {
+      "name": "A76_a_second_run_by_anybody_counts",
+      "path": "agent_substrate/audit.py",
+      "find": "                again = checks.get((s.actor, \"task.reexecution\"))\n",
+      "replace": "                again = next((c for k, c in checks.items() if k[1] == \"task.reexecution\"), None)\n",
+      "rationale": "AUD-371: a second run made by a party that gave no verdict explains another's"
+    },
+    {
+      "name": "A77_a_second_run_is_never_missed",
+      "path": "agent_substrate/audit.py",
+      "find": "                if exact and again is None:\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-371: a tool that promises the same bytes is VERIFIED without being run again, and nothing is missing"
+    },
+    {
+      "name": "A78_every_tool_is_to_be_run_again",
+      "path": "agent_substrate/audit.py",
+      "find": "                if exact and again is None:\n",
+      "replace": "                if again is None:\n",
+      "rationale": "a tool that promises nothing about its bytes is said to lack a second run that nobody owes"
+    },
+    {
+      "name": "A79_a_second_run_needs_no_grant",
+      "path": "agent_substrate/audit.py",
+      "find": "                elif again is not None and not any(\n",
+      "replace": "                elif False and not any(\n",
+      "rationale": "AUD-371: the tool was run again by a party that held no grant to run it, and nothing is missing"
+    },
+    {
+      "name": "A80_a_second_run_under_another_s_grant",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"subject\"] == again.actor\n",
+      "replace": "                        and g.detail[\"subject\"]\n",
+      "rationale": "AUD-371, of the subject: a grant is no bearer token, and another's let the verifier run the tool"
+    },
+    {
+      "name": "A81_a_grant_to_read_let_it_be_run_again",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"action\"] == \"EXECUTE_TOOL\"\n                        and g.detail[\"tool_id\"] == again.detail.get(\"tool_id\")\n",
+      "replace": "                        and g.detail[\"action\"]\n                        and g.detail[\"tool_id\"] == again.detail.get(\"tool_id\")\n",
+      "rationale": "AUD-371, of the action"
+    },
+    {
+      "name": "A82_a_grant_for_another_tool_let_it_be_run_again",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and g.detail[\"tool_id\"] == again.detail.get(\"tool_id\")\n",
+      "replace": "                        and g.detail[\"tool_id\"]\n",
+      "rationale": "AUD-371, of the tool that the grant names"
+    },
+    {
+      "name": "A83_a_grant_that_had_ended_let_it_be_run_again",
+      "path": "agent_substrate/audit.py",
+      "find": "                        and self._stood(g.detail[\"capability_id\"], g.seq + 1)\n",
+      "replace": "                        and g.detail[\"capability_id\"]\n",
+      "rationale": "AUD-371: a grant that was over where it was given let the tool be run again"
+    },
+    {
+      "name": "A84_a_grant_given_afterwards_let_it_be_run_again",
+      "path": "agent_substrate/audit.py",
+      "find": "                        for g in steps if g.seq < again.seq):\n",
+      "replace": "                        for g in steps):\n",
+      "rationale": "AUD-371: a grant given once the tool had run again is taken for the one it ran under"
+    },
+    {
+      "name": "A85_the_auditor_asks_nothing_of_the_reads",
+      "path": "agent_substrate/audit.py",
+      "find": "                elif apart:\n",
+      "replace": "                elif False:\n",
+      "rationale": "AUD-380: a verdict on files that its verifier never read, or read as others, is explained as complete"
+    },
+    {
+      "name": "A86_the_auditor_counts_a_read_made_before_the_work_was_done",
+      "path": "agent_substrate/audit.py",
+      "find": "                checks, read = {}, {}\n",
+      "replace": "                checks = {}\n",
+      "rationale": "AUD-380: a read from before the task had completed stands for one of what it left"
+    },
+    {
+      "name": "A87_a_verdict_on_nothing_captured_is_explained",
+      "path": "agent_substrate/audit.py",
+      "find": "                if not held:\n                    found.append(\n",
+      "replace": "                if False:\n                    found.append(\n",
+      "rationale": "AUD-380: a task that left nothing on record is VERIFIED, and its explanation is complete"
+    },
+    {
+      "name": "A88_what_an_earlier_attempt_left_is_asked_of_the_verdict",
+      "path": "agent_substrate/audit.py",
+      "find": "                held = {}\n",
+      "replace": "                held = held\n",
+      "rationale": "AUD-380: a retried task is said to lack reads of what its first attempt had left"
+    },
+    {
+      "name": "A89_a_read_by_anybody_will_do_for_the_auditor",
+      "path": "agent_substrate/audit.py",
+      "find": "                apart = _unlike(held, read.get(s.actor, {}))\n",
+      "replace": "                apart = _unlike(held, {a: d for r in read.values() for a, d in r.items()})\n",
+      "rationale": "AUD-380: what the worker read of its own work stands for the verifier's reading"
+    },
+    {
+      "name": "A90_any_record_is_explained_as_a_decision",
+      "path": "agent_substrate/audit.py",
+      "find": "                   if e.seq == at_seq and e.action == ACT_POLICY_DECISION),",
+      "replace": "                   if e.seq == at_seq),",
+      "rationale": "AUD-410. a policy's publication is explained as a decision that denied"
+    },
+    {
+      "name": "A91_another_policy_s_withdrawal_is_this_one_s",
+      "path": "agent_substrate/audit.py",
+      "find": "             and self._says(e).get(\"policy_id\") == d.get(\"policy_id\")\n             and e.seq < at_seq), None)",
+      "replace": "             and e.seq < at_seq), None)",
+      "rationale": "AUD-410. a sound decision is told to have been made under a withdrawn policy"
+    },
+    {
+      "name": "A92_a_later_withdrawal_reaches_back",
+      "path": "agent_substrate/audit.py",
+      "find": "             and self._says(e).get(\"policy_id\") == d.get(\"policy_id\")\n             and e.seq < at_seq), None)",
+      "replace": "             and self._says(e).get(\"policy_id\") == d.get(\"policy_id\")), None)",
+      "rationale": "AUD-410. a decision is told to have come after a withdrawal that came after it"
+    },
+    {
+      "name": "A93_a_question_about_an_action_finds_nothing",
+      "path": "agent_substrate/audit.py",
+      "find": "            if action is not None and req.get(\"action\") != action:",
+      "replace": "            if action is not None:",
+      "rationale": "AUD-410. an auditor who asks for the decisions on one action is told that there were none"
+    }
+  ]
+}

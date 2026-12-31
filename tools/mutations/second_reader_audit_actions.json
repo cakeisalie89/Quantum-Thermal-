@@ -1,0 +1,415 @@
+{
+  "title": "The audit trail, read a second time: seven durable actions that permit nothing",
+  "note": "Ledger follow-up A. agent.message, file.read, network.result, secret.access, secret.provision, task.reexecution and task.separate_verification record what happened and change nothing any reducer permits; each now has a second reader in agent_substrate/reconstruct.py, and each rule of it is removed here. AR mutates the readers; AR_REG takes secret.provision back out of the action registry (D-2026-85). AUD-371: AR27 to AR42 are of what a completion and a verdict stand on, and of what a second run is compared with. AUD-380: AR43 to AR49 are of the reads that a verdict stands on. AUD-387 and AUD-388: AR50 to AR54 are of what a separate verification's record says of itself. AUD-389: AR55.",
+  "suites": [
+    "tests/test_second_reader_audit_actions.py"
+  ],
+  "mutations": [
+    {
+      "name": "AR1_a_message_may_name_its_own_sender",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if rec[\"sender_instance\"] != ev.actor:\n        _note(out, ev, f\"message {mid!r} says it was sent by \"\n",
+      "replace": "    if False:\n        _note(out, ev, f\"message {mid!r} says it was sent by \"\n",
+      "rationale": "a message attributed to somebody who did not append it reads clean"
+    },
+    {
+      "name": "AR2_a_redelivery_may_say_something_else",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        changed = [k for k in _MSG_NAMED if prior.get(k) != rec.get(k)]\n",
+      "replace": "        changed = []\n",
+      "rationale": "a record reusing a message id to change what was said reads as a redelivery"
+    },
+    {
+      "name": "AR3_a_body_may_be_inline",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not _is_digest(rec[\"body_digest\"]):\n",
+      "replace": "    if False:\n",
+      "rationale": "a message carrying its body inline reads clean"
+    },
+    {
+      "name": "AR4_a_reply_may_answer_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if reply is not None and reply not in out.messages:\n",
+      "replace": "    if False:\n",
+      "rationale": "a reply to a message never sent reads clean"
+    },
+    {
+      "name": "AR5_a_read_may_cite_any_capability",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    cap = out.capabilities.get(cid)\n    if cap is None:\n        _note(out, ev, f\"an allowed read cites capability {cid!r}, which \"\n                       \"this log never issued\")\n        return\n",
+      "replace": "    cap = out.capabilities.get(cid) or {\"issued_seq\": 0}\n",
+      "rationale": "an allowed read citing a capability nobody issued reads clean"
+    },
+    {
+      "name": "AR6_a_lapsed_grant_still_authorizes",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if isinstance(end, int) and end != -1 and at_seq > end:\n",
+      "replace": "    if False:\n",
+      "rationale": "a read or secret use after its grant expired reads clean"
+    },
+    {
+      "name": "AR7_a_revoked_grant_still_authorizes",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if revoked is not None and revoked <= at_seq:\n",
+      "replace": "    if False:\n",
+      "rationale": "a secret used after its grant was revoked reads clean"
+    },
+    {
+      "name": "AR8_the_reader_need_not_hold_the_capability",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if (cap.get(\"subject\") != ev.actor or cap.get(\"action\") != \"READ_PATHS\"\n",
+      "replace": "    if (False or cap.get(\"action\") != \"READ_PATHS\"\n",
+      "rationale": "a read under a capability granted to somebody else reads clean"
+    },
+    {
+      "name": "AR9_scope_is_not_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            or not _sub_covers(cap.get(\"scope\"), scoped)):\n",
+      "replace": "            or False):\n",
+      "rationale": "a read outside the capability's scope reads clean"
+    },
+    {
+      "name": "AR10_a_refused_read_may_carry_bytes",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if result is not None:\n            _note(out, ev, \"a refused read carries a result: bytes were read \"\n",
+      "replace": "        if False:\n            _note(out, ev, \"a refused read carries a result: bytes were read \"\n",
+      "rationale": "a refused read that records what it read anyway reads clean"
+    },
+    {
+      "name": "AR11_a_read_is_whoever_appended_it",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if req.get(\"actor\") != ev.actor:\n        _note(out, ev, f\"a read by {req.get('actor')!r} was appended by \"\n",
+      "replace": "    if False:\n        _note(out, ev, f\"a read by {req.get('actor')!r} was appended by \"\n",
+      "rationale": "a read attributed to somebody who did not record it reads clean"
+    },
+    {
+      "name": "AR12_a_result_needs_no_request",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if out.egress_open.get(key, 0) < 1:\n",
+      "replace": "    if False:\n",
+      "rationale": "a response to egress nobody authorized reads clean"
+    },
+    {
+      "name": "AR13_a_refused_request_opens_egress",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not allowed:\n        return False\n",
+      "replace": "    if not allowed:\n        return True\n",
+      "rationale": "a refused request is answered as though it had been allowed"
+    },
+    {
+      "name": "AR14_one_request_answers_forever",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    out.egress_open[key] -= 1\n",
+      "replace": "    pass\n",
+      "rationale": "one allowed request answers any number of results"
+    },
+    {
+      "name": "AR15_a_secret_use_needs_no_grant",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    g = out.secret_grants.get(gid)\n    if g is None:\n        _note(out, ev, f\"secret {p.get('secret_id')!r} was used under grant \"\n                       f\"{gid!r}, which this log never issued\")\n        return\n",
+      "replace": "    g = out.secret_grants.get(gid) or {\"issued_seq\": 0, \"digest\": p.get(\"grant_digest\"), \"body\": {\"secret_id\": p.get(\"secret_id\"), \"subject\": ev.actor, \"task_id\": ev.target, \"tool_id\": p.get(\"tool_id\"), \"purposes\": [\"*\"]}}\n",
+      "rationale": "a secret used under a grant this log never issued reads clean"
+    },
+    {
+      "name": "AR16_a_use_may_cite_other_terms",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"grant_digest\") != g.get(\"digest\"):\n",
+      "replace": "    if False:\n",
+      "rationale": "a use citing terms the grant does not have reads clean"
+    },
+    {
+      "name": "AR17_any_subject_may_use_the_grant",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        (\"subject\", body.get(\"subject\") == ev.actor),\n",
+      "replace": "        (\"subject\", True),\n",
+      "rationale": "a grant is used as a bearer token"
+    },
+    {
+      "name": "AR18_any_purpose_will_do",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        (\"purpose\", \"*\" in purposes or p.get(\"purpose\") in purposes),\n",
+      "replace": "        (\"purpose\", True),\n",
+      "rationale": "a credential issued for one purpose is used for another"
+    },
+    {
+      "name": "AR19_a_provisioning_record_may_carry_the_value",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    extra = sorted(set(p) - _PROVISION_FIELDS)\n",
+      "replace": "    extra = []\n",
+      "rationale": "a provisioning record carrying the secret itself reads clean"
+    },
+    {
+      "name": "AR20_an_empty_secret_is_provisioned",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(n, int) or isinstance(n, bool) or n < 1:\n",
+      "replace": "    if not isinstance(n, int):\n",
+      "rationale": "an empty (or boolean) provisioning reads as a value"
+    },
+    {
+      "name": "AR21_a_check_may_follow_the_verdict",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if cur[\"state\"] != _TASK_COMPLETED:\n        return (f\"{action} recorded while the task is {cur['state']}; a \"\n",
+      "replace": "    if False:\n        return (f\"{action} recorded while the task is {cur['state']}; a \"\n",
+      "rationale": "a check recorded after the verdict reads as what the verdict rested on"
+    },
+    {
+      "name": "AR22_the_executor_may_check_itself",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if cur[\"executed_by\"] is None or ev.actor == cur[\"executed_by\"]:\n",
+      "replace": "    if cur[\"executed_by\"] is None:\n",
+      "rationale": "the task's executor records the check of its own work"
+    },
+    {
+      "name": "AR23_a_reexecution_of_another_tool",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if p.get(\"tool_id\") != cur[\"tool_id\"]:\n",
+      "replace": "        if False:\n",
+      "rationale": "a re-execution of some other tool stands for this one"
+    },
+    {
+      "name": "AR24_ok_need_not_agree_with_findings",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if findings:\n        return (f\"separate verification says ok={ok} with \"\n",
+      "replace": "    if False:\n        return (f\"separate verification says ok={ok} with \"\n",
+      "rationale": "a separate verification saying ok while listing findings reads clean"
+    },
+    {
+      "name": "AR25_the_verification_may_read_any_prefix",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if head < max(seq for seq, st in cur[\"history\"]\n                  if st == _TASK_COMPLETED):\n",
+      "replace": "    if False:\n",
+      "rationale": "a verification of a prefix that ends before the completion counts"
+    },
+    {
+      "name": "AR26_the_new_readers_are_not_dispatched",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        elif a == \"file.read\":\n            _sub_file_read(ev, p, out)\n",
+      "replace": "        elif a == \"file.read.never\":\n            _sub_file_read(ev, p, out)\n",
+      "rationale": "the second reader stops reading governed reads while the inventory says it does"
+    },
+    {
+      "name": "AR_REG_secret_provision_is_unregistered",
+      "path": "agent_substrate/actions.py",
+      "find": "    \"secret.provision\": \"secrets\",\n",
+      "replace": "    # \"secret.provision\" unregistered\n",
+      "rationale": "D-2026-85: provisioning a secret makes every reducer refuse the log"
+    },
+    {
+      "name": "AR27_what_a_completed_run_left_need_not_be_captured",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if lost:\n            return (f\"completed, and what its run left at {lost} was not \"\n",
+      "replace": "        if False:\n            return (f\"completed, and what its run left at {lost} was not \"\n",
+      "rationale": "AUD-371: a task completed though nobody holds what its run left reads clean"
+    },
+    {
+      "name": "AR28_what_was_captured_may_be_something_else",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                      if cur[\"artifacts\"].get(at) != dg)\n",
+      "replace": "                      if at not in cur[\"artifacts\"])\n",
+      "rationale": "AUD-371: a file captured with other bytes than the run left stands for it"
+    },
+    {
+      "name": "AR29_a_completed_run_may_write_anything",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if cur[\"strays\"]:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-371: a task completed on a run that wrote what its contract does not name reads clean"
+    },
+    {
+      "name": "AR30_a_verdict_stands_on_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    elif dst == _TASK_VERIFIED and cur[\"checks\"]:\n",
+      "replace": "    elif False:\n",
+      "rationale": "AUD-371: a task VERIFIED by the party whose own check had refused it reads clean"
+    },
+    {
+      "name": "AR31_a_history_of_no_checks_is_a_contradiction",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    elif dst == _TASK_VERIFIED and cur[\"checks\"]:\n",
+      "replace": "    elif dst == _TASK_VERIFIED:\n",
+      "rationale": "every verdict of a runner that records no check is an anomaly to the replay, where the auditor names what is not there"
+    },
+    {
+      "name": "AR32_a_tool_that_promises_the_same_bytes_is_not_run_again",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            {\"task.reexecution\"} if cur[\"exact\"] else set())\n",
+      "replace": "            set())\n",
+      "rationale": "AUD-371: a verdict on a tool that promises the same bytes, and nobody ran it again"
+    },
+    {
+      "name": "AR33_every_tool_is_run_again",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            {\"task.reexecution\"} if cur[\"exact\"] else set())\n",
+      "replace": "            {\"task.reexecution\"})\n",
+      "rationale": "a tool that promises nothing about its bytes is held to a second run that nobody owes"
+    },
+    {
+      "name": "AR34_another_s_check_bears_out_the_verdict",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        lacks -= cur[\"stand\"].get(actor, set())\n",
+      "replace": "        lacks -= set().union(*cur[\"stand\"].values())\n",
+      "rationale": "AUD-371: the checks of a party that gave no verdict stand for whoever did"
+    },
+    {
+      "name": "AR35_a_check_that_refused_stands",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                (stand.add if p.get(\"ok\", True) else stand.discard)(action)\n",
+      "replace": "                stand.add(action)\n",
+      "rationale": "AUD-371: a check that found the work wrong bears out the verdict that it was right"
+    },
+    {
+      "name": "AR36_a_refusal_takes_nothing_back",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                (stand.add if p.get(\"ok\", True) else stand.discard)(action)\n",
+      "replace": "                (stand.add if p.get(\"ok\", True) else bool)(action)\n",
+      "rationale": "AUD-371: a check that passed stands though its maker's next one refused"
+    },
+    {
+      "name": "AR37_a_second_run_need_not_compare_what_the_first_left",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not _each_of(compared, cur[\"outputs\"]):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-371: a second run compared with some other file stands for the run's outputs"
+    },
+    {
+      "name": "AR38_one_output_is_enough",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return any({at[:-len(name)] + c for c in compared} == set(outputs)\n",
+      "replace": "    return any({at[:-len(name)] + c for c in compared} <= set(outputs)\n",
+      "rationale": "AUD-371: of two outputs one is compared, and both were reproduced"
+    },
+    {
+      "name": "AR39_more_than_the_run_left_is_compared",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return any({at[:-len(name)] + c for c in compared} == set(outputs)\n",
+      "replace": "    return any({at[:-len(name)] + c for c in compared} >= set(outputs)\n",
+      "rationale": "a record of a comparison with files that the run never left reads clean"
+    },
+    {
+      "name": "AR40_a_part_of_a_name_is_the_name",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "               for at in outputs if f\"/{at}\".endswith(f\"/{name}\"))\n",
+      "replace": "               for at in outputs if at.endswith(name))\n",
+      "rationale": "a comparison of dentity.json stands for one of identity.json"
+    },
+    {
+      "name": "AR41_an_output_lies_at_its_name",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return {str(at.get(name, name)) if isinstance(at, dict) else name: dg\n",
+      "replace": "    return {name: dg\n",
+      "rationale": "what is looked for at the completion is the contract's name for a file, which is nowhere"
+    },
+    {
+      "name": "AR42_an_attempt_answers_for_the_one_before",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            cur[\"outputs\"], cur[\"strays\"], cur[\"exact\"] = {}, None, False\n",
+      "replace": "            cur[\"exact\"] = cur[\"exact\"]\n",
+      "rationale": "an attempt is held to what the run of the one before it left and promised"
+    },
+    {
+      "name": "AR43_a_verdict_stands_on_no_reading",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    return sorted(at for at, dg in held.items()\n                  if at not in found or found[at] != dg)\n",
+      "replace": "    return sorted(at for at, dg in held.items() if False)\n",
+      "rationale": "AUD-380: a task is VERIFIED by one who never read what it left, and reads clean"
+    },
+    {
+      "name": "AR44_a_reading_that_found_something_else_will_do",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                  if at not in found or found[at] != dg)\n",
+      "replace": "                  if at not in found)\n",
+      "rationale": "AUD-380: the verifier read other bytes than were captured, and the verdict reads clean"
+    },
+    {
+      "name": "AR45_a_refused_read_has_found_it",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"allowed\") is not True or not isinstance(req, dict) or \\\n            not isinstance(got, dict)",
+      "replace": "    if not isinstance(req, dict) or \\\n            not isinstance(got, dict)",
+      "rationale": "AUD-380: a read that was not let stands for one that was made"
+    },
+    {
+      "name": "AR46_a_read_under_another_root_has_found_it",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            not isinstance(got, dict) or req.get(\"root_id\") != _READ_ROOT or \\\n",
+      "replace": "            not isinstance(got, dict) or \\\n",
+      "rationale": "AUD-380: a file of the same name under another root stands for the one the task left"
+    },
+    {
+      "name": "AR47_a_read_made_before_the_work_was_done_counts",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                    tasks[of][\"state\"] == _TASK_COMPLETED:\n                tasks[of][\"read\"]",
+      "replace": "                    tasks[of][\"state\"] is not None:\n                tasks[of][\"read\"]",
+      "rationale": "AUD-380: a read from before the task had completed stands for one of what it left"
+    },
+    {
+      "name": "AR48_a_read_by_anybody_counts",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        apart = _unlike(cur[\"artifacts\"], cur[\"read\"].get(actor, {}))\n",
+      "replace": "        apart = _unlike(cur[\"artifacts\"], {a: d for r in cur[\"read\"].values() for a, d in r.items()})\n",
+      "rationale": "AUD-380: what the worker read of its own work stands for the verifier's reading"
+    },
+    {
+      "name": "AR49_a_verdict_on_nothing_captured_stands",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not cur[\"artifacts\"]:\n            return (f\"is VERIFIED by {actor!r}, and nothing that its run \"\n",
+      "replace": "        if False:\n            return (f\"is VERIFIED by {actor!r}, and nothing that its run \"\n",
+      "rationale": "AUD-380: a task that left nothing on record is VERIFIED, and reads clean"
+    },
+    {
+      "name": "AR50_a_check_that_came_to_nothing_is_an_anomaly",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not ok:\n        # It vouches for nothing, and the run is refused.",
+      "replace": "    if not ok and findings:\n        # It vouches for nothing, and the run is refused.",
+      "rationale": "AUD-388: one verification that did not finish has every later run of the history refused"
+    },
+    {
+      "name": "AR51_it_vouches_for_what_it_did_not_replay",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if type(n) is not int or not head < n <= ev.seq:\n",
+      "replace": "    if type(n) is not int:\n",
+      "rationale": "AUD-387: a check that says it replayed nothing bears a verdict out"
+    },
+    {
+      "name": "AR52_a_process_that_failed_vouches",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if type(status) is not int or status != 0:\n",
+      "replace": "    if type(status) is not int:\n",
+      "rationale": "AUD-387: a check whose process ended with an error bears a verdict out"
+    },
+    {
+      "name": "AR53_no_is_the_status_nought",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if type(status) is not int or status != 0:\n",
+      "replace": "    if not isinstance(status, int) or status != 0:\n",
+      "rationale": "AUD-387: a check whose exit status is the word no is one that exited 0"
+    },
+    {
+      "name": "AR54_a_check_read_past_its_own_record",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if type(head) is not int or not -1 <= head < ev.seq:\n",
+      "replace": "    if type(head) is not int:\n",
+      "rationale": "AUD-388: a check says that it read what had not been written yet, and reads clean"
+    },
+    {
+      "name": "AR55_a_context_that_is_none_is_passed_over",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        _note(out, ev, f\"a context for {ev.target!r:.80} that is none: its \"\n                       \"manifest is no context's, or is not what the record \"\n                       \"says its digest is\")\n        return\n",
+      "replace": "        return\n",
+      "rationale": "AUD-389: a record of a context that nobody had stands in the history, and no reader says so"
+    },
+    {
+      "name": "AR56_a_read_is_for_whatever_it_names",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if isinstance(of, str) and of in tasks and \\\n",
+      "replace": "            if of in tasks and \\\n",
+      "rationale": "AUD-380: a read whose task is a list is a record that the reader of the tasks cannot read"
+    },
+    {
+      "name": "AR57_a_read_is_for_a_task_that_somebody_created",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            if isinstance(of, str) and of in tasks and \\\n",
+      "replace": "            if isinstance(of, str) and \\\n",
+      "rationale": "AUD-380: a read for a task that nobody created is a record that the reader of the tasks cannot read"
+    }
+  ]
+}

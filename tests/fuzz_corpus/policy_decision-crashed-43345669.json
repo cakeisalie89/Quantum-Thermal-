@@ -1,0 +1,7 @@
+{
+  "detail": "TypeError: cannot convert dictionary update sequence element #0 to a sequence",
+  "input_b64": "WzFd",
+  "kind": "CRASHED",
+  "seed": 13,
+  "target": "policy_decision"
+}

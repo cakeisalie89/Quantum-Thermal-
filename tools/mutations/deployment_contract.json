@@ -1,0 +1,37 @@
+{
+  "title": "The deployment contract holds to the records it cites",
+  "note": "AUD-192 (pass BQ). DC1 puts back the sentence that named finding T-2, which is fixed, as the list of the writers still outside the writer lock; DC2 cites a defect no ledger entry holds; DC3 takes one decision in the authority inventory out of the lock, against the contract's account that every authority-bearing write decides under it; DC4 drops the inventory's name from that account.",
+  "suites": [
+    "tests/test_deployment_contract.py"
+  ],
+  "mutations": [
+    {
+      "name": "DC1_a_fixed_finding_named_as_current",
+      "path": "DEPLOYMENT.md",
+      "find": "Finding T-2, which\n  listed the writers that were outside the lock, is fixed.\n",
+      "replace": "The writers still\n  outside the lock are listed in finding T-2.\n",
+      "rationale": "AUD-192. the contract sends an operator to a fixed finding for the writers still outside the lock"
+    },
+    {
+      "name": "DC2_a_defect_no_ledger_entry_holds",
+      "path": "DEPLOYMENT.md",
+      "find": "(D-2026-147,\n  D-2026-148). `tools/authority_inventory.py`",
+      "replace": "(D-2026-147,\n  D-2026-1148). `tools/authority_inventory.py`",
+      "rationale": "AUD-192. the contract cites a defect the ledger does not hold"
+    },
+    {
+      "name": "DC3_a_decision_outside_the_lock",
+      "path": "docs/security/authority_inventory.json",
+      "find": "      \"function\": \"AgentDirectory.answer\",\n      \"action\": \"ACT_ESCALATION_ANSWER\",\n      \"mode\": \"DECIDED\",\n",
+      "replace": "      \"function\": \"AgentDirectory.answer\",\n      \"action\": \"ACT_ESCALATION_ANSWER\",\n      \"mode\": \"APPEND\",\n",
+      "rationale": "AUD-192. a decision appended outside the lock, while the contract says every authority-bearing write decides under it"
+    },
+    {
+      "name": "DC4_the_contract_names_no_inventory",
+      "path": "DEPLOYMENT.md",
+      "find": "`tools/authority_inventory.py`, which CI runs, finds every\n",
+      "replace": "the inventory, which CI runs, finds every\n",
+      "rationale": "AUD-192. the contract's account of interrupted writes names nothing that holds it"
+    }
+  ]
+}

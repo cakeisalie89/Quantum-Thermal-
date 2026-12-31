@@ -1,0 +1,1151 @@
+{
+ "title": "Gate C: research records decided from verified results, and a bounded, resumable controller",
+ "note": "Every mutation here would let a research record say more than its evidence: a verdict asserted rather than computed, an observation of an unadmitted result, a conclusion on an undecided hypothesis, a quantity read at the wrong place or in the wrong unit, a resumed controller asking its question again, or a kind with no tool contract executed; or (D-2026-178, D-2026-179) an answer that is no proposal raised, the agent's words recorded as the ledger's reason, or an objective's question answered at another point, by another model or by another prediction; or (Gate E) an unassigned agent heard; or (AUD-028) a verdict resting on another objective's observations, a run its own question would refuse; or (AUD-111) a record event the store refuses passed over or let out as the store's own error, or a record's dependencies read from its create alone (RS29-RS33), and the second reader taking a record's state from an event the record replay refuses (RR11, RR12); or (AUD-112) an observation's values read before the lock (RS34); or (AUD-113) an id no hypothesis holds evaluated as one (RS35, RS36). AUD-199 (pass BT): RS37 and RR13 let a step be recorded again under a number already taken, and RS38 and RR14 a STALE hypothesis be decided again, in the ledger and in the second reader. AUD-372: RR33 to RR47 are of the second reader's question whether an observation says what its bundle does, and of the reading of a bundle that it is asked by. AUD-381: RR48 to RR58 are of a hypothesis and a step held to the proposal that they name, in both readers.",
+ "suites": [
+  "tests/test_research_ledger.py",
+  "tests/test_research_loop.py"
+ ],
+ "mutations": [
+  {
+   "name": "RS1_anyone_registers_an_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        if ev.actor != b[\"owner\"]:",
+   "replace": "        if False:",
+   "rationale": "an agent could register a question in its owner's name, with limits the owner never set"
+  },
+  {
+   "name": "RS2_a_withdrawn_hypothesis_can_be_built_on",
+   "path": "agent_substrate/research.py",
+   "find": "            if not self.current(_key(dep, \"hypothesis.depends_on\")):\n",
+   "replace": "            if False:\n",
+   "rationale": "a retraction would be undone by citing what it retracted"
+  },
+  {
+   "name": "RS3_any_proposal_backs_a_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if got is None or got[:2] != (b[\"proposed_by\"], \"HYPOTHESIS\"):\n",
+   "replace": "        if got is None:\n",
+   "rationale": "one agent's proposal, or a proposal of another kind, would stand as another agent's hypothesis"
+  },
+  {
+   "name": "RS4_an_agent_records_its_own_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if ev.actor == b[\"proposed_by\"]:",
+   "replace": "        if False:",
+   "rationale": "the agent proposing and the controller recording would be the same party"
+  },
+  {
+   "name": "RS5_an_observation_from_an_unverified_result",
+   "path": "agent_substrate/research.py",
+   "find": "        if sci is None or sci[\"state\"] not in STANDING:",
+   "replace": "        if sci is None:",
+   "rationale": "a rejected or unreviewed result would become an observation a verdict can rest on"
+  },
+  {
+   "name": "RS6_an_observation_names_any_bundle",
+   "path": "agent_substrate/research.py",
+   "find": "        if not is_digest(b[\"result_bundle\"]) or \\\n                sci[\"evidence\"].get(\"result_bundle\") != b[\"result_bundle\"]:",
+   "replace": "        if not is_digest(b[\"result_bundle\"]):",
+   "rationale": "an observation could cite a bundle its verified record never cited"
+  },
+  {
+   "name": "RS7_observed_values_are_not_reread",
+   "path": "agent_substrate/research.py",
+   "find": "        if self.evidence is not None:\n            bundle = _bundle_of(self.evidence.get(b[\"result_bundle\"]),",
+   "replace": "        if False:\n            bundle = _bundle_of(self.evidence.get(b[\"result_bundle\"]),",
+   "rationale": "an observation could report values its bundle does not hold"
+  },
+  {
+   "name": "RS8_a_verdict_may_be_asserted",
+   "path": "agent_substrate/research.py",
+   "find": "            if verdict != status:",
+   "replace": "            if False:",
+   "rationale": "a hypothesis could be declared supported whatever the verified results say"
+  },
+  {
+   "name": "RS9_a_verdict_may_rest_on_stale_observations",
+   "path": "agent_substrate/research.py",
+   "find": "            if len(obs) != len(basis) or not basis:",
+   "replace": "            if not basis:",
+   "rationale": "a verdict could cite observations whose results have lost their standing"
+  },
+  {
+   "name": "RS10_a_conclusion_on_an_undecided_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "                    self._recs[basis[0]].status not in (\"SUPPORTED\",\n                                                        \"REFUTED\") or \\",
+   "replace": "                    False or \\",
+   "rationale": "an objective could be concluded on a hypothesis nothing has decided"
+  },
+  {
+   "name": "RS11_staleness_without_cause",
+   "path": "agent_substrate/research.py",
+   "find": "        if status == \"STALE\" and not self._lost_currency(rec):",
+   "replace": "        if False:",
+   "rationale": "any record could be declared stale, silently retiring evidence that still stands"
+  },
+  {
+   "name": "RS12_a_conclusion_survives_an_undecided_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "                       self._recs[d].status not in (\"SUPPORTED\", \"REFUTED\")",
+   "replace": "                       self._recs[d].status not in (\"SUPPORTED\", \"REFUTED\",\n                                                    \"INCONCLUSIVE\")",
+   "rationale": "a conclusion would stand after the evidence for its hypothesis began to disagree"
+  },
+  {
+   "name": "RS13_a_verdict_flips_in_one_move",
+   "path": "agent_substrate/research.py",
+   "find": "    \"SUPPORTED\": {\"SUPPORTED\", \"INCONCLUSIVE\", \"RETRACTED\", \"SUPERSEDED\",\n                  \"STALE\"},",
+   "replace": "    \"SUPPORTED\": {\"SUPPORTED\", \"INCONCLUSIVE\", \"REFUTED\", \"RETRACTED\",\n                  \"SUPERSEDED\", \"STALE\"},",
+   "rationale": "the latest observation would overturn a verdict without the disagreement ever being recorded"
+  },
+  {
+   "name": "RS14_steps_past_the_limit",
+   "path": "agent_substrate/research.py",
+   "find": "        if n > obj.body[\"limits\"][\"max_steps\"]:",
+   "replace": "        if False:",
+   "rationale": "an objective's step ceiling would bound nothing"
+  },
+  {
+   "name": "RS15_resolution_ignored",
+   "path": "agent_substrate/research.py",
+   "find": "        lo = got[\"value\"] - got[\"resolution\"]\n        hi = got[\"value\"] + got[\"resolution\"]",
+   "replace": "        lo = got[\"value\"]\n        hi = got[\"value\"]",
+   "rationale": "a value within its own numerical error of the threshold would decide the hypothesis"
+  },
+  {
+   "name": "RS16_units_are_ignored",
+   "path": "agent_substrate/research.py",
+   "find": "        if got.get(\"unit\") != pred[\"unit\"]:",
+   "replace": "        if False:",
+   "rationale": "a value in another unit would be compared as if it were in the predicted one"
+  },
+  {
+   "name": "RS17_disagreement_is_resolved_arbitrarily",
+   "path": "agent_substrate/research.py",
+   "find": "    if len(verdicts) > 1:",
+   "replace": "    if False:",
+   "rationale": "disagreeing verified results would decide a hypothesis by whichever came out of a set first"
+  },
+  {
+   "name": "RS18_any_output_of_the_model_answers",
+   "path": "agent_substrate/research.py",
+   "find": "        got = obs.get(\"values\", {}).get(pred[\"quantity\"])",
+   "replace": "        got = next(iter(obs.get(\"values\", {}).values()), None)",
+   "rationale": "a temperature at one place would decide a prediction about another: same unit, different quantity"
+  },
+  {
+   "name": "RL1_resume_asks_a_new_question",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        req = self.gateway.request_for(key)",
+   "replace": "        req = None",
+   "rationale": "a restarted controller would build a new context that already contains its own step's effects, and ask the model again"
+  },
+  {
+   "name": "RL2_the_step_ceiling_is_ignored",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if req is None and (n > lim[\"max_steps\"] or left < 1):",
+   "replace": "        if req is None and left < 1:",
+   "rationale": "the controller would keep asking past the objective's ceiling until the ledger refused it"
+  },
+  {
+   "name": "RL3_unadmitted_results_are_observed",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if rec.state.value not in (\"VERIFIED\", \"PROMOTED\"):",
+   "replace": "        if False:",
+   "rationale": "a rejected result would be offered to the ledger as an observation"
+  },
+  {
+   "name": "RL4_unmapped_kinds_execute",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            outcome, detail = getattr(self, f\"_do_{kind.lower()}\",\n                                      self._do_refused)(objective_id, n, env)",
+   "replace": "            outcome, detail = getattr(self, f\"_do_{kind.lower()}\",\n                                      self._do_model_run)(objective_id, n, env)",
+   "rationale": "a kind with no tool contract would be sent to execution"
+  },
+  {
+   "name": "RR1_second_reader_ignores_the_owner",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if ev.actor != b.get(\"owner\"):",
+   "replace": "        if False:",
+   "rationale": "the second reader would agree with an objective registered in someone else's name"
+  },
+  {
+   "name": "RR2_second_reader_accepts_asserted_verdicts",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not basis or len(obs) != len(basis) or \\\n                _rs_verdict(rec[\"body\"].get(\"prediction\") or {}, obs) \\\n                != status:",
+   "replace": "        if not basis or len(obs) != len(basis):",
+   "rationale": "the second reader would agree with a verdict the observations do not give"
+  },
+  {
+   "name": "RR3_second_reader_observes_unverified_results",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if sci.get(\"state\") not in (\"VERIFIED\", \"PROMOTED\"):",
+   "replace": "        if False:",
+   "rationale": "the second reader would accept an observation of a rejected result"
+  },
+  {
+   "name": "RR4_second_reader_accepts_any_conclusion",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if h is None or h[\"kind\"] != \"hypothesis\" or \\\n                h[\"status\"] not in (\"SUPPORTED\", \"REFUTED\") or \\",
+   "replace": "        if h is None or h[\"kind\"] != \"hypothesis\" or \\",
+   "rationale": "the second reader would agree with a conclusion on an undecided hypothesis"
+  },
+  {
+   "name": "RR5_second_reader_ignores_own_hypotheses",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if ev.actor == b.get(\"proposed_by\"):",
+   "replace": "        if False:",
+   "rationale": "the second reader would agree with an agent recording its own hypothesis"
+  },
+  {
+   "name": "RS19_an_observation_at_another_point",
+   "path": "agent_substrate/research.py",
+   "find": "    if obs.get(\"parameter_digest\") != digest(q[\"parameters\"]):",
+   "replace": "    if False:",
+   "rationale": "D-2026-179: a run at another point observes the owner's question"
+  },
+  {
+   "name": "RS20_an_observation_of_another_model",
+   "path": "agent_substrate/research.py",
+   "find": "    if obs[\"model_id\"] != q[\"prediction\"][\"model_id\"]:",
+   "replace": "    if False:",
+   "rationale": "D-2026-179: another model's run observes the owner's question"
+  },
+  {
+   "name": "RS21_a_conclusion_on_another_prediction",
+   "path": "agent_substrate/research.py",
+   "find": "            if asked is not None and made != asked:",
+   "replace": "            if False:",
+   "rationale": "D-2026-179: an easier hypothesis concludes the owner's objective"
+  },
+  {
+   "name": "RS22_a_question_is_not_checked",
+   "path": "agent_substrate/research.py",
+   "find": "            check_prediction(q[\"prediction\"])",
+   "replace": "            pass",
+   "rationale": "D-2026-179: an objective asks an unstructured question"
+  },
+  {
+   "name": "RS23_the_point_is_not_reread_from_the_bundle",
+   "path": "agent_substrate/research.py",
+   "find": "                    bundle.get(\"parameter_digest\") != \\\n                    b.get(\"parameter_digest\"):",
+   "replace": "                    False:",
+   "rationale": "D-2026-179: a forged parameter digest moves a run to the documented point"
+  },
+  {
+   "name": "RS24_observe_drops_the_point",
+   "path": "agent_substrate/research.py",
+   "find": "        for key in sorted(_OBSERVATION_OPTIONAL):\n",
+   "replace": "        for key in sorted(_OBSERVATION_OPTIONAL - {\"parameter_digest\"}):\n",
+   "rationale": "D-2026-179: an observation is recorded without the point it was run at"
+  },
+  {
+   "name": "RL5_an_answer_that_is_no_proposal_raises",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            except P.ProposalRefused as exc:\n                return self._done(objective_id, n, None, \"PROPOSAL\",\n                                  \"REFUSED\", str(exc))",
+   "replace": "            except P.ProposalRefused:\n                raise",
+   "rationale": "D-2026-178: one answer of an unknown kind holds the objective open for good"
+  },
+  {
+   "name": "RL6_the_reason_is_the_agent_s_summary",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        self._end(objective_id, env,\n                  f\"{hid} is {status} on the verified record\")",
+   "replace": "        self._end(objective_id, env, env.request[\"summary\"])",
+   "rationale": "D-2026-178: the agent's words stand as the ledger's reason"
+  },
+  {
+   "name": "RR6_second_reader_observes_any_point",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if q is not None and (\n                b.get(\"model_id\") != q[\"prediction\"].get(\"model_id\") or",
+   "replace": "        if False and (\n                b.get(\"model_id\") != q[\"prediction\"].get(\"model_id\") or",
+   "rationale": "D-2026-179: the second reader takes an observation from any model or point"
+  },
+  {
+   "name": "RR7_second_reader_accepts_any_prediction",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if q is not None and h[\"body\"].get(\"prediction\") != q[\"prediction\"]:",
+   "replace": "        if False:",
+   "rationale": "D-2026-179: the second reader takes a conclusion on another prediction"
+  },
+  {
+   "name": "RR8_second_reader_accepts_any_question",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if \"question\" in b and not (",
+   "replace": "        if False and not (",
+   "rationale": "D-2026-179: the second reader takes an objective whose question is not one"
+  },
+  {
+   "name": "RS25_an_unassigned_agent_s_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if who is not None and b[\"proposed_by\"] not in who:",
+   "replace": "        if False:",
+   "rationale": "E: an agent the owner did not assign records a hypothesis on the objective"
+  },
+  {
+   "name": "RS26_assignees_are_not_checked",
+   "path": "agent_substrate/research.py",
+   "find": "            if not isinstance(who, list) or not who or \\\n                    len({_id(a, \"objective.assignees\") for a in who}) \\\n                    != len(who):\n",
+   "replace": "            if False:\n",
+   "rationale": "E: an objective is assigned to an empty or repeated list"
+  },
+  {
+   "name": "RL7_an_unassigned_controller_asks",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if who is not None and self.agent_id not in who:",
+   "replace": "        if False:",
+   "rationale": "E: an unassigned agent's controller spends the objective's steps and calls"
+  },
+  {
+   "name": "RR9_second_reader_accepts_an_unassigned_hypothesis",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if who is not None and b.get(\"proposed_by\") not in who:",
+   "replace": "        if False:",
+   "rationale": "E: the second reader takes a hypothesis from an agent not assigned"
+  },
+  {
+   "name": "RL8_the_gateway_s_transcripts_are_charged_to_a_tool",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            gov.supervisor_stores.append(gateway.transcripts.root)",
+   "replace": "            pass",
+   "rationale": "D-2026-185: a concurrent controller's transcripts, written while a tool runs, refuse that tool's run"
+  },
+  {
+   "name": "RS27_a_verdict_cites_another_objective_s_observation",
+   "path": "agent_substrate/research.py",
+   "find": "            if foreign:\n                return (f\"a verdict on a hypothesis of \"",
+   "replace": "            if False:\n                return (f\"a verdict on a hypothesis of \"",
+   "rationale": "AUD-028: a verdict on a hypothesis of an objective that asks its question at a documented point could rest on an observation another objective holds of a run elsewhere, and the objective then be CONCLUDED on it"
+  },
+  {
+   "name": "RR10_second_reader_takes_another_objective_s_observation",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if foreign:\n            _note(out, ev, f\"a hypothesis verdict resting on {foreign}, \"",
+   "replace": "        if False:\n            _note(out, ev, f\"a hypothesis verdict resting on {foreign}, \"",
+   "rationale": "AUD-028, restated: the second reader would take a verdict resting on another objective's observations as the primary once did"
+  },
+  {
+   "name": "RS28_a_prediction_no_float_holds_raises",
+   "path": "agent_substrate/research.py",
+   "find": "    v = pred[\"value\"]\n    if not _finite(v):\n        raise ResearchError(\"prediction.value must be a finite number\")\n",
+   "replace": "    v = pred[\"value\"]\n    if isinstance(v, bool) or not isinstance(v, (int, float)) or \\\n            not math.isfinite(v):\n        raise ResearchError(\"prediction.value must be a finite number\")\n",
+   "rationale": "AUD-034: a 400-digit integer, valid JSON, raises OverflowError out of the prediction check instead of being refused as no finite number"
+  },
+  {
+   "name": "RS29_a_record_the_store_refuses_is_read_past",
+   "path": "agent_substrate/research.py",
+   "find": "        except StoreError as exc:\n            raise ResearchError(str(exc)) from exc\n        folded = self._dispatch(ev)\n",
+   "replace": "        except StoreError as exc:\n            return False\n        folded = self._dispatch(ev)\n",
+   "rationale": "AUD-111: a record event the store refuses is passed over, and the history it stands in loads as though it were not there"
+  },
+  {
+   "name": "RS30_the_store_s_refusal_escapes_as_its_own",
+   "path": "agent_substrate/research.py",
+   "find": "            raise ResearchError(str(exc)) from exc\n        folded = self._dispatch(ev)\n",
+   "replace": "            raise\n        folded = self._dispatch(ev)\n",
+   "rationale": "AUD-111: the store's refusal leaves the ledger as a StoreError, out of every caller's except ResearchError"
+  },
+  {
+   "name": "RS31_a_dependency_recorded_later_is_not_read",
+   "path": "agent_substrate/research.py",
+   "find": "        if a in (\"record.create\", \"record.transition\", \"record.depend\"):\n",
+   "replace": "        if a in (\"record.create\", \"record.transition\"):\n",
+   "rationale": "AUD-111: a record's dependency recorded after its create is missing from the scientific context of an observation read from it"
+  },
+  {
+   "name": "RS32_a_dependency_is_read_as_a_transition",
+   "path": "agent_substrate/research.py",
+   "find": "            if a != \"record.depend\":\n                cur[\"history\"].append(\n",
+   "replace": "            if True:\n                cur[\"history\"].append(\n",
+   "rationale": "AUD-111: a dependency recorded for a record reads as a move of it in the scientific context, by whoever recorded the dependency"
+  },
+  {
+   "name": "RS33_a_record_depends_on_what_its_create_said",
+   "path": "agent_substrate/research.py",
+   "find": "            cur[\"depends_on\"] = list(rec.depends_on)\n",
+   "replace": "            cur.setdefault(\"depends_on\", list(rec.depends_on))\n",
+   "rationale": "AUD-111: a record's dependencies are those its create named, as the ledger once restated the record's fold"
+  },
+  {
+   "name": "RS34_an_observation_s_values_are_read_before_the_lock",
+   "path": "agent_substrate/research.py",
+   "find": "        body: dict = {}\n\n        def decide(head_seq: int) -> dict:\n            # The values are the bundle's as the record's report bounds\n            # them, read from the record as the history holds it here,\n            # folded under the lock (AUD-112). Read before the lock, from\n            # the view this ledger last loaded, a record verified since --\n            # on a report stating its agreement -- gave other values than\n            # the history does, and the observation was refused where a\n            # ledger just loaded wrote it.\n            sci = self._sci.get(record_id)\n",
+   "replace": "        body: dict = {}\n        loaded = self._sci.get(record_id)\n\n        def decide(head_seq: int) -> dict:\n            sci = loaded\n",
+   "rationale": "AUD-112: an observation's values are read from the record as the ledger last loaded it, before the lock, and a writer behind the log refuses one a ledger just loaded writes"
+  },
+  {
+   "name": "RS35_an_unrecorded_hypothesis_is_looked_up_raw",
+   "path": "agent_substrate/research.py",
+   "find": "        rec = self._recs.get(hypothesis_id)\n        if rec is None or rec.kind != \"hypothesis\":\n",
+   "replace": "        rec = self._recs[hypothesis_id]\n        if False:\n",
+   "rationale": "AUD-113: evaluating an id no hypothesis holds raises KeyError, out of every caller's except ResearchError"
+  },
+  {
+   "name": "RS36_any_record_is_evaluated_as_a_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if rec is None or rec.kind != \"hypothesis\":\n",
+   "replace": "        if rec is None:\n",
+   "rationale": "AUD-113: evaluating an objective or an observation raises KeyError reading a prediction it does not have"
+  },
+  {
+   "name": "RR11_second_reader_takes_a_create_the_record_replay_refuses",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if ev.seq in taken:\n                out.sci_states[p.get(\"record_id\")] = {\n",
+   "replace": "            if True:\n                out.sci_states[p.get(\"record_id\")] = {\n",
+   "rationale": "AUD-111, restated: the subsystem replay holds a record the record replay never created, and names its state as PROPOSED"
+  },
+  {
+   "name": "RR12_second_reader_takes_a_move_the_record_replay_refuses",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if cur is not None and ev.seq in taken:\n",
+   "replace": "            if cur is not None:\n",
+   "rationale": "AUD-111, restated: a record.transition the record replay refuses makes a result VERIFIED in the subsystem replay, and an observation read from it passes unremarked"
+  },
+  {
+   "name": "RS37_a_step_is_recorded_twice",
+   "path": "agent_substrate/research.py",
+   "find": "        if n != len(steps) + 1:\n",
+   "replace": "        if n > len(steps) + 1:\n",
+   "rationale": "AUD-199. a second record of a step replaces the first, and what the step did is whichever came last"
+  },
+  {
+   "name": "RS38_a_stale_hypothesis_is_decided_again",
+   "path": "agent_substrate/research.py",
+   "find": "    \"RETRACTED\": set(), \"SUPERSEDED\": set(), \"STALE\": set(),\n}\n#: STALE:",
+   "replace": "    \"RETRACTED\": set(), \"SUPERSEDED\": set(),\n    \"STALE\": {\"SUPPORTED\", \"REFUTED\"},\n}\n#: STALE:",
+   "rationale": "AUD-199. a hypothesis whose evidence was withdrawn is decided again in place, and its withdrawal leaves no trace on it"
+  },
+  {
+   "name": "RR13_second_reader_takes_a_step_twice",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if b.get(\"step\") != have + 1 or \\\n",
+   "replace": "        if b.get(\"step\") > have + 1 or \\\n",
+   "rationale": "AUD-199. the second reader would agree with a step recorded twice"
+  },
+  {
+   "name": "RR14_second_reader_decides_a_stale_hypothesis",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                   \"REFUTED\": {\"REFUTED\", \"INCONCLUSIVE\", \"RETRACTED\",\n                               \"SUPERSEDED\", \"STALE\"}},\n",
+   "replace": "                   \"REFUTED\": {\"REFUTED\", \"INCONCLUSIVE\", \"RETRACTED\",\n                               \"SUPERSEDED\", \"STALE\"},\n                   \"STALE\": {\"SUPPORTED\", \"REFUTED\"}},\n",
+   "rationale": "AUD-199. the second reader would agree with a STALE hypothesis decided again"
+  },
+  {
+   "name": "RS39_an_agent_records_a_hypothesis_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, b[\"objective_id\"], by=b[\"proposed_by\"])\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-285. an agent that works on an objective records hypotheses for it, or another run of the one that proposed them does"
+  },
+  {
+   "name": "RS40_an_agent_records_an_observation_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, b[\"objective_id\"])\n        self._new(ev, oid, ",
+   "replace": "        self._new(ev, oid, ",
+   "rationale": "AUD-285. an agent that works on an objective records what was observed for it"
+  },
+  {
+   "name": "RS41_an_agent_records_how_its_objective_stands",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, rid if rec.kind == \"objective\"\n                               else rec.body[\"objective_id\"], status=status)\n",
+   "replace": "        pass\n",
+   "rationale": "AUD-285. an agent that works on an objective withdraws another's hypothesis, ends the objective, or opens it again"
+  },
+  {
+   "name": "RS42_an_agent_records_the_steps_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        self._require_recorder(ev, b[\"objective_id\"])\n        act, said, pid = b[\"act\"], b[\"outcome\"], b[\"proposal_id\"]\n",
+   "replace": "        act, said, pid = b[\"act\"], b[\"outcome\"], b[\"proposal_id\"]\n",
+   "rationale": "AUD-285. an agent that works on an objective spends its steps"
+  },
+  {
+   "name": "RS43_anybody_opens_a_blocked_objective_again",
+   "path": "agent_substrate/research.py",
+   "find": "        if status == \"OPEN\" and ev.actor != owner:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-285. an objective that waits for a person is opened again by whoever put the question to them"
+  },
+  {
+   "name": "RS44_another_run_of_its_agent_is_another_agent",
+   "path": "agent_substrate/research.py",
+   "find": "        me = self._agent_of.get(ev.actor, ev.actor)\n",
+   "replace": "        me = ev.actor\n",
+   "rationale": "AUD-277, AUD-285. an agent records what became of its own objective under the name of another of its runs"
+  },
+  {
+   "name": "RS45_whoever_it_was_put_to_does_not_work_on_it",
+   "path": "agent_substrate/research.py",
+   "find": "            self._workers[oid] = set(b.get(\"assignees\") or ())\n",
+   "replace": "            self._workers[oid] = set()\n",
+   "rationale": "AUD-285. an agent that an objective was put to, and that has proposed nothing for it, records what became of it"
+  },
+  {
+   "name": "RS46_whoever_proposed_for_it_does_not_work_on_it",
+   "path": "agent_substrate/research.py",
+   "find": "            self._workers[b[\"objective_id\"]].add(b[\"proposed_by\"])\n",
+   "replace": "            self._workers[b[\"objective_id\"]].discard(b[\"proposed_by\"])\n",
+   "rationale": "AUD-285. an agent that proposed a hypothesis for an objective put to nobody records what became of it"
+  },
+  {
+   "name": "RS47_the_first_to_propose_is_not_asked_about",
+   "path": "agent_substrate/research.py",
+   "find": "                  self._workers[oid] | {by}}:\n",
+   "replace": "                  self._workers[oid]}:\n",
+   "rationale": "AUD-285. another run of the agent that proposes an objective's first hypothesis records it"
+  },
+  {
+   "name": "RS48_an_owner_records_anything_of_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        if view is None or (status and ev.actor == owner):\n",
+   "replace": "        if view is None or ev.actor == owner:\n",
+   "rationale": "AUD-285. under a role registry the owner of an objective records steps, hypotheses and observations that no grant lets it"
+  },
+  {
+   "name": "RS49_an_owner_needs_a_grant_to_end_its_objective",
+   "path": "agent_substrate/research.py",
+   "find": "        if view is None or (status and ev.actor == owner):\n",
+   "replace": "        if view is None:\n",
+   "rationale": "AUD-285. under a role registry the owner of an objective may not end it, nor open it again"
+  },
+  {
+   "name": "RS50_the_registry_is_not_asked_who_records",
+   "path": "agent_substrate/research.py",
+   "find": "        view = self._store._role_view\n",
+   "replace": "        view = None\n",
+   "rationale": "AUD-285. under a role registry whoever appends it records what became of an objective"
+  },
+  {
+   "name": "RR15_the_second_reader_asks_no_grant_of_a_recorder",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    not refused(ev, \"EXECUTOR\", [f\"objective:{oid}\"]):\n",
+   "replace": "                    True:\n",
+   "rationale": "AUD-285. the independent reader takes what became of an objective from a party the registry grants nothing"
+  },
+  {
+   "name": "RR16_the_second_reader_lets_an_owner_record_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if oid is None or (a == \"research.status\" and ev.actor ==\n                               out.research[oid][\"body\"].get(\"owner\")) or \\\n",
+   "replace": "            if oid is None or (ev.actor ==\n                               out.research[oid][\"body\"].get(\"owner\")) or \\\n",
+   "rationale": "AUD-285. the independent reader takes an objective's steps from its owner, where the ledger refuses them"
+  },
+  {
+   "name": "RR17_the_second_reader_takes_an_agents_hypothesis",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if _rs_worker(ev, b[\"objective_id\"], out, b[\"proposed_by\"]):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-285. the independent reader takes a hypothesis from an agent that works on its objective"
+  },
+  {
+   "name": "RR18_the_second_reader_takes_an_agents_observation",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if _rs_worker(ev, b[\"objective_id\"], out):\n            return\n        out.research[b.get(\"observation_id\")] = {\n",
+   "replace": "        if False:\n            return\n        out.research[b.get(\"observation_id\")] = {\n",
+   "rationale": "AUD-285. the independent reader takes an observation from an agent that works on its objective"
+  },
+  {
+   "name": "RR19_the_second_reader_takes_an_agents_step",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if _rs_worker(ev, b[\"objective_id\"], out):\n            return\n        claim = (b[\"act\"], b[\"outcome\"])\n",
+   "replace": "        if False:\n            return\n        claim = (b[\"act\"], b[\"outcome\"])\n",
+   "rationale": "AUD-285. the independent reader takes a step from an agent that works on its objective"
+  },
+  {
+   "name": "RR20_the_second_reader_takes_an_agents_status",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if _rs_worker(ev, oid, out):\n        return\n    owner = ",
+   "replace": "    if False:\n        return\n    owner = ",
+   "rationale": "AUD-285. the independent reader takes how an objective stands from an agent that works on it"
+  },
+  {
+   "name": "RR21_the_second_reader_takes_an_opening_from_anybody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if status == \"OPEN\" and ev.actor != owner:\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-285. the independent reader opens an objective again on another's word than its owner's"
+  },
+  {
+   "name": "RR22_the_second_reader_takes_a_run_for_another_agent",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    def agent(who):\n        return (out.agents.get(who) or {}).get(\"agent_id\", who)\n    if agent(ev.actor) not in",
+   "replace": "    def agent(who):\n        return who\n    if agent(ev.actor) not in",
+   "rationale": "AUD-277, AUD-285. the independent reader takes what became of an objective from another run of its agent"
+  },
+  {
+   "name": "RR23_the_second_reader_forgets_whom_it_was_put_to",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        out.research_workers[oid] = set(who or ())\n",
+   "replace": "        out.research_workers[oid] = set()\n",
+   "rationale": "AUD-285. the independent reader takes what became of an objective from an agent it was put to"
+  },
+  {
+   "name": "RR24_the_second_reader_forgets_who_proposed_for_it",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        out.research_workers[b[\"objective_id\"]].add(b[\"proposed_by\"])\n",
+   "replace": "        out.research_workers[b[\"objective_id\"]].discard(b[\"proposed_by\"])\n",
+   "rationale": "AUD-285. the independent reader takes what became of an objective from an agent that proposed a hypothesis for it"
+  },
+  {
+   "name": "RR25_the_second_reader_forgets_who_proposes_this",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "map(agent, {*out.research_workers[oid], by}):\n",
+   "replace": "map(agent, out.research_workers[oid]):\n",
+   "rationale": "AUD-285. the independent reader takes an objective's first hypothesis from another run of the agent that proposes it"
+  },
+  {
+   "name": "RL9_a_hypothesis_takes_an_observation_s_name",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if hid.startswith(OBSERVED_AS):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-354. a model gives its hypothesis the name of a later step's observation, and the result that step verified is never recorded"
+  },
+  {
+   "name": "RL10_any_hypothesis_of_that_name_is_the_step_s",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if have is not None and have.kind == \"hypothesis\" and \\\n                have.body[\"proposal_id\"] == env.proposal_id:\n",
+   "replace": "        if have is not None and have.kind == \"hypothesis\":\n",
+   "rationale": "AUD-354. a step says that it recorded what another proposal had recorded, under the same name and with other content"
+  },
+  {
+   "name": "RL11_any_record_of_that_name_is_the_step_s",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if have is not None and have.kind == \"hypothesis\" and \\\n                have.body[\"proposal_id\"] == env.proposal_id:\n",
+   "replace": "        if have is not None and \\\n                have.body[\"proposal_id\"] == env.proposal_id:\n",
+   "rationale": "AUD-354. a hypothesis named as the objective is ends the controller with a KeyError"
+  },
+  {
+   "name": "RL12_a_step_does_not_know_its_own_hypothesis",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if have is not None and have.kind == \"hypothesis\" and \\\n                have.body[\"proposal_id\"] == env.proposal_id:\n",
+   "replace": "        if False:\n",
+   "rationale": "a controller restarted after its hypothesis was recorded is refused its own record, and calls the step refused"
+  },
+  {
+   "name": "RL13_a_result_is_observed_again",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if not any(self.ledger.get(o).body[\"record_id\"] == run.record_id\n                   for o in self.ledger.of(objective_id, \"observation\")):\n",
+   "replace": "        if True:\n",
+   "rationale": "a controller restarted after its observation was recorded is refused it, and calls the step refused"
+  },
+  {
+   "name": "RL14_an_observation_is_told_by_its_name",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if not any(self.ledger.get(o).body[\"record_id\"] == run.record_id\n                   for o in self.ledger.of(objective_id, \"observation\")):\n",
+   "replace": "        if f\"{OBSERVED_AS}{objective_id}-{n}\" not in self.ledger._recs:\n",
+   "rationale": "AUD-354. whatever has the name is taken for the observation: the verified result is not recorded, and the step cannot say why"
+  },
+  {
+   "name": "RL15_a_step_that_ended_its_objective_is_forgotten",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            return self._last_step(objective_id, n, req)\n",
+   "replace": "            return None\n",
+   "rationale": "AUD-355. a controller stopped between an objective's end and its step leaves no record of which proposal ended it"
+  },
+  {
+   "name": "RL16_the_last_step_is_anybody_s",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if req is None or req.caller != self.agent_id:\n            return None\n",
+   "replace": "        if req is None:\n            return None\n",
+   "rationale": "AUD-356. another agent's controller records the step that ended the objective, as its own agent's"
+  },
+  {
+   "name": "RL17_an_answer_not_received_ended_it",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if got is None or not self._ended(objective_id, got):\n",
+   "replace": "        if not self._ended(objective_id, got):\n",
+   "rationale": "AUD-355. an objective ended while an answer waited to be received ends the restarted controller with a TypeError"
+  },
+  {
+   "name": "RL18_whatever_ended_it_the_step_did",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if got is None or not self._ended(objective_id, got):\n",
+   "replace": "        if got is None:\n",
+   "rationale": "AUD-355. an objective its owner withdrew is put down to the step that was under way"
+  },
+  {
+   "name": "RL19_an_end_is_recorded_twice",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if not self._ended(objective_id, got):\n            status, _, basis = _end_asked(env)\n",
+   "replace": "        if True:\n            status, _, basis = _end_asked(env)\n",
+   "rationale": "AUD-355. a restarted controller asks for the end again, is refused it, and calls the step that ended the objective refused"
+  },
+  {
+   "name": "RL20_an_end_before_the_answer_was_the_step_s",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            seq > got[\"seq\"] and (status, basis) == (want[0], want[2])\n",
+   "replace": "            (status, basis) == (want[0], want[2])\n",
+   "rationale": "AUD-355. a question put again, once it had been answered, does not block the objective: the first time it was put is taken for this one"
+  },
+  {
+   "name": "RL21_an_end_of_any_kind_was_the_step_s",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            seq > got[\"seq\"] and (status, basis) == (want[0], want[2])\n",
+   "replace": "            seq > got[\"seq\"] and basis == want[2]\n",
+   "rationale": "AUD-355. an objective blocked by its owner is recorded as given up by the step"
+  },
+  {
+   "name": "RL22_a_conclusion_on_any_hypothesis_was_the_step_s",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            seq > got[\"seq\"] and (status, basis) == (want[0], want[2])\n",
+   "replace": "            seq > got[\"seq\"] and status == want[0]\n",
+   "rationale": "AUD-355. a conclusion somebody drew on another hypothesis is recorded as the step's, on its own"
+  },
+  {
+   "name": "RL23_an_end_for_any_reason_was_the_step_s",
+   "path": "agent_substrate/research_loop.py",
+   "find": "            and want[1] in (None, reason)\n",
+   "replace": "            and True\n",
+   "rationale": "AUD-355. an objective its owner withdrew is recorded as given up by the step"
+  },
+  {
+   "name": "RL24_a_long_reason_is_not_known_again",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        return \"ABSTAINED\", req[\"reason\"][:MAX_REASON], ()\n",
+   "replace": "        return \"ABSTAINED\", req[\"reason\"], ()\n",
+   "rationale": "AUD-355. a reason the ledger cut is not told to be the proposal's, and the step that ended the objective stays unrecorded"
+  },
+  {
+   "name": "RL25_a_long_question_is_not_known_again",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        return (\"BLOCKED\", f\"missing information: {req['question']}\"\n                [:MAX_REASON], ())\n",
+   "replace": "        return \"BLOCKED\", f\"missing information: {req['question']}\", ()\n",
+   "rationale": "AUD-355. a question the ledger cut is not told to be the proposal's, and the step that blocked the objective stays unrecorded"
+  },
+  {
+   "name": "RL26_a_step_is_ended_by_whoever_comes",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if req is not None and req.caller != self.agent_id:\n            # Another",
+   "replace": "        if False:\n            # Another",
+   "rationale": "AUD-356. one agent's step is recorded refused by another agent's controller while the run it asked for goes on"
+  },
+  {
+   "name": "RL27_an_answer_is_sealed_again",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        got = self.ingress.answered(req.request_id)\n        if got is not None:\n            env = got[\"envelope\"]\n",
+   "replace": "        got = None\n        if got is not None:\n            env = got[\"envelope\"]\n",
+   "rationale": "AUD-357. a controller restarted with other sources seals its answer into another proposal, and calls the step refused"
+  },
+  {
+   "name": "RS51_a_step_says_it_recorded_a_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "STEP_CLAIMS = ((\"HYPOTHESIS\", \"RECORDED\"), (\"MODEL_RUN\", \"OBSERVED\"),\n",
+   "replace": "STEP_CLAIMS = ((\"MODEL_RUN\", \"OBSERVED\"),\n",
+   "rationale": "AUD-354. a step that recorded no hypothesis says it did, and the ledger takes it"
+  },
+  {
+   "name": "RS52_a_step_says_it_observed_a_result",
+   "path": "agent_substrate/research.py",
+   "find": "STEP_CLAIMS = ((\"HYPOTHESIS\", \"RECORDED\"), (\"MODEL_RUN\", \"OBSERVED\"),\n",
+   "replace": "STEP_CLAIMS = ((\"HYPOTHESIS\", \"RECORDED\"),\n",
+   "rationale": "AUD-354. a step whose result is in no ledger says it was observed, and the ledger takes it"
+  },
+  {
+   "name": "RS53_a_step_says_it_concluded",
+   "path": "agent_substrate/research.py",
+   "find": "               (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"),\n",
+   "replace": "               (\"ABSTAIN\", \"ABSTAINED\"),\n",
+   "rationale": "AUD-354. a step says that it concluded an objective that is open, and the ledger takes it"
+  },
+  {
+   "name": "RS54_a_step_says_it_abstained",
+   "path": "agent_substrate/research.py",
+   "find": "               (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"),\n",
+   "replace": "               (\"CONCLUDE\", \"CONCLUDED\"),\n",
+   "rationale": "AUD-354. a step says that it gave an objective up that is open, and the ledger takes it"
+  },
+  {
+   "name": "RS55_a_step_says_it_blocked",
+   "path": "agent_substrate/research.py",
+   "find": "               (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"),\n               (\"DIAGNOSTIC\", \"BLOCKED\"))\n",
+   "replace": "               (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"))\n",
+   "rationale": "AUD-354. a step says that its question blocks an objective that is open, and the ledger takes it"
+  },
+  {
+   "name": "RS56_a_step_speaks_of_any_proposal_s_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if (act, said) in STEP_CLAIMS and (\n                said, b[\"proposal_id\"] if said == \"RECORDED\" else None) \\\n                not in self._since.get(b[\"objective_id\"], ()):\n",
+   "replace": "        if (act, said) in STEP_CLAIMS and said not in [\n                w for w, _ in self._since.get(b[\"objective_id\"], ())]:\n",
+   "rationale": "AUD-354. a step reports the hypothesis that another proposal recorded"
+  },
+  {
+   "name": "RS57_one_effect_bears_out_every_later_step",
+   "path": "agent_substrate/research.py",
+   "find": "            self._since.pop(b[\"objective_id\"], None)\n",
+   "replace": "            pass\n",
+   "rationale": "AUD-354. what one step did is said of every step after it"
+  },
+  {
+   "name": "RS58_the_statuses_a_record_had_are_not_kept",
+   "path": "agent_substrate/research.py",
+   "find": "        rec.moves.append((ev.seq, status, str(p.get(\"reason\", \"\")),\n                          tuple(basis)))\n",
+   "replace": "        rec.moves = []\n",
+   "rationale": "AUD-355. nothing says when, why and on what an objective was ended, and a restarted controller asks for its end again"
+  },
+  {
+   "name": "RR26_the_second_reader_takes_a_hypothesis_step_at_its_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "_RS_CLAIMS = (\n    (\"HYPOTHESIS\", \"RECORDED\"), (\"MODEL_RUN\", \"OBSERVED\"),\n",
+   "replace": "_RS_CLAIMS = (\n    (\"MODEL_RUN\", \"OBSERVED\"),\n",
+   "rationale": "AUD-354. a step that recorded no hypothesis says it did, and the independent reader takes it"
+  },
+  {
+   "name": "RR27_the_second_reader_takes_a_run_step_at_its_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "_RS_CLAIMS = (\n    (\"HYPOTHESIS\", \"RECORDED\"), (\"MODEL_RUN\", \"OBSERVED\"),\n",
+   "replace": "_RS_CLAIMS = (\n    (\"HYPOTHESIS\", \"RECORDED\"),\n",
+   "rationale": "AUD-354. a step whose result is in no ledger says it was observed, and the independent reader takes it"
+  },
+  {
+   "name": "RR28_the_second_reader_takes_a_conclusion_at_its_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"),\n    (\"DIAGNOSTIC\", \"BLOCKED\"))\n",
+   "replace": "    (\"ABSTAIN\", \"ABSTAINED\"),\n    (\"DIAGNOSTIC\", \"BLOCKED\"))\n",
+   "rationale": "AUD-354. a step says that it concluded an objective that is open, and the independent reader takes it"
+  },
+  {
+   "name": "RR29_the_second_reader_takes_an_abstention_at_its_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"),\n    (\"DIAGNOSTIC\", \"BLOCKED\"))\n",
+   "replace": "    (\"CONCLUDE\", \"CONCLUDED\"),\n    (\"DIAGNOSTIC\", \"BLOCKED\"))\n",
+   "rationale": "AUD-354. a step says that it gave an objective up that is open, and the independent reader takes it"
+  },
+  {
+   "name": "RR30_the_second_reader_takes_a_question_at_its_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"),\n    (\"DIAGNOSTIC\", \"BLOCKED\"))\n",
+   "replace": "    (\"CONCLUDE\", \"CONCLUDED\"), (\"ABSTAIN\", \"ABSTAINED\"))\n",
+   "rationale": "AUD-354. a step says that its question blocks an objective that is open, and the independent reader takes it"
+  },
+  {
+   "name": "RR31_the_second_reader_takes_any_proposal_s_hypothesis",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if claim in _RS_CLAIMS and (\n                claim[1], b[\"proposal_id\"] if claim[1] == \"RECORDED\"\n                else None) not in out.research_since.get(\n                    b[\"objective_id\"], ()):\n",
+   "replace": "        if claim in _RS_CLAIMS and claim[1] not in [\n                w for w, _ in out.research_since.get(\n                    b[\"objective_id\"], ())]:\n",
+   "rationale": "AUD-354. a step reports the hypothesis that another proposal recorded, and the independent reader takes it"
+  },
+  {
+   "name": "RR32_the_second_reader_lets_one_effect_bear_out_every_step",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        out.research_since.pop(b[\"objective_id\"], None)\n",
+   "replace": "        out.research_since.get(b[\"objective_id\"], None)\n",
+   "rationale": "AUD-354. what one step did is said of every step after it, and the independent reader takes it"
+  },
+  {
+   "name": "RR33_an_observation_is_taken_at_its_word",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        other = None if evidence is None else \\\n            _rs_not_its_bundle(evidence, sci, b)\n",
+   "replace": "        other = None\n",
+   "rationale": "AUD-372: an observation of a million kelvin, where its bundle says 331, reads clean to the second reader"
+  },
+  {
+   "name": "RR34_the_values_are_not_read",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for what, held in ((\"values\", _rs_values(bundle, report)),\n                       *((k, bundle.get(k)) for k in (\n                           \"model_id\", \"observed_at\", \"parameter_digest\"))):\n",
+   "replace": "    for what, held in ((k, bundle.get(k)) for k in (\n            \"model_id\", \"observed_at\", \"parameter_digest\")):\n",
+   "rationale": "AUD-372, of the values"
+  },
+  {
+   "name": "RR35_the_model_is_not_read",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for what, held in ((\"values\", _rs_values(bundle, report)),\n                       *((k, bundle.get(k)) for k in (\n                           \"model_id\", \"observed_at\", \"parameter_digest\"))):\n",
+   "replace": "    for what, held in ((\"values\", _rs_values(bundle, report)),\n                       *((k, bundle.get(k)) for k in (\n                           \"observed_at\", \"parameter_digest\"))):\n",
+   "rationale": "AUD-372, of the model that the bundle is of"
+  },
+  {
+   "name": "RR36_the_time_is_not_read",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for what, held in ((\"values\", _rs_values(bundle, report)),\n                       *((k, bundle.get(k)) for k in (\n                           \"model_id\", \"observed_at\", \"parameter_digest\"))):\n",
+   "replace": "    for what, held in ((\"values\", _rs_values(bundle, report)),\n                       *((k, bundle.get(k)) for k in (\n                           \"model_id\", \"parameter_digest\"))):\n",
+   "rationale": "AUD-372, of the time that the bundle states"
+  },
+  {
+   "name": "RR37_the_point_is_not_read",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for what, held in ((\"values\", _rs_values(bundle, report)),\n                       *((k, bundle.get(k)) for k in (\n                           \"model_id\", \"observed_at\", \"parameter_digest\"))):\n",
+   "replace": "    for what, held in ((\"values\", _rs_values(bundle, report)),\n                       *((k, bundle.get(k)) for k in (\n                           \"model_id\", \"observed_at\"))):\n",
+   "rationale": "AUD-372, of the point that the bundle was computed at"
+  },
+  {
+   "name": "RR38_what_nobody_holds_bears_out_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return f\"read from what is not held: {exc}\"\n",
+   "replace": "        return None if exc else None\n",
+   "rationale": "AUD-372: an observation of a bundle that is not in the store is taken"
+  },
+  {
+   "name": "RR39_a_bundle_need_not_be_an_object",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return \"read from a bundle that is no JSON object\"\n",
+   "replace": "        return None if bundle is None else None\n",
+   "rationale": "AUD-372: an observation of a list, which holds no value, is taken"
+  },
+  {
+   "name": "RR40_the_report_is_the_one_the_record_was_proposed_with",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    and k != \"state\")\n",
+   "replace": "                    and k == \"result_bundle\")\n",
+   "rationale": "AUD-372: what the check of the result found is not read, and an observation surer than it is taken"
+  },
+  {
+   "name": "RR41_what_the_check_found_bounds_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return {name: {**v, \"resolution\": max(\n                v[\"resolution\"], abs(v[\"value\"] - checked[name][0])\n                + checked[name][1])}\n",
+   "replace": "    return {name: {**v}\n",
+   "rationale": "AUD-372: an observation within the producer's own error alone, where the check found more, is taken"
+  },
+  {
+   "name": "RR42_the_check_s_own_error_is_forgotten",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                v[\"resolution\"], abs(v[\"value\"] - checked[name][0])\n                + checked[name][1])}\n",
+   "replace": "                v[\"resolution\"], abs(v[\"value\"] - checked[name][0]))}\n",
+   "rationale": "AUD-372: the readers bound a value by different sums"
+  },
+  {
+   "name": "RR43_the_producer_s_own_error_is_forgotten",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return {name: {**v, \"resolution\": max(\n                v[\"resolution\"], abs(v[\"value\"] - checked[name][0])\n                + checked[name][1])}\n",
+   "replace": "    return {name: {**v, \"resolution\": (\n                abs(v[\"value\"] - checked[name][0])\n                + checked[name][1])}\n",
+   "rationale": "AUD-372: a value is surer than its producer says, where the check came close"
+  },
+  {
+   "name": "RR44_what_the_check_did_not_compare_is_observed",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            for name, v in found.items() if name in checked}\n",
+   "replace": "            for name, v in found.items() if name in checked} or found\n",
+   "rationale": "AUD-372: an output that nothing checked is observed as a verified one"
+  },
+  {
+   "name": "RR45_an_output_that_failed_is_observed",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not isinstance(q, dict) or o.get(\"status\") != \"OK\" or \\\n",
+   "replace": "        if not isinstance(q, dict) or \\\n",
+   "rationale": "AUD-372: the readers differ on an output that its producer marks as failed"
+  },
+  {
+   "name": "RR46_a_value_may_be_known_to_less_than_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if type(r) in (int, float) and not r < 0:\n",
+   "replace": "        if type(r) in (int, float):\n",
+   "rationale": "AUD-372: the readers differ on a resolution below nothing"
+  },
+  {
+   "name": "RR47_a_check_that_states_no_error_is_read",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "               and _sci_number(e[1].get(\"resolution\"))\n               and e[1][\"resolution\"] >= 0}\n",
+   "replace": "               and _sci_number(e[1].get(\"resolution\"))}\n",
+   "rationale": "AUD-372: the readers differ on what a check found to an error below nothing"
+  },
+  {
+   "name": "RR48_a_hypothesis_says_what_its_recorder_likes",
+   "path": "agent_substrate/research.py",
+   "find": "        if not _as_proposed(b, got[2]):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-381: a prediction that no agent made is recorded, and decided by the results, in an agent's name"
+  },
+  {
+   "name": "RR49_the_second_reader_takes_a_hypothesis_of_any_words",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not _rs_as_proposed(b, prop[\"request\"]):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-381: a hypothesis past the ledger says something else than its proposal, and the second reader has nothing to say"
+  },
+  {
+   "name": "RR50_a_step_is_of_a_proposal_of_any_kind",
+   "path": "agent_substrate/research.py",
+   "find": "            if kind != act or (who is not None and by not in who):\n",
+   "replace": "            if kind is None or (who is not None and by not in who):\n",
+   "rationale": "AUD-381: a step that says a run was asked for cites a proposal of a hypothesis"
+  },
+  {
+   "name": "RR51_a_step_is_of_anybody_s_proposal",
+   "path": "agent_substrate/research.py",
+   "find": "            if kind != act or (who is not None and by not in who):\n",
+   "replace": "            if kind != act:\n",
+   "rationale": "AUD-381: a step of one objective is spent on the proposal of an agent it was not put to"
+  },
+  {
+   "name": "RR52_a_step_claims_something_of_no_proposal",
+   "path": "agent_substrate/research.py",
+   "find": "        if pid is not None or (act, said) in STEP_CLAIMS:\n",
+   "replace": "        if pid is not None:\n",
+   "rationale": "AUD-381: a step says that something came of a proposal, and names none"
+  },
+  {
+   "name": "RR53_a_step_that_claims_nothing_names_any_proposal",
+   "path": "agent_substrate/research.py",
+   "find": "        if pid is not None or (act, said) in STEP_CLAIMS:\n",
+   "replace": "        if (act, said) in STEP_CLAIMS:\n",
+   "rationale": "AUD-381: a step that was refused names a proposal that nobody made"
+  },
+  {
+   "name": "RR54_the_second_reader_takes_a_step_of_any_kind",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if prop is not None and prop[\"kind\"] == claim[0] and (\n",
+   "replace": "    if prop is not None and (\n",
+   "rationale": "AUD-381: a step past the ledger cites a proposal of another kind, and reads clean"
+  },
+  {
+   "name": "RR55_the_second_reader_takes_a_step_of_anybody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            who is None or prop[\"agent_id\"] in who):\n        return None\n    return (f\"{claim[0]} of proposal",
+   "replace": "            True):\n        return None\n    return (f\"{claim[0]} of proposal",
+   "rationale": "AUD-381: a step past the ledger cites the proposal of an agent its objective is not put to, and reads clean"
+  },
+  {
+   "name": "RR56_the_second_reader_lets_a_step_claim_of_none",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if pid is None and claim not in _RS_CLAIMS:\n",
+   "replace": "    if pid is None:\n",
+   "rationale": "AUD-381: a step past the ledger says that something came of no proposal, and reads clean"
+  },
+  {
+   "name": "RR57_a_request_with_no_digest_ends_the_load",
+   "path": "agent_substrate/research.py",
+   "find": "        return digest(said) == digest(request)\n    except CanonicalizationError:\n",
+   "replace": "        return digest(said) == digest(request)\n    except KeyError:\n",
+   "rationale": "AUD-381: an envelope that asks for a number that is none ends the ledger in another module's error"
+  },
+  {
+   "name": "RR58_such_a_request_ends_the_second_reader",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    except (TypeError, ValueError):\n        return False\n\n\ndef _rs_step_of",
+   "replace": "    except KeyError:\n        return False\n\n\ndef _rs_step_of",
+   "rationale": "AUD-381: such an envelope ends the second reader's question in an error of Python's"
+  },
+  {
+   "name": "RL28_a_request_s_last_attempt_is_not_counted",
+   "path": "agent_substrate/research_loop.py",
+   "find": "                    left, self.limits[\"max_attempts\"])})",
+   "replace": "                    left + 1, self.limits[\"max_attempts\"])})",
+   "rationale": "AUD-415. an objective that allows one model call makes two"
+  },
+  {
+   "name": "RL29_the_call_ceiling_is_not_asked",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if req is None and (n > lim[\"max_steps\"] or left < 1):",
+   "replace": "        if req is None and n > lim[\"max_steps\"]:",
+   "rationale": "AUD-410. an objective asks for a step after its last model call"
+  },
+  {
+   "name": "RL30_a_call_that_failed_is_read_as_an_answer",
+   "path": "agent_substrate/research_loop.py",
+   "find": "        if not out.ok:\n            return self._done(objective_id, n, None, \"INFER\", out.outcome,",
+   "replace": "        if out.outcome is None:\n            return self._done(objective_id, n, None, \"INFER\", out.outcome,",
+   "rationale": "AUD-410. the step of a call that failed is recorded as a refused proposal"
+  },
+  {
+   "name": "RR59_a_hypothesis_is_for_another_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if obj is None or obj.kind != \"objective\" or obj.status != \"OPEN\":\n            raise ResearchError(f\"seq {ev.seq}: a hypothesis for \"",
+   "replace": "        if obj is None or obj.status != \"OPEN\":\n            raise ResearchError(f\"seq {ev.seq}: a hypothesis for \"",
+   "rationale": "AUD-410. a hypothesis answers what nobody has asked"
+  },
+  {
+   "name": "RR60_a_hypothesis_is_for_a_question_that_ended",
+   "path": "agent_substrate/research.py",
+   "find": "        if obj is None or obj.kind != \"objective\" or obj.status != \"OPEN\":\n            raise ResearchError(f\"seq {ev.seq}: a hypothesis for \"",
+   "replace": "        if obj is None or obj.kind != \"objective\":\n            raise ResearchError(f\"seq {ev.seq}: a hypothesis for \"",
+   "rationale": "AUD-410. an objective that has ended is given hypotheses still"
+  },
+  {
+   "name": "RR61_the_second_reader_takes_a_hypothesis_for_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if obj is None or obj[\"kind\"] != \"objective\" or \\\n                obj[\"status\"] != \"OPEN\":\n            _note(out, ev, \"a hypothesis for an objective that is not open\")",
+   "replace": "        if obj is None or obj[\"status\"] != \"OPEN\":\n            _note(out, ev, \"a hypothesis for an objective that is not open\")",
+   "rationale": "AUD-410. the second reader holds a hypothesis for a hypothesis"
+  },
+  {
+   "name": "RR62_the_second_reader_takes_one_for_what_ended",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if obj is None or obj[\"kind\"] != \"objective\" or \\\n                obj[\"status\"] != \"OPEN\":\n            _note(out, ev, \"a hypothesis for an objective that is not open\")",
+   "replace": "        if obj is None or obj[\"kind\"] != \"objective\":\n            _note(out, ev, \"a hypothesis for an objective that is not open\")",
+   "rationale": "AUD-410. the second reader holds a hypothesis for an objective that has ended"
+  },
+  {
+   "name": "RR63_an_observation_is_for_a_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if obj is None or obj.kind != \"objective\":\n            raise ResearchError(f\"seq {ev.seq}: an observation for ",
+   "replace": "        if obj is None:\n            raise ResearchError(f\"seq {ev.seq}: an observation for ",
+   "rationale": "AUD-410. an observation is recorded for what asks no question"
+  },
+  {
+   "name": "RR64_a_freshness_policy_is_of_a_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if obj is None or obj.kind != \"objective\":\n            raise ResearchError(f\"seq {ev.seq}: a freshness policy for ",
+   "replace": "        if obj is None:\n            raise ResearchError(f\"seq {ev.seq}: a freshness policy for ",
+   "rationale": "AUD-410. how long evidence is good is stated for what is no objective"
+  },
+  {
+   "name": "RR65_a_step_is_of_a_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "        if obj is None or obj.kind != \"objective\":\n            raise ResearchError(f\"seq {ev.seq}: a step of no objective\"",
+   "replace": "        if obj is None:\n            raise ResearchError(f\"seq {ev.seq}: a step of no objective\"",
+   "rationale": "AUD-410. a step is recorded of what no controller works on"
+  },
+  {
+   "name": "RR66_the_second_reader_fails_at_a_step_of_a_hypothesis",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if obj is None or obj[\"kind\"] != \"objective\":\n            _note(out, ev, f\"research step {b.get('step')!r} of no \"",
+   "replace": "        if obj is None:\n            _note(out, ev, f\"research step {b.get('step')!r} of no \"",
+   "rationale": "AUD-410. the second reader says that it could not read a step, and not what is wrong with it"
+  },
+  {
+   "name": "RR67_a_verdict_stands_on_nothing",
+   "path": "agent_substrate/research.py",
+   "find": "            if len(obs) != len(basis) or not basis:",
+   "replace": "            if len(obs) != len(basis):",
+   "rationale": "AUD-410. a hypothesis is found inconclusive with nothing looked at"
+  },
+  {
+   "name": "RR68_the_second_reader_takes_a_verdict_on_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not basis or len(obs) != len(basis) or \\",
+   "replace": "        if len(obs) != len(basis) or \\",
+   "rationale": "AUD-410. the second reader finds a hypothesis inconclusive with nothing looked at"
+  },
+  {
+   "name": "RR69_the_second_reader_takes_any_basis_beside_one",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not basis or len(obs) != len(basis) or \\",
+   "replace": "        if not basis or \\",
+   "rationale": "AUD-410. the second reader takes a hypothesis for an observation in a basis"
+  },
+  {
+   "name": "RR70_an_objective_ends_on_two",
+   "path": "agent_substrate/research.py",
+   "find": "            if len(basis) != 1 or not self.current(basis[0]) or \\",
+   "replace": "            if not basis or not self.current(basis[0]) or \\",
+   "rationale": "AUD-410. a conclusion names two hypotheses, of which only the first was asked about"
+  },
+  {
+   "name": "RR71_the_second_reader_ends_an_objective_on_two",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        h = out.research.get(basis[0]) if len(basis) == 1 else None",
+   "replace": "        h = out.research.get(basis[0]) if basis else None",
+   "rationale": "AUD-410. the second reader asks only the first of what a conclusion names"
+  },
+  {
+   "name": "RR72_an_objective_ends_on_another_s_hypothesis",
+   "path": "agent_substrate/research.py",
+   "find": "                                                        \"REFUTED\") or \\\n                    self._recs[basis[0]].body[\"objective_id\"] != \\\n                    rec.body[\"objective_id\"]:",
+   "replace": "                                                        \"REFUTED\"):",
+   "rationale": "AUD-410. an objective is concluded on what was found for another one"
+  },
+  {
+   "name": "RR73_the_second_reader_ends_one_on_another_s",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                h[\"status\"] not in (\"SUPPORTED\", \"REFUTED\") or \\\n                h[\"body\"].get(\"objective_id\") != rid:",
+   "replace": "                h[\"status\"] not in (\"SUPPORTED\", \"REFUTED\"):",
+   "rationale": "AUD-410. the second reader takes a conclusion on another objective's hypothesis"
+  },
+  {
+   "name": "RL31_a_call_that_was_never_sent_is_spent",
+   "path": "agent_substrate/inference.py",
+   "find": "                   if req.idempotency_key.startswith(prefix)\n                   and (a.dispatch_seq is not None or a.result is None))",
+   "replace": "                   if req.idempotency_key.startswith(prefix))",
+   "rationale": "AUD-415. a crash before the sending of its last call ends an objective without a question"
+  },
+  {
+   "name": "RL32_a_call_that_may_be_sent_yet_is_free",
+   "path": "agent_substrate/inference.py",
+   "find": "                   and (a.dispatch_seq is not None or a.result is None))",
+   "replace": "                   and a.dispatch_seq is not None)",
+   "rationale": "AUD-415. a call that is granted and not settled is left out of what an objective has spent"
+  }
+ ]
+}

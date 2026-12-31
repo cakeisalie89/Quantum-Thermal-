@@ -1,0 +1,75 @@
+{
+ "accepted": true,
+ "decision": {
+  "action": "record.transition",
+  "actor": "model-result-reviewer",
+  "hash": "952cb2511fa86b817990443def30270e11e2804058df1a0f96219022fe9c5c5b",
+  "kind": "record",
+  "outcome": "VERIFIED",
+  "role": "VERIFIER",
+  "seq": 75,
+  "subject": "result-task-512c25ea9ac9"
+ },
+ "evidence_held": {
+  "result_bundle": true,
+  "run_identity": true,
+  "verification_report": true
+ },
+ "execution": {
+  "capabilities": [
+   "cap-cd66c005",
+   "cap-read-759c3646",
+   "cap-reverify-f07de4f0"
+  ],
+  "captured_seq": 40,
+  "executor": "stage10-worker",
+  "proposal": {
+   "agent_id": "ai-researcher",
+   "bound_by": "ai-researcher",
+   "context": {
+    "manifest_digest": "cb634ff210a77d448556d5612342b0d075c380fb4b3986e43d90c31f48d0d60c",
+    "policy_identity": "research.default@1",
+    "policy_in_force": true,
+    "recorded_seq": 21
+   },
+   "envelope_digest": "33aa29ad752d4a2dca965e089a7a9fe829e6d183f5b4592f14a5e9622ab19da3",
+   "inference": {
+    "attempt": 1,
+    "budget_id": "research",
+    "granted": true,
+    "outcome": "OK",
+    "request_id": "infer-dac24f4ed729478e602983dd5b2b9b8e751735609d37598bb61a8ed08a3e79b0",
+    "reserve_seq": 22
+   },
+   "kind": "MODEL_RUN",
+   "proposal_id": "prop-88b52beddb0cb27ab510b9684955bca24646756823ef6019e0c971cf8d4a751d",
+   "received_seq": 25
+  },
+  "task_id": "task-512c25ea9ac9",
+  "task_verifier": "stage10-verifier"
+ },
+ "head": {
+  "hash": "f4751feba0ccd16b0572c8b771dca8bfd273724eab02a5ac56fe37aef4806c82",
+  "seq": 74
+ },
+ "record": {
+  "admission": "ADMITTED",
+  "created_seq": 50,
+  "depends_on": {},
+  "evidence": {
+   "result_bundle": "260f07f4d3cf53985d02485f6d95f4a7fe0d15d2831c5a74d135dd8e1becc6b8",
+   "run_identity": "739cc44e312f62012d90b9712e3a09ccd8794e2158ced77e0e0eca6801894870",
+   "verification_report": "f674267c69009f6665c6a890d4432bb85e78f8e555c087c76e295d012cad7779"
+  },
+  "kind": "scientific_result",
+  "policy_id": "stage10.governed",
+  "proposer": "ai-researcher",
+  "record_id": "result-task-512c25ea9ac9"
+ },
+ "schema": "decision-proof/1",
+ "separation_of_duties": {
+  "decider": "model-result-reviewer",
+  "distinct": true,
+  "proposer": "ai-researcher"
+ }
+}

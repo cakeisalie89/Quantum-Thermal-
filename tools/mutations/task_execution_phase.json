@@ -1,0 +1,345 @@
+{
+  "title": "An execution record is accepted only in EXECUTING, from the lease holder",
+  "note": "Three readers fold task.execution: the production projection (tasks.check_execution), the independent reconstruction (restated) and the auditor. Each refusal is disabled in turn; the suite holds a genuine governed run as the control, a forged record after the verdict by the verifier, a stranger and the worker, and hand-built lifecycles placing the record before EXECUTING or writing it as a non-holder.",
+  "suites": [
+    "tests/test_task_execution_phase.py"
+  ],
+  "mutations": [
+    {
+      "name": "EP1_production_accepts_any_phase",
+      "path": "agent_substrate/tasks.py",
+      "find": "    if task.state is not TaskState.EXECUTING:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: an execution record",
+      "replace": "    if False:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: an execution record",
+      "rationale": "the production projection folds an execution record the lease's holder writes before the work starts or after its outcome; after the verdict it is refused only because nobody holds the lease"
+    },
+    {
+      "name": "EP2_production_accepts_leased",
+      "path": "agent_substrate/tasks.py",
+      "find": "    if task.state is not TaskState.EXECUTING:\n",
+      "replace": "    if task.state not in (TaskState.LEASED, TaskState.EXECUTING):\n",
+      "rationale": "a record written before the task is running names the executor of work that has not started"
+    },
+    {
+      "name": "EP3_production_accepts_any_writer",
+      "path": "agent_substrate/tasks.py",
+      "find": "    if actor != holder:\n",
+      "replace": "    if False:\n",
+      "rationale": "an actor that never held the lease names itself the executor"
+    },
+    {
+      "name": "EP4_production_never_asks",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                check_execution(task, ev.actor, at_seq=ev.seq)\n",
+      "replace": "                pass\n",
+      "rationale": "the rule exists and the projection does not apply it"
+    },
+    {
+      "name": "EP5_reconstruction_accepts_any_phase",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                if cur[\"state\"] != _TASK_EXECUTING:\n",
+      "replace": "                if False:\n",
+      "rationale": "the second reader folds a record the lease's holder writes outside EXECUTING, and agrees with a defective primary"
+    },
+    {
+      "name": "EP6_reconstruction_accepts_any_writer",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                if ev.actor != holder:\n",
+      "replace": "                if False:\n",
+      "rationale": "the second reader takes a non-holder as the executor"
+    },
+    {
+      "name": "EP7_reconstruction_reports_and_folds",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                        \"work that is not running\")\n                    continue\n",
+      "replace": "                        \"work that is not running\")\n",
+      "rationale": "the refusal is recorded and the record is folded anyway: the reader tells the truth and believes the lie"
+    },
+    {
+      "name": "EP8_auditor_reports_no_phase_gap",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._execution_phase_gaps(task_id, steps)\n",
+      "replace": "        gaps += ()\n",
+      "rationale": "the auditor does not say when an execution record was written: it counts a second one, and a single one before the work starts goes unreported"
+    },
+    {
+      "name": "EP9_auditor_phase_gap_accepts_any_phase",
+      "path": "agent_substrate/audit.py",
+      "find": "            elif s.action == \"task.execution\" and state != \"EXECUTING\":\n",
+      "replace": "            elif False:\n",
+      "rationale": "the gap's own test is disabled, and no record is reported for the phase it was written in"
+    },
+    {
+      "name": "EP10_auditor_executor_is_the_last_record",
+      "path": "agent_substrate/audit.py",
+      "find": "                if s.action == \"task.execution\" and verified_by is None:\n",
+      "replace": "                if s.action == \"task.execution\":\n",
+      "rationale": "a record after the verdict renames the executor the separation-of-duties check judges, silencing or inventing self-verification"
+    },
+    {
+      "name": "EP11_a_run_that_failed_completes_a_task",
+      "path": "agent_substrate/tasks.py",
+      "find": "        if task.outcome != RAN_TO_COMPLETION:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-321. a task is completed and verified on a run that its own record says had failed"
+    },
+    {
+      "name": "EP12_an_attempt_begins_with_the_last_ones_run",
+      "path": "agent_substrate/tasks.py",
+      "find": "    begins = req.dst is TaskState.EXECUTING     # with no run, and no result\n",
+      "replace": "    begins = False\n",
+      "rationale": "AUD-321. an attempt that recorded no run is completed on the run of the one before it"
+    },
+    {
+      "name": "EP13_a_completion_cites_any_result",
+      "path": "agent_substrate/tasks.py",
+      "find": "        if req.result_digest != task.result_digest:\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-321. a task is completed on a digest that its run did not give"
+    },
+    {
+      "name": "EP14_an_attempt_has_a_second_run",
+      "path": "agent_substrate/tasks.py",
+      "find": "    if task.outcome is not None:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: a second",
+      "replace": "    if False:\n        raise TaskTransitionError(\n            f\"seq {at_seq}: a second",
+      "rationale": "AUD-329. a run that failed is recorded again as one that completed, and the task stands on it"
+    },
+    {
+      "name": "EP15_a_run_of_any_tool_is_the_tasks",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p.get(\"tool_id\") != tool_id:\n        return f\"is of tool",
+      "replace": "    if False:\n        return f\"is of tool",
+      "rationale": "AUD-321. a run of another tool completes the task"
+    },
+    {
+      "name": "EP16_a_run_ends_as_nothing_ends",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p.get(\"outcome\") not in [o.value for o in Outcome]:\n        return f\"ended as",
+      "replace": "    if False:\n        return f\"ended as",
+      "rationale": "AUD-321. a run that ended in a word no run ends in is recorded"
+    },
+    {
+      "name": "EP17_a_run_that_exited_1_completed",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p[\"outcome\"] == Outcome.COMPLETED.value and (\n            p.get(\"exit_status\") != 0 or p.get(\"signal_number\") is not None):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. a run that a signal ended says that it completed, and is believed"
+    },
+    {
+      "name": "EP18_a_result_is_any_digest",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "    if p.get(\"result_digest\") != digest(\n",
+      "replace": "    if False and p.get(\"result_digest\") != digest(\n",
+      "rationale": "AUD-321. what a completion cites is not the digest of what the run's record says"
+    },
+    {
+      "name": "EP19_reader_a_run_that_failed_completes_a_task",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if dst == _TASK_COMPLETED and ended != \"COMPLETED\":\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader has a task completed on a run that failed"
+    },
+    {
+      "name": "EP20_reader_an_attempt_begins_with_the_last_ones_run",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            cur[\"outcome\"] = cur[\"result_digest\"] = None\n",
+      "replace": "            pass\n",
+      "rationale": "AUD-321. the second reader has an attempt completed on the run of the one before it"
+    },
+    {
+      "name": "EP21_reader_a_completion_cites_any_result",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if dst == _TASK_COMPLETED and result_digest != gave:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader takes a completion on a digest that its run did not give"
+    },
+    {
+      "name": "EP22_reader_an_attempt_has_a_second_run",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                if why is None and cur[\"outcome\"] is not None:\n",
+      "replace": "                if False:\n",
+      "rationale": "AUD-329. the second reader takes a run that failed recorded again as one that completed"
+    },
+    {
+      "name": "EP23_reader_a_run_of_any_tool_is_the_tasks",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"tool_id\") != tool:\n        return f\"is of tool",
+      "replace": "    if False:\n        return f\"is of tool",
+      "rationale": "AUD-321. the second reader takes a run of another tool"
+    },
+    {
+      "name": "EP24_reader_a_run_ends_as_nothing_ends",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(p.get(\"outcome\"), str) or \\\n            p[\"outcome\"] not in _RUN_ENDS:\n",
+      "replace": "    if not isinstance(p.get(\"outcome\"), str):\n",
+      "rationale": "AUD-321. the second reader takes a run that ended in a word no run ends in"
+    },
+    {
+      "name": "EP25_reader_a_run_ends_in_no_word",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(p.get(\"outcome\"), str) or \\\n            p[\"outcome\"] not in _RUN_ENDS:\n",
+      "replace": "    if isinstance(p.get(\"outcome\"), str) and \\\n            p[\"outcome\"] not in _RUN_ENDS:\n",
+      "rationale": "AUD-321. the second reader takes a run whose record does not say how it ended"
+    },
+    {
+      "name": "EP26_reader_a_run_that_exited_1_completed",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p[\"outcome\"] == \"COMPLETED\" and (\n            p.get(\"exit_status\") != 0 or p.get(\"signal_number\") is not None):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader believes a run that a signal ended when it says that it completed"
+    },
+    {
+      "name": "EP27_reader_a_result_is_any_digest",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if p.get(\"result_digest\") != _sci_json_digest(\n            {k: v for k, v in p.items()\n             if k not in (\"task_id\", \"result_digest\")}):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-321. the second reader takes a result that is not the digest of what the run's record says"
+    },
+    {
+      "name": "EP28_auditor_explains_a_completion_on_a_failed_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                elif state == \"COMPLETED\" and run is not None and run != (\n                        \"COMPLETED\", s.detail.get(\"result_digest\")):\n",
+      "replace": "                elif False and run is not None:\n",
+      "rationale": "AUD-321. a task completed on a run that failed is explained as complete"
+    },
+    {
+      "name": "EP29_auditor_an_attempt_begins_with_the_last_ones_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                if state == \"EXECUTING\":\n                    run = None\n",
+      "replace": "                if state == \"EXECUTING\":\n                    pass\n",
+      "rationale": "AUD-321. the auditor has an attempt with no run completed on the run of the one before it"
+    },
+    {
+      "name": "EP30_auditor_an_attempt_has_a_second_run",
+      "path": "agent_substrate/audit.py",
+      "find": "                if run is not None:\n                    found.append(\n                        f\"seq {s.seq}: a second execution record",
+      "replace": "                if False:\n                    found.append(\n                        f\"seq {s.seq}: a second execution record",
+      "rationale": "AUD-329. a run recorded twice in one attempt is explained as one"
+    },
+    {
+      "name": "EP31_a_verdict_is_any_verifiers",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    why = no_judge(parties, ev.actor, (task.executed_by,),\n                                   ev.seq)\n",
+      "replace": "                    why = no_part(parties, ev.actor, ROLE_VERIFIER,\n                                  ev.seq)\n",
+      "rationale": "AUD-331. an agent registered twice does a task as one party and gives it its verdict as another, and the replay takes both"
+    },
+    {
+      "name": "EP32_a_name_is_no_agents",
+      "path": "agent_substrate/agents.py",
+      "find": "    return who if was is None or at is not None and was.since >= at \\\n",
+      "replace": "    return (who,) if was is None or at is not None and was.since >= at \\\n",
+      "rationale": "AUD-331. a judge that nobody registered, under the name of the agent whose run did the work, is another party"
+    },
+    {
+      "name": "EP33_whoever_has_left_acts_on",
+      "path": "agent_substrate/agents.py",
+      "find": "    if was.left is not None and at is not None and was.left < at:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-336. a party that has left submits, runs and verifies a task that the gate would not have begun"
+    },
+    {
+      "name": "EP34_what_a_party_is_registered_for_is_not_asked",
+      "path": "agent_substrate/agents.py",
+      "find": "    if role is not None and role not in was.roles:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-336. a party that is registered as an auditor submits, runs and verifies a task"
+    },
+    {
+      "name": "EP35_whoever_submits_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                why = no_part(parties, ev.actor, PROPOSER, ev.seq)\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-336. a task is submitted by a party that had left"
+    },
+    {
+      "name": "EP36_whoever_moves_a_task_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                    why = no_part(parties, ev.actor,\n                                  _TASK_REGISTRY_ROLES[req.role], ev.seq)\n",
+      "replace": "                    why = None\n",
+      "rationale": "AUD-336. a worker that had left takes a task up and completes it"
+    },
+    {
+      "name": "EP37_whoever_ran_it_is_not_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                why = no_part(parties, ev.actor, EXECUTOR, ev.seq)\n                if why is not None:\n                    raise TaskTransitionError(\n                        f\"seq {ev.seq}: {task.task_id!r} was executed by \"\n",
+      "replace": "                why = None\n                if why is not None:\n                    raise TaskTransitionError(\n                        f\"seq {ev.seq}: {task.task_id!r} was executed by \"\n",
+      "rationale": "AUD-336. a run is recorded by a worker that had left while it went on"
+    },
+    {
+      "name": "EP38_a_task_nobody_can_replay_is_created",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        self.log.append_decided(decide_create, judge=self._refuse_unreplayable)\n        task = self._judged.get(task_id)\n",
+      "replace": "        self.log.append_decided(decide_create)\n        task = self.projection().get(task_id)\n",
+      "rationale": "AUD-336. a submitter that leaves between the gate and the record writes one that the replay refuses, and with it every task of that history"
+    },
+    {
+      "name": "EP39_a_run_nobody_can_replay_is_recorded",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        self.log.append_decided(decide_execution,\n                                judge=self._refuse_unreplayable)\n",
+      "replace": "        self.log.append_decided(decide_execution)\n",
+      "rationale": "AUD-336. a worker that leaves while its tool runs writes a record that the replay refuses, and with it every task of that history"
+    },
+    {
+      "name": "EP40_a_move_is_judged_once_it_is_written",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        ev = self.log.append_decided(decide, judge=judge)\n",
+      "replace": "        ev = self.log.append_decided(decide)\n        judge(ev)\n",
+      "rationale": "AUD-336. a verifier that leaves while the tool runs writes a verdict that the replay refuses, and with it every task of that history"
+    },
+    {
+      "name": "EP41_who_a_party_is_is_lost_between_two_folds",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        parties: dict = dict(start.parties) if start is not None else {}\n",
+      "replace": "        parties: dict = {}\n",
+      "rationale": "AUD-331. the writer folds its record onto a projection that knows nobody, and writes what the replay refuses"
+    },
+    {
+      "name": "EP42_reader_a_verdict_is_any_verifiers",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                why = _judges_itself(known, ev.actor, (cur[\"executed_by\"],))\n",
+      "replace": "                why = _no_part(known, ev.actor, behind)\n",
+      "rationale": "AUD-331. the second reader takes a verdict that an agent gave on its own work under another name"
+    },
+    {
+      "name": "EP43_reader_whoever_submits_is_not_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            why = _no_part(known, ev.actor, \"PROPOSER\")\n            if why is not None:\n                out.unauthorized.append(\n                    f\"seq {ev.seq}: task {tid!r}",
+      "replace": "            why = None\n            if why is not None:\n                out.unauthorized.append(\n                    f\"seq {ev.seq}: task {tid!r}",
+      "rationale": "AUD-336. the second reader takes a task from a party that had left"
+    },
+    {
+      "name": "EP44_reader_whoever_moves_a_task_is_not_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                why = _no_part(known, ev.actor, behind)\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-336. the second reader has a task taken up and completed by a worker that had left"
+    },
+    {
+      "name": "EP45_reader_whoever_ran_it_is_not_asked",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                why = _no_part(known, ev.actor, \"EXECUTOR\")\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-336. the second reader takes a run from a worker that had left"
+    },
+    {
+      "name": "EP46_the_auditor_asks_nothing_of_the_parties",
+      "path": "agent_substrate/audit.py",
+      "find": "        gaps += self._party_gaps(task_id, steps)\n",
+      "replace": "        gaps += ()\n",
+      "rationale": "AUD-336. the explanation of a task that a party did after it had left is complete"
+    },
+    {
+      "name": "EP47_the_auditor_takes_two_runs_for_two_parties",
+      "path": "agent_substrate/audit.py",
+      "find": "                why = self._another_run(verified_by, executed_by, judged)\n",
+      "replace": "                why = None\n",
+      "rationale": "AUD-331. the explanation of a task that an agent verified for itself under another name is complete"
+    },
+    {
+      "name": "EP48_the_auditor_reads_the_directory_as_it_is_now",
+      "path": "agent_substrate/audit.py",
+      "find": "            if ev.seq >= at:\n                break\n            p = self._says(ev)\n            who, name",
+      "replace": "            p = self._says(ev)\n            who, name",
+      "rationale": "AUD-336. a party that left once its work was done is a gap in it"
+    }
+  ]
+}

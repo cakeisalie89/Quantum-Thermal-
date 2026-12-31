@@ -1,0 +1,44 @@
+{
+  "title": "The stack registry's strict model: every text field names something",
+  "note": "AUD-165. tools/stack_registry.py validates stack.json, which the tests, the workflow and the derived harness status read. Its text fields needed one character, so a verification of a single space passed the model and the test that each verification names a target, and an open item of whitespace stood for something outstanding. SR1 lets whitespace name a field again, SR2 an open item, SR3 a retired element's reason. SR4 and SR5 are AUD-239: STACK.md named elements and a time scheme the FEniCSx check does not use. They change the solve under the page.",
+  "suites": [
+    "tests/test_stack_registry.py"
+  ],
+  "mutations": [
+    {
+      "name": "SR1_whitespace_names_a_field",
+      "path": "tools/stack_registry.py",
+      "find": "Text = Annotated[str, Field(min_length=1, pattern=r\"\\S\")]\n",
+      "replace": "Text = Annotated[str, Field(min_length=1)]\n",
+      "rationale": "AUD-165. a verification, an authority or a boundary of whitespace alone passes the model"
+    },
+    {
+      "name": "SR2_a_blank_open_item_is_outstanding",
+      "path": "tools/stack_registry.py",
+      "find": "    open_items: list[Text]\n",
+      "replace": "    open_items: list[str]\n",
+      "rationale": "AUD-165. an unsettled element lists an open item of whitespace as what is outstanding"
+    },
+    {
+      "name": "SR3_a_blank_reason_retires_an_element",
+      "path": "tools/stack_registry.py",
+      "find": "    why: Text\n",
+      "replace": "    why: str\n",
+      "rationale": "AUD-165. a retired element says why in whitespace"
+    },
+    {
+      "name": "SR4_the_slab_is_stepped_by_backward_euler",
+      "path": "integrations/fenicsx/runner.py",
+      "find": "         + 0.5 * dt * kc * ufl.inner(ufl.grad(u), ufl.grad(v))) * ufl.dx \\\n",
+      "replace": "         + dt * kc * ufl.inner(ufl.grad(u), ufl.grad(v))) * ufl.dx \\\n",
+      "rationale": "AUD-239. the check's solve is not the one the stack page names; the fault as it was found is the page naming a scheme the solve is not, and a change to a governed document is refused first by the corpus allowlist"
+    },
+    {
+      "name": "SR5_the_slab_is_solved_on_quadratic_elements",
+      "path": "integrations/fenicsx/runner.py",
+      "find": "    V = fem.functionspace(msh, (\"Lagrange\", 1))\n    fdim = ",
+      "replace": "    V = fem.functionspace(msh, (\"Lagrange\", 2))\n    fdim = ",
+      "rationale": "AUD-239. the check's elements are not the ones the stack page names"
+    }
+  ]
+}

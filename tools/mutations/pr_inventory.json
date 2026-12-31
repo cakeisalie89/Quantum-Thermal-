@@ -1,0 +1,37 @@
+{
+  "title": "The PR inventory: a test is credited to the files it names",
+  "note": "AUD-135. tools/pr_inventory.py derives docs/security/pr17_inventory.json, whose verification column lists the tests that bear on each file. It credited a test to a file for any occurrence of the file's name in the test's text, so a test naming a longer name -- agent_substrate.evidence_terms, scientific.models, neural_ledger -- was listed as a test of agent_substrate/evidence.py, scientific/model.py and tools/neural.py. PI1 to PI4 attack the rule that a name counts only as itself, and the credit a test earns by importing the module.",
+  "suites": [
+    "tests/test_security_findings.py"
+  ],
+  "mutations": [
+    {
+      "name": "PI1_a_name_may_run_on_into_a_longer_one",
+      "path": "tools/pr_inventory.py",
+      "find": "re.escape(key) + r\"(?!\\w)\", text)",
+      "replace": "re.escape(key) + r\"\", text)",
+      "rationale": "AUD-135. a test of agent_substrate.evidence_terms is credited to agent_substrate/evidence.py"
+    },
+    {
+      "name": "PI2_a_name_may_be_the_tail_of_a_longer_one",
+      "path": "tools/pr_inventory.py",
+      "find": "r\"(?<![\\w.])\" + re.escape(key)",
+      "replace": "r\"\" + re.escape(key)",
+      "rationale": "AUD-135. a test of vendored.agent_substrate.evidence is credited to agent_substrate/evidence.py"
+    },
+    {
+      "name": "PI3_any_occurrence_of_the_characters_counts",
+      "path": "tools/pr_inventory.py",
+      "find": "(any(_names(text, k) for k in keys)",
+      "replace": "(any(k in text for k in keys)",
+      "rationale": "AUD-135. the rule this pass replaced: every occurrence of a file's name in a test's text credits the test to the file"
+    },
+    {
+      "name": "PI4_an_import_earns_no_credit",
+      "path": "tools/pr_inventory.py",
+      "find": "                                           or mod in imports[t])),",
+      "replace": "                                           or False)),",
+      "rationale": "AUD-135. a test that imports a module from its package, without spelling the dotted name, is not credited to it"
+    }
+  ]
+}

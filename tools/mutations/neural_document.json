@@ -1,0 +1,100 @@
+{
+  "title": "The learned-model account and roadmap hold to what they cite",
+  "note": "AUD-193 (pass BR). ND1 names a commit no development record holds and ND2 records one the document does not name; ND3 names a constraint the evaluation report does not have and ND4 moves a violation count under the document; ND5 drops the share of routed choices that cross devices from the traffic derivation; ND6 cites the readiness record for a check it does not make and ND7 fails a check the document cites; ND8 to ND11 move one number in the flagship table, the estimates, the development result and the claims table. AUD-194: ND12 puts back the roadmap's citation of a rule by an identifier nothing defines, and ND13 rests a stage's training budget on the owner's decision on inference budgets.",
+  "suites": [
+    "tests/test_neural_document.py"
+  ],
+  "mutations": [
+    {
+      "name": "ND1_a_commit_no_record_holds",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "dataset and every sample `77a993a`, the training and checkpoint records\n",
+      "replace": "dataset and every sample `8ee1e5b`, the training and checkpoint records\n",
+      "rationale": "AUD-193. the development result names a commit none of its records holds, as it did after the re-identification"
+    },
+    {
+      "name": "ND2_a_recorded_commit_not_named",
+      "path": "docs/neural/dev/training_manifest.json",
+      "find": "\"source_commit\": \"b916f24e29080f8285beed1255c6f4c3937193d4\",",
+      "replace": "\"source_commit\": \"8ee1e5b93461d2d6b8f1abbaf5dccc5820be5f34\",",
+      "rationale": "AUD-193. a development record names a commit the document does not"
+    },
+    {
+      "name": "ND3_a_constraint_the_report_lacks",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "  `coverage_bounded` and every finiteness constraint hold. Nothing in\n",
+      "replace": "  `bounded` and every finiteness constraint hold. Nothing in\n",
+      "rationale": "AUD-193. the document names a constraint the evaluation report does not have"
+    },
+    {
+      "name": "ND4_a_violation_count_moved",
+      "path": "docs/neural/dev/evaluation_report.json",
+      "find": "\"violations\": 86,",
+      "replace": "\"violations\": 85,",
+      "rationale": "AUD-193. the report's count of a violated invariant is not the document's"
+    },
+    {
+      "name": "ND5_the_cross_device_share_dropped",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "64 layers, for the 7/8 of choices whose expert sits on another device) |\n",
+      "replace": "64 layers) |\n",
+      "rationale": "AUD-193. the routed-traffic derivation gives 25 MB, not the estimate's 22 MB"
+    },
+    {
+      "name": "ND6_a_check_the_record_does_not_make",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "it reproduces the single-device layer exactly; sharded gradients, gradient\n",
+      "replace": "it reproduces the single-device layer exactly; sharded gradients,\nactivation checkpointing, gradient\n",
+      "rationale": "AUD-193. the readiness record is cited for activation checkpointing, which it does not check"
+    },
+    {
+      "name": "ND7_a_cited_check_fails",
+      "path": "docs/neural/distributed_readiness.json",
+      "find": "\"check\": \"sharded_checkpoint_roundtrip\",\n   \"passed\": true,",
+      "replace": "\"check\": \"sharded_checkpoint_roundtrip\",\n   \"passed\": false,",
+      "rationale": "AUD-193. a check the document cites as agreeing did not pass"
+    },
+    {
+      "name": "ND8_a_flagship_count_moved",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "| shared parameters | 17,256,674,312 |",
+      "replace": "| shared parameters | 17,256,674,321 |",
+      "rationale": "AUD-193. a flagship count is not the manifest's"
+    },
+    {
+      "name": "ND9_an_estimate_moved",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "| parameter-only storage, float32 | 3.99 TB |",
+      "replace": "| parameter-only storage, float32 | 3.98 TB |",
+      "rationale": "AUD-193. an estimate is not the manifest's at its precision"
+    },
+    {
+      "name": "ND10_a_development_number_moved",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "**65.5 % for impingement flux**",
+      "replace": "**66.5 % for impingement flux**",
+      "rationale": "AUD-193. a development figure is not the evaluation report's"
+    },
+    {
+      "name": "ND11_a_claim_flipped",
+      "path": "NEURAL_SUBSTRATE.md",
+      "find": "| LARGE_MODEL_TRAINED | no | no |",
+      "replace": "| LARGE_MODEL_TRAINED | yes | no |",
+      "rationale": "AUD-193. the claims table says a claim holds that both manifests refuse"
+    },
+    {
+      "name": "ND12_an_identifier_nothing_defines",
+      "path": "docs/neural/ROADMAP.md",
+      "find": "under the development dataset's provenance rule (each sample a governed run, recorded with its digests) |",
+      "replace": "under the same dataset provenance rule (T5) |",
+      "rationale": "AUD-194. the roadmap cites a rule by an identifier no record defines"
+    },
+    {
+      "name": "ND13_a_stage_on_an_inference_budget",
+      "path": "docs/neural/ROADMAP.md",
+      "find": "| the owner; no recorded decision covers a training budget |",
+      "replace": "| the owner (OD-6) |",
+      "rationale": "AUD-194. a training stage waits on the owner's decision on inference budgets"
+    }
+  ]
+}

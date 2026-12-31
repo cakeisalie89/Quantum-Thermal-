@@ -1,0 +1,79 @@
+{
+  "title": "A value of the wrong type refused in the reader's own words, and a string not read as a list of its characters",
+  "note": "AUD-177 to AUD-179 (pass BK). TC1 drops the scope's type check, so a number raises TypeError out of the ledger again and a string is read as its characters; TC2 lets a string through it alone; TC3 drops the second reader's type check on a scope; TC4 drops the identity's check on its roles; TC5 drops the offline verifier's check on an SBOM's components. TC6 to TC10 each drop one rule of the scope's form as the second reader restates it: an empty list, an absolute entry, a '..' component, '.' read as a component, and the path's form itself.",
+  "suites": [
+    "tests/test_type_confusion.py"
+  ],
+  "mutations": [
+    {
+      "name": "TC1_a_scope_is_iterated_unchecked",
+      "path": "agent_substrate/capability.py",
+      "find": "    if not isinstance(paths, (list, tuple)):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-177, AUD-178. a number raises TypeError out of the ledger's replay, and \"docs\" is the grant ('c', 'd', 'o', 's')"
+    },
+    {
+      "name": "TC2_a_string_scope_is_a_list",
+      "path": "agent_substrate/capability.py",
+      "find": "    if not isinstance(paths, (list, tuple)):\n",
+      "replace": "    if not isinstance(paths, (list, tuple, str)):\n",
+      "rationale": "AUD-178. a string scope is read as its characters, the paths at or under each of them"
+    },
+    {
+      "name": "TC3_the_second_reader_takes_a_string_scope",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(scope, list) or not scope:\n",
+      "replace": "    if not scope:\n",
+      "rationale": "AUD-178. the second reader projects the grant of a string's characters, as tuple() made it"
+    },
+    {
+      "name": "TC4_an_identity_s_roles_are_iterated_unchecked",
+      "path": "agent_substrate/agents.py",
+      "find": "    if not isinstance(rec.get(\"roles\", []), list):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-177. a number in roles raises TypeError out of the directory's replay, in nobody's words"
+    },
+    {
+      "name": "TC5_an_sbom_s_components_are_iterated_unchecked",
+      "path": "tools/offline_verify.py",
+      "find": "        if not isinstance(comps, list):\n",
+      "replace": "        if False:\n",
+      "rationale": "AUD-177. a number in components raises TypeError out of the offline verifier instead of naming a problem"
+    },
+    {
+      "name": "TC6_the_second_reader_takes_an_empty_scope",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if not isinstance(scope, list) or not scope:\n",
+      "replace": "    if not isinstance(scope, list):\n",
+      "rationale": "AUD-179. the second reader projects a grant of nothing that the ledger refuses"
+    },
+    {
+      "name": "TC7_the_second_reader_takes_an_absolute_entry",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not isinstance(raw, str) or not raw or raw.startswith(\"/\"):\n",
+      "replace": "        if not isinstance(raw, str) or not raw:\n",
+      "rationale": "AUD-179. '/etc', which the ledger refuses, covers etc/ in the second reader"
+    },
+    {
+      "name": "TC8_the_second_reader_takes_a_traversal",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if not parts or \"..\" in parts:\n",
+      "replace": "        if not parts:\n",
+      "rationale": "AUD-179. '..' and 'a/../b' are grants in the second reader and refused by the ledger"
+    },
+    {
+      "name": "TC9_the_second_reader_keeps_a_dot",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        parts = [x for x in raw.split(\"/\") if x not in (\"\", \".\")]\n",
+      "replace": "        parts = [x for x in raw.split(\"/\") if x]\n",
+      "rationale": "AUD-179. '.' is a grant in the second reader, and './a' covers nothing there and a/ in the ledger"
+    },
+    {
+      "name": "TC10_the_second_reader_keeps_the_recorded_form",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        out.add(\"/\".join(parts))\n",
+      "replace": "        out.add(raw)\n",
+      "rationale": "AUD-179. the second reader's scope is the record's text, not the path the ledger reads from it"
+    }
+  ]
+}

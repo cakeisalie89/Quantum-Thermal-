@@ -1,0 +1,206 @@
+{
+ "title": "Who the parties of a record of any kind are",
+ "note": "AUD-341 (pass CE). The store, its snapshot, the second reader and the auditor each ask the directory who proposes, moves and extends a record, whatever its kind.",
+ "suites": [
+  "tests/test_record_parties.py",
+  "tests/test_agent_checkpoint.py"
+ ],
+ "mutations": [
+  {
+   "name": "RP1_the_store_keeps_nobody",
+   "path": "agent_substrate/store.py",
+   "find": "                introduced(ev, ev.payload, self._parties)\n",
+   "replace": "                pass\n",
+   "rationale": "AUD-341. the store never hears who anybody is, and two names are two parties"
+  },
+  {
+   "name": "RP2_anybody_proposes",
+   "path": "agent_substrate/store.py",
+   "find": "            why = no_part(self._parties, ev.actor, PROPOSER, ev.seq)\n",
+   "replace": "            why = None\n",
+   "rationale": "AUD-341. one that had left, or is registered to do something else, proposes a record"
+  },
+  {
+   "name": "RP3_a_proposer_is_not_asked_what_it_does",
+   "path": "agent_substrate/store.py",
+   "find": "            why = no_part(self._parties, ev.actor, PROPOSER, ev.seq)\n",
+   "replace": "            why = no_part(self._parties, ev.actor, None, ev.seq)\n",
+   "rationale": "AUD-341. one that is registered to execute proposes a record"
+  },
+  {
+   "name": "RP4_nobody_is_asked_who_moves",
+   "path": "agent_substrate/store.py",
+   "find": "            if why is not None:\n                raise StoreError(\n                    f\"seq {ev.seq}: {rid!r} {cur.state.value} -> {p['dst']} \"\n",
+   "replace": "            if False:\n                raise StoreError(\n                    f\"seq {ev.seq}: {rid!r} {cur.state.value} -> {p['dst']} \"\n",
+   "rationale": "AUD-341. a record is moved by whoever writes the move"
+  },
+  {
+   "name": "RP5_the_two_are_not_compared",
+   "path": "agent_substrate/store.py",
+   "find": "                (cur.proposer,) if edge.requires_distinct_actor else (),\n",
+   "replace": "                (),\n",
+   "rationale": "AUD-341. another run of the proposer's agent takes up, verifies and promotes the record"
+  },
+  {
+   "name": "RP6_every_move_is_a_second_party_s",
+   "path": "agent_substrate/store.py",
+   "find": "                (cur.proposer,) if edge.requires_distinct_actor else (),\n",
+   "replace": "                (cur.proposer,),\n",
+   "rationale": "AUD-341. a withdrawal is refused from the proposer's agent, where the lifecycle asks for no second party"
+  },
+  {
+   "name": "RP7_a_verifier_is_not_asked_what_it_does",
+   "path": "agent_substrate/store.py",
+   "find": "                role=VERIFIER if p[\"role\"] == Role.VERIFIER.value else None)\n",
+   "replace": "                role=None)\n",
+   "rationale": "AUD-341. one that is registered to execute gives the verdict"
+  },
+  {
+   "name": "RP8_a_promoter_must_be_a_verifier",
+   "path": "agent_substrate/store.py",
+   "find": "                role=VERIFIER if p[\"role\"] == Role.VERIFIER.value else None)\n",
+   "replace": "                role=VERIFIER)\n",
+   "rationale": "AUD-341. a promotion is refused from every party that is not registered to verify; the directory has no role for it"
+  },
+  {
+   "name": "RP9_one_that_left_says_what_a_record_rests_on",
+   "path": "agent_substrate/store.py",
+   "find": "            why = no_part(self._parties, ev.actor, None, ev.seq)\n",
+   "replace": "            why = None\n",
+   "rationale": "AUD-341. a party that had left takes a promoted record out of the canonical set"
+  },
+  {
+   "name": "RP10_a_snapshot_forgets_who_anybody_is",
+   "path": "agent_substrate/store.py",
+   "find": "            \"parties\": {who: [*was._replace(roles=list(was.roles))]\n                        for who, was in sorted(self._parties.items())},\n",
+   "replace": "            \"parties\": {},\n",
+   "rationale": "AUD-341. a load from a checkpoint takes an agent registered twice for two parties"
+  },
+  {
+   "name": "RP11_a_restore_drops_who_anybody_is",
+   "path": "agent_substrate/store.py",
+   "find": "        self._parties = {who: Party(v[0], tuple(v[1]), v[2], v[3])\n                         for who, v in parties.items()}\n",
+   "replace": "        self._parties = {}\n",
+   "rationale": "AUD-341. a snapshot says who each party is, and the store that is loaded from it does not know"
+  },
+  {
+   "name": "RP12_a_snapshot_names_a_run_of_nobody",
+   "path": "agent_substrate/store.py",
+   "find": "                isinstance(v, list) and len(v) == 4 and isinstance(v[0], str)\n",
+   "replace": "                isinstance(v, list) and len(v) == 4\n",
+   "rationale": "AUD-341. a snapshot's party is a run of no agent"
+  },
+  {
+   "name": "RP13_a_snapshot_s_roles_are_a_string",
+   "path": "agent_substrate/store.py",
+   "find": "                and isinstance(v[1], list) and type(v[2]) is int\n",
+   "replace": "                and type(v[2]) is int\n",
+   "rationale": "AUD-341. a snapshot's roles are a string, and each letter of it is one"
+  },
+  {
+   "name": "RP14_a_snapshot_s_party_is_registered_nowhere",
+   "path": "agent_substrate/store.py",
+   "find": "                and isinstance(v[1], list) and type(v[2]) is int\n",
+   "replace": "                and isinstance(v[1], list)\n",
+   "rationale": "AUD-341. a snapshot's party was registered at no position, and the first question of when raises"
+  },
+  {
+   "name": "RP15_a_snapshot_s_party_left_nowhere",
+   "path": "agent_substrate/store.py",
+   "find": "                and (v[3] is None or type(v[3]) is int)\n",
+   "replace": "                and True\n",
+   "rationale": "AUD-341. a snapshot's party left at a position that is a string, and the first question of when raises"
+  },
+  {
+   "name": "RP16_reader_anybody_proposes",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if why is not None:\n                out.unauthorized.append(\n                    f\"seq {ev.seq}: {rid!r} is proposed by {ev.actor!r}, \"\n",
+   "replace": "            if False:\n                out.unauthorized.append(\n                    f\"seq {ev.seq}: {rid!r} is proposed by {ev.actor!r}, \"\n",
+   "rationale": "AUD-341. the second reader takes a record from one that had left"
+  },
+  {
+   "name": "RP17_reader_nobody_is_asked_who_moves",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                if why is not None:\n                    out.unauthorized.append(\n                        f\"seq {ev.seq}: {rid} {cur['state']} -> \"\n                        f\"{p.get('dst')} by {ev.actor!r}, {why}; not applied\")\n",
+   "replace": "                if False:\n                    out.unauthorized.append(\n                        f\"seq {ev.seq}: {rid} {cur['state']} -> \"\n                        f\"{p.get('dst')} by {ev.actor!r}, {why}; not applied\")\n",
+   "rationale": "AUD-341. the second reader applies a move whoever wrote it"
+  },
+  {
+   "name": "RP18_reader_the_two_are_not_compared",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    known, ev.actor, (cur[\"proposer\"],) if two else (),\n",
+   "replace": "                    known, ev.actor, (),\n",
+   "rationale": "AUD-341. the second reader takes the verdict of another run of the proposer's agent"
+  },
+  {
+   "name": "RP19_reader_every_move_is_a_second_party_s",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    known, ev.actor, (cur[\"proposer\"],) if two else (),\n",
+   "replace": "                    known, ev.actor, (cur[\"proposer\"],),\n",
+   "rationale": "AUD-341. the second reader refuses a withdrawal that the store takes"
+  },
+  {
+   "name": "RP20_reader_a_verifier_is_not_asked_what_it_does",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    p.get(\"role\") == \"VERIFIER\")\n                if why is not None:\n",
+   "replace": "                    False)\n                if why is not None:\n",
+   "rationale": "AUD-341. the second reader takes the verdict of one that is registered to execute"
+  },
+  {
+   "name": "RP21_reader_a_promoter_must_be_a_verifier",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                    p.get(\"role\") == \"VERIFIER\")\n                if why is not None:\n",
+   "replace": "                    True)\n                if why is not None:\n",
+   "rationale": "AUD-341. the second reader refuses the promotions that the store takes"
+  },
+  {
+   "name": "RP22_reader_one_that_left_says_what_a_record_rests_on",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            why = _no_part(known, ev.actor, None) or (\n",
+   "replace": "            why = None or (\n",
+   "rationale": "AUD-341. the second reader applies a dependency from one that had left"
+  },
+  {
+   "name": "RP23_auditor_nobody_is_asked_who_proposed",
+   "path": "agent_substrate/audit.py",
+   "find": "                why = self._no_part(s.actor, part, s.seq)\n                if why is not None:\n                    gaps.append(f\"seq {s.seq}: {s.action} by {s.actor!r}, \"\n",
+   "replace": "                why = None\n                if why is not None:\n                    gaps.append(f\"seq {s.seq}: {s.action} by {s.actor!r}, \"\n",
+   "rationale": "AUD-341. an explanation calls complete a record that one that had left proposed, or made to rest on another"
+  },
+  {
+   "name": "RP24_auditor_a_proposer_is_not_asked_what_it_does",
+   "path": "agent_substrate/audit.py",
+   "find": "                part = \"PROPOSER\" if s.action == ACT_RECORD_CREATE else None\n",
+   "replace": "                part = None\n",
+   "rationale": "AUD-341. an explanation says nothing of a proposer that is registered to execute"
+  },
+  {
+   "name": "RP25_auditor_the_two_are_not_compared",
+   "path": "agent_substrate/audit.py",
+   "find": "                if why is None and edge.requires_distinct_actor:\n",
+   "replace": "                if False:\n",
+   "rationale": "AUD-341. an explanation calls complete the verdict of another run of the proposer's agent"
+  },
+  {
+   "name": "RP26_auditor_every_move_is_a_second_party_s",
+   "path": "agent_substrate/audit.py",
+   "find": "                if why is None and edge.requires_distinct_actor:\n",
+   "replace": "                if why is None:\n",
+   "rationale": "AUD-341. an explanation finds a hole in a withdrawal that the lifecycle permits"
+  },
+  {
+   "name": "RP27_auditor_a_move_brings_all_its_evidence",
+   "path": "agent_substrate/audit.py",
+   "find": "            missing = sorted(edge.requires_evidence - set(cites))\n",
+   "replace": "            missing = sorted(edge.requires_evidence - set(brought))\n",
+   "rationale": "AUD-341. an explanation finds a hole in every promotion that leaves the verdict's report where it was"
+  },
+  {
+   "name": "RP28_auditor_an_old_report_is_a_verdict",
+   "path": "agent_substrate/audit.py",
+   "find": "                           if k in cites and cites[k] == had.get(k))\n",
+   "replace": "                           if False)\n",
+   "rationale": "AUD-341. an explanation says nothing of a verdict on the report that the record had before"
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+{
+  "detail": "TypeError: 'int' object is not iterable",
+  "input_b64": "eyJjYXBhYmlsaXR5X2lkIjogImMxIiwgInN1YmplY3QiOiAidyIsICJhY3Rpb24iOiAiV1JJVEVfUEFUSFMiLCAidGFza19pZCI6ICJ0IiwgInRvb2xfaWQiOiAiIiwgInNjb3BlIjogMTAwMDAwMDAwMDAwMDAwMDAwMDAwLCAiaXNzdWVkX3NlcSI6IDAsICJleHBpcmVzX2FmdGVyX3NlcSI6IC0xfQ==",
+  "kind": "CRASHED",
+  "seed": 1,
+  "target": "capability"
+}

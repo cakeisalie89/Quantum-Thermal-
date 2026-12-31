@@ -1,0 +1,261 @@
+{
+  "title": "Verification in a process that cannot import what it checks",
+  "note": "reconstruct.py keeps its independence by discipline: it restates the authority rules rather than importing the reducers. Discipline decays silently, so the same reader also runs in a process where the shortcut is unavailable. Every mutation here removes one of the things that makes that separation real, or one of the refusals that stops a broken verifier reading as a pass. S2, S12 and S13 attack the allow-list that replaced the deny-list for D-2026-126: the guard refused FORBIDDEN and admitted everything else, and FORBIDDEN never named authority or tasks. AUD-372: S28 to S30 are of the evidence that the child is handed. S31 and S32 are of an admission that cannot be decided. AUD-387: S34 and S35 are of an answer that says how much was replayed.",
+  "suites": [
+    "tests/test_agent_separate_verify.py"
+  ],
+  "mutations": [
+    {
+      "name": "S1_the_import_guard_lets_the_primary_reducer_through",
+      "path": "tools/independent_verify.py",
+      "find": "        if (fullname.partition(\".\")[0] == \"agent_substrate\"\n                and fullname not in PERMITTED):",
+      "replace": "        if False:",
+      "rationale": "the second reading becomes a second call to the first implementation, which agrees with itself for free"
+    },
+    {
+      "name": "S2_the_guard_goes_back_to_refusing_only_the_names_it_lists",
+      "path": "tools/independent_verify.py",
+      "find": "                and fullname not in PERMITTED):",
+      "replace": "                and fullname in FORBIDDEN):",
+      "rationale": "D-2026-126: the deny-list the guard used to be. Every module nobody thought to name -- and, before this change, authority and tasks -- is loaded without a word"
+    },
+    {
+      "name": "S3_anomalies_do_not_change_the_exit_status",
+      "path": "tools/independent_verify.py",
+      "find": "    return 0 if not findings else 1",
+      "replace": "    return 0",
+      "rationale": "a log with forged transitions exits 0, so the caller reads a refusal as agreement"
+    },
+    {
+      "name": "S4_an_unreadable_log_exits_zero",
+      "path": "tools/independent_verify.py",
+      "find": "            \"reason\": f\"reconstruction raised: {type(exc).__name__}: {exc}\",\n        }))\n        return 2",
+      "replace": "            \"reason\": f\"reconstruction raised: {type(exc).__name__}: {exc}\",\n        }))\n        return 0",
+      "rationale": "a log the verifier could not replay at all reports success over nothing"
+    },
+    {
+      "name": "S5_a_crashed_verifier_is_a_pass",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") is True \\\n            and not short and not idle:\n",
+      "replace": "    if True:\n",
+      "rationale": "every non-zero exit, timeout and unreadable answer becomes agreement"
+    },
+    {
+      "name": "S6_a_timeout_is_treated_as_success",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    except subprocess.TimeoutExpired:\n        return SeparateVerification(\n            ok=False, exit_status=None,",
+      "replace": "    except subprocess.TimeoutExpired:\n        return SeparateVerification(\n            ok=True, exit_status=None,",
+      "rationale": "a verifier that hangs never says no, which is not the same as saying yes"
+    },
+    {
+      "name": "S7_an_unparseable_answer_is_a_verdict",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if not isinstance(doc, dict):\n        return SeparateVerification(\n            ok=False, exit_status=proc.returncode,",
+      "replace": "    if not isinstance(doc, dict):\n        return SeparateVerification(\n            ok=True, exit_status=proc.returncode,",
+      "rationale": "an unparseable verdict is not a verdict"
+    },
+    {
+      "name": "S8_a_missing_verifier_is_skipped_rather_than_refused",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if not script.is_file():\n        return SeparateVerification(\n            ok=False, exit_status=None,",
+      "replace": "    if not script.is_file():\n        return SeparateVerification(\n            ok=True, exit_status=None,",
+      "rationale": "deleting the verifier becomes the cheapest way to make every run agree with itself"
+    },
+    {
+      "name": "S9_the_production_path_does_not_consult_another_process",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        if ok:\n            sep = verify_in_separate_process(\n                self.log.path, root=self.root,",
+      "replace": "        if False:\n            sep = verify_in_separate_process(\n                self.log.path, root=self.root,",
+      "rationale": "the mechanism exists and nothing calls it, which is the shape of a defence with no caller"
+    },
+    {
+      "name": "S10_the_independent_refusal_changes_nothing",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            if not sep.ok:\n                ok = False",
+      "replace": "            if False:\n                ok = False",
+      "rationale": "a verifier whose answer changes nothing is a log line, and this project has a name for those"
+    },
+    {
+      "name": "S11_the_verdict_is_not_recorded",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "            self.log.append(\n                actor=verifier, action=ACT_SEPARATE_VERIFY, target=task_id,\n                payload={\"task_id\": task_id, **sep.to_record()})",
+      "replace": "            pass",
+      "rationale": "'the independent verifier refused' is exactly the fact an auditor must be able to find"
+    },
+    {
+      "name": "S12_the_permitted_set_admits_the_authority_gate",
+      "path": "tools/independent_verify.py",
+      "find": "    \"agent_substrate.reconstruct\",\n})",
+      "replace": "    \"agent_substrate.reconstruct\",\n    \"agent_substrate.authority\",\n})",
+      "rationale": "D-2026-126: the gate the reader was decoupled from becomes loadable in the one process built so that it is not"
+    },
+    {
+      "name": "S13_the_permitted_set_admits_a_module_the_verifier_never_loads",
+      "path": "tools/independent_verify.py",
+      "find": "    \"agent_substrate.reconstruct\",\n})",
+      "replace": "    \"agent_substrate.reconstruct\",\n    \"agent_substrate.hostid\",\n})",
+      "rationale": "D-2026-126: PERMITTED stops being a measurement; room for an import nobody reviewed"
+    },
+    {
+      "name": "S14_the_evidence_reader_builds_a_path_from_any_name",
+      "path": "tools/independent_verify.py",
+      "find": "        if not isinstance(digest, str) or len(digest) != 64 or \\\n                not set(digest) <= _HEX:\n            raise ValueError(\"the evidence named is not a digest\")",
+      "replace": "        if False:\n            raise ValueError(\"the evidence named is not a digest\")",
+      "rationale": "AUD-029: a name from the log that is no digest -- '..' and a tail -- would lead the separate process's evidence reader out of the store, to any file or to a device whose read never ends"
+    },
+    {
+      "name": "S15_the_evidence_reader_reads_a_fifo",
+      "path": "tools/independent_verify.py",
+      "find": "            if not stat.S_ISREG(st.st_mode):",
+      "replace": "            if False:",
+      "rationale": "AUD-029: a FIFO under a digest's name would be read as evidence"
+    },
+    {
+      "name": "S16_the_evidence_reader_follows_a_link",
+      "path": "tools/independent_verify.py",
+      "find": "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK",
+      "replace": "os.O_RDONLY | os.O_NONBLOCK",
+      "rationale": "AUD-029: a link under a digest's name would be followed to whatever it names"
+    },
+    {
+      "name": "S17_the_evidence_reader_reads_without_a_bound",
+      "path": "tools/independent_verify.py",
+      "find": "                if total > MAX_BLOB_BYTES:",
+      "replace": "                if False:",
+      "rationale": "AUD-029: a file that never ends would be read until memory ran out"
+    },
+    {
+      "name": "S18_the_second_reader_asks_for_any_64_characters",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    if evidence is None or not _is_digest(digest_):",
+      "replace": "    if evidence is None or not isinstance(digest_, str) or len(digest_) != 64:",
+      "rationale": "AUD-029: the second reader would hand a store any 64 characters the log carries, and a store that builds a path from them is led out of itself"
+    },
+    {
+      "name": "S19_the_child_looks_for_the_log_where_it_stands",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    log_path = Path(log_path).absolute()\n",
+      "replace": "    log_path = Path(log_path)\n",
+      "rationale": "AUD-279. a relative path is looked for in the repository's directory, and the log its caller named is not the one that is read"
+    },
+    {
+      "name": "S20_a_log_that_is_not_there_is_clean",
+      "path": "tools/independent_verify.py",
+      "find": "    if not path.is_file():\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. the program that reads a history finds none, and says that it has no anomalies"
+    },
+    {
+      "name": "S21_a_child_that_read_less_has_confirmed_the_log",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    short = asked is not None and head < asked\n",
+      "replace": "    short = False\n",
+      "rationale": "AUD-279. a child that read fewer records than there were has confirmed all of them"
+    },
+    {
+      "name": "S22_a_verdict_of_any_kind_is_one",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") is True \\\n",
+      "replace": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") \\\n",
+      "rationale": "AUD-279. a child that answers ok with the word no has confirmed the log"
+    },
+    {
+      "name": "S23_an_answer_of_any_shape_is_read",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if not isinstance(doc, dict):\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. an answer that is JSON and no document raises out of a function that says it never does"
+    },
+    {
+      "name": "S24_a_position_of_any_kind_is_one",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    return value if isinstance(value, int) and not isinstance(value, bool) \\\n        else None\n",
+      "replace": "    return None if value is None else int(value)\n",
+      "rationale": "AUD-279. a position that is not a number is read as one"
+    },
+    {
+      "name": "S25_findings_of_any_shape_are_a_list",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    findings = tuple(said) if isinstance(said, list) else ()\n",
+      "replace": "    findings = tuple(said or ())\n",
+      "rationale": "AUD-279. findings given as a string are read as its letters"
+    },
+    {
+      "name": "S26_the_child_is_asked_to_find_what_its_caller_did_not",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if not log_path.is_file():\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. a process is started to read a log that its caller could see is not there"
+    },
+    {
+      "name": "S27_a_relative_interpreter_is_looked_for_where_the_child_stands",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if python is not None and os.sep in python:\n",
+      "replace": "    if False:\n",
+      "rationale": "AUD-279. an interpreter named from where the caller stands is not found, and the log is refused for it"
+    },
+    {
+      "name": "S28_the_child_is_handed_its_evidence_for_a_proof_alone",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    if evidence_root is not None:\n        argv += [\"--evidence\", str(Path(evidence_root).absolute())]\n",
+      "replace": "    if evidence_root is not None and proof is not None:\n        argv += [\"--evidence\", str(Path(evidence_root).absolute())]\n",
+      "rationale": "AUD-372: a caller names the evidence, and the child is not told of it"
+    },
+    {
+      "name": "S29_an_observation_is_not_read_against_it",
+      "path": "tools/independent_verify.py",
+      "find": "        subs = reconstruct_subsystems(log, roles=roles, evidence=evidence)\n",
+      "replace": "        subs = reconstruct_subsystems(log, roles=roles)\n",
+      "rationale": "AUD-372: the child holds the bundle, and an observation that says otherwise reads clean"
+    },
+    {
+      "name": "S30_an_admission_is_not_decided_by_it",
+      "path": "tools/independent_verify.py",
+      "find": "        recs = reconstruct(log, authenticator=authenticator, roles=roles,\n                           evidence=evidence)\n",
+      "replace": "        recs = reconstruct(log, authenticator=authenticator, roles=roles)\n",
+      "rationale": "a result VERIFIED on bytes that the store does not hold reads clean to the child that was handed the store"
+    },
+    {
+      "name": "S31_an_admission_that_cannot_be_decided_is_no_finding",
+      "path": "tools/independent_verify.py",
+      "find": "    findings.extend(recs.unverifiable if evidence is not None else ())\n",
+      "replace": "    findings.extend(())\n",
+      "rationale": "AUD-372: a result VERIFIED on bytes that nobody holds is clean to the child that looked for them"
+    },
+    {
+      "name": "S32_an_admission_nobody_could_decide_is_a_fault",
+      "path": "tools/independent_verify.py",
+      "find": "    findings.extend(recs.unverifiable if evidence is not None else ())\n",
+      "replace": "    findings.extend(recs.unverifiable)\n",
+      "rationale": "every history that holds a verified result is refused by a child that was given no evidence"
+    },
+    {
+      "name": "S33_the_child_counts_no_anchor",
+      "path": "tools/independent_verify.py",
+      "find": "        \"anchors_asked\": getattr(recs, \"anchors_asked\", 0),\n",
+      "replace": "        \"anchors_asked\": 0,\n",
+      "rationale": "AUD-378: the process that says what it covered says nothing of the snapshots that it held to the history"
+    },
+    {
+      "name": "S34_an_answer_that_replayed_nothing_is_taken",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    idle = replays and replayed <= head\n",
+      "replace": "    idle = False\n",
+      "rationale": "AUD-387: a verifier that says it replayed none of the log has confirmed it"
+    },
+    {
+      "name": "S35_all_but_one_will_do",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    idle = replays and replayed <= head\n",
+      "replace": "    idle = replays and replayed < head\n",
+      "rationale": "AUD-387: a verifier that left out one event of those it answers for has confirmed them"
+    },
+    {
+      "name": "S36_a_crash_is_told_by_what_was_answered_before_it",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    elif proc.returncode == EXIT_CLEAN and not short:\n",
+      "replace": "    elif not short:\n",
+      "rationale": "AUD-387: a verifier that crashed is said to have replayed too little, and nobody looks for the crash"
+    }
+  ]
+}

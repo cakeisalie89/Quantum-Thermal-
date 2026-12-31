@@ -1,0 +1,100 @@
+{
+  "title": "The governed model path: who may run, check and decide, and under which tool",
+  "note": "Separation of duties and routing on the governed model path, carried from the retired thermal specifications when their models left: GM1-GM4 were ST9, ST12, ST15 and ST16 of scientific_thermal_1d, GM5-GM6 were T2_13 and T2_14 of scientific_thermal_2d, each retargeted to the models that remain. GM7 (AUD-191, pass BP) deletes I4's actor check: the test the claims registry names for EB6 through the store asked for an edge the table does not have, and passed with I4 deleted.",
+  "suites": [
+    "tests/test_governed_model.py"
+  ],
+  "mutations": [
+    {
+      "name": "GM1_the_check_verifies_whatever_is_on_disk",
+      "path": "scientific/_governed_check.py",
+      "find": "    if hashlib.sha256(raw).hexdigest() != inputs[\"bundle_sha256\"]:\n",
+      "replace": "    if False:\n",
+      "rationale": "a check about bytes nobody cited"
+    },
+    {
+      "name": "GM2_an_executor_may_decide",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if reviewer in (run.worker, check.worker, run.submitter):\n",
+      "replace": "        if False:\n",
+      "rationale": "the executor certifies its own work"
+    },
+    {
+      "name": "GM3_the_producer_may_run_its_own_check",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if worker in (run.worker, run.submitter):\n",
+      "replace": "        if False:\n",
+      "rationale": "the model's executor runs the check on its own output"
+    },
+    {
+      "name": "GM4_a_failed_run_is_proposed",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if run.state is not TaskState.VERIFIED:\n            raise ModelRunRefused(f\"the governed run was",
+      "replace": "        if False:\n            raise ModelRunRefused(f\"the governed run was",
+      "rationale": "an unverified governed run becomes an authority record"
+    },
+    {
+      "name": "GM5_every_model_runs_under_the_slab_tool",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        run = self.gov.run(tool_id=MODEL_TOOLS[model_id], inputs=inputs,",
+      "replace": "        run = self.gov.run(tool_id=TOOL_RUN_SLAB, inputs=inputs,",
+      "rationale": "the history says the slab ran when another model did"
+    },
+    {
+      "name": "GM6_an_unknown_model_is_submitted",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if model_id not in MODEL_TOOLS:\n",
+      "replace": "        if False:\n",
+      "rationale": "a model with no governed tool reaches the executor and leaves history"
+    },
+    {
+      "name": "GM7_the_proposer_verifies_through_the_store",
+      "path": "agent_substrate/authority.py",
+      "find": "        if req.actor == req.proposer:",
+      "replace": "        if False:",
+      "rationale": "AUD-191. the proposer takes its own result into review and verifies it, and the store lets it"
+    },
+    {
+      "name": "GM8_another_run_of_a_partys_agent_decides",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        self._apart(reviewer, \"decide on\", run.worker, check.worker,\n                    run.submitter)\n",
+      "replace": "        self._apart(reviewer, \"decide on\")\n",
+      "rationale": "AUD-331. another run of the agent that made the work gives it its verdict, and it is the result that is rejected for it"
+    },
+    {
+      "name": "GM9_another_run_of_a_partys_agent_checks",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        self._apart(worker, \"check\", run.worker, run.submitter)\n",
+      "replace": "        self._apart(worker, \"check\")\n",
+      "rationale": "AUD-277. another run of the agent that made the work runs its independent check, and nobody hears of it before the verdict"
+    },
+    {
+      "name": "GM10_the_bundle_held_is_not_asked_about",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if digest(bundle) != run.bundle_digest:\n",
+      "replace": "        if not run.bundle_digest:\n",
+      "rationale": "the report is of one bundle and the proposal names another"
+    },
+    {
+      "name": "GM11_a_record_of_another_bundle_is_returned_for_this_one",
+      "path": "agent_substrate/governed_model.py",
+      "find": "            if prior.evidence.get(\"result_bundle\") != sha:\n",
+      "replace": "            if False:\n",
+      "rationale": "the caller is told that what it has just computed is the result on record, and it is not"
+    },
+    {
+      "name": "GM12_a_result_that_says_not_which_run_it_is",
+      "path": "agent_substrate/governed_model.py",
+      "find": "        if not isinstance(identity, dict):\n            raise ModelRunRefused(\"the bundle records no run identity\")\n",
+      "replace": "        if False:\n            raise ModelRunRefused(\"the bundle records no run identity\")\n",
+      "rationale": "a result nobody can ask for again by its identity is proposed as one that can be reused"
+    },
+    {
+      "name": "GM13_the_store_takes_a_verdict_for_what_stands_on_one",
+      "path": "agent_substrate/store.py",
+      "find": "        if dst is State.VERIFIED:\n            return None\n        return str((rec.admission_basis or {}).get(\"actor\", \"\"))\n",
+      "replace": "        return str((rec.admission_basis or {}).get(\"actor\", \"\"))\n",
+      "rationale": "whoever ran the model verifies its result, for the store asks of the one who decides what it asks of a promoter"
+    }
+  ]
+}

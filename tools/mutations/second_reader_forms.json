@@ -1,0 +1,598 @@
+{
+ "title": "The form of each record, in the second reader",
+ "note": "AUD-216 (pass BW). Each mutation takes one rule out of the second reader's account of what a record may hold, or puts back what it did before (FM8, FM25, FM36, FM37); FM34 and FM35 are the acting readers' own. The suites change one honest record at a time and ask both readers. FM38 to FM56 (AUD-374) are counts, names and ids that are none, in the second reader and in the readers that act. FM57 to FM62 (AUD-375) are the lease that a record of a task's move cites, in both readers. FM63 to FM67 (AUD-390) are what a record is filed under. FM68 to FM84 (AUD-390) are of the readers that act on a record.",
+ "suites": [
+  "tests/test_record_forms.py",
+  "tests/test_recorded_lists.py"
+ ],
+ "mutations": [
+  {
+   "name": "FM1_an_instance_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(ident, _IDENTITY_FORM,\n                     (\"registered_by\", \"registered_seq\", \"retired_seq\"))\n",
+   "replace": "    why = \"\"\n    ident.setdefault(\"roles\", [])\n",
+   "rationale": "an instance of no known kind, with no role, is a participant here"
+  },
+  {
+   "name": "FM2_a_registration_in_anothers_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if said and said != ev.actor:\n",
+   "replace": "    if False:\n",
+   "rationale": "a record that says somebody else registered an instance is believed"
+  },
+  {
+   "name": "FM3_one_instance_holds_two_roles_apart",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if a in ident[\"roles\"] and b in ident[\"roles\"]:\n",
+   "replace": "        if False:\n",
+   "rationale": "a proposer that may verify its own work is an ordinary participant"
+  },
+  {
+   "name": "FM4_one_pair_of_roles_is_forgotten",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                (\"PROPOSER\", \"REVIEWER\"), (\"EXECUTOR\", \"REVIEWER\"))\n",
+   "replace": "                (\"PROPOSER\", \"REVIEWER\"))\n",
+   "rationale": "whoever ran the work may review it, and nothing is noted"
+  },
+  {
+   "name": "FM5_a_grant_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _sub_grant_unread(p)\n",
+   "replace": "    why = \"\"\n    p = {\"subject\": None, \"action\": None, \"task_id\": None, **p}\n",
+   "rationale": "a grant to nobody, for no task, of no action, is a grant here"
+  },
+  {
+   "name": "FM6_a_grant_names_a_tool_it_does_not_run",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if bool(p.get(\"tool_id\", \"\")) != (act == \"EXECUTE_TOOL\"):\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant to run a tool names none, or one to read names one"
+  },
+  {
+   "name": "FM7_a_grant_ends_nowhere",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if end != -1 and (not _grant_int(end) or end < start):\n",
+   "replace": "    if False:\n",
+   "rationale": "a grant whose end is no position, or before its start, stands"
+  },
+  {
+   "name": "FM8_the_task_is_no_term_of_a_grant",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "             \"task_id\": p[\"task_id\"], \"tool_id\": p.get(\"tool_id\", \"\"),\n",
+   "replace": "             \"tool_id\": p.get(\"tool_id\", \"\"),\n",
+   "rationale": "as it was: a grant issued again for another task is a retry"
+  },
+  {
+   "name": "FM9_a_policy_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(doc, _POLICY_FORM, (\"not_after\",))\n",
+   "replace": "    why = \"\"\n",
+   "rationale": "a policy with no version, or a field nobody reads, is in force here"
+  },
+  {
+   "name": "FM10_a_rule_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = why or _misshapen(r, _RULE_FORM)\n",
+   "replace": "        why = why or \"\"\n        r.setdefault(\"obligations\", [])\n",
+   "rationale": "a rule whose effect is neither ALLOW nor DENY is a rule here"
+  },
+  {
+   "name": "FM11_a_denial_obliges",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not why and r[\"obligations\"] and r[\"effect\"] != \"ALLOW\":\n",
+   "replace": "        if False:\n",
+   "rationale": "a rule that permits nothing attaches a condition to it"
+  },
+  {
+   "name": "FM12_two_rules_share_a_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not why and any(r[\"rule_id\"] == x[\"rule_id\"]\n                           for x in doc[\"rules\"][:n]):\n",
+   "replace": "        if False:\n",
+   "rationale": "a decision names the rule that made it, and two answer to the name"
+  },
+  {
+   "name": "FM13_a_contract_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    why = _misshapen(rec, _SERVICE_FORM)\n",
+   "replace": "    why = \"\"\n",
+   "rationale": "a contract with no budget, or no operation, is one here"
+  },
+  {
+   "name": "FM14_operations_in_any_order",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            and all((a[\"method\"], a[\"path\"]) < (b[\"method\"], b[\"path\"])\n                    for a, b in zip(v, v[1:])))\n",
+   "replace": "            )\n",
+   "rationale": "one operation is contracted twice"
+  },
+  {
+   "name": "FM15_a_job_carries_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if strange:\n        _note(out, ev, f\"job {jid!r} carries",
+   "replace": "    if False:\n        _note(out, ev, f\"job {jid!r} carries",
+   "rationale": "a field the queue does not know, and refuses, is passed over"
+  },
+  {
+   "name": "FM16_a_job_arrives_moved",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if revision or not _grant_int(revision):\n",
+   "replace": "    if False:\n",
+   "rationale": "a job enqueued at a later revision is one nobody has moved"
+  },
+  {
+   "name": "FM17_work_is_named_by_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not _is_digest(job.get(\"work_digest\")):\n",
+   "replace": "    if False:\n",
+   "rationale": "two enqueues under one key cannot be compared"
+  },
+  {
+   "name": "FM18_a_jobs_names_are_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if job.get(name) is not None and not isinstance(job[name], str):\n",
+   "replace": "        if False:\n",
+   "rationale": "the capability a job needs is a list, and nobody is told"
+  },
+  {
+   "name": "FM19_a_position_is_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if name in p and not _grant_int(p[name]):\n",
+   "replace": "        if False:\n",
+   "rationale": "a lease's renewals are counted in a string"
+  },
+  {
+   "name": "FM20_a_note_carries_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if name not in _MEMORY_FIELDS:\n",
+   "replace": "        if False:\n",
+   "rationale": "a field the memory store refuses is passed over"
+  },
+  {
+   "name": "FM21_a_note_without_its_text",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if \"text\" not in entry:\n",
+   "replace": "    if False:\n",
+   "rationale": "a note that says nothing is remembered"
+  },
+  {
+   "name": "FM22_a_question_carries_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if strange or \"task_id\" not in esc:\n",
+   "replace": "    if False:\n",
+   "rationale": "a question about no task is asked of a person"
+  },
+  {
+   "name": "FM23_a_claim_about_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not isinstance(p.get(name), str):\n            _note(out, ev, f\"claim",
+   "replace": "        if False:\n            _note(out, ev, f\"claim",
+   "rationale": "a claim counts towards a quorum on a subject that is no text"
+  },
+  {
+   "name": "FM24_a_task_waits_on_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if not isinstance(waits, list) or not all(map(_f_name, waits)):\n",
+   "replace": "            if False:\n",
+   "rationale": "a dependency that is no task's name is one nothing satisfies"
+  },
+  {
+   "name": "FM25_the_lease_is_supplied",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                lease_id=(lease.get(\"lease_id\") if lease\n                          else p.get(\"lease_id\")),\n",
+   "replace": "                lease_id=(p.get(\"lease_id\")\n                          or (held.get(\"lease_id\") if held else None)),\n",
+   "rationale": "as it was: a move that cites no lease is judged under the one held"
+  },
+  {
+   "name": "FM26_an_objective_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _OBJECTIVE_FORM, (\"question\", \"assignees\"))\n",
+   "replace": "        why, b = \"\", {\"parent_id\": None, **b}\n",
+   "rationale": "an objective with no limit is one the loop may run for ever on"
+  },
+  {
+   "name": "FM27_a_subgoal_of_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if up is not None and (\n                not isinstance(up, str)\n                or (out.research.get(up) or {}).get(\"kind\") != \"objective\"):\n",
+   "replace": "        if False:\n",
+   "rationale": "an objective hangs from one nobody recorded"
+  },
+  {
+   "name": "FM28_a_hypothesis_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _HYPOTHESIS_FORM)\n",
+   "replace": "        why = \"\"\n",
+   "rationale": "a prediction no observation could decide is a hypothesis"
+  },
+  {
+   "name": "FM29_an_observation_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _OBSERVATION_FORM,\n                         (\"observed_at\", \"parameter_digest\"))\n",
+   "replace": "        why, b = \"\", {\"objective_id\": None, **b}\n",
+   "rationale": "an observation that reports no values is one"
+  },
+  {
+   "name": "FM30_an_observation_for_no_objective",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if (out.research.get(b[\"objective_id\"]) or {}).get(\"kind\") != \\\n                \"objective\":\n",
+   "replace": "        if False:\n",
+   "rationale": "what was observed answers a question nobody asked"
+  },
+  {
+   "name": "FM31_a_step_is_whatever_it_says",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        why = _misshapen(b, _STEP_FORM)\n",
+   "replace": "        why = \"\"\n",
+   "rationale": "a step that says nothing of what was done is a step"
+  },
+  {
+   "name": "FM32_a_basis_is_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(basis, list) or not all(map(_f_text, basis)):\n",
+   "replace": "    basis = basis or []\n    if False:\n",
+   "rationale": "a verdict rests on a string, read as its characters"
+  },
+  {
+   "name": "FM33_an_unknown_field_is_passed_over",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if name not in form:\n            return f\"carries {name!r}, a field its writer does not write\"\n",
+   "replace": "        if name not in form:\n            continue\n",
+   "rationale": "a condition this reader does not know is one it does not mention"
+  },
+  {
+   "name": "FM34_a_list_is_looked_up",
+   "path": "agent_substrate/research.py",
+   "find": "    if not isinstance(value, str):\n        raise ResearchError(f\"{what} is not an id: {value!r:.80}\")\n",
+   "replace": "    del what\n",
+   "rationale": "the ledger's replay ends in the interpreter's TypeError"
+  },
+  {
+   "name": "FM35_a_path_that_is_no_text",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if not isinstance(op.path, str) or not op.path.startswith(\"/\"):\n",
+   "replace": "        if not op.path.startswith(\"/\"):\n",
+   "rationale": "the registry's replay ends in the interpreter's AttributeError"
+  },
+  {
+   "name": "FM36_a_version_may_be_skipped",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if version != last + 1:\n",
+   "replace": "    if version <= last:\n",
+   "rationale": "as it was: a policy whose versions skip one is in force here, and in no store"
+  },
+  {
+   "name": "FM37_a_copys_recipients_go_unread",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(delivered, list) or not all(\n            isinstance(i, str) and i for i in delivered):\n",
+   "replace": "    if mid not in out.messages and (\n            not isinstance(delivered, list) or not all(\n            isinstance(i, str) and i for i in delivered)):\n",
+   "rationale": "as it was: a redelivery is passed on what it repeats alone"
+  },
+  {
+   "name": "FM38_null_is_no_attempt_spent",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if spent or not _grant_int(spent):\n",
+   "replace": "    if spent:\n",
+   "rationale": "AUD-374: a job enqueued with null attempts, which ends the scheduler's replay, reads clean in the second reader"
+  },
+  {
+   "name": "FM39_null_is_no_revision",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if revision or not _grant_int(revision):\n",
+   "replace": "    if revision:\n",
+   "rationale": "AUD-374: a job enqueued at the revision null or '' is read as one that nobody has moved"
+  },
+  {
+   "name": "FM40_false_is_no_renewal",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    moved = [f for f, v in _JOB_UNMOVED.items()\n             if type(job.get(f, v)) is not type(v) or job.get(f, v) != v]\n",
+   "replace": "    moved = [f for f, v in _JOB_UNMOVED.items()\n             if job.get(f, v) != v]\n",
+   "rationale": "AUD-374: False equals 0 and -1.0 equals -1, and neither is what a writer records"
+  },
+  {
+   "name": "FM41_an_empty_lease_arrives",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "_JOB_UNMOVED = {\"backoff_until_seq\": -1, \"lease_id\": None,\n                \"lease_holder\": None, \"lease_renewals\": 0,\n",
+   "replace": "_JOB_UNMOVED = {\"backoff_until_seq\": -1, \"lease_renewals\": 0,\n",
+   "rationale": "AUD-374: a lease that is no text, or empty, arrives with the job and is read as none"
+  },
+  {
+   "name": "FM42_null_is_no_tool",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if not isinstance(p.get(\"tool_id\", \"\"), str):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-374: a grant for the tool null or 0 is taken, and the ledger then refuses what is delegated from it"
+  },
+  {
+   "name": "FM43_a_message_with_no_name",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if False:\n",
+   "rationale": "AUD-374: a message whose id is a number or null, to nobody, for no task, is held as sent"
+  },
+  {
+   "name": "FM44_a_message_to_nobody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "replace": "    for name in (\"message_id\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "rationale": "AUD-374, of whom it is for: a message to the agent null is held as sent"
+  },
+  {
+   "name": "FM45_a_message_for_no_task",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n        if not _f_name(rec[name]):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\"):\n        if not _f_name(rec[name]):\n",
+   "rationale": "AUD-374, of the task it is about: a message for the task null is held as sent"
+  },
+  {
+   "name": "FM46_the_scheduler_takes_null_for_no_attempt",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if (job.attempts or not _whole(job.attempts)\n                or job.revision or not _whole(job.revision)):\n",
+   "replace": "        if (job.attempts\n                or job.revision or not _whole(job.revision)):\n",
+   "rationale": "AUD-374: the first hand-out adds one to null, and the queue's replay ends in TypeError"
+  },
+  {
+   "name": "FM47_the_scheduler_takes_null_for_no_revision",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        if (job.attempts or not _whole(job.attempts)\n                or job.revision or not _whole(job.revision)):\n",
+   "replace": "        if (job.attempts or not _whole(job.attempts)\n                or job.revision):\n",
+   "rationale": "AUD-374: the first move of the job adds one to null, and the queue's replay ends in TypeError"
+  },
+  {
+   "name": "FM48_the_scheduler_takes_false_for_no_renewal",
+   "path": "agent_substrate/scheduler.py",
+   "find": "        odd = [f for f, v in _UNMOVED.items()\n               if type(getattr(job, f)) is not type(v)\n               or getattr(job, f) != v]\n",
+   "replace": "        odd = [f for f, v in _UNMOVED.items()\n               if getattr(job, f) != v]\n",
+   "rationale": "AUD-374: False equals 0 and -1.0 equals -1, and neither is what enqueue() records"
+  },
+  {
+   "name": "FM49_the_scheduler_takes_an_empty_lease",
+   "path": "agent_substrate/scheduler.py",
+   "find": "_UNMOVED = {\"backoff_until_seq\": -1, \"lease_id\": None, \"lease_holder\": None,\n            \"lease_renewals\": 0,",
+   "replace": "_UNMOVED = {\"backoff_until_seq\": -1,\n            \"lease_renewals\": 0,",
+   "rationale": "AUD-374: a lease that is no text, or empty, arrives with the job and is taken for none"
+  },
+  {
+   "name": "FM50_a_grant_for_the_tool_null",
+   "path": "agent_substrate/capability.py",
+   "find": "    if not isinstance(tool_id, str):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-374: a grant is issued for the tool null or 0, and refuses its own delegation for naming another"
+  },
+  {
+   "name": "FM51_the_directory_takes_a_message_with_no_name",
+   "path": "agent_substrate/agents.py",
+   "find": "        if name in rec and (not isinstance(value, str) or not value) \\\n                and (name, value) != (\"in_reply_to\", None):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-374: a message no reply can name is delivered to nobody, and an id that is a list ends the load in TypeError"
+  },
+  {
+   "name": "FM52_a_message_must_answer_another",
+   "path": "agent_substrate/agents.py",
+   "find": "        if name in rec and (not isinstance(value, str) or not value) \\\n                and (name, value) != (\"in_reply_to\", None):\n",
+   "replace": "        if name in rec and (not isinstance(value, str) or not value):\n",
+   "rationale": "a message that answers none, which is most of them, is refused by the directory"
+  },
+  {
+   "name": "FM53_a_message_is_not_asked_whom_it_is_for",
+   "path": "agent_substrate/agents.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\", \"in_reply_to\"):\n",
+   "replace": "    for name in (\"message_id\", \"task_id\", \"in_reply_to\"):\n",
+   "rationale": "AUD-374, of whom it is for: the directory takes a message to the agent null"
+  },
+  {
+   "name": "FM54_a_message_is_not_asked_its_task",
+   "path": "agent_substrate/agents.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\", \"in_reply_to\"):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\", \"in_reply_to\"):\n",
+   "rationale": "AUD-374, of the task it is about: the directory takes a message for the task null"
+  },
+  {
+   "name": "FM55_a_message_is_not_asked_what_it_answers",
+   "path": "agent_substrate/agents.py",
+   "find": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\", \"in_reply_to\"):\n",
+   "replace": "    for name in (\"message_id\", \"recipient_agent\", \"task_id\"):\n",
+   "rationale": "AUD-374: a reply to a list ends the directory's load in TypeError"
+  },
+  {
+   "name": "FM56_a_secret_with_no_name",
+   "path": "agent_substrate/secrets.py",
+   "find": "            if not isinstance(sid, str) or not sid:\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-374: the store takes the secret null for one, and an id that is a list ends its load in TypeError"
+  },
+  {
+   "name": "FM57_a_run_ends_under_another_attempts_lease",
+   "path": "agent_substrate/tasks.py",
+   "find": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "replace": "    elif False:\n",
+   "rationale": "AUD-375: the record of a run that ended before ends the run of the same worker that is going on"
+  },
+  {
+   "name": "FM58_an_empty_lease_is_none_cited",
+   "path": "agent_substrate/tasks.py",
+   "find": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "replace": "    elif req.lease_id and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "rationale": "AUD-375: a record that cites the lease '' is taken for one that cites none"
+  },
+  {
+   "name": "FM59_a_task_nobody_holds_is_moved_under_a_lease",
+   "path": "agent_substrate/tasks.py",
+   "find": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is None or req.lease_id != task.lease.lease_id):\n",
+   "replace": "    elif req.lease_id is not None and req.dst is not TaskState.LEASED and (\n            task.lease is not None and req.lease_id != task.lease.lease_id):\n",
+   "rationale": "AUD-375: a task that nobody holds is queued by a record that cites somebody's lease of it"
+  },
+  {
+   "name": "FM60_the_second_reader_takes_another_attempts_lease",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "replace": "    elif False:\n",
+   "rationale": "AUD-375: a record of another attempt, which the task store refuses, reads clean in the second reader"
+  },
+  {
+   "name": "FM61_the_second_reader_takes_an_empty_lease",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "replace": "    elif lease_id and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "rationale": "AUD-375: a record that cites the lease '' reads clean in the second reader"
+  },
+  {
+   "name": "FM62_the_second_reader_takes_a_lease_of_a_task_nobody_holds",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
+   "replace": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            lease and lease_id != lease.get(\"lease_id\")):\n",
+   "rationale": "AUD-375: a move of a task that nobody holds cites a lease, and reads clean in the second reader"
+  },
+  {
+   "name": "FM63_a_record_is_filed_under_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if about is not None and about != ev.target:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-390: a move of one job, filed under another, is applied and is missing from the first one's history"
+  },
+  {
+   "name": "FM64_an_answer_is_filed_under_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return None if esc is None else esc[\"task_id\"]\n",
+   "replace": "        return None\n",
+   "rationale": "AUD-390: a person's answer is filed under a task that never asked"
+  },
+  {
+   "name": "FM65_a_withdrawal_is_filed_under_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for path in _FILED_UNDER.get(ev.action, ()):\n",
+   "replace": "    for path in _FILED_UNDER.get(ev.action, ())[:1]:\n",
+   "rationale": "AUD-390: the withdrawal of one budget or grant is filed under another"
+  },
+  {
+   "name": "FM66_one_kind_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    \"scheduler.transition\": ((\"job_id\",),),\n",
+   "replace": "    \"scheduler.transition\": (),\n",
+   "rationale": "AUD-390: one kind left out of the table is filed under anything"
+  },
+  {
+   "name": "FM67_what_is_no_name_is_one",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if isinstance(named, str) and named:\n            return named\n    return None\n",
+   "replace": "        if named is not None:\n            return named\n    return None\n",
+   "rationale": "AUD-390: a record that names a list is said to be filed under another name, beside what is wrong with it"
+  },
+  {
+   "name": "FM68_the_directory_takes_a_registration_filed_elsewhere",
+   "path": "agent_substrate/agents.py",
+   "find": "    @actions.asks_filing(\"agents\", AgentError)\n",
+   "replace": "    @actions.asks_filing(\"\", AgentError)\n",
+   "rationale": "AUD-390: a record of the agents module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM69_the_ledger_takes_a_revocation_filed_elsewhere",
+   "path": "agent_substrate/capability.py",
+   "find": "    @actions.asks_filing(\"capability\", CapabilityError)\n",
+   "replace": "    @actions.asks_filing(\"\", CapabilityError)\n",
+   "rationale": "AUD-390: a record of the capability module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM70_the_ledger_takes_a_dispatch_filed_elsewhere",
+   "path": "agent_substrate/inference.py",
+   "find": "    @actions.asks_filing(\"inference\", InferenceError)\n",
+   "replace": "    @actions.asks_filing(\"\", InferenceError)\n",
+   "rationale": "AUD-390: a record of the inference module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM71_the_memory_takes_a_retraction_filed_elsewhere",
+   "path": "agent_substrate/memory.py",
+   "find": "    @actions.asks_filing(\"memory\", MemoryError_)\n",
+   "replace": "    @actions.asks_filing(\"\", MemoryError_)\n",
+   "rationale": "AUD-390: a record of the memory module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM72_the_egress_store_takes_a_grant_filed_elsewhere",
+   "path": "agent_substrate/netauth.py",
+   "find": "    @actions.asks_filing(\"netauth\", NetworkError)\n",
+   "replace": "    @actions.asks_filing(\"\", NetworkError)\n",
+   "rationale": "AUD-390: a record of the netauth module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM73_the_policy_store_takes_a_publication_filed_elsewhere",
+   "path": "agent_substrate/policy.py",
+   "find": "    @actions.asks_filing(\"policy\", PolicyError)\n",
+   "replace": "    @actions.asks_filing(\"\", PolicyError)\n",
+   "rationale": "AUD-390: a record of the policy module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM74_the_research_ledger_takes_a_status_filed_elsewhere",
+   "path": "agent_substrate/research.py",
+   "find": "    @actions.asks_filing(\"research\", ResearchError)\n",
+   "replace": "    @actions.asks_filing(\"\", ResearchError)\n",
+   "rationale": "AUD-390: a record of the research module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM75_the_role_view_takes_a_delegation_filed_elsewhere",
+   "path": "agent_substrate/roles.py",
+   "find": "    @actions.asks_filing(\"roles\", RoleError)\n",
+   "replace": "    @actions.asks_filing(\"\", RoleError)\n",
+   "rationale": "AUD-390: a record of the roles module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM76_the_queue_takes_a_dispatch_filed_elsewhere",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    @actions.asks_filing(\"scheduler\", SchedulerError)\n",
+   "replace": "    @actions.asks_filing(\"\", SchedulerError)\n",
+   "rationale": "AUD-390: a record of the scheduler module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM77_the_secret_store_takes_a_grant_filed_elsewhere",
+   "path": "agent_substrate/secrets.py",
+   "find": "    @actions.asks_filing(\"secrets\", SecretError)\n",
+   "replace": "    @actions.asks_filing(\"\", SecretError)\n",
+   "rationale": "AUD-390: a record of the secrets module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM78_the_authority_store_takes_a_move_filed_elsewhere",
+   "path": "agent_substrate/store.py",
+   "find": "    @actions.asks_filing(\"store\", StoreError)\n",
+   "replace": "    @actions.asks_filing(\"\", StoreError)\n",
+   "rationale": "AUD-390: a record of the store module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM79_the_idempotency_ledger_takes_a_binding_filed_elsewhere",
+   "path": "agent_substrate/idempotency.py",
+   "find": "    @asks_filing(\"idempotency\", IdempotencyError)\n",
+   "replace": "    @asks_filing(\"\", IdempotencyError)\n",
+   "rationale": "AUD-390: a binding filed under another task than the one it binds is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM80_the_task_projection_takes_a_move_filed_elsewhere",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "            why = actions.misfiled(ev, \"governed_tasks\")\n",
+   "replace": "            why = None\n",
+   "rationale": "AUD-390: a move of one task filed under another is applied, and missing from what is asked about the first"
+  },
+  {
+   "name": "FM81_an_answer_is_taken_wherever_it_is_filed",
+   "path": "agent_substrate/agents.py",
+   "find": "            if ev.target != cur.task_id:\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-390: a person's answer about one task filed under another is taken, and missing from what is asked about the first"
+  },
+  {
+   "name": "FM82_a_store_refuses_the_records_of_others_too",
+   "path": "agent_substrate/actions.py",
+   "find": "    if owner(ev.action) != mine:\n        return None\n    named = about(",
+   "replace": "    named = about(",
+   "rationale": "AUD-390: one misfiled note has every store of the history refuse it, where only the memory's reader has it for its own"
+  },
+  {
+   "name": "FM83_a_store_takes_what_is_no_name_for_one",
+   "path": "agent_substrate/actions.py",
+   "find": "        if isinstance(named, str) and named:\n            return named\n    return None\n",
+   "replace": "        if named is not None:\n            return named\n    return None\n",
+   "rationale": "AUD-390: a record that names a list is refused for where it stands, and not for what is wrong with it"
+  },
+  {
+   "name": "FM84_a_store_asks_the_first_place_of_a_name_alone",
+   "path": "agent_substrate/actions.py",
+   "find": "    for path in ABOUT.get(action, ()):\n",
+   "replace": "    for path in ABOUT.get(action, ())[:1]:\n",
+   "rationale": "AUD-390: the withdrawal of one grant is filed under another, and the store that it is of applies it"
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+{
+ "title": "A question is raised open and unanswered, and by somebody",
+ "note": "AUD-201 (pass BU). RA1 is the directory's replay as it stood: one record an agent appended in its own name, raised ANSWERED, was a person's decision, and a compensation ran on it. RA2 to RA8 lose one part of the rule each; RA9 and RA10 are the second reader's.",
+ "suites": [
+  "tests/test_agent_agents.py",
+  "tests/test_agent_compensation.py"
+ ],
+ "mutations": [
+  {
+   "name": "RA1_a_question_may_be_raised_already_answered",
+   "path": "agent_substrate/agents.py",
+   "find": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-201. an agent writes a person's decision by raising the question already answered"
+  },
+  {
+   "name": "RA2_the_state_is_taken_as_raised",
+   "path": "agent_substrate/agents.py",
+   "find": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "replace": "            if (esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "rationale": "a question raised ANSWERED or WITHDRAWN was never asked"
+  },
+  {
+   "name": "RA3_the_answer_is_taken_as_raised",
+   "path": "agent_substrate/agents.py",
+   "find": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "replace": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "rationale": "an open question carries an answer nobody gave"
+  },
+  {
+   "name": "RA4_the_answerer_is_taken_as_raised",
+   "path": "agent_substrate/agents.py",
+   "find": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "replace": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "rationale": "an open question names a person as having answered it"
+  },
+  {
+   "name": "RA5_the_reason_is_taken_as_raised",
+   "path": "agent_substrate/agents.py",
+   "find": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "replace": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answered_seq != -1):\n",
+   "rationale": "an open question carries a person's reason"
+  },
+  {
+   "name": "RA6_the_position_is_taken_as_raised",
+   "path": "agent_substrate/agents.py",
+   "find": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason or esc.answered_seq != -1):\n",
+   "replace": "            if (esc.state is not EscalationState.OPEN\n                    or esc.answer is not None or esc.answered_by is not None\n                    or esc.answer_reason):\n",
+   "rationale": "an open question says where in the log it was answered"
+  },
+  {
+   "name": "RA7_anybody_may_have_raised_it",
+   "path": "agent_substrate/agents.py",
+   "find": "            if esc.raised_by not in self._identities:\n",
+   "replace": "            if False:\n",
+   "rationale": "a question is raised by an instance that never registered, which escalate() refuses"
+  },
+  {
+   "name": "RA8_a_question_may_ask_nothing",
+   "path": "agent_substrate/agents.py",
+   "find": "    if not isinstance(rec.get(\"question\"), str) or \\\n            not rec[\"question\"].strip():\n",
+   "replace": "    if False:\n",
+   "rationale": "replay takes the empty question escalate() refuses"
+  },
+  {
+   "name": "RA9_the_second_reader_takes_half_an_answer",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            or esc.get(\"answer_reason\") or esc.get(\"answered_seq\", -1) != -1:\n",
+   "replace": "            or False:\n",
+   "rationale": "a reason or a position on a question nobody has answered reads clean"
+  },
+  {
+   "name": "RA10_the_second_reader_takes_a_question_from_nobody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if ev.actor not in out.agents:\n        # Restated with the primary (AUD-201)",
+   "replace": "    if False:\n        # Restated with the primary (AUD-201)",
+   "rationale": "a question from an instance the log never registered reads clean"
+  }
+ ]
+}

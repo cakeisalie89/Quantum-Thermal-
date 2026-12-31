@@ -1,0 +1,93 @@
+{
+ "title": "A resolution is a bound, and none is below zero",
+ "note": "AUD-056. A stated resolution below zero turned the interval a verdict holds a value to inside out, so a value supported what it contradicts. The research ledger's reader of outputs leaves such an output out (NB1); research.holds_an_interval states what bounds an interval (NB2), and the evaluation (NB3) and the claim check (NB4) decide nothing on a value that does not; the second reader restates the rule in its verdict (NB5). tests/test_resolution_bound.py holds each.",
+ "suites": [
+  "tests/test_resolution_bound.py"
+ ],
+ "mutations": [
+  {
+   "name": "NB1_a_resolution_below_zero_is_observed",
+   "path": "agent_substrate/research.py",
+   "find": "        if r < 0:\n            # a resolution is a bound, and none is below zero (AUD-056)\n",
+   "replace": "        if False:\n            # a resolution is a bound, and none is below zero (AUD-056)\n",
+   "rationale": "an output stating a resolution below zero is observed with it, and a verdict on it holds the value to an interval turned inside out"
+  },
+  {
+   "name": "NB2_an_interval_turned_inside_out_holds_a_value",
+   "path": "agent_substrate/research.py",
+   "find": "    return _finite(got.get(\"value\")) and _finite(r) and r >= 0\n",
+   "replace": "    return _finite(got.get(\"value\")) and _finite(r)\n",
+   "rationale": "a resolution below zero is taken to bound an interval, and the evaluation and the claim check decide on it"
+  },
+  {
+   "name": "NB3_the_evaluation_decides_on_any_interval",
+   "path": "agent_substrate/research.py",
+   "find": "        if not holds_an_interval(got):\n            return (\"INCONCLUSIVE\", f\"{pred['quantity']} is reported as \"\n",
+   "replace": "        if False:\n            return (\"INCONCLUSIVE\", f\"{pred['quantity']} is reported as \"\n",
+   "rationale": "the one evaluation holds a value to an interval whose lower end is above its upper, and a value below a threshold supports a prediction that it exceeds it"
+  },
+  {
+   "name": "NB4_the_claim_check_judges_on_any_interval",
+   "path": "agent_substrate/claim_check.py",
+   "find": "        if not holds_an_interval(got):\n",
+   "replace": "        if False:\n",
+   "rationale": "a claim that a value equals what it equals is contradicted on an interval turned inside out, and the check gives no reason of its own for deciding nothing"
+  },
+  {
+   "name": "NB5_the_second_reader_decides_on_any_interval",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not (_sci_number(v.get(\"value\")) and _sci_number(r)) or r < 0:\n",
+   "replace": "        if not (_sci_number(v.get(\"value\")) and _sci_number(r)):\n",
+   "rationale": "the second reader agrees with a verdict an earlier build computed on an interval turned inside out, and reports nothing"
+  },
+  {
+   "name": "NB6_the_second_reader_supports_a_claim_met_at_its_edge",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if hi < t else \"REFUTED\" if lo >= t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if hi <= t else \"REFUTED\" if lo >= t\n",
+   "rationale": "a value that may be the bound itself is said to lie below it, and the ledger's verdict is called forged"
+  },
+  {
+   "name": "NB7_the_second_reader_refutes_a_claim_an_end_still_meets",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if hi <= t else \"REFUTED\" if lo > t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if hi <= t else \"REFUTED\" if lo >= t\n",
+   "rationale": "a value that may be the bound itself is said to lie above it, and the ledger's verdict is called forged"
+  },
+  {
+   "name": "NB8_the_second_reader_leaves_a_refuted_claim_open",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if lo > t else \"REFUTED\" if hi <= t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if lo > t else \"REFUTED\" if hi < t\n",
+   "rationale": "nothing of the interval lies above the bound and the claim that it does is left undecided"
+  },
+  {
+   "name": "NB9_the_second_reader_leaves_a_supported_claim_open",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            seen.add(\"SUPPORTED\" if lo >= t else \"REFUTED\" if hi < t\n",
+   "replace": "            seen.add(\"SUPPORTED\" if lo > t else \"REFUTED\" if hi < t\n",
+   "rationale": "the whole interval meets the claim and it is left undecided"
+  },
+  {
+   "name": "NB10_the_second_reader_counts_another_model_s_result",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if o.get(\"model_id\") != pred.get(\"model_id\"):\n            continue\n        v = ",
+   "replace": "        v = ",
+   "rationale": "a prediction about one model is decided on what another gave"
+  },
+  {
+   "name": "NB11_the_second_reader_compares_across_units",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if v.get(\"unit\") != pred.get(\"unit\"):\n            return \"INCONCLUSIVE\"\n        found.append(v)\n",
+   "replace": "        found.append(v)\n",
+   "rationale": "300 mK are held against 303 K and the prediction is supported"
+  },
+  {
+   "name": "NB12_the_second_reader_takes_the_first_of_two_that_disagree",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return seen.pop() if len(seen) == 1 else \"INCONCLUSIVE\"\n",
+   "replace": "    return min(seen)\n",
+   "rationale": "of two observations that say the opposite one is believed"
+  }
+ ]
+}

@@ -1,0 +1,184 @@
+{
+ "title": "The egress perimeter: what an address is, who may contract a host, and a malformed record refused in the reducer's own words",
+ "note": "AUD-057 to AUD-059, AUD-206 and AUD-207. An address is classified as what a connection to it reaches, and PUBLIC means globally reachable (NP1, NP2). A contract for a host is put in force only by an egress issuer over every host it claims, and one host is decided by one contract, in the primary (NP3 to NP8) and the second reader (NP9 to NP11). The reducer refuses a malformed grant, revocation or service record in its own words (NP12 to NP14). A URL's host is a name every client reads as one (NP15, NP16), and a path that climbs on any common reading is under no prefix, in the authority (NP17 to NP21) and the second reader (NP22 to NP25). tests/test_egress_perimeter.py holds each.",
+ "suites": [
+  "tests/test_egress_perimeter.py"
+ ],
+ "mutations": [
+  {
+   "name": "NP1_a_mapped_address_is_classified_by_its_ipv6_flags",
+   "path": "agent_substrate/netauth.py",
+   "find": "    mapped = getattr(ip, \"ipv4_mapped\", None)\n    if mapped is not None:\n        ip = mapped\n",
+   "replace": "    mapped = getattr(ip, \"ipv4_mapped\", None)\n    if False:\n        ip = mapped\n",
+   "rationale": "::ffff:127.0.0.1 reads as PRIVATE, and a grant permitting private ranges reaches loopback"
+  },
+  {
+   "name": "NP2_shared_address_space_is_public",
+   "path": "agent_substrate/netauth.py",
+   "find": "    if not ip.is_global:\n        return AddressClass.PRIVATE\n",
+   "replace": "    if False:\n        return AddressClass.PRIVATE\n",
+   "rationale": "a grant permitting PUBLIC only reaches 100.64.0.0/10, an inside network, at the decision and at the socket"
+  },
+  {
+   "name": "NP3_replay_takes_an_overlapping_contract",
+   "path": "agent_substrate/netauth.py",
+   "find": "                why = self._contract_overlap(svc)\n                if why is not None:\n                    raise NetworkError(f\"seq {ev.seq}: {why}\")\n",
+   "replace": "                why = self._contract_overlap(svc)\n                if False:\n                    raise NetworkError(f\"seq {ev.seq}: {why}\")\n",
+   "rationale": "a history holding a second contract for a contracted host loads, and the one sorting first decides"
+  },
+  {
+   "name": "NP4_a_writer_writes_an_overlapping_contract",
+   "path": "agent_substrate/netauth.py",
+   "find": "                why = self._contract_overlap(svc)\n                if why is not None:\n                    raise NetworkError(why)\n",
+   "replace": "                why = self._contract_overlap(svc)\n                if False:\n                    raise NetworkError(why)\n",
+   "rationale": "a wider contract under a name that sorts first is written over a contracted host, and lifts its operations and budget"
+  },
+  {
+   "name": "NP5_replay_takes_a_contract_from_anyone",
+   "path": "agent_substrate/netauth.py",
+   "find": "                        self._require_registrar(ev.actor, svc, ev.seq)\n",
+   "replace": "                        pass\n",
+   "rationale": "a contract written by an actor holding no egress authority over its hosts is in force on replay"
+  },
+  {
+   "name": "NP6_a_writer_writes_a_contract_for_anyone",
+   "path": "agent_substrate/netauth.py",
+   "find": "                        self._require_registrar(actor, svc, head_seq + 1)\n",
+   "replace": "                        pass\n",
+   "rationale": "an actor with no egress authority over a host contracts it: the refusal is left to the ledger's own reader (AUD-229), which tells the caller of a record at a seq the log does not have"
+  },
+  {
+   "name": "NP7_wildcards_overlap_only_when_identical",
+   "path": "agent_substrate/netauth.py",
+   "find": "    return n > 0 and sa[-n:] == sb[-n:]\n",
+   "replace": "    return sa == sb\n",
+   "rationale": "*.example.org and *.api.example.org both claim x.api.example.org, and both contracts are put in force"
+  },
+  {
+   "name": "NP8_a_wildcard_never_overlaps_a_name",
+   "path": "agent_substrate/netauth.py",
+   "find": "    if wild_a and not wild_b:\n        return host_matches(a, b)\n",
+   "replace": "    if wild_a and not wild_b:\n        return False\n",
+   "rationale": "a contract for *.example.org and one for api.example.org are both in force, and the first by name decides for api.example.org"
+  },
+  {
+   "name": "NP9_the_second_reader_takes_a_contract_from_anyone",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            if not (isinstance(rec, dict) and refused(\n                    ev, \"EGRESS_ISSUER\",\n                    [f\"egress:{h}\" for h in hosts or []] or [\"egress:*\"])):\n                _sub_service(ev, p, out)\n",
+   "replace": "            if True:\n                _sub_service(ev, p, out)\n",
+   "rationale": "the second reader holds a contract nobody may make, and agrees with a history the primary refuses"
+  },
+  {
+   "name": "NP10_the_second_reader_takes_an_overlapping_contract",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "                if _sub_hosts_overlap(a, b):\n",
+   "replace": "                if False:\n",
+   "rationale": "the second reader holds two contracts for one host, and reports nothing"
+  },
+  {
+   "name": "NP11_the_second_reader_overlaps_wildcards_only_when_identical",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return n > 0 and la[-n:] == lb[-n:]\n",
+   "replace": "        return la == lb\n",
+   "rationale": "the second reader reads *.example.org and *.api.example.org as claiming different hosts"
+  },
+  {
+   "name": "NP12_a_revocation_naming_no_grant_raises",
+   "path": "agent_substrate/netauth.py",
+   "find": "                if not isinstance(gid, str) or not gid:\n                    # in this reducer's own words, not a KeyError (AUD-058)\n",
+   "replace": "                if False:\n                    # in this reducer's own words, not a KeyError (AUD-058)\n",
+   "rationale": "a revocation naming a grant by a list raises TypeError out of the reducer, not its refusal"
+  },
+  {
+   "name": "NP13_a_grant_record_with_no_grant_is_refused_in_other_words",
+   "path": "agent_substrate/netauth.py",
+   "find": "                if not isinstance(rec, dict):\n                    raise NetworkError(f\"seq {ev.seq}: network.grant carries \"\n",
+   "replace": "                if False:\n                    raise NetworkError(f\"seq {ev.seq}: network.grant carries \"\n",
+   "rationale": "a grant record carrying no grant is refused without its position, by the record builder's words"
+  },
+  {
+   "name": "NP14_a_service_record_with_no_service_is_refused_in_other_words",
+   "path": "agent_substrate/netauth.py",
+   "find": "            if not isinstance(rec, dict):\n                # in this reducer's own words, not a KeyError (AUD-058)\n",
+   "replace": "            if False:\n                # in this reducer's own words, not a KeyError (AUD-058)\n",
+   "rationale": "a service record carrying no service is refused without its position, by the record builder's words"
+  },
+  {
+   "name": "NP15_a_host_is_whatever_urlsplit_hands_back",
+   "path": "agent_substrate/netauth.py",
+   "find": "    if literal is None and not _is_host_name(host):\n",
+   "replace": "    if False:\n",
+   "rationale": "AUD-206. a grant on *.allowed.test covers a URL requests sends to evil.test"
+  },
+  {
+   "name": "NP16_an_empty_label_is_a_name",
+   "path": "agent_substrate/netauth.py",
+   "find": "    return all(label and HOST_CHARS.issuperset(label)\n",
+   "replace": "    return all(HOST_CHARS.issuperset(label)\n",
+   "rationale": ".allowed.test is below the wildcard, and is its apex to a client that drops the dot"
+  },
+  {
+   "name": "NP17_a_grant_s_path_is_asked_as_written",
+   "path": "agent_substrate/netauth.py",
+   "find": "        if path_climbs(path or \"/\"):\n            return False\n",
+   "replace": "        if \"..\" in target.parts:\n            return False\n",
+   "rationale": "AUD-207. a grant on /v1 covers /v1/%2e%2e/admin, as it did"
+  },
+  {
+   "name": "NP18_a_contract_s_path_is_asked_as_written",
+   "path": "agent_substrate/netauth.py",
+   "find": "            if path_climbs(path or \"/\"):\n                continue\n",
+   "replace": "            if \"..\" in target.parts:\n                continue\n",
+   "rationale": "AUD-207. a contract for GET /v1 takes /v1/%2e%2e/admin, as it did"
+  },
+  {
+   "name": "NP19_a_path_is_decoded_once",
+   "path": "agent_substrate/netauth.py",
+   "find": "    while path != seen:\n        seen, path = path, urllib.parse.unquote(path)\n",
+   "replace": "    path = urllib.parse.unquote(path)\n",
+   "rationale": "%252e%252e climbs past the second thing that decodes it"
+  },
+  {
+   "name": "NP20_a_backslash_is_no_slash",
+   "path": "agent_substrate/netauth.py",
+   "find": "               for part in path.replace(\"\\\\\", \"/\").split(\"/\"))\n",
+   "replace": "               for part in path.split(\"/\"))\n",
+   "rationale": "a browser and IIS read a backslash as a slash"
+  },
+  {
+   "name": "NP21_a_segment_s_parameters_are_its_name",
+   "path": "agent_substrate/netauth.py",
+   "find": "    return any(part.partition(\";\")[0] == \"..\"\n",
+   "replace": "    return any(part == \"..\"\n",
+   "rationale": "Tomcat drops what follows the semicolon, and climbs"
+  },
+  {
+   "name": "NP22_the_second_reader_decodes_nothing",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    seen = \"\"\n    while path != seen:\n        seen, (head, *rest) = path, path.split(\"%\")\n",
+   "replace": "    seen = path\n    while path != seen:\n        seen, (head, *rest) = path, path.split(\"%\")\n",
+   "rationale": "the second reader covers what the authority refuses"
+  },
+  {
+   "name": "NP23_the_second_reader_decodes_once",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    seen = \"\"\n    while path != seen:\n        seen, (head, *rest) = path, path.split(\"%\")\n",
+   "replace": "    for _ in (1,):\n        head, *rest = path.split(\"%\")\n",
+   "rationale": "the second reader covers a path escaped twice"
+  },
+  {
+   "name": "NP24_the_second_reader_s_backslash_is_no_slash",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "               for x in path.replace(\"\\\\\", \"/\").split(\"/\"))\n",
+   "replace": "               for x in path.split(\"/\"))\n",
+   "rationale": "the second reader covers a path a backslash climbs out of"
+  },
+  {
+   "name": "NP25_the_second_reader_keeps_a_segment_s_parameters",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    return any(x.split(\";\")[0] == \"..\"\n",
+   "replace": "    return any(x == \"..\"\n",
+   "rationale": "the second reader covers a path that climbs once its parameters go"
+  }
+ ]
+}
