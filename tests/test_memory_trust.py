@@ -446,7 +446,10 @@ RECORDS = [
 def test_both_readers_refuse_the_same_records(tmp_path, actor, action,
                                               payload, refused):
     log, ev, _ = _premised(tmp_path)
-    log.append(actor=actor, action=action, target="t", payload=payload)
+    about = payload.get("entry", payload)
+    about = about.get("memory_id") or about.get("source")
+    log.append(actor=actor, action=action, payload=payload,
+               target=about if isinstance(about, str) else "t")
     try:
         MemoryStore(EventLog(log.path), evidence=ev).load()
         primary_refused = False
@@ -487,8 +490,8 @@ def test_a_malformed_status_record_is_refused_not_raised(tmp_path, payload,
     every caller that handles a refusal."""
     log, ev, mem = _world(tmp_path)
     mem.remember(memory_id="m1", text=TEXT, author="alice")
-    log.append(actor="alice", action=ACT_MEMORY_STATUS, target="m1",
-               payload=payload)
+    log.append(actor="alice", action=ACT_MEMORY_STATUS, payload=payload,
+               target=payload.get("memory_id", "m1"))
     with pytest.raises(MemoryError_, match=why):
         MemoryStore(EventLog(log.path), evidence=ev).load()
     assert rc.reconstruct_subsystems(log).anomalies

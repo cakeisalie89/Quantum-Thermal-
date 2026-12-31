@@ -15,10 +15,12 @@ reads UNVERIFIABLE, is not canonical and is not reused.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -646,8 +648,9 @@ class _Blobs:
         self.held = {}
 
     def put(self, doc) -> str:
-        import hashlib
-        raw = json.dumps(doc, sort_keys=True).encode()
+        # Infinity is no JSON (AUD-379); 1e999 is, and is read as one
+        raw = json.dumps(doc, sort_keys=True).replace(
+            "Infinity", "1e999").encode()
         sha = hashlib.sha256(raw).hexdigest()
         self.held[sha] = raw
         return sha
@@ -725,6 +728,48 @@ def test_both_readers_refuse_the_same_content(pair, which, change):
     assert result_rules.verification_problems(bundle, report), change
     verdict, why = _second_reader_admits(bundle, report)
     assert verdict is None and why.startswith("not so:"), (change, why)
+
+
+@pytest.mark.parametrize("which", ["bundle", "report"])
+@pytest.mark.parametrize("odd, takes", [
+    ("NaN", False), ("Infinity", False), ("-Infinity", False),
+    ("[" * 20_000 + "]" * 20_000, False), ("null", True)],
+    ids=["nan", "infinity", "minus-infinity", "past-the-parser", "null"])
+def test_neither_reader_takes_for_json_what_is_none(pair, which, odd, takes):
+    """AUD-379. ``json.loads`` takes ``NaN``, which no JSON holds. The first
+    reader refuses a report that says it anywhere; the second took one, and
+    admitted a result that the first refuses, where it was put in a place
+    that no rule asks about."""
+    bundle, report = pair
+    at = "the place that no rule asks about"
+    if which == "report":
+        report = json.loads(json.dumps(report))
+        report["agreement"][0][1]["zero_state"] = at
+    else:
+        bundle = {**bundle, "surplus": at}
+    held = {}
+    for name, doc in (("result_bundle", bundle),
+                      ("verification_report", report)):
+        raw = json.dumps(doc).replace(json.dumps(at), odd).encode()
+        held[name] = hashlib.sha256(raw).hexdigest(), raw
+    cites = {name: sha for name, (sha, _) in held.items()}
+    fetch = dict(held.values()).__getitem__
+
+    first = result_rules.record_problems(cites, fetch)
+    verdict, why = rc._sci_admission(
+        record_id="r", evidence=cites, policy=result_rules.CURRENT_POLICY,
+        proposer="proposer", actor="reviewer", at_seq=20,
+        store=SimpleNamespace(get=fetch),
+        tasks=lambda: _view(*cites.values()))
+    if not takes:
+        assert "cannot be read as JSON" in first[0]
+        assert (verdict, why) == (
+            None, "the cited bundle or report is not a JSON object")
+    elif which == "report":
+        assert (first, verdict) == ([], "ADMITTED"), why
+    else:
+        assert "is not a ResultBundle record" in first[0]
+        assert verdict is None and why.startswith("not so: ")
 
 
 def _first_agreed(report: dict) -> list:

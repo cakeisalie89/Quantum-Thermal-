@@ -16665,3 +16665,192 @@ The standalone verifier is version 6, as before.
   neither.
 - The test that changes each field of a history changes one at a time, in one
   history of 85 records. What two changes together would do it does not ask.
+
+### Stage 5, eighty-seventh pass: what an interrupted withdrawal leaves, what one slow check does to a history, and what a record is filed under (AUD-379 to AUD-394)
+
+Sixteen that are new. Nine came of changing each field of each record of 238
+histories that the tests write, one value at a time, putting that to every
+reader, and reading the code of each kind of change that all of them took.
+Five came of following one of those to what it stood for, one of reading what
+a workflow says of itself, and one of hosted CI. What is said here of the code
+before was measured at b70930a.
+
+**Hosted CI.** At b70930a, the eighty-sixth pass's commit, shard 7 of the
+mutations failed, and mutation-matrices, which asks for every shard, failed
+with it: one of the shard's 642 mutations lived, for it is no defect under the
+hosted runner's Python (AUD-394). 39 of the 44 had passed by 00:56 UTC on 31
+December, and 3 had not ended. Gate I is not met there, and no job was run
+again.
+
+**AUD-382, fixed (P1).** A source is withdrawn from the governed memory, and
+each note that rests on it is stale from then on. The withdrawal was one
+record, and the staleness of each note another, which whoever withdrew the
+source wrote one after the other. A writer that was stopped between them left
+the rest current, in every reader, until somebody withdrew the source once
+more. Nothing does that by itself, and nothing said that it was needed. The
+record of the withdrawal does it all now, where it is read, in both readers.
+Older histories, with a record for each note, read as before.
+
+**AUD-388, fixed (P1).** Each governed run is verified by a process of its
+own, and a check that did not finish is on record as one: not ok, nothing
+found, nothing read. The second reader held that record to the rule for a
+check that vouches for something, and called it an anomaly. The next run's own
+verification replays the whole log. So one check that ran into its time limit,
+on a busy machine, had every later run of that history refused. A test of this
+repository asserted it. A record that says it is not ok vouches for nothing,
+and is asked only that it read no further than its own place. All 155 test
+files of the substrate were then run with an observer that puts each history
+that only the package itself had written to the second reader: 5,169 of them,
+and no other false alarm.
+
+**AUD-380, fixed (P2).** Whoever gives the verdict on a run reads each file
+that it left, under a grant of their own, and each read is on record. The
+later readers asked for the verifier's two other checks (AUD-371), and not for
+the reads. A verdict of a verifier that had read nothing, or other bytes, was
+called clean by the second reader and complete by the auditor.
+
+**AUD-381, fixed (P2).** An agent proposes a hypothesis, and a recorder writes
+it down, citing the proposal. The ledger asked whose proposal it was, and
+compared nobody's words: another prediction could stand in the agent's name,
+and be supported by the results. It is held to the proposal's own request now,
+by digest, and a step of the loop to a proposal of its own kind by an agent of
+its objective.
+
+**AUD-384 and AUD-383, fixed (P2 and P3).** A note may name what it rests on
+by the bytes or by the result's record. When a governed run was withdrawn,
+only the first were found, and a note that cites the result by name stayed
+current and could be shown to the next model. The records that the withdrawal
+made STALE or REVOKED are withdrawn as sources too. The assurance graph had
+passed over the withdrawal of a source, and showed as current what rests on
+it.
+
+**AUD-392 and AUD-393, fixed (P2 and P3).** That a run's verdict is withdrawn
+is one record too, and what rests on it follows in others, written by whoever
+withdrew it. After a stop between them the notes of the run are current until
+somebody settles the withdrawal, and nothing in the package does so by itself.
+Reuse asks for the verdict that a result stands on. The context of the next
+run did not ask, and showed it such a note. It leaves them out now. And it had
+taken the last three of the notes by name: whoever named one to sort last had
+it shown to every later run. It takes the three that were written last.
+
+**AUD-385 and AUD-389, fixed (P2 and P3).** A task that had completed when its
+supervisor stopped is taken up again with the digest of its context. That was
+taken from the last record of a context that names the task, by anybody, and
+one whose manifest is a text ended every resumption in Python's own error. It
+is the context that the task's own worker had recorded when they began it. The
+second reader names a record of a context that is none, which every reader had
+passed over.
+
+**AUD-394, fixed (P2).** One mutation put the defect of AUD-370 back by the
+function of the standard library that the code had used. In Python 3.12.3,
+which the specifications are run under here, that calls itself for each level
+of a tree, and ends in an error for a tree of a thousand. In 3.12.16, which
+the hosted runner has, it does not, so the mutant was as good as the code
+there, and shard 7 failed at b70930a. It calls itself for each level now,
+whatever the library does. The 122 mutations that this pass adds or changes
+were asked under Python 3.13.14 as well, where the library does not either,
+and each is killed there too.
+
+**AUD-387 and AUD-391, fixed (P3).** An answer that the log is clean through
+its head, by a process that says it replayed none of it, was taken, and so was
+the record of an undo that says it completed and exited 1. Each is held to the
+number beside it.
+
+**AUD-390, fixed (P3).** A record says in its payload what it is about, and is
+filed under the same name. Each of the 55 kinds in the recorded histories was
+filed under another in turn: 50 were applied as before, and were missing from
+what one finds under the name. The store whose record it is refuses it now,
+after its own questions, so that what is wrong in itself is still refused for
+that; and the second reader names it, by a table of its own that a test holds
+to be the same. Four kinds are let be, for they have no one name: a message,
+which names whom it is for and its task; a policy's decision, whose caller
+says what it is filed under; and a store's records of its own snapshot and
+policy, which are about all it holds.
+
+**AUD-379 and AUD-386, fixed (P3).** The second reader took NaN for JSON, and
+admitted a report that the first refuses. Numbers that are JSON and that no
+float holds were put in each place of a bundle and its report, 1,756 cases,
+and both readers agree in all. Four texts said that a workflow's steps are all
+queued before any runs, which has not been so for long; they say what happens.
+
+**Before the tests.** The twenty-nine test files that this pass changes were
+run, as it ends with them, on the code of the pass before it: all of them on
+30 December from 23:26 to 23:35 UTC, and the seven that changed after that
+once more, on 31 December from 00:04 to 00:17 UTC. Of the 3,037 tests 254
+failed. 79 of them ask for a name that is new: 55 for the question whether a
+record is filed under what it is about, eleven for the function that finds an
+attempt's context, eight for what the tasks keep of each run's files, and five
+for the one that holds a hypothesis to its proposal. The other 175 say what
+the code did. A record filed under another name was applied, or no reader
+named it (59). A verdict stood where its maker had read nothing, or something
+else, and an explanation called it complete (21). An answer that says it
+replayed nothing was taken, and so was the record of one (17). A hypothesis or
+a step that its proposal does not hold was recorded (16). A check that did not
+finish was called an anomaly (12). The graph showed as current what rests on a
+withdrawn source, or hung a note on bytes that are nowhere (11). A context
+that is none was passed over (9), NaN was read as JSON (8), and what rests on
+a withdrawn source stayed current (7). Ten are of the five findings that have
+three or fewer each. The last five are in older tests, which this pass has ask
+for more.
+
+In fifteen of the files nothing fails there. Twelve write or change records by
+hand that stood under another name than their own, and stand under their own
+now; one wrote a hypothesis that its proposal does not hold (AUD-381). In the
+fourteenth a test is named after what it asks (AUD-386). The last counts how
+often a run reads the whole log, and the code before does not ask what this
+pass's asks without one reading more (AUD-392).
+
+**Mutations.** All 5,276 mutations of the repository were asked in this pass.
+The plan had named 2,621, of the specifications whose entries or tests it
+changes and of the functions that it changes, and two of those lived. One lets
+a revocation of a role be folded that the rules refuse (RF32). Its test had
+written that record under a name of no delegation, and the new rule of AUD-390
+refused it for that. The other takes any record that states a context's digest
+for that context (DP24): since AUD-389 the second reader names such a record,
+and a proof quotes nothing that it names, so asking once more did nothing. The
+proof asks no more, and the entry changes the rule that does it now. The first
+could be so wherever a test writes a record by hand, and not only in what the
+plan had named. So the other 2,643 were asked too, and each of the 161 test
+files that make records was run with an observer that lists every record filed
+under another name than its own, and what the readers say of it. Twelve files
+had tests that asked only that something is refused, and wrote it under
+another name. They write it under its own now.
+
+Twelve were added after that, for what no mutation had touched. Those, the
+mutations that the changed tests kill, and those whose entry or function had
+changed since they were asked, 1,205 in all with the last of the other 2,643,
+were asked on the code that is committed. Each was asked with the test that
+had killed it before, by itself: that test passes with a comment added to the
+file, and fails under the mutant. Those that it did not kill were asked with
+the whole suites, and the 60 whose tests need their own order in that order.
+One lived: that the auditor asks of a verdict what the last attempt had left,
+and not what one before it did (A88). It has a test now, which was added after
+that run and changes no other. X100 was changed last (AUD-394), and the 106 of
+its specification were asked once more. Each of the mutations is killed.
+
+**The package was not built again.** What it states has not changed, and
+`tools/assurance_package.py --check` finds nothing to say of it on this tree.
+The standalone verifier is version 6, as before.
+
+**What is not established.**
+
+- Everything here was read by one reader. Nobody but the audit has read what
+  the audit wrote.
+- The verdict of a verifier that read nothing is named by whoever reads the
+  history afterwards. The gate that gives the verdict does not ask it.
+- The record of a run does not say on which inputs the tool was run. The
+  task's record and its job's say by digest which it was to have, and nothing
+  in the log shows that it had those.
+- A transition that somebody makes in the authority store directly, and not
+  through a governed withdrawal, does not reach the notes that name the
+  record.
+- The sweep changes one value at a time. What two changes together would do it
+  does not ask, and of what it found to be taken by all, a reader judged what
+  matters.
+- Of the 4,670 operands of `and` and `or` in the substrate's modules and in
+  the verifier of the assurance package, no mutation touches 2,961, and which
+  of those a test would miss is not known. The 33 that this pass had written
+  or left so were asked: each was taken out of its condition and the test
+  files of its module were run. Twelve were not missed. Two of those said
+  nothing, for what stands beside them had answered already, and are gone. Ten
+  have a test now, and a mutation.

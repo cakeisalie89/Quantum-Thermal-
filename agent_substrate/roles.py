@@ -656,6 +656,7 @@ class RoleView:
             return "a revocation says why"
         return None
 
+    @actions.asks_filing("roles", RoleError)
     def fold(self, ev, *, commit: bool = True) -> bool:
         """Fold one event. True when it was a role record. Raises
         :class:`RoleError` on one these rules refuse: presence in the log

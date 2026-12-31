@@ -335,7 +335,7 @@
       "production_caller": "agent_substrate/governed_tasks.py",
       "persistent_state": "scheduler.enqueue / scheduler.transition / scheduler.priority events; the whole queue is a projection",
       "authority_owner": "Scheduler.readiness (dependencies, evidence, capability, capacity, policy) and check_edge",
-      "evidence": "the Snakemake rule runs a two-step GRAPH through GovernedTasks.run_graph, and asserts from the log that the dependent step's enqueue names its parent's job id and requires the evidence digest the parent produced -- so the ordering is the scheduler's rather than the rule's convention",
+      "evidence": "the Snakemake rule runs a two-step GRAPH through GovernedTasks.run_graph, and asserts from the log that the dependent step's enqueue names its parent's job id and requires the evidence digest the parent produced -- so the scheduler holds that job to its parent, besides the order in which run_graph submits the steps (one at a time, each when its parents are VERIFIED: no job of a graph waits in the queue for another there, which only the scheduler's own tests and the long-horizon workload show)",
       "provenance": "every readiness verdict, requeue, retry and cancellation is an event carrying its reason",
       "failure_semantics": "eight job states with a derived SEALED set; a permanently FAILED, CANCELLED or INVALIDATED job blocks everything transitively downstream at the moment it finishes, rather than leaving dependents WAITING until reconcile next runs",
       "recovery": "restart reloads the queue from the log; reconcile requeues lapsed leases and is idempotent",

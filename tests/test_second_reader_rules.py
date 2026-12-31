@@ -779,8 +779,8 @@ def test_the_task_and_subsystem_readers_refuse_what_they_cannot_attest(
     t = rc.reconstruct_tasks(EventLog(w.log.path), authenticator=auth)
     assert t.states() == {"t": "CREATED"}
     assert any("unauthenticated" in u for u in t.unauthorized)
-    w.put("scheduler", "capability.root", "root", {"issuer": "scheduler"},
-          signed=False)
+    w.put("scheduler", "capability.root", "scheduler",
+          {"issuer": "scheduler"}, signed=False)
     s = rc.reconstruct_subsystems(EventLog(w.log.path), authenticator=auth)
     assert s.root_issuer is None
     assert any("unauthenticated" in a for a in s.anomalies)

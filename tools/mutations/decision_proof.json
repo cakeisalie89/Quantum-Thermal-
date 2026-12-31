@@ -1,6 +1,6 @@
 {
   "title": "Assurance D: a forged or incomplete decision proof does not pass",
-  "note": "Each mutation weakens the independent verifier in agent_substrate/reconstruct.py: a claim not compared, a field omitted or invented unnoticed, or a condition of the decision -- accepted by the reader, separation of duties, evidence held and re-hashed, admission, dependencies standing, a granted and answered model call, a policy in force -- not checked. AUD-372: DP26 and DP27 keep the evidence from the replays that a research proof is derived by.",
+  "note": "Each mutation weakens the independent verifier in agent_substrate/reconstruct.py: a claim not compared, a field omitted or invented unnoticed, or a condition of the decision -- accepted by the reader, separation of duties, evidence held and re-hashed, admission, dependencies standing, a granted and answered model call, a policy in force -- not checked. AUD-372: DP26 and DP27 keep the evidence from the replays that a research proof is derived by. DP28 (AUD-387) asks of a proof's answer the count that only a replay has.",
   "suites": [
     "tests/test_decision_proof.py"
   ],
@@ -169,9 +169,9 @@
     {
       "name": "DP24_a_context_is_whatever_states_its_digest",
       "path": "agent_substrate/reconstruct.py",
-      "find": "                  and _citable_context(e.payload) == md), None)\n",
-      "replace": "                  and e.payload.get(\"manifest_digest\") == md), None)\n",
-      "rationale": "AUD-312. a proof says that the agent was asked under the policy of another manifest, which states the digest of the one it was asked on"
+      "find": "        _note(out, ev, f\"a context for {ev.target!r:.80} that is none: its \"\n                       \"manifest is no context's, or is not what the record \"\n                       \"says its digest is\")\n        return\n",
+      "replace": "        return\n",
+      "rationale": "AUD-312. a proof says that the agent was asked under the policy of another manifest, whose record states the digest of the one it was asked on: the second reader names no such record, and a proof leaves out only what a reader names"
     },
     {
       "name": "DP25_a_key_bound_before_its_task_is_the_request",
@@ -193,6 +193,20 @@
       "find": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=roots[\"authenticator\"],\n                                 evidence=evidence)\n",
       "replace": "    sub = reconstruct_subsystems(_at(report, events, ev.seq),\n                                 roles=roots[\"roles\"],\n                                 authenticator=roots[\"authenticator\"],\n                                 evidence=None)\n",
       "rationale": "AUD-372: the proof of a verdict on forged values holds, checked with the evidence that says otherwise"
+    },
+    {
+      "name": "DP28_a_proof_s_answer_is_asked_for_replays",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    idle = replays and replayed <= head\n",
+      "replace": "    idle = replayed <= head\n",
+      "rationale": "AUD-387: every proof is refused for a count that its answer does not carry"
+    },
+    {
+      "name": "DP29_a_context_is_the_first_before_the_proposal",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                  and e.payload.get(\"manifest_digest\") == md), None)\n",
+      "replace": "                  ), None)\n",
+      "rationale": "AUD-312. a proof says that the agent was asked under the policy of the first context on record, which was another task's"
     }
   ]
 }

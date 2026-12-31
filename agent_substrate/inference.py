@@ -836,6 +836,7 @@ class InferenceGateway(DecidedWriter):
         """Nothing more to ask: every writer here has run the rule its record
         is folded by, with ``commit`` false, in its ``decide``."""
 
+    @actions.asks_filing("inference", InferenceError)
     def apply(self, ev) -> bool:
         """Fold one event. True when it was an inference record."""
         self._folded(ev)

@@ -1,6 +1,6 @@
 {
   "title": "T-2 closure: every authority decision against the history it is appended onto",
-  "note": "D-2026-156. Each mutation removes one part of the closure: a refused fold remembered and never resumed past; a decision taken inside the writer lock, against the head, by the capability, egress and secret writers, the execution record, the compensation authorization and the governed read; one answer consuming one undo on replay; and the second reader's restatement of each. Five move a decision out of the lock (TC5, TC23, TC27, TC33) or off the head (TC26), and are killed by tests/test_decided_under_lock.py, which holds a decision open while another writer competes.",
+  "note": "D-2026-156. Each mutation removes one part of the closure: a refused fold remembered and never resumed past; a decision taken inside the writer lock, against the head, by the capability, egress and secret writers, the execution record, the compensation authorization and the governed read; one answer consuming one undo on replay; and the second reader's restatement of each. Five move a decision out of the lock (TC5, TC23, TC27, TC33) or off the head (TC26), and are killed by tests/test_decided_under_lock.py, which holds a decision open while another writer competes. TC72 to TC74 (AUD-391) are of how an undo ended. TC75 to TC78 (AUD-392) are of the notes that a run is shown. TC79 (AUD-393) picks them by name.",
   "suites": [
     "tests/test_refused_fold.py",
     "tests/test_t2_closure.py",
@@ -298,8 +298,8 @@
     {
       "name": "MQ6_a_run_is_shown_memory_as_last_read",
       "path": "agent_substrate/governed_tasks.py",
-      "find": "        for entry in self.memory.catch_up().current()[-3:]:\n",
-      "replace": "        for entry in self.memory.current()[-3:]:\n",
+      "find": "        notes = sorted(self.memory.catch_up().current(),\n",
+      "replace": "        notes = sorted(self.memory.current(),\n",
       "rationale": "AUD-092: a note retracted by another process is put in front of a run as current memory, and the run's context record names it"
     },
     {
@@ -511,6 +511,111 @@
       "find": "        if isinstance(job, dict) and jid not in let and \\\n",
       "replace": "        if isinstance(job, dict) and \\\n",
       "rationale": "AUD-326, restated: the first job under an id"
+    },
+    {
+      "name": "TC72_an_undo_that_failed_is_recorded_as_done",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                            (type(status) is not int or status != 0):\n                        # one that failed, told as done (AUD-391)",
+      "replace": "                            type(status) is not int:\n                        # one that failed, told as done (AUD-391)",
+      "rationale": "AUD-391: an undo whose process exited 1 is on record as completed, and the history loads"
+    },
+    {
+      "name": "TC73_the_second_reader_takes_one_that_failed_as_done",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "                (type(status) is not int or status != 0):\n            other.append(\"exit_status\")",
+      "replace": "                (type(status) is not int):\n            other.append(\"exit_status\")",
+      "rationale": "AUD-391: an undo whose process exited 1 is on record as completed, and the second reader has nothing to say"
+    },
+    {
+      "name": "TC74_an_undo_that_did_not_exit_is_done",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                            (type(status) is not int or status != 0):\n                        # one that failed, told as done (AUD-391)",
+      "replace": "                            (status or 0) != 0:\n                        # one that failed, told as done (AUD-391)",
+      "rationale": "AUD-391: an undo that never exited, or whose status is the word no, is on record as completed"
+    },
+    {
+      "name": "TC75_a_run_is_shown_the_notes_of_one_withdrawn",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                      if not self.memory.rests_on(e, lost)][-3:]:\n",
+      "replace": "                      if e][-3:]:\n",
+      "rationale": "AUD-392: the notes of a run whose verdict was withdrawn are put in front of the next one as current"
+    },
+    {
+      "name": "TC76_only_a_note_on_the_bytes_themselves_goes",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                      if not self.memory.rests_on(e, lost)][-3:]:\n",
+      "replace": "                      if not lost & set(e.derived_from)][-3:]:\n",
+      "rationale": "AUD-392: a summary of a withdrawn run's note is put in front of the next run as current"
+    },
+    {
+      "name": "TC77_what_a_standing_run_left_too_is_lost",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        return by(TaskState.INVALIDATED) - by(TaskState.VERIFIED)\n",
+      "replace": "        return by(TaskState.INVALIDATED)\n",
+      "rationale": "AUD-392: a note on bytes that a run standing VERIFIED left is kept from every later run"
+    },
+    {
+      "name": "TC78_the_last_three_are_taken_before_they_are_asked",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        for entry in [e for e in notes\n                      if not self.memory.rests_on(e, lost)][-3:]:\n",
+      "replace": "        for entry in [e for e in notes[-3:]\n                      if not self.memory.rests_on(e, lost)]:\n",
+      "rationale": "AUD-392: three notes that are kept back take the place of the three that stand"
+    },
+    {
+      "name": "TC79_a_run_is_shown_the_notes_whose_names_sort_last",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                       key=lambda e: e.created_seq)\n",
+      "replace": "                       key=lambda e: e.memory_id)\n",
+      "rationale": "AUD-393: whoever names a note to sort last has it put in front of every later run"
+    },
+    {
+      "name": "TC80_what_anybody_says_a_run_left_is_taken",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \\\n",
+      "replace": "                elif ev.action == ACT_EVIDENCE and \\\n",
+      "rationale": "what a run left is what the last record naming its task says, whoever wrote it"
+    },
+    {
+      "name": "TC81_a_capture_once_the_work_was_done_is_taken",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        tasks[ev.target].state is TaskState.EXECUTING:\n",
+      "replace": "                        tasks[ev.target].state:\n",
+      "rationale": "a record made after the work was done takes the place of what the run left"
+    },
+    {
+      "name": "TC82_a_capture_of_no_task_ends_the_replay",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        ev.target in tasks and \\\n",
+      "replace": "                        True and \\\n",
+      "rationale": "one record that names a task nobody knows ends every replay of the tasks in KeyError"
+    },
+    {
+      "name": "TC83_what_is_no_digest_is_what_a_run_left",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        if is_digest(sha)} if isinstance(arts, dict) else {}\n",
+      "replace": "                        if sha} if isinstance(arts, dict) else {}\n",
+      "rationale": "a value that is no digest is kept as one of the files that a run left"
+    },
+    {
+      "name": "TC84_a_capture_that_holds_none_ends_the_replay",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                        if is_digest(sha)} if isinstance(arts, dict) else {}\n",
+      "replace": "                        if is_digest(sha)}\n",
+      "rationale": "one record that holds no mapping ends every replay of the tasks in AttributeError"
+    },
+    {
+      "name": "TC85_what_the_tasks_before_left_is_forgotten",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        left: dict = dict(start.left) if start is not None else {}\n",
+      "replace": "        left: dict = {}\n",
+      "rationale": "the runner's next move forgets what every task before had left"
+    },
+    {
+      "name": "TC86_whatever_the_runner_wrote_is_a_capture",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "                elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \\\n",
+      "replace": "                elif ev.actor == CAPTURER and \\\n",
+      "rationale": "AUD-392: after another record of the runner's a run is said to have left nothing, and the notes on what it left are shown once its verdict is withdrawn"
     }
   ]
 }

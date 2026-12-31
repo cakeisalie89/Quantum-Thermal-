@@ -1570,10 +1570,10 @@ def test_the_scoped_tool_keeps_its_ordinary_retryable_classification(gov):
 #      long-horizon workload, never by a real caller"
 #
 # A scheduler feature only tests reach is one nobody is relying on. The
-# property that matters is not that the steps run in order -- a loop can do
-# that -- but that the ORDER IS THE SCHEDULER'S: the dependent job names its
-# parent and requires the evidence the parent produced, so readiness is
-# decided by reconcile() against the log.
+# property that matters is not that the steps run in order -- a loop does
+# that, here as well -- but that the scheduler HOLDS each job to it: the
+# dependent job names its parent and requires the evidence the parent
+# produced, and both are asked of the log before it is dispatched.
 # ==========================================================================
 
 def _step(sid, gov, name, deps=()):
@@ -1591,9 +1591,9 @@ def test_a_graph_runs_every_step(gov):
     assert all(r.state is TaskState.VERIFIED for r in graph.values())
 
 
-def test_the_dependency_is_the_schedulers_not_the_loops(gov):
-    """THE property. A loop that ordered the work itself would leave the
-    queue with no graph in it at all."""
+def test_the_job_of_a_dependent_step_names_its_parent_s(gov):
+    """THE property. A loop that ordered the work and did not say so would
+    leave the queue with no graph in it at all."""
     graph = dict(gov.run_graph([
         _step("a", gov, "a.json"),
         _step("b", gov, "b.json", ("a",)),

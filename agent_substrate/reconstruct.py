@@ -356,6 +356,9 @@ _TASK_EXECUTING = "EXECUTING"
 #: Who records what a governed tool produced: the runner, under this name,
 #: while the task executes (governed_tasks._capture), restated.
 _CAPTURER = "system"
+#: The root that a verifier reads a task's files under
+#: (governed_tasks.READ_ROOT_ID), restated.
+_READ_ROOT = "repo"
 _TASK_QUEUED = "QUEUED"
 _TASK_COMPLETED = "COMPLETED"
 _TASK_VERIFIED = "VERIFIED"
@@ -661,8 +664,14 @@ def _sci_json_digest(obj) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _sci_not_json(token: str):
+    raise ValueError(f"{token} is not JSON")
+
+
 def _sci_fetch(evidence, sha: str):
-    """The parsed document ``sha`` names, or the string ``"not JSON"``.
+    """The parsed document ``sha`` names, or the string ``"not JSON"``: of
+    one that says ``NaN``, which the first reader does not take either, and
+    of one nested so deep that nothing reads it, which ended this replay.
 
     Raises :class:`_SciUnreadable` when the store does not give back bytes
     that hash to ``sha`` -- re-hashed HERE rather than trusted to the store,
@@ -678,8 +687,8 @@ def _sci_fetch(evidence, sha: str):
             or hashlib.sha256(raw).hexdigest() != sha:
         raise _SciUnreadable(f"{sha[:12]} did not come back as its own bytes")
     try:
-        return json.loads(raw)
-    except ValueError:
+        return json.loads(raw, parse_constant=_sci_not_json)
+    except (ValueError, RecursionError):
         return "not JSON"
 
 
@@ -2204,6 +2213,13 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
             _let_out(action, ev, ev.payload, let, let_for)
         if action in ("agent.register", "agent.retire"):
             _told_apart(ev, ev.payload, known)
+        if action == "file.read":
+            req = ev.payload.get("request")
+            of = req.get("task_id") if isinstance(req, dict) else None
+            if isinstance(of, str) and of in tasks and \
+                    tasks[of]["state"] == _TASK_COMPLETED:
+                tasks[of]["read"].setdefault(ev.actor, {}).update(
+                    _found_at(ev.payload))
         if action not in owned:
             kind = actions.classify(action, mine=owned)
             if kind == actions.UNKNOWN:
@@ -2301,6 +2317,9 @@ def reconstruct_tasks(log: EventLog, *, reauthorize: bool = True,
                 "checks": [],
                 # checker -> which of the two that they made stand
                 "stand": {},
+                # reader -> each path that they read once the task had
+                # completed, and what their record says they found (AUD-380)
+                "read": {},
             }
             continue
 
@@ -2926,6 +2945,10 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
             continue
         p = ev.payload if isinstance(ev.payload, dict) else {}
         a = ev.action
+        about = _filed_under(ev, p, out)
+        if about is not None and about != ev.target:
+            _note(out, ev, f"a {a} of {about!r:.80}, which it is folded "
+                           f"for, is filed under {ev.target!r:.80}")
         if roles is not None and a in ("role.delegate", "role.revoke"):
             why = _role_fold(role_grants, delegations, ev, p, holders)
             if why is not None:
@@ -3077,6 +3100,84 @@ def reconstruct_subsystems(log: EventLog, *, roles=None,
 
 def _note(out, ev, text: str) -> None:
     out.anomalies.append(f"seq {ev.seq}: {text}")
+
+
+#: Where a record names what it is about, which is what its writer files it
+#: under; of two places, the second is that of a withdrawal. Each reader
+#: folds a record for what its payload names, and whoever asks the log what
+#: became of a job, a memory or a policy asks by the name it is filed under:
+#: a move filed under another was applied, and was missing from the answer
+#: (AUD-390; AUD-286 was this for tasks and authority records). The readers
+#: that act on a record have a table of their own (``actions.ABOUT``). Not
+#: here: what names nothing itself (a use of a secret, the answer to an egress
+#: request), a policy's decision, whose caller says what it is filed under, a
+#: message, which names whom it is for and its task and stands under either,
+#: and a receipt, a reservation and an egress request, which their own rules
+#: ask.
+_FILED_UNDER = {
+    "agent.claim": (("task_id",),),
+    "agent.escalation": (("escalation", "task_id"),),
+    "agent.register": (("identity", "instance_id"),),
+    "agent.retire": (("instance_id",),),
+    "capability.issue": (("task_id",),),
+    "capability.revoke": (("capability_id",),),
+    "capability.root": (("issuer",),),
+    "context.build": (("manifest", "task_id"),),
+    "file.read": (("request", "task_id"), ("request", "resource")),
+    "idempotency.bind": (("task_id",),),
+    "inference.budget": (("budget", "budget_id"), ("budget_id",)),
+    "inference.dispatch": (("request_id",),),
+    "inference.result": (("request_id",),),
+    "memory.invalidate": (("source",),),
+    "memory.status": (("memory_id",),),
+    "memory.write": (("entry", "memory_id"),),
+    "network.grant": (("grant", "task_id"), ("grant_id",)),
+    "network.service": (("service", "service_id"),),
+    "policy.publish": (("document", "policy_id"),),
+    "policy.withdraw": (("policy_id",),),
+    "record.create": (("record_id",),),
+    "record.depend": (("record_id",),),
+    "record.transition": (("record_id",),),
+    "research.freshness": (("freshness", "policy_id"),),
+    "research.hypothesis": (("hypothesis", "hypothesis_id"),),
+    "research.objective": (("objective", "objective_id"),),
+    "research.observation": (("observation", "observation_id"),),
+    "research.status": (("target_id",),),
+    "research.step": (("step", "objective_id"),),
+    "role.delegate": (("delegation_id",),),
+    "role.revoke": (("delegation_id",),),
+    "scheduler.enqueue": (("job", "job_id"),),
+    "scheduler.lease_renew": (("job_id",),),
+    "scheduler.priority": (("job_id",),),
+    "scheduler.transition": (("job_id",),),
+    "secret.grant": (("grant", "task_id"), ("grant_id",)),
+    "secret.provision": (("secret_id",),),
+    "task.compensation": (("task_id",),),
+    "task.compensation.authorize": (("task_id",),),
+    "task.create": (("task_id",),),
+    "task.evidence": (("task_id",),),
+    "task.execution": (("task_id",),),
+    "task.reexecution": (("task_id",),),
+    "task.separate_verification": (("task_id",),),
+    "task.transition": (("task_id",),),
+}
+
+
+def _filed_under(ev, p: dict, out) -> str | None:
+    """What ``ev`` is about, as its own payload names it, or None where it
+    names nothing. An answer names the escalation, and is filed under the
+    task that one is of."""
+    if ev.action == "agent.escalation.answer":
+        eid = p.get("escalation_id")
+        esc = out.escalations.get(eid) if isinstance(eid, str) else None
+        return None if esc is None else esc["task_id"]
+    for path in _FILED_UNDER.get(ev.action, ()):
+        named: object = p
+        for key in path:
+            named = named.get(key) if isinstance(named, dict) else None
+        if isinstance(named, str) and named:
+            return named
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -5200,9 +5301,13 @@ def _sub_compensation(ev, p: dict, out) -> None:
         other = [k for k in _UNDO if p.get(k) != granted[k]]
         if ev.actor != granted["by"]:
             other.append("actor")
+        status = p.get("exit_status")
         if not isinstance(p.get("outcome"), str) or \
                 p["outcome"] not in _RUN_ENDS:
             other.append("outcome")
+        elif p["outcome"] == "COMPLETED" and \
+                (type(status) is not int or status != 0):
+            other.append("exit_status")              # AUD-391
         if other:
             _note(out, ev, f"the undo of {tid!r} is recorded with another "
                            f"{' and another '.join(other)} than it was "
@@ -5347,11 +5452,10 @@ def _sub_memory_write(ev, p: dict, out) -> None:
     # Born STALE when it rests on an invalidated source, directly or through
     # the entries it summarizes or derives from (AUD-089), restated from the
     # memory store's rule.
-    if _memory_rests_on_invalidated(out, new):
-        new["status"] = "STALE"
-    else:
-        out.memory_live += size
+    out.memory_live += size
     out.memory[mid] = new
+    if _memory_rests_on_invalidated(out, new):
+        _memory_withdrawn(out)
 
 
 def _memory_field_types(entry: dict) -> str:
@@ -5395,6 +5499,17 @@ def _memory_rests_on_invalidated(out, cur: dict, also=None) -> bool:
     return False
 
 
+def _memory_withdrawn(out) -> None:
+    """Whatever rests on an invalidated source is current no longer, where
+    the record that makes it so is read, and with no record of its own
+    (AUD-382): each entry is asked, whatever its store went on to write."""
+    for cur in out.memory.values():
+        if cur["status"] == "ACTIVE" and \
+                _memory_rests_on_invalidated(out, cur):
+            cur["status"] = "STALE"
+            out.memory_live -= cur["bytes"]
+
+
 def _sub_memory_invalidate(ev, p: dict, out) -> None:
     """AUD-044: a source invalidated, whether or not anything rests on it."""
     src, reason = p.get("source"), p.get("reason", "")
@@ -5403,6 +5518,7 @@ def _sub_memory_invalidate(ev, p: dict, out) -> None:
                        f"{reason!r}; not applied")
         return
     out.memory_invalidated.add(src)
+    _memory_withdrawn(out)
 
 
 #: Where a memory's status may move, and which moves are its author's alone.
@@ -5482,6 +5598,7 @@ def _sub_memory_status(ev, p: dict, out) -> None:
         return
     if src:
         out.memory_invalidated.add(src)
+        _memory_withdrawn(out)
     if cur["status"] == "ACTIVE" and new != "ACTIVE":
         out.memory_live -= cur["bytes"]
     cur["status"] = new
@@ -6029,16 +6146,20 @@ def _citable_context(p: dict) -> str | None:
 
 
 def _sub_context(ev, p: dict, out) -> None:
-    manifest = p.get("manifest")
-    task = (manifest or {}).get("task_id") if isinstance(manifest, dict) \
-        else None
-    out.contexts.setdefault(task or ev.target, []).append(
-        {"digest": p.get("manifest_digest"), "seq": ev.seq})
+    """What an agent was shown, by digests. A record that holds no manifest,
+    or one that is not what the record says its digest is, tells of a context
+    that nobody had, and each reader passed over it in silence (AUD-389)."""
     own = _citable_context(p)
-    if own is not None:
-        out.context_manifests.setdefault(own, {
-            "seq": ev.seq,
-            "policy_identity": p["manifest"].get("policy_identity")})
+    if own is None:
+        _note(out, ev, f"a context for {ev.target!r:.80} that is none: its "
+                       "manifest is no context's, or is not what the record "
+                       "says its digest is")
+        return
+    manifest = p["manifest"]
+    out.contexts.setdefault(manifest["task_id"], []).append(
+        {"digest": own, "seq": ev.seq})
+    out.context_manifests.setdefault(own, {
+        "seq": ev.seq, "policy_identity": manifest.get("policy_identity")})
 
 
 #: The proposal envelope, restated rather than imported from
@@ -6436,7 +6557,8 @@ def _sub_proposal(ev, p: dict, out) -> None:
             return
     out.proposals.setdefault(pid, {"digest": whole,
                                    "agent_id": env.get("agent_id"),
-                                   "kind": env.get("kind")})
+                                   "kind": env.get("kind"),
+                                   "request": env.get("request")})
 
 
 def _sub_proposal_inference(ev, env: dict, out) -> None:
@@ -7223,6 +7345,10 @@ def _sub_research(ev, p: dict, out, evidence=None) -> None:
             _note(out, ev, "a hypothesis citing no received HYPOTHESIS of "
                            "its proposer")
             return
+        if not _rs_as_proposed(b, prop["request"]):
+            _note(out, ev, "a hypothesis that says something else than the "
+                           "proposal it cites")
+            return
         if ev.actor == b.get("proposed_by"):
             _note(out, ev, "an agent recording its own hypothesis")
             return
@@ -7321,6 +7447,10 @@ def _sub_research(ev, p: dict, out, evidence=None) -> None:
         if _rs_worker(ev, b["objective_id"], out):
             return
         claim = (b["act"], b["outcome"])
+        said = _rs_step_of(out, obj["body"].get("assignees"), b, claim)
+        if said is not None:
+            _note(out, ev, f"research step {b['step']} says {said}")
+            return
         if claim in _RS_CLAIMS and (
                 claim[1], b["proposal_id"] if claim[1] == "RECORDED"
                 else None) not in out.research_since.get(
@@ -7339,6 +7469,31 @@ _RS_CLAIMS = (
     ("HYPOTHESIS", "RECORDED"), ("MODEL_RUN", "OBSERVED"),
     ("CONCLUDE", "CONCLUDED"), ("ABSTAIN", "ABSTAINED"),
     ("DIAGNOSTIC", "BLOCKED"))
+
+
+def _rs_as_proposed(b: dict, request) -> bool:
+    """Whether a hypothesis is the one its proposal asked for (AUD-381)."""
+    try:
+        return _sci_json_digest(request) == _sci_json_digest(
+            {k: v for k, v in b.items()
+             if k not in ("objective_id", "proposal_id", "proposed_by")})
+    except (TypeError, ValueError):
+        return False
+
+
+def _rs_step_of(out, who, b: dict, claim: tuple) -> "str | None":
+    """Why a step is not of the proposal that it names, or None (AUD-381):
+    one of another kind, by an agent that its objective is not put to, or
+    none, where it says that something came of one."""
+    pid = b["proposal_id"]
+    if pid is None and claim not in _RS_CLAIMS:
+        return None
+    prop = out.proposals.get(pid) if isinstance(pid, str) else None
+    if prop is not None and prop["kind"] == claim[0] and (
+            who is None or prop["agent_id"] in who):
+        return None
+    return (f"{claim[0]} of proposal {pid!r}, which is none that an agent of "
+            "its objective made of that kind")
 
 
 def _rs_made(out, oid, what: tuple) -> None:
@@ -7690,16 +7845,30 @@ def _task_check_record(action: str, ev, p: dict, cur: dict) -> str:
     ok, findings = p.get("ok"), p.get("findings")
     if not isinstance(ok, bool) or not isinstance(findings, list):
         return "separate verification records no verdict"
-    if ok == bool(findings):
+    head, n = p.get("head_seq"), p.get("events_replayed")
+    if type(head) is not int or not -1 <= head < ev.seq:
+        return (f"separate verification read the log through {head!r}, and "
+                "it is itself the next record at the earliest")
+    if not ok:
+        # It vouches for nothing, and the run is refused. One that did not
+        # finish, or was not there to run, found nothing and read nothing,
+        # and says so (AUD-388): called an anomaly, that one record had every
+        # later run of the history refused by its own verification.
+        return ""
+    if findings:
         return (f"separate verification says ok={ok} with "
                 f"{len(findings)} finding(s)")
-    head = p.get("head_seq")
-    completed = max((seq for seq, st in cur["history"]
-                     if st == _TASK_COMPLETED), default=None)
-    if not isinstance(head, int) or isinstance(head, bool) \
-            or completed is None or not completed <= head < ev.seq:
+    if head < max(seq for seq, st in cur["history"]
+                  if st == _TASK_COMPLETED):
         return (f"separate verification read the log through {head!r}; "
-                "it must cover the task's completion and precede itself")
+                "it must cover the task's completion")
+    if type(n) is not int or not head < n <= ev.seq:
+        return (f"separate verification vouches for the log through {head}, "
+                f"having replayed {n!r} of its events")
+    status = p.get("exit_status")
+    if type(status) is not int or status != 0:
+        return (f"separate verification says ok of a process that exited "
+                f"{status!r}")
     return ""
 
 
@@ -7732,7 +7901,34 @@ def _against_its_record(cur: dict, actor: str, dst: str) -> str | None:
             return (f"is VERIFIED by {actor!r}, and no {sorted(lacks)} of "
                     "theirs bears that out; the checks are made by whoever "
                     "gives the verdict, and each has to stand")
+        apart = _unlike(cur["artifacts"], cur["read"].get(actor, {}))
+        if not cur["artifacts"]:
+            return (f"is VERIFIED by {actor!r}, and nothing that its run "
+                    "left was captured; there is nothing in it to verify")
+        if apart:
+            return (f"is VERIFIED by {actor!r}, and no read of theirs found "
+                    f"what was captured at {apart}; whoever gives the verdict "
+                    "reads each file again, and finds it as it was")
     return None
+
+
+def _found_at(p: dict) -> dict:
+    """``{path: digest}`` of what a read found among the files that tasks
+    leave, by its own record; empty of one that was refused, and of one under
+    another root. Whether the grant that it names let it is the subsystem
+    replay's to say."""
+    req, got = p.get("request"), p.get("result")
+    if p.get("allowed") is not True or not isinstance(req, dict) or \
+            not isinstance(got, dict) or req.get("root_id") != _READ_ROOT or \
+            not isinstance(req.get("resource"), str):
+        return {}
+    return {req["resource"]: got.get("digest")}
+
+
+def _unlike(held: dict, found: dict) -> list:
+    """The paths of ``held`` at which nothing was found, or something else."""
+    return sorted(at for at, dg in held.items()
+                  if at not in found or found[at] != dg)
 
 
 def _lease_of(cur: dict):
@@ -8001,11 +8197,12 @@ def _proposal_chain(events: list, proposal_id, before: int) -> dict | None:
         "granted": bool(reserve and reserve.payload.get("granted") is True),
         "outcome": result.payload.get("outcome") if result else None}
     md = inf.get("context_manifest_digest")
-    # the manifest of that digest, not the first record that states it: a
-    # proof quoted the policy of another's (AUD-312)
+    # A record that states this digest and holds another manifest is none
+    # to this reader (AUD-389), and so none here: a proof had quoted the
+    # policy of such a one (AUD-312).
     built = next((e for e in events if e.action == "context.build"
                   and e.seq < rec.seq
-                  and _citable_context(e.payload) == md), None)
+                  and e.payload.get("manifest_digest") == md), None)
     manifest = (built.payload.get("manifest") or {}) if built else {}
     identity = manifest.get("policy_identity", "")
     at = reserve.seq if reserve else rec.seq

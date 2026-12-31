@@ -338,6 +338,84 @@ def _to_run_again(_actor, action, p) -> bool:
 
 
 FOUND = {"ok": False, "findings": ["seq 3: something"]}
+READ, ANOTHER = "file.read", "sha256 of something else"
+
+
+def _read_as(*there):
+    """``there`` in the place of the verifier's read: each names its reader,
+    and what its record says is laid over the record's own parts."""
+    def change(actor, action, p):
+        if action != READ:
+            return [(actor, action, p)]
+        return [(who or actor, action, {
+            **p, **{k: {**p[k], **v} if isinstance(v, dict) else v
+                    for k, v in says.items()}}) for who, says in there]
+    return change
+
+
+@pytest.mark.parametrize("change", [
+    _read_as(), _read_as(("another", {})),
+    _read_as((None, {"result": {"digest": ANOTHER}})),
+    _read_as((None, {}), (None, {"result": {"digest": ANOTHER}})),
+    _read_as((None, {"request": {"resource": "elsewhere"}})),
+    _read_as((None, {"request": {"root_id": "evidence"}})),
+    _read_as((None, {"allowed": False})), _read_as((None, {"result": None})),
+], ids=["never-made", "by-another", "that-found-something-else",
+        "that-found-something-else-at-last", "of-another-file",
+        "in-another-place", "that-was-refused", "that-says-nothing"])
+def test_a_verdict_is_explained_by_what_its_giver_read(told, tmp_path,
+                                                       change):
+    """The explanation of a VERIFIED task was complete where whoever gave the
+    verdict had read none of what the run left, or something else (AUD-380)."""
+    exp = _judged(told, tmp_path, change)
+    assert exp.outcome == "VERIFIED" and not exp.complete
+    (at,) = {rel for _a, action, _t, p in told[1] if action == "task.evidence"
+             for rel in p["artifacts"]}
+    assert [f"VERIFIED by {VERIFIER_ID!r}, and no read of theirs found what "
+            f"was captured at {[at]}" in gap for gap in exp.gaps] == [True]
+
+
+def test_a_read_made_before_the_work_was_done_explains_no_verdict(told,
+                                                                  tmp_path):
+    (read,) = [(a, x, p) for a, x, _t, p in told[1] if x == READ]
+
+    def early(actor, action, p):
+        if action == READ:
+            return []
+        return [*([read] if _completes(actor, action, p) else []),
+                (actor, action, p)]
+    (gap,) = _judged(told, tmp_path, early).gaps
+    assert "no read of theirs found what was captured" in gap
+
+
+def test_a_verdict_answers_for_what_the_last_attempt_left(told, tmp_path):
+    """A task that was tried twice: its verifier has nothing to read of what
+    the first attempt had left. The grants last for the records more."""
+    def twice(actor, action, p):
+        if action == "capability.issue":
+            p = {**p, "expires_after_seq": 1000}
+        if action != "task.transition" or p["dst"] != "EXECUTING":
+            return [(actor, action, p)]
+        return [(actor, action, p),
+                ("system", "task.evidence",
+                 {"task_id": told[0], "artifacts": {"out/first": "a" * 64}}),
+                (actor, action, {**p, "src": "EXECUTING", "dst": "LEASED"}),
+                (actor, action, p)]
+    exp = _judged(told, tmp_path, twice)
+    assert [s.action for s in exp.steps].count("task.evidence") == 2
+    assert exp.outcome == "VERIFIED" and exp.complete, exp.gaps
+
+
+def test_a_verdict_on_a_run_that_left_nothing_is_not_explained(told,
+                                                               tmp_path):
+    """The runner records what it captured where that is nothing as well."""
+    def nothing(actor, action, p):
+        if action == "task.evidence":
+            p = {**p, "artifacts": {}}
+        return [] if action == READ else [(actor, action, p)]
+    (gap,) = _judged(told, tmp_path, nothing).gaps
+    assert f"VERIFIED by {VERIFIER_ID!r}, and nothing that the run of " \
+           f"{told[0]} left was captured" in gap
 
 
 @pytest.mark.parametrize("change, why", [
@@ -383,7 +461,12 @@ def test_a_check_made_before_the_work_was_done_explains_no_verdict(
     _instead("no such action"),
     _instead(SEPARATE, ("another", None, FOUND), (None, None, {})),
     _instead(SEPARATE, (None, None, FOUND), (None, None, {})),
-], ids=["as-it-was", "after-one-who-stopped", "asked-again"])
+    _read_as((None, {"result": {"digest": ANOTHER}}), (None, {})),
+    _read_as((None, {}), ("another", {"result": {"digest": ANOTHER}})),
+    _read_as((None, {}), (None, {"request": {"root_id": "evidence"},
+                                 "result": {"digest": ANOTHER}})),
+], ids=["as-it-was", "after-one-who-stopped", "asked-again", "read-again",
+        "read-by-another-too", "and-read-elsewhere"])
 def test_control_a_verdict_that_its_checks_explain(told, tmp_path, change):
     exp = _judged(told, tmp_path, change)
     assert exp.outcome == "VERIFIED" and exp.complete, exp.gaps
@@ -893,9 +976,11 @@ def test_a_record_created_twice_is_a_gap(tmp_path):
 # ---- filed under another name (AUD-286) -------------------------------------
 
 def test_a_move_filed_under_another_task_is_in_its_own_s_explanation(gov):
-    """The ledgers fold a record for the task that its payload names, and an
+    """The ledgers folded a record for the task that its payload names, and an
     explanation went by its target. The task was INVALIDATED, and its
-    explanation ended at VERIFIED and called itself complete."""
+    explanation ended at VERIFIED and called itself complete. They refuse a
+    history that holds one (AUD-390), and whoever explains it says of each
+    task what its records do."""
     a = _run(gov).task_id
     b = _run(gov, inputs={"out_dir": gov.out_rel + "-b", "name": "b.json",
                           "payload": {"v": 2}}).task_id
@@ -903,7 +988,9 @@ def test_a_move_filed_under_another_task_is_in_its_own_s_explanation(gov):
         actor="system", action="task.transition", target=b,
         payload={"task_id": a, "src": "VERIFIED", "dst": "INVALIDATED",
                  "role": "SYSTEM", "note": "withdrawn"}).seq
-    assert gov.projection().get(a).state.value == "INVALIDATED"
+    from agent_substrate.tasks import TaskTransitionError
+    with pytest.raises(TaskTransitionError, match=f"{a!r} is filed under"):
+        gov.projection()
     idx = AuditIndex.from_log(gov.log)
     of_a, of_b = idx.explain_task(a), idx.explain_task(b)
     assert of_a.outcome == "INVALIDATED" and of_a.steps[-1].seq == seq
@@ -926,8 +1013,9 @@ def test_a_move_filed_under_another_record_is_in_its_own_s_explanation(
             "record_id": "a", "src": "PROMOTED", "dst": "REVOKED",
             "role": "PROMOTER", "policy_id": "p1", "evidence": {
                 "revocation_reason": ev.put(b"withdrawn")}}).seq
-    store.catch_up()
-    assert store.get("a").state is State.REVOKED
+    from agent_substrate.store import StoreError
+    with pytest.raises(StoreError, match="'a' is filed under 'b'"):
+        store.catch_up()
     idx = AuditIndex.from_log(log)
     of_a, of_b = idx.explain_record("a"), idx.explain_record("b")
     assert of_a.outcome == "REVOKED" and of_a.steps[-1].seq == seq

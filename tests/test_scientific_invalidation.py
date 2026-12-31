@@ -419,6 +419,88 @@ def test_an_invalidated_run_s_note_goes_stale_and_leaves_the_context(world):
     assert all(after.get(m).status.value == "ACTIVE" for m in shown)
 
 
+def _noted(base: Path, **names) -> None:
+    """A note of each of ``names``, derived from the record that it names."""
+    mem = _memory(base)
+    for note, rid in names.items():
+        mem.remember(memory_id=note, author="analyst", derived_from=(rid,),
+                     text=f"what {rid} says")
+
+
+def _statuses(base: Path, *notes) -> dict:
+    """Of each note, as the store and the second reader have it."""
+    mem, second = _memory(base), _second_reader_memory(base)
+    out = {n: mem.get(n).status.value for n in notes}
+    assert {n: second[n] for n in notes} == out
+    return out
+
+
+def test_a_note_that_names_a_withdrawn_result_s_record_goes_with_it(world):
+    """AUD-384. A note cites what it was derived from, and that may be a
+    record as well as its bytes. Only the bytes were withdrawn where a result
+    was, and a note on the result, or on one that rests on it, stayed current
+    and reached the next model. One on a record that is undecided is about
+    nothing that was withdrawn."""
+    (a, _), (b, _) = world["a"], world["b"]
+    base = _copy("memory-by-record")
+    dep = _dependent(base, a.record_id)
+    revoked = _dependent(base, a.record_id, rid="derived-revoked")
+    g = _open(base)
+    g.authority.transition(
+        record_id=revoked, dst=State.REVOKED, actor="release-manager",
+        role=Role.PROMOTER, evidence={
+            "revocation_reason": g.evidence.put(b"no longer held")})
+    g.authority.create(record_id="undecided", kind="derived",
+                       proposer="analyst", evidence={},
+                       depends_on=(a.record_id,))
+    _noted(base, on_it=a.record_id, on_the_next=dep, on_revoked=revoked,
+           on_undecided="undecided", on_another=b.record_id)
+    inv = _open(base).invalidate_task(a.governed.task_id, reason="r")
+    assert inv.plan.affected == (a.record_id, dep)
+    # its own note, by its bytes, and then those by the records' ids
+    assert inv.memories == (a.governed.memory_id, "on_the_next",
+                            "on_revoked", "on_it")
+    assert _statuses(base, "on_it", "on_the_next", "on_revoked",
+                     "on_undecided", "on_another") == {
+        "on_it": "STALE", "on_the_next": "STALE", "on_revoked": "STALE",
+        "on_undecided": "ACTIVE", "on_another": "ACTIVE"}
+    assert _open(base).settle() == ()
+
+
+def test_a_note_on_a_result_that_is_kept_stays(world):
+    (a, chk) = world["a"]
+    base = _copy("memory-by-kept-record")
+    g = _open(base)
+    run = ModelRun(None, a.bundle_path, a.bundle_sha256, a.bundle_digest,
+                   a.record_id, a.submitter, a.worker)
+    g.check(run, check_id=CHECK, out_dir=f"{WS}/memory-by-kept-record/chk2")
+    _noted(base, on_it=a.record_id)
+    inv = _open(base).invalidate_task(chk.governed.task_id, reason="r")
+    assert inv.kept == (a.record_id,) and "on_it" not in inv.memories
+    assert _statuses(base, "on_it") == {"on_it": "ACTIVE"}
+
+
+def test_a_history_from_before_has_its_notes_by_record_settled(
+        world, monkeypatch):
+    """One that the build before wrote: the bytes' notes went, and that of
+    the record was left."""
+    from agent_substrate.memory import MemoryStore
+    (a, _) = world["a"]
+    base = _copy("memory-by-record-settle")
+    _noted(base, on_it=a.record_id)
+    was = MemoryStore.invalidate_source
+    with monkeypatch.context() as m:
+        m.setattr(MemoryStore, "invalidate_source",
+                  lambda self, source, **k: () if source == a.record_id
+                  else was(self, source, **k))
+        _open(base).invalidate_task(a.governed.task_id, reason="r")
+    assert _statuses(base, "on_it") == {"on_it": "ACTIVE"}
+    (inv,) = _open(base).settle()
+    assert (inv.plan.affected, inv.memories) == ((), ("on_it",))
+    assert _statuses(base, "on_it") == {"on_it": "STALE"}
+    assert _open(base).settle() == ()
+
+
 def _context_items(base: Path, manifest_digest: str) -> list:
     _, events = EventLog(base / "log.jsonl").read_verified()
     (rec,) = [e.payload["manifest"] for e in events

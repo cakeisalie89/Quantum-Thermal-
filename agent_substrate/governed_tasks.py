@@ -116,7 +116,8 @@ from .agents import (
 from .canonical import digest, is_digest
 from . import capability as _cap_actions
 from .capability import Action, CapabilityLedger, issue
-from .context import ACT_CONTEXT_BUILD, ContextBuilder, Tier, record_context
+from .context import (ACT_CONTEXT_BUILD, ContextBuilder, Tier, record_context,
+                      recorded_context)
 from .events import Anchor, EventLog, EventLogError
 from .evidence import EvidenceError, EvidenceStore
 from .execution import (Executor, Limits, Outcome, denied, remove_tree,
@@ -837,6 +838,7 @@ class GovernedTasks:
         parties: dict = dict(start.parties) if start is not None else {}
         jobs: dict = dict(start.jobs) if start is not None else {}
         queued: dict = dict(start.queued) if start is not None else {}
+        left: dict = dict(start.left) if start is not None else {}
         for ev in events:
             seq = ev.seq
             p = ev.payload
@@ -1175,8 +1177,14 @@ class GovernedTasks:
                     apart = [k for k in _UNDO if p.get(k) != granted[k]]
                     if ev.actor != granted["by"]:
                         apart.append("actor")
+                    status = p.get("exit_status")
                     if p.get("outcome") not in [o.value for o in Outcome]:
                         apart.append("outcome")
+                    elif p["outcome"] == Outcome.COMPLETED.value and \
+                            (type(status) is not int or status != 0):
+                        # one that failed, told as done (AUD-391): asked of
+                        # a task's own run already (AUD-321)
+                        apart.append("exit_status")
                     if apart:
                         raise TaskTransitionError(
                             f"seq {ev.seq}: the undo of {p.get('task_id')!r} "
@@ -1185,6 +1193,15 @@ class GovernedTasks:
                             f"{granted['authorized_seq']} did not give, or "
                             "that no run has")
                     comps[eid] = {**granted, "ran_seq": ev.seq}
+                elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \
+                        ev.target in tasks and \
+                        tasks[ev.target].state is TaskState.EXECUTING:
+                    # what the run left, by the runner's own capture of it,
+                    # and not any record that names the task
+                    arts = p.get("artifacts")
+                    left[ev.target] = {
+                        rel: sha for rel, sha in arts.items()
+                        if is_digest(sha)} if isinstance(arts, dict) else {}
                 # A compensation does not move the task. The task's outcome
                 # was and remains whatever it reached; what a compensation
                 # records is that somebody tried to undo its effect, which is
@@ -1219,8 +1236,13 @@ class GovernedTasks:
                 raise ValueError(                # pragma: no cover - closed
                     f"seq {ev.seq}: {ev.action!r} is listed as owned by this "
                     "projection and has no branch handling it")
+        for ev in events:
+            why = actions.misfiled(ev, "governed_tasks")
+            if why is not None:
+                raise TaskTransitionError(why)
         return TaskProjection(tasks=tasks, at_seq=seq, compensations=comps,
-                              parties=parties, jobs=jobs, queued=queued)
+                              parties=parties, jobs=jobs, queued=queued,
+                              left=left)
 
     def _check_compensation_answerer(self, ev, p: dict) -> None:
         """A DIAGNOSTIC DUPLICATE MUST AGREE WITH ITS SOURCE.
@@ -2006,14 +2028,29 @@ class GovernedTasks:
             undeclared_writes=tuple(ran.get("undeclared_writes") or ()))
         if not artifacts or self._check_declared_outputs(outputs, artifacts):
             return None
+        return SimpleNamespace(ran=ran, outputs=outputs, artifacts=artifacts,
+                               context_digest=self._context_of(task_id))
+
+    def _context_of(self, task_id: str) -> str:
+        """The digest of the context a task's last attempt ran with: what
+        whoever began the work had recorded for it by then.
+
+        Any party writes a ``context.build``, and what it says is that
+        party's (AUD-385). One whose manifest is no object ended the
+        resumption of every finished task, whosever it was, and one written
+        afterwards that named the task took the place of its context."""
+        built: dict = {}
         context = ""
         for ev in self._verified_events():
-            if ev.action == ACT_CONTEXT_BUILD and \
-                    (ev.payload.get("manifest") or {}).get("task_id") == \
-                    task_id:
-                context = ev.payload.get("manifest_digest", "")
-        return SimpleNamespace(ran=ran, outputs=outputs, artifacts=artifacts,
-                               context_digest=context)
+            if ev.action == ACT_CONTEXT_BUILD:
+                said = recorded_context(ev.payload, task_id)
+                if said is not None:
+                    built[ev.actor] = said
+            elif ev.action == ACT_TASK_TRANSITION and \
+                    ev.payload.get("task_id") == task_id and \
+                    ev.payload.get("dst") == TaskState.EXECUTING.value:
+                context = built.get(ev.actor, "")
+        return context
 
     def _settle_recorded(self, task, recorded, *, tool_id: str,
                          inputs: dict, decision, job, worker: str,
@@ -2060,18 +2097,19 @@ class GovernedTasks:
         that only tests reach is a scheduler feature nobody is relying on,
         and the row said so.
 
-        THE DEPENDENCY IS THE SCHEDULER'S, NOT THIS LOOP'S
+        THE ORDER IS THIS LOOP'S, AND THE SCHEDULER HOLDS EACH JOB TO IT
 
-        Every step is enqueued FIRST, with its ``depends_on`` recorded, and
-        then work is taken from :meth:`Scheduler.ready_queue` until the queue
-        is empty. Ordering therefore comes from the scheduler's own readiness
-        rule and from the log, not from the order this function happens to
-        iterate in -- which is what makes it a real dependency rather than a
-        convention the caller keeps.
+        A step is submitted once every step that it names is VERIFIED, and
+        not before: what its job requires is the bytes that those left. So
+        no job of a graph waits in the queue for another. What the scheduler
+        keeps is each job by itself: it names its parents' jobs and requires
+        their bytes, and is not dispatched while one of them has not
+        succeeded or does not resolve, whatever order this loop took. (This
+        said that every step was enqueued first and the order was the
+        scheduler's: AUD-386.)
 
-        A step whose dependency FAILED is never dispatched: the scheduler
-        blocks it, and this reports it as BLOCKED rather than running it
-        against a parent that did not produce anything.
+        A step whose dependency FAILED is never submitted, and is reported as
+        BLOCKED: it would run against a parent that did not produce anything.
 
         ``steps`` is a sequence of ``(step_id, tool_id, inputs, depends_on)``,
         where ``depends_on`` names earlier ``step_id`` values.
@@ -2092,9 +2130,6 @@ class GovernedTasks:
                     "does not contain; a dependency on nothing is a step "
                     "that can never become ready")
 
-        # Enqueue EVERYTHING before running anything. A caller that enqueued
-        # and ran one step at a time would be sequencing the work itself and
-        # the scheduler would never see a graph.
         results: dict = {}
         planned: dict = {}
         for sid, tool_id, inputs, deps in steps:
@@ -2116,7 +2151,7 @@ class GovernedTasks:
                     results[sid] = GovernedRun(
                         "", TaskState.CREATED, "BLOCKED", "", {},
                         self._head_seq(),
-                        f"step {sid!r} was never dispatched: it depends on "
+                        f"step {sid!r} was never submitted: it depends on "
                         f"{unmet}, which did not succeed")
                 break
             for sid in sorted(runnable):
@@ -2631,18 +2666,7 @@ class GovernedTasks:
         A duplicate submission is ANSWERED from this, so an unverified
         record here is an answer nobody's chain vouches for.
         """
-        found: dict = {}
-        state = None
-        for ev in self._verified_events():
-            if ev.payload.get("task_id") != task_id:
-                continue
-            if ev.action == ACT_TASK_TRANSITION:
-                state = ev.payload.get("dst")
-            elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \
-                    state == TaskState.EXECUTING.value:
-                # the runner's capture, not any record naming the task
-                found = dict(ev.payload.get("artifacts", {}))
-        return found
+        return self.projection().left.get(task_id, {})
 
     def _tool_environment(self) -> dict:
         """The environment a governed tool gets, and nothing else.
@@ -2714,11 +2738,39 @@ class GovernedTasks:
         # AUD-092. Memory as the log holds it now: this view was loaded
         # once and folded only when this runner wrote, so a note its author
         # retracted in another process was shown to the run as current.
-        for entry in self.memory.catch_up().current()[-3:]:
+        #
+        # AUD-392. And without what rests on a run whose verdict was
+        # withdrawn. That withdrawal and those of its notes are separate
+        # records, and a writer may have stopped between them: the notes are
+        # current in the store until somebody settles it. Reuse asks the
+        # same of a result (GovernedModelRuns.reusable).
+        #
+        # AUD-393. The three that were written last. The store lists its
+        # entries by name, and the last three of that list were shown to
+        # every run for good: whoever named a note to sort last had it put in
+        # front of each of them.
+        notes = sorted(self.memory.catch_up().current(),
+                       key=lambda e: e.created_seq)
+        lost = self._lost_origins()
+        for entry in [e for e in notes
+                      if not self.memory.rests_on(e, lost)][-3:]:
             builder.add(item_id=f"memory-{entry.memory_id}",
                         tier=Tier.MEMORY, source=f"memory:{entry.memory_id}",
                         text=entry.text)
         return builder.build(budget_bytes=64 * 1024)
+
+    def _lost_origins(self) -> frozenset:
+        """The digests of what a run left whose verdict was withdrawn, and
+        that no task standing VERIFIED left as well: asked for each run, of
+        the tasks as they stand at the head, and at the cost of what was
+        written since this runner's last move."""
+        tasks = self._projection_at_head()
+
+        def by(state: TaskState) -> frozenset:
+            return frozenset(sha for t in tasks.in_state(state)
+                             for sha in tasks.left.get(t.task_id, {}).values())
+
+        return by(TaskState.INVALIDATED) - by(TaskState.VERIFIED)
 
     def _role_refusal(self, actor: str, role: str, tool_id: str,
                       seq: int):
@@ -2823,7 +2875,8 @@ class GovernedTasks:
         self._judged = self._project([ev], start=self._projection_at_head())
 
     def _projection_at_head(self) -> TaskProjection:
-        """The task projection at the head. Called with the lock held.
+        """The task projection at the head: with the lock held where the
+        next record is decided, and otherwise as of this read.
 
         O(new) from the last move this runner wrote when it has one --
         ``advance`` verifies every record it returns -- and the full verified

@@ -1,6 +1,6 @@
 {
  "title": "The causal assurance graph: recorded edges only, currency along the right ones",
- "note": "Section 6.1 (D-2026-171). Each mutation drops one recorded edge, lets currency travel along an edge that only exposes, changes how a second producer or a withdrawn one counts, or blanks one of the auditor's answers. tests/test_assurance_graph.py holds each, against the Gate C history and the governed path's own invalidation.",
+ "note": "Section 6.1 (D-2026-171). Each mutation drops one recorded edge, lets currency travel along an edge that only exposes, changes how a second producer or a withdrawn one counts, or blanks one of the auditor's answers. tests/test_assurance_graph.py holds each, against the Gate C history and the governed path's own invalidation. AUD-383: AG26 to AG29 are of a memory whose source was withdrawn.",
  "suites": [
   "tests/test_assurance_graph.py"
  ],
@@ -172,6 +172,48 @@
    "find": "                    if is_digest(src) else \"\")\n",
    "replace": "                    if len(src) == 64 else \"\")\n",
    "rationale": "AUD-348: a path of sixty-four letters is a node of bytes that no record names"
+  },
+  {
+   "name": "AG26_an_invalidation_is_not_read",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "        g.withdrawn |= {w.text(p.get(\"source\"))} - {\"\"}\n",
+   "replace": "        g.withdrawn |= set()\n",
+   "rationale": "AUD-383: the graph shows a memory as current whose source was withdrawn"
+  },
+  {
+   "name": "AG27_what_rests_on_it_through_another_is_left",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "                seen.add(node)\n                names.append(node.partition(\":\")[2])\n",
+   "replace": "                seen.add(node)\n",
+   "rationale": "AUD-383: a summary of a withdrawn memory is shown as current"
+  },
+  {
+   "name": "AG28_a_name_is_taken_for_bytes",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "                    g.links[i] = replace(x, src=f\"{kind}:{name}\")\n",
+   "replace": "                    g.links[i] = x\n",
+   "rationale": "AUD-383: a memory that names a record or another memory hangs on bytes of that name, which are nowhere"
+  },
+  {
+   "name": "AG29_what_its_author_retracted_is_made_stale",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "                if g.state.get(node) == \"ACTIVE\":\n",
+   "replace": "                if True:\n",
+   "rationale": "AUD-383: the graph calls an entry STALE that its author withdrew"
+  },
+  {
+   "name": "AG30_a_summary_of_no_entry_is_one_of_a_record",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "        if x.src.startswith(\"bytes:\") and not is_digest(name):\n",
+   "replace": "        if not is_digest(name):\n",
+   "rationale": "AUD-383: a memory that summarizes an entry which is not there is said to rest on a record of that name"
+  },
+  {
+   "name": "AG31_bytes_whose_digest_is_a_name_are_an_entry",
+   "path": "agent_substrate/assurance_graph.py",
+   "find": "        if x.src.startswith(\"bytes:\") and not is_digest(name):\n",
+   "replace": "        if x.src.startswith(\"bytes:\"):\n",
+   "rationale": "AUD-383: whoever names an entry by a digest has what derives from those bytes hang on their entry"
   }
  ]
 }

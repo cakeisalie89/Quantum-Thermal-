@@ -657,6 +657,7 @@ class AgentDirectory:
         self.apply(ev)
         return ev
 
+    @actions.asks_filing("agents", AgentError)
     def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event, or refuse it. True when it was this directory's.
         Without ``commit`` it is judged and nothing is folded."""
@@ -1002,6 +1003,11 @@ class AgentDirectory:
                     f"seq {ev.seq}: answer {p.get('answer')!r} is not one of "
                     f"{list(cur.options)}; an answer that cannot be checked "
                     "against what was asked is a note, not a decision")
+            if ev.target != cur.task_id:
+                raise EscalationError(                      # AUD-390
+                    f"seq {ev.seq}: the answer to escalation {eid!r}, which "
+                    f"is of task {cur.task_id!r}, is filed under "
+                    f"{ev.target!r:.80}")
             if not commit:
                 return True
             self._escalations[eid] = replace(

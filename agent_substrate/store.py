@@ -557,6 +557,7 @@ class AuthorityStore:
                 f"seq {ev.seq}: a {ev.action} record this reducer cannot "
                 f"read ({type(exc).__name__}: {exc})") from exc
 
+    @actions.asks_filing("store", StoreError)
     def _fold_one(self, ev: Event) -> None:
         """Fold one event into the projection.
 

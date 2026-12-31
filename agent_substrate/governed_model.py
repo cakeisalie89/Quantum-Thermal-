@@ -844,16 +844,21 @@ class GovernedModelRuns:
         # artefacts, and later runs are shown the current notes; left
         # ACTIVE, a note about a withdrawn run kept reaching the next model
         # as current. Bytes another governed task standing VERIFIED also
-        # produced keep their origin, as a result citing them does.
-        memories: list = []
-        for sha in sorted(withdrawn):
-            if not self.origins.captured_by(sha):
-                memories.extend(m.memory_id for m in
-                                self.gov.memory.invalidate_source(
-                                    sha, actor=actor,
-                                    reason=f"{origin}: {reason}"))
+        # produced keep their origin, as a result citing them does. A note
+        # may name a result by its record as well, and one that did stayed
+        # current when the result was withdrawn (AUD-384). The plan reached
+        # every record that rests on those bytes; one that is undecided may
+        # yet be decided on others, and keeps its notes.
+        gone = [sha for sha in sorted(withdrawn)
+                if not self.origins.captured_by(sha)] + [
+            rid for rid in sorted(plan.paths)
+            if self.authority.get(rid).state in (State.STALE, State.REVOKED)]
+        memories = tuple(m.memory_id for source in gone for m in
+                         self.gov.memory.invalidate_source(
+                             source, actor=actor,
+                             reason=f"{origin}: {reason}"))
         return Invalidation(origin, tuple(task_ids), plan, tuple(kept),
-                            tuple(memories))
+                            memories)
 
     def check(self, run: ModelRun, *, check_id: str, out_dir: str,
               worker: str = CHECK_WORKER_ID,

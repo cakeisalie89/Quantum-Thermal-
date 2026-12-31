@@ -188,7 +188,7 @@ def test_a_supersede_against_a_retraction_made_meanwhile_is_refused(
     assert m.get("old").status is MemoryStatus.RETRACTED
 
 
-def test_a_cascade_skips_an_entry_withdrawn_meanwhile(tmp_path):
+def test_an_invalidation_moves_no_entry_withdrawn_before_it(tmp_path):
     p = tmp_path / "log.jsonl"
     MemoryStore(EventLog(p)).load().remember(
         memory_id="n", text="from a source", author="w1",
@@ -201,13 +201,11 @@ def test_a_cascade_skips_an_entry_withdrawn_meanwhile(tmp_path):
         "n").status is MemoryStatus.RETRACTED
 
 
-def test_a_cascade_skips_an_entry_withdrawn_during_it(tmp_path, monkeypatch):
-    """D-2026-147, after AUD-044. The invalidation is now recorded before its
-    cascade, and that append folds whatever was written before it, so a
-    retraction made beforehand (the test above) is seen by the cascade's own
-    currency check. One that lands after the invalidation record, and before
-    the cascade reaches its entry, is what the check under the writer lock
-    is for: the entry is skipped, not moved RETRACTED -> STALE."""
+def test_an_entry_its_author_withdraws_meanwhile_stays_withdrawn(
+        tmp_path, monkeypatch):
+    """A retraction that lands just after the invalidation's record finds the
+    entry STALE by it, and withdraws it. Each entry had a move of its own,
+    which had to be kept from following the retraction (D-2026-147)."""
     p = tmp_path / "log.jsonl"
     MemoryStore(EventLog(p)).load().remember(
         memory_id="n", text="from a source", author="w1",
@@ -219,16 +217,18 @@ def test_a_cascade_skips_an_entry_withdrawn_during_it(tmp_path, monkeypatch):
 
     def interleaved(decide):
         ev = real(decide)
-        if not landed:                    # just after the invalidation record
-            landed.append(ev.action)
-            a.retract("n", actor="w1", reason="withdrawn meanwhile")
+        landed.append(ev.action)
+        a.retract("n", actor="w1", reason="withdrawn meanwhile")
         return ev
 
     monkeypatch.setattr(b, "_append_decided", interleaved)
-    assert b.invalidate_source("src", actor="auditor", reason="changed") == ()
+    (moved,) = b.invalidate_source("src", actor="auditor", reason="changed")
     assert landed == ["memory.invalidate"]
-    assert MemoryStore(EventLog(p)).load().get(
-        "n").status is MemoryStatus.RETRACTED
+    assert (moved.memory_id, moved.status) == ("n", MemoryStatus.STALE)
+    m = MemoryStore(EventLog(p)).load()
+    assert m.get("n").status is MemoryStatus.RETRACTED
+    assert [e.action for e in m.log.read()] == [
+        "memory.write", "memory.invalidate", "memory.status"]
 
 
 # ---- a real race, across processes -------------------------------------------

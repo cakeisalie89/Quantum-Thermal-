@@ -220,9 +220,9 @@ rule governed_tasks:
         # is one nobody is relying on.
         #
         # The second step declares the first as a dependency AND requires the
-        # evidence digest it produced, so readiness is decided by
-        # reconcile() against the log rather than by the order this rule
-        # writes the steps in.
+        # evidence digest it produced. run_graph submits it when the first is
+        # VERIFIED, whatever order this rule writes the steps in, and the
+        # scheduler asks both of the log before it dispatches the job.
         graph = gov.run_graph([
             ("artifact", "stage10.emit_artifact", {
                 "out_dir": f"{W10}/governed/out",
@@ -258,17 +258,17 @@ rule governed_tasks:
             f"the dependent step ended {summary.state.value}: "
             f"{summary.reason}"))
 
-        # The dependency is the SCHEDULER's. The summary's job must record
+        # The scheduler holds the job to it. The summary's job must record
         # the artifact's job as a prerequisite and the artifact's evidence as
-        # required -- if it did not, the ordering above was this rule's
-        # convention rather than the queue's rule.
+        # required -- if it did not, the ordering above was run_graph's
+        # convention and not the queue's rule as well.
         enqueues = {ev.payload["job"]["job_id"]: ev.payload["job"]
                     for ev in gov.log.read()
                     if ev.action == "scheduler.enqueue"}
         summary_job = enqueues[summary.job_id]
         require(summary_job["depends_on"] == [run.job_id], (
             "the dependent step was enqueued without naming its parent; the "
-            "ordering came from this rule, not from the scheduler"))
+            "scheduler would have dispatched it whatever became of that"))
         require(summary_job["requires_evidence"], (
             "the dependent step required no evidence from its parent, so it "
             "would have been ready even if the parent produced nothing"))

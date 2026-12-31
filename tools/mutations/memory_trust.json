@@ -155,8 +155,8 @@
     {
       "name": "MT22_the_second_reader_ignores_an_invalidation",
       "path": "agent_substrate/reconstruct.py",
-      "find": "    out.memory_invalidated.add(src)\n\n\n#: Where a memory's status may move",
-      "replace": "    pass\n\n\n#: Where a memory's status may move",
+      "find": "    out.memory_invalidated.add(src)\n    _memory_withdrawn(out)\n\n\n#: Where a memory's status may move",
+      "replace": "    _memory_withdrawn(out)\n\n\n#: Where a memory's status may move",
       "rationale": "AUD-044: the second reader holds an entry ACTIVE that the store holds STALE"
     },
     {

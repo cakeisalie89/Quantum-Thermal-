@@ -450,7 +450,8 @@ def _delegated(path) -> EventLog:
 def test_a_role_record_the_delegations_cannot_read_is_refused_by_both_readers(
         case, action, payload, tmp_path):
     log = _delegated(tmp_path / "log.jsonl")
-    log.append(actor="vic", action=action, target="d", payload=payload)
+    log.append(actor="vic", action=action, payload=payload,
+               target=payload["delegation_id"])
     with pytest.raises(R.RoleError, match="seq 1"):
         R.RoleDelegations(EventLog(log.path), _reg()).load()
     sub = reconstruct_subsystems(log, roles=_reg())
@@ -470,7 +471,7 @@ def test_a_role_record_at_the_bounds_is_read_by_both(tmp_path):
             ("d3", "x" * 256, ["kind:note"]),
             ("d4", "xena", ["kind:" + "n" * 251]),
             ("d5", "xena", sorted(f"kind:k{i:03d}" for i in range(256)))):
-        log.append(actor="vic", action=R.ACT_DELEGATE, target="d",
+        log.append(actor="vic", action=R.ACT_DELEGATE, target=did,
                    payload={**_D2, "delegation_id": did,
                             "principal": principal, "scope": scope})
     log.append(actor="vic", action=R.ACT_REVOKE, target="d1",

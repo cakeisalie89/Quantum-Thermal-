@@ -286,7 +286,7 @@ class MemoryStore:
         self._entries: dict = {}
         #: Bytes of text the current entries hold: :meth:`live_bytes`.
         self._live = 0
-        #: source digest -> memory_ids derived from it.
+        #: a source, or an entry -> the ids of what rests on it directly
         self._by_source: dict = {}
         self._invalidated: set = set()
         self._folded_through = -1
@@ -362,6 +362,7 @@ class MemoryStore:
         self.apply(ev)
         return ev
 
+    @actions.asks_filing("memory", MemoryError_)
     def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event, or refuse it. True when it was this store's.
         Without ``commit`` it is judged and nothing is folded."""
@@ -417,20 +418,25 @@ class MemoryStore:
                 return True
             entry = replace(entry, created_seq=ev.seq, updated_seq=ev.seq)
             self._put(entry)
-            for src in entry.derived_from:
-                self._by_source.setdefault(src, set()).add(entry.memory_id)
+            for ref in entry.derived_from + entry.summarizes:
+                self._by_source.setdefault(ref, set()).add(entry.memory_id)
             # An entry resting on an already-invalidated source is born
             # stale rather than being briefly treated as current: one
             # derived from it, and one resting on it through the entries it
-            # summarizes or derives from (AUD-089), which is what the
-            # cascade reaches and what a STALE move's premise asks for.
-            # Written after the cascade, the second was born ACTIVE, and
-            # nothing later moved it.
+            # summarizes or derives from (AUD-089), which is what an
+            # invalidation reaches and what a STALE move's premise asks for.
+            # Written after the invalidation, the second was born ACTIVE,
+            # and nothing later moved it.
             if self._rests_on_invalidated(entry):
                 self._put(replace(
                     entry, status=MemoryStatus.STALE,
                     status_reason="rests on an already-invalidated source",
                     updated_seq=ev.seq))
+                # and so does an entry that named it before it was written
+                self._withdraw(
+                    entry.memory_id, ev.seq,
+                    f"rests on {entry.memory_id!r}, which was born stale on "
+                    "an invalidated source")
         elif ev.action == ACT_MEMORY_STATUS:
             # Refused, not raised: a raw KeyError or ValueError here names no
             # record and escapes every caller that handles a refusal
@@ -500,8 +506,10 @@ class MemoryStore:
                 status_reason=p.get("reason", ""),
                 superseded_by=p.get("superseded_by", cur.superseded_by),
                 updated_seq=ev.seq))
-            if p.get("invalidated_source"):
-                self._invalidated.add(p["invalidated_source"])
+            src = p.get("invalidated_source")
+            if src:
+                self._invalidated.add(src)
+                self._withdraw(src, ev.seq, p.get("reason", ""))
         elif ev.action == ACT_MEMORY_INVALIDATE:
             # AUD-044. An invalidation is a fact of the log for every
             # reader, whether or not anything rests on the source yet.
@@ -515,6 +523,9 @@ class MemoryStore:
             if not commit:
                 return True
             self._invalidated.add(src)
+            self._withdraw(src, ev.seq,
+                           f"derived from {src[:12]}, which was invalidated: "
+                           f"{reason}")
         else:
             if actions.owner(ev.action) is None:
                 # AUD-046. Another subsystem's action is skipped; one that
@@ -559,21 +570,53 @@ class MemoryStore:
                         "an invalidated source; only a STALE move does")
         if dst is MemoryStatus.STALE and not self._rests_on_invalidated(
                 cur, also=src or None):
-            # AUD-043. STALE is open to every actor, so that invalidating a
-            # source cascades over entries with many authors. What makes
-            # that safe is its premise, and replay never checked it.
+            # AUD-043. STALE is open to every actor: whoever withdrew a
+            # source wrote one for each entry on it, of many authors, until
+            # the withdrawal itself did that (AUD-382). What makes it safe
+            # is its premise, and replay never checked it.
             return (f"{cur.memory_id!r} is moved to STALE, and nothing it "
                     "rests on has been invalidated; an entry goes stale "
                     "because a source it derives from was withdrawn, not "
                     "because somebody says so")
         return None
 
+    def _withdraw(self, source: str, seq: int, reason: str) -> None:
+        """Each current entry that rests on ``source``, directly or through
+        the entries it summarizes or derives from, is STALE from here on.
+
+        This is a part of folding the record that withdraws the source, so
+        it holds in every reader from that record on (AUD-382). Each entry
+        had a record of its own instead, which whoever invalidated the source
+        wrote one after another. Where that writer was stopped, whatever it
+        had not come to stayed current in every reader, until somebody
+        withdrew the source once more, and nothing said so.
+
+        AUD-089. An entry no longer current is not moved, and what rests on
+        the source through it is followed all the same."""
+        seen: set = set()
+        frontier = [source]
+        while frontier:
+            for mid in self._by_source.get(frontier.pop(), ()):
+                if mid in seen:
+                    continue
+                seen.add(mid)
+                frontier.append(mid)
+                entry = self._entries[mid]
+                if entry.is_current:
+                    self._put(replace(entry, status=MemoryStatus.STALE,
+                                      status_reason=reason, updated_seq=seq))
+
     def _rests_on_invalidated(self, entry: MemoryEntry, *,
                               also: str | None = None) -> bool:
-        """True when ``entry`` derives from an invalidated source, directly
-        or through the entries it summarizes or derives from: the reach of
-        invalidate_source's cascade. ``also`` is a source the record being
-        decided invalidates itself."""
+        """True when ``entry`` rests on an invalidated source. ``also`` is a
+        source the record being decided invalidates itself."""
+        return self.rests_on(entry, self._invalidated if also is None else
+                             self._invalidated | {also})
+
+    def rests_on(self, entry: MemoryEntry, sources) -> bool:
+        """True when ``entry`` derives from one of ``sources``, directly or
+        through the entries it summarizes or derives from: the reach of
+        :meth:`_withdraw`."""
         seen: set = set()
         frontier = [entry]
         while frontier:
@@ -582,7 +625,7 @@ class MemoryStore:
                 continue
             seen.add(e.memory_id)
             for ref in e.derived_from + e.summarizes:
-                if ref in self._invalidated or ref == also:
+                if ref in sources:
                     return True
                 up = self._entries.get(ref)
                 if up is not None:
@@ -719,7 +762,9 @@ class MemoryStore:
         return tuple(sorted(self._entries.values(), key=lambda e: e.memory_id))
 
     def derived_from(self, source: str) -> tuple:
-        return tuple(sorted(self._by_source.get(source, ())))
+        return tuple(sorted(
+            mid for mid in self._by_source.get(source, ())
+            if source in self._entries[mid].derived_from))
 
     # ---- writes --------------------------------------------------------
     def remember(self, *, memory_id: str, text: str, author: str,
@@ -753,17 +798,6 @@ class MemoryStore:
                     "payload": {"entry": entry.to_record()}}
 
         self._append_decided(decide)
-        born = self.get(memory_id)
-        if born.status is MemoryStatus.STALE:
-            # AUD-089. Born stale, it moves what already rests on it: an
-            # entry that named it before it was written, which the cascade
-            # over its source, run before it existed, could not reach.
-            self._cascade(
-                [e.memory_id for e in self._entries.values()
-                 if memory_id in e.summarizes or memory_id in e.derived_from],
-                actor=author,
-                reason=f"rests on {memory_id!r}, which was born stale on an "
-                       "invalidated source")
         return self.get(memory_id)
 
     def summarize(self, *, memory_id: str, text: str, author: str,
@@ -785,13 +819,10 @@ class MemoryStore:
 
     def _set_status(self, memory_id: str, status: MemoryStatus, *,
                     actor: str, reason: str, superseded_by: str | None = None,
-                    invalidated_source: str | None = None,
-                    only_if_current: bool = False) -> MemoryEntry:
+                    invalidated_source: str | None = None) -> MemoryEntry:
         """Move ``memory_id`` to ``status``, decided under the writer lock
         by the replay's own rules: the edge, and authorship of a
-        withdrawal. ``only_if_current`` is the cascade's: an entry that
-        stopped being current meanwhile raises :class:`_NoLongerCurrent`
-        and is left alone."""
+        withdrawal."""
         payload = {"memory_id": memory_id, "status": status.value,
                    "reason": reason}
         if superseded_by is not None:
@@ -801,8 +832,6 @@ class MemoryStore:
 
         def decide():
             cur = self.get(memory_id)
-            if only_if_current and cur.status in NOT_CURRENT:
-                raise _NoLongerCurrent()
             allowed = STATUS_EDGES.get(cur.status, frozenset())
             if status is not cur.status and status not in allowed:
                 raise MemoryError_(
@@ -874,13 +903,16 @@ class MemoryStore:
                 "an invalidation names a source and a reason, each a str")
 
         # AUD-044. The invalidation is a record of its own, written before
-        # the cascade, whether or not anything rests on the source yet. It
-        # used to travel on the cascade's first STALE record only, and a
-        # cascade over nothing wrote none: the source reached this
-        # process's set and no other reader's, so after a reload an entry
-        # citing it was born ACTIVE. Recorded once: invalidating a source
-        # the log already holds invalidated adds nothing to it, so that
-        # settling an invalidation again changes nothing.
+        # anything is withdrawn, whether or not anything rests on the source
+        # yet. It used to travel on the first STALE record only, and over
+        # nothing there was none: the source reached this process's set and
+        # no other reader's, so after a reload an entry citing it was born
+        # ACTIVE. Recorded once: invalidating a source the log already holds
+        # invalidated adds nothing to it, so that settling an invalidation
+        # again changes nothing.
+        #
+        # AUD-382. And the one that there is: what rests on the source is
+        # withdrawn where this record is folded.
         def decide():
             if source in self._invalidated:
                 raise _AlreadyInvalidated()
@@ -889,48 +921,13 @@ class MemoryStore:
                     "payload": {"source": source, "reason": reason}}
 
         try:
-            self._append_decided(decide)
+            seq = self._append_decided(decide).seq
         except _AlreadyInvalidated:
-            pass
-        frontier = list(self.derived_from(source))
-        return self._cascade(
-            frontier, actor=actor,
-            reason=f"derived from {source[:12]}, which was invalidated: "
-                   f"{reason}")
-
-    def _cascade(self, frontier: list, *, actor: str, reason: str) -> tuple:
-        """Move to STALE each current entry of ``frontier``, and what rests
-        on each, through the entries that summarize or derive from it: the
-        cascade of an invalidation, and of a stale birth (AUD-089)."""
-        moved: list = []
-        seen: set = set()
-        while frontier:
-            mid = frontier.pop()
-            if mid in seen:
-                continue
-            seen.add(mid)
-            entry = self._entries.get(mid)
-            if entry is None:
-                continue
-            # AUD-089. An entry no longer current is not moved, and what
-            # rests on the source through it is followed all the same. The
-            # cascade stopped here, and a summary of a retracted note on the
-            # source stayed current.
-            if entry.status not in NOT_CURRENT:
-                try:
-                    moved.append(self._set_status(
-                        mid, MemoryStatus.STALE, actor=actor, reason=reason,
-                        only_if_current=True))
-                except _NoLongerCurrent:
-                    pass
-            frontier.extend(
-                e.memory_id for e in self._entries.values()
-                if mid in e.summarizes or mid in e.derived_from)
-        return tuple(moved)
-
-
-class _NoLongerCurrent(Exception):
-    """A cascade found an entry no longer current under the lock."""
+            return ()
+        return tuple(sorted(
+            (e for e in self._entries.values()
+             if e.status is MemoryStatus.STALE and e.updated_seq == seq),
+            key=lambda e: e.memory_id))
 
 
 class _AlreadyInvalidated(Exception):

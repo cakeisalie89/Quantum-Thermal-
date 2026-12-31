@@ -137,10 +137,10 @@
     "File",
     "SoftwareSourceCode"
    ],
-   "contentSize": "40902",
+   "contentSize": "40965",
    "description": "the governed scientific workflow (Snakemake); its default target runs the harness end to end",
    "name": "Snakefile",
-   "sha256": "797aace3cf6efe1558f9a206de160f95d1dddf6b2ed17178a313d214d6590beb"
+   "sha256": "803d30e9f2f7ac8b4cf6215583925829520eb41e4643dbe33e7592c5558b94dc"
   },
   {
    "@id": "authorities.json",
@@ -153,10 +153,10 @@
   {
    "@id": "docs/completion_matrix.json",
    "@type": "File",
-   "contentSize": "261301",
+   "contentSize": "261515",
    "description": "the completion matrix",
    "name": "completion_matrix.json",
-   "sha256": "dbbe3dbf455ecd7cf8512ed74650f0fab230a8dfb0ed57a70f5b2eef5cdf836b"
+   "sha256": "26aa3c167fa32ada9cd63fc5864d6bdbed8d704ceda53d74683e9eed7f629286"
   },
   {
    "@id": "docs/equivalence_contracts.json",
@@ -180,7 +180,7 @@
    "contentSize": "20081",
    "description": "the completion status derived from the contract's inputs",
    "name": "harness_status.json",
-   "sha256": "4b99d7240816abb13a5961b37dde02ef52fbaa093063b57fb5d75eeb9c2583b1"
+   "sha256": "763d4463096287eed43d43c89e7af3649de60e9d44049ac228d64d3eaecef3e0"
   },
   {
    "@id": "docs/neural/claims.json",
@@ -217,7 +217,7 @@
   {
    "@id": "final_manifest.json",
    "@type": "File",
-   "contentSize": "133478",
+   "contentSize": "133480",
    "description": "deterministic manifest",
    "name": "final_manifest.json",
    "sha256": "not-embedded: circular dependency -- the manifest covers this crate; the crate's own hash lives in the manifest"

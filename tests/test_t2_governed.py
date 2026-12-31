@@ -41,13 +41,14 @@ from agent_substrate.agents import AgentError  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.governed_tasks import (  # noqa: E402
-    ACT_COMPENSATION, ACT_COMPENSATION_AUTHORIZE, GovernedTasks,
+    ACT_COMPENSATION, ACT_COMPENSATION_AUTHORIZE, CAPTURER, GovernedTasks,
 )
 from agent_substrate.scheduler import FailureClass  # noqa: E402
 from agent_substrate.tasks import (Lease, TaskRole, TaskState,  # noqa: E402
                                    TaskTransitionError)
 
 WS = "verification/stage10/_pytest_t2_governed"
+A_DIGEST = "ab" * 32
 
 
 @pytest.fixture()
@@ -561,9 +562,14 @@ def _undone_as(gov, monkeypatch, over: dict, by: str | None = None):
     ({"outcome": None}, None, "outcome"),
     ({"outcome": ["COMPLETED"]}, None, "outcome"),
     ({}, "stage10-worker", "actor"),
+    # AUD-391: one that failed, told as done
+    ({"outcome": "COMPLETED", "exit_status": 1}, None, "exit_status"),
+    ({"outcome": "COMPLETED", "exit_status": None}, None, "exit_status"),
+    ({"outcome": "COMPLETED", "exit_status": False}, None, "exit_status"),
 ], ids=["of-another-tool", "by-another-tool", "of-another-contract",
         "ended-as-nothing-does", "with-no-ending", "with-a-list",
-        "written-by-another"])
+        "written-by-another", "completed-and-exited-1",
+        "completed-and-did-not-exit", "completed-and-exited-no"])
 def test_an_undo_is_recorded_as_what_was_authorized(
         gov, monkeypatch, over, by, field):
     """A person's answer is consumed by an authorization that names what is
@@ -577,9 +583,14 @@ def test_an_undo_is_recorded_as_what_was_authorized(
     assert f"is recorded with another {field} than it was authorized" in why
 
 
+@pytest.mark.parametrize("ended", [
+    {}, {"outcome": "COMPLETED", "exit_status": 0},
+    {"outcome": "FAILED", "exit_status": 1},
+    {"outcome": "TIMED_OUT", "exit_status": None}],
+    ids=["as-it-did", "completed", "failed", "timed-out"])
 def test_control_an_undo_recorded_as_authorized_is_taken_by_both(
-        gov, monkeypatch):
-    run = _undone_as(gov, monkeypatch, {})
+        gov, monkeypatch, ended):
+    run = _undone_as(gov, monkeypatch, ended)
     done = _second(gov).projection().compensations[run.escalation_id]
     sub = rc.reconstruct_subsystems(gov.log)
     assert not sub.anomalies
@@ -690,3 +701,111 @@ def test_control_a_note_still_current_is_shown_to_the_next_run(gov):
     other.run(tool_id="stage10.emit_artifact",
               inputs=C._inputs(gov, name="second.json"))
     assert f"memory-{first.memory_id}" in _memory_shown(gov)
+
+
+def test_a_run_is_shown_no_note_of_one_whose_verdict_was_withdrawn(gov):
+    """AUD-392, as reproduced: the verdict was withdrawn and the writer
+    stopped there, so the notes of the run are current in the store. The next
+    run was shown them. Of what rests on it an agent's note goes too, and a
+    summary; one on anything else stays."""
+    first = gov.run(tool_id="stage10.emit_artifact", inputs=C._inputs(gov))
+    (left,) = first.artifacts.values()
+    # the one that stands is the oldest: a run is shown three notes, of
+    # those that it may be shown
+    for mid, over in (("a-note-on-nothing", {}),
+                      ("on-the-bytes", {"derived_from": (left,)}),
+                      ("the-summary", {"summarizes": (first.memory_id,)}),
+                      ("on-a-note", {"derived_from": ("on-the-bytes",)})):
+        gov.memory.remember(memory_id=mid, text=mid, author="agent-1", **over)
+    gov.invalidate(first.task_id, reason="its input was wrong")
+    again = _second(gov)
+    again.run(tool_id="stage10.emit_artifact",
+              inputs=C._inputs(gov, name="another.json"))
+    assert _memory_shown(gov) == ["memory-a-note-on-nothing"]
+    assert again.memory.get("on-the-bytes").is_current
+
+
+@pytest.mark.parametrize("who, said, kept", [
+    (CAPTURER, {"out/a": A_DIGEST}, {"out/a": A_DIGEST}),
+    ("agent-1", {"out/a": A_DIGEST}, None),
+    (CAPTURER, {"out/a": A_DIGEST, "out/b": "none", "out/c": [A_DIGEST]},
+     {"out/a": A_DIGEST}),
+    (CAPTURER, None, {}), (CAPTURER, [A_DIGEST], {}), (CAPTURER, "out/a", {}),
+], ids=["by-the-runner", "by-another", "what-is-no-digest", "nothing",
+        "a-list", "a-text"])
+def test_what_a_run_left_is_what_its_runner_captured(
+        gov, monkeypatch, who, said, kept):
+    """Which notes rest on a withdrawn run, and what a duplicate is answered
+    with, is asked of it. A record that holds no capture ends neither."""
+    seen: list = []
+
+    def captured(other, task, _worker):
+        if seen:
+            return                      # the verifier's own run of the tool
+        other.log.append(actor=who, action="task.evidence",
+                         target=task.task_id, payload={
+                             "task_id": task.task_id, "artifacts": said})
+        seen.append(other.projection().left.get(task.task_id))
+
+    _moved_while_running(gov, monkeypatch, captured)
+    gov.run(tool_id="stage10.emit_artifact", inputs=C._inputs(gov))
+    assert seen == [kept]
+
+
+def test_only_a_capture_says_what_a_run_left(gov, monkeypatch):
+    """Not another record of the runner's that is filed under the task."""
+    seen: list = []
+
+    def captured(other, task, _worker):
+        if seen:
+            return                      # the verifier's own run of the tool
+        tid = task.task_id
+        for action, said in (
+                ("task.evidence", {"task_id": tid,
+                                   "artifacts": {"out/a": A_DIGEST}}),
+                ("task.reexecution", {"task_id": tid, "tool_id": "none"})):
+            other.log.append(actor=CAPTURER, action=action, target=tid,
+                             payload=said)
+        seen.append(other.projection().left.get(tid))
+
+    _moved_while_running(gov, monkeypatch, captured)
+    gov.run(tool_id="stage10.emit_artifact", inputs=C._inputs(gov))
+    assert seen == [{"out/a": A_DIGEST}]
+
+
+def test_what_each_task_left_is_kept_between_two_folds(gov):
+    """And a record made once the work was done, or of a task that nobody
+    knows, is not of what a run left."""
+    runs = [gov.run(tool_id="stage10.emit_artifact",
+                    inputs=C._inputs(gov, name=n)) for n in ("a.json", "b.json")]
+    now = gov.projection()
+    assert now.left == {r.task_id: r.artifacts for r in runs}
+    assert all(now.left.values()), "premise: each run left something"
+    assert gov._project([], start=now).left == now.left
+    for tid in (runs[0].task_id, "task-unknown"):
+        gov.log.append(actor=CAPTURER, action="task.evidence", target=tid,
+                       payload={"task_id": tid,
+                                "artifacts": {"out/z": A_DIGEST}})
+    assert gov.projection().left == now.left
+
+
+def test_a_run_is_shown_the_notes_that_were_written_last(gov):
+    """AUD-393, as reproduced: a note named to sort last was in front of
+    every later run, however many had been written since."""
+    for mid in ("zz-first", "b", "zz-third", "a", "c"):
+        gov.memory.remember(memory_id=mid, text=mid, author="agent-1")
+    gov.run(tool_id="stage10.emit_artifact", inputs=C._inputs(gov))
+    assert _memory_shown(gov) == ["memory-a", "memory-c", "memory-zz-third"]
+
+
+def test_control_a_note_on_bytes_that_a_standing_run_left_is_shown(gov):
+    """As a result that rests on them is kept: another run stands that left
+    the same."""
+    first = gov.run(tool_id="stage10.emit_artifact", inputs=C._inputs(gov))
+    same = gov.run(tool_id="stage10.emit_artifact", inputs=C._inputs(gov))
+    assert set(same.artifacts.values()) == set(first.artifacts.values())
+    gov.invalidate(first.task_id, reason="its input was wrong")
+    gov.run(tool_id="stage10.emit_artifact",
+            inputs=C._inputs(gov, name="another.json"))
+    assert set(_memory_shown(gov)) == {f"memory-{r.memory_id}"
+                                       for r in (first, same)}

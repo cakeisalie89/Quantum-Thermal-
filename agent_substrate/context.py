@@ -500,6 +500,20 @@ def record_context(log, manifest: ContextManifest, *, actor: str):
                                "manifest_digest": manifest.digest()})
 
 
+def recorded_context(payload: dict, task_id: str) -> str | None:
+    """The digest of the manifest that one ``context.build`` holds for
+    ``task_id``. None where it holds none: another task's, one that cannot be
+    read, or one that is not what the record says its digest is."""
+    said = payload.get("manifest", {})
+    try:
+        if manifest_from_record(said).task_id != task_id:
+            return None
+    except ContextError:
+        return None
+    dg = digest(said)
+    return dg if payload.get("manifest_digest") == dg else None
+
+
 #: The keys each durable record may carry, per manifest version. Anything
 #: else is refused rather than ignored: a field this reader does not know is
 #: a claim it cannot check.

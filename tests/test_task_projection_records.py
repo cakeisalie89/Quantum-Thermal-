@@ -28,6 +28,7 @@ if str(ROOT) not in sys.path:
 
 from agent_substrate import reconstruct as rc  # noqa: E402
 from agent_substrate import roles as R  # noqa: E402
+from agent_substrate.actions import about  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
@@ -188,7 +189,8 @@ def test_a_malformed_record_is_refused_in_the_projections_words(tmp_path,
     if action != "task.create":
         log.append(actor="owner", action="task.create", target="t1",
                    payload=GOOD)
-    log.append(actor="owner", action=action, target="t1", payload=payload)
+    log.append(actor="owner", action=action, payload=payload,
+               target=about(action, payload) or "t1")
     with pytest.raises(TaskTransitionError, match=r"^seq \d+: "):
         g.projection()
 

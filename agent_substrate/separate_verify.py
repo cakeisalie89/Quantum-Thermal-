@@ -159,7 +159,8 @@ def verify_in_separate_process(
     if evidence_root is not None:
         argv += ["--evidence", str(Path(evidence_root).absolute())]
     try:
-        return _run(argv, root=root, timeout_s=timeout_s, asked=asked)
+        return _run(argv, root=root, timeout_s=timeout_s, asked=asked,
+                    replays=proof is None)
     finally:
         if held is not None:
             Path(held.name).unlink(missing_ok=True)
@@ -216,7 +217,8 @@ def _position(value) -> int | None:
 
 
 def _run(argv: list, *, root: Path, timeout_s: float,
-         asked: int | None = None) -> SeparateVerification:
+         asked: int | None = None, replays: bool = True
+         ) -> SeparateVerification:
     try:
         proc = subprocess.run(
             argv, capture_output=True, text=True, timeout=timeout_s,
@@ -256,7 +258,11 @@ def _run(argv: list, *, root: Path, timeout_s: float,
                        "memory", "records", "tasks")}
 
     short = asked is not None and head < asked
-    if proc.returncode == EXIT_CLEAN and doc.get("ok") is True and not short:
+    # AUD-387. Where it stands is not what it did: an answer that the log is
+    # clean through its head, by one that replayed none of it, was taken.
+    idle = replays and replayed <= head
+    if proc.returncode == EXIT_CLEAN and doc.get("ok") is True \
+            and not short and not idle:
         return SeparateVerification(
             ok=True, exit_status=0,
             reason=str(doc.get("reason", "no anomalies")),
@@ -280,6 +286,10 @@ def _run(argv: list, *, root: Path, timeout_s: float,
         why = ("the independent process exited 0 while reporting "
                f"ok={doc.get('ok')!r}; a status and a verdict that disagree "
                "are not evidence")
+    elif proc.returncode == EXIT_CLEAN and not short:
+        why = (f"the independent process answers for the log through seq "
+               f"{head}, and says that it replayed {replayed} of its "
+               f"{head + 1} events; it has confirmed nothing of the others")
     elif proc.returncode == EXIT_CLEAN:
         why = (f"the independent process read the log through seq {head}, and "
                f"was asked about it through seq {asked}; it has confirmed "

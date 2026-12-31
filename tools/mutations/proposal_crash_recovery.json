@@ -1,6 +1,6 @@
 {
  "title": "Crash and recovery around the proposal-to-decision path (section 44, D-2026-110)",
- "note": "PCR1-PCR12: a durable proposal stranded by a crash at any append is taken up by resubmitting it -- admitted, dispatched, its live dispatch resumed by the same worker identity only, its completed attempt verified from records that agree -- under the policy in force, never for an EXTERNAL tool, and its decision returned rather than made twice, and only for the same check's report.",
+ "note": "PCR1-PCR12: a durable proposal stranded by a crash at any append is taken up by resubmitting it -- admitted, dispatched, its live dispatch resumed by the same worker identity only, its completed attempt verified from records that agree -- under the policy in force, never for an EXTERNAL tool, and its decision returned rather than made twice, and only for the same check's report. AUD-385: PCR13 to PCR17 are of the context that a resumed attempt had.",
  "suites": [
   "tests/test_proposal_crash_recovery.py",
   "tests/test_agent_idempotency.py"
@@ -89,6 +89,62 @@
    "find": "            if current.evidence.get(\"verification_report\") != \\\n                    check.report_sha256:",
    "replace": "            if False:",
    "rationale": "a verdict given on one check's report is handed back as the answer to a decision on another"
+  },
+  {
+   "name": "PCR13_a_context_of_any_task_is_the_attempt_s",
+   "path": "agent_substrate/context.py",
+   "find": "        if manifest_from_record(said).task_id != task_id:\n            return None\n",
+   "replace": "        if manifest_from_record(said) is None:\n            return None\n",
+   "rationale": "AUD-385: a context that the same worker built for another task stands for this one's"
+  },
+  {
+   "name": "PCR14_a_manifest_that_cannot_be_read_ends_the_resumption",
+   "path": "agent_substrate/context.py",
+   "find": "    except ContextError:\n        return None\n    dg = digest(said)\n",
+   "replace": "    except KeyError:\n        return None\n    dg = digest(said)\n",
+   "rationale": "AUD-385: one record whose manifest is a text ends the resumption of every finished task"
+  },
+  {
+   "name": "PCR15_a_context_is_what_its_record_says",
+   "path": "agent_substrate/context.py",
+   "find": "    return dg if payload.get(\"manifest_digest\") == dg else None\n",
+   "replace": "    return dg if payload else None\n",
+   "rationale": "AUD-385: a context recorded under another digest than its own is the attempt's"
+  },
+  {
+   "name": "PCR16_a_context_recorded_afterwards_is_the_attempt_s",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                context = built.get(ev.actor, \"\")\n        return context\n",
+   "replace": "                context = ev.actor\n        return built.get(context, \"\")\n",
+   "rationale": "AUD-385: a context recorded after the work was done stands as the one it was done with"
+  },
+  {
+   "name": "PCR17_a_context_that_anybody_recorded_is_the_attempt_s",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                context = built.get(ev.actor, \"\")\n        return context\n",
+   "replace": "                context = [\"\", *built.values()][-1]\n        return context\n",
+   "rationale": "AUD-385: a context that another party recorded for the task stands as the worker's"
+  },
+  {
+   "name": "PCR18_a_record_of_another_kind_begins_the_work",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "            elif ev.action == ACT_TASK_TRANSITION and \\\n                    ev.payload.get(\"task_id\") == task_id and \\\n",
+   "replace": "            elif ev.payload.get(\"task_id\") == task_id and \\\n",
+   "rationale": "AUD-385: a record of any kind that says the task is EXECUTING has a later context stand as the one it was done with"
+  },
+  {
+   "name": "PCR19_another_task_s_beginning_is_this_one_s",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "            elif ev.action == ACT_TASK_TRANSITION and \\\n                    ev.payload.get(\"task_id\") == task_id and \\\n",
+   "replace": "            elif ev.action == ACT_TASK_TRANSITION and \\\n",
+   "rationale": "AUD-385: once its worker has begun another task, a later context stands as the one this was done with"
+  },
+  {
+   "name": "PCR20_any_move_of_the_task_begins_it",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "                    ev.payload.get(\"dst\") == TaskState.EXECUTING.value:\n                context = built.get(ev.actor, \"\")\n",
+   "replace": "                    ev.payload.get(\"dst\"):\n                context = built.get(ev.actor, \"\")\n",
+   "rationale": "AUD-385: a context recorded while the work was done stands as the one it was begun with"
   }
  ]
 }

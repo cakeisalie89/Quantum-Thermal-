@@ -919,6 +919,7 @@ class SecretStore(DecidedWriter):
         self._set_fold_anchor(report)
         return self
 
+    @actions.asks_filing("secrets", SecretError)
     def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event in. True when it was a secret-grant event. Without
         ``commit`` it is judged and nothing is folded."""

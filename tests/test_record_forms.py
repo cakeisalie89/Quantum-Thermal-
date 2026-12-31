@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -24,14 +25,20 @@ for p in (str(ROOT), str(ROOT / "tests")):
         sys.path.insert(0, p)
 
 import test_every_action as EA  # noqa: E402
+import test_inference_gateway as G  # noqa: E402
 import test_research_ledger as RL  # noqa: E402
 from agent_substrate import actions, reconstruct as rc  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
+from agent_substrate.inference import InferenceGateway  # noqa: E402
+from agent_substrate.policy import PolicyStore  # noqa: E402
 from agent_substrate.research import ResearchLedger  # noqa: E402
 from agent_substrate.tasks import LeaseError  # noqa: E402
 
 ACTING = {**EA.ACTING,
+          "inference": lambda p: InferenceGateway(
+              EventLog(p), transcripts=None, provider=None,
+              policies=PolicyStore(EventLog(p)).load()).load(),
           "research": lambda p: ResearchLedger(EventLog(p)).load()}
 GONE = object()
 D = "a" * 64
@@ -68,13 +75,19 @@ def _inquiry(log):
                       act="OBSERVE", outcome="DONE")
 
 
+def _calls(log):
+    """A budget, and one model call under it."""
+    w = G.World(log.path.parent)
+    w.infer(w.request("a"))
+
+
 @pytest.fixture(scope="module")
 def histories(tmp_path_factory) -> dict:
     out = {}
     for name, write in {**{n: EA.SMALL[n] for n in (
             "directory", "grants", "egress", "secrets", "queue",
-            "notes")},
-            "task": _task, "inquiry": _inquiry}.items():
+            "notes", "delegations")},
+            "task": _task, "inquiry": _inquiry, "calls": _calls}.items():
         path = tmp_path_factory.mktemp(name) / "log.jsonl"
         write(EventLog(path))
         out[name] = path
@@ -103,7 +116,7 @@ def _with(payload: dict, changes: dict) -> dict:
 
 
 def _asked(histories, tmp_path, name, action, changes, *, nth=0,
-           again=False):
+           again=False, target=None):
     """What the acting reader raises and the second reader notes when the
     ``nth`` record of ``action`` is changed; or, ``again``, when it stands
     as it was and a changed copy follows it."""
@@ -114,7 +127,7 @@ def _asked(histories, tmp_path, name, action, changes, *, nth=0,
     at = tmp_path / f"{i}.jsonl"
     at.write_bytes(b"".join(lines[:i + 1 if again else i]))
     seq = EventLog(at).append(
-        actor=e["actor"], action=action, target=e["target"],
+        actor=e["actor"], action=action, target=target or e["target"],
         payload=_with(e["payload"], changes), wall_time=e["wall_time"]).seq
     try:
         ACTING[actions.owner(action)](at)
@@ -306,7 +319,8 @@ def test_a_record_no_writer_makes_is_refused_and_noted(histories, tmp_path,
     assert raised is not None, "the reader that acts took it"
     assert type(raised).__module__.startswith("agent_substrate"), (
         f"refused in the interpreter's words: {raised!r}")
-    assert noted and said in noted[0], noted
+    # changed in what it is about, it is filed under another name as well
+    assert any(said in n for n in noted), noted
 
 
 @pytest.mark.parametrize("name, action", sorted(
@@ -321,6 +335,140 @@ def test_the_same_record_as_its_writer_made_it_is_taken(histories, tmp_path,
             None, [])
 
 
+# ---- what a record is filed under (AUD-390) ---------------------------------
+
+#: Kinds whose record does not say itself what it is about, and a message,
+#: which names whom it is for and its task, and stands under either.
+SAYS_NOT = {"policy.decision", "secret.access", "network.result",
+            "agent.message"}
+#: ... and those whose own rule asks it, in words of its own.
+OWN_WORDS = {"network.request": "is recorded against",
+             "inference.reserve": "filed under",
+             "proposal.receive": "filed under another proposal's id"}
+
+
+@pytest.mark.parametrize("name", ["directory", "grants", "egress", "secrets",
+                                  "queue", "notes", "task", "inquiry",
+                                  "calls", "delegations"])
+def test_a_record_is_filed_under_what_it_is_about(histories, tmp_path, name):
+    """Each reader folds a record for what its payload names. A dispatch of
+    one job, a retraction of one note, that was filed under another was
+    applied, and whoever asked the log about the first was not shown it. The
+    store it is a record of refuses it, and the second reader says so."""
+    kinds = {e["action"] for e in EA._events(histories[name])}
+    assert kinds - SAYS_NOT
+    for action in sorted(kinds - SAYS_NOT):
+        raised, noted = _asked(histories, tmp_path, name, action, {},
+                               target="another")
+        said = OWN_WORDS.get(action, "is filed under 'another'")
+        assert any(said in n for n in noted), (action, noted)
+        if actions.owner(action) in ACTING:
+            assert "is filed under 'another'" in str(raised) or \
+                action in OWN_WORDS and raised is not None, (action, raised)
+
+
+#: action -> where its payload says what it is about: each kind the package
+#: writes, whether or not a history above has one
+ABOUT = {
+    **dict.fromkeys(("agent.claim", "capability.issue", "idempotency.bind",
+                     "task.create", "task.transition", "task.execution",
+                     "task.evidence", "task.reexecution",
+                     "task.separate_verification", "task.compensation",
+                     "task.compensation.authorize"), ["task_id"]),
+    **dict.fromkeys(("record.create", "record.transition", "record.depend"),
+                    ["record_id"]),
+    **dict.fromkeys(("scheduler.transition", "scheduler.priority",
+                     "scheduler.lease_renew"), ["job_id"]),
+    **dict.fromkeys(("inference.dispatch", "inference.result"),
+                    ["request_id"]),
+    **dict.fromkeys(("role.delegate", "role.revoke"), ["delegation_id"]),
+    "agent.escalation": ["escalation.task_id"],
+    "agent.register": ["identity.instance_id"],
+    "agent.retire": ["instance_id"],
+    "capability.revoke": ["capability_id"], "capability.root": ["issuer"],
+    "context.build": ["manifest.task_id"],
+    "file.read": ["request.task_id", "request.resource"],
+    "inference.budget": ["budget.budget_id", "budget_id"],
+    "memory.invalidate": ["source"], "memory.status": ["memory_id"],
+    "memory.write": ["entry.memory_id"],
+    "network.grant": ["grant.task_id", "grant_id"],
+    "network.service": ["service.service_id"],
+    "policy.publish": ["document.policy_id"], "policy.withdraw": ["policy_id"],
+    "research.freshness": ["freshness.policy_id"],
+    "research.hypothesis": ["hypothesis.hypothesis_id"],
+    "research.objective": ["objective.objective_id"],
+    "research.observation": ["observation.observation_id"],
+    "research.status": ["target_id"], "research.step": ["step.objective_id"],
+    "scheduler.enqueue": ["job.job_id"],
+    "secret.grant": ["grant.task_id", "grant_id"],
+    "secret.provision": ["secret_id"]}
+
+
+@pytest.mark.parametrize("action, path", [
+    (a, path) for a, paths in sorted(ABOUT.items()) for path in paths])
+def test_each_kind_says_what_it_is_filed_under(tmp_path, action, path):
+    """One record of it, which is wrong in much else, filed under what it
+    names and under another name."""
+    payload = "one"
+    for key in reversed(path.split(".")):
+        payload = {key: payload}
+    noted = {}
+    for target in ("one", "another"):
+        log = EventLog(tmp_path / f"{target}.jsonl")
+        log.append(actor="w", action=action, target=target, payload=payload)
+        noted[target] = [n for n in rc.reconstruct_subsystems(
+            log).anomalies if "is filed under" in n]
+    assert noted == {"one": [], "another": [
+        f"seq 0: a {action} of 'one', which it is folded for, is filed "
+        "under 'another'"]}
+
+
+@pytest.mark.parametrize("action, path", [
+    (a, p) for a, paths in sorted(ABOUT.items()) for p in paths])
+def test_a_store_refuses_a_record_of_its_own_filed_elsewhere(action, path):
+    """Of its own: another store's record is passed over, as it was."""
+    payload = "one"
+    for key in reversed(path.split(".")):
+        payload = {key: payload}
+    said = {(target, mine): actions.misfiled(SimpleNamespace(
+        seq=0, action=action, target=target, payload=payload), mine)
+        for target in ("one", "another")
+        for mine in (actions.owner(action), "events")}
+    assert said.pop(("another", actions.owner(action))) == (
+        f"seq 0: a {action} of 'one' is filed under 'another', where nobody "
+        "who asks about the one would find it")
+    assert set(said.values()) == {None}
+
+
+def test_both_readers_have_one_table_each_and_the_two_say_the_same():
+    assert actions.ABOUT == rc._FILED_UNDER
+    assert actions.ABOUT is not rc._FILED_UNDER
+
+
+def test_every_kind_is_asked():
+    """The kinds of the package's vocabulary, but for those that name nothing,
+    whose name is another's to give, or whose own rule asks."""
+    assert set(actions.OWNERS) - set(ABOUT) == SAYS_NOT | {
+        "agent.escalation.answer", "authority.policy_binding",
+        "checkpoint.state", "history.security_profile", "inference.reserve",
+        "network.request", "proposal.receive"}
+
+
+@pytest.mark.parametrize("payload", [
+    {}, {"job_id": None}, {"job_id": ""}, {"job_id": ["one"]},
+    {"job_id": 7}])
+def test_what_names_nothing_is_filed_under_nothing(tmp_path, payload):
+    """Another rule's to say what is wrong with it."""
+    log = EventLog(tmp_path / "log.jsonl")
+    log.append(actor="w", action="scheduler.transition", target="another",
+               payload=payload)
+    noted = rc.reconstruct_subsystems(log).anomalies
+    assert noted and not any("is filed under" in n for n in noted)
+    _report, (ev,) = log.read_verified()
+    assert actions.about(ev.action, ev.payload) is None
+    assert actions.misfiled(ev, "scheduler") is None
+
+
 @pytest.mark.parametrize("changes", [
     {"task_id": "t2"}, {"subject": "ben"}, {"scope": ["repo"]},
     {"expires_after_seq": 90}])
@@ -331,7 +479,7 @@ def test_a_grant_issued_again_on_other_terms_is_refused_and_noted(
     raised, noted = _asked(histories, tmp_path, "grants", "capability.issue",
                            changes, again=True)
     assert "issued twice with different terms" in str(raised)
-    assert noted and "issued twice with different terms" in noted[0]
+    assert any("issued twice with different terms" in n for n in noted), noted
 
 
 def test_a_grant_issued_again_as_it_was_is_a_retry(histories, tmp_path):

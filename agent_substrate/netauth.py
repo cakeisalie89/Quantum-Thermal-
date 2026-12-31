@@ -1169,6 +1169,7 @@ class NetworkAuthority(DecidedWriter):
         if not self._position_pinned:
             self._at_seq = max(self._at_seq, self._folded_through)
 
+    @actions.asks_filing("netauth", NetworkError)
     def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event, or refuse it. True when it was this authority's.
         Without ``commit`` it is judged and nothing is folded."""

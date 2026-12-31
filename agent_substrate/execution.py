@@ -689,10 +689,11 @@ def remove_tree(base: Path) -> None:
     the run (AUD-363), so each is opened first.
 
     HOWEVER DEEP IT IS (AUD-370). ``shutil.rmtree`` calls itself for each
-    level, and what it raises past a thousand of them is no OSError: told to
-    ignore errors, it ended the run of a tool that had left such a tree, and
-    the supervisor with it. Each directory is moved up into ``base`` before
-    it is emptied, so that none is reached through more than two names."""
+    level in some releases of Python 3.12 (3.12.3 is one, 3.12.16 is not),
+    and what it raises past a thousand of them is no OSError: told to ignore
+    errors, it ended the run of a tool that had left such a tree, and the
+    supervisor with it. Each directory is moved up into ``base`` before it is
+    emptied, so that none is reached through more than two names."""
     up, moved = f".removed-{os.urandom(8).hex()}-", 0
     with contextlib.suppress(OSError):
         top = _entered(str(base))

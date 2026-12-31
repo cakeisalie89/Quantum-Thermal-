@@ -1,6 +1,6 @@
 {
   "title": "Replay re-admits scientific authority, in two readers that share no code for it",
-  "note": "The store's replay and snapshot restore re-decide each scientific_result admission under the policy the transition names, with origin bound to the governed tasks that captured the report and the bundle; the independent reader decides it again in its own code. SA mutates the store, the policy dispatch and the origin view; RX mutates the second reader; GR21-GR22 are reuse's admission and origin-now filters.",
+  "note": "The store's replay and snapshot restore re-decide each scientific_result admission under the policy the transition names, with origin bound to the governed tasks that captured the report and the bundle; the independent reader decides it again in its own code. SA mutates the store, the policy dispatch and the origin view; RX mutates the second reader; GR21-GR22 are reuse's admission and origin-now filters. AUD-379: RX30 and RX31 are of a document that the first reader does not take.",
   "suites": [
     "tests/test_scientific_authority_replay.py",
     "tests/test_agent_result_rules.py",
@@ -293,6 +293,20 @@
       "find": "            basis[\"verified_by\"] = judge\n",
       "replace": "            basis[\"verified_by\"] = actor\n",
       "rationale": "AUD-331. a promoted result is asked, for who verified it, about its promoter, who has nothing to do with the run"
+    },
+    {
+      "name": "RX30_what_is_no_number_in_json_is_read",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        return json.loads(raw, parse_constant=_sci_not_json)\n    except (ValueError, RecursionError):\n",
+      "replace": "        return json.loads(raw)\n    except (ValueError, RecursionError):\n",
+      "rationale": "AUD-379: a bundle that says NaN, which the first reader refuses, is read by the second"
+    },
+    {
+      "name": "RX31_a_document_nested_deep_ends_the_second_reader",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        return json.loads(raw, parse_constant=_sci_not_json)\n    except (ValueError, RecursionError):\n",
+      "replace": "        return json.loads(raw, parse_constant=_sci_not_json)\n    except ValueError:\n",
+      "rationale": "AUD-379: one bundle of brackets ends the second reader's replay in an error of Python's"
     }
   ]
 }

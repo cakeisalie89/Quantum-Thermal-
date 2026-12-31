@@ -497,9 +497,6 @@ UNGUARDED = {
     ("inference.py", "call"):
         "inside a provider's call, whose every exception is a reply "
         "(InferenceGateway._call)",
-    ("reconstruct.py", "_sci_fetch"):
-        "inside the second reader's fold, where a raise is a note against "
-        "the record (AUD-047)",
     ("research_loop.py", "script"):
         "a scripted stand-in for a model, reading the gateway's own prompt",
     ("_ns_init.py", "main"):

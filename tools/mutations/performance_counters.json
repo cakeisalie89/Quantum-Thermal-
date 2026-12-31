@@ -39,6 +39,13 @@
       "find": "        rel = f\"{dg[:_FANOUT]}/{dg[_FANOUT:]}\"\n",
       "replace": "        rel = next(p.relative_to(self.root).as_posix() for p in self.root.glob(f\"*/{dg[_FANOUT:]}\"))\n",
       "rationale": "a lookup that searches every bucket for the name instead of deriving the path"
+    },
+    {
+      "name": "PC6_each_run_reads_the_whole_log_for_the_withdrawn",
+      "path": "agent_substrate/governed_tasks.py",
+      "find": "        tasks = self._projection_at_head()\n\n        def by(state: TaskState) -> frozenset:\n",
+      "replace": "        tasks = self.projection()\n\n        def by(state: TaskState) -> frozenset:\n",
+      "rationale": "which runs were withdrawn is asked of the whole log once more, in every run (AUD-392)"
     }
   ]
 }

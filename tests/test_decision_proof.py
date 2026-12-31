@@ -35,6 +35,7 @@ from agent_substrate import research as R  # noqa: E402
 from agent_substrate import research_loop as L  # noqa: E402
 from agent_substrate.agents import AgentDirectory  # noqa: E402
 from agent_substrate.authority import Role, State  # noqa: E402
+from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.policy import PolicyStore  # noqa: E402
@@ -431,10 +432,10 @@ FORGED = (
 )
 
 
-#: What no reader refuses, and nothing cites: a context's record that states
-#: another manifest's digest, and a key bound to a task that is not there yet.
-STANDS_ALONE = {"a context built under another policy",
-                "a key bound to a task by somebody else",
+#: What no reader refuses, and nothing cites: a key bound to a task that is
+#: not there yet. (A context's record that states another manifest's digest
+#: was among these until the second reader named it: AUD-389.)
+STANDS_ALONE = {"a key bound to a task by somebody else",
                 "a key bound before its task was there"}
 
 
@@ -456,6 +457,22 @@ def test_a_proof_quotes_no_record_that_the_readers_refuse(decided, tmp_path,
             for line in (*out.anomalies, *getattr(out, "unauthorized", ()))]
     refused = any(line.startswith(f"seq {forged.seq}: ") for line in says)
     assert refused == (what not in STANDS_ALONE), says
+    assert _quoted(decided, log, at) == _quoted(decided, decided.w.log,
+                                                decision.seq)
+
+
+def test_a_proof_quotes_the_context_that_its_agent_was_asked_on(decided,
+                                                                tmp_path):
+    """And not one built before it, which no reader refuses: another task's,
+    under another policy."""
+    decision, where, (_who, action, _of, said) = _forgeries(decided)[
+        "a context built under another policy"]
+    manifest = {**said["manifest"], "task_id": "another"}
+    log, _built, at = _told_again(decided, tmp_path, decision, **{where: (
+        "somebody", action, "another", {
+            **said, "manifest": manifest,
+            "manifest_digest": digest(manifest)})})
+    assert reconstruct_subsystems(log).anomalies == []
     assert _quoted(decided, log, at) == _quoted(decided, decided.w.log,
                                                 decision.seq)
 

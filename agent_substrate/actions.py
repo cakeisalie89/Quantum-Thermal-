@@ -32,6 +32,7 @@ string somewhere.
 """
 from __future__ import annotations
 
+import functools
 from typing import FrozenSet
 
 #: action -> the module that owns and applies it.
@@ -160,6 +161,108 @@ def unknown_refusal(ev) -> str | None:
     return (f"seq {ev.seq}: unknown action {ev.action!r}; no module in this "
             "package writes it, so a reader that read past it would be "
             "missing whatever it recorded")
+
+
+#: Where a record says what it is about, which is the name its writer files
+#: it under; of two places, the second is that of a withdrawal. Not here: a
+#: kind that names nothing itself (a use of a secret, the answer to an egress
+#: request), a policy's decision, whose caller says what it is filed under, a
+#: message, which names whom it is for and its task and stands under either,
+#: and a receipt, a reservation, an egress request and an escalation's
+#: answer, which their own readers ask. The second reader has a table of its
+#: own (``reconstruct._FILED_UNDER``), and a test holds the two to be one.
+ABOUT: dict = {
+    "agent.claim": (("task_id",),),
+    "agent.escalation": (("escalation", "task_id"),),
+    "agent.register": (("identity", "instance_id"),),
+    "agent.retire": (("instance_id",),),
+    "capability.issue": (("task_id",),),
+    "capability.revoke": (("capability_id",),),
+    "capability.root": (("issuer",),),
+    "context.build": (("manifest", "task_id"),),
+    "file.read": (("request", "task_id"), ("request", "resource")),
+    "idempotency.bind": (("task_id",),),
+    "inference.budget": (("budget", "budget_id"), ("budget_id",)),
+    "inference.dispatch": (("request_id",),),
+    "inference.result": (("request_id",),),
+    "memory.invalidate": (("source",),),
+    "memory.status": (("memory_id",),),
+    "memory.write": (("entry", "memory_id"),),
+    "network.grant": (("grant", "task_id"), ("grant_id",)),
+    "network.service": (("service", "service_id"),),
+    "policy.publish": (("document", "policy_id"),),
+    "policy.withdraw": (("policy_id",),),
+    "record.create": (("record_id",),),
+    "record.depend": (("record_id",),),
+    "record.transition": (("record_id",),),
+    "research.freshness": (("freshness", "policy_id"),),
+    "research.hypothesis": (("hypothesis", "hypothesis_id"),),
+    "research.objective": (("objective", "objective_id"),),
+    "research.observation": (("observation", "observation_id"),),
+    "research.status": (("target_id",),),
+    "research.step": (("step", "objective_id"),),
+    "role.delegate": (("delegation_id",),),
+    "role.revoke": (("delegation_id",),),
+    "scheduler.enqueue": (("job", "job_id"),),
+    "scheduler.lease_renew": (("job_id",),),
+    "scheduler.priority": (("job_id",),),
+    "scheduler.transition": (("job_id",),),
+    "secret.grant": (("grant", "task_id"), ("grant_id",)),
+    "secret.provision": (("secret_id",),),
+    "task.compensation": (("task_id",),),
+    "task.compensation.authorize": (("task_id",),),
+    "task.create": (("task_id",),),
+    "task.evidence": (("task_id",),),
+    "task.execution": (("task_id",),),
+    "task.reexecution": (("task_id",),),
+    "task.separate_verification": (("task_id",),),
+    "task.transition": (("task_id",),),
+}
+
+
+def about(action: str, payload) -> str | None:
+    """What a record of ``action`` that says ``payload`` is about, and so the
+    name it is filed under; None where it names nothing."""
+    for path in ABOUT.get(action, ()):
+        named = payload
+        for key in path:
+            named = named.get(key) if isinstance(named, dict) else None
+        if isinstance(named, str) and named:
+            return named
+    return None
+
+
+def misfiled(ev, mine: str) -> str | None:
+    """Why the reducer of module ``mine`` refuses ``ev``, a record of its own
+    that is filed under another name than the one it is about, or None
+    (AUD-390). A reducer folds a record for what its payload names, and
+    whoever asks the log what became of a job or a grant asks by the name:
+    a withdrawal filed under another took effect, and was missing from the
+    answer. No writer here files one so."""
+    if owner(ev.action) != mine:
+        return None
+    named = about(ev.action, ev.payload)
+    if named is None or named == ev.target:
+        return None
+    return (f"seq {ev.seq}: a {ev.action} of {named!r:.80} is filed under "
+            f"{ev.target!r:.80}, where nobody who asks about the one would "
+            "find it")
+
+
+def asks_filing(mine: str, error):
+    """For the fold of module ``mine``: a record of its own that
+    :func:`misfiled` names is refused, as ``error``. Asked last, so that what
+    is wrong with the record itself is said first."""
+    def wrap(fold):
+        @functools.wraps(fold)
+        def run(self, ev, *args, **kwargs):
+            out = fold(self, ev, *args, **kwargs)
+            why = misfiled(ev, mine)
+            if why is not None:
+                raise error(why)
+            return out
+        return run
+    return wrap
 
 
 def classify(action: str, *, mine) -> str:

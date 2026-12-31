@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_substrate.actions import about  # noqa: E402
 from agent_substrate.evidence import EvidenceStore  # noqa: E402
 from agent_substrate.events import EventLog  # noqa: E402
 from agent_substrate.governed_tasks import GovernedTasks  # noqa: E402
@@ -122,8 +123,12 @@ def test_the_second_reader_agrees_across_several_runs(gov):
 
 # --- forged histories: the second reader must NOT agree --------------------
 
-def _forge(gov, action, payload, actor="mallory", target="x"):
-    gov.log.append(actor=actor, action=action, target=target, payload=payload)
+def _forge(gov, action, payload, actor="mallory", target=None):
+    # filed under what it is about, so that what is refused is what it says;
+    # the one task that anything is escalated for here is t1
+    its = "t1" if action == ACT_ESCALATION_ANSWER else about(action, payload)
+    gov.log.append(actor=actor, action=action, payload=payload,
+                   target=target or its or "x")
     return reconstruct_subsystems(gov.log)
 
 
@@ -311,7 +316,7 @@ def test_a_policy_version_out_of_turn_is_reported(gov, steps):
         doc = {**now, "version": now["version"] + step, "description": "x"}
         recon = _forge(gov, "policy.publish", {
             "document": doc, "policy_digest": digest(doc)},
-            actor=held.actor)
+            actor=held.actor, target=doc["policy_id"])
     last = now["version"] + (max(steps) if len(steps) > 1 else 0)
     assert [a.split(": ", 1)[1] for a in recon.anomalies] == [
         f"policy {now['policy_id']!r} publishes version "
@@ -865,7 +870,8 @@ def test_the_second_reader_follows_a_revocation_by_the_issuer(gov):
     cid = sorted(recon.capabilities)[0]
     issuer = recon.capabilities[cid]["issued_by"]
     after = _forge(gov, "capability.revoke",
-                   {"capability_id": cid, "reason": "rotated"}, actor=issuer)
+                   {"capability_id": cid, "reason": "rotated"}, actor=issuer,
+                   target=cid)
     assert after.anomalies == [], after.anomalies
     assert after.capabilities[cid]["revoked_seq"] is not None
 
@@ -899,7 +905,7 @@ def test_the_second_reader_follows_a_grant_revoked_by_its_granter(gov):
                    payload=_granted(gov, "g1"))
     recon = _forge(gov, "network.grant",
                    {"grant_id": "g1", "revoke": True, "reason": "rotated"},
-                   actor="control")
+                   actor="control", target="g1")
     assert recon.anomalies == [], recon.anomalies
     assert recon.net_grants["g1"]["revoked_seq"] is not None
 
@@ -931,7 +937,7 @@ def test_the_second_reader_follows_a_principal_standing_itself_down(gov):
                                          "roles": ["EXECUTOR"]}})
     recon = _forge(gov, "agent.retire",
                    {"instance_id": "bot", "reason": "shutting down"},
-                   actor="bot")
+                   actor="bot", target="bot")
     assert recon.anomalies == [], recon.anomalies
     assert recon.agents["bot"]["retired_seq"] is not None
 
@@ -1403,7 +1409,7 @@ def _compensation(**over):
          "compensating_tool": "stage10.remove_artifact",
          "contract_digest": _dg(b"what undoes it"),
          "authorized_by_escalation": "e1", "answered_by": "H",
-         "outcome": "COMPLETED"}
+         "outcome": "COMPLETED", "exit_status": 0}
     p.update(over)
     return p
 

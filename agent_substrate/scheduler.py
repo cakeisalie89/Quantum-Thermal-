@@ -585,6 +585,7 @@ class Scheduler:
                 self.apply(ev)
         self._reanchor(report)
 
+    @actions.asks_filing("scheduler", SchedulerError)
     def apply(self, ev) -> bool:
         """Fold one event in. True when it was a scheduler event."""
         p = ev.payload

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -196,8 +197,8 @@ def _message(**over):
 ])
 def test_a_message_its_writer_could_not_have_sent(directory, actor, rec,
                                                   why):
-    directory.append(actor=actor, action="agent.message", target="t1",
-                     payload={"message": rec})
+    directory.append(actor=actor, action="agent.message",
+                     target=rec["recipient_agent"], payload={"message": rec})
     found = rc.reconstruct_subsystems(directory).anomalies
     assert len(found) == 1 and why in found[0], found
 
@@ -208,8 +209,8 @@ def _forge_read(log, change):
     real = _last(log, "file.read")
     p = json.loads(json.dumps(real.payload))
     actor = change(p) or real.actor
-    log.append(actor=actor, action="file.read", target=real.target,
-               payload=p)
+    log.append(actor=actor, action="file.read",
+               target=p["request"]["task_id"], payload=p)
 
 
 def _other_actor(p):
@@ -369,6 +370,65 @@ def test_a_provisioning_record_its_writer_could_not_have_made(secrets,
     assert len(found) == 1 and why in found[0], found
 
 
+# ---- context.build (AUD-389) --------------------------------------------------
+
+@pytest.mark.parametrize("change, why", [
+    (lambda p: p["manifest"]["items"][0].update(content_digest="0" * 64),
+     "that is none: its manifest is no context's"),
+    (lambda p: p["manifest"].update(at_seq=0),
+     "that is none: its manifest is no context's"),
+    (lambda p: p.update(manifest_digest="0" * 64),
+     "that is none: its manifest is no context's"),
+    (lambda p: p.pop("manifest_digest"),
+     "that is none: its manifest is no context's"),
+    (lambda p: p.update(manifest="text"),
+     "that is none: its manifest is no context's"),
+    (lambda p: p.update(manifest=None, manifest_digest=None),
+     "that is none: its manifest is no context's"),
+    (lambda p: _again(p, purpose=7),
+     "that is none: its manifest is no context's"),
+    (lambda p: _again(p, task_id=["t"]),
+     "that is none: its manifest is no context's")],
+    ids=["another-item", "another-head", "another-digest", "no-digest",
+         "a-text", "nothing", "no-purpose", "no-task"])
+def test_a_context_its_writer_could_not_have_recorded(governed, change,
+                                                      why):
+    """What an agent was shown is on record by the digests of its parts, and
+    the manifest by its own. A manifest that said something else than its
+    digest was passed over by every reader: nothing cites it, and nobody said
+    that it is there."""
+    log = _copy(governed, "context-forged")
+    real = _last(log, "context.build")
+    before = rc.reconstruct_subsystems(log)
+    assert before.anomalies == [] and before.contexts[real.target]
+    p = json.loads(json.dumps(real.payload))
+    change(p)
+    log.append(actor=real.actor, action="context.build",
+               target=real.target, payload=p)
+    after = rc.reconstruct_subsystems(log)
+    (found,) = after.anomalies
+    assert why in found
+    assert after.contexts == before.contexts
+
+
+def _again(p, **over):
+    """Another manifest, under its own digest."""
+    from agent_substrate.canonical import digest
+    p["manifest"].update(over)
+    p["manifest_digest"] = digest(p["manifest"])
+
+
+def test_control_a_context_recorded_again_is_one_more(governed):
+    log = _copy(governed, "context-again")
+    real = _last(log, "context.build")
+    log.append(actor=real.actor, action="context.build", target=real.target,
+               payload=real.payload)
+    sub = rc.reconstruct_subsystems(log)
+    assert sub.anomalies == []
+    assert [c["digest"] for c in sub.contexts[real.target]] == [
+        real.payload["manifest_digest"]] * 2
+
+
 # ---- task.reexecution and task.separate_verification --------------------------
 
 def _forge_check(log, action, change, *, actor=None):
@@ -435,17 +495,36 @@ def test_a_reexecution_its_writer_could_not_have_recorded(governed, change,
 @pytest.mark.parametrize("change,why", [
     (lambda p: p.update(ok=True, findings=["seq 3: something"]),
      "ok=True with 1 finding"),
-    (lambda p: p.update(ok=False, findings=[]), "ok=False with 0 finding"),
     (lambda p: p.update(head_seq=0), "must cover the task's completion"),
-    (lambda p: p.update(head_seq=10 ** 6), "must cover the task's completion"),
+    (lambda p: p.update(head_seq=10 ** 6), "the next record at the earliest"),
+    (lambda p: p.update(head_seq=p["head_seq"] + 1),
+     "the next record at the earliest"),
+    (lambda p: p.update(ok=False, head_seq=10 ** 6),
+     "the next record at the earliest"),
+    (lambda p: p.update(ok=False, head_seq=-2),
+     "the next record at the earliest"),
+    (lambda p: p.update(ok=False, head_seq=None),
+     "the next record at the earliest"),
+    (lambda p: p.update(head_seq=float(p["head_seq"])),
+     "the next record at the earliest"),
     (lambda p: p.pop("ok"), "records no verdict"),
+    (lambda p: p.update(findings=None), "records no verdict"),
+    # AUD-387: it answers for what it replayed, and as a process that ended
+    (lambda p: p.update(events_replayed=0), "having replayed 0 of its events"),
+    (lambda p: p.update(events_replayed=p["head_seq"]), "of its events"),
+    (lambda p: p.update(events_replayed=p["head_seq"] + 2), "of its events"),
+    (lambda p: p.update(events_replayed=None), "having replayed None of"),
+    (lambda p: p.update(events_replayed=True), "having replayed True of"),
+    (lambda p: p.update(exit_status=1), "a process that exited 1"),
+    (lambda p: p.update(exit_status=None), "a process that exited None"),
+    (lambda p: p.update(exit_status=False), "a process that exited False"),
 ])
 def test_a_separate_verification_its_writer_could_not_have_recorded(
         governed, change, why):
     log, _, sep = _completed_task(governed, "sepv")
     p = json.loads(json.dumps(sep["payload"]))
     head = log.read_verified()[0].head_seq
-    p["head_seq"] = head
+    p.update(head_seq=head, events_replayed=head + 1)
     change(p)
     log.append(actor=sep["actor"], action="task.separate_verification",
                target=sep["target"], payload=p)
@@ -459,12 +538,71 @@ def test_control_a_check_recorded_at_the_right_moment(governed):
     log, real, sep = _completed_task(governed, "check-control")
     log.append(actor=real["actor"], action="task.reexecution",
                target=real["target"], payload=real["payload"])
-    p = dict(sep["payload"], head_seq=log.read_verified()[0].head_seq)
+    head = log.read_verified()[0].head_seq
+    p = dict(sep["payload"], head_seq=head, events_replayed=head + 1)
     log.append(actor=sep["actor"], action="task.separate_verification",
                target=sep["target"], payload=p)
     t = rc.reconstruct_tasks(log)
     assert t.anomalies == []
     assert len(t.tasks[real["target"]]["checks"]) == 2
+
+
+def _exits(status, answer) -> object:
+    from types import SimpleNamespace
+    return lambda *a, **k: SimpleNamespace(
+        returncode=status, stderr="", stdout=answer)
+
+
+def _ends(exc) -> object:
+    def run(*a, **k):
+        raise exc
+    return run
+
+
+#: What the independent verifier may come to, but for an answer that vouches
+#: for the log: each as its process ends, or does not.
+_CAME_TO_NOTHING = {
+    "did-not-finish": _ends(subprocess.TimeoutExpired("python", 300.0)),
+    "could-not-be-started": _ends(FileNotFoundError("python")),
+    "said-nothing": _exits(0, ""),
+    "crashed": _exits(139, '{"ok": false}'),
+    "crashed-saying-ok": _exits(139, '{"ok": true, "head_seq": 9}'),
+    "could-not-read-the-log": _exits(2, '{"ok": false, "reason": "no"}'),
+    "reached-for-what-it-checks": _exits(3, '{"ok": false}'),
+    "disagrees-with-itself": _exits(0, '{"ok": false, "head_seq": 3}'),
+    "read-too-little": _exits(0, '{"ok": true, "head_seq": 0}'),
+    "found-something": _exits(1, '{"ok": false, "findings": ["seq 1: x"], '
+                                 '"head_seq": 5}'),
+    "findings-that-are-none": _exits(1, '{"ok": false, "findings": 3}')}
+
+
+@pytest.mark.parametrize("ended", list(_CAME_TO_NOTHING))
+def test_a_check_that_came_to_nothing_is_no_anomaly(governed, monkeypatch,
+                                                    ended):
+    """AUD-388. The runner records what became of the check, and refuses the
+    run. A verifier that had not finished has found nothing, and its record
+    was called one that no runner had written: from then on the independent
+    verification of every run in that history found one anomaly, and refused
+    it. The history itself was as its writer had left it."""
+    from agent_substrate import separate_verify as V
+    log, _, sep = _completed_task(governed, f"nothing-{ended}")
+    with monkeypatch.context() as m:
+        m.setattr(V.subprocess, "run", _CAME_TO_NOTHING[ended])
+        said = V.verify_in_separate_process(log.path)
+    assert not said.ok
+    log.append(actor=sep["actor"], action="task.separate_verification",
+               target=sep["target"], payload={
+                   "task_id": sep["target"], **said.to_record()})
+    second = rc.reconstruct_tasks(log)
+    assert second.anomalies == [] and second.unauthorized == []
+    assert second.tasks[sep["target"]]["state"] == "COMPLETED"
+    # and it bears no verdict out
+    log.append(actor=sep["actor"], action="task.transition",
+               target=sep["target"], payload={
+                   "task_id": sep["target"], "src": "COMPLETED",
+                   "dst": "VERIFIED", "role": "VERIFIER", "note": "?"})
+    (found,) = rc.reconstruct_tasks(log).anomalies
+    assert "task.separate_verification" in found
 
 
 # ---- what a completion and a verdict stand on (AUD-371) -----------------------
@@ -486,7 +624,8 @@ def _told_again(governed, name, change):
         p = json.loads(json.dumps(e.payload))
         if e.action == "task.create" and task is None:
             task = p["task_id"]
-        told = [(e.actor, e.action, p)] if p.get("task_id") != task \
+        of = (p["request"] if e.action == "file.read" else p).get("task_id")
+        told = [(e.actor, e.action, p)] if of != task \
             else change(e, p) or [("somebody", "agent.message", {})]
         for actor, action, q in told:
             if action == "task.execution":
@@ -572,12 +711,15 @@ def _output(p) -> str:
     return sorted(p["artifacts"])[0]
 
 
-@pytest.mark.parametrize("change", [
-    lambda p: p["artifacts"].pop(_output(p)),
-    lambda p: p["artifacts"].update({_output(p): DIGEST}),
+@pytest.mark.parametrize("change, then", [
+    (lambda p: p["artifacts"].pop(_output(p)),
+     "nothing that its run left was captured"),
+    (lambda p: p["artifacts"].update({_output(p): DIGEST}),
+     "no read of theirs found what was captured at"),
 ], ids=["not-at-all", "as-something-else"])
-def test_what_a_completed_run_left_was_captured(governed, change):
-    """The runner fails a run whose outputs it does not hold as they were."""
+def test_what_a_completed_run_left_was_captured(governed, change, then):
+    """The runner fails a run whose outputs it does not hold as they were,
+    and nobody verifies it."""
     where = []
 
     def lose(e, p):
@@ -587,8 +729,122 @@ def test_what_a_completed_run_left_was_captured(governed, change):
         return [(e.actor, e.action, p)]
     log, task = _told_again(governed, "uncaptured", lose)
     t = rc.reconstruct_tasks(log)
-    (said,) = t.anomalies
+    said, of_the_verdict = t.anomalies
     assert "not captured as it was" in said and str(where) in said
+    assert then in of_the_verdict
+    assert t.tasks[task]["state"] == "VERIFIED"
+
+
+# ---- what a verdict's giver read (AUD-380) -----------------------------------
+
+READ, VERIFIER = "file.read", "stage10-verifier"
+
+
+def _reads(told):
+    """A change of the reads of one output of the task: ``told``, given the
+    reader and what the record says, hands back those that stand there."""
+    def change(e, p):
+        if e.action != READ or p["request"]["resource"] != change.at:
+            if e.action == "task.evidence":
+                change.at = _output(p)
+            return [(e.actor, e.action, p)]
+        return [(who, READ, q) for who, q in told(e.actor, p)]
+    return change
+
+
+def _said(p, part=None, **over):
+    """The record ``p`` where it says ``over``, or its ``part`` does."""
+    return {**p, **({part: {**p[part], **over}} if part else over)}
+
+
+@pytest.mark.parametrize("told", [
+    lambda who, p: [],
+    lambda who, p: [(OTHER, p)],
+    lambda who, p: [(who, _said(p, "result", digest=DIGEST))],
+    lambda who, p: [(who, p), (who, _said(p, "result", digest=DIGEST))],
+    lambda who, p: [(who, _said(p, "request", resource="elsewhere"))],
+    lambda who, p: [(who, _said(p, "request", root_id="evidence"))],
+    lambda who, p: [(who, _said(p, allowed=False))],
+    lambda who, p: [(who, _said(p, result=None))],
+    lambda who, p: [(who, _said(p, "result", digest=None))],
+], ids=["never-made", "by-another", "that-found-something-else",
+        "that-found-something-else-at-last", "of-another-file",
+        "in-another-place", "that-was-refused", "that-says-nothing",
+        "that-names-nothing"])
+def test_a_verdict_stands_on_what_its_maker_read(governed, told):
+    """Whoever gives a verdict reads each file that the run left and gives it
+    only where that is what was captured. A verdict whose maker had read
+    nothing, or something else, stood, and no reader said a word of it."""
+    change = _reads(told)
+    log, task = _told_again(governed, "read", change)
+    t = rc.reconstruct_tasks(log)
+    (said,) = t.anomalies
+    assert f"is VERIFIED by {VERIFIER!r}, and no read of theirs found" in said
+    assert str([change.at]) in said
+    assert t.tasks[task]["state"] == "VERIFIED" and t.unauthorized == []
+
+
+@pytest.mark.parametrize("told", [
+    lambda who, p: [(who, _said(p, "result", digest=DIGEST)), (who, p)],
+    lambda who, p: [(OTHER, _said(p, "result", digest=DIGEST)), (who, p)],
+    lambda who, p: [(who, p), (OTHER, _said(p, "result", digest=DIGEST))],
+    lambda who, p: [(who, p), (who, _said(p, "request", root_id="evidence"))],
+    lambda who, p: [(who, _said(p, "request", purpose="another"))],
+], ids=["read-again", "after-another-s", "before-another-s",
+        "and-one-elsewhere", "for-another-reason"])
+def test_control_a_verdict_that_its_maker_s_reads_bear_out(governed, told):
+    log, task = _told_again(governed, "read-control", _reads(told))
+    t = rc.reconstruct_tasks(log)
+    assert t.anomalies == [] and t.tasks[task]["state"] == "VERIFIED"
+
+
+@pytest.mark.parametrize("of", [["a-list"], "a-task-nobody-created"])
+def test_a_read_for_what_is_no_task_is_the_other_reader_s_to_name(governed,
+                                                                  of):
+    """The reader of the tasks asks of each read which one it is for."""
+    log = _copy(governed, f"read-for-{type(of).__name__}")
+    real = _last(log, "file.read")
+    p = json.loads(json.dumps(real.payload))
+    p["request"]["task_id"] = of
+    log.append(actor=real.actor, action="file.read", target=real.target,
+               payload=p)
+    assert rc.reconstruct_tasks(log).anomalies == []
+    assert rc.reconstruct_subsystems(log).anomalies
+
+
+def test_a_read_before_the_work_was_done_bears_out_no_verdict(governed):
+    """What was read is what the run left, once it had left it."""
+    kept = []
+
+    def early(e, p):
+        if e.action == "task.evidence":
+            early.at = _output(p)
+        if e.action == READ:
+            return []
+        done = e.action == "task.transition" and p["dst"] == "COMPLETED"
+        return [*(kept if done else ()), (e.actor, e.action, p)]
+    for e in EventLog(governed / "log.jsonl").read():
+        if e.action == READ and (not kept or kept[0][2]["request"]["task_id"]
+                                 == e.payload["request"]["task_id"]):
+            kept.append((e.actor, READ, json.loads(json.dumps(e.payload))))
+    log, _task = _told_again(governed, "read-early", early)
+    (said,) = rc.reconstruct_tasks(log).anomalies
+    assert "no read of theirs found" in said and early.at in said
+
+
+def test_a_run_that_left_nothing_is_not_verified(governed):
+    """There is nothing in it to verify, and the runner refuses one."""
+    def nothing(e, p):
+        if e.action == "task.execution":
+            p["output_digests"], p["output_paths"] = {}, {}
+            # one that promises less is not run again, with nothing to compare
+            p["determinism"] = "NONDETERMINISTIC"
+        return [] if e.action in ("task.evidence", READ, AGAIN) else [
+            (e.actor, e.action, p)]
+    log, task = _told_again(governed, "left-nothing", nothing)
+    t = rc.reconstruct_tasks(log)
+    (said,) = t.anomalies
+    assert "and nothing that its run left was captured" in said
     assert t.tasks[task]["state"] == "VERIFIED"
 
 

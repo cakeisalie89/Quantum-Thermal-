@@ -1698,7 +1698,7 @@ def test_the_second_reader_names_each_record_that_a_ledger_refuses(answered,
     values no bundle holds."""
     import dataclasses
     from tools import adversarial_eval as E
-    from agent_substrate import reconstruct as rc
+    from agent_substrate import actions, reconstruct as rc
     from agent_substrate.agents import AgentDirectory
     from agent_substrate.capability import CapabilityLedger
     from agent_substrate.idempotency import IdempotencyLedger
@@ -1731,7 +1731,9 @@ def test_the_second_reader_names_each_record_that_a_ledger_refuses(answered,
             if (i + n) % 4 != lane:
                 continue
             log = _Told(w.log, [
-                *events[:i], dataclasses.replace(e, payload=says),
+                *events[:i], dataclasses.replace(
+                    e, payload=says,
+                    target=actions.about(e.action, says) or e.target),
                 *events[i + 1:]])
             if second(log):
                 named += 1

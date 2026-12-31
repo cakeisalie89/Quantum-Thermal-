@@ -717,6 +717,7 @@ class PolicyStore:
         self.apply(ev)
         return ev
 
+    @actions.asks_filing("policy", PolicyError)
     def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event in. Returns True when it was a policy event.
 

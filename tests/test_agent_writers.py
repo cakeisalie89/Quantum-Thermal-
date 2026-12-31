@@ -2816,7 +2816,7 @@ class _Roles(_Search):
             if form == "by another than the holder":
                 actor = "mallory"
             ev = log.append(actor=actor, action=RL.ACT_DELEGATE,
-                            target="dx", payload=body)
+                            target=body["delegation_id"], payload=body)
         with pytest.raises(RL.RoleError):
             self.load(path)
         with pytest.raises(RL.RoleError):

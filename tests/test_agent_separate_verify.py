@@ -410,7 +410,8 @@ def _answers(monkeypatch, stdout: str, returncode: int = 0) -> None:
 
 
 @pytest.mark.parametrize("answer, why", [
-    ('{"ok": "no", "head_seq": 2}', "while reporting ok='no'"),
+    ('{"ok": "no", "head_seq": 2, "events_replayed": 3}',
+     "while reporting ok='no'"),
     ("null", "an unparseable verdict is not a verdict"),
     ('["ok"]', "an unparseable verdict is not a verdict"),
     ('{"ok": true, "head_seq": "2"}', "read the log through seq -1"),
@@ -418,14 +419,29 @@ def _answers(monkeypatch, stdout: str, returncode: int = 0) -> None:
     ('{"ok": true, "head_seq": 1}', "read the log through seq 1, and was "
                                     "asked about it through seq 2"),
     ('{"ok": true}', "it has confirmed nothing of what it did not read"),
+    # AUD-387: as far as it was asked, and nothing done
+    ('{"ok": true, "head_seq": 2}', "that it replayed 0 of its 3 events"),
+    ('{"ok": true, "head_seq": 2, "events_replayed": 2}',
+     "that it replayed 2 of its 3 events; it has confirmed nothing of the "
+     "others"),
+    ('{"ok": true, "head_seq": 2, "events_replayed": true}',
+     "that it replayed 0 of its 3 events"),
 ])
 def test_an_answer_that_is_no_verdict_is_refused_and_does_not_raise(
         log, monkeypatch, answer, why):
     """AUD-279. A child that answers in another shape, or that read less than
-    the log held when it was asked, has confirmed nothing."""
+    the log held when it was asked, has confirmed nothing. Nor has one that
+    says it replayed less than that (AUD-387)."""
     _answers(monkeypatch, answer)
     v = verify_in_separate_process(log.path, root=ROOT)
     assert not v.ok and why in v.reason, v.reason
+
+
+def test_a_child_that_crashed_is_told_by_its_status(log, monkeypatch):
+    """Whatever it had answered before."""
+    _answers(monkeypatch, '{"ok": true, "head_seq": 2}', 9)
+    v = verify_in_separate_process(log.path, root=ROOT)
+    assert not v.ok and "exited 9" in v.reason, v.reason
 
 
 def test_an_answer_about_every_record_there_was_is_taken(log, monkeypatch):
@@ -544,6 +560,32 @@ def test_a_governed_run_records_the_independent_verdict(gov):
     assert len(recs) == 1, "the governed run did not consult another process"
     assert recs[0]["ok"] and recs[0]["exit_status"] == 0
     assert recs[0]["events_replayed"] > 0
+
+
+def test_a_verifier_that_did_not_finish_refuses_that_run_and_no_other(
+        gov, monkeypatch):
+    """AUD-388, the reproducer. One verification timed out, on a machine that
+    was busy. The run was refused, as it must be, and so was every run after
+    it, each by its own verification, which found an anomaly in the record of
+    the one that had not finished."""
+    import agent_substrate.separate_verify as V
+    real = subprocess.run
+
+    def hangs(argv, *a, **kw):
+        if str(VERIFIER) in map(str, argv):
+            raise subprocess.TimeoutExpired(argv, kw.get("timeout"))
+        return real(argv, *a, **kw)
+
+    with monkeypatch.context() as m:
+        m.setattr(V.subprocess, "run", hangs)
+        refused = gov.run(tool_id="stage10.emit_artifact",
+                          inputs=_inputs(gov))
+    assert refused.state is TaskState.REJECTED
+    assert "did not finish within" in refused.reason
+    after = gov.run(tool_id="stage10.emit_artifact",
+                    inputs={**_inputs(gov), "name": "after.json"})
+    assert after.state is TaskState.VERIFIED, after.reason
+    assert verify_in_separate_process(gov.log.path, root=ROOT).ok
 
 
 def test_a_run_is_REJECTED_when_the_independent_process_refuses(

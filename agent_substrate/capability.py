@@ -637,6 +637,7 @@ class CapabilityLedger(DecidedWriter):
         self._set_fold_anchor(report)
         return self
 
+    @actions.asks_filing("capability", CapabilityError)
     def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event in. True when it was a capability event. Without
         ``commit`` it is judged and nothing is folded."""

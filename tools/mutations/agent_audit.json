@@ -1,6 +1,6 @@
 {
   "title": "Audit queries and provenance-gap detection",
-  "note": "The interesting mutations are A2, A3 and A7: they do not break a chain, they make an INCOMPLETE chain read as complete. A hole in provenance is indistinguishable from a fabrication nobody noticed, so an auditor that cannot see holes is worse than none -- it produces confident reassurance.  A13 and A20 are the pair that matters most: A13 hides canonical authority resting on a withdrawn input, and A20 is the real defect that made that state unfixable -- the cascade cited a digest it never stored, so it could not run at all in the only configuration where citations are checked. AUD-371: A71 to A84 take away, one at a time, what _verdict_gaps asks of the checks that a VERIFIED verdict stands on.",
+  "note": "The interesting mutations are A2, A3 and A7: they do not break a chain, they make an INCOMPLETE chain read as complete. A hole in provenance is indistinguishable from a fabrication nobody noticed, so an auditor that cannot see holes is worse than none -- it produces confident reassurance.  A13 and A20 are the pair that matters most: A13 hides canonical authority resting on a withdrawn input, and A20 is the real defect that made that state unfixable -- the cascade cited a digest it never stored, so it could not run at all in the only configuration where citations are checked. AUD-371: A71 to A84 take away, one at a time, what _verdict_gaps asks of the checks that a VERIFIED verdict stands on. AUD-380: A85 to A89 are of the reads that a VERIFIED verdict stands on.",
   "suites": [
     "tests/test_agent_audit.py",
     "tests/test_agent_hostile_campaign.py",
@@ -740,8 +740,8 @@
     {
       "name": "A72_a_check_made_before_the_work_counts",
       "path": "agent_substrate/audit.py",
-      "find": "            elif s.detail.get(\"dst\") == \"COMPLETED\":\n                checks = {}\n",
-      "replace": "            elif s.detail.get(\"dst\") == \"COMPLETED\":\n                checks = checks\n",
+      "find": "                checks, read = {}, {}\n",
+      "replace": "                read = {}\n",
       "rationale": "AUD-371: a check that came before there was a result explains the verdict on it"
     },
     {
@@ -827,6 +827,41 @@
       "find": "                        for g in steps if g.seq < again.seq):\n",
       "replace": "                        for g in steps):\n",
       "rationale": "AUD-371: a grant given once the tool had run again is taken for the one it ran under"
+    },
+    {
+      "name": "A85_the_auditor_asks_nothing_of_the_reads",
+      "path": "agent_substrate/audit.py",
+      "find": "                elif apart:\n",
+      "replace": "                elif False:\n",
+      "rationale": "AUD-380: a verdict on files that its verifier never read, or read as others, is explained as complete"
+    },
+    {
+      "name": "A86_the_auditor_counts_a_read_made_before_the_work_was_done",
+      "path": "agent_substrate/audit.py",
+      "find": "                checks, read = {}, {}\n",
+      "replace": "                checks = {}\n",
+      "rationale": "AUD-380: a read from before the task had completed stands for one of what it left"
+    },
+    {
+      "name": "A87_a_verdict_on_nothing_captured_is_explained",
+      "path": "agent_substrate/audit.py",
+      "find": "                if not held:\n                    found.append(\n",
+      "replace": "                if False:\n                    found.append(\n",
+      "rationale": "AUD-380: a task that left nothing on record is VERIFIED, and its explanation is complete"
+    },
+    {
+      "name": "A88_what_an_earlier_attempt_left_is_asked_of_the_verdict",
+      "path": "agent_substrate/audit.py",
+      "find": "                held = {}\n",
+      "replace": "                held = held\n",
+      "rationale": "AUD-380: a retried task is said to lack reads of what its first attempt had left"
+    },
+    {
+      "name": "A89_a_read_by_anybody_will_do_for_the_auditor",
+      "path": "agent_substrate/audit.py",
+      "find": "                apart = _unlike(held, read.get(s.actor, {}))\n",
+      "replace": "                apart = _unlike(held, {a: d for r in read.values() for a, d in r.items()})\n",
+      "rationale": "AUD-380: what the worker read of its own work stands for the verifier's reading"
     }
   ]
 }

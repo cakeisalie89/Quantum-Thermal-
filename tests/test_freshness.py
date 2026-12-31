@@ -607,8 +607,10 @@ def test_a_policy_no_writer_records_is_refused_by_both(w, change):
             "params": {"seconds": 60}, "rationale": " how fast it ages "}
 
     def recorded(freshness):
-        w.log.append(actor="owner", action=R.ACT_FRESHNESS, target="p/1@a",
-                     payload={"freshness": freshness})
+        mine = isinstance(freshness, dict) and freshness["policy_id"]
+        w.log.append(actor="owner", action=R.ACT_FRESHNESS,
+                     target=mine if mine and isinstance(mine, str)
+                     else "p/1@a", payload={"freshness": freshness})
     recorded({**body, **change} if isinstance(change, dict) else change)
     with pytest.raises(R.ResearchError):
         w.reload()

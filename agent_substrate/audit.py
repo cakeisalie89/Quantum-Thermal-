@@ -47,8 +47,9 @@ WHICH TASK, OR RECORD, A RECORD IS ABOUT
 
 A record is filed under a target, and its payload names the task or the
 authority record that it is about. The writers give both the same name. The
-ledgers go by the payload, so an explanation does too, and one that was filed
-under another name is a gap in the explanation of both.
+ledgers go by the payload, and refuse a history in which the two differ. An
+explanation is of whatever the log holds: it goes by the payload too, and a
+record that was filed under another name is a gap in the explanation of both.
 
 POLICY DECISIONS ARE A QUERY, NOT A CHAIN
 
@@ -78,8 +79,8 @@ from .authority import (CANONICAL, INITIAL, State, find_edge,
                         not_its_own)
 from .canonical import CanonicalizationError, digest, is_digest
 from .events import VerifyReport
-from .reconstruct import (SubsystemReconstruction, _at, _spoken_of,
-                          reconstruct_subsystems)
+from .reconstruct import (SubsystemReconstruction, _at, _found_at,
+                          _spoken_of, _unlike, reconstruct_subsystems)
 
 #: Patterns that must never leave this module intact. Deliberately coarse: a
 #: false positive costs a redacted string in a report, a false negative costs a
@@ -416,11 +417,12 @@ class AuditIndex:
 
     def _about(self, ev) -> str:
         """The task or the authority record that ``ev`` is about: the one
-        that the ledgers fold it for, which its payload names.
+        that its payload names.
 
         A move of one task that was filed under another was missing from the
         explanation of the first, which called itself complete, and was a
-        step of the second (AUD-286)."""
+        step of the second (AUD-286). The ledgers refuse a history that holds
+        one (AUD-390), and an explanation is of whatever the log holds."""
         key = self._named_by(ev)
         return (key and self._says(ev).get(key)) or ev.target
 
@@ -823,7 +825,8 @@ class AuditIndex:
     def _verdict_gaps(self, task_id: str, steps: Sequence[Step]) -> tuple:
         """What a VERIFIED verdict stands on that is not there: a check in a
         process of its own and, of a tool that promises the same bytes, a
-        second run of it (AUD-371).
+        second run of it (AUD-371); and a read of each file that the run
+        left, which found it as it was captured (AUD-380).
 
         Whoever gives the verdict makes both, once the task has completed,
         and under a grant of their own. The gate asks for neither, so a
@@ -831,17 +834,34 @@ class AuditIndex:
         its explanation was complete."""
         found: list = []
         exact, checks = False, {}
+        held: dict = {}
+        read: dict = {}
         for s in steps:
             if s.action == "task.execution":
                 exact = s.detail.get("determinism") == "BYTE_IDENTICAL"
+            elif s.action == "task.evidence":
+                held.update(s.detail.get("artifacts") or {})
+            elif s.action == "file.read":
+                read.setdefault(s.actor, {}).update(_found_at(s.detail))
             elif s.action in ("task.separate_verification",
                               "task.reexecution"):
                 checks[s.actor, s.action] = s
             elif s.action != "task.transition":
                 continue
+            elif s.detail.get("dst") == "EXECUTING":
+                held = {}
             elif s.detail.get("dst") == "COMPLETED":
-                checks = {}
+                checks, read = {}, {}
             elif s.detail.get("dst") == "VERIFIED":
+                apart = _unlike(held, read.get(s.actor, {}))
+                if not held:
+                    found.append(
+                        f"seq {s.seq}: VERIFIED by {s.actor!r}, and nothing "
+                        f"that the run of {task_id} left was captured")
+                elif apart:
+                    found.append(
+                        f"seq {s.seq}: VERIFIED by {s.actor!r}, and no read "
+                        f"of theirs found what was captured at {apart}")
                 own = checks.get((s.actor, "task.separate_verification"))
                 if own is None or own.detail.get("ok") is not True:
                     said = ("is recorded" if own is None else

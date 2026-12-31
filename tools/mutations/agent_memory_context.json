@@ -1,6 +1,6 @@
 {
   "title": "Memory and context: influence without authority, and a view that is not state",
-  "note": "Both modules exist to keep one thing from becoming another. Memory must never become evidence; a context must never become the record. The mutations that matter are the ones that erase the distinction quietly -- Y5, where an invalidated source stops making what was derived from it stale, and X3, where mandatory material is dropped to make a prompt fit, so a decision is made without the policy that governed it and nothing says so.",
+  "note": "Both modules exist to keep one thing from becoming another. Memory must never become evidence; a context must never become the record. The mutations that matter are the ones that erase the distinction quietly -- Y5, where an invalidated source stops making what was derived from it stale, and X3, where mandatory material is dropped to make a prompt fit, so a decision is made without the policy that governed it and nothing says so. AUD-382: MC33 to MC37 are of an invalidation that withdraws, where it is read, what rests on its source.",
   "suites": [
     "tests/test_agent_memory.py",
     "tests/test_agent_context.py"
@@ -37,15 +37,15 @@
     {
       "name": "Y5_invalidation_does_not_reach_derived_entries",
       "path": "agent_substrate/memory.py",
-      "find": "        frontier = list(self.derived_from(source))",
-      "replace": "        frontier = []",
+      "find": "        frontier = [source]\n",
+      "replace": "        frontier = []\n",
       "rationale": "a conclusion outlives the measurement it was drawn from, and nothing says so"
     },
     {
       "name": "Y6_invalidation_does_not_reach_summaries",
       "path": "agent_substrate/memory.py",
-      "find": "            frontier.extend(\n                e.memory_id for e in self._entries.values()\n                if mid in e.summarizes or mid in e.derived_from)",
-      "replace": "            frontier.extend([])",
+      "find": "                frontier.append(mid)\n",
+      "replace": "                frontier.extend([])\n",
       "rationale": "compressing something that stopped being true leaves the compression current"
     },
     {
@@ -457,8 +457,8 @@
     {
       "name": "Y22_confident_memory_survives_invalidation",
       "path": "agent_substrate/memory.py",
-      "find": "            if entry.status not in NOT_CURRENT:",
-      "replace": "            if entry.status not in NOT_CURRENT and \"certain\" not in entry.confidence:",
+      "find": "                if entry.is_current:\n                    self._put(replace(entry, status=MemoryStatus.STALE,\n",
+      "replace": "                if entry.is_current and \"certain\" not in entry.confidence:\n                    self._put(replace(entry, status=MemoryStatus.STALE,\n",
       "rationale": "a memory its author was sure of stays current after its source is withdrawn, so confidence overrides the system's own invalidation"
     },
     {
@@ -513,8 +513,8 @@
     {
       "name": "Y30_a_cascade_record_is_not_its_own_premise",
       "path": "agent_substrate/memory.py",
-      "find": "                if ref in self._invalidated or ref == also:\n",
-      "replace": "                if ref in self._invalidated:\n",
+      "find": "                             self._invalidated | {also})\n",
+      "replace": "                             self._invalidated)\n",
       "rationale": "compatibility: a history written before AUD-044, whose first STALE record carries the invalidation, no longer loads"
     },
     {
@@ -534,15 +534,15 @@
     {
       "name": "Y33_an_invalidation_is_not_recorded",
       "path": "agent_substrate/memory.py",
-      "find": "        try:\n            self._append_decided(decide)\n        except _AlreadyInvalidated:\n            pass\n        frontier = list(self.derived_from(source))\n",
-      "replace": "        self._invalidated.add(source)\n        frontier = list(self.derived_from(source))\n",
+      "find": "            seq = self._append_decided(decide).seq\n        except _AlreadyInvalidated:\n",
+      "replace": "            self._withdraw(source, seq := 10 ** 9, reason)\n            self._invalidated.add(source)\n        except _AlreadyInvalidated:\n",
       "rationale": "AUD-044: an invalidation reaches this process's set and no other reader's"
     },
     {
       "name": "Y34_replay_forgets_a_recorded_invalidation",
       "path": "agent_substrate/memory.py",
-      "find": "            self._invalidated.add(src)\n        else:\n            if actions.owner(ev.action) is None:\n",
-      "replace": "            pass\n        else:\n            if actions.owner(ev.action) is None:\n",
+      "find": "            self._invalidated.add(src)\n            self._withdraw(src, ev.seq,\n",
+      "replace": "            self._withdraw(src, ev.seq,\n",
       "rationale": "AUD-044: after a reload an entry citing an invalidated source is born ACTIVE"
     },
     {
@@ -660,8 +660,8 @@
     {
       "name": "MQ1_the_cascade_stops_at_an_entry_no_longer_current",
       "path": "agent_substrate/memory.py",
-      "find": "            if entry is None:\n                continue\n            # AUD-089. An entry no longer current",
-      "replace": "            if entry is None or entry.status in NOT_CURRENT:\n                continue\n            # AUD-089. An entry no longer current",
+      "find": "                frontier.append(mid)\n                entry = self._entries[mid]\n",
+      "replace": "                entry = self._entries[mid]\n                frontier.extend([mid] if entry.is_current else [])\n",
       "rationale": "AUD-089: invalidating a source stops at a retracted or superseded note, so a summary of it on that source stays current"
     },
     {
@@ -681,8 +681,8 @@
     {
       "name": "MQ7_a_stale_birth_moves_nothing_that_named_it",
       "path": "agent_substrate/memory.py",
-      "find": "        if born.status is MemoryStatus.STALE:\n",
-      "replace": "        if False:\n",
+      "find": "                self._withdraw(\n                    entry.memory_id, ev.seq,\n",
+      "replace": "                self._withdraw(\n                    \"\", ev.seq,\n",
       "rationale": "AUD-089: an entry that named another before it was written stays current when that one is born stale on an invalidated source"
     },
     {
@@ -754,6 +754,41 @@
       "find": "    manifest_from_record(manifest.to_record())\n    return log.append(",
       "replace": "    return log.append(",
       "rationale": "AUD-292. a context that its own reader refuses is written, and ends every read of the log"
+    },
+    {
+      "name": "MC33_an_invalidation_withdraws_nothing",
+      "path": "agent_substrate/memory.py",
+      "find": "            self._invalidated.add(src)\n            self._withdraw(src, ev.seq,\n                           f\"derived from {src[:12]}, which was invalidated: \"\n                           f\"{reason}\")\n",
+      "replace": "            self._invalidated.add(src)\n",
+      "rationale": "AUD-382: what rests on an invalidated source is current in every reader but for whoever writes a record of each"
+    },
+    {
+      "name": "MC34_one_carried_by_a_status_record_withdraws_nothing",
+      "path": "agent_substrate/memory.py",
+      "find": "                self._invalidated.add(src)\n                self._withdraw(src, ev.seq, p.get(\"reason\", \"\"))\n",
+      "replace": "                self._invalidated.add(src)\n",
+      "rationale": "AUD-382: an older history whose invalidation travelled on one entry's record leaves the others current"
+    },
+    {
+      "name": "MC35_the_second_reader_withdraws_nothing",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "    out.memory_invalidated.add(src)\n    _memory_withdrawn(out)\n\n\n#: Where a memory",
+      "replace": "    out.memory_invalidated.add(src)\n\n\n#: Where a memory",
+      "rationale": "AUD-382: the second reader holds an entry current that rests on an invalidated source"
+    },
+    {
+      "name": "MC36_the_second_reader_withdraws_what_its_author_retracted",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "        if cur[\"status\"] == \"ACTIVE\" and \\\n                _memory_rests_on_invalidated(out, cur):\n",
+      "replace": "        if cur[\"status\"] != \"STALE\" and \\\n                _memory_rests_on_invalidated(out, cur):\n",
+      "rationale": "AUD-382: an entry its author withdrew is STALE to the second reader, and RETRACTED to the store"
+    },
+    {
+      "name": "MC37_what_was_withdrawn_is_counted_as_live",
+      "path": "agent_substrate/reconstruct.py",
+      "find": "            cur[\"status\"] = \"STALE\"\n            out.memory_live -= cur[\"bytes\"]\n\n\ndef _sub_memory_invalidate",
+      "replace": "            cur[\"status\"] = \"STALE\"\n\n\ndef _sub_memory_invalidate",
+      "rationale": "AUD-382: the second reader refuses an entry for the room that a withdrawn one takes no longer"
     }
   ]
 }

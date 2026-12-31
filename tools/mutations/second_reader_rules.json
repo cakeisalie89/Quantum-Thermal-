@@ -50,8 +50,8 @@
   {
    "name": "SR7_a_duplicate_is_answered_with_anyones_record",
    "path": "agent_substrate/governed_tasks.py",
-   "find": "            elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \\\n                    state == TaskState.EXECUTING.value:\n",
-   "replace": "            elif ev.action == ACT_EVIDENCE:\n",
+   "find": "                elif ev.action == ACT_EVIDENCE and ev.actor == CAPTURER and \\\n                        ev.target in tasks and \\\n                        tasks[ev.target].state is TaskState.EXECUTING:\n",
+   "replace": "                elif ev.action == ACT_EVIDENCE:\n",
    "rationale": "a duplicate submission is answered with the artefacts of the last record naming the task, whoever wrote it"
   },
   {

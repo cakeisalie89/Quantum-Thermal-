@@ -130,10 +130,11 @@ class World:
 
     def hypothesis(self):
         from agent_substrate import proposals as PR
+        said = {"hypothesis_id": "h1", "depends_on": [],
+                "statement": "T_at_half stays below 400 K",
+                "prediction": dict(PRED)}
         resp = {"kind": "HYPOTHESIS", "provider": None, "model": None,
-                "rationale": "proposal 1",
-                "request": {"hypothesis_id": "h-any", "statement": "below",
-                            "prediction": dict(PRED), "depends_on": []}}
+                "rationale": "proposal 1", "request": said}
         ctx = PR.assemble_context("q", retrieve=lambda q, k: {"hits": []})
         env = PR.ProposalEnvelope.parse(PR.envelope(
             resp, context=ctx, agent_id="agent-a",
@@ -144,9 +145,7 @@ class World:
                                  "envelope_digest": env.digest(),
                                  "received_by": PR.INGRESS_ID,
                                  "authority": PR.AUTHORITY})
-        self.led.hypothesize(hypothesis_id="h1", objective_id="o1",
-                             statement="T_at_half stays below 400 K",
-                             prediction=dict(PRED), depends_on=[],
+        self.led.hypothesize(**said, objective_id="o1",
                              proposal_id=env.proposal_id,
                              proposed_by="agent-a")
 

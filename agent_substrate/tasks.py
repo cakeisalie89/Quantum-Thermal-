@@ -513,6 +513,9 @@ class TaskProjection:
     #: it is out under; and task id -> its jobs.
     jobs: dict = field(default_factory=dict)
     queued: dict = field(default_factory=dict)
+    #: What each task's last attempt left, as the runner captured it
+    #: (AUD-392): task id -> ``{path: digest}``.
+    left: dict = field(default_factory=dict)
 
     def get(self, task_id: str) -> Task:
         try:

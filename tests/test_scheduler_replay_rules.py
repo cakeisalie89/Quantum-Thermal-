@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_substrate import reconstruct as rc  # noqa: E402
+from agent_substrate.actions import about  # noqa: E402
 from agent_substrate.canonical import digest  # noqa: E402
 from agent_substrate.capability import (  # noqa: E402
     Action, CapabilitySet, issue,
@@ -330,7 +331,8 @@ def test_a_malformed_record_is_refused_in_the_reducers_words(tmp_path,
     action, payload = MALFORMED[label]
     log, s = _world(tmp_path)
     s.enqueue(job_id="q", work_digest=digest({"w": "q"}), submitter="owner")
-    log.append(actor="owner", action=action, target="q", payload=payload)
+    log.append(actor="owner", action=action, payload=payload,
+               target=about(action, payload) or "q")
     with pytest.raises(SchedulerError, match=r"^seq \d+: "):
         _fresh(log).load()
 

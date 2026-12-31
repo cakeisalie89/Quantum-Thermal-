@@ -34,6 +34,7 @@ for _p in (ROOT, ROOT / "tests"):
 
 import test_t2_closure as T2  # noqa: E402
 from agent_substrate import proposals as PR  # noqa: E402
+from agent_substrate.actions import about  # noqa: E402
 from agent_substrate.agents import (AgentDirectory, AgentRole,  # noqa: E402
                                     IdentityError, PrincipalKind, identity)
 from agent_substrate.canonical import digest  # noqa: E402
@@ -74,8 +75,8 @@ def _forge_variant(p: Path, action: str, mutate) -> None:
     first = next(ev for ev in events if ev.action == action)
     payload = copy.deepcopy(first.payload)
     mutate(payload)
-    log.append(actor=first.actor, action=action, target=first.target,
-               payload=payload)
+    log.append(actor=first.actor, action=action, payload=payload,
+               target=about(action, payload) or first.target)
 
 
 @dataclass(frozen=True)

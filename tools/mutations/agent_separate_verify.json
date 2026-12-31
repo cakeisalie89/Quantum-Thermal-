@@ -1,6 +1,6 @@
 {
   "title": "Verification in a process that cannot import what it checks",
-  "note": "reconstruct.py keeps its independence by discipline: it restates the authority rules rather than importing the reducers. Discipline decays silently, so the same reader also runs in a process where the shortcut is unavailable. Every mutation here removes one of the things that makes that separation real, or one of the refusals that stops a broken verifier reading as a pass. S2, S12 and S13 attack the allow-list that replaced the deny-list for D-2026-126: the guard refused FORBIDDEN and admitted everything else, and FORBIDDEN never named authority or tasks. AUD-372: S28 to S30 are of the evidence that the child is handed. S31 and S32 are of an admission that cannot be decided.",
+  "note": "reconstruct.py keeps its independence by discipline: it restates the authority rules rather than importing the reducers. Discipline decays silently, so the same reader also runs in a process where the shortcut is unavailable. Every mutation here removes one of the things that makes that separation real, or one of the refusals that stops a broken verifier reading as a pass. S2, S12 and S13 attack the allow-list that replaced the deny-list for D-2026-126: the guard refused FORBIDDEN and admitted everything else, and FORBIDDEN never named authority or tasks. AUD-372: S28 to S30 are of the evidence that the child is handed. S31 and S32 are of an admission that cannot be decided. AUD-387: S34 and S35 are of an answer that says how much was replayed.",
   "suites": [
     "tests/test_agent_separate_verify.py"
   ],
@@ -36,7 +36,7 @@
     {
       "name": "S5_a_crashed_verifier_is_a_pass",
       "path": "agent_substrate/separate_verify.py",
-      "find": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") is True and not short:\n",
+      "find": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") is True \\\n            and not short and not idle:\n",
       "replace": "    if True:\n",
       "rationale": "every non-zero exit, timeout and unreadable answer becomes agreement"
     },
@@ -155,8 +155,8 @@
     {
       "name": "S22_a_verdict_of_any_kind_is_one",
       "path": "agent_substrate/separate_verify.py",
-      "find": "doc.get(\"ok\") is True and not short:\n",
-      "replace": "doc.get(\"ok\") and not short:\n",
+      "find": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") is True \\\n",
+      "replace": "    if proc.returncode == EXIT_CLEAN and doc.get(\"ok\") \\\n",
       "rationale": "AUD-279. a child that answers ok with the word no has confirmed the log"
     },
     {
@@ -235,6 +235,27 @@
       "find": "        \"anchors_asked\": getattr(recs, \"anchors_asked\", 0),\n",
       "replace": "        \"anchors_asked\": 0,\n",
       "rationale": "AUD-378: the process that says what it covered says nothing of the snapshots that it held to the history"
+    },
+    {
+      "name": "S34_an_answer_that_replayed_nothing_is_taken",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    idle = replays and replayed <= head\n",
+      "replace": "    idle = False\n",
+      "rationale": "AUD-387: a verifier that says it replayed none of the log has confirmed it"
+    },
+    {
+      "name": "S35_all_but_one_will_do",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    idle = replays and replayed <= head\n",
+      "replace": "    idle = replays and replayed < head\n",
+      "rationale": "AUD-387: a verifier that left out one event of those it answers for has confirmed them"
+    },
+    {
+      "name": "S36_a_crash_is_told_by_what_was_answered_before_it",
+      "path": "agent_substrate/separate_verify.py",
+      "find": "    elif proc.returncode == EXIT_CLEAN and not short:\n",
+      "replace": "    elif not short:\n",
+      "rationale": "AUD-387: a verifier that crashed is said to have replayed too little, and nobody looks for the crash"
     }
   ]
 }

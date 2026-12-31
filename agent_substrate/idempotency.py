@@ -64,7 +64,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import FrozenSet
 
-from .actions import require_known
+from .actions import asks_filing, require_known
 from .canonical import digest, is_digest
 from .events import (
     EventLogError, projection_fold, projection_load, require_extends,
@@ -269,6 +269,7 @@ class IdempotencyLedger:
                 self._folded_through, self._folded_hash = ev.seq, ev.hash
         return self
 
+    @asks_filing("idempotency", IdempotencyError)
     def apply(self, ev, *, commit: bool = True) -> bool:
         """Fold one event in. True when it was an idempotency event. Without
         ``commit`` it is judged and nothing is folded (AUD-229)."""

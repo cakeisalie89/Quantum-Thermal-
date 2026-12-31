@@ -340,8 +340,9 @@ ACTING = {
 #: Where the acting reader takes what the second one notes, and why that is
 #: no hole: the field, or "" for the whole record.
 TOLERATED = {
-    ("task.evidence", ""): "no projection folds it, and what reads it asks "
-                           "that the runner wrote it, as it ran (AUD-062)",
+    ("task.evidence", ""): "no projection refuses it, and what reads it "
+                           "asks that the runner wrote it, as it ran "
+                           "(AUD-062, AUD-392)",
     ("agent.escalation", "escalation.state"): "left out, it is OPEN, the "
                                               "one state escalate() writes",
     ("record.transition", "src"): "a move naming none is judged from the "
@@ -449,9 +450,12 @@ def compared(histories, tmp_path_factory):
                 p.unlink()
             at.write_bytes(b"".join(before))
             if actor is not None:
-                EventLog(at).append(actor=actor, action=action,
-                                    target=e["target"], payload=payload,
-                                    wall_time=e["wall_time"])
+                # under the name it says now, so that a changed name is
+                # judged for what it names, and not for where it stands
+                EventLog(at).append(
+                    actor=actor, action=action, payload=payload,
+                    target=actions.about(action, payload) or e["target"],
+                    wall_time=e["wall_time"])
             seq = len(before) - (actor is None)
             try:
                 ACTING[actions.owner(action)](at)

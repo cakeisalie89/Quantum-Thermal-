@@ -62,7 +62,7 @@ saying nothing there, and the rest of the history is read.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from .canonical import is_digest
@@ -124,6 +124,8 @@ class Graph:
     #: actions this projection does not read, or not whole, and how often
     #: they occurred
     unread: dict = field(default_factory=dict)
+    #: names of the sources that memory was told are withdrawn
+    withdrawn: set = field(default_factory=set)
     head_seq: int = -1
 
     def add(self, src: str, dst: str, kind: Edge, seq: int,
@@ -197,7 +199,35 @@ def build(events) -> Graph:
         if not _read(g, proposals, w, ev.action, ev.seq, ev,
                      w.object(ev.payload)) or w.odd:
             g.unread[ev.action] = g.unread.get(ev.action, 0) + 1
+    _remembered(g)
     return g
+
+
+def _remembered(g: Graph) -> None:
+    """What only the whole history says of a memory (AUD-383): what each name
+    that it derives from is the name of, for an entry may name one that is
+    written after it; and whether it rests on a source that was withdrawn,
+    which it then does with no record of its own. That is followed by name,
+    as the memory itself follows it."""
+    up: dict = {}
+    for i, x in enumerate(g.links):
+        if x.kind is not Edge.SUMMARY_DERIVATION:
+            continue
+        name = x.src.partition(":")[2]
+        up.setdefault(name, []).append(x.dst)
+        if x.src.startswith("bytes:") and not is_digest(name):
+            for kind in ("memory", "record"):
+                if f"{kind}:{name}" in g.state:
+                    g.links[i] = replace(x, src=f"{kind}:{name}")
+                    break
+    names, seen = list(g.withdrawn), set()
+    while names:
+        for node in up.get(names.pop(), ()):
+            if node not in seen:
+                seen.add(node)
+                names.append(node.partition(":")[2])
+                if g.state.get(node) == "ACTIVE":
+                    g.state[node] = "STALE"
 
 
 def _moved(g: Graph, node: str, state: str) -> None:
@@ -331,6 +361,9 @@ def _read(g: Graph, proposals: set, w: _Written, a: str, s: int, ev,
         mid = of("memory", "memory_id")
         _moved(g, mid, w.text(p.get("status")))
         g.add(of("memory", "superseded_by"), mid, Edge.SUPERSESSION, s)
+        g.withdrawn |= {w.text(p.get("invalidated_source"))} - {""}
+    elif a == "memory.invalidate":
+        g.withdrawn |= {w.text(p.get("source"))} - {""}
     else:
         return False
     return True

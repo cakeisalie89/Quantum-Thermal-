@@ -718,7 +718,7 @@
       "name": "X100_a_deep_tree_ends_the_supervisor",
       "path": "agent_substrate/execution.py",
       "find": "        top = _entered(str(base))\n",
-      "replace": "        top = _entered(str(base))\n        shutil.rmtree(base, ignore_errors=True)\n",
+      "replace": "        top = _entered(str(base))\n        for inner in os.listdir(top):\n            remove_tree(base / inner)\n",
       "rationale": "AUD-370: a tool that leaves a tree of a thousand levels has its executor raise, and its task stay EXECUTING"
     },
     {

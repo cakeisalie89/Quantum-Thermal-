@@ -1,6 +1,6 @@
 {
  "title": "Gate C: research records decided from verified results, and a bounded, resumable controller",
- "note": "Every mutation here would let a research record say more than its evidence: a verdict asserted rather than computed, an observation of an unadmitted result, a conclusion on an undecided hypothesis, a quantity read at the wrong place or in the wrong unit, a resumed controller asking its question again, or a kind with no tool contract executed; or (D-2026-178, D-2026-179) an answer that is no proposal raised, the agent's words recorded as the ledger's reason, or an objective's question answered at another point, by another model or by another prediction; or (Gate E) an unassigned agent heard; or (AUD-028) a verdict resting on another objective's observations, a run its own question would refuse; or (AUD-111) a record event the store refuses passed over or let out as the store's own error, or a record's dependencies read from its create alone (RS29-RS33), and the second reader taking a record's state from an event the record replay refuses (RR11, RR12); or (AUD-112) an observation's values read before the lock (RS34); or (AUD-113) an id no hypothesis holds evaluated as one (RS35, RS36). AUD-199 (pass BT): RS37 and RR13 let a step be recorded again under a number already taken, and RS38 and RR14 a STALE hypothesis be decided again, in the ledger and in the second reader. AUD-372: RR33 to RR47 are of the second reader's question whether an observation says what its bundle does, and of the reading of a bundle that it is asked by.",
+ "note": "Every mutation here would let a research record say more than its evidence: a verdict asserted rather than computed, an observation of an unadmitted result, a conclusion on an undecided hypothesis, a quantity read at the wrong place or in the wrong unit, a resumed controller asking its question again, or a kind with no tool contract executed; or (D-2026-178, D-2026-179) an answer that is no proposal raised, the agent's words recorded as the ledger's reason, or an objective's question answered at another point, by another model or by another prediction; or (Gate E) an unassigned agent heard; or (AUD-028) a verdict resting on another objective's observations, a run its own question would refuse; or (AUD-111) a record event the store refuses passed over or let out as the store's own error, or a record's dependencies read from its create alone (RS29-RS33), and the second reader taking a record's state from an event the record replay refuses (RR11, RR12); or (AUD-112) an observation's values read before the lock (RS34); or (AUD-113) an id no hypothesis holds evaluated as one (RS35, RS36). AUD-199 (pass BT): RS37 and RR13 let a step be recorded again under a number already taken, and RS38 and RR14 a STALE hypothesis be decided again, in the ledger and in the second reader. AUD-372: RR33 to RR47 are of the second reader's question whether an observation says what its bundle does, and of the reading of a bundle that it is asked by. AUD-381: RR48 to RR58 are of a hypothesis and a step held to the proposal that they name, in both readers.",
  "suites": [
   "tests/test_research_ledger.py",
   "tests/test_research_loop.py"
@@ -23,8 +23,8 @@
   {
    "name": "RS3_any_proposal_backs_a_hypothesis",
    "path": "agent_substrate/research.py",
-   "find": "        if got is None or got != (b[\"proposed_by\"], \"HYPOTHESIS\"):",
-   "replace": "        if got is None:",
+   "find": "        if got is None or got[:2] != (b[\"proposed_by\"], \"HYPOTHESIS\"):\n",
+   "replace": "        if got is None:\n",
    "rationale": "one agent's proposal, or a proposal of another kind, would stand as another agent's hypothesis"
   },
   {
@@ -450,8 +450,8 @@
   {
    "name": "RS42_an_agent_records_the_steps_of_its_objective",
    "path": "agent_substrate/research.py",
-   "find": "        self._require_recorder(ev, b[\"objective_id\"])\n        act, said = b[\"act\"], b[\"outcome\"]\n",
-   "replace": "        act, said = b[\"act\"], b[\"outcome\"]\n",
+   "find": "        self._require_recorder(ev, b[\"objective_id\"])\n        act, said, pid = b[\"act\"], b[\"outcome\"], b[\"proposal_id\"]\n",
+   "replace": "        act, said, pid = b[\"act\"], b[\"outcome\"], b[\"proposal_id\"]\n",
    "rationale": "AUD-285. an agent that works on an objective spends its steps"
   },
   {
@@ -929,6 +929,83 @@
    "find": "               and _sci_number(e[1].get(\"resolution\"))\n               and e[1][\"resolution\"] >= 0}\n",
    "replace": "               and _sci_number(e[1].get(\"resolution\"))}\n",
    "rationale": "AUD-372: the readers differ on what a check found to an error below nothing"
+  },
+  {
+   "name": "RR48_a_hypothesis_says_what_its_recorder_likes",
+   "path": "agent_substrate/research.py",
+   "find": "        if not _as_proposed(b, got[2]):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-381: a prediction that no agent made is recorded, and decided by the results, in an agent's name"
+  },
+  {
+   "name": "RR49_the_second_reader_takes_a_hypothesis_of_any_words",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if not _rs_as_proposed(b, prop[\"request\"]):\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-381: a hypothesis past the ledger says something else than its proposal, and the second reader has nothing to say"
+  },
+  {
+   "name": "RR50_a_step_is_of_a_proposal_of_any_kind",
+   "path": "agent_substrate/research.py",
+   "find": "            if kind != act or (who is not None and by not in who):\n",
+   "replace": "            if kind is None or (who is not None and by not in who):\n",
+   "rationale": "AUD-381: a step that says a run was asked for cites a proposal of a hypothesis"
+  },
+  {
+   "name": "RR51_a_step_is_of_anybody_s_proposal",
+   "path": "agent_substrate/research.py",
+   "find": "            if kind != act or (who is not None and by not in who):\n",
+   "replace": "            if kind != act:\n",
+   "rationale": "AUD-381: a step of one objective is spent on the proposal of an agent it was not put to"
+  },
+  {
+   "name": "RR52_a_step_claims_something_of_no_proposal",
+   "path": "agent_substrate/research.py",
+   "find": "        if pid is not None or (act, said) in STEP_CLAIMS:\n",
+   "replace": "        if pid is not None:\n",
+   "rationale": "AUD-381: a step says that something came of a proposal, and names none"
+  },
+  {
+   "name": "RR53_a_step_that_claims_nothing_names_any_proposal",
+   "path": "agent_substrate/research.py",
+   "find": "        if pid is not None or (act, said) in STEP_CLAIMS:\n",
+   "replace": "        if (act, said) in STEP_CLAIMS:\n",
+   "rationale": "AUD-381: a step that was refused names a proposal that nobody made"
+  },
+  {
+   "name": "RR54_the_second_reader_takes_a_step_of_any_kind",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if prop is not None and prop[\"kind\"] == claim[0] and (\n",
+   "replace": "    if prop is not None and (\n",
+   "rationale": "AUD-381: a step past the ledger cites a proposal of another kind, and reads clean"
+  },
+  {
+   "name": "RR55_the_second_reader_takes_a_step_of_anybody",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "            who is None or prop[\"agent_id\"] in who):\n        return None\n    return (f\"{claim[0]} of proposal",
+   "replace": "            True):\n        return None\n    return (f\"{claim[0]} of proposal",
+   "rationale": "AUD-381: a step past the ledger cites the proposal of an agent its objective is not put to, and reads clean"
+  },
+  {
+   "name": "RR56_the_second_reader_lets_a_step_claim_of_none",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    if pid is None and claim not in _RS_CLAIMS:\n",
+   "replace": "    if pid is None:\n",
+   "rationale": "AUD-381: a step past the ledger says that something came of no proposal, and reads clean"
+  },
+  {
+   "name": "RR57_a_request_with_no_digest_ends_the_load",
+   "path": "agent_substrate/research.py",
+   "find": "        return digest(said) == digest(request)\n    except CanonicalizationError:\n",
+   "replace": "        return digest(said) == digest(request)\n    except KeyError:\n",
+   "rationale": "AUD-381: an envelope that asks for a number that is none ends the ledger in another module's error"
+  },
+  {
+   "name": "RR58_such_a_request_ends_the_second_reader",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    except (TypeError, ValueError):\n        return False\n\n\ndef _rs_step_of",
+   "replace": "    except KeyError:\n        return False\n\n\ndef _rs_step_of",
+   "rationale": "AUD-381: such an envelope ends the second reader's question in an error of Python's"
   }
  ]
 }

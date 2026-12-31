@@ -93,7 +93,8 @@ from typing import Callable, TypeGuard
 from . import actions
 from . import freshness as F
 from .agents import ACT_AGENT_REGISTER
-from .canonical import digest, digest_bytes, is_digest, json_object
+from .canonical import (CanonicalizationError, digest, digest_bytes,
+                        is_digest, json_object)
 from .events import DecidedWriter, judged_at, projection_load
 from .roles import EXECUTOR, RoleRefused
 from .store import AuthorityStore, StoreError
@@ -183,6 +184,17 @@ STEP_CLAIMS = (("HYPOTHESIS", "RECORDED"), ("MODEL_RUN", "OBSERVED"),
 
 class ResearchError(Exception):
     """A research record, or a history of them, refused. Fail closed."""
+
+
+def _as_proposed(body: dict, request) -> bool:
+    """Whether a hypothesis says what its proposal asked for, word for word
+    and value for value, each of its own type."""
+    said = {k: body[k] for k in ("hypothesis_id", "statement", "prediction",
+                                 "depends_on")}
+    try:
+        return digest(said) == digest(request)
+    except CanonicalizationError:
+        return False
 
 
 def _id(value, what: str) -> str:
@@ -505,6 +517,7 @@ class ResearchLedger(DecidedWriter):
         """Nothing more to ask: every writer here has run the rule its record
         is folded by, with ``commit`` false, in its ``decide``."""
 
+    @actions.asks_filing("research", ResearchError)
     def apply(self, ev) -> bool:
         self._folded(ev)
         self._latest_wall = judged_at(self._latest_wall, ev.wall_time)
@@ -544,7 +557,8 @@ class ResearchLedger(DecidedWriter):
             raw = p.get("envelope")
             env: dict = raw if isinstance(raw, dict) else {}
             self._proposals.setdefault(ev.target, (env.get("agent_id"),
-                                                   env.get("kind")))
+                                                   env.get("kind"),
+                                                   env.get("request")))
             return False
         if a == ACT_AGENT_REGISTER:
             who = p.get("identity")
@@ -687,11 +701,18 @@ class ResearchLedger(DecidedWriter):
                                 f"to {b['objective_id']!r}")
         got = self._proposals.get(_key(b["proposal_id"],
                                        "hypothesis.proposal_id"))
-        if got is None or got != (b["proposed_by"], "HYPOTHESIS"):
+        if got is None or got[:2] != (b["proposed_by"], "HYPOTHESIS"):
             raise ResearchError(f"seq {ev.seq}: {hid!r} cites proposal "
                                 f"{b['proposal_id']!r}, which the ingress "
                                 f"did not receive as {b['proposed_by']!r}'s "
                                 "HYPOTHESIS")
+        if not _as_proposed(b, got[2]):
+            # AUD-381. Whose it was had been asked, and not what it said:
+            # any words, and any prediction to be judged by, stood in the
+            # name of an agent that had proposed something else.
+            raise ResearchError(f"seq {ev.seq}: {hid!r} says something else "
+                                f"than proposal {b['proposal_id']!r}, which "
+                                f"it records as {b['proposed_by']!r}'s")
         if ev.actor == b["proposed_by"]:
             raise ResearchError(f"seq {ev.seq}: {ev.actor!r} recorded its own"
                                 " hypothesis; an agent proposes, the "
@@ -971,7 +992,18 @@ class ResearchLedger(DecidedWriter):
             raise ResearchError(f"seq {ev.seq}: step {n} is past the "
                                 "objective's limit")
         self._require_recorder(ev, b["objective_id"])
-        act, said = b["act"], b["outcome"]
+        act, said, pid = b["act"], b["outcome"], b["proposal_id"]
+        if pid is not None or (act, said) in STEP_CLAIMS:
+            # AUD-381. A step is of a proposal of its own kind, by an agent
+            # that the objective is put to; of none, it claims nothing.
+            by, kind, _ = self._proposals.get(pid if pid is None else _key(
+                pid, "step.proposal_id")) or (None, None, None)
+            who = obj.body.get("assignees")
+            if kind != act or (who is not None and by not in who):
+                raise ResearchError(
+                    f"seq {ev.seq}: step {n} says {act} of proposal {pid!r}, "
+                    "which the ingress did not receive as one of an agent "
+                    f"that may work on {b['objective_id']!r}")
         if (act, said) in STEP_CLAIMS and (
                 said, b["proposal_id"] if said == "RECORDED" else None) \
                 not in self._since.get(b["objective_id"], ()):

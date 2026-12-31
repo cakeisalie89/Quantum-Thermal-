@@ -1286,7 +1286,8 @@ def test_a_malformed_record_is_refused_in_the_gateways_words(
     fold refuses a record it cannot read in its own words, as the
     scheduler's and the task projection's do (AUD-071, AUD-073)."""
     w = World(tmp_path)
-    _append_raw(w, action, "x", payload, actor="owner")
+    _append_raw(w, action, "b2" if "budget" in payload else "x", payload,
+                actor="owner")
     with pytest.raises(I.InferenceError):
         w.gateway()
 

@@ -340,6 +340,101 @@ def test_a_completed_task_whose_records_disagree_is_never_verified(
     assert not any(e.action == "record.create" for e in after)
 
 
+def _manifest(task_id, **over) -> dict:
+    """A context for ``task_id`` as its record holds it: read by the reader
+    of manifests, and about nothing."""
+    return {"manifest": {
+        "task_id": task_id, "purpose": "task-execution", "items": [],
+        "omissions": [], "budget_bytes": 10, "used_bytes": 0,
+        "policy_identity": "", "policy_digest": "", "at_seq": -1,
+        "manifest_version": 2, **over}}
+
+
+@pytest.mark.parametrize("manifest", ["text", ["t"]],
+                         ids=["a-text", "a-list"])
+def test_a_context_that_holds_no_manifest_ends_no_resumption(reference,
+                                                             manifest):
+    """AUD-385. Any party writes a context.build. One that holds no manifest,
+    whosever it was, ended the resumption of every task that a crash had left
+    COMPLETED in an error of Python's. It is resumed, and its independent
+    verification says what is wrong with the history (AUD-389)."""
+    from agent_substrate.governed_model import ModelRunRefused
+    ref = reference
+    log, ev, g = _crash_at(ref, STAGES["computation completed"](
+        ref, ref["events"]))
+    log.append(actor="somebody", action="context.build", target="t",
+               payload={"manifest": manifest, "manifest_digest": "0" * 64})
+    with pytest.raises(ModelRunRefused, match=r"found 1 anomaly.* a context "
+                                              "for 't' that is none"):
+        _path(log, g, ref["ctx"])
+
+
+def test_what_another_wrote_of_a_context_is_not_the_attempt_s(reference):
+    """AUD-385. A context of the same task, written after the work was done,
+    stood as the one it had been done with."""
+    ref = reference
+    log, ev, g = _crash_at(ref, STAGES["computation completed"](
+        ref, ref["events"]))
+    built = next(e for e in ref["events"] if e.action == "context.build")
+    log.append(actor="somebody", action="context.build",
+               target=ref["task_id"],
+               payload=_digested(_manifest(ref["task_id"])))
+    _, run, _, rec = _path(log, g, ref["ctx"])
+    assert run.governed.resumed_from == "COMPLETED"
+    assert run.governed.context_digest == built.payload["manifest_digest"]
+    assert rec.state is State(ref["final"])
+
+
+def _digested(payload: dict) -> dict:
+    from agent_substrate.canonical import digest
+    return {**payload, "manifest_digest": digest(payload["manifest"])}
+
+
+def _began(task_id, by):
+    return ("task.transition", by, {"task_id": task_id, "src": "LEASED",
+                                    "dst": "EXECUTING"})
+
+
+def _built(task_id, by, purpose="a", **over):
+    return ("context.build", by, {**_digested(_manifest(
+        task_id, purpose=purpose)), **over})
+
+
+@pytest.mark.parametrize("events, purpose", [
+    ([_built("t", "w"), _began("t", "w")], "a"),
+    ([_built("t", "w"), _began("t", "w"), _built("t", "w", "b")], "a"),
+    ([_built("t", "w"), _built("t", "x", "b"), _began("t", "w")], "a"),
+    ([_built("t", "w"), _built("u", "w", "b"), _began("t", "w"),
+      _began("u", "w")], "a"),
+    ([_built("t", "w"), _built("t", "w", "b", manifest_digest="0" * 64),
+      _began("t", "w")], "a"),
+    ([_built("t", "w"), _began("t", "w"), _built("t", "w", "b"),
+      _began("t", "w")], "b"),
+    ([_built("t", "x"), _began("t", "w")], None),
+    ([_built("t", "w"), _began("t", "w"), _built("t", "w", "b"),
+      ("task.transition", "w", {"task_id": "t", "src": "EXECUTING",
+                                "dst": "COMPLETED"})], "a"),
+    ([_built("t", "w"), _began("t", "w"), _built("t", "w", "b"),
+      _began("u", "w")], "a"),
+    ([_built("t", "w"), _began("t", "w"), _built("t", "w", "b"),
+      ("scheduler.transition", *_began("t", "w")[1:])], "a"),
+    ([], None)],
+    ids=["its-own", "written-afterwards", "of-another-party",
+         "of-another-task", "not-what-its-digest-says", "of-the-last-attempt",
+         "only-another-party-s", "written-before-it-ended",
+         "written-before-another-began", "no-task-s-own-move", "none"])
+def test_the_context_of_an_attempt_is_what_its_worker_recorded(events,
+                                                               purpose):
+    from types import SimpleNamespace
+    from agent_substrate.governed_tasks import GovernedTasks
+    log = [SimpleNamespace(action=a, actor=by, payload=p)
+           for a, by, p in events]
+    told = GovernedTasks._context_of(
+        SimpleNamespace(_verified_events=lambda: log), "t")
+    assert told == ("" if purpose is None else _digested(
+        _manifest("t", purpose=purpose))["manifest_digest"])
+
+
 @pytest.mark.parametrize("crash", ["before the file", "torn temp file",
                                    "file cut short", "no crash"])
 def test_a_crash_while_checkpointing_the_projection_recovers(reference,

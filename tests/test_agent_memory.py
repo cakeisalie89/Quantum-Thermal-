@@ -973,7 +973,7 @@ def test_a_history_written_before_the_invalidation_record_still_replays(mem):
 def test_an_invalidation_is_recorded_once(mem):
     """AUD-044: invalidating a source the log already holds invalidated
     adds no record, so that settling an invalidation twice changes
-    nothing; the second call's cascade still moves what is current."""
+    nothing."""
     dg = mem.evidence.put(b"a source withdrawn twice")
     mem.invalidate_source(dg, actor="system", reason="withdrawn")
     head = mem.log.path.read_bytes()
@@ -1095,6 +1095,207 @@ def test_the_cascade_reaches_past_an_entry_no_longer_current(mem, withdraw):
     fresh = MemoryStore(EventLog(mem.log.path), evidence=mem.evidence).load()
     assert fresh.get("summary").status is MemoryStatus.STALE
     assert _second(mem)["summary"] == "STALE"
+
+
+# ==========================================================================
+# WHAT WITHDRAWS A SOURCE WITHDRAWS WHAT RESTS ON IT (AUD-382)
+#
+# The invalidation was one record, and each entry that rests on the source
+# was moved by another, one after the other. A writer that was stopped in
+# between left what it had not come to current: every later load held it
+# ACTIVE, recall() gave it out as current, the second reader agreed, and no
+# reader said a word. Nothing moved it but another withdrawal of the same
+# source, and nothing said that one was needed.
+# ==========================================================================
+def _on(mem, *names):
+    """Each of ``names`` rests on the one before it; the first, on a source
+    that is handed back."""
+    dg = mem.evidence.put(b"a measurement later withdrawn")
+    for before, mid in zip((None, *names), names):
+        _remember(mem, mid, author="alice", text=f"a note called {mid}",
+                  **({"derived_from": (dg,)} if before is None
+                     else {"summarizes": (before,)}))
+    return dg
+
+
+def _loaded(mem) -> MemoryStore:
+    return MemoryStore(EventLog(mem.log.path), evidence=mem.evidence).load()
+
+
+def _graph_of(mem) -> dict:
+    """What the assurance graph of the history holds each memory to be."""
+    from agent_substrate.assurance_graph import build
+    return {node.removeprefix("memory:"): state for node, state in
+            build(mem.log.read()).state.items() if node.startswith("memory:")}
+
+
+def _stands(mem, mid) -> list:
+    """The status every reader of the log gives ``mid``: the store that wrote
+    it, one loaded now, the second reader and the assurance graph."""
+    return [mem.get(mid).status.value, _loaded(mem).get(mid).status.value,
+            _second(mem)[mid], _graph_of(mem)[mid]]
+
+
+def test_an_invalidation_is_whole_in_the_record_of_it(mem):
+    """As reproduced: with the process stopped at that record, both notes
+    were ACTIVE in every later load, and recalled."""
+    dg = _on(mem, "detail", "summary", "of-the-summary")
+    before = len(mem.log.read())
+    moved = mem.invalidate_source(dg, actor="system", reason="rerun differed")
+    assert [ev.action for ev in mem.log.read()[before:]] == [
+        "memory.invalidate"]
+    assert [e.memory_id for e in moved] == ["detail", "of-the-summary",
+                                            "summary"]
+    for mid in ("detail", "summary", "of-the-summary"):
+        assert _stands(mem, mid) == ["STALE"] * 4
+    later = _loaded(mem)
+    assert later.current() == () and later.recall("a note called") == ()
+    assert later.live_bytes() == 0
+    assert later.get("summary") == mem.get("summary")
+    assert later.get("summary").status_reason == (
+        f"derived from {dg[:12]}, which was invalidated: rerun differed")
+    assert later.get("summary").updated_seq == before
+
+
+def test_a_note_born_stale_takes_with_it_what_named_it(mem):
+    """The same stop after the birth of a STALE entry left the ones that had
+    named it before it was written (AUD-089)."""
+    dg = mem.evidence.put(b"a measurement later withdrawn")
+    mem.invalidate_source(dg, actor="system", reason="rerun differed")
+    _remember(mem, "early", author="bob", derived_from=("later",))
+    _remember(mem, "of-the-early", author="bob", summarizes=("early",))
+    assert _stands(mem, "of-the-early") == ["ACTIVE"] * 4
+    before = len(mem.log.read())
+    _remember(mem, "later", author="alice", derived_from=(dg,))
+    assert [ev.action for ev in mem.log.read()[before:]] == [ACT_MEMORY_WRITE]
+    for mid in ("early", "of-the-early", "later"):
+        assert _stands(mem, mid) == ["STALE"] * 4
+    assert _loaded(mem).get("early").status_reason == (
+        "rests on 'later', which was born stale on an invalidated source")
+
+
+@pytest.mark.parametrize("written, carried", [
+    (0, False), (1, False), (2, False), (1, True), (2, True)])
+def test_a_history_that_moved_each_by_itself_is_read_to_the_end(
+        mem, written, carried):
+    """What was written before: the invalidation, or the first move carrying
+    it, and then a move of each, ``written`` of them."""
+    dg = _on(mem, "detail", "summary")
+    if not carried:
+        mem.log.append(actor="system", action="memory.invalidate", target=dg,
+                       payload={"source": dg, "reason": "withdrawn"})
+    for i, mid in enumerate(("detail", "summary")[:written]):
+        mem.log.append(actor="system", action=ACT_MEMORY_STATUS, target=mid,
+                       payload={"memory_id": mid, "status": "STALE",
+                                "reason": f"moved by itself, {i}",
+                                **({"invalidated_source": dg}
+                                   if carried and not i else {})})
+    held = _loaded(mem)
+    assert held.current() == () and held.live_bytes() == 0
+    assert set(_second(mem).values()) == set(_graph_of(mem).values()) == {
+        "STALE"}
+    # a move of its own is still what an entry's reason is taken from
+    assert held.get("detail").status_reason.startswith(
+        "moved by itself, 0" if written else "derived from")
+
+
+def test_both_readers_hold_what_any_history_withdrew(tmp_path):
+    """Sixty histories at random: notes on sources, on each other and on
+    notes that are not written yet, withdrawn sources, and what authors took
+    back. Status by status, both readers come to the same, and so does a
+    store that is loaded again (AUD-382)."""
+    import random
+    from collections import Counter
+    from agent_substrate.reconstruct import reconstruct_subsystems
+    rnd, seen = random.Random(382), Counter()
+    sources = [digest({"source": i}) for i in range(3)] + ["result-1"]
+    names = [f"m{i}" for i in range(9)]
+    for n in range(60):
+        held = EvidenceStore(tmp_path / f"held-{n}")
+        path = tmp_path / f"{n}.jsonl"
+        store, there = MemoryStore(EventLog(path), evidence=held).load(), []
+        for _ in range(rnd.randint(6, 22)):
+            act = rnd.random()
+            try:
+                if act < .55 and len(there) < len(names):
+                    mid = names[len(there)]
+                    store.remember(
+                        memory_id=mid, text="x" * rnd.randint(1, 40),
+                        author=rnd.choice("ab"),
+                        derived_from=tuple(rnd.sample(
+                            sources + [x for x in names if x != mid],
+                            rnd.randint(0, 2))),
+                        summarizes=tuple(rnd.sample(
+                            there, min(len(there), rnd.choice((0, 0, 1, 2))))))
+                    there.append(mid)
+                elif act < .75:
+                    store.invalidate_source(rnd.choice(sources + names),
+                                            actor="c", reason="r")
+                elif act < .87 and there:
+                    mid = rnd.choice(there)
+                    store.retract(mid, actor=store.get(mid).author,
+                                  reason="r")
+                elif len(there) > 1:
+                    old, new = rnd.sample(there, 2)
+                    store.supersede(old_id=old, new_id=new, reason="r",
+                                    actor=store.get(old).author)
+            except MemoryError_:
+                seen["refused"] += 1
+        out = reconstruct_subsystems(EventLog(path))
+        assert not out.anomalies
+        said = {k: v["status"] for k, v in out.memory.items()}
+        for mine in (store, MemoryStore(EventLog(path),
+                                        evidence=held).load()):
+            assert said == {m: mine.get(m).status.value for m in there}
+            assert out.memory_live == mine.live_bytes() == sum(
+                len(mine.get(m).text) for m in there if said[m] == "ACTIVE")
+        seen.update(said.values())
+    assert min(seen[x] for x in ("ACTIVE", "STALE", "RETRACTED", "SUPERSEDED",
+                                 "refused")) >= 20, seen
+
+
+@pytest.mark.parametrize("withdraw", ["retract", "supersede"])
+def test_an_author_withdraws_what_an_invalidation_made_stale(mem, withdraw):
+    """And an invalidation moves nothing its author had withdrawn."""
+    dg = _on(mem, "detail", "summary")
+    _remember(mem, "restated", author="alice", text="restated")
+    mem.invalidate_source(dg, actor="system", reason="withdrawn")
+    if withdraw == "retract":
+        mem.retract("detail", actor="alice", reason="wrong")
+    else:
+        mem.supersede(old_id="detail", new_id="restated", actor="alice",
+                      reason="restated")
+    kept = {"retract": "RETRACTED", "supersede": "SUPERSEDED"}[withdraw]
+    assert _stands(mem, "detail") == [kept] * 4
+    other = mem.evidence.put(b"another source of the same note")
+    mem.invalidate_source(other, actor="system", reason="withdrawn")
+    assert _stands(mem, "detail") == [kept] * 4
+    assert _stands(mem, "restated") == ["ACTIVE"] * 4
+
+
+def test_two_notes_that_name_each_other_fall_together(mem):
+    dg = mem.evidence.put(b"a measurement later withdrawn")
+    _remember(mem, "one", derived_from=("two",))
+    _remember(mem, "two", derived_from=("one", dg))
+    _remember(mem, "apart", derived_from=("three",))
+    moved = mem.invalidate_source(dg, actor="system", reason="withdrawn")
+    assert [e.memory_id for e in moved] == ["one", "two"]
+    assert _stands(mem, "one") == ["STALE"] * 4
+    assert _stands(mem, "apart") == ["ACTIVE"] * 4
+
+
+def test_what_an_invalidation_withdraws_makes_room_at_once(mem, monkeypatch):
+    """The bound on what is live is asked by both readers of the same total."""
+    from agent_substrate import memory, reconstruct
+    monkeypatch.setattr(memory, "MAX_TOTAL_BYTES", 40)
+    monkeypatch.setattr(reconstruct, "_MEMORY_MAX_LIVE", 40)
+    dg = _on(mem, "detail")
+    with pytest.raises(memory.MemoryTooLarge):
+        _remember(mem, "more", text="x" * 30)
+    mem.invalidate_source(dg, actor="system", reason="withdrawn")
+    _remember(mem, "more", text="x" * 30)
+    assert _stands(mem, "more") == ["ACTIVE"] * 4
+    assert _loaded(mem).live_bytes() == 30
 
 
 # ---- every edge of the lifecycle, and every edge it does not have --------

@@ -309,6 +309,70 @@ def test_a_withdrawal_reaches_nothing_that_had_fallen_before():
                                              "exposed": set()}
 
 
+def _note(seq, mid, *sources, **over):
+    return _ev(seq, "memory.write", {"entry": {
+        "memory_id": mid, "derived_from": list(sources), **over}})
+
+
+def _told(seq, source):
+    return _ev(seq, "memory.invalidate", {"source": source, "reason": "r"})
+
+
+@pytest.mark.parametrize("events", [
+    [_note(0, "m", B1), _told(1, B1)],
+    [_told(0, B1), _note(1, "m", B1)],
+    [_note(0, "m", "other"), _note(1, "other", B1), _told(2, B1)],
+    [_note(0, "other", B1), _note(1, "m", summarizes=["other"]),
+     _told(2, B1)],
+    [_note(0, "m", "other"), _told(1, "other")],
+    [_ev(0, "record.create", {"record_id": "r"}), _note(1, "m", "r"),
+     _told(2, "r")],
+    [_note(0, "other", B1), _note(1, "m", B1),
+     _ev(2, "memory.status", {"memory_id": "other", "status": "STALE",
+                              "invalidated_source": B1})],
+    [_note(0, B2, B1), _note(1, "m", B2), _told(2, B1)],
+], ids=["told-after", "told-before", "through-one-written-later",
+        "through-a-summary", "of-an-entry-by-name", "of-a-record",
+        "on-another-s-move", "through-one-that-a-digest-names"])
+def test_a_memory_on_a_withdrawn_source_does_not_stand(events):
+    """AUD-383: the graph read what moved each entry, and an entry that is
+    born stale is moved by nothing; it stood, whatever it rested on."""
+    g = AG.build(events)
+    assert g.state["memory:m"] == "STALE"
+    assert not AG.standing(g, "memory:m") and g.unread == {}
+
+
+def test_a_memory_on_anything_else_stands():
+    g = AG.build([
+        _note(0, "m", B1), _note(1, "n", "m"), _told(2, B2), _told(3, "o"),
+        _note(4, "gone", B2), _ev(5, "memory.status", {
+            "memory_id": "gone", "status": "RETRACTED"})])
+    assert {k: v for k, v in g.state.items()} == {
+        "memory:m": "ACTIVE", "memory:n": "ACTIVE",
+        "memory:gone": "RETRACTED"}
+
+
+@pytest.mark.parametrize("events, src", [
+    ([_note(0, "m", B1)], f"bytes:{B1}"),
+    ([_note(0, "other", B1), _note(1, "m", "other")], "memory:other"),
+    ([_note(0, "m", "other"), _note(1, "other", B1)], "memory:other"),
+    ([_ev(0, "record.create", {"record_id": "r"}), _note(1, "m", "r")],
+     "record:r"),
+    ([_note(0, "m", "a name nothing has")], "bytes:a name nothing has"),
+    ([_note(0, B1, B2), _note(1, "m", B1)], f"bytes:{B1}"),
+    ([_ev(0, "record.create", {"record_id": "r"}),
+      _note(1, "m", summarizes=["r"])], "memory:r"),
+], ids=["bytes", "an-entry", "one-written-later", "a-record", "unknown",
+        "bytes-whose-digest-is-a-name", "a-summary-of-no-entry"])
+def test_a_memory_derives_from_what_its_source_names(events, src):
+    """AUD-383: an entry or a record that a memory names was held to be bytes
+    of that name, which nobody holds, and a withdrawal did not reach the
+    memory through it."""
+    g = AG.build(events)
+    assert [x.src for x in g.into("memory:m")] == [src]
+    assert "memory:m" in AG.withdrawal(g, [src])["stale"]
+
+
 def test_a_producer_already_withdrawn_does_not_hold_them_up():
     g = AG.build(_produced(0, "t1", B1) + _produced(3, "t2", B1,
                                                     "INVALIDATED")

@@ -1,6 +1,6 @@
 {
   "title": "Admission follows invalidation: what rested on a withdrawn origin goes STALE",
-  "note": "GovernedModelRuns.invalidate_task / withdraw_evidence / settle, GovernedTasks.invalidate, GovernedOrigins.captured_by / artefacts_of, and invalidation.plan_from / apply_plan. The suite runs on one genuine thermal-1D history with two decided results, copied per case; every case replays through both readers and both task readers.",
+  "note": "GovernedModelRuns.invalidate_task / withdraw_evidence / settle, GovernedTasks.invalidate, GovernedOrigins.captured_by / artefacts_of, and invalidation.plan_from / apply_plan. The suite runs on one genuine thermal-1D history with two decided results, copied per case; every case replays through both readers and both task readers. AUD-384: SI27 to SI29 are of the notes that name a withdrawn result by its record.",
   "suites": [
     "tests/test_scientific_invalidation.py"
   ],
@@ -106,15 +106,15 @@
     {
       "name": "SI15_what_was_remembered_is_left_current",
       "path": "agent_substrate/governed_model.py",
-      "find": "            if not self.origins.captured_by(sha):\n                memories.extend(",
-      "replace": "            if False:\n                memories.extend(",
+      "find": "        gone = [sha for sha in sorted(withdrawn)\n                if not self.origins.captured_by(sha)] + [\n",
+      "replace": "        gone = [sha for sha in sorted(withdrawn)\n                if False] + [\n",
       "rationale": "D-2026-171: a withdrawn run's note stays ACTIVE and keeps reaching the next model's context"
     },
     {
       "name": "SI16_a_second_origin_does_not_keep_the_note",
       "path": "agent_substrate/governed_model.py",
-      "find": "            if not self.origins.captured_by(sha):\n                memories.extend(",
-      "replace": "            if True:\n                memories.extend(",
+      "find": "        gone = [sha for sha in sorted(withdrawn)\n                if not self.origins.captured_by(sha)] + [\n",
+      "replace": "        gone = [sha for sha in sorted(withdrawn)\n                if True] + [\n",
       "rationale": "D-2026-171: a note derived from bytes another governed task still produced goes STALE with the task invalidated"
     },
     {
@@ -172,6 +172,27 @@
       "find": "        plan = apply_plan(self.authority, plan, reason=reason, actor=actor)\n",
       "replace": "        apply_plan(self.authority, plan, reason=reason, actor=actor)\n",
       "rationale": "AUD-280: the invalidation says it moved a record that somebody had revoked, and says nothing of the ones it found later"
+    },
+    {
+      "name": "SI27_a_note_of_a_withdrawn_result_stays_current",
+      "path": "agent_substrate/governed_model.py",
+      "find": "            rid for rid in sorted(plan.paths)\n            if self.authority.get(rid).state in (State.STALE, State.REVOKED)]\n",
+      "replace": "            rid for rid in ()]\n",
+      "rationale": "AUD-384: a note that names the withdrawn result by its record reaches the next model as current"
+    },
+    {
+      "name": "SI28_a_note_of_one_undecided_goes_with_it",
+      "path": "agent_substrate/governed_model.py",
+      "find": "            rid for rid in sorted(plan.paths)\n            if self.authority.get(rid).state in (State.STALE, State.REVOKED)]\n",
+      "replace": "            rid for rid in sorted(plan.paths)]\n",
+      "rationale": "AUD-384: a record that may yet be decided on other runs loses its notes for good"
+    },
+    {
+      "name": "SI29_a_note_of_a_revoked_result_stays_current",
+      "path": "agent_substrate/governed_model.py",
+      "find": "            rid for rid in sorted(plan.paths)\n            if self.authority.get(rid).state in (State.STALE, State.REVOKED)]\n",
+      "replace": "            rid for rid in sorted(plan.paths)\n            if self.authority.get(rid).state in (State.STALE,)]\n",
+      "rationale": "AUD-384: a note of the result that the withdrawal revoked stays current"
     }
   ]
 }

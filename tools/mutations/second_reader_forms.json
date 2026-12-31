@@ -1,6 +1,6 @@
 {
  "title": "The form of each record, in the second reader",
- "note": "AUD-216 (pass BW). Each mutation takes one rule out of the second reader's account of what a record may hold, or puts back what it did before (FM8, FM25, FM36, FM37); FM34 and FM35 are the acting readers' own. The suites change one honest record at a time and ask both readers. FM38 to FM56 (AUD-374) are counts, names and ids that are none, in the second reader and in the readers that act. FM57 to FM62 (AUD-375) are the lease that a record of a task's move cites, in both readers.",
+ "note": "AUD-216 (pass BW). Each mutation takes one rule out of the second reader's account of what a record may hold, or puts back what it did before (FM8, FM25, FM36, FM37); FM34 and FM35 are the acting readers' own. The suites change one honest record at a time and ask both readers. FM38 to FM56 (AUD-374) are counts, names and ids that are none, in the second reader and in the readers that act. FM57 to FM62 (AUD-375) are the lease that a record of a task's move cites, in both readers. FM63 to FM67 (AUD-390) are what a record is filed under. FM68 to FM84 (AUD-390) are of the readers that act on a record.",
  "suites": [
   "tests/test_record_forms.py",
   "tests/test_recorded_lists.py"
@@ -439,6 +439,160 @@
    "find": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            not lease or lease_id != lease.get(\"lease_id\")):\n",
    "replace": "    elif lease_id is not None and dst != _TASK_LEASED and (\n            lease and lease_id != lease.get(\"lease_id\")):\n",
    "rationale": "AUD-375: a move of a task that nobody holds cites a lease, and reads clean in the second reader"
+  },
+  {
+   "name": "FM63_a_record_is_filed_under_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if about is not None and about != ev.target:\n",
+   "replace": "        if False:\n",
+   "rationale": "AUD-390: a move of one job, filed under another, is applied and is missing from the first one's history"
+  },
+  {
+   "name": "FM64_an_answer_is_filed_under_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        return None if esc is None else esc[\"task_id\"]\n",
+   "replace": "        return None\n",
+   "rationale": "AUD-390: a person's answer is filed under a task that never asked"
+  },
+  {
+   "name": "FM65_a_withdrawal_is_filed_under_anything",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    for path in _FILED_UNDER.get(ev.action, ()):\n",
+   "replace": "    for path in _FILED_UNDER.get(ev.action, ())[:1]:\n",
+   "rationale": "AUD-390: the withdrawal of one budget or grant is filed under another"
+  },
+  {
+   "name": "FM66_one_kind_is_not_asked",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "    \"scheduler.transition\": ((\"job_id\",),),\n",
+   "replace": "    \"scheduler.transition\": (),\n",
+   "rationale": "AUD-390: one kind left out of the table is filed under anything"
+  },
+  {
+   "name": "FM67_what_is_no_name_is_one",
+   "path": "agent_substrate/reconstruct.py",
+   "find": "        if isinstance(named, str) and named:\n            return named\n    return None\n",
+   "replace": "        if named is not None:\n            return named\n    return None\n",
+   "rationale": "AUD-390: a record that names a list is said to be filed under another name, beside what is wrong with it"
+  },
+  {
+   "name": "FM68_the_directory_takes_a_registration_filed_elsewhere",
+   "path": "agent_substrate/agents.py",
+   "find": "    @actions.asks_filing(\"agents\", AgentError)\n",
+   "replace": "    @actions.asks_filing(\"\", AgentError)\n",
+   "rationale": "AUD-390: a record of the agents module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM69_the_ledger_takes_a_revocation_filed_elsewhere",
+   "path": "agent_substrate/capability.py",
+   "find": "    @actions.asks_filing(\"capability\", CapabilityError)\n",
+   "replace": "    @actions.asks_filing(\"\", CapabilityError)\n",
+   "rationale": "AUD-390: a record of the capability module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM70_the_ledger_takes_a_dispatch_filed_elsewhere",
+   "path": "agent_substrate/inference.py",
+   "find": "    @actions.asks_filing(\"inference\", InferenceError)\n",
+   "replace": "    @actions.asks_filing(\"\", InferenceError)\n",
+   "rationale": "AUD-390: a record of the inference module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM71_the_memory_takes_a_retraction_filed_elsewhere",
+   "path": "agent_substrate/memory.py",
+   "find": "    @actions.asks_filing(\"memory\", MemoryError_)\n",
+   "replace": "    @actions.asks_filing(\"\", MemoryError_)\n",
+   "rationale": "AUD-390: a record of the memory module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM72_the_egress_store_takes_a_grant_filed_elsewhere",
+   "path": "agent_substrate/netauth.py",
+   "find": "    @actions.asks_filing(\"netauth\", NetworkError)\n",
+   "replace": "    @actions.asks_filing(\"\", NetworkError)\n",
+   "rationale": "AUD-390: a record of the netauth module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM73_the_policy_store_takes_a_publication_filed_elsewhere",
+   "path": "agent_substrate/policy.py",
+   "find": "    @actions.asks_filing(\"policy\", PolicyError)\n",
+   "replace": "    @actions.asks_filing(\"\", PolicyError)\n",
+   "rationale": "AUD-390: a record of the policy module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM74_the_research_ledger_takes_a_status_filed_elsewhere",
+   "path": "agent_substrate/research.py",
+   "find": "    @actions.asks_filing(\"research\", ResearchError)\n",
+   "replace": "    @actions.asks_filing(\"\", ResearchError)\n",
+   "rationale": "AUD-390: a record of the research module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM75_the_role_view_takes_a_delegation_filed_elsewhere",
+   "path": "agent_substrate/roles.py",
+   "find": "    @actions.asks_filing(\"roles\", RoleError)\n",
+   "replace": "    @actions.asks_filing(\"\", RoleError)\n",
+   "rationale": "AUD-390: a record of the roles module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM76_the_queue_takes_a_dispatch_filed_elsewhere",
+   "path": "agent_substrate/scheduler.py",
+   "find": "    @actions.asks_filing(\"scheduler\", SchedulerError)\n",
+   "replace": "    @actions.asks_filing(\"\", SchedulerError)\n",
+   "rationale": "AUD-390: a record of the scheduler module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM77_the_secret_store_takes_a_grant_filed_elsewhere",
+   "path": "agent_substrate/secrets.py",
+   "find": "    @actions.asks_filing(\"secrets\", SecretError)\n",
+   "replace": "    @actions.asks_filing(\"\", SecretError)\n",
+   "rationale": "AUD-390: a record of the secrets module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM78_the_authority_store_takes_a_move_filed_elsewhere",
+   "path": "agent_substrate/store.py",
+   "find": "    @actions.asks_filing(\"store\", StoreError)\n",
+   "replace": "    @actions.asks_filing(\"\", StoreError)\n",
+   "rationale": "AUD-390: a record of the store module filed under another name than the one it is about is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM79_the_idempotency_ledger_takes_a_binding_filed_elsewhere",
+   "path": "agent_substrate/idempotency.py",
+   "find": "    @asks_filing(\"idempotency\", IdempotencyError)\n",
+   "replace": "    @asks_filing(\"\", IdempotencyError)\n",
+   "rationale": "AUD-390: a binding filed under another task than the one it binds is applied, and missing from what is asked about that one"
+  },
+  {
+   "name": "FM80_the_task_projection_takes_a_move_filed_elsewhere",
+   "path": "agent_substrate/governed_tasks.py",
+   "find": "            why = actions.misfiled(ev, \"governed_tasks\")\n",
+   "replace": "            why = None\n",
+   "rationale": "AUD-390: a move of one task filed under another is applied, and missing from what is asked about the first"
+  },
+  {
+   "name": "FM81_an_answer_is_taken_wherever_it_is_filed",
+   "path": "agent_substrate/agents.py",
+   "find": "            if ev.target != cur.task_id:\n",
+   "replace": "            if False:\n",
+   "rationale": "AUD-390: a person's answer about one task filed under another is taken, and missing from what is asked about the first"
+  },
+  {
+   "name": "FM82_a_store_refuses_the_records_of_others_too",
+   "path": "agent_substrate/actions.py",
+   "find": "    if owner(ev.action) != mine:\n        return None\n    named = about(",
+   "replace": "    named = about(",
+   "rationale": "AUD-390: one misfiled note has every store of the history refuse it, where only the memory's reader has it for its own"
+  },
+  {
+   "name": "FM83_a_store_takes_what_is_no_name_for_one",
+   "path": "agent_substrate/actions.py",
+   "find": "        if isinstance(named, str) and named:\n            return named\n    return None\n",
+   "replace": "        if named is not None:\n            return named\n    return None\n",
+   "rationale": "AUD-390: a record that names a list is refused for where it stands, and not for what is wrong with it"
+  },
+  {
+   "name": "FM84_a_store_asks_the_first_place_of_a_name_alone",
+   "path": "agent_substrate/actions.py",
+   "find": "    for path in ABOUT.get(action, ()):\n",
+   "replace": "    for path in ABOUT.get(action, ())[:1]:\n",
+   "rationale": "AUD-390: the withdrawal of one grant is filed under another, and the store that it is of applies it"
   }
  ]
 }

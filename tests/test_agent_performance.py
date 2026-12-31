@@ -1353,6 +1353,31 @@ def test_a_governed_run_verifies_the_whole_chain_a_bounded_number_of_times(
             shutil.rmtree(base)
 
 
+def test_a_withdrawn_run_in_the_history_costs_no_pass_more(tmp_path):
+    """What a run is shown leaves out what rests on a run whose verdict was
+    withdrawn (AUD-392), so every run asks which those are. It asks the tasks
+    as they stood when this runner last moved one, and what was written since:
+    asked of the whole log, it took each run past the ceiling."""
+    g, base = _governed(tmp_path, "withdrawnpasses")
+    try:
+        def one(i):
+            return g.run(
+                tool_id="stage10.emit_artifact",
+                inputs={"out_dir": g.out_rel, "name": f"a{i}.json",
+                        "payload": {"label": "MODEL_ONLY", "value": i}})
+
+        first = one(0)
+        before, _ = _count_full_passes(lambda: one(1))
+        g.invalidate(first.task_id, reason="its input was wrong")
+        after, _ = _count_full_passes(lambda: one(2))
+        assert 0 < after <= before <= MAX_FULL_LOG_PASSES_PER_GOVERNED_RUN, (
+            f"{before} whole-log passes, and {after} behind a run whose "
+            "verdict was withdrawn")
+    finally:
+        if base.exists():
+            shutil.rmtree(base)
+
+
 def test_the_pass_probe_can_actually_see_a_regression(tmp_path):
     """Anti-vacuity for the ceiling.
 

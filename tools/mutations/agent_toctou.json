@@ -66,8 +66,8 @@
   {
    "name": "T9_the_cascade_moves_an_entry_withdrawn_meanwhile",
    "path": "agent_substrate/memory.py",
-   "find": "            if only_if_current and cur.status in NOT_CURRENT:",
-   "replace": "            if False:",
+   "find": "                if entry.is_current:\n",
+   "replace": "                if True:\n",
    "rationale": "D-2026-147: the invalidation cascade moves an entry retracted meanwhile; the replay refuses RETRACTED -> STALE"
   }
  ]

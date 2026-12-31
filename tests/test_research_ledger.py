@@ -85,6 +85,18 @@ def test_a_prediction_is_structured_or_refused(bad, why):
 
 # ------------------------------------------------------------------ world
 
+#: What a proposal of each kind asks for, where a test says nothing else.
+ASKED: dict = {
+    "HYPOTHESIS": {"hypothesis_id": "h1", "depends_on": [],
+                   "statement": "T_at_half stays below 400 K",
+                   "prediction": dict(PRED)},
+    "MODEL_RUN": {"model_id": "thermal.slab_transient",
+                  "model_version": "1.0.0", "parameters": {"k_W_m_K": 15.0}},
+    "CONCLUDE": {"hypothesis_id": "h0", "summary": "decided"},
+    "ABSTAIN": {"reason": "enough"},
+    "DIAGNOSTIC": {"question": "which point?", "subject": "o1"}}
+
+
 class World:
     def __init__(self, tmp):
         self.log = EventLog(Path(tmp) / "log.jsonl")
@@ -94,13 +106,14 @@ class World:
                           owner="owner", max_steps=5, max_inference_calls=5)
         self.bundles: dict = {}
 
-    def proposal(self, label, agent="agent-a", kind="HYPOTHESIS"):
-        """A real receipt of a real HYPOTHESIS envelope; returns its id."""
+    def proposal(self, label, agent="agent-a", kind="HYPOTHESIS",
+                 **request):
+        """A real receipt of a real envelope of ``kind`` that asks what
+        ``request`` says; returns its id."""
         from agent_substrate import proposals as PR
         resp = {"kind": kind, "provider": None, "model": None,
                 "rationale": f"proposal {label}",
-                "request": {"hypothesis_id": "h-any", "statement": label,
-                            "prediction": dict(PRED), "depends_on": []}}
+                "request": {**ASKED[kind], **request}}
         ctx = PR.assemble_context("q", retrieve=lambda q, k: {"hits": []})
         env = PR.ProposalEnvelope.parse(PR.envelope(
             resp, context=ctx, agent_id=agent,
@@ -115,12 +128,12 @@ class World:
 
     def hypothesis(self, hid="h1", label="prop-1", agent="agent-a",
                    depends_on=(), prediction=None, objective="o1"):
-        pid = self.proposal(label, agent)
-        self.led.hypothesize(hypothesis_id=hid, objective_id=objective,
-                             statement="T_at_half stays below 400 K",
-                             prediction=prediction or dict(PRED),
-                             depends_on=list(depends_on), proposal_id=pid,
-                             proposed_by=agent)
+        said = {**ASKED["HYPOTHESIS"], "hypothesis_id": hid,
+                "depends_on": list(depends_on),
+                "prediction": prediction or dict(PRED)}
+        self.led.hypothesize(
+            **said, objective_id=objective, proposed_by=agent,
+            proposal_id=self.proposal(label, agent, **said))
 
     def bundle(self, rid="rec-1", value=350.0, resolution=0.5,
                parameters=None, model="thermal.slab_transient"):
@@ -260,14 +273,132 @@ def test_a_hypothesis_cites_a_received_proposal_of_its_proposer(w):
         proposed_by="agent-a"), "did not receive")
 
 
+_ELSE = {
+    "another-id": {"hypothesis_id": "h2"},
+    "other-words": {"statement": "T_at_half stays below 500 K"},
+    "another-value": {"prediction": dict(PRED, value=500.0)},
+    "a-whole-number": {"prediction": dict(PRED, value=400)},
+    "the-other-way": {"prediction": dict(PRED, op=">")},
+    "another-premise": {"depends_on": ["h0"]}}
+
+
+def _hypothesis_past_the_ledger(w, pid, **over):
+    """h1 as the controller records it, but for ``over``, past the ledger."""
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_HYPOTHESIS,
+                 target=over.get("hypothesis_id", "h1"),
+                 payload={"hypothesis": {
+                     **ASKED["HYPOTHESIS"], "objective_id": "o1",
+                     "proposal_id": pid, "proposed_by": "agent-a", **over}})
+
+
+@pytest.mark.parametrize("over", list(_ELSE.values()), ids=list(_ELSE))
+def test_a_hypothesis_is_what_its_agent_proposed(w, over):
+    """AUD-381. A hypothesis cites a proposal of the agent it is recorded for,
+    and nobody compared the two. An agent that had proposed that it stays
+    below 400 K stood for whatever prediction the recorder wrote, and that
+    one was decided by the results, in the agent's name."""
+    w.hypothesis("h0", "first")
+    pid = w.proposal("prop-1")
+    says = "says something else than proposal"
+    refused(w, lambda: w.led.hypothesize(**{
+        **ASKED["HYPOTHESIS"], **over}, objective_id="o1", proposal_id=pid,
+        proposed_by="agent-a"), says)
+    _hypothesis_past_the_ledger(w, pid, **over)
+    with pytest.raises(R.ResearchError, match=says):
+        w.reload()
+    (found,) = _second(w)
+    assert "says something else than the proposal it cites" in found
+
+
+def test_a_proposal_is_recorded_once(w):
+    """One proposal asks for one hypothesis, by its name, and a name is taken
+    once: recorded again as another, it counted twice."""
+    w.hypothesis("h1", "prop-1")
+    pid = w.led.get("h1").body["proposal_id"]
+    refused(w, lambda: w.led.hypothesize(**{
+        **ASKED["HYPOTHESIS"], "hypothesis_id": "h2"}, objective_id="o1",
+        proposal_id=pid, proposed_by="agent-a"), "says something else than")
+    assert w.reload().of("o1", "hypothesis") == ("h1",)
+
+
+@pytest.mark.parametrize("request_", [None, "text", {}, {"value": float("nan")},
+                                      [ASKED["HYPOTHESIS"]]],
+                         ids=["none", "text", "empty", "not-a-number", "list"])
+def test_a_proposal_that_asks_for_nothing_like_it_bears_none_out(w, request_):
+    """An envelope past the ingress: refused, and no error of Python's."""
+    assert not R._as_proposed(ASKED["HYPOTHESIS"], request_)
+    from agent_substrate import reconstruct as rc
+    assert not rc._rs_as_proposed({**ASKED["HYPOTHESIS"]}, request_)
+    assert R._as_proposed(ASKED["HYPOTHESIS"], dict(ASKED["HYPOTHESIS"]))
+    assert rc._rs_as_proposed({**ASKED["HYPOTHESIS"], "objective_id": "o1",
+                               "proposal_id": "p", "proposed_by": "a"},
+                              dict(ASKED["HYPOTHESIS"]))
+
+
+def _step_past_the_ledger(w, pid, act, outcome):
+    w.log.append(actor=R.CONTROLLER_ID, action=R.ACT_STEP, target="o1",
+                 payload={"step": {"objective_id": "o1", "step": 1,
+                                   "proposal_id": pid, "act": act,
+                                   "outcome": outcome, "detail": ""}})
+
+
+@pytest.mark.parametrize("act, outcome, of", [
+    ("ABSTAIN", "REFUSED", "MODEL_RUN"), ("INFER", "OK", "MODEL_RUN"),
+    ("ABSTAIN", "REFUSED", None), ("ABSTAIN", "ABSTAINED", "MODEL_RUN"),
+    ("ABSTAIN", "ABSTAINED", ""), ("ABSTAIN", "REFUSED", "agent-b's")],
+    ids=["another-kind", "no-kind", "one-nobody-received", "ended-by-another",
+         "ended-by-none", "of-an-agent-it-is-not-put-to"])
+def test_a_step_is_of_a_proposal_of_its_kind(tmp_path, act, outcome, of):
+    """AUD-381. A step named any proposal at all, or none where it said that
+    something had come of one."""
+    w = World(tmp_path)
+    w.log = type(w.log)(tmp_path / "put-to.jsonl")
+    w.led = w.reload()
+    w.led.register(objective_id="o1", statement="is it below 400 K?",
+                   owner="owner", max_steps=5, max_inference_calls=5,
+                   assignees=["agent-a"])
+    pid = {"": None, None: "prop-x"}.get(of) if not of else w.proposal(
+        "said", *(["agent-b", act] if of == "agent-b's" else ["agent-a", of]))
+    w.led.set_status("o1", "ABSTAINED", reason="enough")
+    says = f"step 1 says {act} of proposal"
+    refused(w, lambda: w.led.record_step(
+        objective_id="o1", step=1, proposal_id=pid, act=act,
+        outcome=outcome), says)
+    _step_past_the_ledger(w, pid, act, outcome)
+    with pytest.raises(R.ResearchError, match=says):
+        w.reload()
+    (found,) = _second(w)
+    assert says in found and "none that an agent of its objective" in found
+
+
+@pytest.mark.parametrize("act, outcome, named", [
+    ("ABSTAIN", "ABSTAINED", True), ("ABSTAIN", "REFUSED", True),
+    ("ABSTAIN", "REFUSED", False), ("INFER", "REFUSED", False)])
+def test_control_a_step_of_its_own_proposal_or_of_none(w, act, outcome,
+                                                       named):
+    pid = w.proposal("said", kind=act) if named else None
+    w.led.set_status("o1", "ABSTAINED", reason="enough")
+    w.led.record_step(objective_id="o1", step=1, proposal_id=pid, act=act,
+                      outcome=outcome)
+    assert w.reload().steps("o1")[1]["proposal_id"] == pid
+    assert _second(w) == []
+
+
+@pytest.mark.parametrize("pid", [["prop"], {"a": 1}, 5])
+def test_a_step_of_a_proposal_that_is_no_id_is_refused(w, pid):
+    _step_past_the_ledger(w, pid, "INFER", "OK")
+    with pytest.raises(R.ResearchError, match="step.proposal_id"):
+        w.reload()
+    (found,) = _second(w)
+    assert "says INFER of proposal" in found
+
+
 def test_an_agent_does_not_record_its_own_hypothesis(w):
     pid = w.proposal("prop-1")
     w.log.append(actor="agent-a", action=R.ACT_HYPOTHESIS, target="h1",
                  payload={"hypothesis": {
-                     "hypothesis_id": "h1", "objective_id": "o1",
-                     "statement": "s", "prediction": dict(PRED),
-                     "depends_on": [], "proposal_id": pid,
-                     "proposed_by": "agent-a"}})
+                     **ASKED["HYPOTHESIS"], "objective_id": "o1",
+                     "proposal_id": pid, "proposed_by": "agent-a"}})
     with pytest.raises(R.ResearchError, match="recorded its own hypo"):
         w.reload()
 
@@ -412,7 +543,7 @@ def test_a_step_says_only_what_is_on_record(w, claim):
     # the step before the one that claims: what came earlier is its own
     w.led.record_step(objective_id="o1", step=1, proposal_id=None,
                       act="INFER", outcome="OK")
-    pid = w.proposal("said")
+    pid = w.proposal("said", kind=act)
 
     def says(n):
         return {"objective_id": "o1", "step": n, "proposal_id": pid,
@@ -447,7 +578,7 @@ def test_a_step_speaks_of_its_own_proposal_s_hypothesis(w, of):
     else:
         w.led.register(objective_id="o2", statement="another question",
                        owner="owner", max_steps=5, max_inference_calls=5)
-        pid = w.proposal("elsewhere")
+        pid = w.proposal("elsewhere", hypothesis_id="h2")
         w.hypothesis("h2", "elsewhere", objective="o2")
     step = {"objective_id": "o1", "step": 1, "proposal_id": pid,
             "act": "HYPOTHESIS", "outcome": "RECORDED",
@@ -716,12 +847,15 @@ def _told(w, name, agent):
                      registered_by="system").body()})
 
 
+#: A second hypothesis, by another agent.
+_THEIRS = {**ASKED["HYPOTHESIS"], "hypothesis_id": "h2",
+           "statement": "another"}
+
 #: what is recorded of an objective: by the ledger of whoever records it
 _OF_IT = {
     "a hypothesis": lambda w, led: led.hypothesize(
-        hypothesis_id="h2", objective_id="o1", statement="another",
-        prediction=dict(PRED), depends_on=[], proposed_by="agent-c",
-        proposal_id=w.proposal("prop-2", "agent-c")),
+        **_THEIRS, objective_id="o1", proposed_by="agent-c",
+        proposal_id=w.proposal("prop-2", "agent-c", **_THEIRS)),
     "an observation": lambda w, led: led.observe(
         observation_id="obs-1", objective_id="o1", record_id="rec-1",
         bundle_bytes=w.bundles["rec-1"]),
@@ -755,8 +889,8 @@ def _recorded(w, who, what, *, says=None, roles=None):
     from agent_substrate.reconstruct import reconstruct_subsystems
     if what == "a hypothesis":
         # the envelope is there before the record is asked about
-        pid = w.proposal("prop-2", "agent-c")
-        w.proposal = lambda *_: pid
+        pid = w.proposal("prop-2", "agent-c", **_THEIRS)
+        w.proposal = lambda *_, **__: pid
     head = w.log.head().seq
     if says is None:
         _OF_IT[what](w, _by(w, who, roles))
@@ -900,8 +1034,7 @@ def _second(w, **given) -> list:
     (lambda w: w.log.append(
         actor="agent-a", action=R.ACT_HYPOTHESIS, target="h1",
         payload={"hypothesis": {
-            "hypothesis_id": "h1", "objective_id": "o1", "statement": "s",
-            "prediction": dict(PRED), "depends_on": [],
+            **ASKED["HYPOTHESIS"], "objective_id": "o1",
             "proposal_id": w.proposal("prop-1"),
             "proposed_by": "agent-a"}}),
      "recording its own hypothesis"),
@@ -964,10 +1097,9 @@ def _second(w, **given) -> list:
                                max_inference_calls=2,
                                assignees=["agent-a"]),
                 w.log.append(
-        actor=R.CONTROLLER_ID, action=R.ACT_HYPOTHESIS, target="h9",
+        actor=R.CONTROLLER_ID, action=R.ACT_HYPOTHESIS, target="h1",
         payload={"hypothesis": {
-            "hypothesis_id": "h9", "objective_id": "oa", "statement": "s",
-            "prediction": dict(PRED), "depends_on": [],
+            **ASKED["HYPOTHESIS"], "objective_id": "oa",
             "proposal_id": w.proposal("prop-9", agent="agent-b"),
             "proposed_by": "agent-b"}})),
      "not assigned to its objective"),
